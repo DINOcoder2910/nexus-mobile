@@ -20,81 +20,180 @@ struct BrainView: View {
     /// Claude's memory topics (claude/memory/): Brain › What Claude knows
     @State private var knows: [ClaudeMemory.Topic] = []
 
+    /// the band's clusters (BrainBandView), worked out after the list stands; nil until then
+    @State private var clusters: [BrainBand.Cluster]?
+    /// the cluster the list is kept to, by its key
+    @State private var on: String?
+    /// a cluster's own page, opened from the line over the list
+    @State private var opened: String?
+    /// the kept things were read again: the band is worked out again
+    @State private var reads = 0
+    @State private var width: CGFloat = 0
+    @FocusState private var finding: Bool
+    @Environment(\.selectScreen) private var selectScreen
+
+    private var lit: BrainBand.Cluster? { on.flatMap { k in clusters?.first { $0.key == k } } }
+    private var wide: Bool { !Device.isPhone && width >= 640 }
+
     var body: some View {
         List {
             Section {
-                Picker("Show", selection: $show) {
-                    Text("Kept").tag("kept")
-                    // pages kept with the Browser's Read later on the laptop (Dec 12 2026, its Brain filter 'later')
-                    Text("Read later").tag("later")
-                    Text("People and topics").tag("topics")
+                BrainBandView(kept: items.count, week: week, clusters: clusters, small: show == "topics" || !find.isEmpty, on: $on) {
+                    store.capture = .init(workstream: nil, parent: nil, plan: nil)
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("brain.show")
-                Button { store.capture = .init(workstream: nil, parent: nil, plan: nil) } label: {
-                    Label("Capture something", systemImage: "plus.bubble")
-                }
-                .accessibilityIdentifier("brain.keep")
-            } footer: {
-                Text("A note, a link or a photo, in the one Capture box: Claude files it, and what isn't a task, an idea or a project's stays here. Claude on the G14 links it to its people and topics; the laptop's Brain shows the same.")
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+            Section {
+                controls
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                if show != "topics", let lit { litRow(lit) }
             }
             if show == "topics" { topicList } else { keptList }
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(Device.isPhone ? 14 : 18)
         .textCase(nil)
-        .searchable(text: $find, prompt: show == "topics" ? "Find a person or topic" : "Find in your Brain")
+        .scrollDismissesKeyboard(.immediately)
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { width = g.size.width }
+                .onChange(of: g.size.width) { _, w in width = w }
+        })
+        .navigationDestination(item: $opened) { n in BrainTopicPage(name: n, pages: pages, items: items) }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {
-            load()
+            await load()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                if Self.modified(store.folder) != stamp { load() }
+                if Self.modified(store.folder) != stamp { await load() }
             }
         }
-        .onChange(of: store.toast?.id) { _, _ in load() }
+        .task(id: reads) { await loadBand() }
+        .onChange(of: store.toast?.id) { _, _ in Task { await load() } }
+    }
+
+    private var week: Int {
+        let since = Days.add(store.today, -6)
+        return items.reduce(0) { $0 + ($1.day >= since ? 1 : 0) }
+    }
+
+    /// Find and what the list shows, in one row (one under the other on the iPhone and in a narrow window).
+    private var controls: some View {
+        let row = wide ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 10))
+        return row {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Kit.faint)
+                TextField(show == "topics" ? "Find a person or topic" : "Find in your Brain", text: $find)
+                    .font(.nx(.body))
+                    .focused($finding)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("brain.find")
+                if !find.isEmpty {
+                    Button { find = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear")
+                    .accessibilityIdentifier("brain.find.clear")
+                }
+            }
+            .padding(.leading, 14)
+            .frame(minHeight: 44)
+            .background(Kit.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+            .onTapGesture { finding = true }
+            Picker("Show", selection: $show) {
+                Text("Kept").tag("kept")
+                // pages kept with the Browser's Read later on the laptop (Dec 12 2026, its Brain filter 'later')
+                Text("Read later").tag("later")
+                Text("People and topics").tag("topics")
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: wide ? 380 : .infinity)
+            .accessibilityIdentifier("brain.show")
+        }
+    }
+
+    /// The cluster the list is kept to, its page, and the way back to everything.
+    private func litRow(_ c: BrainBand.Cluster) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(c.title).font(.nx(.callout, .semibold)).lineLimit(2)
+                Text("\(c.items.count) kept · \(c.count) linked").font(.nx(.footnote)).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("brain-lit")
+            Spacer(minLength: 0)
+            Button("Open its page") { openPage(c) }
+                .font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent)
+                .frame(minHeight: 44)
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("brain-lit-open")
+            Button { on = nil } label: {
+                Image(systemName: "xmark").font(.nx(.footnote, .semibold)).foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Show everything")
+            .accessibilityIdentifier("brain-lit-off")
+        }
+    }
+
+    /// A subject's, project's or person's own page where there is one (the iPad's sidebar), else its Brain page.
+    private func openPage(_ c: BrainBand.Cluster) {
+        let id = c.key.hasPrefix("ws:") ? String(c.key.dropFirst(3)) : ""
+        if let selectScreen, store.workstream(id) != nil { selectScreen(.subject(id)) } else { opened = c.title }
     }
 
     @ViewBuilder private var keptList: some View {
-        let found = Brain.found(items, find)
         let later: Bool = show == "later"
-        let shown = later ? found.filter { Self.isLater($0) } : found
-        let days: [String] = Self.days(shown)
+        let only: Set<String>? = lit?.items
+        let shown: [Brain.Item] = Brain.found(items, find).filter { x in (!later || Self.isLater(x)) && (only?.contains(x.id) ?? true) }
         if loaded && shown.isEmpty {
-            Group {
-                if later {
-                    EmptyNote(title: "Nothing waits to be read", detail: "Read later in the laptop's Browser keeps a page here.", icon: "bookmark")
-                } else if find.isEmpty {
-                    EmptyNote(title: "Nothing kept yet", detail: "Keep a note, a link or a photo from the Capture sheet.", icon: "brain")
-                } else {
-                    EmptyNote(title: "Nothing kept holds “\(find)”", icon: "magnifyingglass")
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("brain.none")
-            .listRowBackground(Color.clear)
+            nothing(later: later)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("brain.none")
+                .listRowBackground(Color.clear)
         }
         if find.trimmingCharacters(in: .whitespaces).isEmpty {
-            ForEach(days, id: \.self) { d in
-                Section(Days.label(d)) {
-                    ForEach(shown.filter { $0.day == d }) { x in
-                        NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
-                    }
-                }
+            ForEach(Brain.byDay(shown)) { d in
+                Section(dayWord(d.day)) { ForEach(d.items) { x in itemLink(x) } }
             }
         } else {
             // finding (Dec 16, his "the search is not good"): the people and topics the words name first, then everything kept that
             // holds every word, best match first (its title, then its topics), as the laptop's Brain find lists them
             let named = Brain.pagesFound(items: items, pages: pages, find)
-            if !named.isEmpty {
+            if !named.isEmpty && only == nil {
                 Section("People and topics") { ForEach(named.prefix(6)) { r in topicLink(r) } }
             }
             if !shown.isEmpty {
-                Section("Kept · \(shown.count)") {
-                    ForEach(Brain.best(shown, find)) { x in
-                        NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
-                    }
-                }
+                Section("Kept · \(shown.count)") { ForEach(Brain.best(shown, find)) { x in itemLink(x) } }
             }
+        }
+    }
+
+    private func dayWord(_ d: String) -> String {
+        d == store.today ? "Today" : d == Days.add(store.today, -1) ? "Yesterday" : Days.label(d)
+    }
+
+    private func itemLink(_ x: Brain.Item) -> some View {
+        NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x, wide: wide) }
+    }
+
+    @ViewBuilder private func nothing(later: Bool) -> some View {
+        if !find.isEmpty {
+            EmptyNote(title: "Nothing kept holds “\(find)”", icon: "magnifyingglass")
+        } else if later {
+            EmptyNote(title: "Nothing waits to be read", detail: "Read later in the laptop's Browser keeps a page here.", icon: "bookmark")
+        } else if let lit {
+            EmptyNote(title: "Nothing kept about \(lit.title) yet", icon: "brain")
+        } else {
+            EmptyNote(title: "Nothing kept yet", detail: "Keep a note, a link or a photo from the Capture sheet: Claude files it and links it to its people and topics.", icon: "brain")
         }
     }
 
@@ -177,37 +276,65 @@ struct BrainView: View {
     /// kept with the Browser's Read later, still to read
     static func isLater(_ i: Brain.Item) -> Bool { (i.place ?? "").trimmingCharacters(in: .whitespaces).lowercased() == "read later" }
 
-    static func days(_ items: [Brain.Item]) -> [String] {
-        var out: [String] = []
-        for x in items where !out.contains(x.day) { out.append(x.day) }
-        return out
-    }
-
-    static func modified(_ folder: URL) -> Date? {
+    nonisolated static func modified(_ folder: URL) -> Date? {
         let a = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Brain.dir).path))?[.modificationDate] as? Date
         let b = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Brain.topicsDir).path))?[.modificationDate] as? Date
         return max(a ?? .distantPast, b ?? .distantPast)
     }
 
-    /// Every item in brain/ and every page in brain/topics/ (conflict copies and hidden files left out, as brain.rs does).
-    private func load() {
+    /// The list, read off the main thread (a big Brain is thousands of files), and the band's turn when something changed.
+    private func load() async {
         let root = store.folder
         if Self.testSeed, !Self.seeded { Self.seeded = true; Self.seed(root) }
-        stamp = Self.modified(root)
-        knows = ClaudeMemory.topics(in: root)
+        let at = Self.modified(root)
+        let r = await Task.detached(priority: .userInitiated) { Self.read(root) }.value
+        if Task.isCancelled { return }
+        stamp = at
+        knows = r.knows
+        pages = r.pages
+        if items != r.items || !loaded { items = r.items; reads += 1 }
+        loaded = true
+    }
+
+    /// Every item in brain/ and every page in brain/topics/ (conflict copies and hidden files left out, as brain.rs does).
+    nonisolated private static func read(_ root: URL) -> (items: [Brain.Item], pages: [Brain.Page], knows: [ClaudeMemory.Topic]) {
+        func files(_ dir: String) -> [String] {
+            let all = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(dir).path)) ?? []
+            return all.filter { $0.hasSuffix(".md") && !$0.hasPrefix(".") && !$0.contains("(conflict") }
+        }
         var its: [Brain.Item] = []
-        let fm = FileManager.default
-        for n in (try? fm.contentsOfDirectory(atPath: root.appendingPathComponent(Brain.dir).path)) ?? [] where n.hasSuffix(".md") && !n.hasPrefix(".") && !n.contains("(conflict") {
+        for n in files(Brain.dir) {
             let rel = Brain.dir + "/" + n
             if let t = try? FolderAccess.read(root.appendingPathComponent(rel)) { its.append(Brain.parseItem(path: rel, text: t)) }
         }
         var pgs: [Brain.Page] = []
-        for n in (try? fm.contentsOfDirectory(atPath: root.appendingPathComponent(Brain.topicsDir).path)) ?? [] where n.hasSuffix(".md") && !n.hasPrefix(".") && !n.contains("(conflict") {
+        for n in files(Brain.topicsDir) {
             if let t = try? FolderAccess.read(root.appendingPathComponent(Brain.topicsDir + "/" + n)) { pgs.append(Brain.parsePage(name: String(n.dropLast(3)), text: t)) }
         }
-        items = Brain.sorted(its)
-        pages = pgs.sorted { $0.name < $1.name }
-        loaded = true
+        return (Brain.sorted(its), pgs.sorted { $0.name < $1.name }, ClaudeMemory.topics(in: root))
+    }
+
+    /// The band's clusters from the laptop's own graph (`linkGraph`), asked for once the list is on the screen; a graph still being
+    /// worked out is asked for again in a moment. No graph: no band, the list is all there.
+    private func loadBand() async {
+        guard loaded, !items.isEmpty else { return }
+        try? await Task.sleep(for: .milliseconds(120))
+        let folder = store.folder, its = items, since = Days.add(store.today, -13)
+        for _ in 0..<60 {
+            if Task.isCancelled { return }
+            let r = await Task.detached(priority: .utility) { () -> (clusters: [BrainBand.Cluster], reading: Bool)? in
+                guard let v = try? SharedBackend.shared.call("linkGraph", folder: folder) else { return nil }
+                let g = BrainBand.Graph(v)
+                return (g.nodes.isEmpty ? [] : BrainBand.clusters(g, items: its, since: since), g.reading)
+            }.value
+            if Task.isCancelled { return }
+            if r?.reading != true || r?.clusters.isEmpty == false {
+                clusters = r?.clusters ?? []
+            }
+            if r?.reading != true { return }
+            try? await Task.sleep(for: .milliseconds(1500))
+        }
+        if clusters == nil { clusters = [] }
     }
 
     // MARK: the UI check's Brain (-NexusTestBrain): three kept things, a page with notes and a Log, a person with no page
@@ -236,13 +363,26 @@ struct BrainView: View {
 /// One kept thing in a list: its kind, title, the start of its words, its people and topics.
 struct BrainRow: View {
     let item: Brain.Item
+    /// the iPad's full width: its topics and time at the row's end
+    var wide = false
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: BrainItemPage.icon(item.kind)).foregroundStyle(Theme.claude).frame(width: 24).padding(.top, 2)
+        HStack(alignment: wide ? .center : .top, spacing: 12) {
+            Image(systemName: BrainItemPage.icon(item.kind)).foregroundStyle(Kit.muted)
+                .frame(width: 40, height: 40)
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).lineLimit(2)
-                if !item.excerpt.isEmpty { Text(item.excerpt).font(.nx(.footnote)).foregroundStyle(.secondary).lineLimit(2) }
-                if !item.topics.isEmpty { Text(item.topics.joined(separator: " · ")).font(.nx(.caption, .semibold)).foregroundStyle(Theme.claude) }
+                Text(item.title).font(.nx(.body, .medium)).lineLimit(2)
+                if !item.excerpt.isEmpty { Text(item.excerpt).font(.nx(.footnote)).foregroundStyle(.secondary).lineLimit(wide ? 1 : 2) }
+                if !wide && !item.topics.isEmpty { Text(item.topics.joined(separator: " · ")).font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted) }
+            }
+            if wide {
+                Spacer(minLength: 16)
+                ForEach(item.topics.prefix(2), id: \.self) { t in
+                    Text(BrainBand.short(t)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                Text(item.added.count >= 16 ? String(item.added.dropFirst(11).prefix(5)) : "").font(.nx(.footnote)).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .padding(.vertical, 2)
@@ -345,16 +485,39 @@ struct BrainTopicPage: View {
         let found = Brain.page(name, items: items, pages: pages)
         let p: Brain.Page = found.page
         let linked: [Brain.Item] = found.items
-        List {
-            Section {
-                Label(p.kind == "person" ? "Person" : "Topic", systemImage: p.kind == "person" ? "person.crop.circle" : "number").foregroundStyle(Theme.claude)
+        if p.kind == "person" { person(p, linked) } else { topic(p, linked) }
+    }
+
+    /// A person: where things stand, then the one timeline (Dec 23 2026, the laptop's Person.tsx), as on their People page.
+    private func person(_ p: Brain.Page, _ linked: [Brain.Item]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
                 if !p.aliases.isEmpty { Text("Also called " + p.aliases.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(.secondary) }
                 if !p.tags.isEmpty { Label(p.tags.joined(separator: ", "), systemImage: "tag").font(.nx(.footnote)).foregroundStyle(.secondary).accessibilityIdentifier("brain.page.tags") }
-                if !p.updated.isEmpty {
-                    Text("Notes " + Brain.asOf(p.updated, today: store.today)).font(.nx(.footnote))
-                        .foregroundStyle(Brain.isStale(p.updated, today: store.today) ? Color.orange : .secondary)
-                        .accessibilityIdentifier("brain.page.asof")
-                }
+                if !p.updated.isEmpty { asOf(p) }
+                PersonOverview(name: p.name, aliases: p.aliases, kept: linked) { EmptyView() }
+            }
+            .padding(Device.isPhone ? 16 : 28)
+            .padding(.bottom, 60)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Kit.page)
+        .navigationTitle(p.name)
+    }
+
+    private func asOf(_ p: Brain.Page) -> some View {
+        Text("Notes " + Brain.asOf(p.updated, today: store.today)).font(.nx(.footnote))
+            .foregroundStyle(Brain.isStale(p.updated, today: store.today) ? Color.orange : .secondary)
+            .accessibilityIdentifier("brain.page.asof")
+    }
+
+    private func topic(_ p: Brain.Page, _ linked: [Brain.Item]) -> some View {
+        List {
+            Section {
+                Label("Topic", systemImage: "number").foregroundStyle(Theme.claude)
+                if !p.aliases.isEmpty { Text("Also called " + p.aliases.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(.secondary) }
+                if !p.tags.isEmpty { Label(p.tags.joined(separator: ", "), systemImage: "tag").font(.nx(.footnote)).foregroundStyle(.secondary).accessibilityIdentifier("brain.page.tags") }
+                if !p.updated.isEmpty { asOf(p) }
                 if !p.notes.isEmpty { Text((try? AttributedString(markdown: p.notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(p.notes)).accessibilityIdentifier("brain.page.notes") }
                 if !p.hasPage { Text("No page yet: Claude makes one the first time it writes about \(p.name).").font(.nx(.footnote)).foregroundStyle(.secondary) }
             }
