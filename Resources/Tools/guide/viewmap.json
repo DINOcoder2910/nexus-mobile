@@ -939,6 +939,10 @@
       "label": "home-away-more-…"
      },
      {
+      "to": "screen/messages",
+      "label": ""
+     },
+     {
       "to": "screen/history",
       "label": ""
      },
@@ -1370,6 +1374,9 @@
       "to": "page/NewStudyGroup",
       "label": "New Study Group"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
@@ -6272,6 +6279,10 @@
       "label": "home-away-more-…"
      },
      {
+      "to": "screen/messages",
+      "label": ""
+     },
+     {
       "to": "screen/history",
       "label": ""
      },
@@ -6713,6 +6724,9 @@
       "to": "page/NewStudyGroup",
       "label": "New Study Group"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
