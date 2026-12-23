@@ -16,6 +16,7 @@ final class ReadAloud {
     /// The word being said now, in `text` (UTF-16 range).
     var word = NSRange(location: NSNotFound, length: 0)
     var reading = false
+    var paused = false
     /// Called with each word's range while reading (a PDF page marks it on the page).
     @ObservationIgnored var onWord: ((NSRange) -> Void)?
     @ObservationIgnored private var parts: [(range: NSRange, utterance: AVSpeechUtterance)] = []
@@ -28,6 +29,7 @@ final class ReadAloud {
         self.text = t
         self.onWord = onWord
         reading = true
+        paused = false
         let sp = Speaker.shared
         sp.onWord = { [weak self] r, u in self?.said(r, in: u) }
         sp.onFinish = { [weak self] u in
@@ -55,10 +57,17 @@ final class ReadAloud {
 
     private func done() {
         reading = false
+        paused = false
         word = NSRange(location: NSNotFound, length: 0)
         onWord?(word)
         onWord = nil
         parts = []
+    }
+
+    func pause(_ on: Bool) {
+        guard reading else { return }
+        paused = on
+        Speaker.shared.pause(on)
     }
 
     func stop() {
@@ -68,15 +77,23 @@ final class ReadAloud {
     }
 }
 
-/// The words being read, the current one marked, and a stop button.
+/// The words being read, the current one marked, with pause and stop.
 struct ReadAloudBar: View {
     var reader = ReadAloud.shared
+    /// The reading ended (the bar over any screen takes itself away, ReadAloudAnywhere.swift).
+    var onEnd: () -> Void = {}
 
     var body: some View {
+        bar.onChange(of: reader.reading) { _, on in if !on { onEnd() } }
+    }
+
+    @ViewBuilder private var bar: some View {
         if reader.reading {
             HStack(spacing: 12) {
                 Image(systemName: "speaker.wave.2.fill").foregroundStyle(.tint)
                 Text(around).lineLimit(2).frame(maxWidth: 520, alignment: .leading)
+                Button { reader.pause(!reader.paused) } label: { Image(systemName: reader.paused ? "play.circle.fill" : "pause.circle.fill").font(.nx(.title2)) }
+                    .accessibilityLabel(reader.paused ? "Go on reading" : "Pause reading")
                 Button { reader.stop() } label: { Image(systemName: "stop.circle.fill").font(.nx(.title2)) }.accessibilityLabel("Stop reading")
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
