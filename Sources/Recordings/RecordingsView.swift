@@ -263,8 +263,16 @@ struct RecordingPage: View {
     @State private var learnState: JSONValue?
     /// Capture for this meeting or class (Dec 10 2026): a photo, a scan or a line, sorted by Claude and kept with its notes
     @State private var capturing: NexusStore.CaptureStart?
+    /// what it is linked to (Ideas/BrainLinked.swift)
+    @State private var links = LinksLoader()
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
+
+    @ViewBuilder private var linkedSection: some View {
+        if !links.groups(skip: []).isEmpty {
+            Section("Linked") { LinkedRows(title: nil, from: links).padding(.vertical, 4) }
+        }
+    }
 
     var body: some View {
         List {
@@ -288,6 +296,7 @@ struct RecordingPage: View {
                 if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
                 if !m.pictures.isEmpty { picturesSection(m) }
                 if rec.working[path] == nil, m.state != "recording" { SameMeetingSection(path: path, meta: m, follow: { lead in moved = lead; meta = nil; transcript = nil; proposal = nil; filed = nil; player = nil; load() }) { load() } }
+                linkedSection
                 if let t = transcript { transcriptSection(t) }
             } else {
                 Text("This recording can't be read.").foregroundStyle(.secondary)
@@ -325,7 +334,10 @@ struct RecordingPage: View {
                 }
             }
         }
-        .task(id: "learn|\(path)") { await loadLearn() }
+        .task(id: "learn|\(path)|\(links.round)") {
+            await loadLearn()
+            await links.load([("path", .string(path))], folder: store.folder)
+        }
         // the one Capture box, kept with this meeting (its own sheet: this page can be in a sheet itself)
         .sheet(item: $capturing, onDismiss: { load() }) { start in CaptureSheet(start: start) }
         .onAppear { load(); if let at = startAt { seek(at) } }

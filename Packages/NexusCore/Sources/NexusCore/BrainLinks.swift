@@ -515,7 +515,7 @@ public enum BrainLinks {
     }
 
     /// 4347 as "4,347", whatever the device's region (as the laptop writes it).
-    static func thousands(_ n: Int) -> String {
+    public static func thousands(_ n: Int) -> String {
         var out = "", digits = String(n.magnitude)[...]
         while digits.count > 3 { out = ",\(digits.suffix(3))\(out)"; digits = digits.dropLast(3) }
         return (n < 0 ? "-" : "") + digits + out

@@ -242,6 +242,8 @@ extension Screen {
         case .learn(let w, _): return ws(w) + " › Learn"
         case .launcher: return "Go"
         case .second: return "Second screen"
+        case .brainHub, .brainTopic: return "Brain"
+        case .brainMap: return "Brain › Map"
         // (screens other branches add, until they name themselves here)
         default: return "Nexus"
         }

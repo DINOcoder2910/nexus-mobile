@@ -19,6 +19,12 @@ struct BrainView: View {
     @State private var stamp: Date?
     /// Claude's memory topics (claude/memory/): Brain › What Claude knows
     @State private var knows: [ClaudeMemory.Topic] = []
+    /// everything linked, shared with the map; the long hub groups shown whole; whether the tidy-up's line is open
+    @State private var graph = BrainGraphModel.shared
+    @State private var whole: Set<String> = []
+    @State private var tidyOpen = false
+    @State private var shownFor = ""
+    @Environment(\.pushPage) private var pushPage
 
     var body: some View {
         List {
@@ -27,7 +33,8 @@ struct BrainView: View {
                     Text("Kept").tag("kept")
                     // pages kept with the Browser's Read later on the laptop (Dec 12 2026, its Brain filter 'later')
                     Text("Read later").tag("later")
-                    Text("People and topics").tag("topics")
+                    // the linked Brain: the hubs Nexus makes itself, the map, and the people and topics (the laptop's front page)
+                    Text("Linked").tag("topics")
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("brain.show")
@@ -42,7 +49,7 @@ struct BrainView: View {
         }
         .listStyle(.insetGrouped)
         .textCase(nil)
-        .searchable(text: $find, prompt: show == "topics" ? "Find a person or topic" : "Find in your Brain")
+        .searchable(text: $find, prompt: show == "topics" ? "Find a subject, person or topic" : "Find in your Brain")
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {
             load()
@@ -52,6 +59,12 @@ struct BrainView: View {
             }
         }
         .onChange(of: store.toast?.id) { _, _ in load() }
+        // read when the Linked list opens and when the folder was read again
+        .task(id: "\(show)|\(store.snapshot.loadedAt)") {
+            let again: Bool = shownFor != show
+            shownFor = show
+            if show == "topics" { await graph.load(store, again: again) }
+        }
     }
 
     @ViewBuilder private var keptList: some View {
@@ -118,39 +131,160 @@ struct BrainView: View {
                 }
             }
         }
-        let rows = Brain.topicRows(items: items, pages: pages).filter { find.isEmpty || $0.name.localizedCaseInsensitiveContains(find) }
+        let every: [Brain.TopicRow] = Brain.topicRows(items: items, pages: pages)
+        let rows: [Brain.TopicRow] = every.filter { find.isEmpty || $0.name.localizedCaseInsensitiveContains(find) }
             .filter { r in tag.map { t in r.tags.contains { $0.lowercased() == t.lowercased() } } ?? true }
-        if loaded && rows.isEmpty {
-            Text(find.isEmpty ? "No people or topics yet: Claude links each thing you keep to the people and topics it is about." : "No person or topic called “\(find)”.")
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("brain.none")
+        if let tag {
+            Section("\(tag) · \(rows.count)") { ForEach(rows) { r in topicLink(r) } }
+        } else {
+            let hubs: [BrainLinks.HubGroup] = foundHubs(besides: every)
+            if loaded && rows.isEmpty && hubs.isEmpty {
+                Text(find.isEmpty ? "No people or topics yet: Claude links each thing you keep to the people and topics it is about." : "Nothing here is called “\(find)”.")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("brain.none")
+            }
+            if find.isEmpty { mapRows }
+            ForEach(hubs.filter { $0.kind != "person" && $0.kind != "topic" }) { g in hubSection(g) }
+            peopleSection(rows.filter { $0.kind == "person" }, hubs.first { $0.kind == "person" }, "People")
+            peopleSection(rows.filter { $0.kind != "person" }, hubs.first { $0.kind == "topic" }, "Topics")
+            if !knows.isEmpty && find.isEmpty { knowsSection }
         }
-        let people = rows.filter { $0.kind == "person" }
-        let topics = rows.filter { $0.kind != "person" }
-        if let tag { Section("\(tag) · \(rows.count)") { ForEach(rows) { r in topicLink(r) } } } else {
-        if !knows.isEmpty && find.isEmpty {
-            Section("What Claude knows · \(knows.count)") {
-                ForEach(knows) { t in
-                    NavigationLink { ClaudeMemoryView(only: t.name) } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "sparkles").foregroundStyle(Theme.claude).frame(width: 24)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(t.title)
-                                Text(t.facts.count == 1 ? "1 fact" : "\(t.facts.count) facts").font(.nx(.caption)).foregroundStyle(.secondary)
-                            }
+    }
+
+    private var knowsSection: some View {
+        Section("What Claude knows · \(knows.count)") {
+            ForEach(knows) { t in
+                NavigationLink { ClaudeMemoryView(only: t.name) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "sparkles").foregroundStyle(Theme.claude).frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.title)
+                            Text(t.facts.count == 1 ? "1 fact" : "\(t.facts.count) facts").font(.nx(.caption)).foregroundStyle(.secondary)
                         }
                     }
-                    .accessibilityIdentifier("brain-memory-topic")
+                }
+                .accessibilityIdentifier("brain-memory-topic")
+            }
+        }
+    }
+
+    // MARK: the hubs Nexus makes itself (each subject, exam, college, project), and the map
+
+    /// The hub groups that `find` names, the people and topics already in the list (by name or another name) left out.
+    private func foundHubs(besides rows: [Brain.TopicRow]) -> [BrainLinks.HubGroup] {
+        guard let groups = graph.made?.groups else { return [] }
+        var here = Set<String>(rows.map { $0.name.lowercased() })
+        for p in pages {
+            here.insert(p.name.lowercased())
+            for a in p.aliases { here.insert(a.lowercased()) }
+        }
+        return groups.compactMap { g -> BrainLinks.HubGroup? in
+            var out = g
+            if g.kind == "person" || g.kind == "topic" { out.rows = out.rows.filter { !here.contains($0.node.title.lowercased()) } }
+            if !find.isEmpty { out.rows = out.rows.filter { r in names(r).contains { $0.localizedCaseInsensitiveContains(find) } } }
+            return out.rows.isEmpty ? nil : out
+        }
+    }
+    private func names(_ r: BrainLinks.HubRow) -> [String] { [r.node.title, r.title] }
+
+    /// The whole map, then the weekly tidy-up as one quiet line that opens into what it found (the laptop links new things).
+    @ViewBuilder private var mapRows: some View {
+        if let m = graph.made {
+            Section {
+                ScreenRow(screen: .brainMap("")) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "circle.hexagongrid").foregroundStyle(Theme.accent).frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Map")
+                            Text("\(BrainLinks.thousands(m.graph.count.hubs)) hubs · \(BrainLinks.thousands(m.graph.count.links)) links")
+                                .font(.nx(.caption)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("brain.map.row")
+                if let t = graph.tidy, t.count > 0 {
+                    DisclosureGroup(isExpanded: $tidyOpen) {
+                        ForEach(Array(t.lines.enumerated()), id: \.offset) { _, l in tidyLine(l) }
+                        Text("Your laptop links new things as they come.").font(.nx(.caption)).foregroundStyle(.secondary)
+                    } label: {
+                        Text("\(t.count) to tidy").font(.nx(.footnote)).foregroundStyle(.secondary)
+                    }
+                    .accessibilityIdentifier("brain.tidy")
                 }
             }
         }
-        if !people.isEmpty { Section("People · \(people.count)") { ForEach(people) { r in topicLink(r) } } }
-        if !topics.isEmpty { Section("Topics · \(topics.count)") { ForEach(topics) { r in topicLink(r) } } }
+    }
+
+    @ViewBuilder private func tidyLine(_ l: BrainLinks.TidyLine) -> some View {
+        switch l {
+        case .loose(let words, let detail), .orphans(let words, let detail):
+            VStack(alignment: .leading, spacing: 2) {
+                Text(words).font(.nx(.footnote))
+                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(.secondary) }
+            }
+        case .twice(let a, let b):
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Same one twice?").font(.nx(.footnote))
+                FlowRow(spacing: 6) {
+                    ForEach([a, b]) { n in
+                        Button { LinkOpen.open(n, store: store, push: pushPage) } label: {
+                            Text(n.title).font(.nx(.footnote)).foregroundStyle(Theme.accent).padding(.trailing, 10).frame(minHeight: 32).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private func hubSection(_ g: BrainLinks.HubGroup) -> some View {
+        let head: String = g.number.map { "\(g.head) · \($0)" } ?? g.head
+        return Section(head) { hubRows(g) }
+    }
+
+    @ViewBuilder private func hubRows(_ g: BrainLinks.HubGroup) -> some View {
+        let shown: [BrainLinks.HubRow] = g.shown(all: whole.contains(g.kind) || !find.isEmpty)
+        ForEach(shown) { r in hubRow(r) }
+        if shown.count < g.rows.count {
+            Button("Show all \(g.rows.count)") { whole.insert(g.kind) }
+                .accessibilityIdentifier("brain.hubs.more." + g.kind)
+        }
+    }
+
+    private func hubRow(_ r: BrainLinks.HubRow) -> some View {
+        ScreenRow(screen: LinkOpen.page(r.node)) {
+            HStack(spacing: 10) {
+                Image(systemName: LinkLook.icon(r.node.kind)).foregroundStyle(hubColor(r.node)).frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(r.title)
+                    if let sub = r.sub { Text(sub).font(.nx(.caption)).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 0)
+                if r.count > 0 { Text(BrainLinks.thousands(r.count)).font(.nx(.footnote)).foregroundStyle(.secondary).monospacedDigit() }
+            }
+        }
+        .accessibilityIdentifier("brain.hub." + r.node.title)
+    }
+
+    /// a subject in its own colour, as in the sidebar
+    private func hubColor(_ n: BrainLinks.Node) -> Color {
+        guard n.kind == "subject", let id = n.open?.id, store.workstream(id) != nil else { return Theme.claude }
+        return store.color(workstream: id)
+    }
+
+    /// People or Topics: those with a page or something kept, then the hubs that have neither.
+    @ViewBuilder private func peopleSection(_ rows: [Brain.TopicRow], _ more: BrainLinks.HubGroup?, _ head: String) -> some View {
+        let n: Int = rows.count + (more?.rows.count ?? 0)
+        if n > 0 {
+            Section("\(head) · \(n)") {
+                ForEach(rows) { r in topicLink(r) }
+                if let more { hubRows(more) }
+            }
         }
     }
 
     private func topicLink(_ r: Brain.TopicRow) -> some View {
-        NavigationLink { BrainTopicPage(name: r.name, pages: pages, items: items) } label: {
+        ScreenRow(screen: .brainTopic(r.name)) {
             HStack(spacing: 10) {
                 Image(systemName: r.kind == "person" ? "person.crop.circle" : "number").foregroundStyle(Theme.claude).frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
@@ -189,24 +323,14 @@ struct BrainView: View {
         return max(a ?? .distantPast, b ?? .distantPast)
     }
 
-    /// Every item in brain/ and every page in brain/topics/ (conflict copies and hidden files left out, as brain.rs does).
     private func load() {
         let root = store.folder
         if Self.testSeed, !Self.seeded { Self.seeded = true; Self.seed(root) }
         stamp = Self.modified(root)
         knows = ClaudeMemory.topics(in: root)
-        var its: [Brain.Item] = []
-        let fm = FileManager.default
-        for n in (try? fm.contentsOfDirectory(atPath: root.appendingPathComponent(Brain.dir).path)) ?? [] where n.hasSuffix(".md") && !n.hasPrefix(".") && !n.contains("(conflict") {
-            let rel = Brain.dir + "/" + n
-            if let t = try? FolderAccess.read(root.appendingPathComponent(rel)) { its.append(Brain.parseItem(path: rel, text: t)) }
-        }
-        var pgs: [Brain.Page] = []
-        for n in (try? fm.contentsOfDirectory(atPath: root.appendingPathComponent(Brain.topicsDir).path)) ?? [] where n.hasSuffix(".md") && !n.hasPrefix(".") && !n.contains("(conflict") {
-            if let t = try? FolderAccess.read(root.appendingPathComponent(Brain.topicsDir + "/" + n)) { pgs.append(Brain.parsePage(name: String(n.dropLast(3)), text: t)) }
-        }
-        items = Brain.sorted(its)
-        pages = pgs.sorted { $0.name < $1.name }
+        let kept = BrainFiles.read(root)
+        items = kept.items
+        pages = kept.pages
         loaded = true
     }
 
@@ -340,6 +464,7 @@ struct BrainTopicPage: View {
     let name: String
     let pages: [Brain.Page]
     let items: [Brain.Item]
+    @State private var links = LinksLoader()
 
     var body: some View {
         let found = Brain.page(name, items: items, pages: pages)
@@ -368,6 +493,10 @@ struct BrainTopicPage: View {
                     }
                 }
             }
+            if links.ring?.worthDrawing == true { Section { LinkRingMap(from: links) } }
+            if !links.groups(skip: []).isEmpty {
+                Section("Linked in Nexus") { LinkedRows(compact: false, title: nil, from: links).padding(.vertical, 4) }
+            }
             Section(linked.count == 1 ? "1 thing kept" : "\(linked.count) things kept") {
                 ForEach(linked) { x in
                     NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
@@ -376,5 +505,8 @@ struct BrainTopicPage: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle(p.name)
+        .task(id: "\(name)|\(links.round)") {
+            await links.load([("name", .string(p.name))], folder: store.folder, map: true)
+        }
     }
 }
