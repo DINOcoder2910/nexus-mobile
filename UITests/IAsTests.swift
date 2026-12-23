@@ -34,7 +34,7 @@ class IAsTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    /// A switch button by the start of its words ("To do 4").
+    /// A switch button by its words ("To do 4").
     func part(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", words)).firstMatch }
 
     func testIAsAndOneIA() {

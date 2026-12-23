@@ -78,7 +78,7 @@ struct IAsView: View {
                 fact("Feedback", ia.counts.todo == 0 ? "nothing to do" : "\(ia.counts.todo) to do", feedback(ia))
                 words(ia, color)
                 if let doc = ia.mainDoc {
-                    fact("Draft", doc.editedDay.map { "edited \(IAFacts.day($0))" } ?? "", ia.counts.notes == 0 ? nil : ia.counts.notes == 1 ? "1 note to yourself is open." : "\(ia.counts.notes) notes to yourself are open.")
+                    fact("Draft", doc.editedDay.map { "edited \(IAFacts.day($0))" } ?? "", notes(ia.counts.notes))
                     fact("Sources", doc.sources.isEmpty ? "none yet" : "\(doc.sources.count) cited", nil)
                 }
             }
@@ -88,6 +88,11 @@ struct IAsView: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .kitSurface()
         .contentShape(Rectangle())
+    }
+
+    private func notes(_ n: Int) -> String? {
+        if n == 0 { return nil }
+        return n == 1 ? "1 note to yourself is open." : "\(n) notes to yourself are open."
     }
 
     private func feedback(_ ia: IA) -> String {

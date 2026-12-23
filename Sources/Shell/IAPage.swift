@@ -429,7 +429,9 @@ enum IAFacts {
         }
         let todo = ia.items.filter { $0.place == .todo }
         let from = Set(todo.map(\.who).filter { !$0.isEmpty })
-        out.append(Fact(id: "todo", value: "\(todo.count) to do", words: from.count == 1 ? "from \(from.first ?? "")" : from.isEmpty ? "from feedback" : "from \(from.count) people"))
+        var people = "from feedback"
+        if let one = from.first { people = from.count == 1 ? "from \(one)" : "from \(from.count) people" }
+        out.append(Fact(id: "todo", value: "\(todo.count) to do", words: people))
         if let day = doc?.editedDay { out.append(Fact(id: "edited", value: IAFacts.day(day), words: "draft last edited")) }
         return out
     }
