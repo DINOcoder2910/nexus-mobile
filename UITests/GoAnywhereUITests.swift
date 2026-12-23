@@ -134,7 +134,7 @@ class GoAnywherePadTests: XCTestCase {
         pick("go-ask", "Ask Claude")
         let input = app.descendants(matching: .any)["claude-input"].firstMatch
         XCTAssertTrue(input.waitForExistence(timeout: 8), "Claude didn't open after Ask")
-        XCTAssertTrue(((input.value as? String) ?? "").contains("enthalpy"), "Claude's box doesn't hold the question")
+        XCTAssertTrue(boxHolds("enthalpy", in: "claude-input", app), "Claude's box doesn't hold the question")
         shot("ask-opened")
         // the iPhone's Claude is a sheet: closed before the next step
         let close = app.buttons["Close"].firstMatch

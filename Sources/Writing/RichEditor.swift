@@ -90,6 +90,9 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.removeFromSuperview()
         web.transform = .identity
         web.accessory = nil
+        web.onReturn = nil
+        web.scrollView.isScrollEnabled = false
+        web.scrollView.contentOffset = .zero
         session = nil
         web.session = nil
         onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil; onSubmit = nil
@@ -144,11 +147,11 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
 
     /// The block's words into the page. caret: "start" | "end" | "all", or a range (markdown offsets).
-    func open(md: String, jsonl: String?, look: [String: Any], caret: Any, chem: Bool, review: Bool, locked: Bool, lang: String?, marked: [NSRange], spanish: [[String]] = [], focus: Bool = true, line: Bool = false, hint: String? = nil) {
+    func open(md: String, jsonl: String?, look: [String: Any], caret: Any, chem: Bool, review: Bool, locked: Bool, lang: String?, marked: [NSRange], spanish: [[String]] = [], focus: Bool = true, line: Bool = false, hint: String? = nil, chat: Bool = false) {
         let o: [String: Any] = [
             "md": md, "jsonl": jsonl ?? NSNull(), "look": look, "caret": caret, "chem": chem, "review": review, "locked": locked,
             "lang": lang ?? NSNull(), "marked": marked.map { [$0.location, NSMaxRange($0)] }, "spanish": spanish.map(RichEditor.spanishRow), "focus": focus,
-            "line": line, "hint": hint ?? NSNull(),
+            "line": line, "hint": hint ?? NSNull(), "chat": chat,
         ]
         call("rich.open(\(RichEditor.lit(o)))")
     }
@@ -173,6 +176,9 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         call("rich.focus()")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { RichWebView.focusing = false }
     }
+
+    /// Return on an attached keyboard sends (Claude's box), and Shift+Return is the page's new line. Through the page, so the last letters are in.
+    func sendsOnReturn() { web.onReturn = { [weak self] in self?.call("rich.submit()") } }
 
     func blur() { call("rich.blur()"); web.resignFirstResponder() }
 
@@ -314,14 +320,23 @@ final class RichWebView: WKWebView {
     weak var session: WritingSession?
     /// The view over the keyboard while this page is being typed in.
     var accessory: UIView?
+    /// Return on an attached keyboard, taken before the page (RichEditor.sendsOnReturn).
+    var onReturn: (() -> Void)?
 
     /// True while the app focuses the page itself (a block just opened): the keyboard comes up although no finger is on the page.
     static var focusing = false
 
     override var keyCommands: [UIKeyCommand]? {
         // a text box outside a board (no session): the page's own keys (⌘B, ⌘I, …) do the work
-        session == nil ? nil : BlockTextView.blockKeys(#selector(richKey(_:)))
+        if session != nil { return BlockTextView.blockKeys(#selector(richKey(_:))) }
+        guard onReturn != nil else { return nil }
+        // (a key command answers an attached keyboard only: the on-screen Return stays the page's)
+        let send = UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(returnKey))
+        send.wantsPriorityOverSystemBehavior = true
+        return [send]
     }
+
+    @objc private func returnKey() { onReturn?() }
 
     @objc func richKey(_ sender: UIKeyCommand) {
         guard let action = sender.propertyList as? String else { return }

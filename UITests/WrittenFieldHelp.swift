@@ -20,6 +20,12 @@ extension XCTestCase {
         app.typeText(words)
     }
 
+    /// Whether the open editor holds `words`: a web view's words are texts inside it, not its value.
+    @MainActor
+    func boxHolds(_ words: String, in id: String, _ app: XCUIApplication) -> Bool {
+        app.webViews[id].firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)).firstMatch.waitForExistence(timeout: 10)
+    }
+
     /// The box, open or at rest.
     @MainActor
     func wordsBox(_ id: String, _ app: XCUIApplication) -> XCUIElement {

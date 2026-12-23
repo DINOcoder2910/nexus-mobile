@@ -58,8 +58,7 @@ final class ClaudeChatUITests: XCTestCase {
         sleep(2)
         shot("claude-ipad-column-empty")
 
-        input.tap()
-        input.typeText("What's in my Inbox? Give the field trip form a deadline.")
+        writeWords("What's in my Inbox? Give the field trip form a deadline.", in: "claude-input", app)
         app.buttons["claude-send"].firstMatch.tap()
         // the simulator's on-screen keyboard (a real iPad usually has its keyboard attached): put it away for the screenshots
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
@@ -81,8 +80,7 @@ final class ClaudeChatUITests: XCTestCase {
         column.tap()
         let input = el("claude-input")
         XCTAssertTrue(input.waitForExistence(timeout: 10), "the Claude column didn't open")
-        input.tap()
-        input.typeText("How did my week go?")
+        writeWords("How did my week go?", in: "claude-input", app)
         app.buttons["claude-send"].firstMatch.tap()
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
         if hide.waitForExistence(timeout: 2) { hide.tap() }

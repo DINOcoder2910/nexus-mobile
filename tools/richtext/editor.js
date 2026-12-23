@@ -25,7 +25,7 @@ import { richKit } from 'nexus/board/richkit.js';
 import { localToday } from 'nexus/board/richslash.js';
 
 const post = (m) => { try { window.webkit.messageHandlers.rich.postMessage(m); } catch { if (window.richOut) window.richOut(m); } };
-const mdOf = (doc) => { const md = docToMd(doc.header, doc.docs).replace(/\n$/, ''); return opts.line ? lightLine(md) : md; };
+const mdOf = (doc) => { const md = docToMd(doc.header, doc.docs).replace(/\n$/, ''); return opts.line || opts.chat ? lightLine(md) : md; };
 // a field of one line (the laptop's parts/RichText/RichEdit.tsx, oneLine): words that start with "- " or "1." are no list, and the markdown
 // keeps no backslash it can do without ("about $5"), since what it stores is also read as plain words
 const LEAD = '\u2060';
@@ -66,6 +66,8 @@ const taskAsk = (words, kind) => new Promise((done) => { for (const d of asks.va
 const open = (kind, ref) => { if (kind !== 'task') return false; post({ t: 'open', task: ref }); return true; };
 const hooks = { today: () => localToday(), open, taskAsk, openUrl: (url) => post({ t: 'open', url }), placeFind, copy: (text) => navigator.clipboard?.writeText(text) };
 const blockKit = richKit({ hooks, bubble: false }), lineKit = richKit({ hooks, bubble: false, line: true });
+// Claude's box (the laptop's claude/Panel.tsx): blocks as they are typed, no / or @ menu, since / is Claude's own command there
+const chatKit = richKit({ hooks, bubble: false, slash: false });
 
 const tabOf = (doc) => tabIds(doc.header)[0] || FIRST_TAB;
 const host = () => document.getElementById('ed');
@@ -73,7 +75,7 @@ const host = () => document.getElementById('ed');
 let view = null;
 let held = null; // { doc: { header, docs }, md }: the block's doc and the markdown the app holds for it (the same words)
 let tab = FIRST_TAB;
-let opts = { chem: true, review: false, locked: false, line: false };
+let opts = { chem: true, review: false, locked: false, line: false, chat: false };
 let marked = []; // comment ranges, as markdown offsets [from, to]
 let spanish = []; // Spanish underlines (Sources/Writing/BoardSpanish.swift): [from, to, kind] in markdown offsets, kind error | accent
 let mapCache = null; // richMap of `held`, made when a place has to cross the bridge
@@ -284,14 +286,15 @@ window.rich = {
   // open: { md (the block's words as the app holds them), jsonl (its .jsonl as last read or written, for ids), look, chem, review, locked,
   // lang, caret: 'start' | 'end' | 'all' | { loc, len } (markdown offsets) | { x, y } (a point in the page), marked: [[from, to]],
   // spanish: [[from, to, kind]], focus, line (a field of one line: Return posts { t: 'submit' }, no blocks), hint (the Return key's word:
-  // send, done, go) }
+  // send, done, go), chat (Claude's box: no menus, light markdown) }
   open(o) {
     if (view) { view.destroy(); view = null; }
     let prev = null;
     if (o.jsonl) try { const d = readDoc(o.jsonl); prev = { doc: d, md: mdOf(d) }; } catch {}
     const md = String(o.md == null ? '' : o.md);
-    opts = { chem: o.chem !== false, review: !!o.review, locked: !!o.locked, line: !!o.line };
-    const doc = docFor(md, prev), kit = opts.line ? lineKit : blockKit;
+    opts = { chem: o.chem !== false, review: !!o.review, locked: !!o.locked, line: !!o.line, chat: !!o.chat };
+    document.documentElement.classList.toggle('tall', opts.chat); // scrolls once it is as tall as the app lets it be
+    const doc = docFor(md, prev), kit = opts.line ? lineKit : opts.chat ? chatKit : blockKit;
     held = { doc, md }; tab = tabOf(doc); mapCache = null;
     marked = o.marked || [];
     spanish = o.spanish || [];
@@ -320,6 +323,8 @@ window.rich = {
     return true;
   },
   close() { if (view) { view.dom.blur(); view.destroy(); view = null; } held = null; return true; },
+  // Return on an attached keyboard in Claude's box (the app's key command): asked through the page, so letters still on their way are in
+  submit() { if (view && !view.composing) post({ t: 'submit' }); return true; },
   focus() { if (view) view.focus(); return true; },
   blur() { if (view) view.dom.blur(); return true; },
   setLook(L) { setLook(L); return true; },

@@ -23,14 +23,20 @@ struct RichTextField: View {
     var hint: String?
     /// true keeps the caret in the box after Return (an add box taking several)
     var staysOpen: Bool = false
+    /// Claude's box: no / or @ menu, Return on an attached keyboard calls `onSubmit` (Shift+Return and the on-screen Return are a new line)
+    var chat: Bool = false
+    /// the box grows to this and then scrolls
+    var maxHeight: CGFloat?
+    /// the caret as a Bool the screen can read and set
+    var focus: Binding<Bool>?
     var onSubmit: (() -> Void)?
     @State private var height: CGFloat = 0
 
     var body: some View {
         RichFieldView(text: $text, height: $height, size: size, editable: editable, id: id, onFocus: onFocus,
-                      oneLine: oneLine, takesFocus: takesFocus, hint: hint, staysOpen: staysOpen, onSubmit: onSubmit)
+                      oneLine: oneLine, takesFocus: takesFocus, hint: hint, staysOpen: staysOpen, chat: chat, maxHeight: maxHeight, focus: focus, onSubmit: onSubmit)
             .frame(maxWidth: .infinity)
-            .frame(height: max(oneLine ? size * 1.5 : minHeight, height))
+            .frame(height: min(maxHeight ?? .infinity, max(oneLine ? size * 1.5 : minHeight, height)))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty && !placeholder.isEmpty {
                     // the page's line is 1.5 high: the hint sits on the caret's line
@@ -53,6 +59,9 @@ private struct RichFieldView: UIViewRepresentable {
     let takesFocus: Bool
     let hint: String?
     let staysOpen: Bool
+    let chat: Bool
+    let maxHeight: CGFloat?
+    let focus: Binding<Bool>?
     let onSubmit: (() -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -71,6 +80,7 @@ private struct RichFieldView: UIViewRepresentable {
         e.onCaret = { [weak c] in c?.revealSoon() }
         e.onReloaded = { [weak c] in c?.open() }
         e.onSubmit = { [weak c] in c?.submitted() }
+        if chat { e.sendsOnReturn() }
         box.attach(e.web)
         box.onTapBelow = { [weak c] in c?.editor?.focus() }
         c.open()
@@ -88,6 +98,7 @@ private struct RichFieldView: UIViewRepresentable {
         let dark = box.traitCollection.userInterfaceStyle == .dark
         if dark != c.dark { c.dark = dark; c.editor?.setLook(c.look()) }
         c.editor?.web.accessibilityIdentifier = id
+        c.follow(focus?.wrappedValue)
     }
 
     static func dismantleUIView(_ box: RichFieldBox, coordinator: Coordinator) {
@@ -106,6 +117,8 @@ private struct RichFieldView: UIViewRepresentable {
         var locked = false
         var dark = false
         private var typing = false
+        /// the caret as the screen last asked for it (`focus`)
+        private var wanted = false
         private var revealing: Task<Void, Never>?
 
         init(_ p: RichFieldView) { parent = p }
@@ -120,7 +133,7 @@ private struct RichFieldView: UIViewRepresentable {
             locked = !parent.editable
             dark = (box?.traitCollection ?? UITraitCollection.current).userInterfaceStyle == .dark
             editor?.open(md: parent.text, jsonl: nil, look: look(), caret: "end", chem: false, review: false, locked: locked, lang: nil, marked: [], focus: false,
-                         line: parent.oneLine, hint: parent.hint ?? (parent.oneLine ? "done" : nil))
+                         line: parent.oneLine, hint: parent.hint ?? (parent.oneLine ? "done" : nil), chat: parent.chat)
         }
 
         func changed(_ md: String) {
@@ -128,14 +141,28 @@ private struct RichFieldView: UIViewRepresentable {
             if parent.text != md { parent.text = md }
         }
 
+        /// The screen's `focus` changed: the caret and keyboard come or go with it.
+        func follow(_ on: Bool?) {
+            guard let on, on != wanted else { return }
+            wanted = on
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.wanted == on, self.typing != on else { return }
+                if on { self.editor?.focus() } else { self.editor?.blur() }
+            }
+        }
+
         /// Return in a one-line box: the keyboard goes, as with a system field, unless the box takes several.
         func submitted() {
-            if !parent.staysOpen { editor?.blur() }
+            if !parent.staysOpen && !parent.chat { editor?.blur() }
             parent.onSubmit?()
         }
 
         func sized(_ h: CGFloat) {
             box?.contentHeight = h
+            if let most = parent.maxHeight, let scroll = editor?.web.scrollView {
+                scroll.isScrollEnabled = h > most + 0.5
+                if !scroll.isScrollEnabled { scroll.contentOffset = .zero }
+            }
             let binding = parent.$height
             DispatchQueue.main.async { if abs(binding.wrappedValue - h) > 0.5 { binding.wrappedValue = h } }
             revealSoon()
@@ -143,6 +170,8 @@ private struct RichFieldView: UIViewRepresentable {
 
         func focused(_ on: Bool) {
             typing = on
+            wanted = on
+            if let f = parent.focus, f.wrappedValue != on { f.wrappedValue = on }
             parent.onFocus?(on)
             // once more when the keyboard is up (its own wait: the caret's next move doesn't call it off)
             if on { Task { [weak self] in try? await Task.sleep(for: .milliseconds(450)); self?.revealSoon(after: 0) } }
