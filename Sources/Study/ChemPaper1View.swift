@@ -299,6 +299,7 @@ struct P1RunView: View {
             while ended == nil && result == nil && !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 now = Date()
+                NavTrace.note("tick")
             }
         }
         .alert("Paper 1", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} } message: { Text(problem ?? "") }
@@ -396,6 +397,7 @@ struct P1RunView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("No answer key could be read for this paper. Which does the markscheme say?").font(.nx(.callout))
                         keyButtons { setKey(q, $0) }
+                            .onAppear { NavTrace.note("keys there"); TouchTrace.start() }.onDisappear { NavTrace.note("keys gone") }
                     }
                     .accessibilityElement(children: .contain)
                     msPart
@@ -434,7 +436,7 @@ struct P1RunView: View {
     private func keyButtons(_ set: @escaping (String) -> Void) -> some View {
         HStack(spacing: 8) {
             ForEach(["A", "B", "C", "D"], id: \.self) { l in
-                Button(l) { set(l) }.softButton().accessibilityIdentifier("p1-key-\(l)")
+                Button(l) { NavTrace.note("key \(l) pressed"); set(l) }.softButton().accessibilityIdentifier("p1-key-\(l)")
             }
         }
     }
@@ -540,6 +542,7 @@ struct P1RunView: View {
     }
 
     private func pick(_ l: String) {
+        NavTrace.note("pick \(l)")
         guard q.kind == "1a", ended == nil else { return }
         if !timed, a?.pick != nil { return }
         let x = q

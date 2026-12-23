@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import UIKit.UIGestureRecognizerSubclass
 
 /// A subject's page in the new look (project files new-look/mockups/ipad-sidebar-light.png, iphone-subjects-light.png): the subject
 /// in its colour with where it stands (open tasks, the next key date, cards due), then Overview | Tasks | Notebooks | Study | Files.
@@ -454,8 +455,41 @@ final class NavTrace {
     static func note(_ s: String) {
         guard on else { return }
         let line = s
-        DispatchQueue.main.async { shared.lines = Array((shared.lines + [line]).suffix(40)) }
+        DispatchQueue.main.async { shared.lines = Array((shared.lines + [line]).suffix(120)) }
     }
+}
+
+/// (bench only) every touch the window gets: where, and which view is under it
+final class TouchTrace: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    static func start() {
+        guard NavTrace.on else { return }
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for w in scene.windows where !(w.gestureRecognizers ?? []).contains(where: { $0 is TouchTrace }) {
+                let g = TouchTrace(target: nil, action: nil)
+                g.cancelsTouchesInView = false
+                g.delaysTouchesBegan = false
+                g.delaysTouchesEnded = false
+                g.delegate = g
+                w.addGestureRecognizer(g)
+                NavTrace.note("watching \(type(of: w))")
+            }
+        }
+    }
+    private func say(_ what: String, _ touches: Set<UITouch>) {
+        guard let t = touches.first, let w = view else { return }
+        let at = t.location(in: w)
+        var up: [String] = []
+        var v = t.view
+        while let x = v, up.count < 4 { up.append(String(String(describing: type(of: x)).prefix(40))); v = x.superview }
+        let gs = (t.gestureRecognizers ?? []).map { "\(String(String(describing: type(of: $0)).prefix(34))):\($0.state.rawValue)" }.joined(separator: ",")
+        NavTrace.note("\(what) \(Int(at.x)),\(Int(at.y)) at \(String(format: "%.2f", t.timestamp)) in \(up.joined(separator: "<")) by \(gs)")
+    }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { say("down", touches) }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { say("up", touches); state = .failed }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { say("cancelled", touches); state = .failed }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
+    override func canPrevent(_ o: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by o: UIGestureRecognizer) -> Bool { false }
 }
 
 /// How much of a subject's units is covered, as a ring: done in the accent, partly in amber.

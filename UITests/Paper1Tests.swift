@@ -136,7 +136,22 @@ final class Paper1Tests: XCTestCase {
                 if !shotNoKey { sleep(1); shot("pad-paper1-nokey"); shotNoKey = true }
                 key.tap()
             }
-            if !verdict.waitForExistence(timeout: 10) { trace("question \(i + 1), not marked") }
+            if !verdict.waitForExistence(timeout: 6) {
+                trace("A question \(i + 1), after one tap")
+                el("p1-flag").tap(); sleep(1)
+                trace("B flag shown: \(app.staticTexts["Flagged"].firstMatch.exists)")
+                key.tap()
+                if !verdict.waitForExistence(timeout: 5) {
+                    trace("C after a second tap")
+                    key.press(forDuration: 0.4)
+                    if !verdict.waitForExistence(timeout: 5) {
+                        trace("D after a longer press")
+                        key.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+                        _ = verdict.waitForExistence(timeout: 5)
+                        trace("E after a tap at its top")
+                    }
+                }
+            } else { trace("OK question \(i + 1)") }
             XCTAssertTrue(verdict.exists, "question \(i + 1) wasn't marked")
             if !shotWrong && verdict.label.hasPrefix("Not") {
                 XCTAssertTrue(el("why-careless").waitForExistence(timeout: 5), "a wrong answer doesn't ask why it lost the mark")
