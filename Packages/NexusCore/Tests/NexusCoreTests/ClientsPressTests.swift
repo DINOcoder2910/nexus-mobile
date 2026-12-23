@@ -80,6 +80,19 @@ final class ClientsPressTests: XCTestCase {
         XCTAssertEqual(seen.count, 3)
     }
 
+    /// Two asks this code made once, which the laptop's tests open too.
+    func testTheAsksMadeHereOpenOnTheLaptop() throws {
+        let mine = (c["asks"]?.array ?? []).filter { $0["by"]?.string == "ipad" }
+        XCTAssertEqual(mine.count, 2)
+        let pub = try P256.Signing.PublicKey(x963Representation: key("devicePub"))
+        for x in mine {
+            let id = x["id"]!.string!, got = try open(x["file"]!.text, id: id)
+            XCTAssertEqual(got.payload, x["payload"]?.string)
+            let ask = ClientPress.Ask(id: id, laptop: laptop, device: c["device"]!.string!, payload: got.payload)
+            XCTAssertTrue(pub.isValidSignature(try .init(rawRepresentation: got.sig), for: ask.toSign), id)
+        }
+    }
+
     func testAnAskNobodyElseReads() throws {
         let mine = P256.Signing.PrivateKey(), device = ClientPress.device(mine.publicKey.x963Representation)
         let i = ClientPress.NewInvite(name: "Ravi", version: "full", changes: [:], needs: [:], uses: nil, until: "2026-12-31", person: nil)

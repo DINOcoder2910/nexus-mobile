@@ -184,6 +184,34 @@
     "box": "bKN8OGoL89pnNUIQqiSWvpmQ+n3fzTq2VbTeinZ+JdxkJdSpi3885PqoO9D3d2NdhLAB/FAddksPrhxM0mNK0itzCRUxhGwfx5shoMuy76nhjJQ2YpWYERe3oBhD7SRE4cWAkPgP36Lhm7i39OQqUmh28fX0Q6w0A5NWoshHXuoNt4lHLT7zQO88hI5CnociOxwYrKD32QDOJJyWwaNGkfPqc+icAjwLc+zmuu2d2StCr6Ur4Y6SwNg5s32RXHEvqbukC3IvgqRRnsb7NGcK+xhSfc3u+rk2mIE6GWOlOecqOi/GpMBF/4VE+pJYbpX53DMtPT3hBml4OI3DcZ7JbKkYhreDM9xkX9F28Q6ADkCT5rJjrEpVuS7H/AFWyunF7cdjL3ViQkonfB6Awv6fT+OysGB4YhzPGX33YGLg8ctkE03Yo9AOXSryboTGDbCkB0vyWUp+rSYbyo2r1uYE54HKFIEtsFcas8Ewzm6mCIYLLFvBtwPQef0="
    },
    "gives": "do"
+  },
+  {
+   "name": "end someone's access, made by the iPad's own code",
+   "id": "88c92c4c5e06d8a5c60f94dfc6ec8666",
+   "file": {
+    "format": 1,
+    "laptop": "l-0e03ca19a273bf5e3b7a2719",
+    "device": "d-1c09c331941383f97e8fe908",
+    "epk": "+smu6oCxk2ai5VElWpgYeFtmfcbnP/YUKQWLqaduX20=",
+    "box": "Z0OKrYq1Ee0Smp726y1mn/XSkezynYd3uVW6ymXcVQ4Adg8z3n6Jb1fGxCb6A41ZBXbWDkjtbH6hMqVBjwx2LoDuVsLJKXkz1zHCQuUOq+DcMlsxRwM9s9Pnhbh5Fnj7XHwdJ2obAhueTUiCIOeh+GiF5bvvh4aXy+Zwn/eW0Tg/VL0wlZj+3Vwuq5TXVsqYvz6oAmW8omyhftsSQLzJVhy8v/YQRjSQiDR3ffosEsAp+vfRCsx30xD0hAb0DjA+RZHti1xYLlgiC2NoqMtafomGacw6Mof7gtRiBlK4ibYW96atQ7syITy4LUVt1M6Tdzm9NYjpZPY6YnLnJ0t9A4uemd0NtDH+2pwwJCylWCpuPubehAO2kyrH+CttaTLahdZA8Wv5HwraEMkI46BIF0Dpz9fNYOdO2TehRZB7Za1zQljujW0a6MpsSV+8ja+GCuyIShhXAhOEzKHIp19hde9yoddupc6ixxco4LqW4Y+p4Bq/AQGh/L82Iv34yeUaE6ab"
+   },
+   "gives": "ok",
+   "payload": "{\"format\":1,\"id\":\"88c92c4c5e06d8a5c60f94dfc6ec8666\",\"laptop\":\"l-0e03ca19a273bf5e3b7a2719\",\"device\":\"d-1c09c331941383f97e8fe908\",\"at\":\"2026-12-24T10:05:00+05:30\",\"client\":\"northgate\",\"do\":\"end\",\"args\":{\"person\":\"ravi\",\"rev\":2}}",
+   "by": "ipad"
+  },
+  {
+   "name": "make a code for anyone, made by the iPad's own code",
+   "id": "68ab3d34a3d2d49a7608979418d50cbb",
+   "file": {
+    "format": 1,
+    "laptop": "l-0e03ca19a273bf5e3b7a2719",
+    "device": "d-1c09c331941383f97e8fe908",
+    "epk": "UFfsgQPgwVSkefCVznHT20ch2UYDzVL/AyFiTl2nUwk=",
+    "box": "2Ol+yuXKDfwDiwpFCpJ9SXGVAh5b78hZ2biEwLabtKzaaG2mj1cU8WCiIuwmByM0mcWbR5AVeGSLmaoi5R6sfGdg2QxF5F6fwOENntNSims2L2y3jyWhxIn1UsSEBi0LCSo6kT0VzoaKlSsanRKYkEmxJJkGC63clzZ3d19v5lmA9s9EdEWzKMr2yY8GEcAVgFmW7SFZxMplRwhMLbXoUhc0u5yUzkHcvB4gaVTjEcDFf9NpGcw+n5x5qy3sb7e3AmILnKmOc+w4N09mRN+CpbLjKDSvWhsZ3PsR3Z5Jd9YtAZgALcHSQWanN2f6ux6CjW8A2/9Y0Mk+CvcUMX8a4Q2dJ6qDMW4u+lpkqtZmlHgvWHXoWKIBPHCWY5wowZSpjdCCZM7ftoKH23SerWHTk03g4Ig1zWyGfiE0OqGFC7DCAYjuNYIOWHdlA62RBd8EsiypkEwotUSmjszYWoC7gKfK44NvTq7VjuqrO2bsfl4Ul8WJOJML7Dbhbd5MD52BiBmRNVKhBMWkD/gqor1au3Fx2EDgTiDUPWeiH4QWffWK84roSrSQ4DboE5ugbymAvZk8yD2g2DsnWxkNvySL/hk4QEqjgQtJJeghTIL/HzyNPm/fpehI+IJ87/OUG22ZFh1qq3HCzVnrQYP7P0FhtxeEnHLQEnfXY7/z5U5xClHgcOKAMqyx04U6C6+OF7wvobvwCduuYM7Xq/ewZ4d27pTekcU2DzJHl8hLV1nT1JX/SE/xG4SGaX8IGQRWNAyqqrRPUBGqhM9XulDNAQQ92tc1kElK5rcvlicXBQ=="
+   },
+   "gives": "ok",
+   "payload": "{\"format\":1,\"id\":\"68ab3d34a3d2d49a7608979418d50cbb\",\"laptop\":\"l-0e03ca19a273bf5e3b7a2719\",\"device\":\"d-1c09c331941383f97e8fe908\",\"at\":\"2026-12-24T10:05:00+05:30\",\"client\":\"northgate\",\"do\":\"invite\",\"args\":{\"id\":\"i-025f70154e\",\"name\":\"Harbour shop\",\"version\":\"full\",\"changes\":{\"charts\":\"offer\"},\"needs\":{\"charts\":\"files\"},\"uses\":null,\"until\":null,\"person\":null,\"token\":\"IetGITVT_ucvynInnzj54Q\",\"code\":\"ADZP-5Q37\"}}",
+   "by": "ipad"
   }
  ],
  "done": [
