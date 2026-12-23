@@ -108,12 +108,14 @@ struct ReportCardParts: View {
                     HStack(spacing: 8) {
                         Text(r.name).font(.nx(.callout)).foregroundStyle(Kit.ink).lineLimit(1)
                         Spacer(minLength: 6)
-                        Text(r.value).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                        if !Device.isPhone { Text(r.value).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
                         if let w = Self.verdictWords[r.verdict] {
                             Text(w).font(.nx(.caption, .semibold)).foregroundStyle(r.verdict == "paying" ? Theme.accent : Theme.late).fixedSize()
                                 .accessibilityIdentifier("rc-verdict-\(r.verdict)")
                         }
                     }
+                    // beside the verdict the figures have no room on the iPhone
+                    if Device.isPhone { Text(r.value).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
                     if !r.why.isEmpty { Text(r.why).font(.nx(.caption)).foregroundStyle(Kit.faint) }
                 }
             }
