@@ -1106,8 +1106,8 @@
       "label": "Gate"
      },
      {
-      "to": "page/SystemPicksSheet",
-      "label": "System Picks"
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "screen/school",
@@ -1158,6 +1158,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -4090,21 +4094,22 @@
     ]
    },
    {
-    "id": "page/SystemPicksSheet",
-    "label": "System Picks (over Applications)",
+    "id": "page/PicksSheet",
+    "label": "Picks (over Applications)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "Applications",
-     "System Picks"
+     "Picks"
     ],
     "presses": 2,
     "viaLink": true,
     "from": [
-     "screen/applications"
+     "screen/applications",
+     "screen/school"
     ],
     "files": [
-     "Sources/Applications/ApplicationsView.swift"
+     "Sources/Applications/YourPicks.swift"
     ]
    },
    {
@@ -6408,8 +6413,8 @@
       "label": "Gate"
      },
      {
-      "to": "page/SystemPicksSheet",
-      "label": "System Picks"
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "screen/school",
@@ -6461,6 +6466,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -9425,22 +9434,23 @@
     ]
    },
    {
-    "id": "page/SystemPicksSheet",
-    "label": "System Picks (over Applications)",
+    "id": "page/PicksSheet",
+    "label": "Picks (over Applications)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
      "Go",
      "Applications",
-     "System Picks"
+     "Picks"
     ],
     "presses": 3,
     "viaLink": true,
     "from": [
-     "screen/applications"
+     "screen/applications",
+     "screen/school"
     ],
     "files": [
-     "Sources/Applications/ApplicationsView.swift"
+     "Sources/Applications/YourPicks.swift"
     ]
    },
    {
