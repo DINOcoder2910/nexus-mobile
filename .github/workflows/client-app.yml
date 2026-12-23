@@ -1,0 +1,56 @@
+name: client-app
+# Tests of nexus's (private) that need a real Windows computer. nexus's tools/client-ci.mjs does all of it and keeps this public log to step
+# names; what it makes leaves as one file sealed to the key in build.json. nexus is fetched silently: GitHub's own step prints commit titles.
+on:
+  push:
+    branches: ["claude/project-thread-xjp449"]
+    paths: ["build.json"]
+permissions:
+  contents: read
+concurrency:
+  group: client-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["walks", "codev"]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_QUIET: "true"
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: build.json, sparse-checkout-cone-mode: false, path: asked }
+      - id: r
+        run: |
+          jq -e '(.ref|test("^[0-9a-f]{40}$")) and (.to|test("^[A-Za-z0-9+/]{43}=$"))' asked/build.json > /dev/null
+          jq -r '"ref=\(.ref)\nto=\(.to)"' asked/build.json | tr -d '\r' >> "$GITHUB_OUTPUT"
+      - name: The version asked for
+        env:
+          DEPLOY_KEY: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          REF: ${{ steps.r.outputs.ref }}
+        run: |
+          k="$RUNNER_TEMP/deploy"; k="${k//\\//}"; umask 077; printf '%s\n' "$DEPLOY_KEY" > "$k"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$k.hosts"
+          icacls "$(cygpath -w "$k")" //inheritance:r //grant:r "$USERNAME:F" > /dev/null
+          export GIT_SSH_COMMAND="ssh -i '$k' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$k.hosts'" ok=1
+          git init -q nexus > /dev/null 2>&1
+          for i in 1 2 3; do git -C nexus fetch -q --no-tags --depth=1 git@github.com:DINOcoder2910/nexus.git "$REF" > /dev/null 2>&1 && ok=0 && break; sleep 5; done
+          rm -f "$k" "$k.hosts"
+          [ $ok = 0 ] && git -C nexus checkout -q --detach FETCH_HEAD > /dev/null 2>&1 || { echo "FAIL the version could not be fetched"; exit 1; }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Try
+        working-directory: nexus
+        env:
+          TO: ${{ steps.r.outputs.to }}
+          WHAT: ${{ matrix.what }}
+        run: node tools/client-ci.mjs run --version 0.0.1 --to "$TO" --what "$WHAT" --out ../sealed.bin 2> /dev/null
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "sealed-${{ matrix.what }}", path: sealed.bin, retention-days: 1, if-no-files-found: ignore }
