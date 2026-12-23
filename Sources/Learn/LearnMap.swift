@@ -41,7 +41,7 @@ final class LearnMap {
     @ObservationIgnored private var busy: Set<String> = []
 
     /// the university courses Nexus teaches from scratch, by a word in the class's name (the laptop's `UNI` in learn/registry.ts and learn.rs)
-    static let university = ["multivariable", "linear algebra"]
+    static let university = ["multivariable", "linear algebra", "differential equation"]
     static func isUniversity(_ w: Workstream) -> Bool { isUniversity(w.name + " " + w.folder) }
     static func isUniversity(_ name: String) -> Bool {
         let s = name.lowercased()
