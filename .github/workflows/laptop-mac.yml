@@ -41,7 +41,7 @@ jobs:
         run: python3 -u tools/laptop-mac/make_room.py
 
   mac:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
