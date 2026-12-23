@@ -1,10 +1,10 @@
-// covers: Sources/Money/*.swift, Sources/Screens/ProjectPart.swift, NC/SampleFolder.swift
+// covers: Sources/Money/*.swift, Sources/Common/TestHooks+Money.swift, NC/MoneyMap.swift, Sources/Screens/ProjectPart.swift, NC/SampleFolder.swift
 import XCTest
 import UIKit
 
-/// Money › What to do now (Dec 10 2026, the laptop's Money screen brought over through the shared backend), on sample data: Set up
-/// reads the Money ideas brief into streams, the link thrown into capture waits to be weighed, a next step typed on a stream that
-/// needs a look goes to What to do now, and Done takes it off. Screenshots are "money-…" (iPad) and "phone-money-…" (iPhone).
+/// Money (Dec 23 2026, the laptop's redesign: one step to do now, every stream in a picture, one table), on sample data: Set up reads
+/// the Money ideas brief into streams, the link thrown into capture waits to be weighed, a next step typed in a stream's row goes to
+/// What to do now, and Done takes it off; with fourteen streams (`-NexusTestMoney`), a mark in the picture goes to its row. Screenshots are "money-…" (iPad) and "phone-money-…" (iPhone).
 class MoneyPadTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -14,6 +14,7 @@ class MoneyPadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+        app.launchArguments = name.contains("testWithStreams") ? ["-NexusTestMoney"] : []
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
@@ -54,26 +55,77 @@ class MoneyPadTests: XCTestCase {
             shot("1-setup")
             setUp.tap()
         }
-        // the first stream that needs a look, whichever it is: testBrandPage's note may have moved the brief's first idea
-        // down the list (below the landscape iPad's first screen, out of the tree)
-        let next = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'money-next-'")).firstMatch
-        XCTAssertTrue(next.waitForExistence(timeout: 10), "no stream needs a look (no next step field)")
-        XCTAssertTrue(el("money-weigh-row").exists, "the captured link doesn't wait to be weighed")
+        // the first row is one without a next step, whichever it is: testBrandPage's note may have moved the brief's first idea down
+        let next = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'money-next-'")).firstMatch
+        XCTAssertTrue(down(to: next), "no stream's next step to type")
         let id = String(next.identifier.dropFirst("money-next-".count))
-        XCTAssertTrue(el("money-quiet-\(id)").exists, "the next step field isn't in its stream's row")
+        XCTAssertTrue(el("money-stream-\(id)").exists, "the next step isn't in its stream's row")
         next.tap()
-        next.typeText("List 10 shops you know\n")
+        app.typeText("List 10 shops you know\n")
         let now = el("money-now-\(id)")
-        // What to do now is at the top, and on the iPhone the typing left the page further down (a list's rows go as they leave)
-        var ups = 0
-        while phone && !now.waitForExistence(timeout: 3) && ups < 4 { app.swipeDown(velocity: .slow); ups += 1 }
-        XCTAssertTrue(now.waitForExistence(timeout: 10), "the next step isn't in What to do now")
+        // What to do now is at the top, and the typing left the page further down (a list's rows go as they leave)
+        XCTAssertTrue(up(to: now), "the next step isn't in What to do now")
         shot("2-now")
         let done = el("money-did-\(id)")
         XCTAssertTrue(done.exists, "no Done")
         done.tap()
         XCTAssertTrue(now.waitForNonExistence(timeout: 10), "Done didn't take it off")
         shot("3-done")
+        let weigh = el("money-weigh-open")
+        XCTAssertTrue(down(to: weigh), "the captured link doesn't wait to be weighed")
+        weigh.tap()
+        XCTAssertTrue(down(to: el("money-weigh-row")), "the captured link isn't under To weigh")
+    }
+
+    /// fourteen streams on their verdicts: what to do now, a mark that opens its row, the table narrowed to Claude's, and dark.
+    /// Last by name: its streams stay in the sample folder the other tests share.
+    func testWithStreams() {
+        openMoney()
+        XCTAssertTrue(el("money-now-websites-for-shops-you-know").waitForExistence(timeout: 10), "the step worth most doesn't lead")
+        shot("streams-1-top")
+        let mark = el("money-mark-packs")
+        XCTAssertTrue(down(to: mark), "Study packs isn't in the picture")
+        shot("streams-2-picture")
+        mark.tap()
+        let notes = el("money-notes-packs")
+        XCTAssertTrue(notes.waitForExistence(timeout: 8), "the mark didn't open its row")
+        shot("streams-3-row")
+        let claudes = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude ' AND label MATCHES 'Claude [0-9]+'")).firstMatch
+        XCTAssertTrue(up(to: claudes), "no Claude in the table's switch")
+        claudes.tap()
+        XCTAssertTrue(el("money-stream-guides").waitForExistence(timeout: 5), "Claude's streams aren't in its list")
+        XCTAssertFalse(el("money-stream-market-app").exists, "his own stream is in Claude's list")
+        shot("streams-4-claudes")
+        app.terminate()
+        app.launchArguments = ["-NexusTestMoney", "-NexusTestDark"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up again")
+        openMoney()
+        XCTAssertTrue(el("money-now").waitForExistence(timeout: 10), "Money isn't up in dark")
+        shot("streams-5-dark")
+    }
+
+    /// slow swipes until it is on the page (a list has only the rows near the screen)
+    func down(to e: XCUIElement) -> Bool {
+        for _ in 0..<8 {
+            if e.waitForExistence(timeout: 2) && e.isHittable { return true }
+            page().swipeUp(velocity: .slow)
+        }
+        return e.exists
+    }
+
+    func up(to e: XCUIElement) -> Bool {
+        for _ in 0..<8 {
+            if e.waitForExistence(timeout: 2) && e.isHittable { return true }
+            page().swipeDown(velocity: .slow)
+        }
+        return e.exists
+    }
+
+    /// Money's own list (the iPad's sidebar is a list too, and the first one)
+    func page() -> XCUIElement {
+        let lists = app.collectionViews.allElementsBoundByIndex
+        return lists.max { $0.frame.width < $1.frame.width } ?? app
     }
 
     /// Money › Brands: the sample brand's row on Money, its page (how to reach them, the research with what the last refresh
@@ -83,7 +135,7 @@ class MoneyPadTests: XCTestCase {
         let setUp = el("money-setup-go")
         if setUp.waitForExistence(timeout: 10) { setUp.tap() }
         let row = el("brand-row-ember-roasters")
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no row for the sample brand on Money")
+        XCTAssertTrue(down(to: row), "no row for the sample brand on Money")
         shot("brand-1-list")
         row.tap()
         XCTAssertTrue(el("brand-reach").waitForExistence(timeout: 10), "the brand page doesn't say how to reach them")

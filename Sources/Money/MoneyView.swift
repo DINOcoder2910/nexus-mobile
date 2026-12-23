@@ -1,170 +1,203 @@
 import SwiftUI
 import NexusCore
 
-/// Money › What to do now on the iPad and iPhone, as the laptop's (nexus `desktop/src/income/Money.tsx`, backend `money.rs` through
-/// SharedBackend, docs/data-format.md "Money streams"): every money stream from the Money ideas project's streams.yaml, the top next
-/// steps that are his ranked by what they're worth for the time, what he threw into Money ideas waiting for Claude to weigh, the
-/// streams gone quiet (type a next step, or Pause), Claude's and others' streams, and every stream. Done logs the step in Money ideas.
-/// The morning money run (the laptop's daily run through the connector) weighs, fills next steps and marks Reviewed.
+/// Money on the iPad and iPhone, as the laptop's (nexus `desktop/src/income/Money.tsx`, backend `money.rs` through SharedBackend,
+/// docs/data-format.md "Money streams"): the one step to do now, every stream in a picture placed by its verdict and sized by what it
+/// could bring (MoneyHero), every stream in one table with its next step typed in place (MoneyStreamRow), what he threw into Money
+/// ideas waiting for Claude to weigh, and the brands. Done logs the step in Money ideas. The morning money run (the laptop's daily run
+/// through the connector) weighs, fills next steps and marks Reviewed.
 struct MoneyView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var v: JSONValue?
+    @State private var streams: [MoneyMap.Stream] = []
+    @State private var colours: [String: String] = [:]
     @State private var loaded = false
     @State private var problem: String?
-    @State private var nextFor: [String: String] = [:]
-    @State private var allOpen = false
+    @State private var whose = MoneyMap.Whose.all
+    /// the stream whose row is lit and shows its notes
+    @State private var on: String?
+    @State private var goneOpen = false
+    @State private var weighOpen = false
     @State private var brands: JSONValue?
+    @State private var earned: String?
+    @State private var width: CGFloat = 0
 
     private func lines(_ k: String) -> [JSONValue] { v?[k]?.array ?? [] }
     private func s(_ x: JSONValue, _ k: String) -> String { x[k]?.string ?? "" }
-    private func n(_ x: JSONValue, _ k: String) -> Int? { x[k]?.number.map { Int($0) } }
-    private static let tier = ["go": "Go", "check": "Check first", "bet": "Bet", "watch": "Watch"]
+    private var wide: Bool { width >= 720 && !type.isAccessibilitySize }
 
     var body: some View {
-        List {
-            if let problem { Section { ProblemNote(what: problem).bareRow() } }
-            if loaded && v?["project"]?["id"]?.string == nil {
-                Section { Text("Start a project called Money ideas on the laptop's Projects: every money stream lives there, and this page tells you what to do next.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
-            } else if loaded && v?["set"]?.bool != true {
-                Section {
-                    Text("Track every way you're making money, so none gets forgotten: each stream gets a next step, who does it, how long it takes and what it could earn.").font(.nx(.callout)).foregroundStyle(Kit.muted)
-                    Button { Task { await run("moneySetup", []) } } label: { Label("Set up from Money ideas", systemImage: "indianrupeesign.circle") }
-                        .accessibilityIdentifier("money-setup-go")
-                }
-            } else if loaded {
-                Section { facts }
-                Section {
-                    if lines("now").isEmpty { Text("Nothing waits on you right now. Claude fills the next steps in the morning run.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
-                    ForEach(Array(lines("now").enumerated()), id: \.offset) { i, x in nowRow(x, i + 1) }
-                } header: { SectionTitle(title: "What to do now") }
-                if let list = brands?["brands"]?.array, !list.isEmpty { BrandsSection(brands: list) }
-                if !lines("weigh").isEmpty {
-                    Section {
-                        ForEach(Array(lines("weigh").enumerated()), id: \.offset) { _, w in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s(w, "text").isEmpty ? s(w, "title") : s(w, "text")).font(.nx(.callout)).lineLimit(3)
-                                Text(s(w, "date")).font(.nx(.caption)).foregroundStyle(Kit.muted)
-                            }
-                            .accessibilityIdentifier("money-weigh-row")
-                        }
-                    } header: { SectionTitle(title: "To weigh") } footer: { Text("What you threw into Money ideas; Claude weighs each one against your rules in the morning run.").font(.nx(.caption)) }
-                }
-                if !lines("quiet").isEmpty {
-                    Section {
-                        ForEach(Array(lines("quiet").enumerated()), id: \.offset) { _, x in quietRow(x) }
-                    } header: { SectionTitle(title: "Need a look") } footer: { Text("So no stream is forgotten.").font(.nx(.caption)) }
-                }
-                if !lines("claude").isEmpty {
-                    Section { ForEach(Array(lines("claude").enumerated()), id: \.offset) { _, x in mini(x, s(x, "next")) } } header: { SectionTitle(title: "Claude is on it") }
-                }
-                if !lines("others").isEmpty {
-                    Section { ForEach(Array(lines("others").enumerated()), id: \.offset) { _, x in mini(x, s(x, "waits").isEmpty ? s(x, "next") : s(x, "waits")) } } header: { SectionTitle(title: "Waiting on others") }
-                }
-                Section {
-                    DisclosureGroup(isExpanded: $allOpen) {
-                        ForEach(Array(lines("streams").enumerated()), id: \.offset) { _, x in streamRow(x) }
-                    } label: { Text("Every stream (\(lines("streams").count))").font(.nx(.body, .semibold)) }
-                        .accessibilityIdentifier("money-streams")
+        ScrollViewReader { proxy in
+            List {
+                if !loaded {
+                    EmptyView()
+                } else if let file = v?["broken"]?.string {
+                    Section { ProblemNote(what: "\(s(v ?? .null, "file")) could not be read: \(file)").bareRow() }
+                } else if v?["project"]?["id"]?.string == nil {
+                    Section { Text("Start a project called Money ideas on the laptop's Projects: every money stream lives there, and this page tells you what to do next.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
+                } else if v?["set"]?.bool != true {
+                    Section { setUp }
+                } else {
+                    page(proxy)
                 }
             }
+            .listStyle(.insetGrouped)
         }
-        .listStyle(.insetGrouped)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .safeAreaInset(edge: .bottom) {
+            // in sight wherever the row that failed is
+            if let problem { ProblemNote(what: problem).padding(.horizontal, 16).padding(.bottom, 8) }
+        }
         .navigationTitle("Money")
         .task(id: store.snapshot.loadedAt) { await load() }
         .refreshable { await load() }
     }
 
+    private var setUp: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Every way you make money, in one place").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+            Text("Each idea in your Money ideas list becomes a stream with a next step, who does it and what it could bring.").font(.nx(.callout)).foregroundStyle(Kit.muted)
+            Button { Task { await run("moneySetup", []) } } label: { Label("Set up from Money ideas", systemImage: "indianrupeesign.circle").frame(minHeight: 30) }
+                .mainButton()
+                .accessibilityIdentifier("money-setup-go")
+        }
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder private func page(_ proxy: ScrollViewProxy) -> some View {
+        Section { facts.padding(.horizontal, 4).bareRow() }
+        Section {
+            MoneyHero(now: lines("now").map { MoneyMap.Stream($0) }, streams: streams, colours: colours, earned: earned, on: on, brands: brandNames,
+                      done: { id in Task { await set(id, [("did", .bool(true))]) } }, talk: talk, pick: { show($0, proxy) })
+                .bareRow()
+        }
+        table
+        weigh
+        if let list = brands?["brands"]?.array, !list.isEmpty { BrandsSection(brands: list) }
+    }
+
+    /// how many streams are open, what is missing, when Claude last went through them
     private var facts: some View {
-        let q = lines("quiet").count, w = lines("weigh").count
+        let open = streams.filter(\.open).count
+        let missing = MoneyMap.missing(streams, needLook: lines("quiet").count)
         let reviewed = v?["reviewed"]?.string ?? ""
-        let due = v?["reviewDue"]?.bool == true
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(Self.factLine(open: n(v ?? .null, "open") ?? 0, quiet: q, weigh: w)).font(.nx(.callout, .semibold))
-            Text(reviewed.isEmpty ? "Not reviewed yet" : reviewed == store.today ? "Reviewed today" : "Reviewed \(reviewed)")
-                .font(.nx(.caption)).foregroundStyle(due ? Theme.late : Kit.muted).accessibilityIdentifier("money-reviewed")
+        return FlowRow(spacing: 14) {
+            Text("\(open) \(open == 1 ? "stream" : "streams") open").foregroundStyle(Kit.ink)
+            if missing.noStep > 0 { Text("\(missing.noStep) without a next step").foregroundStyle(Theme.soon) }
+            if missing.quiet > 0 { Text("\(missing.quiet) gone quiet").foregroundStyle(Theme.soon) }
+            Text(reviewed.isEmpty ? "Not reviewed yet" : reviewed == store.today ? "Reviewed today" : "Reviewed \(Days.label(reviewed))")
+                .foregroundStyle(Kit.muted).accessibilityIdentifier("money-reviewed")
         }
+        .font(.nx(.subheadline))
     }
 
-    static func factLine(open: Int, quiet: Int, weigh: Int) -> String {
-        var out: String = "\(open) streams open"
-        if quiet > 0 { out += " · \(quiet) need a look" }
-        if weigh > 0 { out += " · \(weigh) to weigh" }
-        return out
-    }
+    // MARK: the table
 
-    private func nowFacts(_ x: JSONValue) -> String {
-        var parts: [String] = [s(x, "title")]
-        if let t = Self.tier[s(x, "tier")] { parts.append(t) }
-        if let m = n(x, "mins") { parts.append("\(m) min") }
-        if let w = n(x, "worth") { parts.append("₹\(w)/mo") }
-        parts.append(contentsOf: brandNames(s(x, "id")))
-        return parts.joined(separator: " · ")
-    }
-
-    private func nowRow(_ x: JSONValue, _ i: Int) -> some View {
-        let id = s(x, "id")
-        return HStack(alignment: .center, spacing: 12) {
-            Text("\(i)").font(.nx(.title3, .semibold)).foregroundStyle(i == 1 ? Theme.accent : Kit.muted).frame(width: 22)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(s(x, "who") == "parent" ? "Ask a parent: \(s(x, "next"))" : s(x, "next")).font(.nx(.body, .semibold))
-                Text(nowFacts(x)).font(.nx(.caption)).foregroundStyle(Kit.muted)
-            }
-            Spacer(minLength: 8)
-            Button { Task { await run("moneyStream", [("stream", .string(id)), ("did", .bool(true))]) } } label: { Label("Done", systemImage: "checkmark") }
-                .softButton().accessibilityIdentifier("money-did-\(id)")
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("money-now-\(id)")
-    }
-
-    private func quietRow(_ x: JSONValue) -> some View {
-        let id = s(x, "id")
-        let q = n(x, "quiet") ?? 0
-        let why = s(x, "why") == "no next step" ? "no next step" : q >= 999 ? "quiet" : "quiet \(q) days"
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(s(x, "title")).font(.nx(.body, .semibold))
-                Text(why).font(.nx(.caption, .semibold)).foregroundStyle(Theme.late)
-                Spacer()
-                Button("Pause") { Task { await run("moneyStream", [("stream", .string(id)), ("state", .string("paused"))]) } }.font(.nx(.caption)).buttonStyle(.borderless)
-            }
-            TextField("Its next step…", text: Binding(get: { nextFor[id] ?? "" }, set: { nextFor[id] = $0 }))
-                .textFieldStyle(.kit)
-                .onSubmit {
-                    let t = (nextFor[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !t.isEmpty else { return }
-                    nextFor[id] = nil
-                    Task { await run("moneyStream", [("stream", .string(id)), ("next", .string(t))]) }
+    private var table: some View {
+        let rows = MoneyMap.rows(streams, whose)
+        let gone = whose == .all ? MoneyMap.gone(streams) : []
+        return Section {
+            filter
+            if wide && !rows.isEmpty { MoneyStreamRow.heading }
+            if rows.isEmpty { Text(emptyWords).font(.nx(.callout)).foregroundStyle(Kit.muted) }
+            ForEach(rows, id: \.rowKey) { row($0) }
+            if !gone.isEmpty {
+                Button { withAnimation(still ? nil : Kit.snap) { goneOpen.toggle() } } label: {
+                    Text(goneOpen ? "Hide done and cut" : "Show \(gone.count) done or cut").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
+                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle())
                 }
-                .accessibilityIdentifier("money-next-\(id)")
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("money-gone")
+                if goneOpen { ForEach(gone, id: \.rowKey) { row($0) } }
+            }
+        } header: { SectionTitle(title: "Every stream") }
+    }
+
+    private var filterItems: [(MoneyMap.Whose, String)] {
+        let words: [MoneyMap.Whose: String] = [.all: "All", .you: "You", .claude: "Claude", .other: "Waiting"]
+        return MoneyMap.Whose.allCases.map { ($0, "\(words[$0] ?? "") \(MoneyMap.count(streams, $0))") }
+    }
+
+    /// whose move it is: the switch, or a menu where its words don't fit
+    private var filter: some View {
+        ViewThatFits(in: .horizontal) {
+            KitSwitch(items: filterItems, selection: $whose).fixedSize()
+            Picker("Whose move it is", selection: $whose) { ForEach(filterItems, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.menu)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("money-quiet-\(id)")
+        .accessibilityLabel("Whose move it is")
+        .accessibilityIdentifier("money-whose")
     }
 
-    private func mini(_ x: JSONValue, _ sub: String) -> some View {
+    private var emptyWords: String {
+        switch whose {
+        case .all: return "No streams yet. The morning run adds them from what you put in Money ideas."
+        case .you: return "No stream waits on you."
+        case .claude: return "Claude has nothing of yours right now."
+        case .other: return "You are not waiting for anybody."
+        }
+    }
+
+    private func row(_ x: MoneyMap.Stream) -> some View {
+        MoneyStreamRow(s: x, colour: colours[x.id], brands: brandNames(x.id), states: (v?["states"]?.array ?? []).compactMap(\.string), on: on == x.id, wide: wide,
+                       press: { withAnimation(still ? nil : Kit.snap) { on = on == x.id ? nil : x.id } }, talk: { talk(x) },
+                       set: { args in Task { await set(x.id, args) } })
+    }
+
+    /// a mark opens its stream's row, whatever the table is narrowed to
+    private func show(_ id: String, _ proxy: ScrollViewProxy) {
+        guard let x = streams.first(where: { $0.id == id }) else { return }
+        whose = MoneyMap.filter(whose, showing: id, in: streams)
+        on = id
+        Task {
+            // the list has the row once this change is drawn
+            try? await Task.sleep(for: .milliseconds(60))
+            withAnimation(still ? nil : Kit.spring) { proxy.scrollTo(x.rowKey, anchor: .center) }
+        }
+    }
+
+    // MARK: to weigh
+
+    @ViewBuilder private var weigh: some View {
+        let list = lines("weigh")
+        if !list.isEmpty {
+            Section {
+                Button { withAnimation(still ? nil : Kit.snap) { weighOpen.toggle() } } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(list.count) \(list.count == 1 ? "idea" : "ideas") to weigh").font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                            Text("Claude checks each against your rules in the morning").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint).rotationEffect(.degrees(weighOpen ? 90 : 0))
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(weighOpen ? "Open" : "Closed")
+                .accessibilityIdentifier("money-weigh-open")
+                if weighOpen { ForEach(Array(list.enumerated()), id: \.offset) { _, w in capture(w) } }
+            }
+        }
+    }
+
+    private func capture(_ w: JSONValue) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(s(x, "title")).font(.nx(.body, .semibold))
-            Text(sub).font(.nx(.caption)).foregroundStyle(Kit.muted)
+            Text(s(w, "text").isEmpty ? s(w, "title") : s(w, "text")).font(.nx(.callout)).lineLimit(3)
+            Text(Days.label(s(w, "date"))).font(.nx(.footnote)).foregroundStyle(Kit.muted)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("money-weigh-row")
     }
 
-    private func streamRow(_ x: JSONValue) -> some View {
-        let open = x["open"]?.bool != false
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(s(x, "title")).font(.nx(.callout, .semibold))
-            Text(streamFacts(x, open: open))
-                .font(.nx(.caption)).foregroundStyle(Kit.muted)
-        }
-        .opacity(open ? 1 : 0.55)
-    }
+    // MARK: reading and saving
 
-    private func streamFacts(_ x: JSONValue, open: Bool) -> String {
-        var parts: [String] = [Self.tier[s(x, "tier")] ?? "Bet"]
-        parts.append(s(x, "next").isEmpty ? "no next step" : s(x, "next"))
-        if !open, let st = x["state"]?.string { parts.append(st) }
-        parts.append(contentsOf: brandNames(s(x, "id")))
-        return parts.joined(separator: " · ")
+    /// Claude's chat beside (iPad) or over (iPhone) this page, with the question written and not sent
+    private func talk(_ x: MoneyMap.Stream) {
+        ClaudeChatSession.open(looking: "Money", draft: "Help me with my next money step for “\(x.title)”: \(x.next)")
     }
 
     /// the brands a stream is part of (Money › Brands), named on its row
@@ -172,14 +205,23 @@ struct MoneyView: View {
         (brands?["byStream"]?[id]?.array ?? []).compactMap { $0["name"]?.string }
     }
 
+    private func set(_ id: String, _ args: [(String, JSONValue)]) async {
+        await run("moneyStream", [("stream", .string(id))] + args)
+    }
+
     private func load() async {
         let folder = store.folder
         do {
             v = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("money", [], folder: folder) }.value
+            streams = lines("streams").map { MoneyMap.Stream($0) }
+            colours = MoneyMap.colours(streams)
             problem = nil
         } catch { problem = "Couldn't read the money streams: \(error.localizedDescription)" }
         // a core built before brands.rs has no `brands`: the section stays away
         brands = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("brands", [], folder: folder) }.value
+        // what came in so far is the ventures' own log, kept on the laptop's Money
+        let income = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("income", [], folder: folder) }.value
+        earned = MoneyMap.sums((income?["total"]?.object ?? []).compactMap { cur, n in n.number.map { (cur, $0) } })
         loaded = true
     }
 
@@ -188,9 +230,11 @@ struct MoneyView: View {
         let folder = store.folder
         do {
             _ = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call(cmd, args, folder: folder) }.value
-            problem = nil
             store.reload()
-        } catch { problem = "Couldn't save that: \(error.localizedDescription)" }
-        await load()
+            await load()
+        } catch {
+            await load()
+            problem = "Couldn't save that: \(error.localizedDescription)"
+        }
     }
 }
