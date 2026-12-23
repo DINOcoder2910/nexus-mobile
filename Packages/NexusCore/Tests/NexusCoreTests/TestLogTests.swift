@@ -102,6 +102,10 @@ final class TestLogTests: XCTestCase {
 
         let t = d.tries[0]
         XCTAssertNil(TestLog.editArgs(t, v: t.v, fields: d.fields, note: t.note, out: true, why: t.why))
+        let was = try XCTUnwrap(TestLog.moment(t.at))
+        XCTAssertNil(TestLog.editArgs(t, v: t.v, fields: d.fields, note: t.note, out: true, why: t.why, at: was), "the same time is no change")
+        let later = try XCTUnwrap(TestLog.editArgs(t, v: t.v, fields: d.fields, note: t.note, out: true, why: t.why, at: was.addingTimeInterval(60)))
+        XCTAssertEqual(JSONValue.object(later).text, #"{"at":"\#(TestLog.stamp(was.addingTimeInterval(60)))"}"#)
         var v = t.v
         v["volt"] = nil; v["lifted"] = .text("One")
         let edit = try XCTUnwrap(TestLog.editArgs(t, v: v, fields: d.fields, note: "", dropped: t.photos, out: false, why: t.why))

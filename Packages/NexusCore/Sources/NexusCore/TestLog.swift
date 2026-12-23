@@ -466,10 +466,22 @@ public enum TestLog {
         return .object(o)
     }
 
+    /// a try's time as the file writes it, his local time: 2026-12-23T14:05
+    public static func stamp(_ d: Date) -> String { clock.string(from: d) }
+    public static func moment(_ at: String) -> Date? { clock.date(from: String(at.prefix(16))) }
+    private static var clock: DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return f
+    }
+
     /// `trialEdit`'s arguments for what changed on a try (after id, test and try); nil when nothing did.
     public static func editArgs(_ was: Try, v: [String: Value], fields: [Field], note: String, dropped: [String] = [], photos: [Data] = [],
-                                out: Bool, why: String) -> [(String, JSONValue)]? {
+                                out: Bool, why: String, at: Date? = nil) -> [(String, JSONValue)]? {
         var args: [(String, JSONValue)] = []
+        if let at, let old = moment(was.at), stamp(at) != stamp(old) { args.append(("at", .string(stamp(at)))) }
         var changed: [(String, JSONValue)] = []
         for f in fields where !f.hidden && was.v[f.id] != v[f.id] { changed.append((f.id, v[f.id]?.json ?? .null)) }
         if !changed.isEmpty { args.append(("v", .object(changed))) }

@@ -267,6 +267,7 @@ struct TryEditSheet: View {
     @State private var note: String
     @State private var out: Bool
     @State private var why: String
+    @State private var at: Date
     @State private var dropped: [String] = []
     @State private var added: [Data] = []
     @State private var bad: Set<String> = []
@@ -282,6 +283,7 @@ struct TryEditSheet: View {
         _note = State(initialValue: attempt.note)
         _out = State(initialValue: attempt.out)
         _why = State(initialValue: attempt.why)
+        _at = State(initialValue: TestLog.moment(attempt.at) ?? Date())
     }
 
     private var fields: [TestLog.Field] { model.detail?.fields ?? [] }
@@ -290,7 +292,10 @@ struct TryEditSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text(when).font(.nx(.callout)).foregroundStyle(Kit.muted)
+                    if !editable || attempt.by != nil { Text(when).font(.nx(.callout)).foregroundStyle(Kit.muted) }
+                    if editable {
+                        DatePicker("When", selection: $at).font(.nx(.body)).accessibilityIdentifier("trial-when")
+                    }
                     Group {
                         ForEach(fields.filter { !$0.hidden }) { f in
                             TestLogInput(field: f, value: Binding(get: { v[f.id] }, set: { v[f.id] = $0 })) { isBad in
@@ -376,7 +381,7 @@ struct TryEditSheet: View {
     private func save() {
         guard !saving else { return }
         guard bad.isEmpty else { problem = "One of the numbers can't be read yet."; return }
-        guard let args = TestLog.editArgs(attempt, v: v, fields: fields, note: note, dropped: dropped, photos: added, out: out, why: why) else { dismiss(); return }
+        guard let args = TestLog.editArgs(attempt, v: v, fields: fields, note: note, dropped: dropped, photos: added, out: out, why: why, at: at) else { dismiss(); return }
         send(args, photos: !added.isEmpty)
     }
 
