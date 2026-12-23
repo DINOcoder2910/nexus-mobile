@@ -387,19 +387,31 @@ struct RecordingPage: View {
         tasked
         // the one Capture box, kept with this meeting (its own sheet: this page can be in a sheet itself)
         .sheet(item: $capturing, onDismiss: { load() }) { start in CaptureSheet(start: start) }
-        .sheet(item: Binding(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })) { item in
-            HeardDateSheet(store: calendar.ek, date: item.d, calendar: calendar.newEventCalendar) { dateSheet = nil; calendar.reloadCalendars() }.ignoresSafeArea()
-        }
-        .sheet(item: Binding(get: { bigPicture.map { PicItem(p: $0) } }, set: { bigPicture = $0?.p })) { item in
-            NavigationStack {
-                ScrollView([.horizontal, .vertical]) {
-                    if let img = UIImage(contentsOfFile: folder.appendingPathComponent(item.p.file).path) { Image(uiImage: img).resizable().scaledToFit() }
-                }
-                .navigationTitle(Recordings.clock(item.p.at))
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { bigPicture = nil } }
-                    ToolbarItem(placement: .bottomBar) { Button("Play from here") { bigPicture = nil; seek(item.p.at) } }
-                }
+        .sheet(item: dateItem) { item in heardDate(item) }
+        .sheet(item: pictureItem) { item in bigPicturePage(item) }
+    }
+
+    private var dateItem: Binding<DateItem?> {
+        Binding<DateItem?>(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })
+    }
+    private var pictureItem: Binding<PicItem?> {
+        Binding<PicItem?>(get: { bigPicture.map { PicItem(p: $0) } }, set: { bigPicture = $0?.p })
+    }
+
+    private func heardDate(_ item: DateItem) -> some View {
+        HeardDateSheet(store: calendar.ek, date: item.d, calendar: calendar.newEventCalendar) { dateSheet = nil; calendar.reloadCalendars() }
+            .ignoresSafeArea()
+    }
+
+    private func bigPicturePage(_ item: PicItem) -> some View {
+        NavigationStack {
+            ScrollView([.horizontal, .vertical]) {
+                if let img = UIImage(contentsOfFile: folder.appendingPathComponent(item.p.file).path) { Image(uiImage: img).resizable().scaledToFit() }
+            }
+            .navigationTitle(Recordings.clock(item.p.at))
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { bigPicture = nil } }
+                ToolbarItem(placement: .bottomBar) { Button("Play from here") { bigPicture = nil; seek(item.p.at) } }
             }
         }
     }
