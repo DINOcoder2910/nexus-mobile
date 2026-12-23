@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsBuilds.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
 import XCTest
 import UIKit
 
