@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{PlannerView,WorkstreamView}.swift, Sources/Shell/{WorkstreamActions,SubjectPage,PersonCard}.swift, Sources/Calendar/CalendarView.swift, NC/{Workstreams,PlannerShow,Planning,CaptureParse,PersonPage}.swift
+// covers: Sources/Screens/{PlannerView,WorkstreamView}.swift, Sources/Shell/{WorkstreamActions,SubjectPage,PersonOverview,TutorLearns}.swift, Sources/Calendar/CalendarView.swift, NC/{Workstreams,PlannerShow,Planning,CaptureParse,PersonPage,PersonTimeline,PersonMet}.swift
 import XCTest
 import UIKit
 
@@ -358,7 +358,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("decision", "Apply ED to Columbia").exists, "her decision isn't listed")
         shot("ws-person")
 
-        // where things stand with her, above her sessions: the inbox task waiting on "Lee", her last session, her Brain page
+        // where things stand with her, above the one timeline (PersonOverview): the inbox task waiting on "Lee", her last session, her Brain page
         let personOwes = row("person-owes", "Recommendation letter")
         tries = 0
         while !(personOwes.exists && personOwes.isHittable) && tries < 4 { page.swipeDown(velocity: .slow); tries += 1 }
@@ -368,6 +368,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("person-last-contact", "9 days ago").exists, "no last contact from her session")
         XCTAssertTrue(row("person-brain-notes", "Wants drafts two days early").exists, "her Brain notes aren't shown")
         XCTAssertTrue(row("person-brain-log", "Went through the college list").exists, "her Brain log isn't shown")
+        XCTAssertTrue(row("person-empty", "no meeting booked").exists || el("person-next").exists, "neither a next meeting nor the line for what is empty")
+        XCTAssertGreaterThan(row("session", "College list").frame.minY, row("person-last-contact", "9 days ago").frame.minY, "the timeline stands above where things stand")
         shot("ws-person-card")
         tries = 0
         // (well above the foot: the last move's toast stands there, and its Undo took the tap)
