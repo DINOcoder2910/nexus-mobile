@@ -19,6 +19,9 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 
 - `parts/cases.json`: Claude's answers with Nexus parts (`desktop/src/claude/partslang.ts`, NexusCore `ClaudeParts.swift`): a reply cut into
   words and ```ui blocks, a block's small OpenUI Lang read into its root part (`dev/unit-claude-parts.mjs` runs them on the laptop).
+- `clients.json`: a client's files in the data folder (`docs/clients.md`) and what both apps read out of them: unread, the last item, each
+  computer's version and whether it is behind, a draft, the requests' counts, who has each update, the badge. The backend's `clients::tests`
+  runs `clientsList` on them, NexusCore's `ClientsTests.swift` `Clients.all`.
 - `repeat/`: repeating tasks (`every:`; the core's `repeat.rs`, NexusCore `Repeat` and `Planning`). `cases.json` `falls`: the rule's next
   day from a day, whether it is live and whether it falls that day (the old app's `parseEvery` runs these too); `ticks`: the `ticked:`
   list after a tick or untick of a day. `plan/`: a data folder and `case.json` with Today's plan and the days ahead with repeats on

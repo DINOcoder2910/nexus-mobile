@@ -1,0 +1,76 @@
+{
+  "about": "The Clients files of an invented client (docs/clients.md, In the data folder) and what both apps must read out of them. files: a path in the data folder and its text; a list is a file of lines (an object is written as JSON on one line, a string stands as it is), an object is a JSON file. expect: the laptop's clientsList, less what only the laptop knows (keys, who asked to come in); badge is unread + ready + stuck over all clients.",
+  "files": {
+    "clients/northgate/client.json": {
+      "id": "northgate", "name": "Northgate", "app": "northgate-orders", "appName": "Northgate Orders", "look": { "main": "#1F5FBF", "second": "#F2A33A" },
+      "people": [
+        { "id": "asha", "name": "Asha", "role": "Sales", "added": "2026-03-01T09:00:00+00:00", "off": false },
+        { "id": "ravi", "name": "Ravi", "role": "Stores", "added": "2026-03-02T09:00:00+00:00", "off": false }
+      ],
+      "loop": { "read": true, "fix": "ask" }
+    },
+    "clients/Not A Client/client.json": { "id": "Not A Client", "name": "Skipped: its folder's name is no id", "people": [] },
+    "clients/empty/notes.txt": "A folder with no client.json is no client.",
+    "clients/northgate/asha/talk.jsonl": [
+      { "id": "1772500000000-aaaaaa", "from": "them", "at": "2026-03-03T01:06:40Z", "kind": "message", "text": "Good morning" },
+      { "id": "1772500060000-bbbbbb", "from": "me", "at": "2026-03-03T01:07:40Z", "kind": "message", "text": "Morning, how is it going?", "state": "got", "to": ["mac-1"] },
+      { "id": "1772500120000-cccccc", "from": "them", "at": "2026-03-03T01:08:40Z", "kind": "feedback", "text": "The total is wrong", "screen": "Orders", "part": "Total", "version": "1.9.0", "files": [{ "name": "screen.png", "path": "clients/northgate/asha/files/1772500120000-cccccc-0.png" }] },
+      { "id": "1772500030000-dddddd", "from": "them", "at": "2026-03-03T01:07:10Z", "kind": "message", "text": "Sent while I was offline", "late": true },
+      { "id": "1772500180000-eeeeee", "from": "them", "at": "2026-03-03T01:09:40Z", "kind": "message", "text": "  Can it export to Excel?  " }
+    ],
+    "clients/northgate/asha/seen.json": { "last": "1772500120000-cccccc", "at": "2026-03-03T01:09:00+00:00" },
+    "clients/northgate/asha/draft.json": { "text": "Yes, which columns do you need?", "why": "She asked for Excel.", "by": "loop", "at": "2026-03-03T01:10:00+00:00" },
+    "clients/northgate/asha/status.json": { "devices": {
+      "win-1": { "version": "1.9.0", "os": "windows", "osVersion": "11", "seen": "2026-03-02T08:00:00Z", "startMs": 1400, "errors": 0, "statusAt": "2026-03-02T08:00:00Z" },
+      "mac-1": { "version": "1.10.0", "os": "darwin", "osVersion": "15.3", "seen": "2026-03-03T01:09:40.250Z", "startMs": 900, "errors": 2, "statusAt": "2026-03-03T01:09:41Z" }
+    } },
+    "clients/northgate/ravi/talk.jsonl": [
+      { "id": "1772510000000-aaaaaa", "from": "them", "at": "2026-03-03T03:53:20Z", "kind": "message", "text": "The app is slow to open" },
+      "{\"id\":\"1772510060000-bbbbbb\",\"from\":\"them\",\"text\":\"cut sho"
+    ],
+    "clients/northgate/ravi/status.json": { "devices": {
+      "win-2": { "version": "1.10.0", "os": "windows", "osVersion": "10", "seen": "2026-03-03T03:50:00Z", "startMs": 5200, "errors": 0, "statusAt": "2026-03-03T03:50:00Z" }
+    } },
+    "clients/northgate/updates.jsonl": [
+      { "version": "1.9.0", "os": "windows", "title": "Orders by branch", "for": ["*"], "at": "2026-02-01T09:00:00+00:00", "how": "link", "state": "sent" },
+      { "version": "1.10.0", "os": "windows", "title": "Faster search", "for": ["*"], "at": "2026-02-10T09:00:00+00:00", "how": "link", "state": "sent" },
+      { "version": "1.10.0", "os": "macos", "title": "Faster search", "for": ["asha"], "at": "2026-02-10T09:05:00+00:00", "how": "link", "state": "sent" },
+      { "version": "1.11.0", "os": "windows", "title": "Stores", "for": ["ravi"], "at": "2026-03-01T09:00:00+00:00", "how": "link", "state": "sent" },
+      { "version": "1.12.0", "os": "windows", "title": "Taken back", "for": ["*"], "at": "2026-03-02T09:00:00+00:00", "how": "link", "state": "sent", "withdrawn": true },
+      { "version": "1.13.0", "os": "macos", "title": "Given by hand", "for": ["*"], "at": "2026-03-02T10:00:00+00:00", "how": "file", "state": "saved" }
+    ],
+    "clients/northgate/work.jsonl": [
+      { "id": "w-1", "at": "2026-03-03T01:10:00+00:00", "kind": "problem", "title": "The total is wrong", "what": "", "needsFix": true, "items": [{ "person": "asha", "id": "1772500120000-cccccc" }], "state": "ready" },
+      { "id": "w-2", "at": "2026-03-03T01:10:00+00:00", "kind": "problem", "title": "Slow to open", "what": "", "needsFix": true, "items": [{ "person": "ravi", "id": "1772510000000-aaaaaa" }], "state": "stuck", "why": "It needs the keys." },
+      { "id": "w-3", "at": "2026-03-03T01:10:00+00:00", "kind": "change", "title": "Export to Excel", "what": "", "needsFix": true, "items": [{ "person": "asha", "id": "1772500180000-eeeeee" }], "state": "asked" },
+      { "id": "w-4", "at": "2026-03-03T01:10:00+00:00", "kind": "change", "title": "Bigger text", "what": "", "needsFix": true, "items": [], "state": "working" },
+      { "id": "w-5", "at": "2026-02-20T01:10:00+00:00", "kind": "change", "title": "Orders by day", "what": "", "needsFix": true, "items": [], "state": "shipped" },
+      { "id": "w-6", "at": "2026-02-20T01:10:00+00:00", "kind": "change", "title": "Stores first", "what": "", "needsFix": true, "items": [], "state": "sent", "version": "1.11.0" },
+      { "id": "w-7", "at": "2026-02-20T01:10:00+00:00", "kind": "question", "title": "Where is Help?", "what": "", "needsFix": false, "items": [], "state": "closed" },
+      { "id": "w-8", "at": "2026-02-20T01:10:00+00:00", "kind": "change", "title": "A state neither app knows is passed over", "what": "", "needsFix": true, "items": [], "state": "dreaming" }
+    ]
+  },
+  "expect": {
+    "unread": 3,
+    "badge": 5,
+    "clients": [{
+      "id": "northgate", "name": "Northgate", "appName": "Northgate Orders", "unread": 3,
+      "requests": { "ready": 1, "stuck": 1, "open": 4 },
+      "newest": { "macos": "1.10.0", "windows": "1.11.0" },
+      "people": [
+        { "id": "asha", "unread": 2, "draft": true, "last": { "from": "them", "kind": "message", "text": "Can it export to Excel?", "at": "2026-03-03T01:09:40Z" },
+          "versions": [{ "os": "macos", "version": "1.10.0", "behind": false }, { "os": "windows", "version": "1.9.0", "behind": true }] },
+        { "id": "ravi", "unread": 1, "draft": false, "last": { "from": "them", "kind": "message", "text": "The app is slow to open", "at": "2026-03-03T03:53:20Z" },
+          "versions": [{ "os": "windows", "version": "1.10.0", "behind": true }] }
+      ],
+      "updates": [
+        { "version": "1.9.0", "os": "windows", "has": ["asha/win-1", "ravi/win-2"] },
+        { "version": "1.10.0", "os": "windows", "has": ["ravi/win-2"] },
+        { "version": "1.10.0", "os": "macos", "has": ["asha/mac-1"] },
+        { "version": "1.11.0", "os": "windows", "has": [] },
+        { "version": "1.12.0", "os": "windows", "has": [] },
+        { "version": "1.13.0", "os": "macos", "has": [] }
+      ]
+    }]
+  }
+}

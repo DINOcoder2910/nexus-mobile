@@ -1,0 +1,99 @@
+import Foundation
+
+/// An invented client for the UI tests, as the laptop would have written it: Northgate and its app Northgate Orders, with Asha and Ravi.
+/// The test hook writes `files` into its throwaway data folder and draws a picture at each of `pictures`.
+public enum ClientsSample {
+    public static let client = "northgate"
+    public static let asha = "asha"
+    public static let ravi = "ravi"
+    /// Claude's draft for Asha.
+    public static let draftText = "Thank you, I can see it. I'm fixing the total now. And yes to Excel: which columns do you want in it?"
+
+    /// The files as [path in the data folder: text], their times counted back from `now`. Asha has one unread message, feedback on a
+    /// screen with a picture and a draft of Claude's; her Mac is a version behind. Ravi's Windows computer couldn't install the newest.
+    /// The requests: one each ready, stuck, working, asked and sent.
+    public static func files(now: Date) -> [String: String] { made(now).files }
+
+    /// The pictures the talk refers to, as paths in the data folder, for the app to draw.
+    public static func pictures(now: Date) -> [String] { made(now).pictures }
+
+    private static func made(_ now: Date) -> (files: [String: String], pictures: [String]) {
+        let base = "\(Clients.folder)/\(client)"
+        func at(_ minutes: Double) -> String { Clients.stamp(now.addingTimeInterval(-minutes * 60), TimeZone(secondsFromGMT: 0) ?? .current) }
+        func id(_ minutes: Double, _ end: String) -> String { String(format: "%013lld-", Int64((now.timeIntervalSince1970 - minutes * 60) * 1000)) + end }
+        func o(_ pairs: (String, JSONValue)...) -> JSONValue { .object(pairs) }
+        func s(_ t: String) -> JSONValue { .string(t) }
+        func lines(_ l: [JSONValue]) -> String { l.map { $0.text + "\n" }.joined() }
+        let day = 1440.0
+
+        let hello = id(2 * day, "a10001"), total = id(180, "a10003"), excel = id(12, "a10005")
+        let slow = id(day + 60, "b20001"), stores = id(9 * day, "b20000")
+        let picture = "\(base)/\(asha)/files/\(total)-0.png"
+
+        func said(_ id: String, _ minutes: Double, _ text: String, _ more: (String, JSONValue)...) -> JSONValue {
+            .object([("id", s(id)), ("from", s("them")), ("at", s(at(minutes))), ("kind", s("message")), ("text", s(text))] + more)
+        }
+        func wrote(_ end: String, _ minutes: Double, _ text: String, _ state: String) -> JSONValue {
+            o(("id", s(id(minutes, end))), ("from", s("me")), ("at", s(at(minutes))), ("kind", s("message")), ("text", s(text)), ("state", s(state)))
+        }
+        let ashaTalk = [
+            said(hello, 2 * day, "Good morning. The new search is much faster, thank you."),
+            wrote("a10002", 2 * day - 20, "Good to hear. Tell me if anything looks off.", "got"),
+            said(total, 180, "The total here counts every branch, not only mine.", ("version", s("1.2.0"))).setting("kind", s("feedback"))
+                .setting("screen", s("Orders")).setting("part", s("Total")).setting("files", .array([o(("name", s("orders.png")), ("path", s(picture)))])),
+            wrote("a10004", 170, "I see it, looking now.", "sent"),
+            said(excel, 12, "Could the orders also go out to Excel?"),
+        ]
+        let raviTalk = [
+            said(stores, 9 * day, "Please put my stores first in the list."),
+            said(slow, day + 60, "It takes long to open in the morning. Also, can the text be bigger?"),
+            wrote("b20002", day, "Thanks Ravi, I'm on both.", "got"),
+        ]
+
+        func work(_ item: String, _ person: String, _ minutes: Double, _ kind: String, _ title: String, _ what: String, _ state: String, _ more: [(String, JSONValue)] = [], end: String = "") -> JSONValue {
+            .object([("id", s("w-\(item)\(end)")), ("at", s(at(minutes))), ("kind", s(kind)), ("title", s(title)), ("what", s(what)), ("needsFix", .bool(true)),
+                     ("items", .array([o(("person", s(person)), ("id", s(item)))])), ("state", s(state)), ("changedAt", s(at(max(1, minutes - 30))))] + more)
+        }
+        let requests = [
+            work(stores, ravi, 9 * day - 5, "change", "His stores first", "The list of stores starts with the ones he looks after.", "sent", [
+                ("version", s("1.3.0")),
+                ("fix", o(("commit", s("1a2b3c4")), ("title", s("Your stores come first")), ("summary", s("The list starts with a person's own stores.")), ("reply", s("Your stores are first now.")),
+                          ("files", .array([s("src/stores/List.tsx")])), ("checks", s("The app's checks passed")))),
+            ]),
+            work(slow, ravi, day + 50, "problem", "Slow to open in the morning", "The first opening of the day takes over five seconds.", "stuck", [("why", s("It needs a change in how the app signs in, which only you can make."))]),
+            work(slow, ravi, day + 50, "change", "Bigger text", "A setting for larger text on every screen.", "working", [("fix", o(("startedAt", s(at(6))), ("step", s("Changing the settings screen"))))], end: "-2"),
+            work(total, asha, 175, "problem", "The total counts every branch", "On Orders, the total adds up all branches instead of the one picked.", "ready", [
+                ("fix", o(("commit", s("5d6e7f8")), ("title", s("The total follows the branch")), ("summary", s("The total now adds up only the branch that is picked, and says which one it is.")),
+                          ("reply", s("The total now counts only your branch.")), ("files", .array([s("src/orders/Total.tsx"), s("src/orders/sum.ts")])),
+                          ("checks", .array([o(("name", s("types")), ("ok", .bool(true))), o(("name", s("screens")), ("ok", .bool(true)))])), ("readyAt", s(at(140))))),
+            ]),
+            work(excel, asha, 10, "change", "Orders to Excel", "A button on Orders that saves the list as an Excel file.", "asked"),
+        ]
+
+        func update(_ version: String, _ os: String, _ title: String, _ note: String, _ minutes: Double) -> JSONValue {
+            o(("version", s(version)), ("os", s(os)), ("title", s(title)), ("note", s(note)), ("for", .array([s("*")])), ("at", s(at(minutes))), ("size", .number(48_234_496)),
+              ("how", s("link")), ("state", s("sent")), ("sentAt", s(at(minutes - 1))))
+        }
+        func computer(_ os: String, _ osVersion: String, _ version: String, _ seen: Double, _ startMs: Double, _ errors: Double, _ update: JSONValue) -> JSONValue {
+            o(("version", s(version)), ("os", s(os)), ("osVersion", s(osVersion)), ("seen", s(at(seen))), ("startMs", .number(startMs)), ("errors", .number(errors)), ("updateState", update), ("statusAt", s(at(seen))))
+        }
+        func person(_ id: String, _ name: String, _ role: String) -> JSONValue { o(("id", s(id)), ("name", s(name)), ("role", s(role)), ("added", s(at(30 * day))), ("off", .bool(false))) }
+        let head = o(("id", s(client)), ("name", s("Northgate")), ("app", s("northgate-orders")), ("appName", s("Northgate Orders")), ("look", o(("main", s("#1F5FBF")), ("second", s("#F2A33A")))),
+                     ("people", .array([person(asha, "Asha", "Sales"), person(ravi, "Ravi", "Stores")])), ("loop", o(("read", .bool(true)), ("fix", s("ask")))))
+
+        return ([
+            "\(base)/client.json": head.pretty + "\n",
+            "\(base)/updates.jsonl": lines([update("1.3.0", "macos", "Your stores first", "The stores you look after are at the top.", 3 * day),
+                                            update("1.3.0", "windows", "Your stores first", "The stores you look after are at the top.", 3 * day)]),
+            "\(base)/work.jsonl": lines(requests),
+            "\(base)/\(asha)/talk.jsonl": lines(ashaTalk),
+            "\(base)/\(asha)/seen.json": o(("last", s(total)), ("at", s(at(175)))).text,
+            "\(base)/\(asha)/draft.json": o(("text", s(draftText)), ("why", s("She reported the total and asked for Excel. It promises no day.")), ("by", s("loop")), ("at", s(at(9)))).text + "\n",
+            "\(base)/\(asha)/status.json": o(("devices", o(("mac-1", computer("macos", "15.3", "1.2.0", 12, 1100, 0, o(("version", s("1.3.0")), ("state", s("offered")))))))).text + "\n",
+            "\(base)/\(ravi)/talk.jsonl": lines(raviTalk),
+            "\(base)/\(ravi)/seen.json": o(("last", s(slow)), ("at", s(at(day + 10)))).text,
+            "\(base)/\(ravi)/status.json": o(("devices", o(("win-1", computer("windows", "11", "1.2.0", 55, 5400, 3, o(("version", s("1.3.0")), ("state", s("failed")), ("why", s("The disk is full."))))))))
+                .text + "\n",
+        ], [picture])
+    }
+}
