@@ -36,6 +36,7 @@ extension Screen {
         case "courses": return .courses
         case "exams": return .exams
         case "habits": return .habits
+        case "ias": return .ias
         case "printer": return .printer
         case "second": return .second
         case "subject": return aClass.map { .subject($0) }

@@ -1351,6 +1351,10 @@
       "label": "Spanish Home"
      },
      {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
      },
@@ -1553,6 +1557,7 @@
     ],
     "from": [
      "screen/home",
+     "screen/ias",
      "screen/second",
      "screen/today"
     ],
@@ -2290,6 +2295,27 @@
     ],
     "files": [
      "Sources/Screens/SecondScreenView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/ias",
+    "label": "IAs",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Screens/IAsView.swift"
     ],
     "goAnywhere": true
    },
@@ -4352,6 +4378,25 @@
     ],
     "files": [
      "Sources/Messages/StudyFriends.swift"
+    ]
+   },
+   {
+    "id": "page/IAFeedbackSheet",
+    "label": "IAFeedback (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "IAFeedback"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/ias",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/IAFeedbackSheet.swift"
     ]
    },
    {
@@ -6620,6 +6665,10 @@
       "label": "Spanish Home"
      },
      {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
      },
@@ -6822,6 +6871,7 @@
     ],
     "from": [
      "screen/home",
+     "screen/ias",
      "screen/second",
      "screen/today"
     ],
@@ -7561,6 +7611,31 @@
     ],
     "files": [
      "Sources/Screens/SecondScreenView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/ias",
+    "label": "IAs",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "IAs"
+    ],
+    "presses": 2,
+    "links": [
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Screens/IAsView.swift"
     ],
     "goAnywhere": true
    },
@@ -9659,6 +9734,26 @@
     ],
     "files": [
      "Sources/Messages/StudyFriends.swift"
+    ]
+   },
+   {
+    "id": "page/IAFeedbackSheet",
+    "label": "IAFeedback (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "IAFeedback"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/ias",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/IAFeedbackSheet.swift"
     ]
    },
    {

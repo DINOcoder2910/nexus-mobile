@@ -53,6 +53,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLongPdf") { longPdf(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLibrary") { library(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestIAs") { ias(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSnip") { snip(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
@@ -589,6 +590,41 @@ enum TestHooks {
         try? FileManager.default.createDirectory(at: store.folder.appendingPathComponent("projects/chemistry-ia"), withIntermediateDirectories: true)
         try? FolderAccess.write(store.folder.appendingPathComponent("projects/chemistry-ia/workstream.yaml"),
                                 "id: chemistry-ia\nname: Chemistry IA\ncolor: teal\nkind: project\nstatus: active\n")
+        store.reload()
+    }
+
+    /// `-NexusTestIAs`: a Physics IA with a teacher's comments read from its Doc, one added by hand and a hand-in in 26 days, and a
+    /// Maths IA nothing is linked to; each run starts from them (UITests/IAsTests)
+    static func ias(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let due: String = Days.add(store.today, 26)
+        let docs = """
+        {"syncedAt": 1766000000000, "docs": [{"id": "draft00001", "name": "IA draft", "modified": "2026-12-04T09:37:25Z", "words": 2229,
+          "parts": [{"name": "1 Research design", "words": 1000}, {"name": "2 Data analysis", "words": 900}, {"name": "3 Conclusion", "words": 329}],
+          "sources": ["Homer, David. Physics. 2023.", "Rao, Priya. Springs. 2021."],
+          "comments": [
+            {"id": "c1", "who": "Ms Rivera", "mine": false, "at": "2026-11-29T08:00:00Z", "text": "Put the word count", "quote": "Word count: N/A", "part": "", "placed": true, "resolved": false, "replies": []},
+            {"id": "c2", "who": "Ms Rivera", "mine": false, "at": "2026-11-29T09:00:00Z", "text": "Check the figures", "quote": "0.1778", "part": "2 Data analysis", "placed": true, "resolved": false, "replies": [{"who": "Sam", "mine": true, "at": "2026-11-30T09:00:00Z", "text": "Fixed"}]},
+            {"id": "c3", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T09:00:00Z", "text": "Not clear", "quote": "the length", "part": "", "placed": false, "resolved": false, "replies": []},
+            {"id": "c4", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T11:00:00Z", "text": "Which mass did you change?", "quote": "the mass", "part": "1 Research design", "placed": true, "resolved": false, "replies": []},
+            {"id": "c5", "who": "Sam", "mine": true, "at": "2026-12-04T09:00:00Z", "text": "Add a photo", "quote": "the set-up", "part": "1 Research design", "placed": true, "resolved": false, "replies": []}
+          ]}]}
+        """
+        let files: [(String, String)] = [
+            ("projects/physics-ia/workstream.yaml", "id: physics-ia\nname: Physics IA\ncolor: blue\nkind: project\nstatus: active\n"),
+            ("projects/physics-ia/tasks.yaml", "tasks:\n  - id: iahand\n    title: Hand in the Physics IA\n    due: \(due)\n"),
+            ("projects/physics-ia/ia.yaml", "question: How does the length of a pendulum change its period?\ndocs:\n  - url: https://docs.google.com/document/d/draft00001/edit\n"
+                + "    label: The one you're writing\n    main: true\nfeedback:\n  - id: f1\n    who: Mr Lopez\n    from: in person\n    at: 2026-12-01\n    part: Conclusion\n    text: Say what the gradient means\n"),
+            ("projects/physics-ia/ia-docs.json", docs),
+            ("projects/maths-ia/workstream.yaml", "id: maths-ia\nname: Maths IA\ncolor: green\nkind: project\nstatus: active\n"),
+        ]
+        for (path, text) in files {
+            let url = store.folder.appendingPathComponent(path)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FolderAccess.write(url, text)
+        }
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("projects/maths-ia/ia.yaml"))
+        SharedBackend.shared.changed(files.map(\.0) + ["projects/maths-ia/ia.yaml"])
         store.reload()
     }
 

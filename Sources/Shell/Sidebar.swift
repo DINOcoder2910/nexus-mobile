@@ -247,9 +247,14 @@ struct Sidebar: View {
             ForEach(SidebarLayout.inOrder(s.groups, by: layoutModel.layout.groups) { $0.id }) { g in
                 let list = SidebarLayout.inOrder(s.workstreams(in: g), by: layoutModel.layout.subjects) { $0.id }
                     .filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
+                let firstIA: String? = list.first { IA.kind($0) != nil }?.id
                 if !list.isEmpty {
                     Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
-                        ForEach(list) { w in subject(w) }
+                        ForEach(list) { w in
+                            // the group's IAs: all of them side by side, above the first one
+                            if w.id == firstIA { row(.ias, "IAs", "text.book.closed", count: nil) }
+                            subject(w)
+                        }
                     } header: {
                         Text(g.label).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
                             .contextMenu {

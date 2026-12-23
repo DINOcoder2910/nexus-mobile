@@ -248,6 +248,8 @@ enum Screen: Hashable, Codable {
     case launcher
     /// The Second screen: the laptop's calm page for a device propped beside it (Sources/Screens/SecondScreenView.swift)
     case second
+    /// IAs: every Internal Assessment side by side, its feedback, words and dates (Sources/Screens/IAsView.swift)
+    case ias
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -971,6 +973,7 @@ struct RootView: View {
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .library: return "Research library (papers and sources, papers/library.json)"
+        case .ias: return "IAs (each IA's feedback, words and dates: ia.yaml and ia-docs.json in its folder)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1128,6 +1131,7 @@ struct RootView: View {
             case .history: ActionsView()
             case .money: MoneyView()
             case .library: LibraryView()
+            case .ias: IAsView(go: go)
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such course", systemImage: "graduationcap") }
             case .launcher: PhoneLauncher(open: go)
