@@ -1,0 +1,21 @@
+{
+  "about": "What a co-developer's Nexus and his say to each other about a build (docs/co-developers.md section 5). starting and round: `build` of a letter of kind \"build\" from theirs, sealed to his key. decision: what his sends back, the sealed words of a message of kind \"build\". The three changes of the round, applied in order to `given`, give `theirs`. pieces: the ids of each change's hunks, the nth file's mth, as both halves of his side count them. Read by desktop/backend/src/codev_builds_test.rs, clients/builds_test.rs and dev/unit-builds.mjs.",
+  "starting": { "key": "habits-3f2a9c", "feature": "habits", "own": "habits", "name": "Habits", "about": "Show my longest streak on each habit", "starting": true, "round": 0, "level": "kit", "changes": [] },
+  "round": {
+    "key": "habits-3f2a9c", "feature": "habits", "own": "habits", "name": "Habits", "about": "Show my longest streak on each habit", "starting": false, "round": 1, "note": "The second one is a bit rough",
+    "base": { "version": "1.0.0", "commit": "0123456789abcdef0123456789abcdef01234567" }, "level": "kit",
+    "changes": [
+      { "id": "c-0a1b2c", "title": "Each habit shows its longest streak", "why": "You see your best run beside the one you are on.", "at": "2026-12-23T18:00:00+05:30", "files": ["desktop/src/habits/a.ts"],
+        "patch": "diff --git a/desktop/src/habits/a.ts b/desktop/src/habits/a.ts\n--- a/desktop/src/habits/a.ts\n+++ b/desktop/src/habits/a.ts\n@@ -1,3 +1,4 @@\n name\n+longest streak\n done today\n note\n" },
+      { "id": "c-1b2c3d", "title": "A habit can be paused", "why": "A week away doesn't break a streak.", "at": "2026-12-23T18:10:00+05:30", "files": ["desktop/src/habits/a.ts", "desktop/src/habits/pause.ts"],
+        "patch": "diff --git a/desktop/src/habits/a.ts b/desktop/src/habits/a.ts\n--- a/desktop/src/habits/a.ts\n+++ b/desktop/src/habits/a.ts\n@@ -2,3 +2,4 @@ name\n longest streak\n done today\n note\n+pause\ndiff --git a/desktop/src/habits/pause.ts b/desktop/src/habits/pause.ts\nnew file mode 100644\n--- /dev/null\n+++ b/desktop/src/habits/pause.ts\n@@ -0,0 +1 @@\n+paused until\n" },
+      { "id": "c-2c3d4e", "title": "The note is gone from the row", "why": "The row is calmer; the note is still inside the habit.", "at": "2026-12-23T18:20:00+05:30", "files": ["desktop/src/habits/a.ts"],
+        "patch": "diff --git a/desktop/src/habits/a.ts b/desktop/src/habits/a.ts\n--- a/desktop/src/habits/a.ts\n+++ b/desktop/src/habits/a.ts\n@@ -1,5 +1,4 @@\n name\n longest streak\n done today\n-note\n pause\n" }
+    ],
+    "left": [{ "id": "c-3d4e5f", "title": "Confetti at ten days", "why": "undone" }]
+  },
+  "pieces": { "c-0a1b2c": ["1.1"], "c-1b2c3d": ["1.1", "2.1"], "c-2c3d4e": ["1.1"] },
+  "given": { "desktop/src/habits/a.ts": "name\ndone today\nnote\n" },
+  "theirs": { "desktop/src/habits/a.ts": "name\nlongest streak\ndone today\npause\n", "desktop/src/habits/pause.ts": "paused until\n" },
+  "decision": { "text": "The streak is in, thank you. What happens to a paused habit's week?", "build": { "key": "habits-3f2a9c", "round": 1, "changes": { "c-0a1b2c": "taken", "c-1b2c3d": "asked", "c-2c3d4e": "left" } } }
+}
