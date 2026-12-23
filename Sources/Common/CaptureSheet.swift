@@ -270,12 +270,15 @@ struct CaptureSheet: View {
             }
             .background(Kit.page)
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
-            // every add's bar (Added.swift: where it went, Undo) shows over the sheet, not under it
-            .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+            // every add's bar (Added.swift: where it went, Undo) shows over the sheet, not under it; but what Claude just sorted stands
+            // under Filed with its own Undo, and its bar said it a second time, over the box he types in
+            .overlay(alignment: .bottom) {
+                if filedOut == nil || store.toast?.action?.testId != "toast-sort-undo" { UndoBar().animation(.snappy, value: store.toast) }
+            }
             .navigationTitle(start.recording != nil ? "Capture for \(start.recordingTitle)" : parent != nil ? "New subtask" : isIdea ? "New idea" : "Capture")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(added.isEmpty && !undone ? "Cancel" : "Close") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(added.isEmpty && !undone && filedOut == nil ? "Cancel" : "Close") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Add", action: addIt).disabled(!canAdd) }
             }
             .onAppear {
