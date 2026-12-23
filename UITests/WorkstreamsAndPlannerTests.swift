@@ -227,7 +227,10 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         var last: XCUIElement?
         for i in items {
             let b = app.buttons[i].firstMatch
-            for _ in 0..<3 where !b.waitForExistence(timeout: 5) { if let last, last.exists { last.tap(); sleep(1) } }
+            for _ in 0..<3 {
+                if b.waitForExistence(timeout: 5) { break }
+                if let last, last.exists { last.tap(); sleep(1) }
+            }
             XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(i) in the menu")
             b.tap()
             last = b
@@ -307,10 +310,22 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after removing a decision")
         undo.tap()
+        let undone = Date()
         XCTAssertTrue(row("decision", "Meet on Thursdays").waitForExistence(timeout: 8), "Undo didn't bring the decision back")
         page.swipeDown(velocity: .fast)
 
-        menu("Colour", "Teal")
+        // the bar that says what came back goes away (12 s here) while Colour is open, and Colour stays open
+        el("ws-menu").tap()
+        sleep(1)
+        let colour = app.buttons["Colour"].firstMatch
+        XCTAssertTrue(colour.waitForExistence(timeout: 5), "no Colour in the menu")
+        colour.tap()
+        let teal = app.buttons["Teal"].firstMatch
+        XCTAssertTrue(teal.waitForExistence(timeout: 5), "Colour didn't open")
+        Thread.sleep(until: undone.addingTimeInterval(16))
+        XCTAssertTrue(teal.exists, "Colour closed as the bar went away")
+        teal.tap()
+        sleep(1)
         menu("Park")
         XCTAssertTrue(app.staticTexts["Parked"].firstMatch.waitForExistence(timeout: 8), "Park didn't show Parked")
         shot("ws-parked")
