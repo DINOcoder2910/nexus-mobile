@@ -371,6 +371,24 @@ enum TestHooks {
     /// this device's record of who sent what; Drop never looked at, so the sidebar counts the arrivals. Made again at every launch.
     /// `-NexusTestTimetable`: sample data, then a timetable in the data folder as the laptop's Settings › Timetable saves it (nexus
     /// cal/timetable.rs): one period every day, so it shows today (UITests/PlannerLookTests).
+    /// `-NexusTestWebHistory` (UITests/BrowserLookTests): pages he was on, today and yesterday, in place of this device's history
+    static func webHistory() -> [WebHistory.Visit] {
+        let now = Int64(Date().timeIntervalSince1970 * 1000), minute: Int64 = 60_000, day: Int64 = 86_400_000
+        let made: [(String, String, Int64)] = [
+            ("https://www.rsc.org/periodic-table/element/26/iron", "Iron · RSC", 1 * minute),
+            ("https://www.rsc.org/periodic-table/element/29/copper", "Copper · RSC", 2 * minute),
+            ("https://docs.google.com/document/d/essay", "Othello essay, draft 2 - Google Docs", 3 * minute),
+            ("https://www.desmos.com/calculator", "Desmos | Graphing Calculator", day),
+            ("https://en.wikipedia.org/wiki/Entropy", "Entropy - Wikipedia", day + 1 * minute),
+            ("https://en.wikipedia.org/wiki/Gibbs_free_energy", "Gibbs free energy - Wikipedia", day + 2 * minute),
+            ("https://en.wikipedia.org/wiki/Enthalpy", "Enthalpy - Wikipedia", day + 3 * minute),
+            ("https://en.wikipedia.org/wiki/Hess%27s_law", "Hess's law - Wikipedia", day + 4 * minute),
+            ("https://en.wikipedia.org/wiki/Redox", "Redox - Wikipedia", day + 5 * minute),
+            ("https://www.khanacademy.org/science/chemistry", "Chemistry | Khan Academy", day + 6 * minute),
+        ]
+        return made.map { WebHistory.Visit(url: $0.0, title: $0.1, at: now - $0.2) }
+    }
+
     /// `-NexusTestBrowser` (UITests/BrowserTests): sample data, then the laptop's Nexus Browser files as it writes them (nexus
     /// webfiles.rs): a timetable with Physics then Chemistry on all day (Chemistry is on now), bookmarks pinned to each class and
     /// in a folder, a page kept to read later and a highlight. Pages open as a small local page (BrowserModel.test).
