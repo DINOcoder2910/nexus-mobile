@@ -46,6 +46,11 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   stretch of speech means (words, send with what came before it, scratch, clear, stop, accept / reject while a change waits, stop
   the reading); `wake`, what came after "Hey Nexus" (laptop only); `echo`, a stretch heard during the reading that is its own voice.
 
+- `mail-needs/cases.json`: the time sums of Mail's Needs you (`desktop/src/mail/needstime.ts`, NexusCore `MailNeeds.swift`): `waited`, how long
+  in words; `due`, the day a mail's words mean; `line`, where a time or a day stands on the line; `clusters`, those that share a place.
+  How long ago is in minutes or days and a mail's time is a wall clock without a zone, so the answers hold in every time zone
+  (`dev/unit-mail-needs.mjs` runs them in four).
+
 - `memory-evidence/cases.json`: where each fact in Claude's memory came from (`docs/sync.md` "Claude's memory and its weekly tidy"; the
   backend's `claudemem.rs`, NexusCore `ClaudeMemory.swift`): `parse`, a topic file read as its facts with the source lines indented
   under each (the first where it came from, each later one a time it was seen again); `source`, the line `remember` writes (Rust only,
