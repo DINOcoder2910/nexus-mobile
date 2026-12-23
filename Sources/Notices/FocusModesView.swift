@@ -22,6 +22,11 @@ struct FocusModesView: View {
         var schedule: [JSONValue]
         var withStudy: Bool
         var withExam: Bool
+        /// a small model on the laptop or the G14 reads what the rules hold (focusjudge.rs), and his own words for what shouldn't wait
+        var model: Bool = false
+        var brief: String = ""
+        /// may it use the model? Not Do not disturb (nothing gets through) nor an exam paper's
+        var canUseModel: Bool { modeId != "dnd" && !withExam }
         /// the editor's own key for the row
         var id = UUID().uuidString
     }
@@ -126,7 +131,8 @@ struct FocusModesView: View {
         Mode(modeId: m["id"]?.string ?? "", name: m["name"]?.string ?? "", icon: m["icon"]?.string ?? "moon",
              allow: (m["allow"]?.array ?? []).compactMap(\.string), people: (m["people"]?.array ?? []).compactMap(\.string).joined(separator: ", "),
              followed: m["followed"]?.bool ?? false, apps: m["apps"]?.string ?? "", strict: m["strict"]?.bool ?? false,
-             schedule: m["schedule"]?.array ?? [], withStudy: m["withStudy"]?.bool ?? false, withExam: m["withExam"]?.bool ?? false)
+             schedule: m["schedule"]?.array ?? [], withStudy: m["withStudy"]?.bool ?? false, withExam: m["withExam"]?.bool ?? false,
+             model: m["model"]?.bool ?? false, brief: m["brief"]?.string ?? "")
     }
 
     static func json(_ m: Mode) -> JSONValue {
@@ -134,7 +140,8 @@ struct FocusModesView: View {
             .filter { $0.string?.isEmpty == false }
         return .object([("id", .string(m.modeId)), ("name", .string(m.name)), ("icon", .string(m.icon)), ("allow", .array(m.allow.map { .string($0) })),
                         ("people", .array(people)), ("followed", .bool(m.followed)), ("apps", .string(m.apps)), ("strict", .bool(m.strict)),
-                        ("schedule", .array(m.schedule)), ("withStudy", .bool(m.withStudy)), ("withExam", .bool(m.withExam))])
+                        ("schedule", .array(m.schedule)), ("withStudy", .bool(m.withStudy)), ("withExam", .bool(m.withExam)),
+                        ("model", .bool(m.model && m.canUseModel)), ("brief", .string(m.brief))])
     }
 
     /// why it is on, as the laptop's sidebar says it
@@ -183,6 +190,21 @@ struct FocusModesEditor: View {
                         }
                         TextField("People who always get through (Ammi, Sumit Sir)", text: $m.people).accessibilityIdentifier("focus-people-\(m.modeId)")
                         Toggle("The WhatsApp chats I follow get through", isOn: $m.followed)
+                        if m.canUseModel {
+                            Toggle(isOn: $m.model) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Let a small model read the rest")
+                                    Text("On the laptop: what it finds can't wait comes through. It runs on your own computers, never on Claude. On this device only the rules above count.")
+                                        .font(.nx(.caption)).foregroundStyle(.secondary)
+                                }
+                            }
+                            .accessibilityIdentifier("focus-model-\(m.modeId)")
+                            if m.model {
+                                TextField("What should still reach you, in your own words", text: $m.brief, axis: .vertical)
+                                    .lineLimit(2...5)
+                                    .accessibilityIdentifier("focus-brief-\(m.modeId)")
+                            }
+                        }
                         // Study is the timer's mode (Dec 16, his ask): any timer turns it on, no other mode comes with the timer
                         if m.modeId == "study" {
                             Label("On while the timer runs (any timer, here or on the laptop)", systemImage: "timer")
