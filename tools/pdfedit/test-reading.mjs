@@ -63,6 +63,9 @@ ok((await nx('layers', movedPdf)).rows.length === 0, '(a copied page loses the l
 const back = await nx('layers', (await nx('layersKeep', movedPdf, [planPdf])).pdf);
 ok(back.rows.length === 2 && back.hidden[0] === back.rows[1].id, 'and it is put back, hidden ones hidden');
 
+const made = await nx('layers', (await nx('make', [{ kind: 'pdf', data: planPdf, title: 'Plan' }], { paper: 'a4' })).pdf);
+ok(made.rows.length === 2 && made.hidden[0] === made.rows[1].id, 'Make a PDF keeps a part\'s layers, hidden ones hidden');
+
 // ---- booklet and poster
 const five = await PDFDocument.create();
 for (let i = 0; i < 5; i++) five.addPage([612, 792]).drawText(`Page ${i + 1}`, { x: 60, y: 700 });
