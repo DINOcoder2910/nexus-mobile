@@ -1,1 +1,11 @@
-{ "ref": "claude/project-thread-j7s710", "version": "1.0.0", "what": "packs", "on": ["windows-2025", "macos-15"], "to": "R8uZzfb/wPHlN+dtCZ/DWu+/oSQ/Y4FrprQcwMzI9Rg=", "link": "", "run": 5 }
+{
+  "ref": "6b615e2433eb262dc913669b8f967877ce9134ec",
+  "version": "1.0.0",
+  "what": "packs",
+  "on": [
+    "windows-2025",
+    "macos-15"
+  ],
+  "to": "adncX50uHmvkBNyoSM1Srt1c/PqwooipJLRmhKvoN1U=",
+  "run": 5
+}
