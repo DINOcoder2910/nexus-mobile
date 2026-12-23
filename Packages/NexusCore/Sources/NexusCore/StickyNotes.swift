@@ -74,6 +74,8 @@ public enum StickyNotes {
             case check(Bool)
             case quote
             case rule
+            /// only a task's link: drawn as that task's row (its id; the words are the title the note holds)
+            case task(String)
         }
         /// its place in the note, from 0
         public var id: Int
@@ -91,6 +93,15 @@ public enum StickyNotes {
     }
 
     public static func lines(_ text: String) -> [Line] {
+        read(text).map { l in
+            guard l.kind != .rule else { return l }
+            var l = l
+            l.words = taskTitles(l.words)
+            return l
+        }
+    }
+
+    private static func read(_ text: String) -> [Line] {
         var out: [Line] = []
         var counts: [Int: Int] = [:]
         for (i, raw) in text.components(separatedBy: "\n").enumerated() {
@@ -98,6 +109,11 @@ public enum StickyNotes {
             let lead = raw.prefix(raw.count - rest.count).reduce(0) { $0 + ($1 == "\t" ? 2 : 1) }
             let level = min(8, lead / 2)
             let trimmed = rest.trimmingCharacters(in: .whitespaces)
+            if let t = task(raw) {
+                counts = [:]
+                out.append(Line(id: i, kind: .task(t.id), level: 0, words: t.title))
+                continue
+            }
             if trimmed == "---" || trimmed == "***" {
                 counts = [:]
                 out.append(Line(id: i, kind: .rule, level: 0, words: ""))
@@ -144,6 +160,81 @@ public enum StickyNotes {
               let box = all[line].range(of: done ? "[x]" : "[ ]", options: .caseInsensitive) else { return text }
         all[line].replaceSubrange(box, with: done ? "[ ]" : "[x]")
         return all.joined(separator: "\n")
+    }
+
+    // MARK: tasks on a note (Dec 23 2026, as the laptop's `notemd.tsx` taskLineOf / unchip)
+
+    private static let taskLink = try! NSRegularExpression(pattern: #"\[((?:\\.|[^\]\\])+)\]\(nexus-task:([^)\s]+)\)"#)
+    private static let taskCommand = try! NSRegularExpression(pattern: #"^\s*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/(?:task|capture)\s+(\S.*)$"#, options: .caseInsensitive)
+
+    private static func escaped(_ s: String) -> String {
+        s.replacingOccurrences(of: #"([\\`*_{}\[\]<>$~|])"#, with: #"\\$1"#, options: .regularExpression)
+    }
+    private static func unescaped(_ s: String) -> String {
+        s.replacingOccurrences(of: #"\\([\\`*_{}\[\]<>$~|])"#, with: "$1", options: .regularExpression)
+    }
+
+    /// The task a line stands for: its whole line is that task's link.
+    public static func task(_ line: String) -> (id: String, title: String)? {
+        let l = line.trimmingCharacters(in: .whitespaces)
+        let ns = l as NSString
+        let all = NSRange(location: 0, length: ns.length)
+        guard let m = taskLink.firstMatch(in: l, range: all), m.range == all else { return nil }
+        return (ns.substring(with: m.range(at: 2)), unescaped(ns.substring(with: m.range(at: 1))))
+    }
+
+    /// The line kept for a task.
+    public static func taskLine(id: String, title: String) -> String { "[\(escaped(title))](nexus-task:\(id))" }
+
+    /// Words with each task link in them as its title (still markdown, so an escaped mark stays escaped).
+    static func taskTitles(_ words: String) -> String {
+        guard words.contains("](nexus-task:") else { return words }
+        return taskLink.stringByReplacingMatches(in: words, range: NSRange(location: 0, length: (words as NSString).length), withTemplate: "$1")
+    }
+
+    /// Where each task link is in the text (UTF-16): all of it, and its title, for a text box that hides the rest.
+    public static func taskLinks(_ text: String) -> [(whole: NSRange, title: NSRange)] {
+        guard text.contains("](nexus-task:") else { return [] }
+        return taskLink.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)).map { ($0.range, $0.range(at: 1)) }
+    }
+
+    /// The words of a line typed as "/task words" or "/capture words" (nil: it isn't one, or has no words yet).
+    public static func typedTask(_ line: String) -> String? {
+        let ns = line as NSString
+        guard let m = taskCommand.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        return ns.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The words of one line the capture box starts with: no list mark, no markdown, no "/task" (nothing for a task's own line).
+    public static func taskWords(_ text: String, line: Int?) -> String {
+        let all = text.components(separatedBy: "\n")
+        guard let line, all.indices.contains(line), task(all[line]) == nil else { return "" }
+        if let typed = typedTask(all[line]) { return typed }
+        let words = Cards.taskTitle(all[line])
+        return words == "/task" || words == "/capture" ? "" : words
+    }
+
+    /// The note with a task's line in place of line `line`; at the end when there is no such line, or under it when it is a task already.
+    public static func puttingTask(_ text: String, line: Int?, id: String, title: String) -> String {
+        let link = taskLine(id: id, title: title)
+        var all = text.components(separatedBy: "\n")
+        if let line, all.indices.contains(line) {
+            if task(all[line]) == nil { all[line] = link } else { all.insert(link, at: line + 1) }
+        } else if all.last?.isEmpty == true {
+            all[all.count - 1] = link
+        } else {
+            all.append(link)
+        }
+        return all.joined(separator: "\n")
+    }
+
+    /// The note with a task's links back to words (its add was undone).
+    public static func withoutTask(_ text: String, id: String, words: String) -> String {
+        var out = text as NSString
+        for m in taskLink.matches(in: text, range: NSRange(location: 0, length: out.length)).reversed() where out.substring(with: m.range(at: 2)) == id {
+            out = out.replacingCharacters(in: m.range, with: words) as NSString
+        }
+        return out as String
     }
 
     /// An id the laptop takes too: letters and digits, at most 24.

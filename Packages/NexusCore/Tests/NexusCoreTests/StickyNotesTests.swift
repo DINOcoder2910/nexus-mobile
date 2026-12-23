@@ -34,6 +34,43 @@ final class StickyNotesTests: XCTestCase {
         XCTAssertEqual(StickyNotes.ticked(text, line: 99), text)
     }
 
+    func testTaskLines() {
+        let link = StickyNotes.taskLine(id: "t12ab", title: "Read [ch 3] *now*")
+        XCTAssertEqual(link, #"[Read \[ch 3\] \*now\*](nexus-task:t12ab)"#, "as the laptop writes it")
+        XCTAssertEqual(StickyNotes.task("  " + link + " ")?.id, "t12ab")
+        XCTAssertEqual(StickyNotes.task(link)?.title, "Read [ch 3] *now*")
+        XCTAssertNil(StickyNotes.task("see " + link))
+        XCTAssertNil(StickyNotes.task(link + link), "two links aren't one task")
+        XCTAssertNil(StickyNotes.task("[Nexus](https://x.y)"))
+        let lines = StickyNotes.lines("Trip\n[Book it](nexus-task:a1)\n- ask, then [Book it](nexus-task:a1) today")
+        XCTAssertEqual(lines.map(\.kind), [.body, .task("a1"), .bullet])
+        XCTAssertEqual(lines.map(\.words), ["Trip", "Book it", "ask, then Book it today"], "never raw markdown")
+        XCTAssertEqual(StickyNotes.Note(id: "s1", text: link, color: "blue", at: Date()).title, "Read [ch 3] *now*")
+        XCTAssertEqual(StickyNotes.taskLinks("a [B](nexus-task:c)").map(\.whole), [NSRange(location: 2, length: 17)])
+        XCTAssertEqual(StickyNotes.taskLinks("a [B](nexus-task:c)").map(\.title), [NSRange(location: 3, length: 1)])
+    }
+
+    func testTypedTask() {
+        XCTAssertEqual(StickyNotes.typedTask("/task call Zen fri 5pm"), "call Zen fri 5pm")
+        XCTAssertEqual(StickyNotes.typedTask("- [ ] /Capture buy milk "), "buy milk")
+        for no in ["/task", "/task  ", "/tasks a", "/taskcall", "do /task x", "task x"] { XCTAssertNil(StickyNotes.typedTask(no), no) }
+    }
+
+    func testPuttingATaskOnTheNote() {
+        let text = "Trip\n- [ ] book **hotel** fri\nlast"
+        XCTAssertEqual(StickyNotes.taskWords(text, line: 1), "book hotel fri")
+        XCTAssertEqual(StickyNotes.taskWords("/task book", line: 0), "book")
+        XCTAssertEqual(StickyNotes.taskWords(text, line: nil), "")
+        let with = StickyNotes.puttingTask(text, line: 1, id: "a1", title: "book hotel")
+        XCTAssertEqual(with, "Trip\n[book hotel](nexus-task:a1)\nlast")
+        XCTAssertEqual(StickyNotes.taskWords(with, line: 1), "", "a task's line seeds nothing")
+        XCTAssertEqual(StickyNotes.puttingTask(with, line: 1, id: "b2", title: "x"), "Trip\n[book hotel](nexus-task:a1)\n[x](nexus-task:b2)\nlast")
+        XCTAssertEqual(StickyNotes.puttingTask("", line: nil, id: "b2", title: "x"), "[x](nexus-task:b2)")
+        XCTAssertEqual(StickyNotes.puttingTask("a", line: nil, id: "b2", title: "x"), "a\n[x](nexus-task:b2)")
+        XCTAssertEqual(StickyNotes.withoutTask(with, id: "a1", words: "book hotel fri"), "Trip\nbook hotel fri\nlast", "Undo gives the words back")
+        XCTAssertEqual(StickyNotes.withoutTask(with, id: "zz", words: "no"), with)
+    }
+
     func testIdsAndLoad() throws {
         XCTAssertTrue(StickyNotes.isSafeId(StickyNotes.newId()))
         XCTAssertEqual(StickyNotes.newId().count, 11)

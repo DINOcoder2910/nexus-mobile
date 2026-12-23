@@ -2554,6 +2554,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
      "screen/calendar",
@@ -2628,6 +2629,7 @@
      }
     ],
     "from": [
+     "page/StickyEditor",
      "screen/calendar"
     ],
     "files": [
@@ -4665,6 +4667,20 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/CaptureSheet",
+      "label": "Capture"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
     "from": [
      "screen/stickyNotes"
     ],
@@ -5268,6 +5284,25 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/CaptureSheet",
+    "label": "Capture (over Sticky Editor (over Sticky notes))",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Sticky notes",
+     "Sticky Editor",
+     "Capture"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/StickyEditor"
+    ],
+    "files": [
+     "Sources/Common/CaptureSheet.swift"
     ]
    },
    {
@@ -7894,6 +7929,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
      "screen/calendar",
@@ -7969,6 +8005,7 @@
      }
     ],
     "from": [
+     "page/StickyEditor",
      "screen/calendar"
     ],
     "files": [
@@ -10048,6 +10085,20 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/CaptureSheet",
+      "label": "Capture"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
     "from": [
      "screen/stickyNotes"
     ],
@@ -10657,6 +10708,26 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/CaptureSheet",
+    "label": "Capture (over Sticky Editor (over Sticky notes))",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Sticky notes",
+     "Sticky Editor",
+     "Capture"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/StickyEditor"
+    ],
+    "files": [
+     "Sources/Common/CaptureSheet.swift"
     ]
    },
    {

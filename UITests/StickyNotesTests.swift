@@ -1,9 +1,10 @@
-// covers: Sources/Sticky/*.swift, NC/StickyNotes.swift, Sources/Search/GoAnywhereSheet.swift, Sources/Shell/Sidebar.swift, Sources/Screens/PhoneLauncher.swift
+// covers: Sources/Sticky/*.swift, Sources/Common/CaptureSheet.swift, Sources/Common/TaskRow.swift, NC/StickyNotes.swift, Sources/Search/GoAnywhereSheet.swift, Sources/Shell/Sidebar.swift, Sources/Screens/PhoneLauncher.swift
 import XCTest
 import UIKit
 
 /// Sticky notes (Dec 21 2026, the laptop's desktop sticky notes brought over), on sample data: a new note written in, its colour
-/// changed, back on the wall, then deleted and brought back with Undo. Screenshots are "sticky-…" (iPad) and "phone-sticky-…"
+/// changed, back on the wall, then deleted and brought back with Undo; and a task on a note (the Task button, "/task words" and
+/// Return), its row ticked and opened over the note. Screenshots are "sticky-…" (iPad) and "phone-sticky-…"
 /// (iPhone) in the ui-check log.
 class StickyNotesPadTests: XCTestCase {
     let app = XCUIApplication()
@@ -98,6 +99,48 @@ class StickyNotesPadTests: XCTestCase {
         shot("deleted")
         undo.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 8), "Undo didn't bring it back")
+    }
+
+    /// Dec 23 2026: a task captured on a note stays on it as its row.
+    func testTaskOnANote() {
+        go("sticky", "go-p-stickies")
+        let new = app.buttons["sticky-new"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "no + on Sticky notes")
+        new.tap()
+        let text = app.textViews["sticky-text"].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 8), "the new note didn't open")
+        text.tap()
+        text.typeText("Trip\nBook the ferry")
+        // the Task button: the capture box with the line's words, and the line is the task's row after Add
+        app.buttons["sticky-add-task"].firstMatch.tap()
+        let line = app.descendants(matching: .any)["capture-field"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 8), "Task doesn't open the capture box")
+        XCTAssertEqual(line.value as? String, "Book the ferry", "the capture box doesn't start with the line's words")
+        shot("task-capture")
+        app.navigationBars["Capture"].buttons["Add"].firstMatch.tap()
+        let rows = app.descendants(matching: .any).matching(identifier: "sticky-task")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 8), "the added task isn't a row on the note")
+        XCTAssertTrue(app.staticTexts["Trip"].firstMatch.exists, "the other line went")
+        shot("task-row")
+        // typed: "/task words" and Return
+        app.staticTexts["Trip"].firstMatch.tap()
+        XCTAssertTrue(text.waitForExistence(timeout: 8), "a tap on the words doesn't write in them")
+        text.typeText("\n/task Pack the tent\n")
+        XCTAssertTrue(((text.value as? String) ?? "").contains("[Pack the tent](nexus-task:"), "Return on /task didn't make the task")
+        shot("task-typed")
+        app.buttons["sticky-done"].firstMatch.tap()
+        let card = app.buttons.matching(identifier: "sticky-card").firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "the note isn't on the wall")
+        sleep(1)
+        shot("task-wall")
+        card.tap()
+        XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 8), "the two tasks aren't rows on the note")
+        app.buttons["sticky-task-tick"].firstMatch.tap()
+        sleep(1)
+        shot("task-ticked")
+        rows.element(boundBy: 1).tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 12), "the row doesn't open the task with its notes")
+        shot("task-open")
     }
 }
 

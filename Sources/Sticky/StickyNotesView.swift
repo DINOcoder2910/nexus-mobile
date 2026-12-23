@@ -185,12 +185,15 @@ private struct StickyCard: View {
 }
 
 /// A note's words with their formatting, as the laptop's sticky note shows them (its rich text is markdown in the file): headings,
-/// lists, bold and links. `onTick`: its tick boxes can be pressed.
+/// lists, bold and links. `onTick`: its tick boxes can be pressed. A line that is only a task's link is that task's own row, live
+/// (Dec 23 2026); `onOpen` opens it (without it the row only shows, as on the wall, where a tap opens the note).
 private struct StickyWords: View {
+    @Environment(NexusStore.self) private var store
     let text: String
     let color: String
     var limit: Int?
     var onTick: ((Int) -> Void)?
+    var onOpen: ((NexusTask) -> Void)?
 
     var body: some View {
         let all = StickyNotes.lines(text)
@@ -209,6 +212,13 @@ private struct StickyWords: View {
             Rectangle().fill(StickyPaper.ink(color).opacity(0.25)).frame(height: 1).padding(.vertical, 4)
         case .heading(let n):
             words(l).font(.nx(n <= 1 ? .title3 : .headline))
+        case .task(let id):
+            if let t = store.task(id) {
+                TaskRow(task: t, showCrumb: false, compact: true, onTap: { onOpen?(t) }, tickId: "sticky-task-tick", testId: "sticky-task")
+                    .allowsHitTesting(onOpen != nil)
+            } else {
+                Text(l.words).font(.nx(.callout)).opacity(0.5).accessibilityIdentifier("sticky-task-gone")
+            }
         case .quote:
             words(l).font(.nx(.callout)).opacity(0.8).padding(.leading, 10)
         case .bullet:
@@ -255,7 +265,16 @@ private struct StickyEditor: View {
     @State private var color = "yellow"
     @State private var pending: Task<Void, Never>?
     @State private var writing = false
-    @FocusState private var focused: Bool
+    /// the line the caret is on while writing
+    @State private var caretLine: Int?
+    /// the capture box over the note, for the line it was opened from
+    @State private var capturing: NexusStore.CaptureStart?
+    @State private var captureLine: Int?
+    /// tasks made here, with the words that were on their line: Undo gives them back
+    @State private var made: [String: String] = [:]
+    /// a task opened from its row, over the note
+    @State private var opened: NexusTask?
+    @Environment(NexusStore.self) private var store
 
     var body: some View {
         NavigationStack {
@@ -274,25 +293,18 @@ private struct StickyEditor: View {
                 .padding(.horizontal, 16).padding(.vertical, 10)
                 .background(StickyPaper.strip(color))
                 if writing {
-                    TextEditor(text: $text)
-                        .font(.nx(.body))
-                        .foregroundStyle(StickyPaper.ink(color))
-                        .scrollContentBackground(.hidden)
-                        .padding(12)
-                        .focused($focused)
-                        .disabled(!canWrite)
-                        .accessibilityIdentifier("sticky-text")
+                    StickyTextBox(text: $text, line: $caretLine, focused: true, ink: UIColor(StickyPaper.ink(color)), identifier: "sticky-text", onTask: addTyped)
                         .onChange(of: text) { _, t in
                             pending?.cancel()
                             pending = Task { try? await Task.sleep(nanoseconds: 500_000_000); if !Task.isCancelled { onSave(t, color) } }
                         }
                 } else {
                     ScrollView {
-                        StickyWords(text: text, color: color) { line in
+                        StickyWords(text: text, color: color, onTick: { line in
                             guard canWrite else { return }
                             text = StickyNotes.ticked(text, line: line)
                             onSave(text, color)
-                        }
+                        }, onOpen: { opened = $0 })
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -301,6 +313,8 @@ private struct StickyEditor: View {
                 }
             }
             .background(StickyPaper.paper(color))
+            // what a row or an added task did, with its Undo (the app's own bar is behind this sheet)
+            .safeAreaInset(edge: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
             .navigationTitle("Sticky note")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -308,6 +322,12 @@ private struct StickyEditor: View {
                     Button(role: .destructive) { pending?.cancel(); onDelete(StickyNotes.Note(id: note.id, text: text, color: color, at: Date())) } label: { Image(systemName: "trash") }
                         .accessibilityLabel("Delete")
                         .accessibilityIdentifier("sticky-delete")
+                        .disabled(!canWrite)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Task") { capture() }
+                        .accessibilityLabel("Add a task")
+                        .accessibilityIdentifier("sticky-add-task")
                         .disabled(!canWrite)
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -321,6 +341,17 @@ private struct StickyEditor: View {
                 }
             }
         }
+        .sheet(item: $capturing) { start in
+            CaptureSheet(start: start) { id, title in captured(id, title) }
+        }
+        .sheet(item: $opened) { t in TaskDetailView(taskId: t.id) }
+        // Open in a row's menu or on the added bar: over the note, not behind it
+        .onChange(of: store.openTaskId) { _, id in
+            guard let id, let t = store.task(id) else { return }
+            store.openTaskId = nil
+            opened = t
+        }
+        .onChange(of: store.snapshot.loadedAt) { takenBack() }
         .onAppear {
             text = note.text
             color = note.color
@@ -331,8 +362,48 @@ private struct StickyEditor: View {
     private func write() {
         guard canWrite else { return }
         writing = true
-        // (the box is there a moment later)
-        DispatchQueue.main.async { focused = true }
+    }
+
+    private func keep() {
+        pending?.cancel()
+        onSave(text, color)
+    }
+
+    /// Task: the app's capture box, with the words of the line the caret is on; the task it adds takes that line's place.
+    private func capture() {
+        captureLine = writing ? caretLine : nil
+        let words = StickyNotes.taskWords(text, line: captureLine)
+        capturing = .init(workstream: nil, parent: nil, plan: nil, text: words.isEmpty ? nil : words)
+    }
+
+    private func captured(_ id: String, _ title: String) {
+        let words = StickyNotes.taskWords(text, line: captureLine)
+        made[id] = words.isEmpty ? title : words
+        text = StickyNotes.puttingTask(text, line: captureLine, id: id, title: title)
+        writing = false
+        keep()
+    }
+
+    /// "/task words" and Return: added as the capture box adds it. nil: not added, the words stay.
+    private func addTyped(_ words: String) -> String? {
+        let p = CaptureParse.parseLine(words, in: store.snapshot, today: store.today, commands: false)
+        guard p.kind == .task, p.ok else { return nil }
+        let ws = CaptureParse.land(p, in: store.snapshot, context: nil).workstream?.id
+        guard let got = store.addParsed(p, workstream: ws, due: p.facts.due, plan: p.facts.planEntries, key: p.facts.key, est: p.facts.est) else { return nil }
+        made[got.id] = words
+        // (the box puts the link in and saves with the next pause, or when the note closes)
+        return StickyNotes.taskLine(id: got.id, title: p.title)
+    }
+
+    /// A task made here whose add was undone: its words again. (Deleted, with its own Undo on the bar, its line stays.)
+    private func takenBack() {
+        guard store.toast?.change == nil else { return }
+        var now = text
+        for (id, words) in made where store.task(id) == nil {
+            now = StickyNotes.withoutTask(now, id: id, words: words)
+            made[id] = nil
+        }
+        if now != text { text = now; keep() }
     }
 
     /// A new tick box on a line of its own at the end, to write beside.
