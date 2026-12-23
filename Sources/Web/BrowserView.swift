@@ -337,11 +337,10 @@ struct BrowserPage: View {
             Button("Cancel", role: .cancel) { renaming = nil }
             Button("Rename") { renamePin() }.accessibilityIdentifier("browser-pin-rename-ok")
         }
-        .alert(noting.map { note(for: $0.url) == nil ? "Add a note" : "Edit the note" } ?? "Note", isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } })) {
-            TextField("A short note", text: $noteWords).accessibilityIdentifier("browser-pin-note-words")
-            Button("Cancel", role: .cancel) { noting = nil }
-            Button("Save") { saveNote() }.accessibilityIdentifier("browser-pin-note-ok")
-        } message: { Text("It shows under the pin, on the laptop too.") }
+        .writtenAsk(noting.map { note(for: $0.url) == nil ? "Add a note" : "Edit the note" } ?? "Note",
+                    isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } }), text: $noteWords,
+                    placeholder: "A short note", id: "browser-pin-note-words", message: "It shows under the pin, on the laptop too.",
+                    save: "Save", saveId: "browser-pin-note-ok") { saveNote() }
     }
 
     /// the space's coursebook chapters, read off the main thread

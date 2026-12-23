@@ -39,9 +39,7 @@ final class IdeasTests: XCTestCase {
         openIdeasFromSidebar()
         XCTAssertTrue(app.staticTexts["You wrote: “an app that reminds me to stretch every hour when im at the desk”"].firstMatch.exists)
         shot("ideas-ipad-list-light")
-        let field = app.textViews["ideas.input"].exists ? app.textViews["ideas.input"] : app.textFields["ideas.input"]
-        field.tap()
-        field.typeText("Make a playlist for the long drive")
+        writeWords("Make a playlist for the long drive", in: "ideas.input", app)
         app.buttons["ideas.add"].tap()
         // every add's bar (Added.swift): where it went, with Undo that takes just it out (one line through ideaAdd, Dec 10).
         // Looked for first: the bar lasts seconds, and on a slow simulator finding "New · 3" first took 16 s (train 13 run 1)
@@ -126,10 +124,10 @@ final class IdeasTests: XCTestCase {
         shot("roadmap-ipad-side-light")
         // his answer stays on the ask
         let ask = app.descendants(matching: .any)["roadmap.ask.rq1"].firstMatch
-        let box = ask.textViews["roadmap.answer"].exists ? ask.textViews["roadmap.answer"] : ask.textFields["roadmap.answer"]
+        let box = ask.buttons["roadmap.answer"].firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 5), "no answer box")
         box.tap()
-        box.typeText("Yes, both")
+        writeWords("Yes, both", in: "roadmap.answer", app, tap: false)
         ask.buttons["roadmap.answer.send"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You answered' AND label ENDSWITH ': Yes, both'")).firstMatch.waitForExistence(timeout: 10), "the answer isn't on the ask")
         if app.keyboards.count > 0 { let hide = app.keyboards.buttons["Hide keyboard"]; if hide.exists { hide.tap() } }

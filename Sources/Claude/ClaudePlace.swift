@@ -314,16 +314,13 @@ struct ClaudePlace: View {
     private var askBox: some View {
         HStack(spacing: 10) {
             Image(systemName: "sparkles").foregroundStyle(Theme.claude)
-            TextField("Ask or tell Claude anything…", text: $ask)
-                .submitLabel(.send)
-                .onSubmit {
-                    let t = ask.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !t.isEmpty else { return }
-                    ask = ""
-                    route.tab = .chats
-                    ClaudeChatSession.shared.conversation("main").send(t)
-                }
-                .accessibilityIdentifier("claude-ask")
+            WrittenField(text: $ask, placeholder: "Ask or tell Claude anything…", id: "claude-ask", hint: "send") {
+                let t = ask.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !t.isEmpty else { return }
+                ask = ""
+                route.tab = .chats
+                ClaudeChatSession.shared.conversation("main").send(t)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)

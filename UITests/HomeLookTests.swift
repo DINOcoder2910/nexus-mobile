@@ -44,8 +44,7 @@ final class HomeLookTests: XCTestCase {
         for _ in 0..<6 where !field.isHittable { app.swipeUp(); sleep(1) }
         for _ in 0..<6 where !field.isHittable { app.swipeDown(); sleep(1) }
         if dark { return }
-        field.tap()
-        field.typeText("Yes, keep it")
+        writeWords("Yes, keep it", in: "home-question-answer-\(qid)", app)
         shot("home-question-\(mode)")
         app.buttons["home-question-send-\(qid)"].firstMatch.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "the answered question stays on Home")

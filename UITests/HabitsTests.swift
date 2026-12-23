@@ -148,8 +148,7 @@ class HabitsPadTests: XCTestCase {
         fixIt.tap()
         let fix = el("capture-fix-field")
         XCTAssertTrue(fix.waitForExistence(timeout: 5), "no field to say what it should do")
-        fix.tap()
-        fix.typeText("remember the physics sheet")
+        writeWords("remember the physics sheet", in: "capture-fix-field", app)
         shot("sortit-fix")
         app.buttons["capture-fix-go"].firstMatch.tap()
         let again = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Idea: remember the physics sheet")).firstMatch
@@ -209,8 +208,7 @@ extension HabitsPadTests {
         start.tap()
         let answer = el("checkin-a")
         XCTAssertTrue(answer.waitForExistence(timeout: 5), "Check in didn't ask its first question")
-        answer.tap()
-        answer.typeText("Did the redox questions and stretched")
+        writeWords("Did the redox questions and stretched", in: "checkin-a", app)
         shot("checkin-question")
         for _ in 0..<3 {
             let next = app.buttons["checkin-next"].firstMatch

@@ -128,15 +128,12 @@ struct MoneyView: View {
                 Spacer()
                 Button("Pause") { Task { await run("moneyStream", [("stream", .string(id)), ("state", .string("paused"))]) } }.font(.nx(.caption)).buttonStyle(.borderless)
             }
-            TextField("Its next step…", text: Binding(get: { nextFor[id] ?? "" }, set: { nextFor[id] = $0 }))
-                .textFieldStyle(.kit)
-                .onSubmit {
-                    let t = (nextFor[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !t.isEmpty else { return }
-                    nextFor[id] = nil
-                    Task { await run("moneyStream", [("stream", .string(id)), ("next", .string(t))]) }
-                }
-                .accessibilityIdentifier("money-next-\(id)")
+            WrittenField(text: Binding(get: { nextFor[id] ?? "" }, set: { nextFor[id] = $0 }), placeholder: "Its next step…", boxed: true, id: "money-next-\(id)") {
+                let t = (nextFor[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !t.isEmpty else { return }
+                nextFor[id] = nil
+                Task { await run("moneyStream", [("stream", .string(id)), ("next", .string(t))]) }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("money-quiet-\(id)")

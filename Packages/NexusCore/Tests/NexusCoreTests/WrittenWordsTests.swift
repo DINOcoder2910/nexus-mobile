@@ -38,4 +38,10 @@ final class WrittenWordsTests: XCTestCase {
         XCTAssertNil(WrittenWords.url("javascript:alert(1)"))
         XCTAssertNil(WrittenWords.url("nexus-date:soon"))
     }
+
+    func testAProjectLogLineKeepsItsChips() {
+        let line = "## Done\n**Mounted** by [Fri 26 Dec](nexus-date:2026-12-26) ![x](a.png)"
+        XCTAssertEqual(Projects.written(line), "Done\n**Mounted** by [Fri 26 Dec](nexus-date:2026-12-26)")
+        XCTAssertEqual(Projects.gist(line), "Done\nMounted by Fri 26 Dec")
+    }
 }

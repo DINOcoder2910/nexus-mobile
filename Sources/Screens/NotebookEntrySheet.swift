@@ -32,9 +32,7 @@ struct NotebookEntrySheet: View {
             Form {
                 ForEach(ProjectNotebook.sections, id: \.key) { s in
                     Section(s.label) {
-                        TextField(s.label, text: binding(s.key), axis: .vertical)
-                            .lineLimit(2...8)
-                            .accessibilityIdentifier("notebook-\(s.key)")
+                        WrittenField(text: binding(s.key), placeholder: s.label, oneLine: false, minHeight: 48, id: "notebook-\(s.key)")
                     }
                 }
                 Section("Team · Hours · Area") {

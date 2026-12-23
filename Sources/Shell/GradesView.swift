@@ -327,15 +327,11 @@ private struct GradeNotes: View {
     let place: String
     let save: (String) -> Void
     @State private var text = ""
-    @FocusState private var focused: Bool
+    @State private var focused = false
     var body: some View {
-        TextField(place, text: $text, axis: .vertical)
-            .font(.nx(.callout))
-            .focused($focused)
+        WrittenField(text: $text, placeholder: place, oneLine: false, minHeight: 24, id: "grades-notes", focus: $focused)
             .onAppear { text = value }
             .onChange(of: value) { _, v in if !focused { text = v } }
             .onChange(of: focused) { _, f in if !f, text.trimmingCharacters(in: .whitespacesAndNewlines) != value.trimmingCharacters(in: .whitespacesAndNewlines) { save(text) } }
-            .onSubmit { focused = false }
-            .accessibilityIdentifier("grades-notes")
     }
 }

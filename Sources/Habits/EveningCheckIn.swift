@@ -70,12 +70,9 @@ struct EveningCheckIn: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text(qs[min(step, qs.count - 1)]).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
                 .accessibilityIdentifier("checkin-q")
-            TextField("Talk, or type here", text: answer, axis: .vertical)
-                .lineLimit(3...6)
-                .font(.nx(.subheadline))
+            WrittenField(text: answer, placeholder: "Talk, or type here", oneLine: false, minHeight: 66, size: 15, id: "checkin-a")
                 .padding(10)
                 .background(Kit.page, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .accessibilityIdentifier("checkin-a")
             HStack(spacing: 8) {
                 Button { Task { await toggleMic() } } label: {
                     Label(listening ? "Done talking" : "Talk", systemImage: listening ? "stop.circle.fill" : "mic.fill")

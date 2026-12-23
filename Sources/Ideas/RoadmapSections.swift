@@ -89,12 +89,7 @@ struct RoadmapSections: View {
             }
             if stands == "waiting" {
                 HStack(spacing: 8) {
-                    TextField("Your answer", text: Binding(get: { answers[x.id] ?? "" }, set: { answers[x.id] = $0 }), axis: .vertical)
-                        .lineLimit(1...4)
-                        .textFieldStyle(.kit)
-                        .submitLabel(.send)
-                        .onSubmit { send(x) }
-                        .accessibilityIdentifier("roadmap.answer")
+                    WrittenField(text: Binding(get: { answers[x.id] ?? "" }, set: { answers[x.id] = $0 }), placeholder: "Your answer", boxed: true, id: "roadmap.answer", hint: "send") { send(x) }
                     Button("Answer") { send(x) }
                         .mainButton().controlSize(.small)
                         .disabled((answers[x.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.error != nil)

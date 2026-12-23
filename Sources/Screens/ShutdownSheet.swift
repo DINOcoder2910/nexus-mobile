@@ -82,11 +82,9 @@ struct ShutdownSheet: View {
                     .accessibilityIdentifier("shutdown-tomorrow")
                     section("On your mind", note: "into the Inbox") {
                         HStack(spacing: 8) {
-                            TextField("Anything still in your head", text: $mind)
-                                .font(.nx(.subheadline)).submitLabel(.done).onSubmit(keep)
-                                .padding(.horizontal, 12).frame(height: 38)
+                            WrittenField(text: $mind, placeholder: "Anything still in your head", size: 15, id: "shutdown-mind", staysOpen: true, onSubmit: keep)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .accessibilityIdentifier("shutdown-mind")
                             Button("Keep", action: keep).buttonStyle(KitButtonStyle(kind: .tone, small: true))
                                 .disabled(mind.trimmingCharacters(in: .whitespaces).isEmpty)
                         }

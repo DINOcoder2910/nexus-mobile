@@ -226,10 +226,7 @@ struct SpanishSessionView: View {
                 .textFieldStyle(.kit)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("spanish-s-on-in")
-            TextField("A correction or tip from your tutor", text: $noteText, axis: .vertical)
-                .lineLimit(2...5)
-                .textFieldStyle(.kit)
-                .accessibilityIdentifier("spanish-s-note-in")
+            WrittenField(text: $noteText, placeholder: "A correction or tip from your tutor", oneLine: false, minHeight: 48, boxed: true, id: "spanish-s-note-in")
             HStack(spacing: 10) {
                 Button { say() } label: { Label(listening ? "Stop" : "Say it", systemImage: listening ? "stop.circle" : "mic") }
                     .softButton()

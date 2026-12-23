@@ -66,7 +66,7 @@ struct CaptureSheet: View {
     @State private var fixing = false
     @State private var fixText = ""
     /// the box opens with the caret in it, which also brings it up from under the keyboard and the box at the sheet's foot
-    @FocusState private var fixFocused: Bool
+    @State private var fixFocused = false
     struct ProjChip: Identifiable, Equatable { let id: String; let name: String; let last: String }
     private static let projChips = 6
     /// the last written to first, then by name
@@ -888,10 +888,8 @@ struct CaptureSheet: View {
                 Text("Working on it…").font(.nx(.callout)).foregroundStyle(Kit.muted)
             } else if fixing {
                 HStack(spacing: 8) {
-                    TextField("What should it do instead?", text: $fixText)
-                        .textFieldStyle(.kit).submitLabel(.go).focused($fixFocused).onSubmit { sortAgain() }
+                    WrittenField(text: $fixText, placeholder: "What should it do instead?", boxed: true, id: "capture-fix-field", hint: "go", focus: $fixFocused) { sortAgain() }
                         .onAppear { fixFocused = true }
-                        .accessibilityIdentifier("capture-fix-field")
                     Button("Redo") { sortAgain() }.font(.nx(.callout, .semibold)).disabled(fixText.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("capture-fix-go")
                 }

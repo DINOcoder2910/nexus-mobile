@@ -23,7 +23,6 @@ struct WrittenField: View {
     var hint: String?
     var staysOpen: Bool = false
     var focus: Binding<Bool>?
-    var onFocus: ((Bool) -> Void)?
     var onSubmit: (() -> Void)?
 
     @Environment(\.isEnabled) private var enabled
@@ -32,16 +31,16 @@ struct WrittenField: View {
 
     init(text: Binding<String>, placeholder: String = "", oneLine: Bool = true, minHeight: CGFloat = 44, size: CGFloat = 16, boxed: Bool = false,
          id: String? = nil, hint: String? = nil, staysOpen: Bool = false, focus: Binding<Bool>? = nil,
-         onFocus: ((Bool) -> Void)? = nil, onSubmit: (() -> Void)? = nil) {
+         onSubmit: (() -> Void)? = nil) {
         _text = text
         self.placeholder = placeholder; self.oneLine = oneLine; self.minHeight = minHeight; self.size = size; self.boxed = boxed
-        self.id = id; self.hint = hint; self.staysOpen = staysOpen; self.focus = focus; self.onFocus = onFocus; self.onSubmit = onSubmit
+        self.id = id; self.hint = hint; self.staysOpen = staysOpen; self.focus = focus; self.onSubmit = onSubmit
     }
 
     private var isOpen: Bool { enabled && WrittenOpenBox.shared.id == me }
 
     var body: some View {
-        Group {
+        ZStack(alignment: .topLeading) {
             if isOpen { editor } else { rest }
         }
         .modifier(WrittenBox(on: boxed))
@@ -67,7 +66,6 @@ struct WrittenField: View {
         RichTextField(text: $text, placeholder: placeholder, minHeight: minHeight, size: size, id: id, onFocus: { on in
             typing = on
             if let focus, focus.wrappedValue != on { focus.wrappedValue = on }
-            onFocus?(on)
         }, oneLine: oneLine, takesFocus: true, hint: hint, staysOpen: staysOpen, onSubmit: onSubmit)
             .id(me)
     }
@@ -108,5 +106,51 @@ private struct WrittenBox: ViewModifier {
                 .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous).strokeBorder(Kit.line).allowsHitTesting(false) }
         } else { content }
+    }
+}
+
+extension View {
+    /// Asks for a line of his words in a small sheet: what an `.alert` with a TextField is for a name (an alert can't hold the editor).
+    /// Return or the button saves; the sheet closes itself.
+    func writtenAsk(_ title: String, isPresented: Binding<Bool>, text: Binding<String>, placeholder: String, id: String, message: String = "",
+                    save: String, saveId: String, onSave: @escaping () -> Void) -> some View {
+        sheet(isPresented: isPresented) {
+            WrittenAskSheet(title: title, text: text, placeholder: placeholder, id: id, message: message, save: save, saveId: saveId) {
+                onSave()
+                isPresented.wrappedValue = false
+            } cancel: { isPresented.wrappedValue = false }
+        }
+    }
+}
+
+private struct WrittenAskSheet: View {
+    let title: String
+    @Binding var text: String
+    let placeholder: String
+    let id: String
+    let message: String
+    let save: String
+    let saveId: String
+    let done: () -> Void
+    let cancel: () -> Void
+    @State private var focused = true
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    WrittenField(text: $text, placeholder: placeholder, boxed: true, id: id, focus: $focused, onSubmit: done)
+                    if !message.isEmpty { Text(message).font(.nx(.caption)).foregroundStyle(Kit.muted) }
+                }
+                .padding(16)
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
+                ToolbarItem(placement: .confirmationAction) { Button(save, action: done).accessibilityIdentifier(saveId) }
+            }
+        }
+        .presentationDetents([.medium])
     }
 }

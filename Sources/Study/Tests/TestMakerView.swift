@@ -184,9 +184,7 @@ struct TestMakerView: View {
                     .accessibilityIdentifier("tm-sum")
             }
             Section {
-                TextField("e.g. the hardest data questions on S2, nothing from the 2019 paper", text: $note, axis: .vertical)
-                    .lineLimit(2...5)
-                    .accessibilityIdentifier("tm-note")
+                WrittenField(text: $note, placeholder: "e.g. the hardest data questions on S2, nothing from the 2019 paper", oneLine: false, minHeight: 48, id: "tm-note")
             } header: { Text("A note to Claude on what to pick (optional)") } footer: {
                 Text(note.trimmingCharacters(in: .whitespaces).isEmpty ? "Without a note the questions are picked the usual way, at once." : "Claude picks from these papers and units by your note.")
             }

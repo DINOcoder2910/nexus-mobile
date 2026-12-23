@@ -56,13 +56,12 @@ class MoneyPadTests: XCTestCase {
         }
         // the first stream that needs a look, whichever it is: testBrandPage's note may have moved the brief's first idea
         // down the list (below the landscape iPad's first screen, out of the tree)
-        let next = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'money-next-'")).firstMatch
+        let next = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'money-next-'")).firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 10), "no stream needs a look (no next step field)")
         XCTAssertTrue(el("money-weigh-row").exists, "the captured link doesn't wait to be weighed")
         let id = String(next.identifier.dropFirst("money-next-".count))
         XCTAssertTrue(el("money-quiet-\(id)").exists, "the next step field isn't in its stream's row")
-        next.tap()
-        next.typeText("List 10 shops you know\n")
+        writeWords("List 10 shops you know\n", in: "money-next-\(id)", app)
         let now = el("money-now-\(id)")
         // What to do now is at the top, and on the iPhone the typing left the page further down (a list's rows go as they leave)
         var ups = 0
@@ -100,8 +99,7 @@ class MoneyPadTests: XCTestCase {
         if !el("brand-note").waitForExistence(timeout: 4) && !messagesTab.isSelected { messagesTab.tap() }
         let noteField = el("brand-note")
         XCTAssertTrue(noteField.waitForExistence(timeout: 8), "no box for what they said")
-        noteField.tap()
-        noteField.typeText("Asked for a price for the site\n")
+        writeWords("Asked for a price for the site\n", in: "brand-note", app)
         XCTAssertTrue(app.staticTexts["Asked for a price for the site"].firstMatch.waitForExistence(timeout: 10), "what they said isn't kept")
         shot("brand-4-messages")
     }

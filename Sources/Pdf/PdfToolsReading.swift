@@ -52,9 +52,7 @@ struct PdfTAskView: View {
     var body: some View {
         Form {
             Section {
-                TextField("Ask about this PDF", text: $question, axis: .vertical)
-                    .accessibilityIdentifier("pdf-ask-question")
-                    .onSubmit { run(question) }
+                WrittenField(text: $question, placeholder: "Ask about this PDF", id: "pdf-ask-question", hint: "send") { run(question) }
                 HStack {
                     Button("Ask") { run(question) }
                         .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || busy)

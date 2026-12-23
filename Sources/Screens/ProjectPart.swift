@@ -192,10 +192,7 @@ struct ProjectPart: View {
             }
             if editable {
                 HStack(alignment: .bottom, spacing: 8) {
-                    TextField("Your answer", text: typed, axis: .vertical)
-                        .lineLimit(1...5)
-                        .textFieldStyle(.kit)
-                        .accessibilityIdentifier("project-answer-box")
+                    WrittenField(text: typed, placeholder: "Your answer", oneLine: false, minHeight: 24, boxed: true, id: "project-answer-box")
                     Button("Answer") { answer(q) }
                         .mainButton()
                         .disabled(typed.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

@@ -259,10 +259,7 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(pinned.waitForExistence(timeout: 5), "Mark didn't pin the moment")
         shot("rec-chip-2-marked")
         app.buttons["rec-pill-notes"].firstMatch.tap()
-        let field = app.textFields["rec-note-field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "no Notes sheet")
-        field.tap()
-        field.typeText("ask why E is half m omega squared x0 squared")
+        writeWords("ask why E is half m omega squared x0 squared", in: "rec-note-field", app)
         app.buttons["rec-note-add"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["rec-note-mark"].firstMatch.waitForExistence(timeout: 5), "the mark isn't listed with the notes")
         XCTAssertTrue(app.descendants(matching: .any)["rec-note"].firstMatch.exists, "the note isn't listed")
@@ -337,10 +334,7 @@ class RecordingsTests: XCTestCase {
         sleep(1)
         shot("board-rec-1-recording")
         app.buttons["board-rec-notes"].firstMatch.tap()
-        let field = app.textFields["rec-note-field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "no notes sheet")
-        field.tap()
-        field.typeText("Ask about the sign of ΔH in Hess cycles")
+        writeWords("Ask about the sign of ΔH in Hess cycles", in: "rec-note-field", app)
         app.buttons["rec-note-add"].firstMatch.tap()
         app.buttons["rec-note-kind"].firstMatch.tap()
         field.tap()

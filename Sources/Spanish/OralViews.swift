@@ -444,7 +444,7 @@ struct OralAddSheet: View {
                     Text("By criterion, or only a total out of \(r.by == "tutor" ? "their" : "her") own maximum. Leave out what you don't have; marks said in the recording are picked up on the laptop.")
                 }
                 Section("Comments") {
-                    TextField("Written comments, if any", text: $r.comments, axis: .vertical).lineLimit(2...6).accessibilityIdentifier("oral-i-com")
+                    WrittenField(text: $r.comments, placeholder: "Written comments, if any", oneLine: false, minHeight: 48, id: "oral-i-com")
                 }
             }
             .navigationTitle("Add a recording")

@@ -58,10 +58,7 @@ struct ProjectQuestionsCard: View {
             Text(a.question).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
             if let n = a.note, !n.isEmpty { Text(written: n).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(3) }
             HStack(spacing: 8) {
-                TextField("Your answer", text: Binding(get: { answers[a.id] ?? "" }, set: { answers[a.id] = $0 }), axis: .vertical)
-                    .textFieldStyle(.kit)
-                    .lineLimit(1...4)
-                    .accessibilityIdentifier("home-question-answer-\(a.id)")
+                WrittenField(text: Binding(get: { answers[a.id] ?? "" }, set: { answers[a.id] = $0 }), placeholder: "Your answer", oneLine: false, minHeight: 24, boxed: true, id: "home-question-answer-\(a.id)")
                 Button("Answer") { answer(a) }
                     .mainButton()
                     .disabled((answers[a.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

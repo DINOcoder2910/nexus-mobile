@@ -191,10 +191,8 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "no question once the focus ended")
         shot("time-9-focus-done")
         ask.tap()
-        let field = app.alerts.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("Q1-4 balanced")
-        app.alerts.buttons["Keep it"].tap()
+        writeWords("Q1-4 balanced", in: "session-note-words", app)
+        app.buttons["session-note-keep"].firstMatch.tap()
         // the day's sessions sit under Focus setup and Against the plan: a List only builds the rows on screen, so scroll to them
         let note = app.staticTexts["Q1-4 balanced"].firstMatch
         var down = 0

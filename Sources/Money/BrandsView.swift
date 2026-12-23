@@ -243,9 +243,7 @@ struct BrandPage: View {
             Picker("Where", selection: $via) {
                 ForEach(["WhatsApp", "Instagram", "Call", "Meeting", "Email"], id: \.self) { Text($0).tag($0) }
             }
-            TextField("What they said, in a line…", text: $note)
-                .onSubmit { Task { await addNote() } }
-                .accessibilityIdentifier("brand-note")
+            WrittenField(text: $note, placeholder: "What they said, in a line…", id: "brand-note") { Task { await addNote() } }
             Button("Add") { Task { await addNote() } }.disabled(note.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("brand-note-go")
         } header: { SectionTitle(title: "What they said") } footer: { Text("Their mail is in Mail; the laptop's brand page lists it and can look through WhatsApp for you, never sending.").font(.nx(.caption)) }
         if !said.isEmpty {

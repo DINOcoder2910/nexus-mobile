@@ -11,9 +11,9 @@ struct WrittenLine: View {
     init(_ words: String, links: Bool = true) { self.words = words; self.links = links }
     var body: some View { Text(written: words, links: links) }
 
-    static func plain(_ s: String) -> String { WrittenWords.plain(s) }
+    nonisolated static func plain(_ s: String) -> String { WrittenWords.plain(s) }
 
-    static func attributed(_ s: String, links: Bool = true) -> AttributedString {
+    nonisolated static func attributed(_ s: String, links: Bool = true) -> AttributedString {
         var out = AttributedString()
         for x in WrittenWords.spans(s) {
             var a = AttributedString(x.text)
@@ -23,7 +23,7 @@ struct WrittenLine: View {
             if x.code { how.insert(.code) }
             if x.strike { how.insert(.strikethrough) }
             if !how.isEmpty { a.inlinePresentationIntent = how }
-            if x.underline { a.underlineStyle = .single }
+            if x.underline { a.underlineStyle = Text.LineStyle.single }
             if x.lit { a.backgroundColor = Color.yellow.opacity(0.35) }
             if let href = x.href {
                 a.foregroundColor = Theme.accent
@@ -43,7 +43,7 @@ extension Text {
 /// What a press on a chip or a link in the app's words opens (App.swift's openURL).
 @MainActor
 enum WrittenOpen {
-    static func open(_ url: URL, store: NexusStore) -> Bool {
+    nonisolated static func open(_ url: URL, store: NexusStore) -> Bool {
         if MailLinks.open(url) { return true }
         guard url.scheme == "nexus" else { return false }
         // a task over an open sheet comes over it (the task panel would open behind)

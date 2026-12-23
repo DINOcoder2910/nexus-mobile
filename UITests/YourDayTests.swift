@@ -142,8 +142,7 @@ final class YourDayTests: XCTestCase {
         // a school invite on it still waits on his answer (the laptop's invites.rs): said on the card, with Open in Outlook
         XCTAssertTrue(el("paper-day-invite").waitForExistence(timeout: 5), "the paper day card doesn't say the invite waits")
         XCTAssertTrue(el("exam-note").waitForExistence(timeout: 5), "the ask has no line to type")
-        el("exam-note").tap()
-        el("exam-note").typeText("Ran out of time on 1B.")
+        writeWords("Ran out of time on 1B.", in: "exam-note", app)
         sleep(1)
         shot("paper-day-today")
         el("exam-felt-okay").tap()

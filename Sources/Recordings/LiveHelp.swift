@@ -446,8 +446,7 @@ struct LiveHelpView: View {
                 }
             }
             HStack {
-                TextField("Ask Live", text: $question).textFieldStyle(.kit).submitLabel(.send)
-                    .onSubmit(send).accessibilityIdentifier("live-ask-field")
+                WrittenField(text: $question, placeholder: "Ask Live", boxed: true, id: "live-ask-field", hint: "send", staysOpen: true, onSubmit: send)
                 Button("Ask", action: send).softButton().disabled(question.isEmpty).accessibilityIdentifier("live-ask")
             }
         }
