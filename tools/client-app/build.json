@@ -1,10 +1,10 @@
 {
-  "ref": "83fda6e87150bf3106121dee4983400f298f895e",
+  "ref": "abe1d437ccbd39eb3a23ffe4441ee2b076761c89",
   "version": "1.0.0",
   "what": "packs",
   "on": [
-    "macos-15"
+    "macos-26-intel"
   ],
   "to": "3UWarbieLEByN1YkWPumjRGzNzAZEQ+az64Yhcjgfks=",
-  "run": 11
+  "run": 12
 }
