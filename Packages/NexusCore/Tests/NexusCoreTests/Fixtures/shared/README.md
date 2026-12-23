@@ -68,6 +68,10 @@ core passes the same answers as its own Swift.
   kind, day, last day, each mark's id, done and total), the work under each deadline (`gates`), what has no date; `fold` and `tighten`,
   a narrow line; `place` and `columns`, where each date and each opened deadline goes. Invented school names only.
 
+- `task-when/cases.json`: the day a task falls on, Tasks' By day sections and its line of days (`desktop/src/screens/taskWhen.ts`, run by
+  `dev/unit-task-when.mjs`; NexusCore `TaskWhen.swift`): `when`, late (past its deadline, or its planned day went by with none ahead) or
+  its next day, planned or due, whichever comes first; `missed`, whether a planned day went by. `clocks` are days round a clock change.
+
 ## Adding a case or a rule
 
 - A case: a new folder (or a new entry in a `cases.json`) with the answer worked out by hand from the rule as `docs/data-format.md`
