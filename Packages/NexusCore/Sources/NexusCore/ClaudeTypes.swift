@@ -64,6 +64,8 @@ public struct ClaudeRequest: Sendable {
     public var web = false
     /// What it is for, as Token use counts it (nexus docs/data-format.md "Token use"): given, or the Swift file that asked, in words.
     public var job: String
+    /// Which part of Nexus asks, for What runs where (Engines.parts: "ask", "explain", "dictation"); nil: always the Plan / API switch's.
+    public var part: String?
     public init(model: String, system: String, messages: [ClaudeMessage], maxTokens: Int = 2048, effort: String? = nil, cacheSystem: Bool = true, sessionId: String? = nil,
                 web: Bool = false, job: String? = nil, fileID: String = #fileID) {
         self.model = model; self.system = system; self.messages = messages; self.maxTokens = maxTokens
