@@ -564,23 +564,24 @@
     ],
     "presses": 1,
     "cards": [
-     "Smart home",
-     "Data folder",
-     "Shortcuts",
-     "Notes",
-     "Look",
-     "Sync",
-     "Laptop",
      "Calendar",
      "Reminders",
+     "Live Activities",
+     "Widgets",
+     "Sync",
+     "Laptop",
      "Share",
+     "Smart home",
      "Claude",
-     "Usage",
-     "Chat",
+     "Claude chat",
      "Tutor",
      "Recordings",
-     "Live",
-     "Widgets",
+     "Usage",
+     "What Claude did",
+     "Look",
+     "Notes",
+     "Shortcuts",
+     "Data folder",
      "About"
     ],
     "links": [
@@ -597,12 +598,16 @@
       "label": "Actions"
      },
      {
-      "to": "page/LaptopRemoteView",
-      "label": "Laptop Remote"
+      "to": "page/SettingsPage",
+      "label": "Settings"
      },
      {
       "to": "page/TimetableEditor",
       "label": "Timetable Editor"
+     },
+     {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
      },
      {
       "to": "page/ShareHowTo",
@@ -2202,6 +2207,7 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -2225,6 +2231,7 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "page/SpanishHome",
      "screen/home",
      "screen/settings"
@@ -2623,6 +2630,7 @@
     "from": [
      "page/EveningShutdownSheet",
      "page/FileAsSheetView",
+     "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
      "page/SpanishSessionView",
@@ -2659,6 +2667,7 @@
     ],
     "from": [
      "page/FileAsSheetView",
+     "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
      "page/SpanishSessionView",
@@ -3818,6 +3827,7 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -3825,21 +3835,63 @@
     ]
    },
    {
-    "id": "page/LaptopRemoteView",
-    "label": "Laptop Remote (over Settings)",
+    "id": "page/SettingsPage",
+    "label": "Settings › Settings",
     "group": "Settings",
     "how": [
      "Sidebar foot",
      "Settings",
-     "Laptop Remote"
+     "Settings"
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/printer",
+      "label": "Smart Home"
+     },
+     {
+      "to": "screen/history",
+      "label": "Actions"
+     },
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/TimetableEditor",
+      "label": "Timetable Editor"
+     },
+     {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
+     },
+     {
+      "to": "page/ShareHowTo",
+      "label": "Share How To"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
+     },
+     {
+      "to": "page/SyncActivityView",
+      "label": "Sync Activity"
+     }
+    ],
     "from": [
      "screen/settings"
     ],
     "files": [
-     "Sources/Sync/LaptopRemote.swift"
+     "Sources/Screens/SettingsView.swift"
     ]
    },
    {
@@ -3854,10 +3906,30 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
      "Sources/Calendar/TimetableEditor.swift"
+    ]
+   },
+   {
+    "id": "page/LaptopRemoteView",
+    "label": "Laptop Remote (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Laptop Remote"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Sync/LaptopRemote.swift"
     ]
    },
    {
@@ -3872,6 +3944,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -3896,6 +3969,7 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/claude",
      "screen/settings"
     ],
@@ -3915,6 +3989,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -6210,23 +6285,24 @@
     ],
     "presses": 2,
     "cards": [
-     "Smart home",
-     "Data folder",
-     "Shortcuts",
-     "Notes",
-     "Look",
-     "Sync",
-     "Laptop",
      "Calendar",
      "Reminders",
+     "Live Activities",
+     "Widgets",
+     "Sync",
+     "Laptop",
      "Share",
+     "Smart home",
      "Claude",
-     "Usage",
-     "Chat",
+     "Claude chat",
      "Tutor",
      "Recordings",
-     "Live",
-     "Widgets",
+     "Usage",
+     "What Claude did",
+     "Look",
+     "Notes",
+     "Shortcuts",
+     "Data folder",
      "About"
     ],
     "links": [
@@ -6243,12 +6319,16 @@
       "label": "Actions"
      },
      {
-      "to": "page/LaptopRemoteView",
-      "label": "Laptop Remote"
+      "to": "page/SettingsPage",
+      "label": "Settings"
      },
      {
       "to": "page/TimetableEditor",
       "label": "Timetable Editor"
+     },
+     {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
      },
      {
       "to": "page/ShareHowTo",
@@ -7866,6 +7946,7 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -7890,6 +7971,7 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "page/SpanishHome",
      "screen/home",
      "screen/settings"
@@ -8290,6 +8372,7 @@
     "from": [
      "page/EveningShutdownSheet",
      "page/FileAsSheetView",
+     "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
      "page/SpanishSessionView",
@@ -8326,6 +8409,7 @@
     ],
     "from": [
      "page/FileAsSheetView",
+     "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
      "page/SpanishSessionView",
@@ -9488,6 +9572,7 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -9495,22 +9580,64 @@
     ]
    },
    {
-    "id": "page/LaptopRemoteView",
-    "label": "Laptop Remote (over Settings)",
+    "id": "page/SettingsPage",
+    "label": "Settings › Settings",
     "group": "Settings",
     "how": [
      "Tab bar",
      "Go",
      "Settings",
-     "Laptop Remote"
+     "Settings"
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/printer",
+      "label": "Smart Home"
+     },
+     {
+      "to": "screen/history",
+      "label": "Actions"
+     },
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/TimetableEditor",
+      "label": "Timetable Editor"
+     },
+     {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
+     },
+     {
+      "to": "page/ShareHowTo",
+      "label": "Share How To"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
+     },
+     {
+      "to": "page/SyncActivityView",
+      "label": "Sync Activity"
+     }
+    ],
     "from": [
      "screen/settings"
     ],
     "files": [
-     "Sources/Sync/LaptopRemote.swift"
+     "Sources/Screens/SettingsView.swift"
     ]
    },
    {
@@ -9526,10 +9653,31 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
      "Sources/Calendar/TimetableEditor.swift"
+    ]
+   },
+   {
+    "id": "page/LaptopRemoteView",
+    "label": "Laptop Remote (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Laptop Remote"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Sync/LaptopRemote.swift"
     ]
    },
    {
@@ -9545,6 +9693,7 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -9570,6 +9719,7 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/claude",
      "screen/settings"
     ],
@@ -9590,6 +9740,7 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [

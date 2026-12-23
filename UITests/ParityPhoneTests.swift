@@ -109,6 +109,7 @@ final class ParityPhoneTests: XCTestCase {
         back()
 
         openRow("Settings")
+        app.openSettingsSection("share")
         openRow("Share into Nexus")
         shot("phone-share")
     }

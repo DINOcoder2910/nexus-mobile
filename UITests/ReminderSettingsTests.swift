@@ -48,6 +48,7 @@ class ReminderSettingsTests: XCTestCase {
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 15) { sample.tap() }
         openSettings()
+        app.openSettingsSection("reminders")
         let footer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "each deadline once")).firstMatch
         var swipes = 0
         while !(footer.exists && footer.isHittable) && swipes < 20 { app.swipeUp(velocity: .slow); swipes += 1 }

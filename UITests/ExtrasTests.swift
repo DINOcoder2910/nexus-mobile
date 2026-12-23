@@ -151,6 +151,7 @@ class ExtrasTests: XCTestCase {
         // close the task panel
         for name in ["Done", "Close"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.tap(); sleep(1); break }
         openSettings()
+        app.openSettingsSection("widgets")
         let copy = el("widget-copy-key")
         var n = 0
         while !shown(copy) && n < 40 { scrollSettings(); n += 1 }
@@ -182,6 +183,7 @@ class ExtrasTests: XCTestCase {
         _ = el("panel-activity-toggle").waitForExistence(timeout: 40)
         for name in ["Done", "Close"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.tap(); sleep(1); break }
         openSettings()
+        app.openSettingsSection("sync")
         let first = app.descendants(matching: .any).matching(identifier: "g14-row").firstMatch
         var n = 0
         while !shown(first) && n < 40 { scrollSettings(); n += 1 }

@@ -37,7 +37,7 @@ final class LiveActivityTests: XCTestCase {
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings icon at the sidebar's foot")
         settings.tap()
-        sleep(2)
+        app.openSettingsSection("live")
         let status = app.staticTexts["live-status"].firstMatch
         var tries = 0
         while !(status.exists && status.isHittable) && tries < 14 { app.swipeUp(velocity: .slow); tries += 1 }
