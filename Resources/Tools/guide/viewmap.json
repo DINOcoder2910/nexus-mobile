@@ -2381,8 +2381,8 @@
     "presses": 1,
     "links": [
      {
-      "to": "page/FocusModesEditor",
-      "label": "Focus Modes Editor"
+      "to": "page/FocusModesSheet",
+      "label": "Focus Modes"
      }
     ],
     "files": [
@@ -5140,16 +5140,22 @@
     ]
    },
    {
-    "id": "page/FocusModesEditor",
-    "label": "Focus Modes Editor (over Notifications)",
+    "id": "page/FocusModesSheet",
+    "label": "Focus Modes (over Notifications)",
     "group": "Opened over a page",
     "how": [
      "Sidebar foot",
      "Notifications",
-     "Focus Modes Editor"
+     "Focus Modes"
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/FocusModesEditor",
+      "label": "Focus Modes Editor"
+     }
+    ],
     "from": [
      "screen/notices"
     ],
@@ -5666,6 +5672,25 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/FocusModesEditor",
+    "label": "Focus Modes Editor (over Focus Modes (over Notifications))",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Notifications",
+     "Focus Modes",
+     "Focus Modes Editor"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/FocusModesSheet"
+    ],
+    "files": [
+     "Sources/Notices/FocusModesView.swift"
     ]
    },
    {
@@ -8123,8 +8148,8 @@
     "presses": 2,
     "links": [
      {
-      "to": "page/FocusModesEditor",
-      "label": "Focus Modes Editor"
+      "to": "page/FocusModesSheet",
+      "label": "Focus Modes"
      }
     ],
     "files": [
@@ -10931,17 +10956,23 @@
     ]
    },
    {
-    "id": "page/FocusModesEditor",
-    "label": "Focus Modes Editor (over Notifications)",
+    "id": "page/FocusModesSheet",
+    "label": "Focus Modes (over Notifications)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
      "Go",
      "Notifications",
-     "Focus Modes Editor"
+     "Focus Modes"
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/FocusModesEditor",
+      "label": "Focus Modes Editor"
+     }
+    ],
     "from": [
      "screen/notices"
     ],
@@ -11460,6 +11491,26 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/FocusModesEditor",
+    "label": "Focus Modes Editor (over Focus Modes (over Notifications))",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Notifications",
+     "Focus Modes",
+     "Focus Modes Editor"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/FocusModesSheet"
+    ],
+    "files": [
+     "Sources/Notices/FocusModesView.swift"
     ]
    },
    {
