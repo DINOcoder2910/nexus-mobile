@@ -396,3 +396,6 @@ extension UIResponderStandardEditActions { public func cut(_ s: Any?) {}; public
 @preconcurrency @MainActor open class UIPointerStyle: NSObject { public class func hidden() -> Self { fatalError() }; public class func system() -> Self { fatalError() } }
 @preconcurrency @MainActor public protocol UISheetPresentationControllerDetentResolutionContext { var containerTraitCollection: UITraitCollection { get }; var maximumDetentValue: CGFloat { get } }
 public protocol UIMutableTraits { var horizontalSizeClass: UIUserInterfaceSizeClass { get set }; var verticalSizeClass: UIUserInterfaceSizeClass { get set }; var userInterfaceStyle: UIUserInterfaceStyle { get set }; var preferredContentSizeCategory: UIContentSizeCategory { get set } }
+
+/// Foundation's on Apple's systems; Linux has none
+open class NSHashTable<ObjectType: AnyObject>: NSObject { public override init() {}; open class func weakObjects() -> NSHashTable<ObjectType> { .init() }; open func add(_ o: ObjectType?) {}; open func remove(_ o: ObjectType?) {}; open func removeAllObjects() {}; open func contains(_ o: ObjectType?) -> Bool { false }; open var count: Int { 0 }; open var anyObject: ObjectType? { nil }; open var allObjects: [ObjectType] { [] } }
