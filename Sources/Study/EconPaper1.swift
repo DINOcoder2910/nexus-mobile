@@ -859,9 +859,7 @@ struct EconDrillView: View {
                 if !topic.pro.isEmpty { points("For", topic.pro) }
                 if !topic.con.isEmpty { points("Against", topic.con) }
                 Text("The claim to evaluate").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                TextField("e.g. Raising interest rates is the best way to bring inflation down", text: $claim, axis: .vertical)
-                    .textFieldStyle(.kit)
-                    .accessibilityIdentifier("econ-claim")
+                WrittenField(text: $claim, placeholder: "e.g. Raising interest rates is the best way to bring inflation down", boxed: true, id: "econ-claim")
                 Text("A few lines: both sides, an angle or two, an example, a judgement").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
                 TextEditor(text: $text)
                     .frame(minHeight: 180)

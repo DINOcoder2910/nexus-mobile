@@ -66,7 +66,7 @@ struct ReviewView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let card = session.card, card.isPicture {
                     // a picture card: the picture, every part covered, the asked one marked until the answer shows
-                    Text(session.phase == .shown ? card.front : "What is under the marked part?")
+                    Text(written: session.phase == .shown ? card.front : "What is under the marked part?")
                         .font(.nx(.title3, .semibold)).foregroundStyle(.secondary)
                     PictureCardImage(card: card, shown: session.phase == .shown)
                 } else {
@@ -140,7 +140,7 @@ struct ReviewView: View {
                         HStack(spacing: 12) {
                             Text("\(i + 1)").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary)
                                 .frame(width: 22, height: 22).background(Color.secondary.opacity(0.12), in: Circle())
-                            Text(o).font(.nx(.title3)).multilineTextAlignment(.leading)
+                            Text(written: o, links: false).font(.nx(.title3)).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                             if shown && isRight { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.planned) }
                             else if shown && isPicked { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.late) }

@@ -32,6 +32,16 @@ OralPracticeView.swift:oral-practice-notes | exam cue notes in fixed-width colum
 EnglishQuoteFinder.swift:english-finder-ask | a search
 PdfSide.swift:Find in comments | a search
 LiveMoments.swift:rec-setting-livename | a name
-# ---- still to convert
-ClaudeChatView.swift:claude-input | to convert: the editor needs a most height (6 lines) and Return that sends with Shift+Return for a new line
-PictureCardViews.swift:What's under it (optional) | to convert with the flashcard sheets (cards are matched when typed)
+# ---- words kept exactly as someone else wrote them, or read as they are typed
+# (the check doesn't see these as prose, so they are only noted: plain on purpose)
+#   EnglishWriteViews.swift:english-p2-add | an exam question word for word, marked against
+#   AddCardSheet.swift:Example: a short sentence that uses it (optional) | Spanish, with the Spanish keyboard and no autocorrect, read aloud on the card
+#   OralLiveView.swift:Or type it in Spanish | Spanish said to the examiner
+#   SpanishWriting.swift:spanish-prompt-text | the tutor's prompt word for word: its first words name the session's file and Claude marks against it (plain on the laptop too)
+#   SchoolPage.swift:The prompt | an application essay's prompt, its board's title
+#   SpanishHome.swift:Write in Spanish | Spanish that Claude marks
+#   SpanishSessionView.swift:spanish-s-on-in | matched to the words of his piece
+#   PdfSheets.swift:pdf-textbox-words | drawn on the PDF as typed
+#   PdfEditSheets.swift:The words | the PDF's own words, drawn as typed
+#   PdfAllTools.swift:Words to black out, a comma between them | matched to the PDF's words
+#   RecordingsView.swift:rec-wait-add | a person and a task, read by the capture parser

@@ -161,12 +161,12 @@ struct ProjectPart: View {
                 Spacer(minLength: 0)
             }
             if let goal = standing.goal {
-                Text(goal).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+                Text(written: goal).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
             }
             if let next = standing.next {
                 let due = standing.nextDue.flatMap { Days.isIso($0) ? $0 : nil }
                 let late = due.map { Days.between(store.today, $0) < 0 } ?? false
-                (Text("Next: ").foregroundStyle(Kit.muted) + Text(next).bold().foregroundStyle(Kit.ink)
+                (Text("Next: ").foregroundStyle(Kit.muted) + Text(written: next).bold().foregroundStyle(Kit.ink)
                     + Text(due.map { ", due " + Days.label($0) } ?? "").foregroundStyle(late ? Theme.soon : Kit.muted))
                     .font(.nx(.callout))
             } else {

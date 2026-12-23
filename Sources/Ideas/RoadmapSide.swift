@@ -38,7 +38,7 @@ struct RoadmapSide: View {
                         ForEach(waits.prefix(6)) { x in
                             Button { go(x) } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(x.shownTitle).font(.nx(.callout)).lineLimit(1)
+                                    Text(written: x.shownTitle, links: false).font(.nx(.callout)).lineLimit(1)
                                     Text(Roadmap.get(x, "waits") ?? "").font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 3).contentShape(Rectangle())

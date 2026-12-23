@@ -62,9 +62,9 @@ struct RoadmapSections: View {
                 Image(systemName: icon(stands)).foregroundStyle(stands == "waiting" ? Theme.late : stands == "built" ? Theme.accent : .secondary)
                     .frame(width: 22).padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(x.shownTitle)
+                    Text(written: x.shownTitle, links: false)
                     if stands == "waiting", let q = Roadmap.get(x, "waits") {
-                        Text("Asks you: \(q)").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.late).accessibilityIdentifier("roadmap.waits")
+                        Text(written: "Asks you: \(q)").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.late).accessibilityIdentifier("roadmap.waits")
                     }
                     let facts = factsOf(x, stands)
                     if !facts.isEmpty { Text(facts).font(.nx(.caption)).foregroundStyle(.secondary) }

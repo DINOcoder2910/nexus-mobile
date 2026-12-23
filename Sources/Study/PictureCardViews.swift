@@ -209,7 +209,7 @@ struct PictureCardsSheet: View {
                         HStack {
                             Text("\(i + 1)").font(.nx(.caption, .semibold)).foregroundStyle(.white)
                                 .frame(width: 22, height: 22).background(Theme.accent, in: RoundedRectangle(cornerRadius: 6))
-                            TextField("What's under it (optional)", text: $parts[i].answer).textFieldStyle(.kit)
+                            WrittenField(text: $parts[i].answer, placeholder: "What's under it (optional)", boxed: true, id: "pc-part-answer-\(i)")
                             Button { parts.remove(at: i) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
                                 .accessibilityLabel("Uncover part \(i + 1)")
                         }

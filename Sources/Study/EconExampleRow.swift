@@ -64,13 +64,13 @@ struct EconExampleRow: View {
                 let place = [s("country"), s("year")].filter { !$0.isEmpty }.joined(separator: " · ")
                 if !place.isEmpty { Text(place).font(.nx(.caption)).foregroundStyle(Kit.muted) }
                 if !s("hook").isEmpty {
-                    Text(s("hook")).font(.nx(.subheadline, .semibold))
+                    Text(written: s("hook"), links: false).font(.nx(.subheadline, .semibold))
                         .padding(.horizontal, 8).padding(.vertical, 5)
                         .background(RoundedRectangle(cornerRadius: 8).fill(Kit.accentWash))
                 }
                 let shows = EconTermMarks.shows(x)
                 if !shows.isEmpty {
-                    (Text("This example shows ").foregroundColor(Theme.accent).bold() + Text(shows).foregroundColor(Kit.muted))
+                    (Text("This example shows ").foregroundColor(Theme.accent).bold() + Text(written: shows, links: false).foregroundColor(Kit.muted))
                         .font(.nx(.subheadline))
                         .accessibilityIdentifier("econ-example-shows")
                 }

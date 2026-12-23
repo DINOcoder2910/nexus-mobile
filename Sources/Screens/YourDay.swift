@@ -852,7 +852,7 @@ struct MorningPlanCard: View {
                 Text("by \(by)\(pre(" at ", d["at"]?.string))").font(.nx(.subheadline)).foregroundStyle(.secondary)
                 Spacer()
             }
-            if let say = d["say"]?.string, !say.isEmpty { Text(say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
+            if let say = d["say"]?.string, !say.isEmpty { Text(written: say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
             VStack(spacing: 0) {
                 ForEach(Array(place.enumerated()), id: \.offset) { _, p in
                     row(key: p["id"]?.string ?? "", time: p["time"]?.string, title: p["title"]?.string ?? "",
