@@ -18,6 +18,13 @@ final class DayLibrary {
     static let shared = DayLibrary()
 
     private(set) var finals: [JSONValue] = []
+
+    /// Home's key dates: an exam counts down in Finals already, so it isn't among them (as on the laptop).
+    func keyDates(_ p: Planning) -> [NexusTask] {
+        let exams = Set(finals.compactMap { $0["id"]?.string })
+        return p.keyDates.filter { !exams.contains($0.id) }
+    }
+
     /// papers that are over and not yet told how they went (`finals`' asks)
     private(set) var asks: [JSONValue] = []
     /// the backend's clock ("HH:MM") when `finals` was read, for the paper day's countdown (nil from an older core)

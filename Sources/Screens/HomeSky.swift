@@ -149,7 +149,7 @@ struct SkyDay {
         self.span = HomeSky.span(items)
         self.free = free
         self.freeWords = HomeSky.anyWords(count: free.count, minutes: work, free: plan.freeLeft)
-        self.sentence = HomeSky.sentence(planned: plan.list.count, minutes: plan.estLeft, due: due, keys: plan.keyDates.map(\.days))
+        self.sentence = HomeSky.sentence(planned: plan.list.count, minutes: plan.estLeft, due: due, keys: DayLibrary.shared.keyDates(p).compactMap { t in t.due.map { Days.between(day, $0) } })
         self.line = HomeSky.line(items, first: free.first?.text, now: now)
     }
 }

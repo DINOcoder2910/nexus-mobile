@@ -26,7 +26,7 @@ struct HomeView: View {
                     today
                     DayBriefCard(plain: true, openClaude: { go(.claude) })
                     waiting(p, wide: wide)
-                    if !p.keyDates.isEmpty { keyStrip(p) }
+                    if !DayLibrary.shared.keyDates(p).isEmpty { keyStrip(p) }
                     // your day (Sources/Screens/YourDay.swift): the evening shutdown, and the finals' countdown on any other day
                     ShutdownStrip()
                     if !paperToday { FinalsStrip(go: go) }
@@ -107,7 +107,7 @@ struct HomeView: View {
     private func keyCards(_ p: Planning) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                ForEach(p.keyDates.prefix(6)) { t in
+                ForEach(DayLibrary.shared.keyDates(p).prefix(6)) { t in
                     let n = Days.between(store.today, t.due!)
                     Button { store.open(t) } label: {
                         VStack(alignment: .leading, spacing: 4) {
