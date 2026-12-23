@@ -131,7 +131,7 @@ struct PressPairView: View {
     @ViewBuilder private var scan: some View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
-                Text("On your laptop, open Clients, then Invitations, and press **Pair a device**. Point this \(Device.name) at the code it shows.")
+                Text("On your laptop, open a client's Invitations (or Codes and versions) and press **Pair a device**. Point this \(Device.name) at the code it shows.")
                     .font(.nx(.body)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
                 PressScanner(on: !working) { found($0) }
                     .frame(maxWidth: .infinity).frame(height: 320)
