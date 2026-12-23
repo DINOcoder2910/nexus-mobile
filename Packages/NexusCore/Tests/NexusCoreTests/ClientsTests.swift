@@ -37,7 +37,7 @@ final class ClientsTests: XCTestCase {
               ("requests", o(("ready", n(c.requests.ready)), ("stuck", n(c.requests.stuck)), ("open", n(c.requests.open)))),
               ("newest", o(("macos", .string(c.newestMac?.version ?? "")), ("windows", .string(c.newestWindows?.version ?? "")))),
               ("people", .array(c.people.map { p in
-                  o(("id", .string(p.id)), ("unread", n(p.unread)), ("draft", .bool(p.drafts > 0)),
+                  o(("id", .string(p.id)), ("unread", n(p.unread)), ("drafts", n(p.drafts)),
                     ("last", o(("from", .string(p.last?.from.rawValue ?? "")), ("kind", .string(p.last?.kind.rawValue ?? "")), ("text", .string(p.last?.text ?? "")), ("at", .string(p.last?.at ?? "")))),
                     ("versions", .array(p.computers.map { o(("os", .string($0.os?.rawValue ?? "")), ("version", .string($0.version)), ("behind", .bool($0.behind))) })))
               })),
@@ -46,6 +46,32 @@ final class ClientsTests: XCTestCase {
               })))
         })))
         XCTAssertEqual(got.pretty, c["expect"]?.pretty)
+
+        // each person's drafts, in order
+        for (who, want) in try XCTUnwrap(c["drafts"]?.object) where who != "about" {
+            let id = who.components(separatedBy: "/")
+            let has = try XCTUnwrap(Clients.person(id[1], of: id[0], in: data), who).drafts
+            let said = has.map { d -> JSONValue in
+                var v: [(String, JSONValue)] = [("id", .string(d.id)), ("text", .string(d.text))]
+                if let w = d.original { v.append(("original", .string(w))) }
+                v += [("why", .string(d.why)), ("by", .string(d.by)), ("at", .string(d.at))]
+                return .object(v)
+            }
+            XCTAssertEqual(JSONValue.array(said).pretty, want.pretty, who)
+        }
+
+        // what a change leaves in the file (in any order of keys), and that draft.json goes
+        func byKey(_ v: JSONValue) -> String { JSONValue.object((v.object ?? []).sorted { $0.0 < $1.0 }).pretty }
+        for e in try XCTUnwrap(c["edits"]?.array) {
+            let name = e["name"]?.string ?? "", id = try XCTUnwrap(e["id"]?.string), was = try XCTUnwrap(e["was"])
+            let path = try XCTUnwrap(Clients.draftPath(id, for: "asha", of: "northgate"))
+            try put(path, was.text)
+            let change = Clients.editDraft(id, to: e["text"]?.string ?? "", for: "asha", of: "northgate", in: data)
+            let left = try change?.write.map { try JSONValue.parse($0.text) } ?? was
+            XCTAssertEqual(byKey(left), e["gives"].map(byKey), name)
+            XCTAssertEqual(change?.id ?? id, e["newId"]?.string ?? id, name)
+            XCTAssertEqual(change?.remove, id == Clients.oldDraft ? path : nil, name)
+        }
     }
 
     // MARK: the invented client the UI tests use
@@ -233,15 +259,15 @@ final class ClientsTests: XCTestCase {
         func d(_ text: String, _ at: String) -> String { #"{"text":"\#(text)","why":"","by":"loop","at":"\#(at)"}"# }
         let at = "clients/northgate/asha/drafts/"
         // 09:00 in India is before 04:00 UTC
-        try put(at + "1-b.json", d("second", "2026-03-03T04:00:00Z"))
-        try put(at + "1-a.json", d("tie", "2026-03-03T04:00:00Z"))
-        try put(at + "9-z.json", d("first", "2026-03-03T09:00:00+05:30"))
+        try put(at + "1772500000001-00000b.json", d("second", "2026-03-03T04:00:00Z"))
+        try put(at + "1772500000001-00000a.json", d("tie", "2026-03-03T04:00:00Z"))
+        try put(at + "1772500000009-00000f.json", d("first", "2026-03-03T09:00:00+05:30"))
         try put("clients/northgate/asha/draft.json", d("old", "2026-03-03T05:00:00Z"))
-        try put(at + "2-a.json", "{ not json")
-        try put(at + "2-b.json", #"{"why":"no words"}"#)
+        try put(at + "1772500000002-00000a.json", "{ not json")
+        try put(at + "1772500000002-00000b.json", #"{"why":"no words"}"#)
         try put(at + "Not an id.json", d("x", ""))
         try put(at + "draft.json", d("x", ""))
-        try put(at + "3-a.txt", d("x", ""))
+        try put(at + "1772500000003-00000a.txt", d("x", ""))
         XCTAssertEqual(drafts().map(\.text), ["first", "tie", "second", "old"])
         XCTAssertEqual(drafts().last?.id, "draft")
         XCTAssertEqual(ClientDraft.line("One\n\n two "), "One two")
@@ -252,7 +278,7 @@ final class ClientsTests: XCTestCase {
         let id = "1772500200123-0a1b2c", name = "drafts/\(id).json"
         let was = #"{"text":"Hello","why":"She asked","by":"loop","at":"2026-03-03T04:00:00Z","request":"w-1"}"# + "\n"
         try put("clients/northgate/asha/" + name, was)
-        try put("clients/northgate/asha/drafts/2-a.json", #"{"text":"Other","by":"me"}"#)
+        try put("clients/northgate/asha/drafts/1772500000002-00000a.json", #"{"text":"Other","by":"me"}"#)
         func edit(_ t: String) throws { try make(try XCTUnwrap(Clients.editDraft(id, to: t, for: "asha", of: "northgate", in: data))) }
         try edit("Hello there")
         try edit(" Hi \n")

@@ -20,6 +20,12 @@
     ],
     "clients/northgate/asha/seen.json": { "last": "1772500120000-cccccc", "at": "2026-03-03T01:09:00+00:00" },
     "clients/northgate/asha/draft.json": { "text": "Yes, which columns do you need?", "why": "She asked for Excel.", "by": "loop", "at": "2026-03-03T01:10:00+00:00" },
+    "clients/northgate/asha/drafts/1772500300000-aaaaaa.json": { "text": "The total is put right, thank you for the picture", "original": "The total is right now.", "why": "version 1.10.0 is out with what they asked for", "by": "loop", "at": "2026-03-03T01:11:40+00:00", "for": "out:1.10.0" },
+    "clients/northgate/asha/drafts/1772500300000-cccccc.json": { "text": "See you on Monday", "why": "", "by": "me", "at": "2026-03-03T01:11:40Z" },
+    "clients/northgate/asha/drafts/1772500350000-bbbbbb.json": { "text": "Which screen was it on?", "why": "To find the slow part.", "by": "Claude", "at": "2026-03-03T06:41:00+05:30" },
+    "clients/northgate/asha/drafts/1772500400000-dddddd.json": "{\"text\":\"cut sho",
+    "clients/northgate/asha/drafts/1772500400000-eeeeee.json": { "text": "  ", "why": "No words is no draft.", "by": "loop", "at": "2026-03-03T01:13:20Z" },
+    "clients/northgate/asha/drafts/notes.json": { "text": "Its name is no id", "why": "", "by": "loop", "at": "2026-03-03T01:13:20Z" },
     "clients/northgate/asha/status.json": { "devices": {
       "win-1": { "version": "1.9.0", "os": "windows", "osVersion": "11", "seen": "2026-03-02T08:00:00Z", "startMs": 1400, "errors": 0, "statusAt": "2026-03-02T08:00:00Z" },
       "mac-1": { "version": "1.10.0", "os": "darwin", "osVersion": "15.3", "seen": "2026-03-03T01:09:40.250Z", "startMs": 900, "errors": 2, "statusAt": "2026-03-03T01:09:41Z" }
@@ -50,6 +56,30 @@
       { "id": "w-8", "at": "2026-02-20T01:10:00+00:00", "kind": "change", "title": "A state neither app knows is passed over", "what": "", "needsFix": true, "items": [], "state": "dreaming" }
     ]
   },
+  "drafts": {
+    "about": "What waits for each person, oldest first: by the moment in `at` (not its letters), then id. `draft.json` is the one with the id `draft`.",
+    "northgate/asha": [
+      { "id": "draft", "text": "Yes, which columns do you need?", "why": "She asked for Excel.", "by": "loop", "at": "2026-03-03T01:10:00+00:00" },
+      { "id": "1772500350000-bbbbbb", "text": "Which screen was it on?", "why": "To find the slow part.", "by": "Claude", "at": "2026-03-03T06:41:00+05:30" },
+      { "id": "1772500300000-aaaaaa", "text": "The total is put right, thank you for the picture", "original": "The total is right now.", "why": "version 1.10.0 is out with what they asked for", "by": "loop", "at": "2026-03-03T01:11:40+00:00" },
+      { "id": "1772500300000-cccccc", "text": "See you on Monday", "why": "", "by": "me", "at": "2026-03-03T01:11:40Z" }
+    ],
+    "northgate/ravi": []
+  },
+  "edits": [
+    { "name": "the first change keeps Claude's words", "id": "1772500300000-aaaaaa", "was": { "text": "One", "why": "w", "by": "loop", "at": "2026-03-03T01:11:40Z", "for": "reply" }, "text": "Two",
+      "gives": { "text": "Two", "original": "One", "why": "w", "by": "loop", "at": "2026-03-03T01:11:40Z", "for": "reply" } },
+    { "name": "a second change keeps the first words", "id": "1772500300000-aaaaaa", "was": { "text": "Two", "original": "One", "why": "w", "by": "Claude", "at": "2026-03-03T01:11:40Z" }, "text": "Three",
+      "gives": { "text": "Three", "original": "One", "why": "w", "by": "Claude", "at": "2026-03-03T01:11:40Z" } },
+    { "name": "back to the first words: no original", "id": "1772500300000-aaaaaa", "was": { "text": "Two", "original": "One", "why": "w", "by": "loop", "at": "2026-03-03T01:11:40Z", "for": "out:1.10.0" }, "text": "One",
+      "gives": { "text": "One", "why": "w", "by": "loop", "at": "2026-03-03T01:11:40Z", "for": "out:1.10.0" } },
+    { "name": "his own never has one", "id": "1772500300000-aaaaaa", "was": { "text": "One", "why": "", "by": "me", "at": "2026-03-03T01:11:40Z" }, "text": "Two",
+      "gives": { "text": "Two", "why": "", "by": "me", "at": "2026-03-03T01:11:40Z" } },
+    { "name": "no words: nothing changes and nothing goes", "id": "1772500300000-aaaaaa", "was": { "text": "One", "why": "w", "by": "loop", "at": "2026-03-03T01:11:40Z", "for": "reply" }, "text": " \n ",
+      "gives": { "text": "One", "why": "w", "by": "loop", "at": "2026-03-03T01:11:40Z", "for": "reply" } },
+    { "name": "draft.json moves to drafts/, its id made from its at, and is gone", "id": "draft", "was": { "text": "One", "why": "w", "by": "Claude", "at": "2026-03-03T01:10:00+00:00" }, "text": "Two", "newId": "1772500200000-000000",
+      "gives": { "text": "Two", "original": "One", "why": "w", "by": "Claude", "at": "2026-03-03T01:10:00+00:00" } }
+  ],
   "expect": {
     "unread": 3,
     "badge": 5,
@@ -58,9 +88,9 @@
       "requests": { "ready": 1, "stuck": 1, "open": 4 },
       "newest": { "macos": "1.10.0", "windows": "1.11.0" },
       "people": [
-        { "id": "asha", "unread": 2, "draft": true, "last": { "from": "them", "kind": "message", "text": "Can it export to Excel?", "at": "2026-03-03T01:09:40Z" },
+        { "id": "asha", "unread": 2, "drafts": 4, "last": { "from": "them", "kind": "message", "text": "Can it export to Excel?", "at": "2026-03-03T01:09:40Z" },
           "versions": [{ "os": "macos", "version": "1.10.0", "behind": false }, { "os": "windows", "version": "1.9.0", "behind": true }] },
-        { "id": "ravi", "unread": 1, "draft": false, "last": { "from": "them", "kind": "message", "text": "The app is slow to open", "at": "2026-03-03T03:53:20Z" },
+        { "id": "ravi", "unread": 1, "drafts": 0, "last": { "from": "them", "kind": "message", "text": "The app is slow to open", "at": "2026-03-03T03:53:20Z" },
           "versions": [{ "os": "windows", "version": "1.10.0", "behind": true }] }
       ],
       "updates": [

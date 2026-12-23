@@ -485,21 +485,35 @@ public enum Clients {
 
     /// Not now: that one file goes. Nil when it is gone already.
     public static func removeDraft(_ id: String, for person: String, of client: String, in data: URL, now: Date = Date()) -> ClientDraftChange? {
-        guard let path = draftPath(id, for: person, of: client), let (raw, _) = draftFile(id, for: person, of: client, in: data) else { return nil }
-        let to = id == oldDraft ? newDraftId(now) : id
+        guard let path = draftPath(id, for: person, of: client), let (raw, d) = draftFile(id, for: person, of: client, in: data) else { return nil }
+        let to = id == oldDraft ? movedId(d, now) : id
         return ClientDraftChange(id: to, remove: path, back: draftPath(to, for: person, of: client).map { ClientWrite(path: $0, text: raw) })
     }
 
     /// Where a draft is. Nil when an id is not one.
     public static func draftPath(_ id: String, for person: String, of client: String) -> String? {
-        guard isName(client), isName(person), isName(id) else { return nil }
+        guard isName(client), isName(person), id == oldDraft || isDraftId(id) else { return nil }
         return "\(folder)/\(client)/\(person)/" + (id == oldDraft ? "draft.json" : "drafts/\(id).json")
+    }
+
+    /// As a message's: 13 digits (ms), a dash, 6 hex.
+    static func isDraftId(_ id: String) -> Bool {
+        let b = Array(id.utf8)
+        func digit(_ c: UInt8) -> Bool { (48...57).contains(c) }
+        guard b.count == 20, b[13] == 45 else { return false }
+        return b[..<13].allSatisfy(digit) && b[14...].allSatisfy { digit($0) || (97...102).contains($0) }
     }
 
     private static func newDraftId(_ now: Date) -> String {
         let ms = String(Int64((now.timeIntervalSince1970 * 1000).rounded()))
         let end = String(Int.random(in: 0..<0x1000000), radix: 16)
         return String(repeating: "0", count: max(0, 13 - ms.count)) + ms + "-" + String(repeating: "0", count: 6 - end.count) + end
+    }
+
+    /// The id draft.json gets in drafts/: from its own `at`, so the laptop and the iPad give it the same one.
+    private static func movedId(_ d: JSONValue, _ now: Date) -> String {
+        let at = date(str(d, "at")) ?? now
+        return String(newDraftId(at).prefix(14)) + "000000"
     }
 
     /// a draft's file as it is now: its text and what it says
@@ -510,7 +524,7 @@ public enum Clients {
     }
 
     private static func change(_ id: String, _ raw: String, _ next: JSONValue, for person: String, of client: String, _ now: Date) -> ClientDraftChange? {
-        let to = id == oldDraft ? newDraftId(now) : id
+        let to = id == oldDraft ? movedId(next, now) : id
         guard let path = draftPath(to, for: person, of: client) else { return nil }
         return ClientDraftChange(id: to, write: ClientWrite(path: path, text: next.text + "\n"), remove: id == oldDraft ? draftPath(id, for: person, of: client) : nil,
                                  back: ClientWrite(path: path, text: raw))
@@ -750,11 +764,11 @@ public enum Clients {
             let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: file(person, "drafts").path)) ?? []
             var ids: [String] = names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }
             // `draft` is the old file beside the folder
-            ids = ids.filter { Clients.isName($0) && $0 != Clients.oldDraft } + [Clients.oldDraft]
+            ids = ids.filter { Clients.isDraftId($0) } + [Clients.oldDraft]
             var out: [ClientDraft] = []
             for id in ids {
                 let url = id == Clients.oldDraft ? file(person, "draft.json") : file(person, "drafts/\(id).json")
-                guard let d = Self.object(url), let text = some(d, "text") else { continue }
+                guard let d = Self.object(url), let text = some(d, "text"), !text.allSatisfy(\.isWhitespace) else { continue }
                 var draft = ClientDraft(id: id, text: text, why: str(d, "why"), by: str(d, "by"), at: str(d, "at"))
                 if !draft.mine, let o = some(d, "original"), o != text { draft.original = o }
                 out.append(draft)
