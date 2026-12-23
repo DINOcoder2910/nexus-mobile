@@ -379,11 +379,11 @@ struct ExamsView: View {
                 await loadExams()
             }
             placing = false
-            guard let answer else {
+            guard let done = answer else {
                 store.toast = .init(message: problem ?? "Couldn't save that")
                 return
             }
-            store.toast = .init(message: go.words, action: undoPlacing(go, id: answer["id"]?.string, added: answer["added"]?.bool == true))
+            store.toast = .init(message: go.words, action: undoPlacing(go, id: done["id"]?.string, added: done["added"]?.bool == true))
             await loadRest()
         }
     }
