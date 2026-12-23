@@ -11,11 +11,13 @@ struct BrainBandView: View {
     let week: Int
     /// nil until the graph is worked out: the room is held, so the list doesn't jump
     let clusters: [BrainBand.Cluster]?
-    /// only its head: while he looks for something, or on People and topics (the clusters again, as a list)
+    /// only its head: while he looks for something, or on Linked (the clusters again, as a list)
     let small: Bool
     @Binding var on: String?
     /// the words on the button that keeps something
     let capture: String
+    /// opens the whole map, on the cluster that is pressed
+    let openMap: () -> Void
     let keep: () -> Void
 
     var body: some View {
@@ -50,6 +52,19 @@ struct BrainBandView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("brain-count")
             Spacer(minLength: 8)
+            if kept > 0 {
+                Button(action: openMap) {
+                    Label("Map", systemImage: "circle.hexagongrid")
+                        .labelStyle(BandMapLabel())
+                        .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Kit.page.opacity(0.75), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Map of everything linked")
+                .accessibilityIdentifier("brain-open-map")
+            }
             Button(action: keep) {
                 Label(capture, systemImage: "plus")
                     .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
@@ -60,6 +75,17 @@ struct BrainBandView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("brain.keep")
         }
+    }
+}
+
+/// The map's button: its mark and its word on the iPad, the mark alone on the iPhone.
+private struct BandMapLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon
+            if !Device.isPhone { configuration.title }
+        }
+        .padding(.horizontal, Device.isPhone ? 0 : 14)
     }
 }
 
@@ -102,7 +128,7 @@ private struct BrainSky: View {
         guard size.width >= 100, size.height >= 60, !clusters.isEmpty else { return [] }
         let base = UIFont.preferredFont(forTextStyle: .footnote)
         let font = UIFont.systemFont(ofSize: base.pointSize, weight: .semibold)
-        // (more than these never fit; the list and People and topics have them all)
+        // (more than these never fit; the list and Linked have them all)
         return BrainBand.pack(Array(clusters.prefix(80)), w: Double(size.width), h: Double(size.height), name: Double(line)) { t in
             Double((t as NSString).size(withAttributes: [.font: font]).width) + 14
         }

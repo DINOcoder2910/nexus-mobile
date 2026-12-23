@@ -202,18 +202,23 @@ final class IdeasTests: XCTestCase {
         shot("brain-ipad-item-light")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let show = app.segmentedControls["brain.show"].firstMatch
-        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | People and topics switch")
-        show.buttons["People and topics"].tap()
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | Linked switch")
+        show.buttons["Linked"].tap()
         let chem = app.descendants(matching: .any)["brain.topic.Chemistry"].firstMatch
+        // (below the map and the hubs Nexus makes itself)
+        _ = chem.waitForExistence(timeout: 6)
+        for _ in 0..<6 where !(chem.exists && chem.isHittable) { app.swipeUp() }
         XCTAssertTrue(chem.waitForExistence(timeout: 10), "no Chemistry topic")
         shot("brain-ipad-topics-light")
         chem.tap()
         XCTAssertTrue(app.staticTexts["Filed the redox class and made 6 cards"].firstMatch.waitForExistence(timeout: 10), "the page's Log didn't show")
+        for _ in 0..<4 where !app.staticTexts["2 things kept"].firstMatch.exists { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["2 things kept"].firstMatch.exists, "the note and the video (by its alias chem)")
         shot("brain-ipad-topic-light")
         // tags: "Claude research" lists only its pages, each saying how old its notes are; the old one says check what's new
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let research = app.descendants(matching: .any)["brain.tag.Claude research"].firstMatch
+        for _ in 0..<6 where !(research.exists && research.isHittable) { app.swipeDown() }
         XCTAssertTrue(research.waitForExistence(timeout: 10), "no Claude research tag")
         research.tap()
         XCTAssertTrue(app.descendants(matching: .any)["brain.topic.Browser research"].firstMatch.waitForExistence(timeout: 10), "the tagged page")
@@ -260,6 +265,9 @@ final class IdeasTests: XCTestCase {
         off.tap()
         XCTAssertTrue(kept("the mock covers redox").waitForExistence(timeout: 10), "everything didn't come back")
         XCTAssertFalse(off.exists, "the line over the list stayed")
+        // the band opens the whole map
+        app.buttons["brain-open-map"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["brain.map"].firstMatch.waitForExistence(timeout: 20), "Map didn't open the map")
     }
 
     func testBrainBandIPad() throws {
@@ -329,8 +337,8 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(brain.waitForExistence(timeout: 10), "no Brain in Ideas' switch")
         brain.tap()
         let show = app.segmentedControls["brain.show"].firstMatch
-        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | People and topics switch")
-        show.buttons["People and topics"].tap()
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | Linked switch")
+        show.buttons["Linked"].tap()
         let topic = app.descendants(matching: .any)["brain-memory-topic"].firstMatch
         var n = 0
         while !topic.exists && n < 6 { app.swipeUp(); n += 1 }

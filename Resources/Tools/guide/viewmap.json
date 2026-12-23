@@ -131,6 +131,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/home",
      "screen/subject"
     ],
@@ -1061,6 +1062,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      }
@@ -1476,6 +1481,10 @@
       "label": "Files"
      },
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      },
@@ -1653,6 +1662,7 @@
      }
     ],
     "from": [
+     "screen/brainHub",
      "screen/home",
      "screen/second",
      "screen/today"
@@ -2339,6 +2349,7 @@
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
+     "screen/brainHub",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -2431,6 +2442,79 @@
      "Sources/Screens/SecondScreenView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/brainHub",
+    "label": "Brain Hub",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Learn this unit"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainTopic",
+    "label": "Brain Topic",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainMap",
+    "label": "Brain Map",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/brainHub"
+    ],
+    "files": [
+     "Sources/Ideas/BrainMap.swift"
+    ]
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -3921,6 +4005,7 @@
     "from": [
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -4123,6 +4208,25 @@
     ],
     "files": [
      "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/LinkedSheet",
+    "label": "Linked (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Linked"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
     ]
    },
    {
@@ -4385,6 +4489,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/recordings",
      "screen/studyTheme",
      "screen/studyUnit",
@@ -4415,6 +4520,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/mail",
      "screen/subject"
     ],
@@ -4437,6 +4543,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/mail",
      "screen/subject"
     ],
@@ -4636,6 +4743,7 @@
     "from": [
      "page/BrainItemPage",
      "page/BrainTopicPage",
+     "screen/brainTopic",
      "screen/subject"
     ],
     "files": [
@@ -5660,6 +5768,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/home",
      "screen/subject"
     ],
@@ -6604,6 +6713,10 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      }
@@ -7028,6 +7141,10 @@
       "label": "Files"
      },
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      },
@@ -7205,6 +7322,7 @@
      }
     ],
     "from": [
+     "screen/brainHub",
      "screen/home",
      "screen/second",
      "screen/today"
@@ -7897,6 +8015,7 @@
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
+     "screen/brainHub",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -7990,6 +8109,79 @@
      "Sources/Screens/SecondScreenView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/brainHub",
+    "label": "Brain Hub",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Learn this unit"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainTopic",
+    "label": "Brain Topic",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainMap",
+    "label": "Brain Map",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/brainHub"
+    ],
+    "files": [
+     "Sources/Ideas/BrainMap.swift"
+    ]
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -9489,6 +9681,7 @@
     "from": [
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -9700,6 +9893,26 @@
     ],
     "files": [
      "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/LinkedSheet",
+    "label": "Linked (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Linked"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
     ]
    },
    {
@@ -9973,6 +10186,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/recordings",
      "screen/studyTheme",
      "screen/studyUnit",
@@ -10004,6 +10218,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/mail",
      "screen/subject"
     ],
@@ -10027,6 +10242,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "screen/brainTopic",
      "screen/mail",
      "screen/subject"
     ],
@@ -10234,6 +10450,7 @@
     "from": [
      "page/BrainItemPage",
      "page/BrainTopicPage",
+     "screen/brainTopic",
      "screen/subject"
     ],
     "files": [

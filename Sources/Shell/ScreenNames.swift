@@ -40,6 +40,7 @@ extension Screen {
         case "reports": return .reports
         case "second": return .second
         case "mytools": return .mytools("")
+        case "brainMap": return .brainMap("")
         case "subject": return aClass.map { .subject($0) }
         case "project": return aProject.map { .subject($0) }
         case "studyPage": return aClass.map { .studyPage($0) }

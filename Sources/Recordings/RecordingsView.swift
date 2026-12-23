@@ -279,8 +279,16 @@ struct RecordingPage: View {
     @State private var learnState: JSONValue?
     /// Capture for this meeting or class (Dec 10 2026): a photo, a scan or a line, sorted by Claude and kept with its notes
     @State private var capturing: NexusStore.CaptureStart?
+    /// what it is linked to (Ideas/BrainLinked.swift)
+    @State private var links = LinksLoader()
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
+
+    @ViewBuilder private var linkedSection: some View {
+        if !links.groups(skip: []).isEmpty {
+            Section("Linked") { LinkedRows(title: nil, from: links).padding(.vertical, 4) }
+        }
+    }
 
     /// the line stays at the top as the rest scrolls
     private var pinned: Bool { roomy && !Device.isPhone && !typeSize.isAccessibilitySize }
@@ -322,6 +330,7 @@ struct RecordingPage: View {
                 moved = lead; meta = nil; track = RecTrackData(); saidAt = nil; proposal = nil; filed = nil; player.close(); load()
             }) { load() }
         }
+        linkedSection
         rest(m)
     }
 
@@ -368,7 +377,10 @@ struct RecordingPage: View {
 
     private var tasked: some View {
         barred
-        .task(id: "learn|\(path)") { await loadLearn() }
+        .task(id: "learn|\(path)|\(links.round)") {
+            await loadLearn()
+            await links.load([("path", .string(path))], folder: store.folder)
+        }
         .onAppear { load(); if let at = startAt { seek(at) } }
         .task(id: "\(path)|\(meta?.kind == .lesson)") {
             guard meta?.kind == .lesson else { return }
