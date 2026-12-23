@@ -90,6 +90,42 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         while !(el("plan-show").exists && el("plan-show").isHittable) && tries < 8 { page.swipeDown(velocity: .fast); tries += 1 }
     }
 
+    /// The Month opens in a folder a day old, however the bank under it is grouped, and when the app starts again: its lazy grid sized
+    /// and re-sized itself for minutes there, and the app hung (Dec 23 2026). `-NexusTestBrowser` adds a class on all day.
+    func testPlannerMonthInADayOldFolder() {
+        launch(["-NexusTestDayOld", "-NexusTestBrowser"])
+        openPlanner()
+        for g in ["Workstream", "Deadline", "Soonest"] {
+            span("2 days")
+            let b = app.buttons[g].firstMatch
+            var tries = 0
+            while !(b.exists && b.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
+            b.tap()
+            sleep(1)
+            let t = Date()
+            span("Month")
+            XCTAssertTrue(el("month").waitForExistence(timeout: 5), "no Month grid over a bank by \(g)")
+            XCTAssertLessThan(Date().timeIntervalSince(t), 60, "the Month took too long over a bank by \(g)")
+            if g == "Workstream" { shot("plan-month-day-old") }
+        }
+        // the bank grows as it is scrolled to, down to its last task
+        let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'not planned'")).firstMatch
+        let want = said.exists ? Int(said.label.prefix { $0.isNumber }) ?? 0 : 0
+        for _ in 0..<12 { page.swipeUp(velocity: .fast) }
+        sleep(1)
+        shot("plan-month-bank")
+        XCTAssertGreaterThan(want, 0, "the bank doesn't say how many it holds")
+        XCTAssertEqual(count("bank-card"), want, "the bank doesn't show all its tasks")
+        // the app starts again in the same folder
+        launch()
+        openPlanner()
+        XCTAssertTrue(el("month").waitForExistence(timeout: 10), "the Planner didn't come back on Month")
+        // the all-day class goes with the folder
+        launch(["-NexusTestFresh", UUID().uuidString])
+        openPlanner()
+        span("Week")
+    }
+
     func testPlannerSpansMonthAndShow() {
         launch()
         openPlanner()
@@ -305,7 +341,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("person-brain-log", "Went through the college list").exists, "her Brain log isn't shown")
         shot("ws-person-card")
         tries = 0
-        while !el("new-session").isHittable && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
+        // (well above the foot: the last move's toast stands there, and its Undo took the tap)
+        while !(el("new-session").isHittable && el("new-session").frame.maxY < app.frame.height * 0.7) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         el("new-session").tap()
         answer("Essays", "Create")
         XCTAssertTrue(app.navigationBars.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'Essays'")).firstMatch.waitForExistence(timeout: 8), "the new session's note didn't open")
@@ -323,6 +360,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertNotNil(tasksTab, "the project's page has no Tasks tab")
         tasksTab?.tap()
         sleep(1)
+        shot("ws-tasks-part")
         let open = app.buttons.matching(NSPredicate(format: "label == 'Add notes' OR identifier == 'ws-notes-edit'")).firstMatch
         var tries = 0
         while !(open.exists && open.isHittable) && tries < 10 { page.swipeUp(velocity: .slow); tries += 1 }
@@ -330,10 +368,9 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         open.tap()
         let box = app.webViews["notes-editor"].firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 10), "the notes aren't in the rich text box")
-        // the format bar comes with the keyboard: until it is there nothing takes the typing (RichTextTests does the same)
-        let ready = app.buttons["Bold"].firstMatch
+        // until the keyboard is up nothing takes the typing (a box outside a board has no format bar to wait for)
         var taps = 0
-        repeat { box.tap(); taps += 1 } while !ready.waitForExistence(timeout: 6) && taps < 5
+        repeat { box.tap(); taps += 1 } while !app.keyboards.firstMatch.waitForExistence(timeout: 5) && taps < 4
         app.typeText("Robot club meets on **Friday** ")
         sleep(1)
         shot("ws-notes-editor")

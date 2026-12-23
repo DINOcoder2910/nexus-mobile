@@ -23,6 +23,9 @@ struct PlannerView: View {
     /// The first day shown; nil starts at today.
     @State private var start: String?
     @State private var find = ""
+    /// How many of the bank's tasks are drawn: more as the page is scrolled down to them.
+    @State private var bankShown = PlannerView.bankStep
+    static let bankStep = 24
     /// The day a drag is over ("bank" for the bank).
     @State private var hot: String?
     /// The Month on the iPhone: the day whose cards show under the grid.
@@ -56,7 +59,7 @@ struct PlannerView: View {
                     } else {
                         grid(shown, evs, width: geo.size.width - 48)
                     }
-                    if bankOpen { bank(w) }
+                    if bankOpen { bank(w, width: geo.size.width - (stacked ? 32 : 48)) }
                 }
                 .padding(.horizontal, stacked ? 16 : 24)
                 .padding(.top, 8).padding(.bottom, 80)
@@ -487,7 +490,9 @@ struct PlannerView: View {
 
     // MARK: the task bank
 
-    private func bank(_ w: WeekPlan.Week) -> some View {
+    /// Its cards are plain rows, more of them as the page is scrolled down to them. Not a LazyVGrid: under the Month it measured its cards,
+    /// let them go and measured them again without end, and the app hung (Dec 23 2026, docs/ci-lessons.md "PR 168 run 7").
+    private func bank(_ w: WeekPlan.Week, width: CGFloat) -> some View {
         let f = Filter(rawValue: filter) ?? .all
         let g = BankGroup(rawValue: group) ?? .soonest
         let q = find.trimmingCharacters(in: .whitespaces).lowercased()
@@ -508,20 +513,37 @@ struct PlannerView: View {
                 HStack(alignment: .center, spacing: 14) { bankTitle(w); filters(w, f, match); Spacer(minLength: 8); tools(g) }
                 VStack(alignment: .leading, spacing: 10) { bankTitle(w); ScrollView(.horizontal, showsIndicators: false) { filters(w, f, match) }; tools(g) }
             }
-            ForEach(groups(rows, g, w.today), id: \.label) { grp in
+            let least: CGFloat = stacked ? 260 : 220
+            let across = max(1, Int((width - 32 + 10) / (least + 10)))
+            ForEach(BankSection.first(bankShown, of: groups(rows, g, w.today))) { grp in
                 VStack(alignment: .leading, spacing: 8) {
                     if !grp.label.isEmpty {
                         HStack(spacing: 6) {
                             if let ws = grp.workstream { SubjectDot(color: store.color(workstream: ws)) }
                             Text(grp.label).font(.nx(size: 12.5, .semibold)).foregroundStyle(Kit.ink)
-                            Text("\(grp.tasks.count)").font(.nx(size: 12.5)).foregroundStyle(Kit.faint)
+                            Text("\(grp.total ?? grp.tasks.count)").font(.nx(size: 12.5)).foregroundStyle(Kit.faint)
                         }
                         .padding(.top, 4)
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: stacked ? 260 : 220), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
-                        ForEach(grp.tasks) { t in BankCard(task: t, today: w.today, slipped: w.slipped.contains(t.id)) }
+                    ForEach(Array(stride(from: 0, to: grp.tasks.count, by: across)), id: \.self) { i in
+                        HStack(alignment: .top, spacing: 10) {
+                            ForEach(grp.tasks[i..<min(i + across, grp.tasks.count)]) { t in
+                                BankCard(task: t, today: w.today, slipped: w.slipped.contains(t.id))
+                            }
+                            // the last row's cards are as wide as the others
+                            ForEach(0..<max(0, i + across - grp.tasks.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                        }
+                        .padding(.top, i == 0 ? 0 : 2)
                     }
                 }
+            }
+            if rows.count > bankShown {
+                // two screens before its end the bank grows; a new sign each time, so it asks again
+                Color.clear.frame(height: 1)
+                    .onGeometryChange(for: Bool.self) { $0.frame(in: .named(PageOfHeads.space)).minY < 2400 } action: { near in
+                        if near { bankShown += Self.bankStep }
+                    }
+                    .id(bankShown)
             }
             if rows.isEmpty {
                 Text(w.bank.isEmpty ? "Everything open is planned." : "Nothing matches.").font(.nx(.callout)).foregroundStyle(Kit.faint).padding(.vertical, 6)
@@ -590,7 +612,24 @@ struct PlannerView: View {
         }
     }
 
-    private struct BankSection: Identifiable { var label: String; var workstream: String?; var tasks: [NexusTask]; var id: String { label } }
+    private struct BankSection: Identifiable {
+        var label: String
+        var workstream: String?
+        var tasks: [NexusTask]
+        /// how many it holds, drawn yet or not
+        var total: Int?
+        var id: String { label }
+
+        /// The first `n` tasks, in their sections.
+        static func first(_ n: Int, of all: [BankSection]) -> [BankSection] {
+            var left = n, out: [BankSection] = []
+            for s in all where left > 0 {
+                out.append(BankSection(label: s.label, workstream: s.workstream, tasks: Array(s.tasks.prefix(left)), total: s.tasks.count))
+                left -= s.tasks.count
+            }
+            return out
+        }
+    }
 
     private func groups(_ rows: [NexusTask], _ g: BankGroup, _ today: String) -> [BankSection] {
         let soonest = rows.enumerated().sorted { a, b in

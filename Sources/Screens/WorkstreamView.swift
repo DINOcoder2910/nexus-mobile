@@ -53,6 +53,7 @@ struct WorkstreamView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
+        .titleOnScroll(name, on: !inPage)
         .refreshable { store.reload() }
         .task(id: "\(workstreamId ?? "")|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
         .sheet(isPresented: Binding(get: { editingNotes != nil }, set: { if !$0 { editingNotes = nil } })) {
