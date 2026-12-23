@@ -166,9 +166,9 @@ struct TasksView: View {
         let hiddenAll = TaskLenses.count(p, .all) - all
         return VStack(alignment: .leading, spacing: 4) {
             // (on All it would say "Open tasks" over "Tasks" over "20 open tasks")
-            if lens != .all { Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+            if lens != .all && lens != .someday { Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
             HStack(alignment: .firstTextBaseline) {
-                Text("Tasks").font(.nx(size: Device.isPhone ? 30 : 36, .bold, display: true)).foregroundStyle(Kit.ink)
+                Text(lens == .someday ? "Someday" : "Tasks").font(.nx(size: Device.isPhone ? 30 : 36, .bold, display: true)).foregroundStyle(Kit.ink)
                 Spacer()
                 Button { store.capture = .init(workstream: subjects.count == 1 && !subjects.contains("inbox") ? subjects.first : nil, parent: nil, plan: nil) } label: {
                     Label("New task", systemImage: "plus")
@@ -176,11 +176,17 @@ struct TasksView: View {
                 .buttonStyle(.kitPrimary)
                 .accessibilityIdentifier("new-task")
             }
+            if lens == .someday {
+                Text("Parked until you want them, and out of the other lists.")
+                    .font(.nx(.body)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("tasks-sum")
+            } else {
             (Text("\(all) open task\(all == 1 ? "" : "s")").fontWeight(.semibold).foregroundColor(Kit.ink)
                 + Text(", \(dl) with a deadline, \(sl) slipped, \(wt) waiting on someone.")
                 + Text(hideWs.isEmpty && hideTags.isEmpty ? "" : " \(hiddenAll) more in what you hid.").foregroundColor(Kit.faint))
                 .font(.nx(.body)).foregroundStyle(Kit.muted)
                 .accessibilityIdentifier("tasks-sum")
+            }
         }
     }
 
@@ -375,6 +381,7 @@ struct TasksView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) { chipRow(c, raw, subjects: hasSubjects) }.padding(.horizontal, 16)
                     }
+                    .accessibilityElement(children: .contain)
                     .padding(.horizontal, -16)
                 } else {
                     FlowRow(spacing: 8) { chipRow(c, raw, subjects: hasSubjects) }
@@ -665,6 +672,8 @@ enum TaskTree {
 struct TaskTreeRow: View {
     let row: TaskTree.Row
     @Binding var folded: Set<String>
+    /// whether any row of its list folds: with none, the words begin at the edge (the chevrons' column stood empty)
+    var folds = true
     var showWorkstream = false
 
     var body: some View {
@@ -684,7 +693,7 @@ struct TaskTreeRow: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(isFolded ? "Show subtasks" : "Hide subtasks")
-            } else {
+            } else if folds {
                 Color.clear.frame(width: 22, height: 30)
             }
             // A root shows its crumb (a subtask whose parent is done); indented rows sit under their parent already.

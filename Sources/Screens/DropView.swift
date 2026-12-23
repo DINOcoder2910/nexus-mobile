@@ -37,7 +37,21 @@ struct DropView: View {
 
     private var dropURL: URL { store.folder.appendingPathComponent(DropFolder.folder, isDirectory: true) }
 
-    var body: some View {
+    // The page in three parts (the list; its questions; what comes in), and the words and "is it shown" worked out beside them: as one
+    // chain it took the compiler 24 to 37 s, more than any other view (Dec 22 2026).
+    private var bankingTitle: String {
+        guard let n = banking?.count else { return "" }
+        return n == 1 ? "Put this photo in the question bank" : "Put these \(n) photos in the question bank"
+    }
+    private var deletingTitle: String {
+        guard let name = deleting?.name else { return "" }
+        return "Delete “\(name)”?"
+    }
+    private var bankingShown: Binding<Bool> { Binding(get: { banking != nil }, set: { if !$0 { banking = nil } }) }
+    private var taskShown: Binding<Bool> { Binding(get: { makingTask != nil }, set: { if !$0 { makingTask = nil } }) }
+    private var deletingShown: Binding<Bool> { Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }) }
+
+    private var list: some View {
         List {
             Section {
                 HStack(spacing: 10) {
@@ -94,8 +108,11 @@ struct DropView: View {
             canBrain = await Task.detached(priority: .utility) { SharedBackend.shared.knows("brainCapture", folder: folder) }.value
             canBank = await Task.detached(priority: .utility) { SharedBackend.shared.knows("paperPhotosAdd", folder: folder) }.value
         }
-        .alert(banking.map { $0.count == 1 ? "Put this photo in the question bank" : "Put these \($0.count) photos in the question bank" } ?? "",
-               isPresented: Binding(get: { banking != nil }, set: { if !$0 { banking = nil } })) {
+    }
+
+    private var asking: some View {
+        list
+        .alert(bankingTitle, isPresented: bankingShown) {
             TextField("Who they're from, which subject", text: $bankNote)
                 .accessibilityIdentifier("drop-bank-note")
             Button("Sort them") { if let b = banking { toBank(b, bankNote) } }
@@ -104,13 +121,27 @@ struct DropView: View {
         } message: {
             Text("Claude puts the pages together into papers and markschemes and files each paper's questions. Running now shows how far it got.")
         }
-        .alert("Make a task from this file", isPresented: Binding(get: { makingTask != nil }, set: { if !$0 { makingTask = nil } })) {
+        .alert("Make a task from this file", isPresented: taskShown) {
             TextField("What to do", text: $taskText)
             Button("Make the task") { if let i = makingTask { makeTask(i, taskText) } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Type it as you would in capture: \"by fri\" gives it a deadline. The file moves out of Drop, beside the task, and the task links it.")
         }
+        .confirmationDialog(deletingTitle, isPresented: deletingShown, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { if let i = deleting { remove([i]) } }
+        } message: {
+            Text("It goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
+        }
+        .confirmationDialog("Clear Drop?", isPresented: $clearing, titleVisibility: .visible) {
+            Button("Delete all \(items.count)", role: .destructive) { remove(items) }
+        } message: {
+            Text("Everything in Drop goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
+        }
+    }
+
+    var body: some View {
+        asking
         .onAppear {
             fresh = Set(DropRow.list(store.folder).filter(\.isNew).map(\.rel))
             DropCount.markSeen()
@@ -138,23 +169,12 @@ struct DropView: View {
             }
             .ignoresSafeArea()
         }
-        .confirmationDialog(deleting.map { "Delete “\($0.name)”?" } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { if let i = deleting { remove([i]) } }
-        } message: {
-            Text("It goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
-        }
-        .confirmationDialog("Clear Drop?", isPresented: $clearing, titleVisibility: .visible) {
-            Button("Delete all \(items.count)", role: .destructive) { remove(items) }
-        } message: {
-            Text("Everything in Drop goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
-        }
     }
 
     @ViewBuilder
     private func menu(_ i: DropRow) -> some View {
         if !i.isFolder || i.isBoard { Button { open(i) } label: { Label("Open", systemImage: "arrow.up.forward.square") } }
-        if !i.isFolder { ShareLink(item: i.url) { Label("Share…", systemImage: "square.and.arrow.up") } }
+        if !i.isFolder { Button { PdfShare.present(i.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
         // the laptop's Drop triage (round 3): a task with the file beside it, or a kept item in the Brain
         if !i.isFolder && store.snapshot.readOnlyReason == nil {
             Button { taskText = (i.name as NSString).deletingPathExtension; makingTask = i } label: { Label("Make a task…", systemImage: "checklist") }

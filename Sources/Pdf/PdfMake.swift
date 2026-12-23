@@ -224,7 +224,7 @@ struct PdfMakeSheet: View {
         Task {
             defer { busy = nil }
             do {
-                let r = try await PdfEngine.shared.call("make", [list, opts])
+                let r = try await PdfEngine.shared.call("make", [list, opts], within: 300)
                 guard let s = r["pdf"] as? String, let d = Data(base64Encoded: s), let doc = PDFDocument(data: d) else { throw PdfEngine.Failure(message: "The PDF couldn't be made.") }
                 NexusPdf.shared.open(made: doc, name: clean + ".pdf", root: store.folder)
                 let n = doc.pageCount

@@ -23,7 +23,7 @@ class ShareInTests: XCTestCase {
         app.launchArguments = ["-NexusTestShareIn", "-NexusClaudeDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        if sample.offered(timeout: 8) { sample.tap() }
         XCTAssertTrue(el("share-item").waitForExistence(timeout: 15), "Share to Nexus didn't open on what was shared")
     }
 

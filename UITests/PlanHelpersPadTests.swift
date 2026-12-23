@@ -29,13 +29,13 @@ final class PlanHelpersPadTests: XCTestCase {
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22); a hook makes the sample itself
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: args.isEmpty ? 20 : 5) {
+        if sample.offered(timeout: args.isEmpty ? 20 : 5) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func testLookAlikesAndUntouched() {
@@ -84,9 +84,8 @@ final class PlanHelpersPadTests: XCTestCase {
     func testInboxFromAndAge() {
         // the sample's mail slip back in the Inbox: an earlier class on this simulator may have filed it (docs/ci-lessons.md, Dec 11)
         launch(["-NexusTestInboxSlip"])
-        let row = app.staticTexts["Inbox"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
-        row.tap()
+        // (never the row's words: they can stand under the icons at the sidebar's foot, and the tap opened Money, train 20)
+        tapSidebarRow("sidebar-Inbox", in: app)
         let via = el("inbox-via")
         XCTAssertTrue(via.waitForExistence(timeout: 15), "an Inbox task from mail says Mail")
         XCTAssertTrue(el("inbox-old").exists, "the slip that waited 24 days says so")

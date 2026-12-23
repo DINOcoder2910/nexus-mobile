@@ -128,20 +128,21 @@ struct ClassCard: View {
 
     @ViewBuilder
     private func actions(_ l: JSONValue, _ phase: String, _ later: Bool, _ wsId: String) -> some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Button { open(l, wsId, record: false) } label: { Label(phase == "ended" ? "Class page" : "Notes", systemImage: "pencil.and.scribble") }
-                    .buttonStyle(.kit)
+        // three side by side: at full size on the iPhone the words broke in the middle ("Note-s", "Recor-d")
+        HStack(spacing: Device.isPhone ? 8 : 10) {
+            HStack(spacing: Device.isPhone ? 8 : 10) {
+                Button { open(l, wsId, record: false) } label: { Label(phase == "ended" ? "Class page" : "Notes", systemImage: "pencil.and.scribble").lineLimit(1).fixedSize() }
+                    .buttonStyle(KitButtonStyle(kind: .tone, small: Device.isPhone))
                     .accessibilityIdentifier("class-card-page")
                 if phase != "ended" && !later {
-                    Button { open(l, wsId, record: true) } label: { Label("Record", systemImage: "mic.fill") }
-                        .buttonStyle(KitButtonStyle(kind: phase == "now" ? .primary : .tone))
+                    Button { open(l, wsId, record: true) } label: { Label("Record", systemImage: "mic.fill").lineLimit(1).fixedSize() }
+                        .buttonStyle(KitButtonStyle(kind: phase == "now" ? .primary : .tone, small: Device.isPhone))
                         .accessibilityIdentifier("class-card-record")
                 }
             }
             .disabled(store.snapshot.readOnlyReason != nil)
             // the unit's explainer video (only reads, so not held back on a read-only folder)
-            WatchLessonButton(lessons: videos, playing: $playing, testId: "class-card-watch")
+            WatchLessonButton(lessons: videos, playing: $playing, small: Device.isPhone, testId: "class-card-watch")
         }
     }
 

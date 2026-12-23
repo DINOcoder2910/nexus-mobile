@@ -19,13 +19,17 @@ struct ToSortSections: View {
         if !guesses.senders.isEmpty {
             Section {
                 ForEach(guesses.senders, id: \.name) { x in
-                    HStack(spacing: 10) {
+                    let words = HStack(spacing: 10) {
                         Image(systemName: "envelope").foregroundStyle(Kit.muted)
                         Text("**\(x.n) tasks** came from \(x.name)'s emails").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                        Spacer(minLength: 8)
-                        Button("Remove them and stop these") { guesses.stop(x, store) }
-                            .softButton().controlSize(.small)
-                            .accessibilityIdentifier("tosort-sender-stop-\(x.name)")
+                    }
+                    let stop = Button("Remove them and stop these") { guesses.stop(x, store) }
+                        .softButton().controlSize(.small)
+                        .accessibilityIdentifier("tosort-sender-stop-\(x.name)")
+                    // on one line where both fit; else the button under the words (on an iPhone it stood three lines tall)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { words.lineLimit(1); Spacer(minLength: 8); stop.lineLimit(1) }
+                        VStack(alignment: .leading, spacing: 8) { words; stop }
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("tosort-sender-\(x.name)")

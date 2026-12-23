@@ -42,6 +42,12 @@ class GlassTests: XCTestCase {
         sleep(2)
     }
 
+    /// Taps the switch at the row's right end: the element is the whole row, and nine tenths along it is short of the switch on a
+    /// wide iPad (train 19: "turning Glass off doesn't switch it off", the switch still on in the picture)
+    func flip(_ row: XCUIElement) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0)).tap()
+    }
+
     func testGlassSwitchInSettingsLook() {
         app = XCUIApplication()
         app.launch()
@@ -54,13 +60,13 @@ class GlassTests: XCTestCase {
         XCTAssertTrue(glassSwitch.isHittable, "Settings has no Glass switch")
         XCTAssertEqual(glassSwitch.value as? String, "1", "Glass isn't on to start")
         shot("settings")
-        glassSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        flip(glassSwitch)
         // the switch itself says Glass is off (its footer sits under it, often outside the list's tree: train 19 run 2 never saw it)
         let off = NSPredicate(format: "value == %@", "0")
         let gone = XCTNSPredicateExpectation(predicate: off, object: glassSwitch)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 8), .completed, "turning Glass off doesn't switch it off")
         while !(glassSwitch.exists && glassSwitch.isHittable) && swipes < 24 { app.swipeDown(velocity: .slow); swipes += 1 }
-        glassSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        flip(glassSwitch)
         XCTAssertEqual(glassSwitch.value as? String, "1", "Glass doesn't turn on again")
     }
 }

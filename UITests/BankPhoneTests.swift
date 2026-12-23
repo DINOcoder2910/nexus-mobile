@@ -39,12 +39,17 @@ final class BankPhoneTests: XCTestCase {
         let row = el(id)
         let shelf = el("shelf-learn")
         let start = Date()
-        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout { sleep(1) }
+        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
+        let top = el("start-studying")
+        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout {
+            if top.exists && Date().timeIntervalSince(start) > 6 { break }
+            sleep(1)
+        }
         var index: Int?
         var n = 0
         while !(row.exists && row.isHittable) && n < 14 {
             if index == nil {
-                let probe = shelf.exists ? shelf : row
+                let probe = shelf.exists ? shelf : row.exists ? row : top
                 if probe.exists {
                     let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
                     index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
@@ -95,9 +100,9 @@ final class BankPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusTestBank"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
@@ -272,19 +277,12 @@ final class BankPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusTestBank"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
-        let more = app.tabBars.buttons["Go"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
-        more.tap()
-        tap("sidebar-Study", "no Study row")
-        sleep(2)
-        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
-        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
-        tap("study-bank", "no Question bank on the Study page")
-        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
+        // straight to the bank: testQuestionBankOnTheIPhone goes there by Go, Study and the subject
+        XCTAssertTrue(app.goStraight(to: "bank?class=chemistry-hl", until: el("bank-lede")), "the question bank didn't open")
         sleep(2)
         solveFromTheList("phone")
     }

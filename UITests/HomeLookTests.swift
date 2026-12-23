@@ -23,8 +23,10 @@ final class HomeLookTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestProject", "-NexusTestRadar"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestSchoolWeek", "-NexusTestNestedNotebooks", "-NexusTestProject", "-NexusTestRadar"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.offered(timeout: 20) { sample.tap() }
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         let home = app.buttons["Home"].firstMatch.exists ? app.buttons["Home"].firstMatch : app.staticTexts["Home"].firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 10), "the sidebar has no Home")

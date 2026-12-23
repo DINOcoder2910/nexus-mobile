@@ -100,16 +100,16 @@ struct IdeasView: View {
                     HStack(spacing: 10) {
                         if model.sorting { ProgressView().controlSize(.small) }
                         Text(model.statusLine).font(.nx(.callout)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        // (beside the two buttons the iPhone had room for "P…" and "…" of it)
+                        ClaudeModeChip(small: true).fixedSize()
                     }
                     HStack(spacing: 10) {
-                        Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles") }
+                        Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles").lineLimit(1).fixedSize() }
                             .softButton().controlSize(.small)
                             .disabled(model.sorting || g.waiting.isEmpty || model.error != nil)
-                        Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist") }
+                        Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist").lineLimit(1).fixedSize() }
                             .softButton().controlSize(.small)
                             .accessibilityIdentifier("ideas-tidy")
-                        Spacer(minLength: 0)
-                        ClaudeModeChip(small: true)
                     }
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }

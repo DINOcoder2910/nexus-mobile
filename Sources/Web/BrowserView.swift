@@ -200,19 +200,47 @@ struct BrowserLists {
 
 private struct BrowserWeb: UIViewRepresentable {
     let web: WKWebView
-    func makeUIView(context: Context) -> UIView {
-        let box = UIView()
-        web.removeFromSuperview()
-        web.frame = box.bounds
-        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        box.addSubview(web)
-        return box
+    func makeUIView(context: Context) -> WebBox { WebBox(web) }
+    func updateUIView(_ box: WebBox, context: Context) { box.show(web) }
+}
+
+/// Where a page's web view stands. The page is one view, but two of these can live for a moment: the Browser's column starts again and
+/// the old one is updated once more on its way out. That one used to take the page back and leave with it, so the Browser stayed blank
+/// (train 20, Dec 23 2026). So a box holds the page only while it is on screen: the one that comes on screen takes it, and one that
+/// goes with it hands it to the box still there.
+final class WebBox: UIView {
+    private static let all = NSHashTable<WebBox>.weakObjects()
+    /// (weak: a page that sleeps goes from memory)
+    private weak var web: WKWebView?
+
+    init(_ web: WKWebView) {
+        self.web = web
+        super.init(frame: .zero)
+        Self.all.add(self)
+        if web.superview?.window == nil { take() }
     }
-    func updateUIView(_ box: UIView, context: Context) {
-        if web.superview !== box {
-            web.removeFromSuperview()
-            web.frame = box.bounds
-            box.addSubview(web)
+    required init?(coder: NSCoder) { fatalError("WebBox is made in code") }
+
+    /// the page this box shows (a new one after the old slept)
+    func show(_ web: WKWebView) {
+        self.web = web
+        if web.superview !== self, web.superview?.window == nil { take() }
+    }
+
+    private func take() {
+        guard let web, web.superview !== self else { return }
+        web.removeFromSuperview()
+        web.frame = bounds
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(web)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            take()
+        } else if let web, web.superview === self, let there = Self.all.allObjects.first(where: { $0 !== self && $0.web === web && $0.window != nil }) {
+            there.take()
         }
     }
 }
@@ -454,7 +482,8 @@ struct BrowserPage: View {
                 }
                 .padding(14)
             }
-            .frame(minWidth: 360, idealWidth: 420, minHeight: 200, idealHeight: 440)
+            // as tall as its list, to 440 (a short one was half empty)
+            .frame(minWidth: 360, idealWidth: 420, minHeight: 120, idealHeight: min(440, 74 + 55 * CGFloat(max(1, laptopTabs.count)) + (closedNote == nil ? 0 : 28)))
             .presentationCompactAdaptation(.sheet)
             .presentationDetents([.medium, .large])
         }
@@ -549,7 +578,7 @@ struct BrowserPage: View {
                     .accessibilityIdentifier("browser-copy-md")
             }
             if let u = URL(string: WebLists.cleanURL(model.address)) {
-                ShareLink(item: u) { Label("Share", systemImage: "square.and.arrow.up") }
+                Button { PdfShare.present(u) } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
             }
         } label: { Image(systemName: "ellipsis.circle") }

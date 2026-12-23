@@ -33,12 +33,17 @@ final class ChemLabTests: XCTestCase {
         let row = el(id)
         let shelf = el("shelf-learn")
         let start = Date()
-        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout { sleep(1) }
+        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
+        let top = el("start-studying")
+        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout {
+            if top.exists && Date().timeIntervalSince(start) > 6 { break }
+            sleep(1)
+        }
         var index: Int?
         var n = 0
         while !(row.exists && row.isHittable) && n < 14 {
             if index == nil {
-                let probe = shelf.exists ? shelf : row
+                let probe = shelf.exists ? shelf : row.exists ? row : top
                 if probe.exists {
                     let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
                     index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
@@ -103,9 +108,9 @@ final class ChemLabTests: XCTestCase {
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
     }
 

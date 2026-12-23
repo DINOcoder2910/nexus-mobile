@@ -14,6 +14,7 @@ struct SpanishChatView: View {
         SpanishHost(workstreamId: workstreamId) {
             if let c = lib.chats[workstreamId] {
                 SpanishChatBody(chat: c, wide: size == .regular)
+                    .ownFoot()
                     .navigationTitle(c.title)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {

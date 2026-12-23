@@ -32,9 +32,9 @@ class PlannerLookTests: XCTestCase {
         app.launchArguments = (dark ? ["-NexusTestDark"] : []) + more
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         if phone {
             let more = app.tabBars.buttons["Go"]
             XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
@@ -81,6 +81,8 @@ class PlannerLookTests: XCTestCase {
         let find = app.buttons["Find time"].firstMatch
         XCTAssertTrue(find.waitForExistence(timeout: 5), "no Find time in Plan tools")
         find.tap()
+        // (a tap on a menu's row is lost now and then on the slow Mac simulator: the menu still stood open)
+        if !el("find-time-want").waitForExistence(timeout: 6), find.exists { find.tap() }
         XCTAssertTrue(el("find-time-want").waitForExistence(timeout: 10), "Find time didn't open")
         XCTAssertTrue(el("find-time-slot").exists || el("find-time-none").exists, "Find time shows neither stretches nor none")
         shot("planner-find-time")
@@ -96,7 +98,11 @@ class PlannerLookTests: XCTestCase {
         // the note is the one text part (RichTextField): markdown typing becomes marks, saved a moment after typing stops
         let note = app.webViews["review-note"].firstMatch
         var swipes = 0
-        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 6 { el("review-sum").swipeUp(velocity: .slow); swipes += 1 }
+        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 6 {
+            // over the middle of the sheet: a swipe on its first line is only as long as the line is tall, and moved nothing
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            swipes += 1
+        }
         XCTAssertTrue(note.exists && note.isHittable, "the review's note isn't the rich text box")
         note.tap()
         sleep(1)

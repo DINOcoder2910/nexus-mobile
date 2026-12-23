@@ -18,13 +18,14 @@ class BrowserTests: XCTestCase {
     }
 
     func launch(dark: Bool, youtube: Bool = false) {
-        app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail"] + (dark ? ["-NexusTestDark"] : []) + (youtube ? ["-NexusTestYouTube"] : [])
+        // with its animations: without them a page opened from Read later loaded but stayed white (Dec 22 2026)
+        app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail", "-NexusTestMotion"] + (dark ? ["-NexusTestDark"] : []) + (youtube ? ["-NexusTestYouTube"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "sample data didn't open on Today")
     }
 
@@ -144,6 +145,12 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(pin.waitForExistence(timeout: 5), "no Chemguide pin")
         pin.press(forDuration: 1.2)
         let add = app.buttons["Add a note…"].firstMatch
+        // (on a slow Mac the hold can end as a tap, which opens the site: back to the start page and hold again, PR 183 run 2)
+        if !add.waitForExistence(timeout: 5) {
+            if !pin.exists { el("browser-start").tap() }
+            XCTAssertTrue(pin.waitForExistence(timeout: 10), "no way back to the Chemguide pin")
+            pin.press(forDuration: 1.8)
+        }
         XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add a note… on a pin's hold menu")
         add.tap()
         let alert = app.alerts.firstMatch
@@ -222,7 +229,7 @@ class BrowserTests: XCTestCase {
         // the page, then the star and ⋯ › Read later
         let star = el("browser-star")
         XCTAssertTrue(star.waitForExistence(timeout: 10), "the page didn't open")
-        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 10), "the page isn't shown")
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 30), "the page isn't shown")
         star.tap()
         XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
         shot("browser-page")
@@ -251,6 +258,13 @@ class BrowserTests: XCTestCase {
         // the class's page lists the sites pinned to it (the iPad's sidebar has the class)
         if phone { return }
         let chem = app.staticTexts["Chemistry HL"].firstMatch
+        // the places above (the Claude row too) can push the subjects below the fold, where a List row isn't in the tree
+        var swipes = 0
+        while !(chem.exists && chem.isHittable) && swipes < 6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.4)))
+            swipes += 1
+        }
         XCTAssertTrue(chem.waitForExistence(timeout: 10), "no Chemistry HL in the sidebar")
         chem.tap()
         let site = el("subject-site")
@@ -287,8 +301,11 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(waitLabel(el("reader-listen"), "Stop"), "Listen didn't start")
         let rate = el("reader-rate")
         XCTAssertTrue(rate.waitForExistence(timeout: 5), "no speed while it reads")
+        // the speed is kept from one run to the next, so a second try starts further on
+        let was = rate.label
         rate.tap()
-        XCTAssertTrue(waitLabel(rate, "1.25"), "the speed didn't step up: \(rate.label)")
+        let stepped = expectation(for: NSPredicate(format: "label != %@", was), evaluatedWith: rate)
+        XCTAssertEqual(XCTWaiter().wait(for: [stepped], timeout: 10), .completed, "the speed didn't step up: \(rate.label)")
         shot("browser-reader-listen")
         el("reader-listen").tap()
         XCTAssertTrue(waitLabel(el("reader-listen"), "Listen"), "Stop didn't stop it")
@@ -414,7 +431,7 @@ class BrowserTests: XCTestCase {
         address.typeText("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
         let copy = el("browser-quizlet")
         XCTAssertTrue(copy.waitForExistence(timeout: 15), "no Copy to flashcards on a Quizlet set's page")
-        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch.waitForExistence(timeout: 10), "the set's page isn't shown")
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch.waitForExistence(timeout: 30), "the set's page isn't shown")
         shot("browser-quizlet")
         let into = { () -> XCUIElement in
             copy.tap()
@@ -422,10 +439,15 @@ class BrowserTests: XCTestCase {
             if byId.waitForExistence(timeout: 5) { return byId }
             return self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).element(boundBy: max(0, self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).count - 1))
         }
+        // (a tap on an open menu's item is lost now and then on the iPhone simulator, and the menu stays: tap it again, PR 183 run 3)
+        let pick = { (item: XCUIElement) in
+            item.tap()
+            if !item.waitForNonExistence(timeout: 3) { item.tap() }
+        }
         let chem = into()
         XCTAssertTrue(chem.waitForExistence(timeout: 5), "Copy to flashcards doesn't list the subjects")
         shot("browser-quizlet-menu")
-        chem.tap()
+        pick(chem)
         let said = { (words: String) -> XCUIElement in self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
         XCTAssertTrue(said("Copied 4 terms to Chemistry HL › Acids and bases").waitForExistence(timeout: 15), "the bar didn't say the set's four terms went in")
         shot("browser-quizlet-copied")
@@ -434,10 +456,10 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo beside the copy")
         undo.tap()
         XCTAssertTrue(said("Took the copied cards out again").waitForExistence(timeout: 10), "Undo didn't say the cards came out")
-        into().tap()
+        pick(into())
         XCTAssertTrue(said("Copied 4 terms to Chemistry HL").waitForExistence(timeout: 15), "after Undo the set didn't go in again")
         // the same set again: every term is there already
-        into().tap()
+        pick(into())
         XCTAssertTrue(said("already has every term of this set").waitForExistence(timeout: 15), "a second copy didn't say the deck has every term")
         shot("browser-quizlet-again")
     }

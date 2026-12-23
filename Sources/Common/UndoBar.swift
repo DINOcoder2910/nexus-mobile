@@ -39,7 +39,9 @@ struct UndoBar: View {
                 // UI checks (-NexusTestSlowToast) keep it 12 s: a simulator on CI can take longer than 5 s to reach Undo (train 3);
                 // a toast with something to press stays longer (the laptop's Log it: 9 s)
                 let waits: Bool = toast.offerParent != nil || toast.action != nil
-                let secs = ProcessInfo.processInfo.arguments.contains("-NexusTestSlowToast") ? 12 : (waits ? 9 : 5)
+                // `-NexusTestLongToast` 30 s, for a step that looks at more than Undo first (EconTests, train 19)
+                let asked = ProcessInfo.processInfo.arguments
+                let secs = asked.contains("-NexusTestLongToast") ? 30 : asked.contains("-NexusTestSlowToast") ? 12 : (waits ? 9 : 5)
                 // a bar that goes away leaves the toast to the others: the task panel's bar, as the panel closes, is cancelled, and
                 // `try?` let it clear at once what had just been put up (train 4 run 11: a school mail From's words never showed;
                 // an edit's Undo went with the panel too)
@@ -47,5 +49,22 @@ struct UndoBar: View {
                 if store.toast?.id == toast.id { withAnimation { store.toast = nil } }
             }
         }
+    }
+}
+
+/// The Undo bar as the window shows it. It and AboveUndoBar read the toast themselves: read in the window's own body, every bar that
+/// came or went made the whole window again, and a ⋯ menu's open submenu closed under his finger (Colour, PR 168 run 9).
+struct SlidingUndoBar: View {
+    @Environment(NexusStore.self) private var store
+    var body: some View { ZStack(alignment: .bottom) { UndoBar() }.animation(.snappy, value: store.toast) }
+}
+
+/// What stands at the window's foot (feedback, the running timer, the iPhone's +) moves up while the Undo bar shows.
+struct AboveUndoBar: ViewModifier {
+    let rest: CGFloat
+    let lifted: CGFloat
+    @Environment(NexusStore.self) private var store
+    func body(content: Content) -> some View {
+        content.padding(.bottom, store.toast == nil ? rest : lifted).animation(.snappy, value: store.toast == nil)
     }
 }

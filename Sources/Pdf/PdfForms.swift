@@ -157,7 +157,7 @@ extension PdfTab {
         guard let draft = form, let d = doc else { return }
         let given = PdfForms.nameAll(draft.fields.filter { $0.name.isEmpty }, keep: draft.fields.filter { !$0.name.isEmpty })
         let fields = draft.fields.map { f in given.first { $0.id == f.id } ?? f }
-        let before = d.dataRepresentation()
+        let before = bytes()
         let oldScripts = formScripts, oldOrder = formOrder
         let was = Dictionary(draft.before.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for b in draft.before where !fields.contains(where: { $0.id == b.id }) {
@@ -197,9 +197,9 @@ extension PdfTab {
     }
 
     private func restoreForm(_ data: Data, scripts: [String: PdfFormPatch.Script], order: [String]) {
-        let now = doc?.dataRepresentation(), nowScripts = formScripts, nowOrder = formOrder
+        let now = bytes(), nowScripts = formScripts, nowOrder = formOrder
         guard let d = PDFDocument(data: data) else { return }
-        _ = PdfMarkAnnotation.takeMarks(d)
+        Self.take(d, data)
         doc = d
         view?.document = d
         formScripts = scripts
@@ -305,36 +305,34 @@ extension PdfTab {
         return PdfForms.findFields(.init(dark: dark, w: W, h: H, scale: S, x0: box.minX, y0: box.minY), items: items(p), page: index, taken: taken)
     }
 
-    /// the page's words as runs on one line (as pdf.js gives its text items), in page space
+    /// the page's words as runs on one line (as pdf.js gives its text items), in page space: PDFKit's own lines of the page's text,
+    /// each cut where a wide gap or a run of spaces parts it (a character's index in `page.string` doesn't always match
+    /// `characterBounds(at:)`'s, CI Dec 21, so each line is read through its own selection)
     static func items(_ p: PDFPage) -> [PdfForms.Item] {
-        guard let str = p.string else { return [] }
-        let s = str as NSString
+        guard let all = p.selection(for: p.bounds(for: .cropBox)) else { return [] }
         var out: [PdfForms.Item] = []
-        var cur: PdfForms.Item?
-        func flush() { if let c = cur, !c.str.trimmingCharacters(in: .whitespaces).isEmpty { out.append(c) }; cur = nil }
-        for i in 0..<min(s.length, 60_000) {
-            let ch = s.substring(with: NSRange(location: i, length: 1))
-            if ch == "\n" || ch == "\r" { flush(); continue }
-            let b = p.characterBounds(at: i)
-            if b.isEmpty || b.width <= 0 {
-                if cur != nil { cur!.str += ch }
-                continue
-            }
-            if var c = cur {
-                let sameLine = abs(b.minY - c.y) < max(2, c.h * 0.5)
-                let gap = b.minX - (c.x + c.w)
-                if sameLine && gap < max(6, c.h * 1.2) && gap > -c.h {
-                    c.str += ch
-                    c.w = max(c.w, b.maxX - c.x)
-                    c.h = max(c.h, b.height)
-                    cur = c
-                    continue
+        for line in all.selectionsByLine().prefix(2000) {
+            let text = (line.string ?? "").trimmingCharacters(in: .newlines)
+            let b = line.bounds(for: p)
+            guard !text.trimmingCharacters(in: .whitespaces).isEmpty, b.width > 0 else { continue }
+            // phrases parted by three spaces or a tab, placed along the line by their share of its letters
+            let chars = Array(text)
+            let per = b.width / CGFloat(max(1, chars.count))
+            var k = 0
+            while k < chars.count {
+                while k < chars.count, chars[k] == " " || chars[k] == "\t" { k += 1 }
+                var e = k
+                while e < chars.count {
+                    if chars[e] == "\t" { break }
+                    if e + 2 < chars.count, chars[e] == " ", chars[e + 1] == " ", chars[e + 2] == " " { break }
+                    e += 1
                 }
-                flush()
+                if e > k {
+                    out.append(PdfForms.Item(str: String(chars[k..<e]), x: b.minX + per * CGFloat(k), y: b.minY, w: per * CGFloat(e - k), h: b.height))
+                }
+                k = e
             }
-            cur = PdfForms.Item(str: ch, x: b.minX, y: b.minY, w: b.width, h: b.height)
         }
-        flush()
         return out
     }
 
@@ -392,8 +390,8 @@ extension PdfTab {
     /// values put into the fields by name (Clear: each field empty), as one change with Undo; says how many it filled
     @discardableResult
     func fill(_ values: [String: PdfForms.Value]?, name: String) -> (filled: Int, unknown: [String]) {
-        guard let d = doc else { return (0, []) }
-        let before = d.dataRepresentation()
+        guard doc != nil else { return (0, []) }
+        let before = bytes()
         let ws = widgets()
         var filled = 0
         for (field, list) in ws where !field.isEmpty {
@@ -551,8 +549,34 @@ struct PdfFormBar: View {
 struct PdfFieldsPanel: View {
     @Bindable var tab: PdfTab
     @Bindable var draft: PdfFormDraft
+    /// the iPhone's sheet: a Done that closes it (a tap behind a sheet, or a swipe that scrolls the settings, is no way out)
+    var close: (() -> Void)? = nil
 
     var body: some View {
+        // The picked field's settings are their own Form, not sections under the rows (PR 158 run 2).
+        VStack(spacing: 0) {
+            if draft.picked != nil || close != nil {
+                HStack {
+                    if draft.picked != nil {
+                        Button { draft.selected = nil } label: { Label("All fields", systemImage: "chevron.left") }
+                            .accessibilityIdentifier("pdf-fields-back")
+                    }
+                    Spacer()
+                    if let close {
+                        Button("Done", action: close).fontWeight(.semibold).accessibilityIdentifier("pdf-fields-close")
+                    }
+                }
+                .font(.nx(.subheadline)).padding(.horizontal, 16).padding(.vertical, 8)
+            }
+            if let f = draft.picked {
+                Form { PdfFieldProps(draft: draft, field: f) }.id(f.id)
+            } else {
+                rows
+            }
+        }
+    }
+
+    private var rows: some View {
         List {
             Section {
                 if draft.fields.isEmpty {
@@ -569,6 +593,7 @@ struct PdfFieldsPanel: View {
                             }
                             Spacer()
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(f.id == draft.selected ? Theme.accent.opacity(0.12) : Kit.rests)
@@ -586,7 +611,6 @@ struct PdfFieldsPanel: View {
                     }
                 }
             }
-            if let f = draft.picked { PdfFieldProps(draft: draft, field: f).id(f.id) }
         }
         .listStyle(.insetGrouped)
     }
@@ -706,7 +730,9 @@ struct PdfFieldProps: View {
                 Text("Worked out by the form's own script, which Nexus leaves as it is.").font(.nx(.footnote)).foregroundStyle(.secondary)
             } else {
                 Picker("Value", selection: Binding(get: { f.calc?.op }, set: { op in
-                    draft.set(field.id) { $0.calc = op.map { PdfField.Calc(op: $0, of: f.calc?.of ?? []) }; if op != nil { $0.readOnly = true } }
+                    // read the draft before changing it: `f` reads draft.fields, which the change holds (exclusive access)
+                    let of = f.calc?.of ?? []
+                    draft.set(field.id) { g in g.calc = op.map { PdfField.Calc(op: $0, of: of) }; if op != nil { g.readOnly = true } }
                 })) {
                     Text("Typed in").tag(PdfField.CalcOp?.none)
                     ForEach(PdfField.CalcOp.allCases, id: \.self) { Text($0.label + " of").tag(PdfField.CalcOp?.some($0)) }

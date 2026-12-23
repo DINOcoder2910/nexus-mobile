@@ -73,8 +73,12 @@ struct AlsoUpNextCard: View {
         let l = look(r)
         return HStack(spacing: 10) {
             Image(systemName: l.0).foregroundStyle(r.ws.isEmpty ? Theme.accent : store.color(workstream: r.ws)).frame(width: 22)
-            Text(l.1).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
-            Text(l.2).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+            // side by side on the iPad; on the iPhone each had half a line and neither could be read
+            let lines = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1)) : AnyLayout(HStackLayout(spacing: 10))
+            lines {
+                Text(l.1).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
+                Text(l.2).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+            }
             Spacer(minLength: 4)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
         }

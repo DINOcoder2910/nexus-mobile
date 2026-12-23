@@ -28,6 +28,16 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         add(a)
     }
 
+    /// What a swipe scrolls. On the iPhone the screen itself: its first scroll view can be the page's own row of tabs, and a swipe
+    /// that starts there turns the page to Notebooks (Dec 22 2026).
+    /// On the iPad the page itself, never the row of parts over it; its Tasks part is a List, a collection view right of the sidebar's.
+    var page: XCUIElement {
+        if phone { return app }
+        let all = app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'"))
+        if let tall = all.allElementsBoundByIndex.first(where: { $0.frame.height > 300 }) { return tall }
+        return app.collectionViews.allElementsBoundByIndex.first { $0.frame.height > 300 && $0.frame.minX > 200 } ?? all.firstMatch
+    }
+
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
     func count(_ id: String) -> Int { app.descendants(matching: .any).matching(identifier: id).count }
     /// An element with that id whose words include `text` (a row read as one: "Today, Meet on Fridays…").
@@ -40,9 +50,9 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         app.launchArguments = args
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     // MARK: the Planner
@@ -69,7 +79,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     func span(_ title: String) {
         let b = el("plan-span").buttons[title].firstMatch
         var tries = 0
-        while !(b.exists && b.isHittable) && tries < 6 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast); tries += 1 }
+        while !(b.exists && b.isHittable) && tries < 6 { page.swipeDown(velocity: .fast); tries += 1 }
         XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(title) in the span switch")
         b.tap()
         sleep(1)
@@ -77,7 +87,43 @@ class WorkstreamsAndPlannerTests: XCTestCase {
 
     func toTop() {
         var tries = 0
-        while !(el("plan-show").exists && el("plan-show").isHittable) && tries < 8 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast); tries += 1 }
+        while !(el("plan-show").exists && el("plan-show").isHittable) && tries < 8 { page.swipeDown(velocity: .fast); tries += 1 }
+    }
+
+    /// The Month opens in a folder a day old, however the bank under it is grouped, and when the app starts again: its lazy grid sized
+    /// and re-sized itself for minutes there, and the app hung (Dec 23 2026). `-NexusTestBrowser` adds a class on all day.
+    func testPlannerMonthInADayOldFolder() {
+        launch(["-NexusTestDayOld", "-NexusTestBrowser"])
+        openPlanner()
+        for g in ["Workstream", "Deadline", "Soonest"] {
+            span("2 days")
+            let b = app.buttons[g].firstMatch
+            var tries = 0
+            while !(b.exists && b.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
+            b.tap()
+            sleep(1)
+            let t = Date()
+            span("Month")
+            XCTAssertTrue(el("month").waitForExistence(timeout: 5), "no Month grid over a bank by \(g)")
+            XCTAssertLessThan(Date().timeIntervalSince(t), 60, "the Month took too long over a bank by \(g)")
+            if g == "Workstream" { shot("plan-month-day-old") }
+        }
+        // the bank grows as it is scrolled to, down to its last task
+        let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'not planned'")).firstMatch
+        let want = said.exists ? Int(said.label.prefix { $0.isNumber }) ?? 0 : 0
+        for _ in 0..<12 { page.swipeUp(velocity: .fast) }
+        sleep(1)
+        shot("plan-month-bank")
+        XCTAssertGreaterThan(want, 0, "the bank doesn't say how many it holds")
+        XCTAssertEqual(count("bank-card"), want, "the bank doesn't show all its tasks")
+        // the app starts again in the same folder
+        launch()
+        openPlanner()
+        XCTAssertTrue(el("month").waitForExistence(timeout: 10), "the Planner didn't come back on Month")
+        // the all-day class goes with the folder
+        launch(["-NexusTestFresh", UUID().uuidString])
+        openPlanner()
+        span("Week")
     }
 
     func testPlannerSpansMonthAndShow() {
@@ -101,7 +147,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
             let first = app.descendants(matching: .any).matching(identifier: "month-day").element(boundBy: 0)
             first.tap()
             XCTAssertTrue(el("month-picked").waitForExistence(timeout: 5), "tapping a day didn't show its cards")
-            app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow)
+            page.swipeUp(velocity: .slow)
             sleep(1)
             shot("plan-month-day")
             toTop()
@@ -181,12 +227,17 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         var last: XCUIElement?
         for i in items {
             let b = app.buttons[i].firstMatch
-            if !b.waitForExistence(timeout: 5), let last, last.exists { last.tap(); sleep(1) }
+            for _ in 0..<3 {
+                if b.waitForExistence(timeout: 5) { break }
+                if let last, last.exists { last.tap(); sleep(1) }
+            }
             XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(i) in the menu")
             b.tap()
             last = b
         }
         sleep(1)
+        // the last press was dropped too: the menu still lists it
+        if let last, last.exists, last.isHittable { last.tap(); sleep(1) }
     }
 
     /// Types into the open prompt (after clearing it) and presses `button`.
@@ -233,7 +284,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         // a decision, under Decisions on its page
         let add = el("add-decision")
         var tries = 0
-        while !(add.exists && add.isHittable) && tries < 6 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !(add.exists && add.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(add.exists, "no Add a decision")
         add.tap()
         answer("Meet on Fridays, not Mondays: the room is free", "Add")
@@ -259,10 +310,22 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after removing a decision")
         undo.tap()
+        let undone = Date()
         XCTAssertTrue(row("decision", "Meet on Thursdays").waitForExistence(timeout: 8), "Undo didn't bring the decision back")
-        app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast)
+        page.swipeDown(velocity: .fast)
 
-        menu("Colour", "Teal")
+        // the bar that says what came back goes away (12 s here) while Colour is open, and Colour stays open
+        el("ws-menu").tap()
+        sleep(1)
+        let colour = app.buttons["Colour"].firstMatch
+        XCTAssertTrue(colour.waitForExistence(timeout: 5), "no Colour in the menu")
+        colour.tap()
+        let teal = app.buttons["Teal"].firstMatch
+        XCTAssertTrue(teal.waitForExistence(timeout: 5), "Colour didn't open")
+        Thread.sleep(until: undone.addingTimeInterval(16))
+        XCTAssertTrue(teal.exists, "Colour closed as the bar went away")
+        teal.tap()
+        sleep(1)
         menu("Park")
         XCTAssertTrue(app.staticTexts["Parked"].firstMatch.waitForExistence(timeout: 8), "Park didn't show Parked")
         shot("ws-parked")
@@ -276,7 +339,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         openSubject("Ms Lee", id: "ms-lee")
         let sessions = el("ws-sessions")
         tries = 0
-        while !(sessions.exists && el("new-session").isHittable) && tries < 6 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !(sessions.exists && el("new-session").isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(row("session", "College list").exists, "the sample session isn't listed")
         XCTAssertTrue(row("decision", "Apply ED to Columbia").exists, "her decision isn't listed")
         shot("ws-person")
@@ -284,7 +347,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         // where things stand with her, above her sessions: the inbox task waiting on "Lee", her last session, her Brain page
         let personOwes = row("person-owes", "Recommendation letter")
         tries = 0
-        while !(personOwes.exists && personOwes.isHittable) && tries < 4 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .slow); tries += 1 }
+        while !(personOwes.exists && personOwes.isHittable) && tries < 4 { page.swipeDown(velocity: .slow); tries += 1 }
         XCTAssertTrue(personOwes.isHittable, "the task waiting on her isn't under Waiting on Ms Lee")
         // the laptop's heading: "Waiting on Ms Lee" (a title keeps her whole name)
         XCTAssertTrue(row("person-waiting-head", "Waiting on Ms Lee").exists, "the heading isn't Waiting on Ms Lee")
@@ -293,7 +356,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("person-brain-log", "Went through the college list").exists, "her Brain log isn't shown")
         shot("ws-person-card")
         tries = 0
-        while !el("new-session").isHittable && tries < 6 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        // (well above the foot: the last move's toast stands there, and its Undo took the tap)
+        while !(el("new-session").isHittable && el("new-session").frame.maxY < app.frame.height * 0.7) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         el("new-session").tap()
         answer("Essays", "Create")
         XCTAssertTrue(app.navigationBars.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'Essays'")).firstMatch.waitForExistence(timeout: 8), "the new session's note didn't open")
@@ -306,15 +370,22 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     func testWorkstreamNotes() {
         launch([])
         openSubject("Nexus", id: "nexus")
+        // the notes are on the page's Tasks tab (the iPad's sidebar has a Tasks row and sign of its own, left of 300)
+        let tasksTab = app.buttons.matching(NSPredicate(format: "label == 'Tasks'")).allElementsBoundByIndex.first { $0.frame.minX > (phone ? 0 : 300) && $0.frame.minY > 150 }
+        XCTAssertNotNil(tasksTab, "the project's page has no Tasks tab")
+        tasksTab?.tap()
+        sleep(1)
+        shot("ws-tasks-part")
         let open = app.buttons.matching(NSPredicate(format: "label == 'Add notes' OR identifier == 'ws-notes-edit'")).firstMatch
         var tries = 0
-        while !(open.exists && open.isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !(open.exists && open.isHittable) && tries < 10 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(open.exists && open.isHittable, "no way to write the workstream's notes")
         open.tap()
         let box = app.webViews["notes-editor"].firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 10), "the notes aren't in the rich text box")
-        box.tap()
-        sleep(1)
+        // until the keyboard is up nothing takes the typing (a box outside a board has no format bar to wait for)
+        var taps = 0
+        repeat { box.tap(); taps += 1 } while !app.keyboards.firstMatch.waitForExistence(timeout: 5) && taps < 4
         app.typeText("Robot club meets on **Friday** ")
         sleep(1)
         shot("ws-notes-editor")

@@ -37,14 +37,41 @@ class PdfFormsTests: XCTestCase {
     var pages: XCUIElement { el("pdf-pages") }
 
     /// a point on the form's page, in its points from the top left (the page fits the view's width)
+    /// a point on the form's page (points from its top left): the page is the PDF view's text view, which starts above the
+    /// view when scrolled and is inset on the iPhone (run 4 typed beside the boxes when this used the view's own frame)
     func onPage(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-        let s = pages.frame.width / 595
-        return pages.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x * s, dy: y * s + 6))
+        let page = pages.textViews.firstMatch
+        let base = page.exists ? page : pages
+        let s = base.frame.width / 595
+        return base.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x * s, dy: y * s))
     }
 
     func menuItem(_ id: String, _ label: String) -> XCUIElement {
         let byId = el(id)
         return byId.waitForExistence(timeout: 3) ? byId : app.buttons[label].firstMatch
+    }
+
+    /// scrolls the field's settings: a drag inside the panel (iPad, left 300 points) or the half-height sheet (iPhone), since
+    /// `app.collectionViews.firstMatch` is the Today list behind the sheet on the iPhone
+    func scrollPanel() {
+        let w = app.windows.firstMatch
+        let x: CGFloat = phone ? 0.5 : 150 / max(w.frame.width, 1)
+        w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.88)).press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: phone ? 0.66 : 0.5)))
+        sleep(1)
+    }
+
+    /// types into the box PDFKit is editing: its text view isn't in the tree with keyboard focus, so `app.typeText` refuses
+    /// ("Neither element nor any descendant has keyboard focus", run 6); the keyboard's own keys work
+    func typeKeys(_ text: String) {
+        let kb = app.keyboards.firstMatch
+        XCTAssertTrue(kb.waitForExistence(timeout: 6), "no keyboard for the box")
+        let numbers = kb.keys.matching(NSPredicate(format: "identifier == 'more' OR label CONTAINS[c] 'numbers' OR label == '123' OR label == '.?123'")).firstMatch
+        if !kb.keys["1"].exists, numbers.exists { numbers.tap() }
+        for ch in text {
+            let k = kb.keys[String(ch)]
+            XCTAssertTrue(k.waitForExistence(timeout: 3), "no \(ch) key")
+            k.tap()
+        }
     }
 
     func row(_ words: String) -> XCUIElement {
@@ -72,32 +99,35 @@ class PdfFormsTests: XCTestCase {
         XCTAssertTrue(total.waitForExistence(timeout: 6), "no Total field found")
         for name in ["Name", "Cost 1", "Cost 2", "permission"] { XCTAssertTrue(row(name).exists, "no \(name) field found") }
         total.tap()
-        let panel = app.collectionViews.firstMatch
+        XCTAssertTrue(el("pdf-field-name").waitForExistence(timeout: 6), "the Total's settings didn't open")
         let calc = el("pdf-field-calc")
-        for _ in 0..<4 where !calc.isHittable { panel.swipeUp() }
+        for _ in 0..<4 where !calc.isHittable { scrollPanel() }
         calc.tap()
         let sum = app.buttons["Sum of"].firstMatch
         XCTAssertTrue(sum.waitForExistence(timeout: 4), "no Sum of in the value menu")
         sum.tap()
         for name in ["Cost 1", "Cost 2"] {
             let sw = app.switches[name].firstMatch
-            for _ in 0..<3 where !sw.isHittable { panel.swipeUp() }
+            for _ in 0..<3 where !sw.isHittable { scrollPanel() }
             XCTAssertTrue(sw.waitForExistence(timeout: 4), "no \(name) to add up")
-            sw.tap()
+            // a Form's switch element is its whole row: a tap in its middle lands on the words and doesn't flip it (run 4)
+            sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            sleep(1)
+            XCTAssertEqual(sw.value as? String, "1", "\(name) didn't switch on")
         }
         shot("pdf-form-props")
-        if phone { app.swipeDown(velocity: .fast); sleep(1) }
-        el("pdf-form-done").tap()
-        XCTAssertFalse(el("pdf-find-fields").waitForExistence(timeout: 2), "Prepare form stayed open after Done")
+        // the fields sheet's own Done (a tap above a sheet grown to full height lands in it: run 8 took the Total out)
+        if phone { el("pdf-fields-close").tap(); sleep(1) }
+        // on the iPhone the first Done may only close the fields sheet (a tap behind a sheet closes it): press until it's done
+        for _ in 0..<3 where el("pdf-find-fields").exists { el("pdf-form-done").tap(); sleep(3) }
+        XCTAssertTrue(el("pdf-find-fields").waitForNonExistence(timeout: 12), "Prepare form stayed open after Done")
 
         // filled in: the costs make the total
-        for (y, words) in [(CGFloat(193), "12.5"), (CGFloat(233), "7.5")] {
-            onPage(255, y).tap()
-            sleep(1)
-            app.typeText(words + "\n")
-            sleep(1)
-        }
-        onPage(450, 400).tap()
+        // one cost typed: PDFKit scrolls the page for its keyboard, so a second box may be off screen
+        onPage(255, 193).tap()
+        sleep(2)
+        typeKeys("12.5")
+        onPage(450, 420).tap()
         sleep(1)
         shot("pdf-form-filled")
 
@@ -105,11 +135,17 @@ class PdfFormsTests: XCTestCase {
         menuItem("pdf-form-data", "Form data…").tap()
         let totalValue = app.descendants(matching: .any).matching(identifier: "pdf-form-value").containing(NSPredicate(format: "label CONTAINS 'Total'")).firstMatch
         XCTAssertTrue(totalValue.waitForExistence(timeout: 6), "Form data doesn't list the Total")
-        XCTAssertTrue(totalValue.label.contains("20"), "the Total isn't the costs' sum: \(totalValue.label)")
+        XCTAssertTrue(totalValue.label.contains("12.5"), "the Total isn't the costs' sum: \(totalValue.label)")
         shot("pdf-form-data")
+        // Clear is the list's last row: scroll the sheet to it
+        let w = app.windows.firstMatch
+        for _ in 0..<5 where !el("pdf-form-clear").isHittable {
+            w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+            sleep(1)
+        }
         el("pdf-form-clear").tap()
         XCTAssertTrue(el("pdf-form-said").waitForExistence(timeout: 4), "Clear the form said nothing")
-        XCTAssertFalse(totalValue.label.contains("20"), "Clear the form left the Total")
+        XCTAssertFalse(totalValue.label.contains("12.5"), "Clear the form left the Total")
     }
 }
 

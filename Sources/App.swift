@@ -13,6 +13,7 @@ struct NexusMobileApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        TestSpeed.start()
         // the kit's type (Gabarito and Onest), before the first window draws
         KitFonts.register()
         // the day start chosen in Settings, before anything works out today
@@ -27,7 +28,8 @@ struct NexusMobileApp: App {
     var body: some Scene {
         // one kind of window, opened plain or on a board ("Open in a new window"); on the iPad there can be several
         WindowGroup(for: WindowStart.self) { $start in
-            Group { if ProcessInfo.processInfo.arguments.contains("-NexusProbe") { ProbeLists() } else { WindowRoot(start: start) } }
+            WindowRoot(start: start)
+                .stillInTests()
                 .environment(sync)
                 .environment(calendar)
                 .environment(reminders)
@@ -175,6 +177,7 @@ struct WindowRoot: View {
 
     var body: some View {
         RootView(start: start)
+            .overlay(alignment: .topLeading) { DataInSign() }
             .environment(store)
             // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
             .overlay {
@@ -399,7 +402,14 @@ struct RootView: View {
         // and its English demo (an English workstream with quotes, feedback and a marked essay)
         .task(id: store.snapshot.loadedAt) { EnglishDemo.prepare(store) }
         // the school timetable (the data folder's timetable.json, every device's): its periods show with the calendars' events
-        .task(id: store.snapshot.loadedAt) { AppServices.calendar.timetable = Timetable.parse(DataFolder.text(store.folder, Timetable.file)) }
+        .task(id: store.snapshot.loadedAt) {
+            let t = Timetable.parse(DataFolder.text(store.folder, Timetable.file))
+            let subjects = store.snapshot.workstreams.values.filter { $0.folder.hasPrefix("classes/") }.map { (id: $0.id, name: $0.name) }
+            var colors: [String: Color] = [:]
+            for s in t?.slots ?? [] { if let id = WebLists.subjectOf(s.title, subjects) { colors[s.title] = store.color(workstream: id) } }
+            AppServices.calendar.periodColors = colors
+            AppServices.calendar.timetable = t
+        }
         .task {
             AppServices.start()
             if router.front == nil { router.front = windowId }
@@ -526,7 +536,9 @@ struct RootView: View {
         // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
         case let host? where Launcher.link(host) != nil: launch(Launcher.link(host)!)
         // any screen by its View map name (Shell/ScreenNames.swift; the UI check's WidthTests opens every screen this way)
-        case "screen": if let s = Screen.named(url.lastPathComponent, store) { screen = s }
+        case "screen":
+            let of = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "class" }?.value
+            if let s = Screen.named(url.lastPathComponent, store, of: of) { screen = s }
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
@@ -581,8 +593,7 @@ struct RootView: View {
             if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store), shot: FeedbackPictures.screen()) }
                     .padding(.trailing, 20)
-                    .padding(.bottom, store.toast == nil ? 20 : 84)
-                    .animation(.snappy, value: store.toast == nil)
+                    .modifier(AboveUndoBar(rest: 20, lifted: 84))
             }
         }
         // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026)
@@ -592,13 +603,12 @@ struct RootView: View {
                 RunningTimerPill()
                     .frame(maxWidth: 360, alignment: .leading)
                     .padding(.leading, 20)
-                    .padding(.bottom, store.toast == nil ? 20 : 84)
+                    .modifier(AboveUndoBar(rest: 20, lifted: 84))
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .animation(.snappy, value: store.toast == nil)
             }
         }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); UndoBar().animation(.snappy, value: store.toast) } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); SlidingUndoBar() } }
         // the drawer on the left edge (Shell/DrawerPanel.swift; the laptop's edge drawer, Dec 15)
         .modifier(DrawerEdge(board: store.openBoard != nil))
         // what a page in the path opens (PagePushes): an observed value read in the detail column didn't wake RootView (Dec 2)
@@ -807,6 +817,9 @@ struct RootView: View {
         NavigationStack(path: $detailPath) {
             detail
                 .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
+                // the page's name in the bar on every page: a large one, over the tabs' strip, showed on some pages and was an empty
+                // bar on the rest (Recordings, Habits, Files)
+                .navigationBarTitleDisplayMode(.inline)
                 .onAppear { DetailTop.shown = nil }
                 .navigationDestination(for: Screen.self) { s in
                     // a page's links go through PagePushes: RootView's state written from this closure later was dropped
@@ -1210,7 +1223,7 @@ struct RootView: View {
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
             // Go's own first screen has Capture and Photo as big buttons, so no + there either
             let goRoot = which == .go && path.wrappedValue.isEmpty
-            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
+            if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
                 // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
                 Button { addFrom(which, path.wrappedValue.last) } label: {
@@ -1233,8 +1246,7 @@ struct RootView: View {
                     .accessibilityIdentifier("feedback-button")
                 }
                 .padding(.trailing, 18)
-                .padding(.bottom, store.toast == nil ? 18 : 84)
-                .animation(.snappy, value: store.toast == nil)
+                .modifier(AboveUndoBar(rest: 18, lifted: 84))
             }
         }
         // a recording (not on Recordings, which has its own Stop) and the running timer, over every tab (Snap, Stop; the timer's task opens on a tap)
@@ -1243,20 +1255,20 @@ struct RootView: View {
             // (Go's own first screen shows the timer, with Stop, itself)
             let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
             let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
-            if (recording || timing) && path.wrappedValue.last != .claude && !KeyboardWatch.shared.up {
+            if (recording || timing) && path.wrappedValue.last != .claude && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
                 VStack(alignment: .leading, spacing: 8) {
                     if recording { RecordingPill() }
                     if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
                 }
                 .padding(.leading, 16)
                 .padding(.trailing, 92)
-                .padding(.bottom, (store.toast == nil ? 22 : 88) + (which == .calendar ? 56 : 0))
-                .animation(.snappy, value: store.toast == nil)
+                .padding(.bottom, which == .calendar ? 56 : 0)
+                .modifier(AboveUndoBar(rest: 22, lifted: 88))
                 .animation(.snappy, value: recording)
             }
         }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); UndoBar().animation(.snappy, value: store.toast) } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); SlidingUndoBar() } }
     }
 
     /// A tab's first screen (for app feedback's screen name).
@@ -1307,7 +1319,7 @@ private struct PhoneFoot: ViewModifier {
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: bare || KeyboardWatch.shared.up ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
+            Color.clear.frame(height: bare || KeyboardWatch.shared.up || KeyboardWatch.shared.ownFoot ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 }
