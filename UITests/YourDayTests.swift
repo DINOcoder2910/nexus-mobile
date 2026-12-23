@@ -1,4 +1,4 @@
-// covers: Sources/Screens/YourDay.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore, NC/PlaceLink.swift
+// covers: Sources/Screens/{YourDay,ShutdownSheet}.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore, NC/PlaceLink.swift
 import XCTest
 
 /// Your day on the iPad (Dec 4 2026): the morning plan, the evening shutdown and the finals' countdown on Today and Home, Needs
@@ -66,7 +66,7 @@ final class YourDayTests: XCTestCase {
 
         el("shutdown-strip").tap()
         XCTAssertTrue(app.staticTexts["Evening shutdown"].firstMatch.waitForExistence(timeout: 10), "the shutdown didn't open")
-        XCTAssertTrue(app.staticTexts["Done today"].firstMatch.exists || app.staticTexts["DONE TODAY"].firstMatch.exists, "the shutdown has no Done today")
+        XCTAssertTrue(el("shutdown-done").exists, "the shutdown's sky doesn't say what was done")
         // Dec 7: a still-open row says when it is due today or tomorrow, and the one due today comes first (the hook's deadlines)
         let dueToday = el("shutdown-due-smpb")
         let dueTomorrow = el("shutdown-due-smp8")
@@ -77,7 +77,7 @@ final class YourDayTests: XCTestCase {
         }
         sleep(1)
         shot("your-day-shutdown-\(mode)")
-        app.buttons["Later"].firstMatch.tap()
+        app.buttons["Not yet"].firstMatch.tap()
         sleep(1)
 
         XCTAssertTrue(el("finals-dates").waitForExistence(timeout: 5), "the finals have no Exam dates")
@@ -208,7 +208,7 @@ final class YourDayPhoneTests: XCTestCase {
         shot("phone-your-day-shutdown-\(mode)")
 
         // Dec 7: Home's Needs you has To confirm on the iPhone too (the hook's Schoology assignment and WhatsApp deadline)
-        app.buttons["Later"].firstMatch.tap()
+        app.buttons["Not yet"].firstMatch.tap()
         sleep(1)
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 10), "no Go tab")

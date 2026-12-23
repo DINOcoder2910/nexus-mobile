@@ -17,6 +17,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestEvening") { evening(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
@@ -447,6 +448,39 @@ enum TestHooks {
         }
         store.toast = nil
         SharedBackend.shared.changed(nil)
+    }
+
+    /// `-NexusTestEvening`: sample data, then a day to close (ShutdownSheet.swift), its sheet open: six things done today, two on each
+    /// earlier day of this week, two tasks still open today and one of them due today. With `-NexusTestEveningNone` nothing was done today.
+    static func evening(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
+        let day = store.today
+        let none = ProcessInfo.processInfo.arguments.contains("-NexusTestEveningNone")
+        let editor = TaskEditor(root: store.folder)
+        for t in store.snapshot.tasks.values where t.done && (t.doneOn ?? "").hasPrefix(day) {
+            _ = try? editor.untick(t, in: store.snapshot, today: day)
+            store.reload()
+        }
+        let open: [(title: String, due: String?)] = [("Integration worksheet", day), ("Conjugation drill", nil)]
+        for r in open { store.add(title: r.title, workstream: "chemistry-hl", due: r.due, plan: [PlanEntry(day: day)], est: "1h") }
+        var did: [(title: String, day: String)] = []
+        if !none {
+            for t in ["Water the plants", "Annotate the poem", "Balance the half-equations", "Chemistry flashcards", "Pack the lab coat", "Vectors past paper Q3"] { did.append((t, day)) }
+        }
+        let monday: String = Days.add(day, -((Days.weekday(day) + 6) % 7))
+        for i in 0..<max(0, Days.between(monday, day)) {
+            did.append(("Lab pre-read \(i + 1)", Days.add(monday, i)))
+            did.append(("Vocabulary quiz \(i + 1)", Days.add(monday, i)))
+        }
+        for d in did {
+            guard let id = store.add(title: d.title, workstream: "chemistry-hl", plan: [PlanEntry(day: d.day)]), let t = store.task(id) else { continue }
+            _ = try? editor.tick(t, in: store.snapshot, today: d.day)
+            store.reload()
+        }
+        store.toast = nil
+        SharedBackend.shared.changed(nil)
+        store.shutDown = true
     }
 
     /// `-NexusTestAway`: sample data, then something new since he last looked (WhatChanged.swift): a task that came from a mail, an
