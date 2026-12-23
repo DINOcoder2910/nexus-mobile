@@ -31,7 +31,7 @@ final class SmartHomeTests: XCTestCase {
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 20), "no Settings icon at the sidebar's foot")
         settings.tap()
-        let row = el("settings-smarthome")
+        let row = el("settings-section-smarthome")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Smart home in Settings")
         row.tap()
 
@@ -89,7 +89,7 @@ final class SmartHomeTests: XCTestCase {
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 20), "no Settings icon at the sidebar's foot")
         settings.tap()
-        let row = el("settings-smarthome")
+        let row = el("settings-section-smarthome")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Smart home in Settings")
         row.tap()
         XCTAssertTrue(app.textFields["smarthome-key-id"].firstMatch.waitForExistence(timeout: 10), "Smart home didn't open")

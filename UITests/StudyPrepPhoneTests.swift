@@ -130,7 +130,7 @@ final class StudyPrepPhoneTests: XCTestCase {
         while !(row.exists && row.isHittable) && n < 8 { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp(); n += 1 }
         XCTAssertTrue(row.exists, "no Settings tile on Go")
         row.tap()
-        sleep(2)
+        app.openSettingsSection("about")
         let picker = el("settings-day-start")
         n = 0
         while !(picker.exists && picker.isHittable) && n < 30 { app.swipeUp(velocity: .slow); n += 1 }

@@ -72,6 +72,7 @@ class LaptopLinkTests: XCTestCase {
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 15) { sample.tap() }
         openSettings()
+        app.openSettingsSection("laptop")
 
         reveal(el("laptop-ring"))
         XCTAssertTrue(el("laptop-ring").waitForExistence(timeout: 15), "Settings has no Laptop section")
