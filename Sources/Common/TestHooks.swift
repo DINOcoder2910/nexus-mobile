@@ -12,6 +12,7 @@ enum TestHooks {
             LiveActivities.paper = .init(key: "test", name: "Chemistry paper 2", end: Date().addingTimeInterval(45 * 60))
             LiveActivities.refresh()
         }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
@@ -541,6 +542,14 @@ enum TestHooks {
         store.toast = nil
     }
 
+    /// `-NexusTestDayOld`: the sample made anew as if it were yesterday (a run across 4 am): most days of the Month are empty and the
+    /// bank holds what slipped. The iPad's Planner froze on Month in that folder (WorkstreamsAndPlannerTests, Dec 23 2026).
+    static func dayOld(_ store: NexusStore) {
+        try? FileManager.default.removeItem(at: store.folder)
+        try? SampleFolder.make(at: store.folder, today: Days.add(store.today, -1))
+        store.reload()
+    }
+
     /// `-NexusTestFourViews`: sample data, then deadlines today on two tasks planned today, the Redox worksheet (no time) and Q1–5
     /// (at 16:00), so the Planner, the Calendar and the task rows show each once (UITests/FourViewsTests, Dec 20 2026).
     static func fourViews(_ store: NexusStore) {
@@ -567,6 +576,11 @@ enum TestHooks {
         // "due tomorrow" (round 1 of Dec 7)
         let dues: [(String, Int)] = [("smpb", 0), ("smp8", 1)]
         for (id, n) in dues {
+            // planned today too: in a sample made before 4 am they were yesterday's by now, and the shutdown listed only one
+            if let t = store.task(id), !t.plannedDays.contains(store.today) {
+                _ = try? TaskEditor(root: store.folder).plan(t, on: store.today, time: nil, in: store.snapshot)
+                store.reload()
+            }
             let day: String = Days.add(store.today, n)
             if let t = store.task(id), t.due != day {
                 _ = try? TaskEditor(root: store.folder).setDue(t, day, in: store.snapshot)

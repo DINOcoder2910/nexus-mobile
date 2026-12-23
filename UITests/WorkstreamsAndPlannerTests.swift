@@ -90,6 +90,42 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         while !(el("plan-show").exists && el("plan-show").isHittable) && tries < 8 { page.swipeDown(velocity: .fast); tries += 1 }
     }
 
+    /// The Month opens in a folder a day old, however the bank under it is grouped, and when the app starts again: its lazy grid sized
+    /// and re-sized itself for minutes there, and the app hung (Dec 23 2026). `-NexusTestBrowser` adds a class on all day.
+    func testPlannerMonthInADayOldFolder() {
+        launch(["-NexusTestDayOld", "-NexusTestBrowser"])
+        openPlanner()
+        for g in ["Workstream", "Deadline", "Soonest"] {
+            span("2 days")
+            let b = app.buttons[g].firstMatch
+            var tries = 0
+            while !(b.exists && b.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
+            b.tap()
+            sleep(1)
+            let t = Date()
+            span("Month")
+            XCTAssertTrue(el("month").waitForExistence(timeout: 5), "no Month grid over a bank by \(g)")
+            XCTAssertLessThan(Date().timeIntervalSince(t), 60, "the Month took too long over a bank by \(g)")
+            if g == "Workstream" { shot("plan-month-day-old") }
+        }
+        // the bank grows as it is scrolled to, down to its last task
+        let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'not planned'")).firstMatch
+        let want = said.exists ? Int(said.label.prefix { $0.isNumber }) ?? 0 : 0
+        for _ in 0..<12 { page.swipeUp(velocity: .fast) }
+        sleep(1)
+        shot("plan-month-bank")
+        XCTAssertGreaterThan(want, 0, "the bank doesn't say how many it holds")
+        XCTAssertEqual(count("bank-card"), want, "the bank doesn't show all its tasks")
+        // the app starts again in the same folder
+        launch()
+        openPlanner()
+        XCTAssertTrue(el("month").waitForExistence(timeout: 10), "the Planner didn't come back on Month")
+        // the all-day class goes with the folder
+        launch(["-NexusTestFresh", UUID().uuidString])
+        openPlanner()
+        span("Week")
+    }
+
     func testPlannerSpansMonthAndShow() {
         launch()
         openPlanner()
