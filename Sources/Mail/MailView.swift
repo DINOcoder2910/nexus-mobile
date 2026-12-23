@@ -1293,7 +1293,7 @@ struct MailComposer: View {
 
     private func field(_ label: String, _ text: Binding<String>, id: String) -> some View {
         HStack(spacing: 12) {
-            Text(label).font(.nx(.subheadline)).foregroundStyle(Kit.faint).frame(width: 52, alignment: .leading)
+            Text(label).font(.nx(.subheadline)).foregroundStyle(Kit.faint).lineLimit(1).minimumScaleFactor(0.7).frame(width: 62, alignment: .leading)
             TextField("", text: text).font(.nx(.body)).textInputAutocapitalization(label == "Subject" ? .sentences : .never)
                 .keyboardType(label == "Subject" ? .default : .emailAddress).autocorrectionDisabled(label != "Subject")
                 .accessibilityIdentifier(id)

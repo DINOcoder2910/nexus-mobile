@@ -136,7 +136,7 @@ struct MailPeopleLine: View {
         let parts = MailBox.splitLine(line, typing: typing)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(label).font(.nx(.subheadline)).foregroundStyle(Kit.faint).frame(width: 40, alignment: .leading)
+                Text(label).font(.nx(.subheadline)).foregroundStyle(Kit.faint).lineLimit(1).minimumScaleFactor(0.7).frame(width: 62, alignment: .leading)
                 ChipFlow {
                     ForEach(Array(parts.chips.enumerated()), id: \.offset) { i, c in chip(c, i) }
                     AddressBox(text: Binding(get: { parts.tail }, set: { type($0) }), id: id, label: label,
@@ -216,7 +216,7 @@ struct MailPeopleLine: View {
                 .accessibilityIdentifier("mail-addr-hit")
             }
         }
-        .padding(.leading, 52)
+        .padding(.leading, 74)
         .padding(.bottom, 6)
     }
 
