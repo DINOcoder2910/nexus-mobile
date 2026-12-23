@@ -186,7 +186,7 @@ struct StudyDueCard: View {
     }
 
     /// "Oral practice · Spanish · last one 3 days ago": when the last oral was, and Open for the subject's Oral page (past orals,
-    /// Add a recording, the hearing check; the practice orals themselves run on the laptop, with its voice models).
+    /// Add a recording, the listening test; the practice orals themselves run on the laptop, with its voice models).
     private var oral: some View {
         let color = store.color(workstream: item.workstream.id)
         let last = item.lastDays.map { $0 == 0 ? "last one today" : "last one \($0) day\($0 == 1 ? "" : "s") ago" } ?? "none yet"
