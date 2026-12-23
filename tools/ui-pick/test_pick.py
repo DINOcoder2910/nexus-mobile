@@ -234,14 +234,12 @@ class TheMode(unittest.TestCase):
     def test_the_intel_core_must_be_the_apps(self):
         with tempfile.TemporaryDirectory() as root:
             self.assertFalse(mode.intel_core(root))
-            for d, commit in (('tools/rust-core/intel', 'aaa'), ('Packages/NexusCore/Rust', 'aaa')):
+            for d in ('tools/rust-core/intel/aaa', 'Packages/NexusCore/Rust'):
                 os.makedirs(os.path.join(root, d))
-                with open(os.path.join(root, d, 'COMMIT'), 'w') as fh:
+            for commit, has in (('aaa', True), ('bbb', False), ('', False)):
+                with open(os.path.join(root, 'Packages/NexusCore/Rust/COMMIT'), 'w') as fh:
                     fh.write(commit + '\n')
-            self.assertTrue(mode.intel_core(root))
-            with open(os.path.join(root, 'Packages/NexusCore/Rust/COMMIT'), 'w') as fh:
-                fh.write('bbb\n')
-            self.assertFalse(mode.intel_core(root))
+                self.assertEqual(mode.intel_core(root), has)
 
 
 class TheReport(unittest.TestCase):

@@ -35,12 +35,13 @@ def decide(event, branch, message='', only=''):
 
 
 def intel_core(root=ROOT):
-    """Whether the Rust core's Intel build is there and from the same nexus commit as the app's."""
+    """Whether the app's Rust core has an Intel build: a folder named as the nexus commit it is from."""
     try:
-        a, b = (open(os.path.join(root, d, 'COMMIT')).read().strip() for d in ('tools/rust-core/intel', 'Packages/NexusCore/Rust'))
+        with open(os.path.join(root, 'Packages/NexusCore/Rust/COMMIT')) as fh:
+            commit = fh.read().strip()
     except OSError:
         return False
-    return a == b
+    return bool(commit) and os.path.isdir(os.path.join(root, 'tools/rust-core/intel', commit))
 
 
 def mac(message='', intel=True):
