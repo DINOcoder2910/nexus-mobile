@@ -632,7 +632,8 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 public protocol BackendProtocol: AnyObject, Sendable {
     
     /**
-     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`.
+     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`. A screen's read is worked out on a copy and
+     * `changed` is only noted, so neither waits for a slow command on another thread (nexus desktop/backend looks.rs).
      */
     func call(cmd: String, args: String)  -> String
     
@@ -709,7 +710,8 @@ public static func `open`(dir: String)throws  -> Backend  {
 
     
     /**
-     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`.
+     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`. A screen's read is worked out on a copy and
+     * `changed` is only noted, so neither waits for a slow command on another thread (nexus desktop/backend looks.rs).
      */
 open func call(cmd: String, args: String) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
@@ -2880,7 +2882,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_tutor_system_prompt() != 51894) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nexus_core_ffi_checksum_method_backend_call() != 26161) {
+    if (uniffi_nexus_core_ffi_checksum_method_backend_call() != 23116) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_method_claudekit_ask() != 14025) {
