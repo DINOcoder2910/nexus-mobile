@@ -9,6 +9,7 @@ import {
 import { parse, readPage } from 'desktop/pdf/edit/content';
 import { htmlToPdf, PAPER } from 'desktop/pdf/edit/flow';
 import { excelToPdf, slidesToPdf, wordToPdf } from 'desktop/pdf/edit/office';
+import { keepLayers } from 'desktop/pdf/layerpdf';
 import { picBytes } from 'desktop/pdf/edit/pics';
 import { Marked } from 'marked';
 export * from './engine-scans.js';
@@ -177,6 +178,7 @@ async function partOf(it, paper) {
 
 /** Make a PDF: the parts in the order listed, pictures a page each (fitted to the paper, or a page the picture's size) */
 export async function make(items, o) {
+  const layered = [];
   const out = await PDFDocument.create();
   out.setTitle(o.name || 'New PDF');
   out.setProducer('Nexus PDF');
@@ -193,11 +195,17 @@ export async function make(items, o) {
       continue;
     }
     let part;
-    try { part = await PDFDocument.load(await partOf(it, o.paper), { ignoreEncryption: true }); } catch (e) { throw new Error(`${it.title || 'A part'}: ${e.message}`); }
+    try { const b = await partOf(it, o.paper); part = await PDFDocument.load(b, { ignoreEncryption: true }); if (part.catalog.has(N('OCProperties'))) layered.push(new Uint8Array(b)); } catch (e) { throw new Error(`${it.title || 'A part'}: ${e.message}`); }
     for (const p of await out.copyPages(part, part.getPageIndices())) out.addPage(p);
   }
-  return { pdf: b64(await out.save()), pages: out.getPageCount() };
+  // (pages copied leave their PDF's list of layers behind, and hidden ones would show)
+  const all = await out.save();
+  return { pdf: b64(layered.length ? await keepLayers(all, layered) : all), pages: out.getPageCount() };
 }
 
 /** a picture as the bytes a PDF can hold (PNG or JPEG, turned upright) */
 export async function pictureBytes(data) { const p = await picBytes(new Blob([bytes(data)])); return { data: b64(p.bytes), png: p.png, w: p.w, h: p.h }; }
+
+// ------------------------------------------------------------------------------------------------ reading and sheets (mind map, layers, booklet, translation)
+
+export * from './engine-reading.js';

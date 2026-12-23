@@ -151,6 +151,8 @@ struct PdfTabView: View {
     @State private var asked: PdfAsk?
     @State private var picked: PDFSelection?
     @State private var organizing = false
+    @State private var halfShare = 0.5
+    @State private var halfLink = PdfLink(same: false)
     /// Print or save, Earlier copies, All tools and Form data share one sheet
     @State private var pane: PdfPane?
     @State private var fieldsSheet = false
@@ -198,12 +200,7 @@ struct PdfTabView: View {
                         PdfSide(tab: tab, pane: $side).frame(width: 260)
                         Divider()
                     }
-                    ZStack(alignment: .bottom) {
-                        PdfCanvas(tab: tab, ask: { asked = $0; afterAsk($0) }, picked: { picked = $0 })
-                            .ignoresSafeArea(.container, edges: .bottom)
-                        if tab.placing != nil { PdfPlaceSign(tab: tab).ignoresSafeArea(.container, edges: .bottom) }
-                        if tab.placing != nil { PdfPlaceBar(tab: tab).padding(12) } else { bars.padding(12) }
-                    }
+                    if let other = besideTab { halves(other) } else { canvas }
                 }
             }
         }
@@ -251,9 +248,76 @@ struct PdfTabView: View {
                     .transition(.move(edge: .bottom))
             }
         }
+        .overlay {
+            switch tab.reading {
+            case .mindMap: PdfMindMapScreen(tab: tab, close: { tab.reading = nil })
+            case .translation(let language): PdfTranslationScreen(tab: tab, language: language, close: { tab.reading = nil })
+            case nil: EmptyView()
+            }
+        }
     }
 
     // MARK: pieces
+
+    private var canvas: some View {
+        ZStack(alignment: .bottom) {
+            PdfCanvas(tab: tab, ask: { asked = $0; afterAsk($0) }, picked: { picked = $0 })
+                .ignoresSafeArea(.container, edges: .bottom)
+            if tab.placing != nil { PdfPlaceSign(tab: tab).ignoresSafeArea(.container, edges: .bottom) }
+            if tab.placing != nil { PdfPlaceBar(tab: tab).padding(12) } else { bars.padding(12) }
+        }
+    }
+
+    /// Show beside (PdfReader.swift): the open PDF in the other half; never on the iPhone, nor while a form is prepared
+    private var besideTab: PdfTab? {
+        guard wide, tab.form == nil, let id = tab.besideId else { return nil }
+        return NexusPdf.shared.tabs.first { $0.id == id }
+    }
+
+    /// this PDF, with the tools (its name underlined), and the other to read, the divider between them
+    private func halves(_ other: PdfTab) -> some View {
+        GeometryReader { g in
+            let left = max(160, (g.size.width - 16) * halfShare)
+            HStack(spacing: 0) {
+                if tab.besideFirst {
+                    PdfHalf(tab: tab, other: other, link: halfLink).frame(width: left)
+                    PdfDivider(share: $halfShare, whole: g.size.width)
+                    activeHalf
+                } else {
+                    activeHalf.frame(width: left)
+                    PdfDivider(share: $halfShare, whole: g.size.width)
+                    PdfHalf(tab: tab, other: other, link: halfLink)
+                }
+            }
+        }
+    }
+
+    private var activeHalf: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(tab.name).font(.nx(.subheadline, .semibold)).lineLimit(1).accessibilityIdentifier("pdf-half-active")
+                Spacer(minLength: 0)
+                Text("With the tools").font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 38)
+            .background(Kit.page)
+            Rectangle().fill(Theme.accent).frame(height: 2)
+            canvas
+        }
+    }
+
+    /// ⋯ › Show beside: another place in this PDF, or another open one
+    @ViewBuilder private var besideMenu: some View {
+        if wide {
+            Menu {
+                Button("This PDF, at another place") { tab.besideId = tab.id }.accessibilityIdentifier("pdf-beside-self")
+                ForEach(NexusPdf.shared.tabs.filter { $0.id != tab.id }) { t in Button(t.name) { tab.besideId = t.id } }
+                if tab.besideId != nil { Button("Close the other half") { tab.besideId = nil } }
+            } label: { Label("Show beside", systemImage: "rectangle.split.2x1") }
+                .accessibilityIdentifier("pdf-more-beside")
+        }
+    }
 
     private var lockedPage: some View {
         VStack(spacing: 12) {
@@ -345,6 +409,7 @@ struct PdfTabView: View {
             Section("View") {
                 Picker("Pages", selection: $tab.layout) { ForEach(PdfLayout.allCases) { Text($0.title).tag($0) } }
                 Toggle("Dark pages", isOn: $tab.dark)
+                besideMenu
             }
             Section("Form") {
                 Button { tab.startForm() } label: { Label("Prepare form", systemImage: "rectangle.and.pencil.and.ellipsis") }
