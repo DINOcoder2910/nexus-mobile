@@ -19,7 +19,8 @@ enum HabitsSeed {
         ]
         if many {
             for (i, name) in ["Fruit and veg", "Outside", "Read before bed", "Spanish words", "Tidy the desk", "Journal", "Vitamins", "Screens off by 11", "Call home"].enumerated() {
-                list.append(("more\(i)", #""name":""# + name + #"","kind":"check","when":""# + (i % 3 == 0 ? "morning" : i % 3 == 1 ? "anytime" : "evening") + "\""))
+                let part: String = ["morning", "anytime", "evening"][i % 3]
+                list.append(("more\(i)", "\"name\":\"\(name)\",\"kind\":\"check\",\"when\":\"\(part)\""))
             }
         }
         var yaml = "format: nexus-habits/1\nhabits:\n"
@@ -36,7 +37,10 @@ enum HabitsSeed {
                 if back % 3 == 0 { v.append("\"run\":35") }
                 if back == 6 { v.append("\"phone\":1") }
             }
-            for (id, _) in list where id.hasPrefix("more") && back % (id.count + Int(id.suffix(1))!) != 0 { v.append("\"\(id)\":1") }
+            for (id, _) in list where id.hasPrefix("more") {
+                let gap: Int = 5 + (Int(id.suffix(1)) ?? 0)
+                if back % gap != 0 { v.append("\"\(id)\":1") }
+            }
             if let n = night(back) { v.append("\"sleep\":\(n)") }
             months[String(d.prefix(7)), default: "format: nexus-habit-log/1\n"] += "\(d): {\(v.joined(separator: ","))}\n"
         }
