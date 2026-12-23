@@ -18,7 +18,7 @@ class PrinterPadTests: XCTestCase {
         app.launchArguments = ["-NexusTestPrinter"]
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ name: String) {

@@ -13,7 +13,7 @@ final class ScanTests: XCTestCase {
         app.launchArguments = ["-NexusTestFakeScanner"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         step("launched")
     }
 

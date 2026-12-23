@@ -61,7 +61,7 @@ struct SubjectPage: View {
             Group {
                 switch tab.wrappedValue {
                 case .overview: overview(w)
-                case .tasks: WorkstreamView(workstreamId: w.id)
+                case .tasks: WorkstreamView(workstreamId: w.id, inPage: true)
                 case .notebooks: notebooksTab(w)
                 case .study: StudyPage(workstreamId: w.id)
                 case .grades: GradesView(workstreamId: w.id)

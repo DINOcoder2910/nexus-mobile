@@ -105,7 +105,7 @@ class HideFiltersTests: XCTestCase {
 
         // the struck chip shows the place again (on the iPhone the chips are one line that slides, and it stands at the end)
         if phone {
-            let line = el("tasks-chips")
+            let line = el("subject-chips")
             var slides = 0
             // (by frames: asking whether a chip off the screen can be tapped is an error of its own)
             while hidden.frame.maxX > line.frame.maxX && slides < 8 { line.swipeLeft(velocity: .slow); slides += 1; sleep(1) }

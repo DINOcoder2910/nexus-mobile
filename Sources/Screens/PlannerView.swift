@@ -41,8 +41,8 @@ struct PlannerView: View {
 
     var body: some View {
         let first = start ?? store.today
-        let evs = events(first, Days.add(first, days - 1))
-        let w = week(evs)
+        let evs = PlanNumbers.events(cal, from: first, through: Days.add(first, days - 1))
+        let w = PlanNumbers.week(store, start: first, days: days, events: evs)
         let shown = show.apply(w)
         GeometryReader { geo in
             ScrollView {
@@ -63,6 +63,7 @@ struct PlannerView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("planner")
             }
+            .coordinateSpace(.named(PageOfHeads.space))
             .refreshable { store.reload() }
         }
         .background(Kit.page)
@@ -84,27 +85,6 @@ struct PlannerView: View {
         .sheet(isPresented: $finding) { FindTimeSheet { day in start = day } }
         .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
         .eventSheet($eventSheet, store: cal)
-    }
-
-    /// The calendar's events on the days shown, by day (one read for the whole span), without the hidden calendars' when `shown`.
-    private func events(_ first: String, _ last: String) -> [String: [CalEvent]] {
-        guard cal.eventsOnPlan else { return [:] }
-        var out: [String: [CalEvent]] = [:]
-        for e in cal.events(from: first, through: last) { for d in e.days where d >= first && d <= last { out[d, default: []].append(e) } }
-        return out
-    }
-
-    private func week(_ evs: [String: [CalEvent]]) -> WeekPlan.Week {
-        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
-        let now = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-        let spans = { (d: String) -> [TodayPlan.Span] in
-            var seen = Set<String>()
-            return (evs[d] ?? []).filter { !$0.allDay }.compactMap { e in
-                DayLayout.clip(start: e.start, end: e.end, day: d).map { TodayPlan.Span($0.start, max($0.end, $0.start + 15)) }
-            }
-            .filter { seen.insert("\($0)").inserted }
-        }
-        return WeekPlan.week(store.planning, start: start ?? store.today, now: now, days: days, events: spans)
     }
 
     /// A day's events as the Show row leaves them.
@@ -271,10 +251,13 @@ struct PlannerView: View {
     private func grid(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]], width: CGFloat) -> some View {
         let n = CGFloat(max(1, w.days.count))
         let inner = width - 16
-        let col = max(124, inner / n)
+        let col = max(118, inner / n)
         let s = show
-        let content = VStack(alignment: .leading, spacing: 0) {
+        // the days' heads stay in sight while the lanes go by (a card three subjects down had lost its day)
+        let content = HeadInSight(back: AnyView(Kit.rests), reach: 6) {
             row(w, col) { d in DayHead(day: d, today: w.today) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Kit.ink.opacity(0.08)).frame(height: 1) }
+        } rest: {
             if s.shows(.ev) {
                 laneLabel("Events", icon: "calendar")
                 row(w, col) { d in eventsCell(shownEvents(evs, d.date), d.date) }
@@ -289,7 +272,7 @@ struct PlannerView: View {
                 row(w, col, drop: true) { d in
                     let i = w.days.firstIndex { $0.date == d.date } ?? 0
                     // a repeat is a quiet one-liner, so the day's one-offs stand out
-                    VStack(spacing: 6) { ForEach(l.days[i]) { t in PlanCard(task: t, day: d.date, today: w.today, small: t.isRepeat) } }
+                    VStack(spacing: 6) { ForEach(l.days[i]) { t in PlanCard(task: t, day: d.date, today: w.today, small: t.isRepeat, width: col - 10) } }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("lane")
@@ -382,8 +365,11 @@ struct PlannerView: View {
     }
 
     private func stackedDay(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ evs: [String: [CalEvent]]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            DayHead(day: d, today: w.today)
+        let wash: Color = hot == d.date ? Theme.accent.opacity(0.12) : d.date == w.today ? Kit.accentWash.opacity(0.7) : Kit.rests
+        // a Rectangle, not `.overlay(wash)`: iOS rounds a plain colour laid over inside a rounded card, and the page showed at the corners
+        return HeadInSight(spacing: 8, back: AnyView(ZStack { Kit.page; Rectangle().fill(wash) }), reach: 8) {
+            DayHead(day: d, today: w.today).frame(maxWidth: .infinity, alignment: .leading)
+        } rest: {
             let es = shownEvents(evs, d.date)
             if !es.isEmpty { eventsCell(es, d.date) }
             ForEach(d.loneDeadlines) { t in DeadlineChip(task: t) }
@@ -394,8 +380,7 @@ struct PlannerView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(hot == d.date ? Theme.accent.opacity(0.12) : d.date == w.today ? Kit.accentWash.opacity(0.7) : Kit.rests,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(wash, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .modifier(DayDrop(enabled: true, day: d.date, hot: $hot) { ids in self.drop(ids, on: d.date, w) })
     }
 
@@ -435,8 +420,8 @@ struct PlannerView: View {
         let isToday = d.date == w.today
         let n = Int(d.date.suffix(2)) ?? 0
         let label = n == 1 || first ? "\(n) \(Self.month(d.date))" : "\(n)"
-        let pct = d.free > 0 ? min(1, Double(d.load) / Double(d.free)) : d.load > 0 ? 1 : 0
-        let cards = d.planned
+        // what is that day's own first, then what comes back every day
+        let cards = d.planned.filter { !$0.isRepeat } + d.planned.filter(\.isRepeat)
         let nEv = shownEvents(evs, d.date).count
         let selected = picked == d.date
         return VStack(alignment: .leading, spacing: stacked ? 3 : 4) {
@@ -448,13 +433,7 @@ struct PlannerView: View {
                 Spacer(minLength: 0)
                 if !stacked && d.load > 0 { Text(TimeWords.dur(d.load)).font(.nx(size: 11)).foregroundStyle(d.over ? Theme.soon : Kit.faint) }
             }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Kit.selected)
-                    Capsule().fill(d.over ? Theme.soon : Theme.accent).frame(width: g.size.width * pct)
-                }
-            }
-            .frame(height: stacked ? 3 : 4)
+            LoadBar(day: d, height: stacked ? 3 : 4)
             if stacked {
                 // a dot per deadline (★ in the key colour) and per card, in its subject's colour
                 let dots = d.loneDeadlines.map { $0.key ? Theme.key : Kit.muted } + cards.map { store.color($0) }
@@ -658,32 +637,15 @@ private struct DayDrop: ViewModifier {
     }
 }
 
-/// A day's head: "Fri · today", the date, "6h 15m  of 5h 45m free" and a bar that fills with the load (amber when over).
+/// A day's head: its number and weekday, "6h 15m of 5h 45m" and a bar that fills with the load (amber when over).
 private struct DayHead: View {
     let day: WeekPlan.Day
     let today: String
 
     var body: some View {
-        let isToday = day.date == today
-        let pct = day.free > 0 ? min(1, Double(day.load) / Double(day.free)) : day.load > 0 ? 1 : 0
-        VStack(alignment: .leading, spacing: 2) {
-            Text(TodayView.weekday(day.date, short: true) + (isToday ? " · today" : ""))
-                .font(.nx(size: 12, isToday ? .semibold : .regular)).foregroundStyle(isToday ? Theme.accent : Kit.muted)
-            Text(String(Int(day.date.suffix(2)) ?? 0)).font(.nx(size: 20, .bold, display: true)).foregroundStyle(isToday ? Theme.accent : Kit.ink)
-            HStack(spacing: 4) {
-                Text(TimeWords.dur(day.load).isEmpty ? "0h" : TimeWords.dur(day.load))
-                Spacer(minLength: 2)
-                Text("of \(TimeWords.about(day.free)) free").lineLimit(1)
-            }
-            .font(.nx(size: 11)).foregroundStyle(day.over ? Theme.soon : Kit.faint)
-            .fontWeight(day.over ? .medium : .regular)
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Kit.selected)
-                    Capsule().fill(day.over ? Theme.soon : Theme.accent).frame(width: g.size.width * pct)
-                }
-            }
-            .frame(height: 5).padding(.top, 3)
+        VStack(alignment: .leading, spacing: 3) {
+            DayName(day: day.date, today: today)
+            DayLoad(day: day)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -723,17 +685,22 @@ private struct PlanCard: View {
     let today: String
     /// The Month's card: the tick and the title on one line, no meta line.
     var small = false
+    /// The card's width in a day of the week (nil: a whole row to itself).
+    var width: CGFloat? = nil
 
     /// the one task row at lane size (TaskRow): its time, length and deadline as chips that each change themselves, on its subject's edge
     var body: some View {
         let color = store.color(task)
-        TaskRow(task: task, day: day, size: .lane, small: small, swipes: .none)
-            .padding(.leading, small ? 6 : 9).padding(.trailing, small ? 4 : 6).padding(.vertical, small ? 4 : 7)
+        // a task that comes back is one quiet line with no card (seven white cards of the same words were the loudest thing in a week)
+        let quiet = task.isRepeat
+        let tight: CGFloat? = width.flatMap { $0 < 150 ? $0 - 11 : nil }
+        TaskRow(task: task, day: day, size: .lane, small: small, quiet: quiet, column: tight, swipes: .none)
+            .padding(.leading, small ? 6 : tight == nil ? 9 : 8).padding(.trailing, small ? 4 : tight == nil ? 6 : 3).padding(.vertical, small ? (quiet ? 2 : 4) : 7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Kit.page)
-            .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
+            .background(quiet ? Color.clear : Kit.page)
+            .overlay(alignment: .leading) { if !quiet { Rectangle().fill(color).frame(width: 3) } }
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+            .shadow(color: .black.opacity(quiet ? 0 : 0.06), radius: 2, y: 1)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("plan-card")
     }

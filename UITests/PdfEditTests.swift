@@ -58,9 +58,9 @@ class PdfEditTests: XCTestCase {
 
     /// the notice a change leaves at the top ("Words changed")
     func notice(_ words: String, _ what: String) {
-        let n = el("pdf-edit-notice")
-        XCTAssertTrue(n.waitForExistence(timeout: 20), "\(what) said nothing")
-        XCTAssertTrue(n.label.contains(words), "\(what): \(n.label)")
+        // asked for by its words in one look: it shows for 3.5 s, and on a slow Mac it was gone before its label was read (PR 183 run 2)
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'pdf-edit-notice' AND label CONTAINS %@", words)).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 20), "\(what) didn't say \(words)")
     }
 
     /// a Pages tool, from Edit's Pages menu (the iPad) or ⋯ › Pages (the iPhone, whose Edit bar scrolls)
@@ -77,10 +77,20 @@ class PdfEditTests: XCTestCase {
         XCTAssertTrue(el("pdf-pt-keep").waitForExistence(timeout: 6), "\(label) didn't open")
     }
 
-    /// `retap`: the tap that opens the line, asked once more if the line didn't open (the engine can still be reading the page on the slow Mac simulator)
-    func wordsField(retap: (() -> Void)? = nil) -> XCUIElement {
+    /// a line of the page's words, once Edit has read the page (what went wrong, when it couldn't)
+    func line(_ words: String) -> XCUIElement {
+        let l = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-edit-line' AND label CONTAINS %@", words)).firstMatch
+        if !l.waitForExistence(timeout: 45) {
+            let n = el("pdf-edit-notice")
+            let any = app.buttons.matching(identifier: "pdf-edit-line")
+            let reading = app.staticTexts["Reading the page…"].exists
+            XCTFail("no line with \(words): \(n.exists ? n.label : "nothing said"); \(any.count) lines\(reading ? ", still reading" : "")")
+        }
+        return l
+    }
+
+    func wordsField() -> XCUIElement {
         let f = el("pdf-words-field")
-        if let retap, !f.waitForExistence(timeout: 8) { sleep(3); retap() }
         XCTAssertTrue(f.waitForExistence(timeout: 8), "the line didn't open to change")
         return f
     }
@@ -89,14 +99,14 @@ class PdfEditTests: XCTestCase {
         XCTAssertTrue(pages.waitForExistence(timeout: 25), "Nexus PDF didn't open the trip notes")
         sleep(1)
         editTool()
-        // the engine reads the page's lines and pictures
-        sleep(4)
+        // the engine reads the page's lines and pictures (each line then shows as one to press)
+        let meet = line("Meet")
+        sleep(1)
         shot("pdf-edit-tool")
 
         // a line of the page's own words, changed
-        sleep(4)
-        onPage(120, 109).tap()
-        let field = wordsField(retap: { self.onPage(120, 109).tap() })
+        meet.tap()
+        let field = wordsField()
         XCTAssertTrue(String(describing: field.value ?? "").contains("Meet"), "the line's words weren't read: \(field.value ?? "")")
         shot("pdf-edit-words")
         field.tap()
@@ -107,14 +117,16 @@ class PdfEditTests: XCTestCase {
         sleep(3)
         shot("pdf-edit-changed")
         // read back from the page itself
-        onPage(120, 109).tap()
-        let again = wordsField(retap: { self.onPage(120, 109).tap() })
+        line("bus").tap()
+        let again = wordsField()
         XCTAssertTrue(String(describing: again.value ?? "").contains("bus"), "the page doesn't have the new words: \(again.value ?? "")")
         app.buttons["Cancel"].firstMatch.tap()
         sleep(1)
 
         // the picture, picked and moved
-        onPage(156, 250).tap()
+        let pic = app.buttons["pdf-edit-picture"].firstMatch
+        XCTAssertTrue(pic.waitForExistence(timeout: 10), "the page's picture wasn't found")
+        pic.tap()
         XCTAssertTrue(el("pdf-edit-delpic").waitForExistence(timeout: 6), "the picture wasn't picked")
         shot("pdf-edit-picture")
         onPage(156, 250).press(forDuration: 0.3, thenDragTo: onPage(330, 280), withVelocity: .slow, thenHoldForDuration: 0.2)
@@ -124,8 +136,11 @@ class PdfEditTests: XCTestCase {
 
         // the link, opened to change
         el("pdf-edit-kind").buttons["Links"].tap()
-        sleep(1)
-        onPage(100, 360).tap()
+        let link = app.buttons["pdf-edit-link"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 8), "the page's link wasn't shown")
+        // the link sits low on the page: the iPad turned wide shows it only once the page is scrolled up a little
+        for _ in 0..<4 where !link.isHittable { pages.swipeUp(velocity: .slow) }
+        link.tap()
         let url = el("pdf-link-url")
         XCTAssertTrue(url.waitForExistence(timeout: 6), "the link didn't open")
         XCTAssertTrue(String(describing: url.value ?? "").contains("example.com"), "the link's address wasn't read: \(url.value ?? "")")

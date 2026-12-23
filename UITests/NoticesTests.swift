@@ -16,10 +16,10 @@ class NoticesPadTests: XCTestCase {
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the sample data")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         // a timer an earlier class left running on this simulator (StudyFriendsTests' study session) turns Study on by itself,
         // so the focus row read "Study is on" and Study's own buttons were gone (train 13 run 1): stop it first
         let stop = app.buttons["Stop the timer"].firstMatch
@@ -52,19 +52,15 @@ class NoticesPadTests: XCTestCase {
         }
     }
 
-    /// Notifications: the bell at the sidebar's foot (iPad), a tile on Go (iPhone)
+    /// Notifications: the bell at the sidebar's foot (iPad), by its link (iPhone)
     func openNotices() {
         if phone {
-            let go = app.tabBars.buttons["Go"]
-            XCTAssertTrue(go.waitForExistence(timeout: 20), "no Go tab")
-            go.tap()
+            // a tile on Go since Dec 10 2026
+            XCTAssertTrue(app.goStraight(to: "nexus://notices", until: app.navigationBars["Notifications"]), "Notifications didn't open")
+            return
         }
         let row = app.buttons["sidebar-notices"].firstMatch
-        // (Go's tiles are made as they come into view, so slide first; a tile right under the tab bar still counts as hittable:
-        // up into the top of the screen)
-        var swipes = 0
-        while phone && !(row.exists && row.isHittable && row.frame.maxY < app.frame.height * 0.8) && swipes < 6 { app.swipeUp(velocity: .slow); swipes += 1 }
-        XCTAssertTrue(row.waitForExistence(timeout: 15), phone ? "no Notifications tile on Go" : "no Notifications in the sidebar")
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "no Notifications in the sidebar")
         row.tap()
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 15), "Notifications didn't open")
     }

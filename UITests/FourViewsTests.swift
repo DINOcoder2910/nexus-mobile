@@ -163,8 +163,8 @@ class FourViewsTests: XCTestCase {
         let menu = el("calendar-view")
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
         // lets the calendar-access monitor answer, if iOS asks. On the bar: a tap on the app itself landed on Monday's heading in the
-        // iPad's Week and opened Monday
-        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap()
+        // iPad's Week and opened Monday; and on the bar's empty part: at 0.35 the iPhone has Lanes, which opens the Planner
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.93 : 0.35, dy: 0.5)).tap()
         sleep(1)
         menu.tap()
         sleep(1)

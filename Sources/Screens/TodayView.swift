@@ -286,7 +286,7 @@ struct TodayView: View {
                 Text("Today's list").font(.nx(size: 22, .bold, display: true)).foregroundStyle(Kit.ink)
                 Text("\(v.list.count) left · your order").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 Spacer(minLength: 0)
-                if !Device.isPhone { Text("drag onto the day to give a time").font(.nx(.footnote)).foregroundStyle(Kit.faint).lineLimit(1) }
+                if !Device.isPhone { Text("drag onto the day").font(.nx(.footnote)).foregroundStyle(Kit.faint).lineLimit(1) }
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 10)

@@ -162,8 +162,11 @@ private struct TitleOnScroll: ViewModifier {
 }
 
 extension View {
-    /// see TitleOnScroll; beside `.navigationTitle`, which still names the page
-    func titleOnScroll(_ title: String) -> some View { modifier(TitleOnScroll(title: title)) }
+    /// see TitleOnScroll; beside `.navigationTitle`, which still names the page. `on` false: a part of a page that has a head of its own
+    @ViewBuilder
+    func titleOnScroll(_ title: String, on: Bool = true) -> some View {
+        if on { modifier(TitleOnScroll(title: title)) } else { self }
+    }
     /// for a page whose own title never scrolls away
     func titleOnPage() -> some View { modifier(TitleOnScroll(title: "", never: true)) }
 }

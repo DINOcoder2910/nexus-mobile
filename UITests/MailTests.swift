@@ -23,10 +23,10 @@ class MailTests: XCTestCase {
         app.launchArguments = ["-NexusTestMail"] + (tab.map { ["-nexus-mail-tab-2", $0] } ?? []) + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ base: String) {
@@ -209,9 +209,9 @@ class MailTests: XCTestCase {
             }
             guard seen >= 0, let want = ids.firstIndex(of: id) else { break }
             let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-            let right: XCUICoordinate = origin.withOffset(CGVector(dx: hi - 10, dy: y))
-            // (never from the iPhone's left edge: a drag that starts there goes back a page)
-            let left: XCUICoordinate = origin.withOffset(CGVector(dx: max(lo + 10, phone ? 60 : 0), dy: y))
+            // well in from the screen's edges: a drag from the iPhone's left edge goes back a page
+            let right: XCUICoordinate = origin.withOffset(CGVector(dx: min(hi - 10, app.frame.width - 50), dy: y))
+            let left: XCUICoordinate = origin.withOffset(CGVector(dx: max(lo + 10, 50), dy: y))
             if want > seen { right.press(forDuration: 0.05, thenDragTo: left) } else { left.press(forDuration: 0.05, thenDragTo: right) }
             usleep(400_000)
             drags += 1
@@ -444,19 +444,15 @@ class MailTests: XCTestCase {
     /// Home's one Needs reply: Duet's mail and a followed WhatsApp chat, each with its chip; the mail opens in Mail.
     func testHomeNeedsReply() {
         launch()
-        if phone {
-            let more = app.tabBars.buttons["Go"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
-            more.tap()
-        }
-        var home = app.buttons["Home"].firstMatch
-        // Go's tiles are made as they come into view, and Home is near the end
-        var slides = 0
-        while phone && !(home.exists && home.isHittable) && slides < 6 { app.swipeUp(velocity: .slow); slides += 1 }
-        if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
-        XCTAssertTrue(home.exists, "no Home in the sidebar")
-        home.tap()
         let mailLine = element("home-reply-mail-t1")
+        if phone {
+            _ = app.goStraight(to: "home", until: mailLine)
+        } else {
+            var home = app.buttons["Home"].firstMatch
+            if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
+            XCTAssertTrue(home.exists, "no Home in the sidebar")
+            home.tap()
+        }
         let chatLine = element("home-reply-whatsapp-mr-rao-physics")
         XCTAssertTrue(mailLine.waitForExistence(timeout: 20), "Home has no Needs reply mail")
         var swipes = 0
@@ -475,7 +471,7 @@ class MailTests: XCTestCase {
     /// Mail's rules (Dec 21 2026, nexus mailrules.rs): a row's menu makes "always move mail from …", the mail leaves the Inbox under
     /// the label at once, and Undo puts it back
     func testMailRule() {
-        launch()
+        launch(["-NexusTestSlowToast"])
         openMail()
         let row = element("mail-row-t2")
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the newsletter isn't in the Inbox")
@@ -489,15 +485,14 @@ class MailTests: XCTestCase {
         sleep(1)
         shot("mail-rule-ask")
         app.alerts.buttons["Move them"].firstMatch.tap()
-        var waits = 0
-        while row.exists && waits < 20 { usleep(500_000); waits += 1 }
-        XCTAssertFalse(row.exists, "the newsletter is still in the Inbox")
-        XCTAssertTrue(element("mail-row-t3").exists, "the class mail left too")
+        // Undo is up only a few seconds: looked for and pressed before the slower looks at the list (train 19: gone by then)
         let undo = element("mail-rule-undo")
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 20), "no Undo")
+        XCTAssertFalse(row.exists, "the newsletter is still in the Inbox")
         shot("mail-rule-moved")
         undo.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 15), "Undo didn't put it back")
+        XCTAssertTrue(element("mail-row-t3").exists, "the class mail left too")
     }
 
     func testFileAsSheet() throws {
