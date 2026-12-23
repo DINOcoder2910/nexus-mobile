@@ -16,6 +16,8 @@ swiftc=$(command -v swiftc || echo "$home/usr/bin/swiftc")
 [ -x "$swiftc" ] || { echo "no swiftc: run this with --get once"; exit 1; }
 cd "$root"
 bad=0
+# a screen that draws its own task row, chip, undo bar, spinner line or colour (tools/reuse/check.mjs: what to use instead)
+if command -v node > /dev/null; then node tools/reuse/check.mjs || bad=1; fi
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
