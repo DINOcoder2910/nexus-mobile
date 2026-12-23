@@ -38,6 +38,10 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var onFocus: ((Bool) -> Void)?
     var onCaret: (() -> Void)?
     var onReloaded: (() -> Void)?
+    /// Return in a one-line field.
+    var onSubmit: (() -> Void)?
+    /// focus() was asked before the page had loaded: done once it has.
+    private var focusWhenLoaded = false
     /// The app's data, for a text box's /task and task chips (a board block has its board's).
     weak var fieldStore: NexusStore?
     /// Tasks made from these words: what he had written, by task id, put back when the task is taken back.
@@ -88,7 +92,8 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.accessory = nil
         session = nil
         web.session = nil
-        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil
+        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil; onSubmit = nil
+        focusWhenLoaded = false
         fieldStore = nil
         made = [:]
         web.accessibilityIdentifier = nil
@@ -139,10 +144,11 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
 
     /// The block's words into the page. caret: "start" | "end" | "all", or a range (markdown offsets).
-    func open(md: String, jsonl: String?, look: [String: Any], caret: Any, chem: Bool, review: Bool, locked: Bool, lang: String?, marked: [NSRange], spanish: [[String]] = [], focus: Bool = true) {
+    func open(md: String, jsonl: String?, look: [String: Any], caret: Any, chem: Bool, review: Bool, locked: Bool, lang: String?, marked: [NSRange], spanish: [[String]] = [], focus: Bool = true, line: Bool = false, hint: String? = nil) {
         let o: [String: Any] = [
             "md": md, "jsonl": jsonl ?? NSNull(), "look": look, "caret": caret, "chem": chem, "review": review, "locked": locked,
             "lang": lang ?? NSNull(), "marked": marked.map { [$0.location, NSMaxRange($0)] }, "spanish": spanish.map(RichEditor.spanishRow), "focus": focus,
+            "line": line, "hint": hint ?? NSNull(),
         ]
         call("rich.open(\(RichEditor.lit(o)))")
     }
@@ -161,6 +167,7 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     static func spanishRow(_ r: [String]) -> [Any] { [Int(r[0]) ?? 0, Int(r[1]) ?? 0, r.count > 2 ? r[2] : "error"] }
 
     func focus() {
+        if !loaded { focusWhenLoaded = true }
         RichWebView.focusing = true
         web.becomeFirstResponder()
         call("rich.focus()")
@@ -200,6 +207,9 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             let w = waiting; waiting = []
             for js in w { web.evaluateJavaScript(js, completionHandler: nil) }
             if !first || w.isEmpty { session?.richReloaded(); onReloaded?() }
+            if focusWhenLoaded { focusWhenLoaded = false; focus() }
+        case "submit":
+            onSubmit?()
         case "change":
             if let md = m["md"] as? String { session?.richChanged(md); onChange?(md) }
         case "focus":
@@ -233,7 +243,10 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             session?.richSized()
             onSize?(contentHeight)
         case "key":
-            if let name = m["name"] as? String { session?.perform(name) }
+            if let name = m["name"] as? String {
+                // (Esc in a text box outside a board: the typing ends)
+                if session == nil, name == "done" { blur() } else { session?.perform(name) }
+            }
         case "taskAsk":
             if let id = (m["id"] as? NSNumber)?.intValue { askForTask(id, words: m["words"] as? String ?? "", kind: m["kind"] as? String ?? "task") }
         case "open":

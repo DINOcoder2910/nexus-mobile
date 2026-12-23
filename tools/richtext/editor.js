@@ -10,6 +10,7 @@ import { EditorView, Decoration, DecorationSet } from 'prosemirror-view';
 import { Plugin, PluginKey, TextSelection, AllSelection } from 'prosemirror-state';
 import { undo, redo, undoDepth, redoDepth, closeHistory } from 'prosemirror-history';
 import katex from 'katex';
+import { Slice } from 'prosemirror-model';
 import { schema } from 'nexus/board/richschema.js';
 import * as R from 'nexus/board/richedit.js';
 import { docToMd } from 'nexus/board/richmd.js';
@@ -24,7 +25,24 @@ import { richKit } from 'nexus/board/richkit.js';
 import { localToday } from 'nexus/board/richslash.js';
 
 const post = (m) => { try { window.webkit.messageHandlers.rich.postMessage(m); } catch { if (window.richOut) window.richOut(m); } };
-const mdOf = (doc) => docToMd(doc.header, doc.docs).replace(/\n$/, '');
+const mdOf = (doc) => { const md = docToMd(doc.header, doc.docs).replace(/\n$/, ''); return opts.line ? lightLine(md) : md; };
+// a field of one line (the laptop's parts/RichText/RichEdit.tsx, oneLine): words that start with "- " or "1." are no list, and the markdown
+// keeps no backslash it can do without ("about $5"), since what it stores is also read as plain words
+const LEAD = '\u2060';
+function docFor(md, prev) {
+  if (!opts.line) return docForMd(md, prev);
+  const read = (s) => { const d = docForMd(s, null), t = tabOf(d); return { d, t, node: d.docs[t] || schema.nodes.doc.create(null, [schema.nodes.paragraph.create()]) }; };
+  let r = read(md && !md.includes('\n') ? LEAD + md : md);
+  const first = r.node.firstChild && r.node.firstChild.firstChild;
+  if (first && first.isText && first.text.startsWith(LEAD)) r.node = r.node.replace(1, 2, Slice.empty);
+  else if (md && !md.includes('\n')) r = read(md);
+  return { header: r.d.header, docs: { ...r.d.docs, [r.t]: R.oneLine(r.node) } };
+}
+function lightLine(md) {
+  if (!md.includes('\\')) return md;
+  const light = md.replace(/\\([^\w\s])/g, '$1'), d = docFor(light, null);
+  return docToMd(d.header, d.docs).replace(/\n$/, '') === md ? light : md;
+}
 // the laptop's text kit (nexus docs/rich-text.md "One text part"): the / and @ menu, tables, chips. No bar over selected words:
 // the app's own format bar does that. Links and Maps open in Safari or Maps through the app ({ t: 'open' }); /place asks
 // OpenStreetMap (Photon, the laptop's Where search) and still takes a typed name when that can't be reached.
@@ -46,7 +64,8 @@ new MutationObserver(() => tellSize()).observe(document.body, { childList: true 
 const asks = new Map(); let askNo = 0;
 const taskAsk = (words, kind) => new Promise((done) => { for (const d of asks.values()) d(null); asks.clear(); asks.set(++askNo, done); post({ t: 'taskAsk', id: askNo, words, kind }); });
 const open = (kind, ref) => { if (kind !== 'task') return false; post({ t: 'open', task: ref }); return true; };
-const kit = richKit({ hooks: { today: () => localToday(), open, taskAsk, openUrl: (url) => post({ t: 'open', url }), placeFind, copy: (text) => navigator.clipboard?.writeText(text) }, bubble: false });
+const hooks = { today: () => localToday(), open, taskAsk, openUrl: (url) => post({ t: 'open', url }), placeFind, copy: (text) => navigator.clipboard?.writeText(text) };
+const blockKit = richKit({ hooks, bubble: false }), lineKit = richKit({ hooks, bubble: false, line: true });
 
 const tabOf = (doc) => tabIds(doc.header)[0] || FIRST_TAB;
 const host = () => document.getElementById('ed');
@@ -54,7 +73,7 @@ const host = () => document.getElementById('ed');
 let view = null;
 let held = null; // { doc: { header, docs }, md }: the block's doc and the markdown the app holds for it (the same words)
 let tab = FIRST_TAB;
-let opts = { chem: true, review: false, locked: false };
+let opts = { chem: true, review: false, locked: false, line: false };
 let marked = []; // comment ranges, as markdown offsets [from, to]
 let spanish = []; // Spanish underlines (Sources/Writing/BoardSpanish.swift): [from, to, kind] in markdown offsets, kind error | accent
 let mapCache = null; // richMap of `held`, made when a place has to cross the bridge
@@ -198,10 +217,13 @@ const keys = new Plugin({
       const d = accentDead(e); if (d) { e.preventDefault(); dead = d; return true; }
       if (dead && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) { const ch = ACCENT_KEYS[dead][e.key]; dead = null; if (ch && !e.ctrlKey && !e.altKey && !e.metaKey) return typeIn(ch); }
       const mod = e.metaKey || e.ctrlKey;
+      // Return in a one-line field is the app's submit (a menu that is open took it before this)
+      if (opts.line && e.key === 'Enter') { if (e.isComposing) return false; e.preventDefault(); if (!document.querySelector('.rts')) post({ t: 'submit' }); return true; }
       if (e.key === 'Escape') { e.preventDefault(); post({ t: 'key', name: 'done' }); return true; }
       if (mod && e.key === 'Enter') { e.preventDefault(); post({ t: 'key', name: 'writing' }); return true; }
       if (mod && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); post({ t: 'key', name: 'find' }); return true; }
       if (mod && !e.shiftKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); post({ t: 'key', name: 'link' }); return true; }
+      if (opts.line) return false; // no headings or quotes in a line
       if (mod && e.shiftKey && (e.key === '!' || e.code === 'Digit1')) { e.preventDefault(); return R.setStyle('title')(v.state, v.dispatch); }
       if (mod && e.shiftKey && (e.key === '>' || e.key === '.' || e.code === 'Period')) { e.preventDefault(); return R.setStyle('quote')(v.state, v.dispatch); }
       if (mod && !e.shiftKey && !e.altKey && STYLES[e.key]) { e.preventDefault(); return R.setStyle(STYLES[e.key])(v.state, v.dispatch); }
@@ -261,25 +283,26 @@ function dispatchTransaction(tr) {
 window.rich = {
   // open: { md (the block's words as the app holds them), jsonl (its .jsonl as last read or written, for ids), look, chem, review, locked,
   // lang, caret: 'start' | 'end' | 'all' | { loc, len } (markdown offsets) | { x, y } (a point in the page), marked: [[from, to]],
-  // spanish: [[from, to, kind]], focus }
+  // spanish: [[from, to, kind]], focus, line (a field of one line: Return posts { t: 'submit' }, no blocks), hint (the Return key's word:
+  // send, done, go) }
   open(o) {
     if (view) { view.destroy(); view = null; }
     let prev = null;
     if (o.jsonl) try { const d = readDoc(o.jsonl); prev = { doc: d, md: mdOf(d) }; } catch {}
     const md = String(o.md == null ? '' : o.md);
-    const doc = docForMd(md, prev);
+    opts = { chem: o.chem !== false, review: !!o.review, locked: !!o.locked, line: !!o.line };
+    const doc = docFor(md, prev), kit = opts.line ? lineKit : blockKit;
     held = { doc, md }; tab = tabOf(doc); mapCache = null;
-    opts = { chem: o.chem !== false, review: !!o.review, locked: !!o.locked };
     marked = o.marked || [];
     spanish = o.spanish || [];
     setLook(o.look);
     const node = doc.docs[tab] || schema.nodes.doc.create(null, [schema.nodes.paragraph.create()]);
-    const state = R.richState(node, { chem: () => opts.chem, plugins: [...kit.plugins, keys, listDeco, markedPlugin, spanishPlugin, reviewPlugin(() => opts.review), lockPlugin(() => opts.locked)] });
+    const state = R.richState(node, { line: opts.line, chem: () => opts.chem, plugins: [...kit.plugins, keys, listDeco, markedPlugin, spanishPlugin, reviewPlugin(() => opts.review), lockPlugin(() => opts.locked)] });
     const ed = host(); ed.textContent = '';
     view = new EditorView(ed, {
       state, dispatchTransaction,
       nodeViews: { ...kit.nodeViews, math: (n) => new MathView(n), mathin: (n) => new MathView(n) },
-      attributes: { spellcheck: 'true', autocapitalize: 'sentences', autocorrect: 'on' },
+      attributes: { spellcheck: 'true', autocapitalize: 'sentences', autocorrect: 'on', ...(opts.line ? { 'aria-multiline': 'false' } : {}), ...(o.hint ? { enterkeyhint: o.hint } : {}) },
     });
     if (o.lang) view.dom.lang = o.lang;
     // typing starts and ends (a text box outside a board, RichTextField.swift, saves when it ends)
@@ -307,7 +330,7 @@ window.rich = {
   setMd(md, loc, len) {
     if (!view) return false;
     md = String(md);
-    const next = docForMd(md, held);
+    const next = docFor(md, held);
     const t = blockTransform(view.state.doc, next.docs[tab] || next.docs[tabOf(next)]);
     const tr = view.state.tr; for (const s of t.steps) tr.step(s);
     tr.setMeta(REVIEW, true); // (already as Review mode writes it; and it goes through a locked draft's filter like Review's own)
@@ -322,7 +345,7 @@ window.rich = {
   remote(md) {
     if (!view) return false;
     md = String(md);
-    const next = docForMd(md, held);
+    const next = docFor(md, held);
     const t = blockTransform(view.state.doc, next.docs[tab] || next.docs[tabOf(next)]);
     held = { doc: { header: next.header, docs: { ...held.doc.docs, [tab]: view.state.doc } }, md };
     mapCache = null;

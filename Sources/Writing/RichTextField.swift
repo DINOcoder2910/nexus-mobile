@@ -5,6 +5,8 @@ import UIKit
 /// board's text block, in the same editor page (RichEditor, the laptop's ProseMirror with its / menu, tables, chips, markdown typing)
 /// and the same words (markdown in the boards' line format). Mail's compose box, a task's note, a workstream's notes and the week
 /// review's note use it, so the words he writes there look and behave as they do on the laptop.
+/// `oneLine`: a box for one line (a note, a reply, a log line): bold, links and the / menu's dates, tasks and places, no headings or lists;
+/// Return calls `onSubmit`. A screen with several boxes, or one in a list, uses WrittenField, which makes the page only when it is tapped.
 /// `id` names the editor page for UI tests (app.webViews[id]); `onFocus` hears typing start and end (a box that saves when it ends).
 struct RichTextField: View {
     @Binding var text: String
@@ -14,12 +16,21 @@ struct RichTextField: View {
     var editable: Bool = true
     var id: String?
     var onFocus: ((Bool) -> Void)?
+    var oneLine: Bool = false
+    /// the caret and the keyboard at once, as the box appears
+    var takesFocus: Bool = false
+    /// the Return key's word on the keyboard: send, done, go, search
+    var hint: String?
+    /// true keeps the caret in the box after Return (an add box taking several)
+    var staysOpen: Bool = false
+    var onSubmit: (() -> Void)?
     @State private var height: CGFloat = 0
 
     var body: some View {
-        RichFieldView(text: $text, height: $height, size: size, editable: editable, id: id, onFocus: onFocus)
+        RichFieldView(text: $text, height: $height, size: size, editable: editable, id: id, onFocus: onFocus,
+                      oneLine: oneLine, takesFocus: takesFocus, hint: hint, staysOpen: staysOpen, onSubmit: onSubmit)
             .frame(maxWidth: .infinity)
-            .frame(height: max(minHeight, height))
+            .frame(height: max(oneLine ? size * 1.5 : minHeight, height))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty && !placeholder.isEmpty {
                     // the page's line is 1.5 high: the hint sits on the caret's line
@@ -38,6 +49,11 @@ private struct RichFieldView: UIViewRepresentable {
     let editable: Bool
     let id: String?
     let onFocus: ((Bool) -> Void)?
+    let oneLine: Bool
+    let takesFocus: Bool
+    let hint: String?
+    let staysOpen: Bool
+    let onSubmit: (() -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -54,9 +70,12 @@ private struct RichFieldView: UIViewRepresentable {
         e.onFocus = { [weak c] on in c?.focused(on) }
         e.onCaret = { [weak c] in c?.revealSoon() }
         e.onReloaded = { [weak c] in c?.open() }
+        e.onSubmit = { [weak c] in c?.submitted() }
         box.attach(e.web)
         box.onTapBelow = { [weak c] in c?.editor?.focus() }
         c.open()
+        // (once the box is in its window: a view outside one can't take the keyboard)
+        if takesFocus && editable { DispatchQueue.main.async { [weak c] in c?.editor?.focus() } }
         return box
     }
 
@@ -100,12 +119,19 @@ private struct RichFieldView: UIViewRepresentable {
             held = parent.text
             locked = !parent.editable
             dark = (box?.traitCollection ?? UITraitCollection.current).userInterfaceStyle == .dark
-            editor?.open(md: parent.text, jsonl: nil, look: look(), caret: "end", chem: false, review: false, locked: locked, lang: nil, marked: [], focus: false)
+            editor?.open(md: parent.text, jsonl: nil, look: look(), caret: "end", chem: false, review: false, locked: locked, lang: nil, marked: [], focus: false,
+                         line: parent.oneLine, hint: parent.hint ?? (parent.oneLine ? "done" : nil))
         }
 
         func changed(_ md: String) {
             held = md
             if parent.text != md { parent.text = md }
+        }
+
+        /// Return in a one-line box: the keyboard goes, as with a system field, unless the box takes several.
+        func submitted() {
+            if !parent.staysOpen { editor?.blur() }
+            parent.onSubmit?()
         }
 
         func sized(_ h: CGFloat) {
