@@ -7,7 +7,7 @@ import Foundation
 // Fixtures/shared/client-access.json holds what both must answer.
 //
 // ONLY READ HERE. Every change is signed with the client's key, which is on the laptop alone, and a link's token and a code are kept
-// with that key: no file in the data folder has one, so nothing here can show, make or end one.
+// with that key: no file in the data folder has one. A paired iPad or iPhone asks the laptop for a change: ClientsPress.swift.
 
 /// How someone has a feature: it is there, they may add it, or it never reaches their computer.
 public enum ClientMode: String, Equatable, Sendable, CaseIterable {
@@ -90,6 +90,8 @@ public struct ClientInvite: Equatable, Sendable, Identifiable {
     /// who came in by it, by id (computers, where it names its person)
     public var used: [String]
     public var waiting: Bool
+    /// how many times it was decided: a press says which one it saw (ClientsPress.swift)
+    public var rev = 0
 }
 
 public struct ClientAccessPerson: Equatable, Sendable, Identifiable {
@@ -126,6 +128,8 @@ public struct ClientAccessPerson: Equatable, Sendable, Identifiable {
     public var seen: Date?
     public var waiting: Bool
     var needs: [String: String]
+    /// how many times he decided it here, 0: never
+    public var rev = 0
 
     public var shown: String { name ?? email ?? "Someone" }
 }
@@ -308,7 +312,7 @@ extension ClientAccess {
         let gave: [ClientInvite] = (access?["invites"]?.array ?? []).filter { !str($0, "id").isEmpty }.map { i in
             let id = str(i, "id"), used = usedBy[id] ?? []
             return ClientInvite(id: id, name: str(i, "name"), version: str(i, "version"), changes: modes(i["changes"]), person: some(i, "person"), uses: Clients.whole(i, "uses"), until: some(i, "until"),
-                                at: str(i, "at"), state: Self.state(i, used: used.count, now: now), used: used, waiting: behind(i, id, revInvites))
+                                at: str(i, "at"), state: Self.state(i, used: used.count, now: now), used: used, waiting: behind(i, id, revInvites), rev: Clients.whole(i, "rev") ?? 0)
         }
         invites = gave
 
@@ -350,7 +354,7 @@ extension ClientAccess {
             let asks = state == .asked ? who?["asked"] : nil
             return ClientAccessPerson(id: id, name: names[id] ?? some(who, "name"), email: some(who, "email"), username: some(who, "username"), accounts: accounts, state: state,
                                       version: version, versionName: v?.name, changes: changes, features: has, own: mine, invite: invite?.id, note: some(asks, "note"), askedAt: time(asks, "at"),
-                                      joined: time(who, "at"), seen: time(who, "seen"), waiting: mine && behind(own, id, revGrants), needs: need)
+                                      joined: time(who, "at"), seen: time(who, "seen"), waiting: mine && behind(own, id, revGrants), needs: need, rev: mine ? Clients.whole(own, "rev") ?? 0 : 0)
         }
         for i in made.indices { made[i].people = people.filter { $0.state == .in && $0.version == made[i].id }.count }
         versions = made
