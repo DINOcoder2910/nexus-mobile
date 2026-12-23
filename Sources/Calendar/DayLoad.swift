@@ -66,6 +66,8 @@ struct DayLoad: View {
     /// `short`: the planned time alone, where a day is too narrow for both.
     var words: Words = .full
     var size: CGFloat = 11.5
+    /// The Calendar has the day's ribbon in the bar's place: green there is open time.
+    var bar = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -73,7 +75,7 @@ struct DayLoad: View {
                 + Text(words == .full ? " of \(TimeWords.about(day.free))" : ""))
                 .font(.nx(size: size)).foregroundStyle(day.over ? Theme.soon : Kit.muted)
                 .lineLimit(1).minimumScaleFactor(0.75)
-            LoadBar(day: day)
+            if bar { LoadBar(day: day) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(day.spoken)

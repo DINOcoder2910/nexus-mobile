@@ -178,6 +178,8 @@ class FourViewsTests: XCTestCase {
         func allDay(_ words: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "identifier == 'cal-allday-task' AND label CONTAINS %@", words)).firstMatch
         }
+        // (the band shows three lines at most: all of them, for these two looks)
+        if el("cal-allday-more").exists { el("cal-allday-more").tap(); sleep(1) }
         XCTAssertFalse(allDay("Q1–5").exists, "Q1–5's deadline is in the all-day strip too")
         // the Redox worksheet has no time, so it has no block: its deadline stays in the strip
         XCTAssertTrue(allDay("Redox worksheet").exists, "the Redox worksheet's deadline left the strip although it has no block")

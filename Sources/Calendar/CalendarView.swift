@@ -78,11 +78,15 @@ struct CalendarView: View {
     @State private var placing = false
     /// What he is working on over some days: the bars, their drag and editor (Stretches.swift).
     @State private var stretches = StretchBoard()
+    /// The time now, in minutes: what is still open today, what is over, and the line across it.
+    @State private var clock = PlanTools.nowMinutes
 
     private var mode: CalMode {
         guard let m = CalMode(rawValue: modeRaw), CalMode.available.contains(m) else { return .day }
         return m
     }
+    /// Counted from the app's day, which turns after midnight: until then the small hours are still yesterday's, past its 24:00.
+    private var now: Int { store.today == Days.iso(Date()) ? clock : clock + 24 * 60 }
     private var focus: String { anchor ?? store.today }
     private var compact: Bool { sizeClass == .compact }
 
@@ -137,6 +141,12 @@ struct CalendarView: View {
         .stretchHost(stretches, from: shown.first ?? focus, to: shown.last ?? focus)
         // a day picked in the one box ("Fri 12 Dec in the Calendar"): the view goes to it, in the mode it was in
         .onAppear { takeDay() }
+        .task {
+            while !Task.isCancelled {
+                clock = PlanTools.nowMinutes
+                try? await Task.sleep(for: .seconds(61 - Calendar.current.component(.second, from: Date())))
+            }
+        }
         .onChange(of: store.calendarDay) { _, _ in takeDay() }
     }
 
@@ -175,7 +185,7 @@ struct CalendarView: View {
             let loads: [String: WeekPlan.Day] = cal.showTasks && mode != .list ? PlanNumbers.loads(store, cal, days: shown) : [:]
             switch mode {
             case .day, .three, .week:
-                TimeGridView(days: shown, today: store.today, loads: loads,
+                TimeGridView(days: shown, today: store.today, now: now, loads: loads,
                              timed: { timed(on: $0, events: events, p: p) },
                              allDay: { allDay(on: $0, events: events, p: p) },
                              tap: { open($0) }, openDay: { openDay($0) },
@@ -183,7 +193,7 @@ struct CalendarView: View {
                              dropTask: { id, day, minute in plan(id, on: day, at: minute, shown: shown) },
                              stretches: cal.showTasks ? stretches : nil)
             case .month:
-                MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: store.today, compact: compact, loads: loads,
+                MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: store.today, compact: compact, now: now, loads: loads,
                               things: { allDay(on: $0, events: events, p: p) + timed(on: $0, events: events, p: p).sorted { $0.start < $1.start } },
                               openDay: { openDay($0) },
                               stretches: cal.showTasks ? stretches : nil)
@@ -313,7 +323,7 @@ struct CalendarView: View {
     private func timed(on day: String, events: [CalEvent], p: Planning) -> [CalThing] {
         var out: [CalThing] = events.filter { !$0.allDay }.compactMap { e in
             guard let c = DayLayout.clip(start: e.start, end: e.end, day: day) else { return nil }
-            return CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.shownTitle, start: c.start, end: max(c.end, c.start + 15),
+            return CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.shownTitle, start: c.start, end: min(24 * 60, max(c.end, c.start + 20)),
                             allDay: false, color: e.color)
         }
         if cal.showTasks {
@@ -397,26 +407,65 @@ struct CalendarView: View {
             ForEach(byDay) { entry in
                 if !entry.things.isEmpty {
                     Section {
+                        let open = openTimes(entry)
                         ForEach(entry.things) { th in
+                            // today and tomorrow name their open hours where they fall between the rest
+                            ForEach(open.filter { $0.before == th.id }) { openLine($0.open, entry.day) }
                             if let t = th.task {
                                 HStack(alignment: .top) {
                                     TaskRow(task: t, day: entry.day, compact: true)
                                     if case .deadline = th.kind { Chip(text: "Deadline", icon: "flag", color: th.color) }
                                 }
                             } else {
-                                Button { open(th) } label: { EventLine(thing: th) }.buttonStyle(.plain)
+                                Button { self.open(th) } label: { EventLine(thing: th) }.buttonStyle(.plain)
+                                    .opacity(isPast(th, entry.day) ? 0.55 : 1)
                             }
                         }
+                        ForEach(open.filter { $0.before == nil }) { openLine($0.open, entry.day) }
                     } header: {
-                        Text((entry.day == store.today ? "Today · " : entry.day == Days.add(store.today, 1) ? "Tomorrow · " : "") + Days.label(entry.day))
-                            .font(.nx(.subheadline, .semibold)).textCase(nil)
-                            .foregroundStyle(entry.day == store.today ? Theme.accent : .secondary)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text((entry.day == store.today ? "Today · " : entry.day == Days.add(store.today, 1) ? "Tomorrow · " : "") + Days.label(entry.day))
+                                .font(.nx(.subheadline, .semibold)).textCase(nil)
+                                .foregroundStyle(entry.day == store.today ? Theme.accent : .secondary)
+                            let at = entry.things.filter { !$0.allDay }
+                            if !at.isEmpty {
+                                DayRibbon(things: at, now: entry.day == store.today ? now : nil, past: entry.day < store.today, height: 8)
+                                    .frame(maxWidth: 360)
+                            }
+                        }
+                        .padding(.bottom, 4)
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
         .refreshable { cal.reloadCalendars() }
+    }
+}
+
+extension CalendarView {
+    /// An open stretch of the list, before the thing it leads up to (nil: after the last).
+    struct OpenAt: Identifiable {
+        let open: OpenDay.Open
+        let before: String?
+        var id: Int { open.end }
+    }
+
+    /// The open hours of today and tomorrow, an hour at least.
+    fileprivate func openTimes(_ entry: DayThings) -> [OpenAt] {
+        guard entry.day == store.today || entry.day == Days.add(store.today, 1) else { return [] }
+        let at = entry.things.filter { !$0.allDay }
+        return OpenDay.open(at.map(\.seg), least: 60, after: entry.day == store.today ? now : 0).map { o in
+            OpenAt(open: o, before: at.first { $0.start > o.start }?.id)
+        }
+    }
+
+    fileprivate func openLine(_ o: OpenDay.Open, _ day: String) -> some View {
+        OpenLine(day: day, open: o) { minute in sheet = .new(date(day, minute)) }
+    }
+
+    fileprivate func isPast(_ th: CalThing, _ day: String) -> Bool {
+        day < store.today || (day == store.today && !th.allDay && th.end <= now)
     }
 }
 
