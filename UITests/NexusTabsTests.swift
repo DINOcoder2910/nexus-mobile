@@ -203,7 +203,7 @@ final class NexusTabsTests: XCTestCase {
         let width = w.frame.maxX - left
         func drag(_ id: String, _ share: CGFloat) {
             let to = w.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: left + width * share, dy: w.frame.height * 0.55))
-            el(id).press(forDuration: 1.0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
+            el(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
         }
 
         // the right part: beside the tab you're on
