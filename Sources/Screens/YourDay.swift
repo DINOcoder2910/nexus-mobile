@@ -1146,7 +1146,8 @@ struct NeedsYouCard: View {
         let text: String
         let sub: String
         let to: Screen
-        var client: String?
+        /// the page of Clients it opens
+        var page: ClientPage?
     }
 
     var body: some View {
@@ -1177,9 +1178,9 @@ struct NeedsYouCard: View {
         .task(id: store.snapshot.loadedAt) { await ClientsLibrary.shared.load(store.folder) }
     }
 
-    /// A client's row opens that client's requests.
+    /// A client's row opens that client's requests, or what its co-developers built.
     private func open(_ r: Need) {
-        if let c = r.client { ClientsLibrary.shared.ask = .requests(client: c, open: nil) }
+        if let p = r.page { ClientsLibrary.shared.ask = p }
         go(r.to)
     }
 
@@ -1226,7 +1227,15 @@ struct NeedsYouCard: View {
             let (ready, stuck) = (c.requests.ready, c.requests.stuck)
             guard ready + stuck > 0 else { continue }
             let text: String = stuck == 0 ? (ready == 1 ? "fix to look at" : "fixes to look at") : ready == 0 ? (stuck == 1 ? "fix is stuck" : "fixes are stuck") : "requests to look at"
-            out.append(Need(id: "clients-\(c.id)", icon: "briefcase", n: ready + stuck, text: text, sub: "for \(c.name)", to: .clients, client: c.id))
+            out.append(Need(id: "clients-\(c.id)", icon: "briefcase", n: ready + stuck, text: text, sub: "for \(c.name)", to: .clients, page: .requests(client: c.id, open: nil)))
+        }
+        // what co-developers sent, not looked at yet
+        for c in clients where c.newBuilds > 0 {
+            let from: [ClientPerson] = c.people.filter { $0.builds.new > 0 }
+            let one: ClientBuildCounts.Newest? = c.newBuilds == 1 ? from.first?.builds.newest : nil
+            let sub: String = one.map { "\(from.first?.name ?? "") \($0.text)" } ?? "from \(DayWords.names(from.map(\.name), max: 3))"
+            out.append(Need(id: "clients-builds-\(c.id)", icon: "terminal", n: c.newBuilds, text: c.newBuilds == 1 ? "build to look at" : "builds to look at",
+                            sub: sub, to: .clients, page: .builds(client: c.id, person: nil, open: one?.key)))
         }
         let quiet = v["waits"]?["quiet"]?.array ?? []
         if !quiet.isEmpty {

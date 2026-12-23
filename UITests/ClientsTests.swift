@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsBuilds.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
+// covers: Sources/Clients/**, Sources/Screens/YourDay.swift, NC/Clients.swift, NC/ClientsBuilds.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
 import XCTest
 import UIKit
 
@@ -197,6 +197,19 @@ class ClientsTests: XCTestCase {
     }
 
     // MARK: what the co-developers built
+
+    /// Home's Needs you names what co-developers sent, and opens Builds.
+    func testBuildsFromHome() {
+        launch(dark: false)
+        let row = button("needs-you-clients-builds-northgate")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "needs-you").firstMatch.waitForExistence(timeout: 20), "Home has no Needs you")
+        for _ in 0..<6 where !row.exists || !row.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(row.exists, "Home doesn't name the new builds")
+        XCTAssertTrue(row.label.contains("builds to look at") && row.label.contains("Sam"), row.label)
+        shot("builds-0-home")
+        row.tap()
+        XCTAssertTrue(button("client-feature-habits").waitForExistence(timeout: 15), "the row didn't open Builds")
+    }
 
     func testBuilds() {
         launch(dark: false)
