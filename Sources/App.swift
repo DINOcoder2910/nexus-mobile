@@ -168,6 +168,24 @@ final class WindowRouter {
     /// A `nexus://` link tapped inside the app (a task's From, an event's subject, "Open it" on a reply): opened as the system's
     /// links are (RootView.openLink), without a trip through the system.
     var link: URL?
+    /// Nexus Live asks for something (LiveSession): a place he named, the page before, or what is on screen now.
+    var live: LiveAsk?
+    /// the places shown before this one, for "go back" with nothing else to go back over
+    private(set) var trail: [Screen] = []
+    @ObservationIgnored private var goingBack = false
+
+    func moved(from was: Screen?, to now: Screen?) {
+        defer { goingBack = false }
+        guard let was, now != nil, !goingBack else { return }
+        trail.append(was)
+        if trail.count > 30 { trail.removeFirst() }
+    }
+    /// The place before this one, going there now.
+    func placeBefore() -> Screen? {
+        guard let s = trail.popLast() else { return nil }
+        goingBack = true
+        return s
+    }
 }
 
 /// One window: its own store (its task panel, add sheet, Undo and open board), on the shared data folder.
@@ -351,10 +369,11 @@ struct RootView: View {
                 boardShown = false
             }
         }
-        .onChange(of: screen) { _, now in
+        .onChange(of: screen) { was, now in
+            router.moved(from: was, to: now)
             NavTrace.note("screen -> \(String(describing: now))")
             guard let now else { return }
-            if !Device.isPhone && ClaudeChatSession.shared.presented == "main" { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
+            if !Device.isPhone && (ClaudeChatSession.shared.presented == "main" || LiveSession.shared.on) { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
             // a tab picked: its own pages and board, not a fresh start
             if let t = pendingTab, t.screen == now { pendingTab = nil; applyTab(t); return }
             pendingTab = nil
@@ -615,7 +634,7 @@ struct RootView: View {
             }
         }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); SlidingUndoBar() } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() } }
         // the drawer on the left edge (Shell/DrawerPanel.swift; the laptop's edge drawer, Dec 15)
         .modifier(DrawerEdge(board: store.openBoard != nil))
         // what a page in the path opens (PagePushes): an observed value read in the detail column didn't wake RootView (Dec 2)
@@ -1102,6 +1121,48 @@ struct RootView: View {
             quickOpen = false
             openLink(url)
         }
+        if let ask = router.live {
+            router.live = nil
+            answerLive(ask)
+        }
+    }
+
+    /// Nexus Live: "open planner", "go back", and what he is looking at, for Claude.
+    private func answerLive(_ ask: LiveAsk) {
+        switch ask {
+        case .screen(let s): liveOpen(s)
+        case .tab(let id, let t):
+            SubjectNav.shared.tabs[id] = t
+            liveOpen(.subject(id))
+        case .back: goBack()
+        case .looking: break
+        }
+        if !Device.isPhone { ClaudeChatSession.shared.conversation("main").looking = lookingName(detailPath.last ?? screen ?? .today) }
+    }
+
+    private func liveOpen(_ s: Screen) {
+        quickOpen = false
+        store.goAnywhere = false
+        if Device.isPhone { store.openBoard = nil; showOnPhone(s); ClaudeChatSession.shared.conversation("main").looking = lookingName(s) }
+        else if s == screen { toFirstPage() } else { screen = s }
+    }
+
+    /// One step back: an open task, the board, the page on top, then the place before this one.
+    private func goBack() {
+        if store.openTaskId != nil { store.openTaskId = nil; return }
+        if store.openBoard != nil { store.openBoard = nil; return }
+        if Device.isPhone {
+            switch tab {
+            case .today: if !todayPath.isEmpty { todayPath.removeLast() }
+            case .calendar: if !calendarPath.isEmpty { calendarPath.removeLast() }
+            case .study: if !studyPath.isEmpty { studyPath.removeLast() }
+            case .subjects: if !subjectsPath.isEmpty { subjectsPath.removeLast() }
+            case .go: if !morePath.isEmpty { morePath.removeLast() }
+            }
+            return
+        }
+        if !detailPath.isEmpty { detailPath.removeLast(); return }
+        if let was = router.placeBefore() { screen = was }
     }
 
     // MARK: the iPad's app-wide keys (Settings › Shortcuts)
@@ -1140,6 +1201,7 @@ struct RootView: View {
             // an Actions bar (a question's Done or Hard) undoes through its own button
             if store.toast?.change == nil, let a = store.toast?.action, a.testId == "toast-undo-action" { store.toast = nil; a.run() } else { store.undo() }
         case "app.goAnywhere": store.goAnywhere = true
+        case "app.live": LiveSession.shared.toggle(store)
         // the box's own commands (no key of their own)
         case "app.shutdown": store.shutDown = true
         case "app.nexusPdf": NexusPdf.shared.showStart()
@@ -1315,6 +1377,8 @@ struct RootView: View {
                     Button { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) } label: { Label("Photo", systemImage: "camera") }
                         .accessibilityIdentifier("phone-sortit")
                     Button { store.sayIt = true } label: { Label("Say it", systemImage: "mic") }
+                    Button { LiveSession.shared.toggle(store) } label: { Label(LiveSession.shared.on ? "Stop Nexus Live" : "Nexus Live", systemImage: "waveform") }
+                        .accessibilityIdentifier("live-start")
                     Button { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which), shot: FeedbackPictures.screen()) } label: {
                         Label("Feedback on this screen", systemImage: "bubble.left")
                     }
@@ -1343,7 +1407,7 @@ struct RootView: View {
             }
         }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); SlidingUndoBar() } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() } }
     }
 
     /// A tab's first screen (for app feedback's screen name).
@@ -1474,6 +1538,7 @@ private struct RouterAsks: ViewModifier {
             .onChange(of: router.photo) { _, _ in answer() }
             .onChange(of: router.shareIn?.id) { _, _ in answer() }
             .onChange(of: router.link) { _, _ in answer() }
+            .onChange(of: router.live) { _, _ in answer() }
             .nexusPdfHost()
     }
 }

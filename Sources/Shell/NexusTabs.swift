@@ -297,6 +297,7 @@ struct TabRow: View {
                 Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }
                     .buttonStyle(.plain).foregroundStyle(Theme.accent)
                     .accessibilityLabel("New tab").accessibilityIdentifier("tabs-add")
+                LiveButton()
                 Button { if writing { tabs.peek = false } else { tabs.shown = false } } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
                     .buttonStyle(.plain).foregroundStyle(Kit.muted)
                     .accessibilityLabel("Hide the tabs").accessibilityIdentifier("tabs-fold")

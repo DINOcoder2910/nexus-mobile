@@ -69,9 +69,12 @@ final class WebVoice: VoiceHands {
         if WebVoiceDemo.active { demo = Task { @MainActor [weak self] in await WebVoiceDemo.speak { self?.hearing.heard($0) } } }
     }
 
-    /// The microphone off and everything it was doing stopped.
-    func stop() {
-        guard on else { return }
+    /// The web page showing now, for Nexus Live as it starts.
+    var inFront: BrowserModel? { visible.last }
+
+    /// The microphone off and everything it was doing stopped. `leaving`: he left the Browser, and Nexus Live, when it is on, goes on.
+    func stop(leaving: Bool = false) {
+        guard on else { LiveSession.shared.pageDone(leaving: leaving); return }
         on = false
         demo?.cancel()
         leaving?.cancel()
@@ -82,6 +85,7 @@ final class WebVoice: VoiceHands {
         page = nil
         working = false
         question = ""
+        LiveSession.shared.pageDone(leaving: leaving)
     }
 
     /// Stop: what it is doing and what waits; it goes on listening.
@@ -103,7 +107,7 @@ final class WebVoice: VoiceHands {
     /// A web page shows (BrowserPage): voice moves to it when the one it was on has gone.
     func shown(_ m: BrowserModel) {
         if !visible.contains(where: { $0 === m }) { visible.append(m) }
-        guard on else { return }
+        if !on { LiveSession.shared.toPage(m); return }
         leaving?.cancel()
         if let p = page, visible.contains(where: { $0 === p }) { return }
         page = m
@@ -118,7 +122,7 @@ final class WebVoice: VoiceHands {
         leaving = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard let self, !Task.isCancelled, self.visible.isEmpty else { return }
-            self.stop()
+            self.stop(leaving: true)
         }
     }
 
@@ -154,6 +158,8 @@ final class WebVoice: VoiceHands {
 
     /// More than the page: the Claude conversation takes it, and answers there.
     private func toClaude(_ t: String) {
+        // (with Nexus Live on, "open planner" leaves the Browser for the Planner)
+        if LiveSession.shared.onPage, LiveSession.shared.place(t) { step(t); return }
         let c = ClaudeChatSession.shared.conversation("main")
         if c.busy { problem = "Claude is still answering something else: say it again when it's done"; return }
         c.send(t)

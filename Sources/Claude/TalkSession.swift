@@ -62,6 +62,7 @@ final class TalkSession {
     func start(_ key: String) async {
         guard phase == .off else { return }
         // (one thing has the microphone at a time: the Browser's voice, WebVoice)
+        LiveSession.shared.stop()
         WebVoice.shared.stop()
         self.key = key
         gen += 1

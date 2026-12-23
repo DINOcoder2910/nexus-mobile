@@ -47,6 +47,7 @@ enum ShortcutRegistry {
         key("app.drawer", "Show or hide the drawer: Now, Today and Up next from the left edge", "Go to", ["Cmd+\\"]),
 
         key("app.goAnywhere", "Go anywhere: places, boards, tasks, a day; capture or ask Claude", "Add and find", ["Cmd+K"]),
+        key("app.live", "Nexus Live: talk while you work, or stop", "Add and find", ["Ctrl+Alt+Space"]),
         key("app.newTask", "New task", "Add and find", ["Cmd+N"]),
         key("app.search", "Search tasks", "Add and find", ["Cmd+F"]),
         key("app.newNotebook", "New notebook", "Add and find", ["Cmd+Shift+N"]),
