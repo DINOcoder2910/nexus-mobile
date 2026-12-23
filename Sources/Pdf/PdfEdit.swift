@@ -280,7 +280,8 @@ extension PdfTab {
         let made = old == nil
         pages(made ? "Add link" : (url == nil && toPage == nil ? "Take out link" : "Change link")) { d in
             guard let p = d.page(at: i) else { return }
-            if let old { p.removeAnnotation(old) }
+            // (`old` was pressed on the pages shown, which may be a copy with some layers hidden)
+            if let old { p.removeAnnotation(self.standing(old)) }
             guard url != nil || toPage != nil else { return }
             let a = PDFAnnotation(bounds: rect, forType: .link, withProperties: nil)
             let b = PDFBorder()

@@ -140,6 +140,7 @@ extension PdfTab {
     func startForm() {
         guard form == nil, doc != nil, !held({ $0.startForm() }) else { return }
         tool = .select
+        wholeBack()
         let r = readFields()
         for a in r.origs.values { a.shouldDisplay = false }
         form = PdfFormDraft(fields: r.fields, origs: r.origs)
@@ -150,6 +151,7 @@ extension PdfTab {
         for a in f.origs.values { a.shouldDisplay = true }
         form = nil
         view?.setNeedsDisplay()
+        if layers?.plain == false { showLayers() }
     }
 
     /// Done: the draft written into the PDF as Acrobat keeps a form, as one change Undo takes back
@@ -195,6 +197,7 @@ extension PdfTab {
         refreshUndo()
         view?.setNeedsDisplay()
         recalc()
+        layersFresh()
     }
 
     private func restoreForm(_ data: Data, scripts: [String: PdfFormPatch.Script], order: [String]) {
@@ -210,6 +213,7 @@ extension PdfTab {
         dirty = true
         revision += 1
         refreshUndo()
+        layersFresh(data)
     }
 
     /// a new widget for a field

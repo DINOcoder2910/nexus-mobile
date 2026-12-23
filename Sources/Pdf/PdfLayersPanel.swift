@@ -1,0 +1,318 @@
+import NexusCore
+import PDFKit
+import SwiftUI
+
+/// The Layers tab of Nexus PDF's side (the laptop's Layers.tsx): the PDF's layers with their headings, an eye to show or hide each.
+/// PDFKit can't be told which layers to show, so when any is hidden the pages on screen are a copy the engine flattened
+/// (`layersFlat`: only what shows is in it), and the PDF itself stays whole beneath it (`PdfUnder`). What he hides is his view, not a
+/// change: Save, the tools and Undo work on the whole PDF, with the marks, typed answers and highlights made on the copy put into it.
+@MainActor
+final class PdfUnder {
+    private struct Was {
+        let type: String
+        let box: CGRect
+    }
+    /// the whole PDF, as it was when it came into the tab
+    let data: Data
+    private let base: [[Was]]
+    /// its own annotations (not Nexus's marks) as they stand on the pages shown; nil where the copy shown has none for it
+    private var on: [[PDFAnnotation?]]
+    /// each of those by the one it took the place of, when the whole PDF was last put back on screen
+    private(set) var stands: [ObjectIdentifier: PDFAnnotation] = [:]
+    /// (kept, so that an identifier is never used twice)
+    private var past: [PDFAnnotation] = []
+
+    init(_ data: Data, _ doc: PDFDocument) {
+        self.data = data
+        var was: [[Was]] = [], now: [[PDFAnnotation?]] = []
+        for i in 0..<doc.pageCount {
+            let list = Self.own(doc.page(at: i))
+            was.append(list.map { Was(type: $0.type ?? "", box: $0.bounds) })
+            now.append(list.map { Optional($0) })
+        }
+        base = was
+        on = now
+    }
+
+    private static func own(_ p: PDFPage?) -> [PDFAnnotation] { (p?.annotations ?? []).filter { !($0 is PdfMarkAnnotation) } }
+
+    /// the same annotations on another copy of the PDF
+    private func pair(_ d: PDFDocument) -> [[PDFAnnotation?]] {
+        base.enumerated().map { i, was -> [PDFAnnotation?] in
+            var list = Self.own(d.page(at: i))
+            if list.count == was.count { return list.map { Optional($0) } }
+            return was.map { w -> PDFAnnotation? in
+                guard let k = list.firstIndex(where: { Self.same($0, w) }) else { return nil }
+                return list.remove(at: k)
+            }
+        }
+    }
+    private static func same(_ a: PDFAnnotation, _ w: Was) -> Bool {
+        let b = a.bounds
+        return (a.type ?? "") == w.type && abs(b.minX - w.box.minX) < 1 && abs(b.minY - w.box.minY) < 1 && abs(b.width - w.box.width) < 1 && abs(b.height - w.box.height) < 1
+    }
+
+    /// Everything put on or taken off the pages shown (`d`), done to another copy of the PDF (`w`) too. `moving`: `w` is what is shown
+    /// from now on, and gets the very same annotations, so Undo still knows them.
+    func carry(from d: PDFDocument, to w: PDFDocument, moving: Bool) {
+        var there = pair(w)
+        for i in 0..<min(base.count, d.pageCount, w.pageCount) {
+            guard let p = d.page(at: i), let q = w.page(at: i) else { continue }
+            for a in q.annotations where a is PdfMarkAnnotation { q.removeAnnotation(a) }
+            var known = Set<ObjectIdentifier>()
+            for k in on[i].indices {
+                guard let a = on[i][k] else { continue }
+                known.insert(ObjectIdentifier(a))
+                guard let b = there[i][k] else { continue }
+                if a.page == nil {
+                    q.removeAnnotation(b)
+                    there[i][k] = a
+                } else {
+                    Self.values(a, b)
+                    if moving {
+                        stands[ObjectIdentifier(a)] = b
+                        past.append(a)
+                    }
+                }
+            }
+            for a in p.annotations where !known.contains(ObjectIdentifier(a)) && a.type != "Popup" {
+                if moving {
+                    p.removeAnnotation(a)
+                    q.addAnnotation(a)
+                } else if let m = a as? PdfMarkAnnotation {
+                    q.addAnnotation(PdfMarkAnnotation(m.mark))
+                } else if let c = a.copy() as? PDFAnnotation {
+                    q.addAnnotation(c)
+                }
+            }
+        }
+        if moving { on = there }
+    }
+
+    /// what may have been typed, ticked or written in it
+    private static func values(_ a: PDFAnnotation, _ b: PDFAnnotation) {
+        if a.contents != b.contents { b.contents = a.contents }
+        guard PdfTab.isWidget(a) else { return }
+        if a.widgetFieldType == .button {
+            if a.buttonWidgetState != b.buttonWidgetState { b.buttonWidgetState = a.buttonWidgetState }
+        } else if a.widgetStringValue != b.widgetStringValue {
+            b.widgetStringValue = a.widgetStringValue
+        }
+    }
+}
+
+/// PDFs whose list of layers PDFKit lost by moving their pages to a new document.
+@MainActor
+enum PdfLayerList {
+    static func has(_ d: PDFDocument?) -> Bool {
+        guard let c = d?.documentRef?.catalog else { return false }
+        var o: CGPDFDictionaryRef?
+        return CGPDFDictionaryGetDictionary(c, "OCProperties", &o)
+    }
+
+    /// `out` with the lists of layers of the PDFs its pages came from; as it is when none has any
+    static func kept(_ out: Data, from: [Data]) async -> Data {
+        let list = from.filter { has(PDFDocument(data: $0)) }.map { $0.base64EncodedString() }
+        guard !list.isEmpty else { return out }
+        return (try? await PdfEngine.shared.pdf("layersKeep", [out.base64EncodedString(), list])) ?? out
+    }
+}
+
+extension PdfTab {
+    /// The whole PDF, whatever is shown of it; the document in the tab itself when nothing is hidden.
+    func wholeDoc() -> PDFDocument? {
+        guard flat, let u = under, let d = doc else { return doc }
+        guard let w = PDFDocument(data: u.data) else { return nil }
+        Self.take(w, u.data)
+        u.carry(from: d, to: w, moving: false)
+        return w
+    }
+
+    /// The PDF with only what shows in it, for printing (the laptop's `only`).
+    func shownBytes() -> Data? {
+        guard flat, let d = doc, let plain = d.dataRepresentation() else { return bytes() }
+        return PdfMarkAnnotation.stamped(d, plain)
+    }
+
+    /// The whole PDF back in the tab, before a change to its pages or its form; `layersFresh` or `showLayers` comes after.
+    func wholeBack() {
+        layersTurn += 1
+        layersBusy = false
+        guard flat, let u = under, let w = PDFDocument(data: u.data) else { return }
+        Self.take(w, u.data)
+        put(w, over: u, flat: false)
+    }
+
+    /// an annotation of the PDF's own as it stands on the pages now
+    func standing(_ a: PDFAnnotation) -> PDFAnnotation {
+        var now = a
+        while let next = under?.stands[ObjectIdentifier(now)], next !== now { now = next }
+        return now
+    }
+
+    /// Another document came into the tab (opened, changed by a tool, put back): its layers read, and what he hid hidden again.
+    func layersFresh(_ given: @autoclosure () -> Data? = nil) {
+        layersTurn += 1
+        layersBusy = false
+        flat = false
+        under = nil
+        guard let d = doc, !d.isLocked, !d.isEncrypted, PdfLayerList.has(d), let data = given() ?? bytes() else {
+            layers = nil
+            return
+        }
+        under = PdfUnder(data, d)
+        let turn = layersTurn
+        Task { @MainActor in
+            let r = try? await PdfEngine.shared.call("layers", [data.base64EncodedString()])
+            guard turn == layersTurn else { return }
+            var l = PdfLayers(rows: PdfLayerRow.read(r?["rows"]), start: Set(r?["hidden"] as? [String] ?? []))
+            guard !l.rows.isEmpty else { layers = nil; return }
+            l.take(layersHis)
+            layers = l
+            if !l.plain { showLayers() }
+        }
+    }
+
+    /// an eye pressed
+    func setLayers(_ change: (inout PdfLayers) -> Void) {
+        guard var l = layers else { return }
+        change(&l)
+        layers = l
+        layersHis = l.his
+        showLayers()
+    }
+
+    /// the pages drawn with the layers as they are set
+    func showLayers() {
+        guard form == nil, let u = under, let l = layers else { return }
+        layersTurn += 1
+        let turn = layersTurn
+        layersBusy = true
+        Task { @MainActor in
+            defer { if turn == layersTurn { layersBusy = false } }
+            var out = u.data
+            if !l.plain {
+                do { out = try await PdfEngine.shared.pdf("layersFlat", [u.data.base64EncodedString(), Array(l.hidden)]) } catch {
+                    if turn == layersTurn { notice = "The layers can’t be shown that way: \(error.localizedDescription)" }
+                    return
+                }
+            }
+            guard turn == layersTurn, form == nil, let f = PDFDocument(data: out) else { return }
+            Self.take(f, u.data)
+            put(f, over: u, flat: !l.plain)
+        }
+    }
+
+    /// another copy of the same PDF on screen, at the same place and size
+    private func put(_ f: PDFDocument, over u: PdfUnder, flat isFlat: Bool) {
+        guard let d = doc else { return }
+        let v = view, at = page
+        let dest = v?.currentDestination
+        let point = dest?.point, scale = v?.scaleFactor ?? 1, fits = v?.autoScales ?? true
+        let from = dest?.page.map { d.index(for: $0) } ?? at
+        u.carry(from: d, to: f, moving: true)
+        doc = f
+        flat = isFlat
+        found = []
+        foundAt = 0
+        v?.document = f
+        if let v {
+            if !fits { v.scaleFactor = scale }
+            if let p = f.page(at: max(0, min(from, f.pageCount - 1))) {
+                if let point { v.go(to: PDFDestination(page: p, at: point)) } else { v.go(to: p) }
+            }
+        }
+        revision += 1
+    }
+
+    /// "Keep it this way": every app opens the PDF with these layers shown
+    func keepLayers() {
+        guard let l = layers else { return }
+        runEdit("Keeping the layers this way…", name: "Keep the layers") { b in
+            let ids = try await Self.layerIds(l, in: b)
+            return (try await PdfEngine.shared.pdf("layersStart", [b, ids]), "The PDF starts with these layers now: Save writes it")
+        }
+    }
+
+    /// only what is shown stays, as part of the page
+    func flattenLayers() {
+        guard let l = layers else { return }
+        runEdit("Flattening the layers…", name: "Flatten layers") { b in
+            let ids = try await Self.layerIds(l, in: b)
+            return (try await PdfEngine.shared.pdf("layersFlat", [b, ids]), "Only what was shown is left: Save writes it")
+        }
+    }
+
+    /// the hidden layers' ids in the PDF as Save writes it (PDFKit numbers its objects anew)
+    private static func layerIds(_ l: PdfLayers, in b64: String) async throws -> [String] {
+        let r = try await PdfEngine.shared.call("layers", [b64])
+        guard let ids = l.ids(in: PdfLayerRow.read(r["rows"])) else { throw PdfEngine.Failure(message: "Nexus couldn’t find the layers in the PDF as it is now.") }
+        return ids
+    }
+}
+
+struct PdfLayersPanel: View {
+    let tab: PdfTab
+    @State private var asking = false
+
+    var body: some View {
+        if let l = tab.layers {
+            VStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    Button("Show all") { tab.setLayers { $0.all(true) } }.disabled(l.allShown).accessibilityIdentifier("pdf-layers-all")
+                    Button("Hide all") { tab.setLayers { $0.all(false) } }.disabled(l.allHidden).accessibilityIdentifier("pdf-layers-none")
+                    Spacer()
+                    if tab.layersBusy { ProgressView().controlSize(.small) }
+                }
+                .font(.nx(.subheadline))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                List(plain: true, l.lines) { line in row(line, l) }
+                    .listStyle(.plain)
+                Divider()
+                acts(l)
+            }
+            .alert("Flatten the layers?", isPresented: $asking) {
+                Button("Cancel", role: .cancel) {}
+                Button("Flatten") { tab.flattenLayers() }
+            } message: { Text(l.flattenWords) }
+        }
+    }
+
+    private func row(_ line: PdfLayers.Line, _ l: PdfLayers) -> some View {
+        let r = line.row, lit = l.lit(r)
+        return Button { tab.setLayers { $0.flip(r) } } label: {
+            HStack(spacing: 8) {
+                Image(systemName: lit ? "eye" : "eye.slash").foregroundStyle(lit ? Theme.accent : Kit.faint).frame(width: 26)
+                Text(r.name).font(.nx(.subheadline, r.id == nil ? .semibold : .regular)).foregroundStyle(lit ? Kit.ink : Kit.muted).lineLimit(2)
+                Spacer(minLength: 0)
+                if r.locked { Image(systemName: "lock").font(.nx(.caption)).foregroundStyle(Kit.faint) }
+            }
+            .padding(.leading, CGFloat(line.depth) * 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(l.stuck(r))
+        .accessibilityLabel(r.id != nil && r.locked ? "\(r.name): the PDF keeps this layer as it is" : (lit ? "Hide " : "Show ") + r.name)
+        .accessibilityIdentifier("pdf-layer-\(line.id)")
+    }
+
+    private func acts(_ l: PdfLayers) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if l.changed {
+                Button { tab.setLayers { $0.hidden = $0.start } } label: { Label("As the PDF starts", systemImage: "arrow.uturn.backward") }
+                    .accessibilityIdentifier("pdf-layers-reset")
+                Button { tab.keepLayers() } label: { Label("Keep it this way", systemImage: "checkmark") }
+                    .accessibilityHint("Every app opens the PDF with these layers shown")
+                    .accessibilityIdentifier("pdf-layers-keep")
+            }
+            Button { asking = true } label: { Label("Flatten layers…", systemImage: "square.stack.3d.down.forward") }
+                .accessibilityHint("Only what is shown stays, as part of the page")
+                .accessibilityIdentifier("pdf-layers-flatten")
+        }
+        .font(.nx(.subheadline))
+        .disabled(tab.busy != nil)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+    }
+}

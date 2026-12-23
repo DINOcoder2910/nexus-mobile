@@ -134,7 +134,7 @@ struct PdfFile: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-/// One PDF open: its tools, the side (pages, contents, comments), the page, and the bars for what is picked.
+/// One PDF open: its tools, the side (pages, contents, comments, layers), the page, and the bars for what is picked.
 struct PdfTabView: View {
     @Environment(NexusStore.self) private var store
     @Environment(SyncService.self) private var sync
@@ -197,7 +197,7 @@ struct PdfTabView: View {
                         PdfFieldsPanel(tab: tab, draft: draft).frame(width: 300)
                         Divider()
                     } else if sideKept && wide {
-                        PdfSide(tab: tab, pane: $side).frame(width: 260)
+                        PdfSide(tab: tab, pane: $side).frame(width: tab.layers == nil ? 260 : 310)
                         Divider()
                     }
                     if let other = besideTab { halves(other) } else { canvas }

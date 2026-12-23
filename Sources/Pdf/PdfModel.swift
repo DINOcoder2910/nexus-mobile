@@ -239,6 +239,14 @@ final class PdfTab: Identifiable {
     var signing: PdfSignAsk?
     var placing: PdfSignLook?
 
+    // layers (PdfLayersPanel.swift): the ones it has and which show; `flat`: the pages shown are a flattened copy, the whole PDF is `under`
+    var layers: PdfLayers?
+    var layersBusy = false
+    @ObservationIgnored var under: PdfUnder?
+    @ObservationIgnored var flat = false
+    @ObservationIgnored var layersTurn = 0
+    @ObservationIgnored var layersHis: [String: Bool] = [:]
+
     var name: String { (url.lastPathComponent as NSString).deletingPathExtension }
     /// the path inside the data folder, when it is there
     var dataPath: String? {
@@ -278,6 +286,7 @@ final class PdfTab: Identifiable {
         pageCount = d.pageCount
         undo.removeAllActions()
         refreshUndo()
+        layersFresh(raw.map { Data($0) })
     }
 
     /// the file's bytes (not for a PDF over 80 MB), with the form's scripts read from them; PDFKit keeps neither those nor the
@@ -303,7 +312,7 @@ final class PdfTab: Identifiable {
     /// (a signed one nothing was changed in: its own bytes, untouched)
     func bytes() -> Data? {
         if let exactData { return exactData }
-        guard let d = doc, let plain = d.dataRepresentation() else { return nil }
+        guard let d = wholeDoc(), let plain = d.dataRepresentation() else { return nil }
         let data = PdfMarkAnnotation.stamped(d, plain)
         guard !formScripts.isEmpty || hasForm else { return data }
         return PdfFormPatch.apply([UInt8](data), scripts: formScripts, order: formOrder).map { Data($0) } ?? data
@@ -514,9 +523,11 @@ final class PdfTab: Identifiable {
 
     /// A change to the pages, with Undo putting the whole PDF back as it was.
     func pages(_ name: String, _ change: @escaping (PDFDocument) -> Void) {
-        guard let d = doc, !held({ $0.pages(name, change) }) else { return }
+        guard doc != nil, !held({ $0.pages(name, change) }) else { return }
         let before = bytes()
         exactData = nil
+        wholeBack()
+        guard let d = doc else { return }
         change(d)
         pageCount = d.pageCount
         if let before {
@@ -526,6 +537,7 @@ final class PdfTab: Identifiable {
         dirty = true
         revision += 1
         refreshUndo()
+        layersFresh()
     }
 
     /// A whole new document in this tab (a tool's result: OCR'd, redacted, compressed…), shown as a change not yet saved; Undo
@@ -548,6 +560,7 @@ final class PdfTab: Identifiable {
         dirty = true
         revision += 1
         refreshUndo()
+        layersFresh(signed)
         if let signed { seal(signed) }
     }
 
@@ -565,6 +578,7 @@ final class PdfTab: Identifiable {
         dirty = true
         revision += 1
         refreshUndo()
+        layersFresh(data)
     }
 
     /// back on the page that was in view after the whole document changed (PDFKit shows a new one from its top)
@@ -573,9 +587,9 @@ final class PdfTab: Identifiable {
         v.go(to: p)
     }
 
-    /// the picked pages (from 0) as a PDF of their own
-    func subset(_ pages: [Int]) -> PDFDocument? {
-        guard let d = doc, let data = d.dataRepresentation(), let copy = PDFDocument(data: data) else { return nil }
+    /// the picked pages (from 0) as a PDF of their own, with the layers that show (`of`: of this document instead)
+    func subset(_ pages: [Int], of whole: PDFDocument? = nil) -> PDFDocument? {
+        guard let d = whole ?? doc, let data = d.dataRepresentation(), let copy = PDFDocument(data: data) else { return nil }
         let keep = Set(pages)
         for i in stride(from: copy.pageCount - 1, through: 0, by: -1) where !keep.contains(i) { copy.removePage(at: i) }
         // in the order picked

@@ -109,14 +109,25 @@ struct PdfStart: View {
     private func combine(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         let out = PDFDocument()
+        var layered: [Data] = []
         for u in urls {
             let access = u.startAccessingSecurityScopedResource()
             defer { if access { u.stopAccessingSecurityScopedResource() } }
             guard let d = PDFDocument(url: u) else { continue }
+            if PdfLayerList.has(d), let data = try? Data(contentsOf: u) { layered.append(data) }
             for i in 0..<d.pageCount { if let p = d.page(at: i)?.copy() as? PDFPage { out.insert(p, at: out.pageCount) } }
         }
         guard out.pageCount > 0 else { NexusPdf.shared.problem = "Those files had no pages Nexus could read."; return }
-        NexusPdf.shared.open(made: out, name: "Combined.pdf", root: store.folder)
+        guard !layered.isEmpty, let joined = out.dataRepresentation() else {
+            NexusPdf.shared.open(made: out, name: "Combined.pdf", root: store.folder)
+            return
+        }
+        // (PDFKit leaves the lists of layers behind)
+        let folder = store.folder, from = layered
+        Task { @MainActor in
+            let kept = await PdfLayerList.kept(joined, from: from)
+            NexusPdf.shared.open(made: PDFDocument(data: kept) ?? out, name: "Combined.pdf", root: folder)
+        }
     }
 
     /// each photo a page, A4 wide, in the order picked

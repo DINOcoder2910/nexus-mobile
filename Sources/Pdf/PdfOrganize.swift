@@ -39,6 +39,8 @@ struct PdfOrganize: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("pdf-organize-done") }
                 ToolbarItemGroup(placement: .bottomBar) { actions }
             }
+            // (pages with layers come, and are drawn again, a moment after)
+            .onChange(of: tab.revision) { version += 1 }
             .fileImporter(isPresented: $adding, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { r in
                 if case .success(let urls) = r { insert(urls) }
             }
@@ -146,12 +148,16 @@ struct PdfOrganize: View {
 
     private func insert(_ urls: [URL]) {
         let at = (picked.max() ?? (tab.pageCount - 1)) + 1
+        let files = urls.compactMap { u -> Data? in
+            let access = u.startAccessingSecurityScopedResource()
+            defer { if access { u.stopAccessingSecurityScopedResource() } }
+            return try? Data(contentsOf: u)
+        }
+        if files.contains(where: { PdfLayerList.has(PDFDocument(data: $0)) }) { return insertLayered(files, at: at) }
         tab.pages("Add pages") { d in
             var k = at
-            for u in urls {
-                let access = u.startAccessingSecurityScopedResource()
-                defer { if access { u.stopAccessingSecurityScopedResource() } }
-                guard let other = PDFDocument(url: u) else { continue }
+            for f in files {
+                guard let other = PDFDocument(data: f) else { continue }
                 for i in 0..<other.pageCount {
                     if let p = other.page(at: i)?.copy() as? PDFPage { d.insert(p, at: min(k, d.pageCount)); k += 1 }
                 }
@@ -160,11 +166,31 @@ struct PdfOrganize: View {
         done()
     }
 
+    /// the same for pages with layers: PDFKit leaves their list of layers behind, so the engine puts it back
+    private func insertLayered(_ files: [Data], at: Int) {
+        let marks = PdfTMarks.list(tab)
+        tab.runEdit("Adding the pages…", name: "Add pages") { b in
+            guard let before = Data(base64Encoded: b), let d = PDFDocument(data: before) else { throw PdfError.write }
+            var k = at
+            for f in files {
+                guard let other = PDFDocument(data: f) else { continue }
+                for i in 0..<other.pageCount {
+                    if let p = other.page(at: i)?.copy() as? PDFPage { d.insert(p, at: min(k, d.pageCount)); k += 1 }
+                }
+            }
+            guard let joined = d.dataRepresentation() else { throw PdfError.write }
+            let out = await PdfLayerList.kept(joined, from: [before] + files)
+            // PDFKit drops the marks' own keys as it writes
+            let moved = marks.map { m in PdfAnnots.Mark(page: m.page >= at ? m.page + k - at : m.page, rect: m.rect, nm: m.nm, json: m.json) }
+            return (moved.isEmpty ? out : PdfAnnots.stamp([UInt8](out), marks: moved).map { Data($0) } ?? out, "Pages added")
+        }
+    }
+
     /// the picked pages as a PDF beside this one ("Notes (pages 2-3).pdf"), opened in a tab; a PDF from outside Nexus gets a tab
     /// to save where you choose
     private func extract() {
         let ps = picked.sorted()
-        guard let out = tab.subset(ps) else { return }
+        guard let out = tab.subset(ps, of: tab.wholeDoc()) else { return }
         let name = "\(tab.name) (pages \(PdfPageRange.words(ps))).pdf"
         if !tab.scoped && !tab.unsaved {
             let dir = tab.url.deletingLastPathComponent()

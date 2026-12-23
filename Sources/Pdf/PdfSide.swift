@@ -7,24 +7,29 @@ import SwiftUI
 /// answer; ⋯ there copies them all or makes a comment summary PDF.
 struct PdfSide: View {
     enum Pane: String, CaseIterable, Identifiable {
-        case pages, contents, comments
+        case pages, contents, comments, layers
         var id: String { rawValue }
         var title: String { rawValue.capitalized }
     }
     @Bindable var tab: PdfTab
     @Binding var pane: Pane
 
+    /// Layers shows only when the PDF has some
+    private var panes: [Pane] { Pane.allCases.filter { $0 != .layers || tab.layers != nil } }
+    private var shown: Pane { panes.contains(pane) ? pane : .pages }
+
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Side", selection: $pane) { ForEach(Pane.allCases) { Text($0.title).tag($0) } }
+            Picker("Side", selection: Binding(get: { shown }, set: { pane = $0 })) { ForEach(panes) { Text($0.title).tag($0) } }
                 .pickerStyle(.segmented)
                 .padding(8)
                 .accessibilityIdentifier("pdf-side-pane")
             Divider()
-            switch pane {
+            switch shown {
             case .pages: PdfThumbs(tab: tab)
             case .contents: PdfContents(tab: tab)
             case .comments: PdfComments(tab: tab)
+            case .layers: PdfLayersPanel(tab: tab)
             }
         }
         .background(Kit.rests)
