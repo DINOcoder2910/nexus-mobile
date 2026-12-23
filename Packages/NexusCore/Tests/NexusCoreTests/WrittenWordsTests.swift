@@ -30,6 +30,24 @@ final class WrittenWordsTests: XCTestCase {
         XCTAssertEqual(WrittenWords.plain("**Ask** by [Fri 26 Dec](nexus-date:2026-12-26)"), "Ask by Fri 26 Dec")
     }
 
+    /// A chip kept as "Tomorrow" is wrong the day after: it says its day, as the laptop's richday.js.
+    func testAnOldTomorrowChipSaysItsDay() {
+        XCTAssertEqual(WrittenWords.chipWords("nexus-date:2026-12-25", "Tomorrow", year: "2026"), "Fri 25 Dec")
+        XCTAssertEqual(WrittenWords.chipWords("nexus-date:2026-12-25", "today", year: "2027"), "Fri 25 Dec 2026")
+        XCTAssertEqual(WrittenWords.chipWords("nexus-date:2026-12-25", "Exam day", year: "2026"), "Exam day")
+        XCTAssertEqual(WrittenWords.chipWords("nexus-date:soon", "Tomorrow", year: "2026"), "soon")
+        XCTAssertEqual(WrittenWords.chipWords("nexus-place:Today", "Today", year: "2026"), "Today")
+        XCTAssertFalse(WrittenWords.plain("Ask by [Tomorrow](nexus-date:2020-03-02)").contains("Tomorrow"))
+        XCTAssertEqual(WrittenWords.plain("Ask by [Tomorrow](nexus-date:2020-03-02)"), "Ask by Mon 2 Mar 2020")
+    }
+
+    /// A card's back written in the text editor is marked by its words; a sum with stars is still a sum.
+    func testATypedAnswerIsComparedWithTheWords() {
+        XCTAssertEqual(StudyDeck.check("electron pair donor", "**electron** pair [donor](https://a.org)"), .right)
+        XCTAssertEqual(StudyDeck.check("2*3*4", "2*3*4"), .right)
+        XCTAssertEqual(StudyDeck.check("proton donor", "**electron** pair donor"), .wrong)
+    }
+
     func testWhatAPressOpens() {
         XCTAssertEqual(WrittenWords.url("nexus-date:2026-12-26")?.absoluteString, "nexus://calendar/2026-12-26")
         XCTAssertEqual(WrittenWords.url("nexus-task:t-1")?.absoluteString, "nexus://task/t-1")

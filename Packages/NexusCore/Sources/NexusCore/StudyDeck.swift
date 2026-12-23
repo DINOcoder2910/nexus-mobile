@@ -297,7 +297,10 @@ public struct StudyDeck: Equatable, Sendable {
     public static func check(_ typed: String, _ answer: String, accept: [String] = []) -> Verdict {
         let t = typed.trimmed
         if t.isEmpty { return .empty }
-        let want = ([answer] + accept).filter { !$0.isEmpty }
+        // (a back written in the text editor is markdown: what he types is compared with its words as well as with it as kept, since
+        // "2*3*4" on a card is a sum, not italics)
+        let kept = [answer] + accept
+        let want = (kept + kept.map(WrittenWords.plain).filter { !kept.contains($0) }).filter { !$0.isEmpty }
         let tf = forms(t)
         var caseOnly = false
         for w in want {

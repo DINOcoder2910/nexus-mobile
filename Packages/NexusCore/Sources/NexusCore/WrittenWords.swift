@@ -55,7 +55,7 @@ public enum WrittenWords {
             add(ns.substring(with: NSRange(location: at, length: m.range.location - at)))
             at = NSMaxRange(m.range)
             if let code = group(1) { add(code) { $0.code = true } }
-            else if let href = group(3) ?? group(4) { add(unescape(group(2) ?? "")) { $0.href = href } }
+            else if let href = group(3) ?? group(4) { add(chipWords(href, unescape(group(2) ?? ""))) { $0.href = href } }
             else if let w = group(5) { inner(w) { $0.lit = true } }
             else if let w = group(6) { inner(w) { $0.bold = true } }
             else if let w = group(7) { inner(w) { $0.strike = true } }
@@ -75,6 +75,17 @@ public enum WrittenWords {
             else { add(String(ns.substring(with: m.range).dropFirst())) }
         }
         add(ns.substring(from: at))
+    }
+
+    /// A date chip's words: the day itself. One kept before Dec 24 2026 may still say "Tomorrow", which is wrong the day after (the laptop's
+    /// renderer/src/board/richday.js, chipWords and chipDay, the same rule).
+    static func chipWords(_ href: String, _ words: String, year: String = String(Days.today().prefix(4))) -> String {
+        guard href.hasPrefix("nexus-date:"), ["today", "tomorrow", "yesterday"].contains(words.lowercased()) else { return words }
+        let day = String(href.dropFirst(11))
+        let bits = day.split(separator: "-")
+        guard Days.isIso(day), bits.count == 3, let m = Int(bits[1]), let d = Int(bits[2]), (1...12).contains(m) else { return day }
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(Days.shortDay(day)) \(d) \(months[m - 1])" + (bits[0] == year ? "" : " " + bits[0])
     }
 
     /// The words alone, for a label VoiceOver reads, a notification, a file name: "Ask by Fri 26 Dec", no marks and no addresses.
