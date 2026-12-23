@@ -3,9 +3,14 @@
 # Without a simulator it only proves that everything compiles. Prints the errors (all of them:
 # it goes on after the first), the slowest kinds of build step, then the
 # expressions and functions that took the type checker over half a second.
-if [ -n "$1" ]; then DEST="platform=iOS Simulator,id=$1"; else DEST="generic/platform=iOS Simulator"; fi
+# For a simulator the app is built for this Mac's processor (Intel or arm64); without one, for arm64 as it ships.
+ARCH=arm64
+if [ -n "$1" ]; then
+  DEST="platform=iOS Simulator,id=$1"; ARCH=$(uname -m)
+  sh tools/ci/intel_core.sh || exit 1
+else DEST="generic/platform=iOS Simulator"; fi
 xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme NexusMobileUITests -destination "$DEST" -derivedDataPath DerivedData \
-  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
+  ARCHS="$ARCH" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
   -IDEBuildingContinueBuildingAfterErrors=YES \
   OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -warn-long-expression-type-checking=500 -Xfrontend -warn-long-function-bodies=500' \
   -showBuildTimingSummary "${@:2}" > build.log 2>&1

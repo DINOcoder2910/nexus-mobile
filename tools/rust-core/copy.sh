@@ -22,6 +22,11 @@ rm -rf "$dst"
 mkdir -p "$dst"
 cp -R "$ffi/out/NexusCoreFFI.xcframework" "$dst/"
 cp "$ffi/out/COMMIT" "$dst/COMMIT"
+# the same core for GitHub's Intel Macs (tools/ci/intel_core.sh); without it the tests wait for an arm64 one
+if [ -d "$ffi/out/intel" ]; then
+  mkdir -p "$here/tools/rust-core/intel"
+  cp "$ffi/out/intel/"* "$here/tools/rust-core/intel/"
+else echo "warning: this nexus builds no Intel core (core/ffi/xcframework.sh before Dec 23 2026), so the tests will wait for arm64 Macs"; fi
 cp "$ffi/swift/nexus_core_ffi.swift" "$here/Packages/NexusCore/Sources/NexusRust/"
 echo "copied the core from nexus $(cat "$dst/COMMIT") ($(du -sh "$dst/NexusCoreFFI.xcframework" | cut -f1))"
 sh "$here/tools/shared-cases/copy.sh" "$nexus"

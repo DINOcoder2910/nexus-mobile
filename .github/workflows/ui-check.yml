@@ -7,7 +7,7 @@ name: UI check (simulator)
 #   against main needs (tools/ui-pick: each test file's `// covers:` line; shared code runs them all), less what already passed on a
 #   commit it builds on, over up to 4 Macs. A test that fails is tried once more on the spot, and listed as flaky when it then passes.
 # - In the message of a push's last commit: [ui] runs a branch's own UI tests, [ui-dark] their Dark twins too, [ui-only: ATests+BTests]
-#   those classes, [ui-all] every test, [ui-sample] samples the app's threads every 5 s.
+#   those classes, [ui-all] every test, [ui-sample] samples the app's threads every 5 s, [arm] asks for arm64 Macs instead of Intel.
 # - Run workflow runs every test (or its "only"), and so does every Sunday at 2 AM India time on main, to catch what the picks missed.
 #
 # Why (Dec 21 2026): in 11 days 60% of 656 Mac hours went to branches whose tests the train then ran again (tools/ui-pick/mode.py).
@@ -43,6 +43,7 @@ jobs:
       mode: ${{ steps.mode.outputs.mode }}
       shards: ${{ steps.plan.outputs.shards }}
       core: ${{ steps.core.outputs.run }}
+      mac: ${{ steps.mode.outputs.mac }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -147,27 +148,29 @@ jobs:
       - name: The app and its UI tests compile
         run: bash tools/ci/build_app.sh
 
-  # The core's own tests, apart from the compile so that one push shows both and neither waits for the other's Mac. They link its Rust
-  # library, which is arm64 only.
+  # The core's own tests, apart from the compile so that one push shows both and neither waits for the other's Mac.
   core:
     name: NexusCore tests
     needs: plan
     if: needs.plan.outputs.core == 'yes'
-    runs-on: macos-latest
+    runs-on: ${{ needs.plan.outputs.mac }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: NexusCore tests (data folder, YAML edits, planning)
         run: |
+          sh tools/ci/intel_core.sh
           STATUS=0; swift test --package-path Packages/NexusCore > test.log 2>&1 || STATUS=$?
           grep -E "error:|failed \(" test.log | head -n 80 || true
           grep -E "Executed [0-9]+ tests" test.log | tail -n 1 || true
           exit $STATUS
 
+  # On an Intel Mac unless the push says [arm] (tools/ui-pick/mode.py, mac): the app is then built for Intel too, with the Rust core
+  # from tools/rust-core/intel.
   ui:
     needs: plan
     if: needs.plan.outputs.mode == 'ui'
-    runs-on: macos-latest
+    runs-on: ${{ needs.plan.outputs.mac }}
     timeout-minutes: 340
     strategy:
       fail-fast: false

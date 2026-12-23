@@ -8,9 +8,15 @@ An ordinary branch only has to compile: one Mac for minutes, no simulator. The U
 again, and a train waited over two hours for a Mac behind them. What asks for UI tests on any branch, in the message of the push's
 last commit: [ui] the tests its change needs, [ui-dark] those with their Dark twins, [ui-only: ATests+BTests] these classes,
 [ui-all] every test. Run workflow runs every test (or its "only"), Sunday's schedule every test.
-Prints key=value lines for GITHUB_OUTPUT: mode (compile | ui), pick (changed | all | only), only, light, fresh, weekly."""
+Prints key=value lines for GITHUB_OUTPUT: mode (compile | ui), pick (changed | all | only), only, light, fresh, weekly, and mac: the
+GitHub Mac that the tests ask for. That is an Intel one, since GitHub is short of arm64 Macs (Dec 23 2026); [arm] in the message
+asks for an arm64 one, and so does a branch whose Rust core has no Intel build from the same nexus commit (tools/rust-core/copy.sh)."""
 import argparse
+import os
 import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+INTEL, ARM = 'macos-26-intel', 'macos-latest'
 
 ONLY = re.compile(r'\[ui-only:\s*([A-Za-z0-9_+]*Tests)\]')
 
@@ -28,6 +34,19 @@ def decide(event, branch, message='', only=''):
     return dict(mode='compile', pick='none', only='', light='yes', fresh='no', weekly='no')
 
 
+def intel_core(root=ROOT):
+    """Whether the Rust core's Intel build is there and from the same nexus commit as the app's."""
+    try:
+        a, b = (open(os.path.join(root, d, 'COMMIT')).read().strip() for d in ('tools/rust-core/intel', 'Packages/NexusCore/Rust'))
+    except OSError:
+        return False
+    return a == b
+
+
+def mac(message='', intel=True):
+    return INTEL if intel and '[arm]' not in message else ARM
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--event', required=True)
@@ -37,3 +56,4 @@ if __name__ == '__main__':
     a = ap.parse_args()
     for k, v in decide(a.event, a.branch, a.message, a.only).items():
         print(f'{k}={v}')
+    print(f'mac={mac(a.message, intel_core())}')

@@ -11,6 +11,7 @@
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -224,6 +225,23 @@ class TheMode(unittest.TestCase):
     def test_by_hand_and_on_sundays(self):
         self.assertEqual(mode.decide('schedule', 'main')['pick'], 'all')
         self.assertEqual(mode.decide('workflow_dispatch', 'claude/x', only='BankTests')['only'], 'BankTests')
+
+    def test_an_intel_mac_unless_it_cant(self):
+        self.assertEqual(mode.mac('Rows [ui]'), 'macos-26-intel')
+        self.assertEqual(mode.mac('Rows [ui] [arm]'), 'macos-latest')
+        self.assertEqual(mode.mac('Rows [ui]', intel=False), 'macos-latest')
+
+    def test_the_intel_core_must_be_the_apps(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertFalse(mode.intel_core(root))
+            for d, commit in (('tools/rust-core/intel', 'aaa'), ('Packages/NexusCore/Rust', 'aaa')):
+                os.makedirs(os.path.join(root, d))
+                with open(os.path.join(root, d, 'COMMIT'), 'w') as fh:
+                    fh.write(commit + '\n')
+            self.assertTrue(mode.intel_core(root))
+            with open(os.path.join(root, 'Packages/NexusCore/Rust/COMMIT'), 'w') as fh:
+                fh.write('bbb\n')
+            self.assertFalse(mode.intel_core(root))
 
 
 class TheReport(unittest.TestCase):
