@@ -57,4 +57,4 @@ jobs:
         run: node tools/client-ci.mjs run --version "$VERSION" --to "$TO" --link "$SEALED_LINK" --out sealed.bin
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "sealed-${{ runner.os }}", path: sealed.bin, retention-days: 1, if-no-files-found: ignore }
+        with: { name: "sealed-${{ matrix.os }}", path: sealed.bin, retention-days: 1, if-no-files-found: ignore }
