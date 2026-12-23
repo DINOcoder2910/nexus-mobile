@@ -636,7 +636,7 @@ struct RootView: View {
             store.openBoard = nil
             if !detailPath.isEmpty { detailPath = [] }
         })
-        .modifier(TabsAround(active: tabs.active, open: { s in openTab(s, front: false) }, openWeb: openWebTab))
+        .modifier(TabsAround(active: tabs.active, open: { s in openTab(s, front: false) }, openWeb: openWebTab, give: giveHands))
     }
 
     /// The tabs' part of the window, in a modifier of its own (the split view's chain is long enough already).
@@ -644,11 +644,16 @@ struct RootView: View {
         let active: UUID
         let open: (Screen) -> Void
         let openWeb: (Notification) -> Void
+        /// hands the tabs to the Claude conversation, as the window shows and each time he comes back to it
+        let give: () -> Void
+        @Environment(\.scenePhase) private var phase
         func body(content: Content) -> some View {
             content
                 .environment(\.openInNewTab, open)
                 .environment(\.browserTab, active)
                 .onReceive(NotificationCenter.default.publisher(for: NavTabs.openWeb), perform: openWeb)
+                .onAppear(perform: give)
+                .onChange(of: phase) { _, now in if now == .active { give() } }
         }
     }
 
@@ -659,6 +664,27 @@ struct RootView: View {
         let t = tabs.add(.browser, after: from)
         BrowserModel.page(t.id).open(u)
         if n.userInfo?["front"] as? Bool == true { showTab(t.id) } else { store.toast = .init(message: "Opened in a new tab") }
+    }
+
+    /// What the Claude conversation can do with this window's tabs (ClaudeHands), through the same steps as a tap.
+    private func giveHands() {
+        tabs.hands = NavTabs.Hands(
+            open: { url in
+                keepTab()
+                let onClaude = liveTab.board == nil && liveTab.top == .claude
+                let t = tabs.add(.browser)
+                BrowserModel.page(t.id).open(url)
+                if onClaude { store.toast = .init(message: "Opened in a new tab") } else { showTab(t.id) }
+                return t.id
+            },
+            show: { showTab($0) },
+            close: { closeTab($0) },
+            reopen: { url in
+                let t = tabs.add(.browser)
+                BrowserModel.page(t.id).restore(url)
+            },
+            live: { liveTab })
+        NavTabs.front = tabs
     }
 
     // MARK: tabs (the iPad; NexusTabs.swift)

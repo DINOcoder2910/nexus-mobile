@@ -25,7 +25,37 @@ struct NavTab: Identifiable, Equatable, Codable {
 final class NavTabs {
     var list: [NavTab]
     var active: UUID {
-        didSet { used.removeAll { $0 == active }; used.insert(active, at: 0) }
+        didSet { used.removeAll { $0 == active }; used.insert(active, at: 0); if hands != nil { Self.front = self } }
+    }
+    /// (Dec 23 2026) what the Claude conversation may do with a window's tabs (ClaudeHands), the same as a tap on them; set by the
+    /// window as it shows. `front`: the window whose tabs were used last.
+    struct Hands {
+        /// a page in a new tab: in front, or behind when the conversation itself is the tab he is on
+        let open: (URL) -> UUID
+        let show: (UUID) -> Void
+        let close: (UUID) -> Void
+        /// a closed page back, behind
+        let reopen: (URL) -> Void
+        /// the tab he is on as it is now
+        let live: () -> NavTab
+    }
+    @ObservationIgnored var hands: Hands?
+    static weak var front: NavTabs?
+    private static var numbers: [UUID: Int] = [:]
+    /// a tab's number for Claude: it stays the tab's own while others open and close
+    static func number(_ id: UUID) -> Int {
+        if let n = numbers[id] { return n }
+        let n = numbers.count + 1
+        numbers[id] = n
+        return n
+    }
+    /// the tabs that show a web page (not a start page), in the row's order
+    func webPages() -> [(id: UUID, page: BrowserModel)] {
+        list.compactMap { t in
+            let now = t.id == active ? hands?.live() ?? t : t
+            guard now.board == nil, now.top == .browser, let m = BrowserModel.peek(t.id), !m.showStart, !m.address.isEmpty else { return nil }
+            return (id: t.id, page: m)
+        }
     }
     /// (Dec 17 2026, his "closing a tab doesnt take me to the last open one") the tabs in the order he last looked at them
     @ObservationIgnored var used: [UUID] = []
