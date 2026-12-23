@@ -288,6 +288,48 @@ final class TimeTracker {
         _ = put(e, next, store: store, message: "Changed a session of \(title(e, in: store.snapshot))")
     }
 
+    // MARK: a break
+
+    /// The timer stopped for a break from the Time screen: kept while the app runs, as the laptop's `timerBreak` keeps its own.
+    struct Break {
+        let entry: TimeLog.Entry
+        let since: Date
+        var studied: TimeInterval { max(0, since.timeIntervalSince(entry.startDate ?? since)) }
+    }
+    private var rest: Break?
+
+    /// The break going on: over once anything runs, or ran since (a timer started on another device too).
+    var onBreak: Break? {
+        guard let rest, current == nil else { return nil }
+        for e in entries where e.start != rest.entry.start {
+            if let s = e.startDate, s >= rest.since { return nil }
+        }
+        return rest
+    }
+
+    /// Break: the timer stops, and Back to it starts the same thing again.
+    func takeBreak(store: NexusStore) {
+        guard let e = current else { return }
+        stop(store: store)
+        guard current == nil else { return }
+        // stamps are whole seconds
+        rest = Break(entry: e, since: Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down)))
+    }
+
+    /// Back to it: a plain timer on the same thing, a new session so its time adds up (the laptop's `timerResume`).
+    func backFromBreak(store: NexusStore) {
+        guard let b = rest else { return }
+        rest = nil
+        // a task that is gone goes on as words, as the laptop's does
+        if store.task(b.entry.task) == nil, !b.entry.task.hasPrefix(Self.study) {
+            start(title: b.entry.title, goal: nil, store: store)
+        } else {
+            resume(b.entry, store: store)
+        }
+    }
+
+    func endBreak() { rest = nil }
+
     // MARK: focus
 
     /// The running timer when it is a focus.
