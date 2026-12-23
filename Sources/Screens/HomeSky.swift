@@ -132,7 +132,7 @@ struct SkyDay {
     let sentence: [HomeSky.Bit]
     let line: HomeSky.Line?
 
-    init(store: NexusStore, cal: CalendarStore, now: Int) {
+    @MainActor init(store: NexusStore, cal: CalendarStore, now: Int) {
         let p = store.planning, day = store.today
         let spans = TodayEvents.spans(cal, day)
         let plan = TodayPlan.day(p, now: now, events: { d in TodayEvents.spans(cal, d).map { TodayPlan.Span($0.start, $0.end) } })
