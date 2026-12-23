@@ -1,7 +1,7 @@
-// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
+// covers: Sources/Applications/**, NC/{Apps,Season,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
-/// Applications on the iPhone (Nov 16 2026): from More, the Tracker (runway, essays, write order), a school's page with its menu and
+/// Applications on the iPhone (Nov 16 2026): from More, the Tracker (season, essays, write order), a school's page with its menu and
 /// the site check, and Research. The screenshots ("phone-apps-…") are printed in the phone-check log. Skips itself on the iPad.
 final class ApplicationsPhoneTests: XCTestCase {
     let app = XCUIApplication()
@@ -50,7 +50,7 @@ final class ApplicationsPhoneTests: XCTestCase {
         // Submitted essays (Dec 21): the sample's UC is all sent, with its final essays doc; its prompts on the board in violet
         let sent = app.descendants(matching: .any)["apps-sent"].firstMatch
         var looks = 0
-        while !(sent.exists && sent.isHittable) && looks < 4 { app.swipeUp(); sleep(1); looks += 1 }
+        while !(sent.exists && sent.isHittable) && looks < 9 { app.swipeUp(); sleep(1); looks += 1 }
         XCTAssertTrue(sent.waitForExistence(timeout: 5), "the tracker has no Submitted essays")
         XCTAssertTrue(app.descendants(matching: .any)["sent-doc-open"].firstMatch.exists, "the UC's final essays doc isn't there")
         shot("phone-apps-submitted-essays")
@@ -58,13 +58,12 @@ final class ApplicationsPhoneTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.descendants(matching: .any)["essay-sent"].firstMatch.waitForExistence(timeout: 5), "no prompt on the board is marked sent")
         shot("phone-apps-tracker-lower")
-        app.swipeDown()
-        app.swipeDown()
-        sleep(1)
 
         // a school's page, its menu and the site check
         let nw = app.descendants(matching: .any)["apps-school-northwestern"].firstMatch
         XCTAssertTrue(nw.waitForExistence(timeout: 10), "the tracker has no Northwestern")
+        looks = 0
+        while !nw.isHittable && looks < 12 { app.swipeDown(); sleep(1); looks += 1 }
         nw.tap()
         let menu = app.descendants(matching: .any)["school-more"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the school's page didn't open")

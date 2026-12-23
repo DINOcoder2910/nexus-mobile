@@ -1,4 +1,4 @@
-// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
+// covers: Sources/Applications/**, NC/{Apps,Season,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
 /// Applications on the iPad (Nov 16 2026): from the sidebar, the Tracker side by side, a school's page in two columns with its menu and
@@ -42,6 +42,9 @@ final class ApplicationsPadTests: XCTestCase {
         sleep(1)
         let tick = app.buttons.matching(identifier: "essay-written").firstMatch
         XCTAssertTrue(tick.waitForExistence(timeout: 10), "the essay board has no written tick")
+        // the season, the results and the mail stand over the board (Dec 23)
+        var looks = 0
+        while !tick.isHittable && looks < 5 { app.swipeUp(); sleep(1); looks += 1 }
         if tick.isHittable {
             tick.tap()
             XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'essay-written' AND label == 'Written'")).firstMatch.waitForExistence(timeout: 8), "the tick didn't mark it written")
@@ -68,6 +71,8 @@ final class ApplicationsPadTests: XCTestCase {
 
         let nw = app.descendants(matching: .any)["apps-school-northwestern"].firstMatch
         XCTAssertTrue(nw.waitForExistence(timeout: 10), "the tracker has no Northwestern")
+        looks = 0
+        while !nw.isHittable && looks < 7 { app.swipeDown(); sleep(1); looks += 1 }
         nw.tap()
         let menu = app.descendants(matching: .any)["school-more"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the school's page didn't open")
