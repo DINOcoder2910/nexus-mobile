@@ -70,10 +70,16 @@ class StudioDesignPadTests: XCTestCase {
         if tip.waitForExistence(timeout: 1) { tip.tap(); usleep(600_000) }
         for c in words {
             let small = String(c)
-            if small == " " { board.keys["space"].tap(); continue }
+            if small == " " { pressSpace(board); continue }
             let key = board.keys[small]
             if key.exists { key.tap() } else { board.keys[small.uppercased()].tap() }
         }
+    }
+
+    /// The iPad's space bar has another name than the iPhone's: by its place when neither is there.
+    private func pressSpace(_ board: XCUIElement) {
+        for name in ["space", " "] where board.keys[name].exists { board.keys[name].tap(); return }
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
     }
 
     func heard(_ words: String, _ seconds: Double = 20) -> Bool {
@@ -160,17 +166,19 @@ class StudioDesignPadTests: XCTestCase {
         let box = app.textFields["designs-link-box"].firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 5), "a box for the link")
         box.tap()
-        box.typeText("https://example.com/design")
-        app.buttons["designs-link-go"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["designs-link-wrong"].firstMatch.waitForExistence(timeout: 5), "another link says so")
-        // the real one pasted there
-        box.tap()
-        box.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + "nexus://design#" + tail)
+        box.typeText("nexus://design#" + tail)
         app.buttons["designs-link-go"].firstMatch.tap()
         XCTAssertNotNil(onSlide("Winter show", 60), "a pasted link opens it; " + said())
         seen()
         app.buttons["design-back"].firstMatch.tap()
         XCTAssertTrue(app.buttons["design-row"].firstMatch.waitForExistence(timeout: 15), "back at the list")
+        // another website's address
+        link.tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "the box again")
+        box.tap()
+        box.typeText("https://example.com/design")
+        app.buttons["designs-link-go"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["designs-link-wrong"].firstMatch.waitForExistence(timeout: 5), "another link says so")
         // a link pressed somewhere else that starts the app (app.open starts it again): the same way every link in the app goes,
         // nexus://design#… and the website's address alike
         guard let url = URL(string: "nexus://design#" + tail) else { XCTFail("the link"); return }
