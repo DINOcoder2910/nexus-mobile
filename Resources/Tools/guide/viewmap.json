@@ -2061,6 +2061,26 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/stickyNotes",
+    "label": "Sticky notes",
+    "group": "Sidebar foot",
+    "how": [
+     "Sidebar foot",
+     "Sticky notes"
+    ],
+    "presses": 1,
+    "links": [
+     {
+      "to": "page/StickyEditor",
+      "label": "Sticky Editor"
+     }
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/printer",
     "label": "Printer",
     "group": "Opened from a page",
@@ -4615,6 +4635,24 @@
     ],
     "files": [
      "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/StickyEditor",
+    "label": "Sticky Editor (over Sticky notes)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Sticky notes",
+     "Sticky Editor"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/stickyNotes"
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
     ]
    },
    {
@@ -7328,6 +7366,27 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/stickyNotes",
+    "label": "Sticky notes",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Sticky notes"
+    ],
+    "presses": 2,
+    "links": [
+     {
+      "to": "page/StickyEditor",
+      "label": "Sticky Editor"
+     }
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/printer",
     "label": "Printer",
     "group": "Opened from a page",
@@ -9928,6 +9987,25 @@
     ],
     "files": [
      "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/StickyEditor",
+    "label": "Sticky Editor (over Sticky notes)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Sticky notes",
+     "Sticky Editor"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/stickyNotes"
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
     ]
    },
    {
