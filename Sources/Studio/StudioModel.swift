@@ -559,7 +559,7 @@ final class StudioModel {
         }
     }
 
-    private static func fileName(_ name: String) -> String {
+    static func fileName(_ name: String) -> String {
         let bad = CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.newlines).union(.controlCharacters)
         let clean: String = name.components(separatedBy: bad).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         return clean.isEmpty ? "Film" : String(clean.prefix(80))

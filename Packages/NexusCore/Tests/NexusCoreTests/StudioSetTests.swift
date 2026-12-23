@@ -70,6 +70,12 @@ final class StudioSetTests: XCTestCase {
         XCTAssertEqual(entry(s, []).waits, "2 new ads")
     }
 
+    func testALinkHeTyped() {
+        XCTAssertEqual(Studio.address(" tide.example/app "), "https://tide.example/app")
+        XCTAssertEqual(Studio.address("http://tide.example"), "http://tide.example")
+        for no in ["", "tide", "https://", "two words.com", "javascript://a.b", "a..b", "https://tide"] { XCTAssertNil(Studio.address(no), no) }
+    }
+
     func testFileNames() {
         for ok in ["pic-a-1.jpg", "film-a.b-1.mp4", "x"] { XCTAssertTrue(Studio.isPlainFile(ok), ok) }
         for bad in ["", ".", "..", ".set", "a/b.jpg", "..a", "a..b", "a\\b", "é.jpg", "a b.jpg"] { XCTAssertFalse(Studio.isPlainFile(bad), bad) }
@@ -127,7 +133,7 @@ final class StudioSetTests: XCTestCase {
         XCTAssertEqual(e.yes, .making)
         XCTAssertEqual(e.notes.answer?.said, "Making it now.")
         XCTAssertEqual(entry(try sent(launch, at: 30), [make, took(["m1"], 20)]).yes, .wanted, "sent again as a draft: his yes is wanted again")
-        XCTAssertEqual(entry(try sent(launch.replacingOccurrences(of: "\"draft\"", with: "\"made\""), at: 30), []).yes, .none)
+        XCTAssertEqual(entry(try sent(launch.replacingOccurrences(of: "\"draft\"", with: "\"made\""), at: 30), []).yes, .no)
     }
 
     func testWordsForClaudeAndItsAnswer() throws {

@@ -227,6 +227,18 @@ extension Studio {
 
     public static func asksPath(device: String) -> String { "\(folder)/asks/\(BoardHistory.deviceSlug(device)).jsonl" }
 
+    /// What he typed for a link as a whole web address ("tide.example" is one too); nil when it is none.
+    public static func address(_ typed: String) -> String? {
+        let t: String = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return nil }
+        let low: String = t.lowercased()
+        let whole: String = low.hasPrefix("https://") || low.hasPrefix("http://") ? t : "https://\(t)"
+        guard let u = URL(string: whole), let host = u.host, !whole.dropFirst(8).contains("://") else { return nil }
+        let parts: [Substring] = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count >= 2, !parts.contains(where: { $0.isEmpty }) else { return nil }
+        return whole
+    }
+
     /// words.md in its parts, each to copy on its own: a heading and what is under it. Words before the first heading have no title, and
     /// a heading within another says which ("App Store: Title").
     public static func wordParts(_ md: String) -> [(title: String, text: String)] {
@@ -537,12 +549,12 @@ public struct StudioSetEntry: Equatable, Sendable, Identifiable {
     public var coming: Int { shown.pieces.filter { !there.contains($0.file) }.count }
 
     /// His yes is wanted: a draft he hasn't said yes to since the laptop last sent it.
-    public enum Yes: Equatable, Sendable { case none, wanted, waiting, making }
+    public enum Yes: Equatable, Sendable { case no, wanted, waiting, making }
     public var yes: Yes {
-        guard shown.kind == .launch, let b = shown.board, !b.made else { return .none }
+        guard shown.kind == .launch, let b = shown.board, !b.made else { return .no }
         if notes.make != nil { return .waiting }
         if let l = notes.lines.last(where: { $0.what == .make }), let t = l.took, t > sent.at { return .making }
-        return b.beats.isEmpty ? .none : .wanted
+        return b.beats.isEmpty ? .no : .wanted
     }
 
     /// Ads he hasn't said good or leave out to.

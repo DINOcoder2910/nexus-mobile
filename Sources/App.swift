@@ -997,7 +997,7 @@ struct RootView: View {
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
-        case .studio(let id): return id.isEmpty ? "Studio (films kept on this device: Studio/)" : "a film in Studio (Studio/\(id)/)"
+        case .studio(let id): return id.isEmpty ? "Studio (launch films, ads and films kept on this device: Studio/)" : "a film, launch film or ad set in Studio (Studio/\(id)/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
@@ -1156,7 +1156,7 @@ struct RootView: View {
             case .history: ActionsView()
             case .money: MoneyView()
             case .reports: ReportsView()
-            case .studio(let id): if id.isEmpty { StudioView() } else { StudioFilmView(id: id) }
+            case .studio(let id): if id.isEmpty { StudioView() } else { StudioOpen(id: id) }
             case .library: LibraryView()
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
