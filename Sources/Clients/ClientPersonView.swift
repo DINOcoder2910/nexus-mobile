@@ -26,6 +26,8 @@ struct ClientPersonView: View {
     @State private var keeping = false
     /// the draft that is open; none pressed yet is the first
     @State private var opened: String?
+    /// goes up when an edit is over (told by this, not by the focus: Save takes that away before the words are kept)
+    @State private var ended = 0
     /// why a change to the open draft couldn't be kept
     @State private var trouble: String?
     @FocusState private var focus: Box?
@@ -123,14 +125,13 @@ struct ClientPersonView: View {
                 if !inDraft { foot(page) }
             }
             .frame(maxWidth: .infinity)
-            .onChange(of: focus) { was, now in
-                if case .draft(let id)? = now {
-                    // the card's foot over the keyboard, once that is up
-                    show(id, proxy, after: 500, anchor: .bottom)
-                } else if now == nil, case .draft(let id)? = was, lib.typed(client, person, id) == nil {
-                    // saved or let go: its buttons stay in sight over the reply box, which is back
-                    show(opened ?? id, proxy, after: 500, anchor: .bottom)
-                }
+            .onChange(of: focus) {
+                // the card's foot over the keyboard, once that is up
+                if case .draft(let id)? = focus { show(id, proxy, after: 500, anchor: .bottom) }
+            }
+            .onChange(of: ended) {
+                // saved or let go: its buttons stay in sight over the reply box, which is back
+                if let opened { show(opened, proxy, after: 500, anchor: .bottom) }
             }
         }
     }
@@ -469,6 +470,8 @@ struct ClientPersonView: View {
         focus = nil
         trouble = nil
         lib.setTyped(nil, client, person, d.id)
+        if opened == nil { opened = d.id }
+        ended += 1
     }
 
     private func save(_ d: ClientDraft, _ text: String) async {
