@@ -14,6 +14,8 @@ struct BrainBandView: View {
     /// only its head: while he looks for something, or on People and topics (the clusters again, as a list)
     let small: Bool
     @Binding var on: String?
+    /// the words on the button that keeps something
+    let capture: String
     let keep: () -> Void
 
     var body: some View {
@@ -49,7 +51,7 @@ struct BrainBandView: View {
             .accessibilityIdentifier("brain-count")
             Spacer(minLength: 8)
             Button(action: keep) {
-                Label("Capture something", systemImage: "plus")
+                Label(capture, systemImage: "plus")
                     .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
                     .padding(.horizontal, 14).frame(minHeight: 44)
                     .background(Kit.page.opacity(0.75), in: Capsule())

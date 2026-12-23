@@ -38,7 +38,7 @@ struct BrainView: View {
     var body: some View {
         List {
             Section {
-                BrainBandView(kept: items.count, week: week, clusters: clusters, small: show == "topics" || !find.isEmpty, on: $on) {
+                BrainBandView(kept: items.count, week: week, clusters: clusters, small: show == "topics" || !find.isEmpty, on: $on, capture: "Capture something") {
                     store.capture = .init(workstream: nil, parent: nil, plan: nil)
                 }
                 .listRowInsets(EdgeInsets())

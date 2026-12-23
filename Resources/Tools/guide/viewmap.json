@@ -17,6 +17,10 @@
       "label": "Evening Shutdown"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "screen/habits",
       "label": "Habits"
      },
@@ -33,16 +37,24 @@
       "label": ""
      },
      {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
+      "to": "screen/exams",
+      "label": "Finals"
+     },
+     {
+      "to": "screen/home",
+      "label": "since-more"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/EarlierConversations",
@@ -51,10 +63,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
      },
      {
       "to": "page/SessionSheet",
@@ -120,7 +128,11 @@
      }
     ],
     "from": [
-     "screen/home"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/home",
+     "screen/subject"
     ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
@@ -994,6 +1006,9 @@
       "label": "Laptop Chat"
      }
     ],
+    "from": [
+     "screen/today"
+    ],
     "files": [
      "Sources/Screens/HomeView.swift"
     ],
@@ -1477,6 +1492,10 @@
       "label": "Notebook Entry"
      },
      {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -1567,6 +1586,22 @@
      {
       "to": "screen/money",
       "label": "Money"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      },
      {
       "to": "page/SheetLabelView",
@@ -2104,6 +2139,9 @@
       "label": "forecast-move"
      }
     ],
+    "from": [
+     "screen/today"
+    ],
     "files": [
      "Sources/Study/ExamsView.swift"
     ],
@@ -2441,26 +2479,6 @@
     ]
    },
    {
-    "id": "page/ExamsSheet",
-    "label": "Exams (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Exams"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/home",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/YourDay.swift"
-    ]
-   },
-   {
     "id": "page/LessonPlayerView",
     "label": "Lesson Player (over Today)",
     "group": "Opened over a page",
@@ -2485,6 +2503,26 @@
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
+    ]
+   },
+   {
+    "id": "page/ExamsSheet",
+    "label": "Exams (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Exams"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/home",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Screens/YourDay.swift"
     ]
    },
    {
@@ -2516,6 +2554,42 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeMemoryView",
+    "label": "Today › Claude Memory",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Claude Memory"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
+     }
+    ],
+    "from": [
+     "page/FileAsSheetView",
+     "page/SpanishChatView",
+     "page/SpanishHome",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "page/UploadSheetView",
+     "screen/claude",
+     "screen/home",
+     "screen/ideas",
+     "screen/learn",
+     "screen/school",
+     "screen/settings",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeMemoryView.swift"
     ]
    },
    {
@@ -2572,42 +2646,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/ClaudeMemoryView",
-    "label": "Today › Claude Memory",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Claude Memory"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/ClaudeRulesView",
-      "label": "Claude Rules"
-     }
-    ],
-    "from": [
-     "page/FileAsSheetView",
-     "page/SpanishChatView",
-     "page/SpanishHome",
-     "page/SpanishSessionView",
-     "page/SpanishWriteView",
-     "page/UploadSheetView",
-     "screen/claude",
-     "screen/home",
-     "screen/ideas",
-     "screen/learn",
-     "screen/school",
-     "screen/settings",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeMemoryView.swift"
     ]
    },
    {
@@ -3858,8 +3896,31 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
     "from": [
      "page/BrainTopicPage",
+     "page/KeptThing",
      "screen/ideas"
     ],
     "files": [
@@ -3881,6 +3942,26 @@
      {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      }
     ],
     "from": [
@@ -4301,9 +4382,13 @@
      }
     ],
     "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
      "screen/recordings",
      "screen/studyTheme",
-     "screen/studyUnit"
+     "screen/studyUnit",
+     "screen/subject"
     ],
     "files": [
      "Sources/Recordings/RecordingsView.swift"
@@ -4327,7 +4412,11 @@
      }
     ],
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -4345,7 +4434,11 @@
     "presses": 2,
     "viaLink": true,
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -4505,6 +4598,48 @@
     ],
     "files": [
      "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/KeptThing",
+    "label": "A class › Kept Thing",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Kept Thing"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/PersonOverview.swift"
     ]
    },
    {
@@ -5410,6 +5545,10 @@
       "label": "Evening Shutdown"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "screen/habits",
       "label": "Habits"
      },
@@ -5426,16 +5565,24 @@
       "label": ""
      },
      {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
+      "to": "screen/exams",
+      "label": "Finals"
+     },
+     {
+      "to": "screen/home",
+      "label": "since-more"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/EarlierConversations",
@@ -5444,10 +5591,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
      },
      {
       "to": "page/SessionSheet",
@@ -5514,7 +5657,11 @@
      }
     ],
     "from": [
-     "screen/home"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/home",
+     "screen/subject"
     ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
@@ -6400,6 +6547,9 @@
       "label": "Laptop Chat"
      }
     ],
+    "from": [
+     "screen/today"
+    ],
     "files": [
      "Sources/Screens/HomeView.swift"
     ],
@@ -6894,6 +7044,10 @@
       "label": "Notebook Entry"
      },
      {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -6984,6 +7138,22 @@
      {
       "to": "screen/money",
       "label": "Money"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      },
      {
       "to": "page/SheetLabelView",
@@ -7502,8 +7672,13 @@
     "id": "screen/exams",
     "label": "Exams",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Today",
+     "Finals"
+    ],
+    "presses": 2,
+    "viaLink": true,
     "links": [
      {
       "to": "page/AllPapersView",
@@ -7517,6 +7692,9 @@
       "to": "screen/studyUnit",
       "label": "forecast-move"
      }
+    ],
+    "from": [
+     "screen/today"
     ],
     "files": [
      "Sources/Study/ExamsView.swift"
@@ -7860,26 +8038,6 @@
     ]
    },
    {
-    "id": "page/ExamsSheet",
-    "label": "Exams (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Exams"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/home",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/YourDay.swift"
-    ]
-   },
-   {
     "id": "page/LessonPlayerView",
     "label": "Lesson Player (over Today)",
     "group": "Opened over a page",
@@ -7904,6 +8062,26 @@
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
+    ]
+   },
+   {
+    "id": "page/ExamsSheet",
+    "label": "Exams (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Exams"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/home",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Screens/YourDay.swift"
     ]
    },
    {
@@ -7935,6 +8113,42 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeMemoryView",
+    "label": "Today › Claude Memory",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Claude Memory"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
+     }
+    ],
+    "from": [
+     "page/FileAsSheetView",
+     "page/SpanishChatView",
+     "page/SpanishHome",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "page/UploadSheetView",
+     "screen/claude",
+     "screen/home",
+     "screen/ideas",
+     "screen/learn",
+     "screen/school",
+     "screen/settings",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeMemoryView.swift"
     ]
    },
    {
@@ -7991,42 +8205,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/ClaudeMemoryView",
-    "label": "Today › Claude Memory",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Claude Memory"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/ClaudeRulesView",
-      "label": "Claude Rules"
-     }
-    ],
-    "from": [
-     "page/FileAsSheetView",
-     "page/SpanishChatView",
-     "page/SpanishHome",
-     "page/SpanishSessionView",
-     "page/SpanishWriteView",
-     "page/UploadSheetView",
-     "screen/claude",
-     "screen/home",
-     "screen/ideas",
-     "screen/learn",
-     "screen/school",
-     "screen/settings",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeMemoryView.swift"
     ]
    },
    {
@@ -9286,8 +9464,31 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
     "from": [
      "page/BrainTopicPage",
+     "page/KeptThing",
      "screen/ideas"
     ],
     "files": [
@@ -9310,6 +9511,26 @@
      {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      }
     ],
     "from": [
@@ -9749,9 +9970,13 @@
      }
     ],
     "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
      "screen/recordings",
      "screen/studyTheme",
-     "screen/studyUnit"
+     "screen/studyUnit",
+     "screen/subject"
     ],
     "files": [
      "Sources/Recordings/RecordingsView.swift"
@@ -9776,7 +10001,11 @@
      }
     ],
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -9795,7 +10024,11 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -9962,6 +10195,49 @@
     ],
     "files": [
      "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/KeptThing",
+    "label": "A class › Kept Thing",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Kept Thing"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/PersonOverview.swift"
     ]
    },
    {
