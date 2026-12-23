@@ -715,7 +715,7 @@ public enum StudioLine {
         return line("cuts", o, device, now, newId())
     }
 
-    private static func line(_ t: String, _ more: [(String, JSONValue)], _ device: String, _ now: Date, _ id: String) -> String {
+    static func line(_ t: String, _ more: [(String, JSONValue)], _ device: String, _ now: Date, _ id: String) -> String {
         let head: [(String, JSONValue)] = [("id", .string(id)), ("t", .string(t)), ("at", .string(DropFolder.stamp(now))), ("device", .string(device))]
         return JSONValue.object(head + more).text + "\n"
     }
