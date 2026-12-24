@@ -1,0 +1,21 @@
+name: pdf-probe
+# Temporary (Dec 24): what PDFKit writes of a PDF with layers, on macOS and in the iOS simulator
+on:
+  push:
+    branches: ["claude/project-thread-3av4a9"]
+    paths: ["tools/pdfprobe/**"]
+jobs:
+  probe:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: macOS
+        run: swiftc tools/pdfprobe/main.swift -o /tmp/probe-mac && /tmp/probe-mac
+      - name: iOS
+        if: always()
+        run: |
+          xcrun -sdk iphonesimulator swiftc -target x86_64-apple-ios18.0-simulator tools/pdfprobe/main.swift -o /tmp/probe-ios
+          ID=$(xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" >/dev/null
+          xcrun simctl spawn "$ID" /tmp/probe-ios
