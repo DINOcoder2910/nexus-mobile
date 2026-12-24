@@ -70,8 +70,11 @@ class TasksLookTests: XCTestCase {
         openTasks(dark: dark)
         XCTAssertTrue(el("lens-All").exists, "no All lens")
         XCTAssertTrue(el("tasks-sum").exists, "no summary line")
-        XCTAssertTrue(el("task-card").waitForExistence(timeout: 5), "no task card")
         shot("look-tasks-\(mode)")
+        // the line of days and a look-alike pair can fill the iPad's first screen
+        var first = 0
+        while !el("task-card").waitForExistence(timeout: 3) && first < 3 { app.swipeUp(velocity: .slow); first += 1 }
+        XCTAssertTrue(el("task-card").exists, "no task card")
 
         // a card's subtasks open in place (the physics sheet's or Northwestern's)
         let bar = el("card-subcount")

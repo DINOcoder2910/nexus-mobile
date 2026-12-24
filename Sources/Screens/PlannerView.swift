@@ -418,6 +418,8 @@ struct PlannerView: View {
             }
             .padding(.leading, r.line.days[i] ? 6 : 0).padding(.vertical, 2)
             .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
+            // the ring stays its own size to VoiceOver: alone in a cell a task can be dropped on, it was read as wide as the day
+            .accessibilityElement(children: .contain)
         }
     }
 

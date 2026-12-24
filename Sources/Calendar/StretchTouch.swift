@@ -32,6 +32,9 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
     private let hold = UILongPressGestureRecognizer()
     private let grip = UIPanGestureRecognizer()
     private var active = false
+    /// Where the finger came down, along it and in the window: a busy app hears of a hold when the finger has already moved on, and
+    /// the hold then took the day it had got to for the one it began on (a quick move only opened the bar, iPad, Dec 24).
+    private var down: (x: CGFloat, point: CGPoint) = (0, .zero)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -98,7 +101,7 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
 
     @objc private func holding() {
         switch hold.state {
-        case .began: start(hold.location(in: self).x, hold.location(in: nil))
+        case .began: start(down.x, down.point); board?.over(hold.location(in: nil))
         case .changed: board?.over(hold.location(in: nil))
         case .ended: board?.over(hold.location(in: nil)); stop(keep: true)   // a quick drag can end with no change said before
         case .cancelled, .failed: stop(keep: false)
@@ -109,9 +112,7 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
     @objc private func gripping() {
         switch grip.state {
         case .began:
-            // where the finger came down: it has moved a little by the time this begins
-            let moved: CGPoint = grip.translation(in: self)
-            start(grip.location(in: self).x - moved.x, grip.location(in: nil))
+            start(down.x, down.point)
             board?.over(grip.location(in: nil))
         case .changed: board?.over(grip.location(in: nil))
         case .ended: board?.over(grip.location(in: nil)); stop(keep: true)
@@ -155,6 +156,7 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        down = (touch.location(in: self).x, touch.location(in: nil))
         guard g === grip else { return true }
         guard row != nil else { return false }
         return way(touch.location(in: self).x) != .move

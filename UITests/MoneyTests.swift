@@ -74,6 +74,8 @@ class MoneyPadTests: XCTestCase {
         let weigh = el("money-weigh-open")
         XCTAssertTrue(down(to: weigh), "the captured link doesn't wait to be weighed")
         weigh.tap()
+        // a press that only stops the list's slide opens nothing
+        if !el("money-weigh-row").waitForExistence(timeout: 4) && weigh.exists { weigh.tap() }
         XCTAssertTrue(down(to: el("money-weigh-row")), "the captured link isn't under To weigh")
     }
 

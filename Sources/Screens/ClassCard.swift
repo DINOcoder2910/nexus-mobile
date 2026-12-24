@@ -106,7 +106,9 @@ struct ClassCard: View {
                 }
             }
             .disabled(store.snapshot.readOnlyReason != nil)
-            WatchLessonButton(lessons: videos, playing: $playing, small: Device.isPhone, testId: "class-card-watch")
+            WatchLessonButton(lessons: videos, playing: $playing, small: Device.isPhone, testId: "class-card-watch",
+                              // three buttons during a class: beside the word, "In class now · until 10am" broke in two
+                              named: named || phase == "ended" || Device.isPhone)
         }
     }
 
