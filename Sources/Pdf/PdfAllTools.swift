@@ -281,6 +281,8 @@ struct PdfTOcr: View {
     let tab: PdfTab
     @State private var busy = false
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
 
     var body: some View {
         Form {
@@ -292,7 +294,7 @@ struct PdfTOcr: View {
                 if busy { PdfTBusy(text: "Reading the pages…") } else {
                     Button("Recognise text") { run() }.accessibilityIdentifier("pdf-all-run")
                 }
-                if let result { PdfTResult(text: result) }
+                if let result { PdfTResult(text: result, bad: result == failed) }
             }
         }
     }
@@ -308,7 +310,7 @@ struct PdfTOcr: View {
                 if n == 0 { result = "Every page already has text: nothing to recognise."; return }
                 guard PdfTMarks.apply(tab, out, marks, name: "Recognise text") else { return }
                 result = "Recognised the text on \(n) page\(n == 1 ? "" : "s"). Save keeps it."
-            } catch { result = error.localizedDescription }
+            } catch { failed = error.localizedDescription; result = failed }
         }
     }
 }
@@ -354,6 +356,8 @@ struct PdfTCompress: View {
     let tab: PdfTab
     @State private var busy = false
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
 
     var body: some View {
         Form {
@@ -365,7 +369,7 @@ struct PdfTCompress: View {
                 if busy { PdfTBusy(text: "Making it smaller…") } else {
                     Button("Make smaller") { run() }.accessibilityIdentifier("pdf-all-run")
                 }
-                if let result { PdfTResult(text: result) }
+                if let result { PdfTResult(text: result, bad: result == failed) }
             }
         }
     }
@@ -381,7 +385,7 @@ struct PdfTCompress: View {
                 if out.count >= data.count { result = "It is already as small as Nexus can make it (\(PdfTOut.mb(data.count)))."; return }
                 guard PdfTMarks.apply(tab, out, marks, name: "Make smaller") else { return }
                 result = "\(PdfTOut.mb(data.count)) → \(PdfTOut.mb(out.count)). Save keeps it."
-            } catch { result = error.localizedDescription }
+            } catch { failed = error.localizedDescription; result = failed }
         }
     }
 }
@@ -395,6 +399,8 @@ struct PdfTProtect: View {
     @State private var again = ""
     @State private var owner = ""
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
     @State private var made: URL?
 
     var body: some View {
@@ -415,7 +421,7 @@ struct PdfTProtect: View {
                 if !password.isEmpty && !again.isEmpty && password != again {
                     PdfTResult(text: "The two passwords aren't the same.", bad: true)
                 }
-                if let result { PdfTResult(text: result) }
+                if let result { PdfTResult(text: result, bad: result == failed) }
                 if let made, made.pathExtension == "pdf", tab.dataPath != nil {
                     Button("Open the locked copy") {
                         close()
@@ -434,7 +440,7 @@ struct PdfTProtect: View {
             let r = PdfTOut.deliver([(tab.name + " (locked).pdf", out)], tab: tab)
             result = r.words
             made = r.url
-        } catch { result = error.localizedDescription }
+        } catch { failed = error.localizedDescription; result = failed }
     }
 }
 
@@ -442,6 +448,8 @@ struct PdfTUnlock: View {
     let tab: PdfTab
     @State private var password = ""
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
 
     var body: some View {
         Form {
@@ -453,7 +461,7 @@ struct PdfTUnlock: View {
                 }
                 Section {
                     Button("Take the password off") { run() }.disabled(password.isEmpty).accessibilityIdentifier("pdf-all-run")
-                    if let result { PdfTResult(text: result) }
+                    if let result { PdfTResult(text: result, bad: result == failed) }
                 }
             } else {
                 Section { PdfTResult(text: result ?? "This PDF has no password.") }
@@ -469,7 +477,7 @@ struct PdfTUnlock: View {
             if PDFDocument(data: out)?.isLocked != false { result = "Nexus couldn't take the password off."; return }
             guard PdfTMarks.apply(tab, out, marks, name: "Take the password off") else { return }
             result = "The password is off. Save keeps it that way."
-        } catch { result = error.localizedDescription }
+        } catch { failed = error.localizedDescription; result = failed }
     }
 }
 
@@ -481,6 +489,8 @@ struct PdfTRedact: View {
     @State private var looked = false
     @State private var busy = false
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
     @FocusState private var typing: Bool
 
     private var count: Int { found.values.reduce(0) { $0 + $1.count } }
@@ -513,7 +523,7 @@ struct PdfTRedact: View {
                 if busy { PdfTBusy(text: "Blacking out and reading the pages again…") } else if looked && count > 0 {
                     Button("Redact \(count) place\(count == 1 ? "" : "s")", role: .destructive) { run() }.accessibilityIdentifier("pdf-all-run")
                 }
-                if let result { PdfTResult(text: result) }
+                if let result { PdfTResult(text: result, bad: result == failed) }
             } footer: {
                 Text("Redacting is for good: those pages become pictures with the words blacked out (their other words recognised again, so the page can still be searched), and the hidden words are nowhere in the file.\(tab.layers?.hidden.isEmpty == false ? " The layers hidden now are taken out of the PDF too." : "") Undo puts them back until you save.")
             }
@@ -557,7 +567,7 @@ struct PdfTRedact: View {
                 found = [:]
                 looked = false
                 result = "Blacked out \(n) place\(n == 1 ? "" : "s") for good. Save keeps it."
-            } catch { result = error.localizedDescription }
+            } catch { failed = error.localizedDescription; result = failed }
         }
     }
 }
@@ -565,6 +575,8 @@ struct PdfTRedact: View {
 struct PdfTScrub: View {
     let tab: PdfTab
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
     @State private var busy = false
 
     var body: some View {
@@ -577,7 +589,7 @@ struct PdfTScrub: View {
                 if busy { PdfTBusy(text: "Taking it out…") } else {
                     Button("Remove hidden information") { run() }.accessibilityIdentifier("pdf-all-run")
                 }
-                if let result { PdfTResult(text: result) }
+                if let result { PdfTResult(text: result, bad: result == failed) }
             }
         }
     }
@@ -594,7 +606,7 @@ struct PdfTScrub: View {
                 guard PdfTMarks.apply(tab, out, marks, name: "Remove hidden information") else { return }
                 let took = PdfTWork.scrubbed(n, layers: less.took)
                 result = took.isEmpty ? "There was nothing hidden to take out." : "Took out \(took). Save keeps it."
-            } catch { result = error.localizedDescription }
+            } catch { failed = error.localizedDescription; result = failed }
         }
     }
 }
