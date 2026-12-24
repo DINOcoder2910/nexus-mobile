@@ -231,5 +231,7 @@ struct DictationLine: View {
             }
         }
         .font(.nx(.footnote))
+        // (or the List makes the whole row the menu's button, and VoiceOver presses its empty middle)
+        .accessibilityElement(children: .contain)
     }
 }

@@ -59,8 +59,14 @@ class WhatRunsWherePadTests: XCTestCase {
         }
         let part = app.buttons["settings-part-Claude"].firstMatch
         XCTAssertTrue(part.waitForExistence(timeout: 10), "Settings has no Claude part")
-        let strip = app.scrollViews["settings-parts"].firstMatch
-        for _ in 0..<4 where !part.isHittable && strip.exists { strip.swipeLeft() }
+        // (asking a chip past the edge whether it can be tapped stops the test: its place says it, and the strip is dragged by a point)
+        let window = app.windows.firstMatch.frame
+        let y = app.buttons["settings-part-Devices"].firstMatch.frame.midY
+        for _ in 0..<4 where !window.insetBy(dx: 12, dy: 0).contains(part.frame) || part.frame.isEmpty {
+            let on = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+            on.withOffset(CGVector(dx: window.width * 0.8, dy: y - window.minY))
+                .press(forDuration: 0.05, thenDragTo: on.withOffset(CGVector(dx: window.width * 0.3, dy: y - window.minY)), withVelocity: .default, thenHoldForDuration: 0.1)
+        }
         part.tap()
     }
 
@@ -103,7 +109,9 @@ class WhatRunsWherePadTests: XCTestCase {
         XCTAssertFalse(app.buttons["dictation-said"].firstMatch.exists, "plain dictation offers the exact words")
 
         // Clean, from the menu under the mic (a hold on the mic has the same one)
-        app.buttons["dictation-kind"].firstMatch.tap()
+        // (on its words: a List can give the whole row to its one button, whose middle is empty)
+        let kind = app.buttons["dictation-kind"].firstMatch
+        kind.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 45, dy: 0)).tap()
         let clean = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT label BEGINSWITH %@", "Clean", "Clean words")).firstMatch
         XCTAssertTrue(clean.waitForExistence(timeout: 5), "no Clean in the menu")
         shot("kinds")
