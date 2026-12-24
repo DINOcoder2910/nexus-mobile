@@ -329,6 +329,7 @@ final class PdfTab: Identifiable {
     /// the PDF as Save writes it: PDFKit's file with the form's scripts put back as Acrobat keeps them, and one with layers whole
     /// (a signed one nothing was changed in: its own bytes, untouched)
     func bytes() -> Data? {
+        endTyping()
         if let exactData { return exactData }
         guard let d = wholeDoc(), let plain = d.dataRepresentation() else { return nil }
         var data = PdfMarkAnnotation.stamped(d, plain)
@@ -610,6 +611,7 @@ final class PdfTab: Identifiable {
 
     /// the picked pages (from 0) of the whole PDF as a file of their own, with its layers
     func picked(_ pages: [Int]) -> Data? {
+        endTyping()
         guard let d = wholeDoc(), let made = subset(pages, of: d)?.dataRepresentation() else { return nil }
         guard PdfLayerList.has(d), !d.isEncrypted, let all = bytes() else { return made }
         let list = pages.compactMap { i in d.page(at: i).map { PdfWhole.Page(from: (0, i), turn: $0.rotation) } }
@@ -618,6 +620,7 @@ final class PdfTab: Identifiable {
 
     /// the picked pages (from 0) as a PDF of their own, with the layers that show (`of`: of this document instead)
     func subset(_ pages: [Int], of whole: PDFDocument? = nil) -> PDFDocument? {
+        endTyping()
         guard let d = whole ?? doc, let data = d.dataRepresentation(), let copy = PDFDocument(data: data) else { return nil }
         let keep = Set(pages)
         for i in stride(from: copy.pageCount - 1, through: 0, by: -1) where !keep.contains(i) { copy.removePage(at: i) }

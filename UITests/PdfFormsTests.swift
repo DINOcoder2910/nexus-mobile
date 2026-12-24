@@ -127,9 +127,8 @@ class PdfFormsTests: XCTestCase {
         onPage(255, 193).tap()
         sleep(2)
         typeKeys("12.5")
-        onPage(450, 420).tap()
-        sleep(1)
         shot("pdf-form-filled")
+        // straight from typing, the box still open: what was typed counts (and the page beside the form lies under the keyboard)
 
         el("pdf-more").tap()
         menuItem("pdf-form-data", "Form data…").tap()

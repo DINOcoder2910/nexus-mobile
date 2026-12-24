@@ -149,6 +149,7 @@ extension PdfTab {
 
     /// The PDF with only what shows in it, for printing (the laptop's `only`).
     func shownBytes() -> Data? {
+        endTyping()
         guard flat, let d = doc, let plain = d.dataRepresentation() else { return bytes() }
         return PdfMarkAnnotation.stamped(d, plain)
     }

@@ -383,9 +383,19 @@ extension PdfTab {
         if changed { exactData = nil; dirty = true }
     }
 
+    /// The box being typed in closed: PDFKit puts what was typed into the form only then, so without this the last answer was
+    /// missing from Save, Print and Form data when they were pressed straight after typing it.
+    func endTyping() {
+        guard form == nil, let v = view, Self.typing(in: v) else { return }
+        v.endEditing(true)
+        recalc()
+    }
+    private static func typing(in v: UIView) -> Bool { v.subviews.contains { ($0.isFirstResponder && $0 is UITextInput) || typing(in: $0) } }
+
     /// the form's data, field by field
     func formValues() -> [PdfForms.FieldValue] {
-        widgets().sorted { $0.key < $1.key }.compactMap { name, ws in
+        endTyping()
+        return widgets().sorted { $0.key < $1.key }.compactMap { name, ws in
             guard !name.isEmpty, let a = ws.first else { return nil }
             let kind: PdfField.Kind = a.widgetFieldType == .button ? (a.widgetControlType == .radioButtonControl ? .radio : .check)
                 : a.widgetFieldType == .choice ? (a.isListChoice ? .list : .dropdown) : a.widgetFieldType == .signature ? .signature : .text
@@ -844,6 +854,11 @@ struct PdfFormDataSheet: View {
                 }
             }
             .onAppear { answers = tab.formValues() }
+            .task {
+                // (the box this sheet closed by opening over it may give its answer, and the sums their total, only now)
+                try? await Task.sleep(for: .milliseconds(400))
+                answers = tab.formValues()
+            }
             .navigationTitle("Form data")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
