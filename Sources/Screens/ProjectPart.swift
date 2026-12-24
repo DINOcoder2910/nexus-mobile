@@ -14,6 +14,8 @@ struct ProjectPart: View {
     @Environment(NexusStore.self) private var store
     let workstream: Workstream
     var part: Part = .all
+    /// an IA's page (the laptop's ProjectGlance `plain`): its questions, and its log once it has one; no stage, pulse or Claude project
+    var plain = false
 
     @State private var standing = Projects.Standing()
     @State private var log: [Projects.LogEntry] = []
@@ -36,10 +38,10 @@ struct ProjectPart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            if part != .side { standingCard }
+            if part != .side && !plain { standingCard }
             if isMoneyIdeas && part != .main { MoneyProjectCard() }
             // the side column's top on a wide iPad; under where it stands on the iPhone and a narrow window
-            if part != .main { pulseCard }
+            if part != .main && !plain { pulseCard }
             let qs = part == .main ? [] : questions
             if !qs.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
@@ -54,8 +56,8 @@ struct ProjectPart: View {
                 }
             }
             if !messages.isEmpty && part != .main { messagesCard }
-            if part != .side { ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject) }
-            if part != .side { logCard }
+            if part != .side && !plain { ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject) }
+            if part != .side && !(plain && log.isEmpty) { logCard }
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
         .task(id: workstream.id) {

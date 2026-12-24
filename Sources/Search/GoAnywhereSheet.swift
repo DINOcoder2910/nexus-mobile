@@ -573,6 +573,7 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
         if s.isDataFolder { place("reports", "Reports", "chart.bar.xaxis", .reports, sub: "monthly figures as a dashboard, and a report of every month", also: "live report dashboard sheet excel csv company numbers") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
+        if !IAFacts.all(store).isEmpty { place("ias", "IAs", "text.book.closed", .ias, sub: "each IA's feedback, words and dates", also: "internal assessment teacher comments") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")

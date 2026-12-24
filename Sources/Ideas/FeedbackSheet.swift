@@ -234,6 +234,8 @@ extension Screen {
         case .money: return "Money"
         case .reports: return "Reports"
         case .library: return "Research library"
+        case .ias: return "IAs"
+        case .latex: return "LaTeX"
         case .browser: return "Browser"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"

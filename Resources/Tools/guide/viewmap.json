@@ -993,6 +993,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      }
     ],
     "from": [
@@ -1351,6 +1355,10 @@
       "label": "Spanish Home"
      },
      {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
      },
@@ -1397,6 +1405,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      },
      {
       "to": "screen/library",
@@ -1553,6 +1565,7 @@
     ],
     "from": [
      "screen/home",
+     "screen/ias",
      "screen/second",
      "screen/today"
     ],
@@ -2309,6 +2322,46 @@
      "Sources/Screens/SecondScreenView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/ias",
+    "label": "IAs",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Screens/IAsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/latex",
+    "label": "Latex",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Latex"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Writing/LatexView.swift"
+    ]
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -4369,6 +4422,25 @@
     ],
     "files": [
      "Sources/Messages/StudyFriends.swift"
+    ]
+   },
+   {
+    "id": "page/IAFeedbackSheet",
+    "label": "IAFeedback (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "IAFeedback"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/ias",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/IAFeedbackSheet.swift"
     ]
    },
    {
@@ -6283,6 +6355,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      }
     ],
     "from": [
@@ -6650,6 +6726,10 @@
       "label": "Spanish Home"
      },
      {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
      },
@@ -6696,6 +6776,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      },
      {
       "to": "screen/library",
@@ -6852,6 +6936,7 @@
     ],
     "from": [
      "screen/home",
+     "screen/ias",
      "screen/second",
      "screen/today"
     ],
@@ -7610,6 +7695,51 @@
      "Sources/Screens/SecondScreenView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/ias",
+    "label": "IAs",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "IAs"
+    ],
+    "presses": 2,
+    "links": [
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Screens/IAsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/latex",
+    "label": "Latex",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Latex"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Writing/LatexView.swift"
+    ]
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -9706,6 +9836,26 @@
     ],
     "files": [
      "Sources/Messages/StudyFriends.swift"
+    ]
+   },
+   {
+    "id": "page/IAFeedbackSheet",
+    "label": "IAFeedback (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "IAFeedback"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/ias",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/IAFeedbackSheet.swift"
     ]
    },
    {

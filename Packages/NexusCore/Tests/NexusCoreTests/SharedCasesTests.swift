@@ -27,7 +27,38 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "sometime", "status", "sync-transfers", "talk", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "ias", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "sometime", "status", "sync-transfers", "talk", "tutor"])
+    }
+
+    /// ias/cases.json: which projects are IAs, and how one IA's two files become its page: each piece's place, what is counted and
+    /// the To do list's groups (IA; the laptop's backend ias.rs).
+    func testIAs() throws {
+        let c = try cases("ias")
+        let kinds = c["kinds"]?.array ?? [], views = c["views"]?.array ?? []
+        XCTAssertFalse(kinds.isEmpty || views.isEmpty)
+        for k in kinds {
+            let name = k["name"]?.string ?? ""
+            XCTAssertEqual(IA.kind(name)?.rawValue, k["kind"]?.string, name)
+        }
+        for v in views {
+            let about = v["name"]?.string ?? ""
+            let docs: JSONValue? = v["docs"]?.object == nil ? nil : v["docs"]
+            let ia = IA(kind: .science, ia: v["ia"] ?? .null, docs: docs)
+            let want = v["expect"]
+            let wantPlaces: [(String, JSONValue)] = want?["places"]?.object ?? []
+            XCTAssertEqual(ia.items.count, wantPlaces.count, about)
+            for (id, place) in wantPlaces {
+                XCTAssertEqual(ia.items.first { $0.itemId == id }?.place.rawValue, place.string, "\(about): \(id)")
+            }
+            let n = want?["counts"]
+            func count(_ k: String) -> Int { Int(n?[k]?.number ?? -1) }
+            XCTAssertEqual(ia.counts, IA.Counts(todo: count("todo"), answered: count("answered"), settled: count("settled"), notes: count("notes")), about)
+            let got: [String] = ia.groups().map { g in g.part + ": " + g.items.map(\.itemId).joined(separator: ",") }
+            let groups: [String] = (want?["groups"]?.array ?? []).map { g in
+                (g["part"]?.string ?? "") + ": " + (g["ids"]?.array ?? []).compactMap(\.string).joined(separator: ",")
+            }
+            XCTAssertEqual(got, groups, about)
+        }
     }
 
     /// memory-evidence/cases.json `parse`: a topic file of Claude's memory read as its facts, each with the lines indented under it
