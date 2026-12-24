@@ -285,10 +285,12 @@ struct LaptopRemoteView: View {
                     }
                 }
                 if DeviceLinkService.testing {
-                    Text("Got: " + PadFake.shared.got.suffix(10).joined(separator: " "))
-                        .font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("remote-got")
-                    Text("Pointer at \(PadFake.shared.pointer.x), \(PadFake.shared.pointer.y)")
-                        .font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("remote-pointer")
+                    // one row: under the keyboard every line counts
+                    HStack(spacing: 14) {
+                        Text("Got: " + PadFake.shared.got.suffix(10).joined(separator: " ")).accessibilityIdentifier("remote-got")
+                        Text("Pointer at \(PadFake.shared.pointer.x), \(PadFake.shared.pointer.y)").accessibilityIdentifier("remote-pointer")
+                    }
+                    .font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
             .padding(16)
@@ -401,6 +403,10 @@ struct LaptopRemoteView: View {
 
     // MARK: the touchpad
 
+    /// While the keyboard is up the pointer's part gives way: a small pad, and the buttons under it wait (a tap on the pad still
+    /// clicks). At its full height the page had no room over the keyboard and slid up, Keys, Nexus and Windows under the top bar.
+    private var typing: Bool { KeyboardWatch.shared.up }
+
     /// the pointer: with a finger, or with the head
     private var touchpad: some View {
         VStack(spacing: 10) {
@@ -428,14 +434,18 @@ struct LaptopRemoteView: View {
                 .kitSurface()
                 .overlay(RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous).stroke(Kit.line))
                 .overlay(alignment: .bottom) {
-                    Text("Tap to click · two fingers to scroll or right-click · hold, then move, to drag")
-                        .font(.nx(.caption)).foregroundStyle(Kit.faint).multilineTextAlignment(.center)
-                        .padding(12).allowsHitTesting(false)
+                    if !typing {
+                        Text("Tap to click · two fingers to scroll or right-click · hold, then move, to drag")
+                            .font(.nx(.caption)).foregroundStyle(Kit.faint).multilineTextAlignment(.center)
+                            .padding(12).allowsHitTesting(false)
+                    }
                 }
-                .frame(minHeight: 260)
-            HStack(spacing: 10) {
-                wideButton("Left click", id: "remote-left") { link.send(PadRemote.click(0, times: 1)) }
-                wideButton("Right click", id: "remote-right") { link.send(PadRemote.click(2, times: 1)) }
+                .frame(minHeight: typing ? 60 : 260)
+            if !typing {
+                HStack(spacing: 10) {
+                    wideButton("Left click", id: "remote-left") { link.send(PadRemote.click(0, times: 1)) }
+                    wideButton("Right click", id: "remote-right") { link.send(PadRemote.click(2, times: 1)) }
+                }
             }
         }
     }
@@ -562,7 +572,8 @@ struct LaptopRemoteView: View {
             if link.live { link.send(PadRemote.go(id)) } else if hub { press(id) }
         } label: {
             Label(name, systemImage: icon)
-                .font(.nx(.subheadline))
+                .font(.nx(.subheadline)).lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .kitSurface(radius: Kit.controlRadius)
                 .contentShape(Rectangle())

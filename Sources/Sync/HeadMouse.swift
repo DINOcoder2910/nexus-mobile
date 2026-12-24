@@ -249,26 +249,29 @@ struct HeadMousePanel: View {
             note
             Button { head.click(0) } label: {
                 Text("Click").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
-                    .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: KeyboardWatch.shared.up ? 60 : 120, maxHeight: .infinity)
                     .kitSurface()
                     .overlay(RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous).stroke(Kit.line))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("remote-head-click")
-            HStack(spacing: 10) {
-                wide("Right click", id: "remote-head-right") { head.click(2) }
-                wide("Recentre", id: "remote-head-recentre") { head.recentre() }
-                    .disabled(head.state != .working)
+            // (typing: only Click stays, so the page fits over the keyboard)
+            if !KeyboardWatch.shared.up {
+                HStack(spacing: 10) {
+                    wide("Right click", id: "remote-head-right") { head.click(2) }
+                    wide("Recentre", id: "remote-head-recentre") { head.recentre() }
+                        .disabled(head.state != .working)
+                }
+                HStack(spacing: 12) {
+                    Text("Speed").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                    Slider(value: $speed, in: HeadPointer.speeds) { Text("Speed") }
+                        .accessibilityIdentifier("remote-head-speed")
+                }
+                Toggle("Click by staying still", isOn: $dwell)
+                    .font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                    .accessibilityIdentifier("remote-head-dwell")
             }
-            HStack(spacing: 12) {
-                Text("Speed").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
-                Slider(value: $speed, in: HeadPointer.speeds) { Text("Speed") }
-                    .accessibilityIdentifier("remote-head-speed")
-            }
-            Toggle("Click by staying still", isOn: $dwell)
-                .font(.nx(.subheadline)).foregroundStyle(Kit.ink)
-                .accessibilityIdentifier("remote-head-dwell")
         }
     }
 

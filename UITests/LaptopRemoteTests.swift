@@ -118,6 +118,10 @@ class LaptopRemoteTests: XCTestCase {
         type.tap()
         type.typeText("hi")
         waitGot("t", "typing didn't reach the laptop")
+        // the page fits over the keyboard: the parts are still under the top bar's foot, where they can be tapped
+        shot("typing-\(mode)")
+        let parts = app.segmentedControls.firstMatch
+        XCTAssertGreaterThan(parts.frame.minY, el("remote-done").frame.maxY - 4, "the parts slid under the top bar while typing")
 
         // a place in Nexus there
         part("Nexus")
