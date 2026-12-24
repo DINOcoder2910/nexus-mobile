@@ -14,15 +14,10 @@ import UIKit
 struct PrinterScreen: View {
     var embedded = false
     @Environment(NexusStore.self) private var store
-    @Environment(\.openURL) private var openURL
     @State private var now: Printer.Now?
     @State private var archive: [Printer.Archived] = []
-    @State private var camera = PrinterCamera()
-    @State private var watching = false
-    @State private var setup = false
     @State private var playing: PlayItem?
     @State private var spot = false
-    @AppStorage("printerIP") private var ip = ""
 
     struct PlayItem: Identifiable { var folder: String; var file: String; var title: String; var id: String { folder + "/" + file } }
 
@@ -31,7 +26,7 @@ struct PrinterScreen: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 22) {
             Text(lede).font(.nx(.callout)).foregroundStyle(Kit.muted)
-            live
+            PrinterLive(now: now, spot: spot, setSpot: setSpot)
             if !archive.isEmpty { archiveSection }
         }
     }
@@ -62,17 +57,7 @@ struct PrinterScreen: View {
                 read()
             }
         }
-        .onChange(of: now?.busy ?? false) { _, busy in if busy, canWatch, !camera.running { start() } }
-        .onDisappear { camera.stop() }
-        .sheet(isPresented: $setup) { PrinterCameraSetup(onDone: { setup = false; start() }) }
         .sheet(item: $playing) { p in TimelapsePlayer(url: root.appendingPathComponent(p.folder).appendingPathComponent(p.file), title: p.title) }
-    }
-
-    private var canWatch: Bool { !ip.isEmpty && !(Keychain.get("printer", service: PrinterCameraSetup.service) ?? "").isEmpty }
-    private func start() {
-        guard canWatch, let code = Keychain.get("printer", service: PrinterCameraSetup.service) else { setup = true; return }
-        watching = true
-        camera.start(ip: ip, code: code)
     }
 
     /// one switch for every device: the laptop reads printer/settings.json before it spots anything
@@ -89,16 +74,69 @@ struct PrinterScreen: View {
 
     private func read() {
         let r = root
-        if let d = try? Data(contentsOf: r.appendingPathComponent("printer/now.json")) { now = Printer.now(String(decoding: d, as: UTF8.self)) }
+        if let n = Printer.now(root: r) { now = n }
         spot = Printer.spotOn((try? Data(contentsOf: r.appendingPathComponent("printer/settings.json"))).map { String(decoding: $0, as: UTF8.self) })
         archive = Printer.archive(root: r)
-        if now?.busy == true, canWatch, !camera.running, !watching { start() }
+    }
+}
+
+// MARK: live
+
+/// The printer live: its camera, what it prints and how far, its temperatures, problems, messages and filament. One view for the
+/// printer's page and for the Second screen (Dec 24 2026), where it stands on its own (`open`: its title goes to the printer) without
+/// the page's settings. The camera is on while a print runs, unless `auto` is off or he hid it, and only while this view shows: the
+/// printer serves few connections, so it closes when the view goes or the app leaves the front.
+struct PrinterLive: View {
+    let now: Printer.Now?
+    /// what watching for problems found is shown (the page's switch, `printer/settings.json`)
+    let spot: Bool
+    /// the page's own: turning that watching on or off. nil leaves the switch and the camera's settings out
+    var setSpot: ((Bool) -> Void)?
+    var auto = true
+    var open: (() -> Void)?
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
+    @State private var camera = PrinterCamera()
+    @State private var watching = false
+    /// he hid it: it doesn't come on by itself again
+    @State private var hidden = false
+    @State private var setup = false
+    @AppStorage("printerIP") private var ip = ""
+
+    private var canWatch: Bool { !ip.isEmpty && !(Keychain.get("printer", service: PrinterCameraSetup.service) ?? "").isEmpty }
+    /// Watch live: the camera, or its setup where this device has none
+    private func start() {
+        guard canWatch, let code = Keychain.get("printer", service: PrinterCameraSetup.service) else { setup = true; return }
+        hidden = false
+        watching = true
+        camera.start(ip: ip, code: code)
+    }
+    private func toggle() {
+        guard watching else { start(); return }
+        watching = false
+        hidden = true
+        camera.stop()
+    }
+    /// on by itself: it was on before the view or the app went away, or a print runs. Never the setup.
+    private func resume() {
+        guard canWatch, !camera.running, watching || (auto && !hidden && now?.busy == true) else { return }
+        start()
     }
 
-    // MARK: live
+    var body: some View {
+        card
+            .onAppear { resume() }
+            .onDisappear { camera.stop() }
+            .onChange(of: now?.busy ?? false) { resume() }
+            .onChange(of: phase) { _, to in
+                if to == .background { camera.stop() } else if to == .active { resume() }
+            }
+            .sheet(isPresented: $setup) { PrinterCameraSetup(onDone: { setup = false; start() }) }
+    }
 
-    @ViewBuilder private var live: some View {
-        VStack(alignment: .leading, spacing: 14) {
+    /// the camera's picture, while it is on
+    private var picture: some View {
+        Group {
             if watching || camera.image != nil {
                 ZStack(alignment: .topLeading) {
                     if let img = camera.image {
@@ -122,19 +160,49 @@ struct PrinterScreen: View {
                 .clipShape(RoundedRectangle(cornerRadius: Kit.controlRadius))
                 .frame(maxWidth: 720)
             }
+        }
+    }
+
+    /// Watch live or Hide the camera, and the page's way to the camera's settings
+    private var cameraButtons: some View {
+        Group {
             HStack(spacing: 8) {
-                Button { if watching { watching = false; camera.stop() } else { start() } } label: {
+                Button { toggle() } label: {
                     Label(watching ? "Hide the camera" : "Watch live", systemImage: "video")
                 }
                 .softButton().accessibilityIdentifier("printer-camera-toggle")
                 Button { setup = true } label: { Label("Camera", systemImage: "gearshape") }.buttonStyle(.borderless).accessibilityIdentifier("printer-camera-setup")
             }
+        }
+    }
+
+    private func title(_ n: Printer.Now) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(n.words).font(.nx(.caption, .semibold)).padding(.horizontal, 9).padding(.vertical, 2)
+                .background(n.busy ? Kit.accentWash : Kit.hover, in: Capsule()).foregroundStyle(n.busy ? Theme.accent : Kit.muted)
+            Text(n.job.isEmpty ? "Nothing printing" : n.job).font(.nx(.title3, .semibold)).multilineTextAlignment(.leading).accessibilityIdentifier("printer-job")
+            Text("as of \(String(n.at.suffix(5)))").font(.nx(.caption)).foregroundStyle(Kit.faint)
+        }
+    }
+
+    /// what the printer last told
+    private var told: some View {
+        VStack(alignment: .leading, spacing: 14) {
             if let n = now {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(n.words).font(.nx(.caption, .semibold)).padding(.horizontal, 9).padding(.vertical, 2)
-                        .background(n.busy ? Kit.accentWash : Kit.hover, in: Capsule()).foregroundStyle(n.busy ? Theme.accent : Kit.muted)
-                    Text(n.job.isEmpty ? "Nothing printing" : n.job).font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-job")
-                    Text("as of \(String(n.at.suffix(5)))").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                if let open {
+                    Button(action: open) {
+                        HStack(spacing: 8) {
+                            title(n)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens the 3D printer")
+                    .accessibilityIdentifier("printer-open")
+                } else {
+                    title(n)
                 }
                 if n.busy, let p = n.percent { ProgressView(value: Double(p), total: 100).tint(Theme.accent) }
                 facts(n)
@@ -183,16 +251,32 @@ struct PrinterScreen: View {
             } else {
                 Text("The laptop hasn’t told how the printer is yet (it watches while Nexus runs there).").font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
-            Toggle(isOn: Binding(get: { spot }, set: { setSpot($0) })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Watch my prints for problems").font(.nx(.callout, .semibold))
-                    Text("A notice on your phone and laptop when a print pauses, stops moving, runs too hot or cold, or the printer reports a problem. The laptop watches; Nexus never pauses or changes a print.")
-                        .font(.nx(.caption)).foregroundStyle(Kit.muted)
-                }
-            }
-            .tint(Theme.accent)
-            .accessibilityIdentifier("printer-spot")
         }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            picture
+            if open == nil { cameraButtons }
+            told
+            if open != nil {
+                // on its own card, one quiet word (this device's setup opens from it where there is none)
+                Button { toggle() } label: { Label(watching ? "Hide the camera" : "Watch live", systemImage: "video").font(.nx(.callout)).frame(minHeight: 32).contentShape(Rectangle()) }
+                    .buttonStyle(.borderless).tint(Theme.accent).accessibilityIdentifier("printer-camera-toggle")
+            }
+            if let setSpot {
+                Toggle(isOn: Binding(get: { spot }, set: { setSpot($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Watch my prints for problems").font(.nx(.callout, .semibold))
+                        Text("A notice on your phone and laptop when a print pauses, stops moving, runs too hot or cold, or the printer reports a problem. The laptop watches; Nexus never pauses or changes a print.")
+                            .font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    }
+                }
+                .tint(Theme.accent)
+                .accessibilityIdentifier("printer-spot")
+            }
+        }
+        .frame(maxWidth: open == nil ? nil : .infinity, alignment: .leading)
         .padding(16)
         .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius))
     }
@@ -223,9 +307,11 @@ struct PrinterScreen: View {
             Text(small).font(.nx(.caption)).foregroundStyle(Kit.faint)
         }
     }
+}
 
-    // MARK: the archive
+// MARK: the archive
 
+extension PrinterScreen {
     private var archiveSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
@@ -287,8 +373,17 @@ struct PrinterScreen: View {
     @ObservationIgnored private var conn: NWConnection?
     @ObservationIgnored private var reader = Printer.CameraReader()
 
+    /// the one that is open: the printer serves few connections, so a second place that watches takes it over (another window, or the
+    /// printer's page opened from the Second screen)
+    private static weak var on: PrinterCamera?
+
     func start(ip: String, code: String) {
         stop()
+        if let other = Self.on, other !== self, other.running {
+            other.stop()
+            other.error = "The camera is on in another place in Nexus."
+        }
+        Self.on = self
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, _, done in done(true) }, .global())
         let c = NWConnection(host: NWEndpoint.Host(ip), port: 6000, using: NWParameters(tls: tls, tcp: NWProtocolTCP.Options()))
@@ -331,6 +426,7 @@ struct PrinterScreen: View {
         conn?.cancel()
         conn = nil
         running = false
+        image = nil // the last picture isn't live any more
     }
 }
 
