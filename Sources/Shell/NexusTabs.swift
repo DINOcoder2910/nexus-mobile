@@ -42,6 +42,8 @@ final class NavTabs {
     /// (Dec 18 2026, his "dragging tabs to split and dock and overlay doesnt work") a tab held and dragged: the page shows where it
     /// can go (TabDropZones): beside on the left or right (split), floating over the page, or docked at the right edge
     var dragging: UUID?
+    /// the tab last held (it may have been for its hold menu, not a drag); `dragging` once it is over the page
+    @ObservationIgnored var held: UUID?
     /// tabs docked at the right edge, out of the row: icons on a strip there (DockStrip), as the laptop's side docks
     var docked: [NavTab] = []
     /// the docked tab floating over the page now (tap its icon again, or fold it, and it goes back to its icon)
@@ -115,6 +117,17 @@ final class NavTabs {
     // MARK: dragged tabs (Dec 18 2026): the row's order, the page's sides, the dock
 
     static let tabDragPrefix = "nexus-tab-id:"
+    /// what a dragged tab is known by over the page (a dragged task or text is only text)
+    static let tabType = UTType(importedAs: "app.nexus.tab", conformingTo: .data)
+    static func tabItem(_ id: UUID) -> NSItemProvider {
+        let words = tabDragPrefix + id.uuidString
+        let p = NSItemProvider(object: words as NSString)
+        p.registerDataRepresentation(forTypeIdentifier: tabType.identifier, visibility: .all) { give in
+            give(Data(words.utf8), nil)
+            return nil
+        }
+        return p
+    }
     static func draggedTab(_ text: String) -> UUID? {
         text.hasPrefix(tabDragPrefix) ? UUID(uuidString: String(text.dropFirst(tabDragPrefix.count))) : nil
     }
@@ -230,8 +243,9 @@ struct TabRow: View {
     @State private var picked: Set<UUID> = []
 
     var body: some View {
-        // folded, the row takes no room at all: its handle sits in the status bar's strip above (TabHandle, Dec 18 2026: his "it
-        // doesnt collapse fully, even when collapsed it still takes up screen space"); its keys stay
+        // folded, the row takes no room at all (Dec 18 2026: his "it doesnt collapse fully, even when collapsed it still takes up
+        // screen space"); its keys stay. The button that brings it back is in the screen's own bar, left of Claude's, and on a
+        // board in the board's bar and menu: iPadOS keeps every tap in the status bar's strip, where a handle stood (Dec 24 2026)
         Group {
             if writing ? tabs.peek : tabs.shown {
                 row.dropDestination(for: String.self) { items, _ in TabRow.drop(items, tabs: tabs, open: open) }
@@ -243,7 +257,7 @@ struct TabRow: View {
         .onReceive(NotificationCenter.default.publisher(for: NavTabs.closeSites)) { n in closeSites(n) }
     }
 
-    /// sidebar rows dropped on the row (or its handle) open as tabs; a docked tab dropped there comes back into the row
+    /// sidebar rows dropped on the row open as tabs; a docked tab dropped there comes back into the row
     static func drop(_ items: [String], tabs: NavTabs, open: (Screen) -> Void) -> Bool {
         let screens = items.compactMap(NavTabs.dropped)
         for s in screens { open(s) }
@@ -406,9 +420,8 @@ struct TabRow: View {
         // (Dec 18 2026) hold a tab and drag it: onto the page (TabDropZones: beside on either side, floating over it, docked at the
         // edge), onto another tab (it goes before that one), or along the row
         .onDrag {
-            let id = t.id
-            DispatchQueue.main.async { withAnimation(.snappy) { tabs.dragging = id } }
-            return NSItemProvider(object: (NavTabs.tabDragPrefix + id.uuidString) as NSString)
+            tabs.held = t.id
+            return NavTabs.tabItem(t.id)
         }
         .dropDestination(for: String.self) { items, _ in
             let ids = items.compactMap(NavTabs.draggedTab)
@@ -422,51 +435,61 @@ struct TabRow: View {
 /// Where a tab dragged onto the page goes.
 enum TabPlace { case left, right, float, dock }
 
-/// The folded row's handle: a small "3 tabs" pill in the status bar's strip at the top of the window, so the folded row takes no
-/// room from the page (Dec 18 2026). Where there is no such strip (no status bar) it floats just over the page's top edge.
-struct TabHandle: View {
+/// The page under the tab row, taking a tab dragged onto it. The signs (TabDropZones) come up only once a held tab is over the
+/// page: put up as the tab was held, they stayed there after its hold menu, over the whole page (Dec 24 2026).
+struct TabDropPage: ViewModifier {
     let tabs: NavTabs
-    let writing: Bool
-    let open: (Screen) -> Void
+    let place: (TabPlace, UUID) -> Void
+    @State private var hover: TabPlace?
+    @State private var exits = 0
+    @State private var width: CGFloat = 1
 
-    var body: some View {
-        // (right of the middle: iPadOS 18's window dots sit at the middle of that strip, the clock and battery at its ends)
-        GeometryReader { g in
-            let band: CGFloat = g.safeAreaInsets.top
-            let strip: Bool = band >= 18
-            pill
-                .padding(.trailing, TabHandle.inset(g.size.width))
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .frame(height: strip ? band : 22)
-                .offset(y: strip ? -band : 0)
-        }
-    }
-
-    static func inset(_ width: CGFloat) -> CGFloat {
-        let share: CGFloat = width * 0.22
-        return max(150, share)
-    }
-
-    private var pill: some View {
-        Button { withAnimation(.snappy) { if writing { tabs.peek = true } else { tabs.shown = true } } } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.down")
-                Text(tabs.list.count == 1 ? "1 tab" : "\(tabs.list.count) tabs")
+    func body(content: Content) -> some View {
+        content
+            .onDrop(of: [NavTabs.tabType], delegate: drop)
+            .overlay {
+                if tabs.dragging != nil {
+                    TabDropZones(tabs: tabs, hover: hover).onDrop(of: [NavTabs.tabType], delegate: drop)
+                }
             }
-            .font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted)
-            .padding(.horizontal, 10).padding(.vertical, 3)
-            .background(Kit.rests, in: Capsule())
-            .overlay(Capsule().strokeBorder(Kit.faint.opacity(0.4), lineWidth: 0.5))
-            .padding(.horizontal, 12).padding(.vertical, 1)
-            .contentShape(Rectangle())
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var drop: ZoneDrop {
+        ZoneDrop(width: width, hover: $hover, entered: {
+            if tabs.dragging == nil { withAnimation(.snappy) { tabs.dragging = tabs.held } }
+        }, done: { z in
+            hover = nil
+            let id = tabs.dragging ?? tabs.held
+            tabs.dragging = nil
+            tabs.held = nil
+            if let id { place(z, id) }
+        }, left: {
+            // the drag went off the page (dropped elsewhere, or let go): the signs go a moment later unless it comes back
+            exits += 1
+            let n = exits
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if n == exits, hover == nil { tabs.dragging = nil } }
+        })
+    }
+
+    private struct ZoneDrop: DropDelegate {
+        let width: CGFloat
+        @Binding var hover: TabPlace?
+        let entered: () -> Void
+        let done: (TabPlace) -> Void
+        let left: () -> Void
+        func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [NavTabs.tabType]) }
+        func dropEntered(info: DropInfo) {
+            hover = TabDropZones.zone(info.location.x, width)
+            entered()
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Show the tabs")
-        .accessibilityIdentifier("tabs-unfold")
-        .dropDestination(for: String.self) { items, _ in
-            withAnimation(.snappy) { if writing { tabs.peek = true } else { tabs.shown = true } }
-            return TabRow.drop(items, tabs: tabs, open: open)
+        func dropUpdated(info: DropInfo) -> DropProposal? {
+            let z = TabDropZones.zone(info.location.x, width)
+            if z != hover { hover = z }
+            return DropProposal(operation: .move)
         }
+        func dropExited(info: DropInfo) { hover = nil; left() }
+        func performDrop(info: DropInfo) -> Bool { done(TabDropZones.zone(info.location.x, width)); return true }
     }
 }
 
@@ -474,9 +497,7 @@ struct TabHandle: View {
 /// floating over the page; right part: beside on the right; the right edge: docked). A tap anywhere puts the drag's signs away.
 struct TabDropZones: View {
     let tabs: NavTabs
-    let place: (TabPlace, UUID) -> Void
-    @State private var hover: TabPlace?
-    @State private var exits = 0
+    let hover: TabPlace?
 
     /// each of the three big parts' width (the dock's edge takes the last tenth)
     static func third(_ width: CGFloat) -> CGFloat {
@@ -506,16 +527,6 @@ struct TabDropZones: View {
             .background(Color.black.opacity(0.18))
             .contentShape(Rectangle())
             .onTapGesture { tabs.dragging = nil }
-            .onDrop(of: [.plainText, .text], delegate: ZoneDrop(width: g.size.width, hover: $hover, done: { z in
-                hover = nil
-                if let id = tabs.dragging { place(z, id) }
-                tabs.dragging = nil
-            }, left: {
-                // the drag went off the page (dropped elsewhere, or let go): the signs go a moment later unless it comes back
-                exits += 1
-                let n = exits
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if n == exits, hover == nil { tabs.dragging = nil } }
-            }))
         }
         .transition(.opacity)
         // (contain: the zones keep their own ids)
@@ -536,22 +547,6 @@ struct TabDropZones: View {
         .background(on ? Theme.accent.opacity(0.85) : Kit.page.opacity(0.82), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(on ? Theme.accent : Kit.faint.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: on ? [] : [6, 4])))
         .accessibilityIdentifier("tabs-zone-\(z)")
-    }
-
-    private struct ZoneDrop: DropDelegate {
-        let width: CGFloat
-        @Binding var hover: TabPlace?
-        let done: (TabPlace) -> Void
-        let left: () -> Void
-        func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText, .text]) }
-        func dropEntered(info: DropInfo) { hover = TabDropZones.zone(info.location.x, width) }
-        func dropUpdated(info: DropInfo) -> DropProposal? {
-            let z = TabDropZones.zone(info.location.x, width)
-            if z != hover { hover = z }
-            return DropProposal(operation: .move)
-        }
-        func dropExited(info: DropInfo) { hover = nil; left() }
-        func performDrop(info: DropInfo) -> Bool { done(TabDropZones.zone(info.location.x, width)); return true }
     }
 }
 
@@ -583,9 +578,8 @@ struct DockStrip: View {
                     Button(role: .destructive) { close(t.id) } label: { Label("Close tab", systemImage: "xmark") }
                 }
                 .onDrag {
-                    let id = t.id
-                    DispatchQueue.main.async { withAnimation(.snappy) { tabs.dragging = id } }
-                    return NSItemProvider(object: (NavTabs.tabDragPrefix + id.uuidString) as NSString)
+                    tabs.held = t.id
+                    return NavTabs.tabItem(t.id)
                 }
             }
         }

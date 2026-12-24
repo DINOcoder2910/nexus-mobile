@@ -88,15 +88,15 @@ final class NexusTabsTests: XCTestCase {
         el("tabs-beside-close").tap()
         XCTAssertTrue(el("tabs-beside-close").waitForNonExistence(timeout: 5), "the tab beside didn't go")
 
-        // the row folds to a handle and comes back; folded it takes no room: the handle sits in the status bar's strip and the
-        // page moves up by the whole row (Dec 18 2026: his "it doesnt collapse fully")
+        XCTAssertFalse(el("tabs-drop-zones").exists, "a tab's hold menu left the drag's signs over the page")
+
+        // the row folds to a button in the screen's bar and comes back; folded it takes no room: the page moves up by the whole row (Dec 18 2026: his "it doesnt collapse fully")
         let pageTop = el("browser-star").frame.minY
         el("tabs-fold").tap()
         XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold")
         XCTAssertFalse(el("tab-0").exists, "the tabs still show folded")
         sleep(1)
         print("UISTEP folded: handle \(el("tabs-unfold").frame), page top \(pageTop) -> \(el("browser-star").frame.minY)")
-        XCTAssertLessThan(el("tabs-unfold").frame.midY, 30, "the folded handle isn't in the status bar's strip")
         XCTAssertLessThan(el("browser-star").frame.minY, pageTop - 25, "folding the row didn't give its room to the page")
         shot("tabs-folded")
         el("tabs-unfold").tap()
@@ -203,7 +203,7 @@ final class NexusTabsTests: XCTestCase {
         let width = w.frame.maxX - left
         func drag(_ id: String, _ share: CGFloat) {
             let to = w.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: left + width * share, dy: w.frame.height * 0.55))
-            el(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
+            el(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
         }
 
         // the right part: beside the tab you're on
@@ -241,7 +241,7 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("tabs-beside-close").waitForNonExistence(timeout: 5), "the tab beside didn't go")
 
         // onto another tab: it goes before that one
-        el("tab-1").press(forDuration: 1.0, thenDragTo: el("tab-0"), withVelocity: .slow, thenHoldForDuration: 0.8)
+        el("tab-1").press(forDuration: 0.6, thenDragTo: el("tab-0"), withVelocity: .slow, thenHoldForDuration: 0.8)
         XCTAssertTrue(el("tab-0").label.contains("Tasks"), "Tasks didn't move before Today: \(el("tab-0").label)")
 
         // the right edge: docked, not floating
@@ -259,11 +259,17 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(heads[0].waitForExistence(timeout: 10), "no Classes group in the sidebar")
         // fold them (the header's tap), measure, and unfold them before any check: other tests look for subjects in the sidebar
         var folded: [XCUIElement] = []
-        for h in heads where h.waitForExistence(timeout: 5) && h.isHittable {
+        // (the list makes its rows as they come up: the groups stand under the places, more of them since train 20)
+        let sidebar = app.collectionViews["Sidebar"].exists ? app.collectionViews["Sidebar"] : app.collectionViews.firstMatch
+        for h in heads {
+            var swipes = 0
+            while !(h.exists && h.isHittable) && swipes < 8 { sidebar.swipeUp(velocity: .slow); swipes += 1 }
+            guard h.exists, h.isHittable else { continue }
             h.tap()
             folded.append(h)
             sleep(1)
         }
+        guard heads.allSatisfy({ $0.exists }) else { shot("sidebar-groups-close"); return XCTFail("not every group is in the sidebar") }
         var gaps: [CGFloat] = []
         for i in 1..<heads.count {
             let gap: CGFloat = heads[i].frame.midY - heads[i - 1].frame.midY
@@ -276,24 +282,26 @@ final class NexusTabsTests: XCTestCase {
         for g in gaps { XCTAssertLessThanOrEqual(g, 44, "a folded group still takes \(g) pt (all: \(gaps))") }
     }
 
-    /// (Dec 17 2026) over a board the row folds by itself to its handle; the handle shows it until the board closes
+    /// (Dec 17 2026) over a board the row folds by itself; the board's bar or menu shows it until the board closes
     func testTheRowFoldsOnABoard() {
         app.launchArguments = ["-NexusTestPdfBoard"]
         app.launch()
         // (the board's bar: with the sidebar open and Syllabus / Data booklet in it the title is squeezed to nothing and leaves the tree,
         // so the board is known by its Draw mode, not its title)
         XCTAssertTrue(el("board-mode-draw").waitForExistence(timeout: 30), "the board didn't open")
-        XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold on the board")
         XCTAssertFalse(el("tab-0").exists, "the tabs still show over the board")
-        // (Dec 18 2026) folded, nothing stands between the status bar and the board's bar: the handle sits in the status bar's strip
-        let draw = el("board-mode-draw")
-        print("UISTEP board folded: handle \(el("tabs-unfold").frame), draw \(draw.frame)")
-        XCTAssertLessThan(el("tabs-unfold").frame.maxY, draw.frame.minY, "the handle sits over the board's bar")
-        XCTAssertLessThan(el("tabs-unfold").frame.midY, 30, "the folded handle isn't in the status bar's strip")
+        // (Dec 24 2026) shown and folded from the board's bar, or from its menu where the bar has no room (the sidebar open)
         shot("tabs-on-a-board")
-        el("tabs-unfold").tap()
-        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the handle didn't show the tabs")
+        func toggle() {
+            if el("board-tabs").exists { el("board-tabs").tap(); return }
+            app.buttons["Board menu"].firstMatch.tap()
+            let item = app.buttons["Show or hide the tabs"].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "no way to the tabs in the board's menu")
+            item.tap()
+        }
+        toggle()
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the board's button didn't show the tabs")
         el("tabs-fold").tap()
-        XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold again")
+        XCTAssertTrue(el("tab-0").waitForNonExistence(timeout: 5), "the row didn't fold again")
     }
 }

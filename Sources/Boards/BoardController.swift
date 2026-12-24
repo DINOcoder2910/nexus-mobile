@@ -146,6 +146,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var lastBarKey = ""
     /// Set when the board sits beside the sidebar: the bar's sidebar button calls it.
     var onSidebar: (() -> Void)?
+    /// Shows the app's tab row over the board, or folds it again (the iPad)
+    var onTabs: (() -> Void)?
     /// The board in Side by side's second pane (its bar's close button closes the pane).
     var isSidePane = false
     // the pen panel's extras (BoardController+PenExtras.swift): the lasso's path being drawn, the strokes it holds, copying a pen
@@ -335,6 +337,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     /// The board is on screen and read: the Pencil's keys, what is wrong with it or the first-time hint, the UI check's bench.
     func arrived() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.bar.settle() }
         if !readOnly { canvas.becomeFirstResponder() }
         if recordOnOpen, !readOnly { recordOnOpen = false; recorder.start() }
         if tutorOnOpen { tutorOnOpen = false; showTutorPanel() }
