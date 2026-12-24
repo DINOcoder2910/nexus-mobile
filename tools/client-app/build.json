@@ -1,0 +1,11 @@
+{
+  "ref": "73c839797561d648907fb1929a8f8e24679242c1",
+  "version": "1.0.0",
+  "what": "macos:picker,windows:packs",
+  "on": [
+    "macos-26-intel",
+    "windows-2025"
+  ],
+  "to": "3UWarbieLEByN1YkWPumjRGzNzAZEQ+az64Yhcjgfks=",
+  "run": 16
+}
