@@ -4,6 +4,8 @@ import NexusCore
 
 @main
 struct NexusMobileApp: App {
+    /// Read aloud in every edit menu (ReadAloudAnywhere.swift).
+    @UIApplicationDelegateAdaptor(NexusAppDelegate.self) private var delegate
     // shared by every window, also reached by Siri and Shortcuts (AppServices); each window has its own NexusStore (WindowRoot)
     @State private var sync = AppServices.sync
     @State private var calendar = AppServices.calendar
