@@ -470,6 +470,8 @@ struct PdfMapDrawing: View {
 
     private func spot(_ s: PdfMindMap.Spot) -> some View {
         let st = PdfMindMap.style(s.level)
+        // smaller than itself, it is drawn at its own size and shrunk: small letters are spaced wider, and ran into the page number
+        let k = max(self.k, 1), shrink = self.k / k
         let round = min(s.h / 2, s.level == 0 ? 22 : 12) * k
         let ink: Color = s.level == 0 ? Kit.page : s.level == 1 ? .white : Kit.ink
         return Button { tap?(s) } label: {
@@ -489,6 +491,8 @@ struct PdfMapDrawing: View {
             .frame(width: s.w * k, height: s.h * k)
             .background(fill(s), in: RoundedRectangle(cornerRadius: round))
             .overlay(RoundedRectangle(cornerRadius: round).stroke(picked == s.id ? Theme.accent : .clear, lineWidth: 2.5).padding(-3))
+            .scaleEffect(shrink)
+            .frame(width: s.w * self.k, height: s.h * self.k)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

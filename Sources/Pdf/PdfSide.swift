@@ -36,22 +36,40 @@ struct PdfSide: View {
     }
 }
 
-/// PDFKit's own page strip, tied to the PDF on screen (fast: it draws only the pages in sight).
-private struct PdfThumbs: UIViewRepresentable {
+/// The pages small, one under the other, the one on screen outlined and kept in sight. Only the pages in sight are drawn. (PDFKit's
+/// own strip draws the page on screen larger, over its neighbours and the tabs above.)
+private struct PdfThumbs: View {
     let tab: PdfTab
-    func makeUIView(context: Context) -> PDFThumbnailView {
-        let v = PDFThumbnailView()
-        v.layoutMode = .vertical
-        v.thumbnailSize = CGSize(width: 150, height: 200)
-        v.backgroundColor = .clear
-        v.pdfView = tab.view
-        v.accessibilityIdentifier = "pdf-thumbs"
-        // the PDF's view is made beside this one, maybe just after it
-        DispatchQueue.main.async { [tab] in if v.pdfView == nil { v.pdfView = tab.view } }
-        return v
+
+    var body: some View {
+        ScrollViewReader { r in
+            ScrollView {
+                LazyVStack(spacing: 14) { ForEach(0..<tab.pageCount, id: \.self) { i in page(i) } }
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity)
+            }
+            .onAppear { r.scrollTo(tab.page) }
+            .onChange(of: tab.page) { _, p in withAnimation(Kit.snap) { r.scrollTo(p) } }
+        }
     }
-    func updateUIView(_ v: PDFThumbnailView, context: Context) {
-        if v.pdfView !== tab.view { v.pdfView = tab.view }
+
+    private func page(_ i: Int) -> some View {
+        let here = i == tab.page
+        return Button { tab.go(page: i) } label: {
+            VStack(spacing: 6) {
+                PdfPageThumb(doc: tab.doc, index: i, version: tab.revision)
+                    .aspectRatio(PdfOrganize.aspect(tab.doc?.page(at: i)), contentMode: .fit)
+                    .frame(maxWidth: 140, maxHeight: 200)
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(here ? Theme.accent : .clear, lineWidth: 2.5).padding(-3))
+                Text("\(i + 1)").font(.nx(.caption, here ? .semibold : .regular)).foregroundStyle(here ? Theme.accent : Kit.muted)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .id(i)
+        .accessibilityLabel("Page \(i + 1)")
+        .accessibilityAddTraits(here ? .isSelected : [])
+        .accessibilityIdentifier("pdf-thumb-\(i + 1)")
     }
 }
 

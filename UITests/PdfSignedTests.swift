@@ -78,15 +78,16 @@ class PdfSignedTests: XCTestCase {
         let name = app.textFields["pdf-id-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 6), "Make a digital ID didn't open")
         name.tap()
-        name.typeText("Test Signer")
-        let pw = app.secureTextFields["pdf-id-pw"].firstMatch, again = app.secureTextFields["pdf-id-again"].firstMatch
-        show(pw, beside: "pdf-id-")
-        pw.tap()
-        // (return goes on to the second box: on the iPhone it can lie under Make it, where a tap presses the bar)
-        pw.typeText("kinetics7\n")
-        XCTAssertTrue(again.waitForExistence(timeout: 4), "no second box for the password")
-        sleep(1)
-        again.typeText("kinetics7")
+        // return goes from box to box. Never a swipe or a tap here: a swipe with the keyboard up can start on it (the iPad typed
+        // "Yyyyyy" after the name), and on the iPhone the last box can lie under Make it, where a tap presses the bar
+        let pw = app.secureTextFields["pdf-id-pw"].firstMatch, twice = app.secureTextFields["pdf-id-again"].firstMatch
+        let boxes = [(name, "Test Signer\n"), (app.textFields["pdf-id-email"].firstMatch, "\n"), (app.textFields["pdf-id-org"].firstMatch, "\n"),
+                     (pw, "kinetics7\n"), (twice, "kinetics7")]
+        for (box, words) in boxes {
+            XCTAssertTrue(box.waitForExistence(timeout: 4), "return didn't go on to \(box)")
+            box.typeText(words)
+            sleep(1)
+        }
         shot("pdf-signed-make-id")
         button("pdf-digital-go").tap()
         XCTAssertTrue(button("pdf-id").waitForExistence(timeout: 60), "the ID wasn't made: \(words("pdf-digital-err").exists ? words("pdf-digital-err").label : "nothing said")")

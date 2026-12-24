@@ -377,6 +377,7 @@ struct PdfTDigital: View {
                 .focused($box, equals: .email).submitLabel(.next).onSubmit { box = .org }
                 .accessibilityIdentifier("pdf-id-email")
             TextField("School or company (optional)", text: $newOrg).focused($box, equals: .org).submitLabel(.next).onSubmit { box = .password }
+                .accessibilityIdentifier("pdf-id-org")
         }
         Section {
             // (not `.newPassword`: iOS would offer a strong one of its own over the keyboard, and nobody could type it on the laptop)
