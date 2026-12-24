@@ -305,11 +305,25 @@ final class NexusTabsTests: XCTestCase {
             app.buttons["Board menu"].firstMatch.tap()
             let item = app.buttons["Show or hide the tabs"].firstMatch
             XCTAssertTrue(item.waitForExistence(timeout: 5), "no way to the tabs in the board's menu")
+            shot("tabs-board-menu")
             item.tap()
         }
         toggle()
         XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the board's button didn't show the tabs")
+        shot("tabs-shown-on-a-board")
         el("tabs-fold").tap()
         XCTAssertTrue(el("tab-0").waitForNonExistence(timeout: 5), "the row didn't fold again")
+        // with the sidebar away the bar has the room for its own button
+        var hidden = false
+        for name in ["ToggleSidebar", "Hide Sidebar"] where !hidden {
+            let b = app.buttons[name].firstMatch
+            if b.exists && b.isHittable { b.tap(); hidden = true }
+        }
+        XCTAssertTrue(hidden, "no button hides the sidebar")
+        XCTAssertTrue(el("board-tabs").waitForExistence(timeout: 5), "no tabs button in the board's bar with the sidebar away")
+        shot("tabs-board-button")
+        el("board-tabs").tap()
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the bar's own button didn't show the tabs")
+        shot("tabs-shown-on-a-wide-board")
     }
 }
