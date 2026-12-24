@@ -890,8 +890,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         }
         let nav = UINavigationController(rootViewController: list)
         nav.modalPresentationStyle = .popover
-        nav.popoverPresentationController?.sourceView = anchor
-        nav.popoverPresentationController?.sourceRect = anchor.bounds
+        // (the page number may be off the bar, by his layout or for want of room: then from the bar's end)
+        nav.popoverPresentationController?.sourceView = anchor.window == nil ? view : anchor
+        nav.popoverPresentationController?.sourceRect = anchor.window == nil ? barEnd : anchor.bounds
         nav.preferredContentSize = CGSize(width: 380, height: 560)
         present(nav, animated: true)
     }

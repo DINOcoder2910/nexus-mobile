@@ -57,6 +57,10 @@ final class BoardBar: UIView {
     let titleButton = UIButton(type: .system)
     let pagePill = UIButton(type: .system)
     let zoomPill = UIButton(type: .system)
+    /// The buttons with no room on the bar at this width: in the menu for now (BoardBar+Layout.swift).
+    var overflow: [String] = []
+    /// The width the top row was last built for.
+    var fitted: CGFloat = 0
     /// The last page place worked out for the page arrows (BoardBar+Modes pageArrows): board, when, "3 of 12"
     static var placeCache: (path: String, at: Date, place: (at: Int, of: Int)?)?
     private let line = UIView()
@@ -159,6 +163,7 @@ final class BoardBar: UIView {
         rowScroll.setContentCompressionResistancePriority(.init(300), for: .horizontal)
         rowScroll.setContentHuggingPriority(.init(260), for: .horizontal)
         setUpModes() // BoardBar+Modes.swift: the switch, swiping the bar to fold it
+        NotificationCenter.default.addObserver(self, selector: #selector(layoutEdited), name: BoardBarLayout.changed, object: nil)
         phonePill.bar = self
     }
 
@@ -330,8 +335,9 @@ final class BoardBar: UIView {
         let tools = BoardTools.shared
         let t = tools.tool
         if t.inks {
-            let colors = tools.colors(t)
-            for (i, hex) in colors.enumerated() {
+            let colors = tools.colors(t), layout = BoardBarLayout.shared.now
+            for i in BarLayout.shown(pill ? nil : layout.colors, of: colors.count, picked: tools.colorIndex(t)) {
+                let hex = colors[i]
                 rowStack.addArrangedSubview(colorDot(hex, selected: tools.colorIndex(t) == i, action: { [weak b] in
                     tools.setColorIndex(t, i)
                     b?.toolChanged()
@@ -339,7 +345,7 @@ final class BoardBar: UIView {
             }
             rowStack.addArrangedSubview(divider())
             // six widths, Extra fine to Extra bold: the dot grows a step at a time, whatever the tool's sizes
-            for i in BoardTools.widths(t).indices {
+            for i in BarLayout.shown(pill ? nil : layout.sizes, of: BoardTools.widths(t).count, picked: tools.widthIndex(t)) {
                 rowStack.addArrangedSubview(widthDot(3 + CGFloat(i) * 3, selected: tools.widthIndex(t) == i, name: BoardTools.widthNames[i],
                                                      hold: { [weak b] in b?.editSize(t, i) }) { [weak b] in
                     tools.setWidthIndex(t, i)

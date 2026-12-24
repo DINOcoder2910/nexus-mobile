@@ -127,7 +127,7 @@ extension BoardBar {
         // off it, Dec 5 train 2 PdfZoomTests; its pages are still in the title menu and on ⌃⇟ / ⌃⇞)
         if let q = questionRow(b) {
             lead.addArrangedSubview(q)
-        } else if !folded && !tight && b.pdfs.isEmpty, let nav = pageArrows(b) {
+        } else if !folded && !tight && b.pdfs.isEmpty && BoardBarLayout.shared.now.noArrows != true, let nav = pageArrows(b) {
             nav.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
             lead.addArrangedSubview(nav)
         }
@@ -136,22 +136,15 @@ extension BoardBar {
         let trail = UIStackView()
         trail.axis = .horizontal
         trail.spacing = 0
-        if !readOnly {
-            trail.addArrangedSubview(icon("arrow.uturn.backward", "Undo") { [weak b] in b?.undo() })
-            trail.addArrangedSubview(icon("arrow.uturn.forward", "Redo") { [weak b] in b?.redo() })
-        }
-        // at a question the bar keeps to what solving needs; the rest is in ⋯
-        let solving = b.run != nil && !readOnly
-        if solving, let room = roomButton(b) { trail.addArrangedSubview(room) }
-        (solving ? b.questionBarButtons() : b.extraBarButtons()).forEach { trail.addArrangedSubview($0) }
+        // what he put on the bar, in his order, as far as it fits; the rest is in ⋯ (BoardBar+Layout.swift). At a question of the
+        // bank: Room to work first, and no page or zoom
+        fillTrail(trail, lead: lead, b)
         // tight (a pane beside): the board menu goes in "Draw ▾" with the name's menu, since the buttons fill the row
-        if solving {
-            let more = menuButton("ellipsis.circle", "More", UIMenu(children: [
-                UIDeferredMenuElement.uncached { [weak b] done in done(b?.compactMenu() ?? []) },
-            ]))
+        if b.run != nil || !(tight && !readOnly && !folded) {
+            let more = menuButton("ellipsis.circle", "Board menu", b.moreMenu())
             more.accessibilityIdentifier = "board-more"
             trail.addArrangedSubview(more)
-        } else if !(tight && !readOnly && !folded) { trail.addArrangedSubview(menuButton("ellipsis.circle", "Board menu", b.boardMenu())) }
+        }
 
         if folded {
             // B: one bar
@@ -188,16 +181,6 @@ extension BoardBar {
         let even = left.widthAnchor.constraint(equalTo: right.widthAnchor)
         even.priority = .init(200)
         even.isActive = true
-        // the page and zoom pills sit in the top row, so the row under it keeps its room for the tools, colours and sizes;
-        // when the bar is tight (a pane beside) they go to the right of the row under it instead
-        if !readOnly && !tight && !solving {
-            if !b.pdfs.isEmpty {
-                pagePill.menu = b.pageMenu()
-                trail.insertArrangedSubview(pagePill, at: 0)
-            }
-            zoomPill.menu = b.zoomMenu()
-            trail.insertArrangedSubview(zoomPill, at: b.pdfs.isEmpty ? 0 : 1)
-        }
         topRow.addArrangedSubview(trail)
 
         // the row under it
@@ -234,13 +217,12 @@ extension BoardBar {
             toolRow.addArrangedSubview(rowScroll)
             toolRow.addArrangedSubview(spacer())
         }
+        // the page and zoom pills sit in the top row, so the row under it keeps its room for the tools, colours and sizes;
+        // when the bar is tight (a pane beside) they go to the right of the row under it instead
         if tight {
-            if !b.pdfs.isEmpty {
-                pagePill.menu = b.pageMenu()
-                rightStack.addArrangedSubview(pagePill)
+            for id in BoardBarLayout.shared.now.top.on where id == "page" || id == "zoom" {
+                if let p = pill(id, b) { rightStack.addArrangedSubview(p) }
             }
-            zoomPill.menu = b.zoomMenu()
-            rightStack.addArrangedSubview(zoomPill)
         }
         rightStack.addArrangedSubview(icon("chevron.up", "Fold the bar") { [weak self] in self?.setFolded(true) })
         toolRow.addArrangedSubview(rightStack)
@@ -270,7 +252,7 @@ extension BoardBar {
     /// and size.
     func fillTools(_ b: BoardController) {
         let tools = BoardTools.shared
-        for t in BoardTool.allCases {
+        for t in BoardBarLayout.shared.tools(with: tools.tool) {
             let on = tools.tool == t
             let button = icon(t.symbol, t.title, selected: on) { [weak b] in b?.selectTool(t) }
             button.accessibilityIdentifier = "board-tool-" + t.rawValue
@@ -349,7 +331,7 @@ extension BoardBar {
             UIMenu(title: b.boardName, options: .displayInline, children: b.titleMenu().children),
         ]
         // the tight bar's: the board menu too, as a submenu (its ⋯ has no room there)
-        if boardMenu { sections.append(UIMenu(options: .displayInline, children: [UIMenu(title: "Board menu", image: UIImage(systemName: "ellipsis.circle"), children: b.boardMenu().children)])) }
+        if boardMenu { sections.append(UIMenu(options: .displayInline, children: [UIMenu(title: "Board menu", image: UIImage(systemName: "ellipsis.circle"), children: b.moreMenu().children)])) }
         button.menu = UIMenu(children: sections)
         button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = "Bar: " + mode.title
@@ -436,6 +418,9 @@ extension BoardBar {
         rowStack.addArrangedSubview(rowButton(UIAction(title: "Ruler", image: UIImage(systemName: "ruler"), state: b.canvas.isRulerActive ? .on : .off) { [weak b] _ in
             b?.toggleRuler()
         })!)
+        let edit = rowButton(UIAction(title: "Edit toolbar…", image: UIImage(systemName: "slider.horizontal.3")) { [weak b] _ in b?.editBar() })!
+        edit.accessibilityIdentifier = "view-edit-toolbar"
+        rowStack.addArrangedSubview(edit)
         rowStack.addArrangedSubview(rowButton(UIAction(title: "Quick ring", image: UIImage(systemName: "circle.circle"), state: QuickRingPrefs.on ? .on : .off) { [weak b] _ in
             QuickRingPrefs.on.toggle()
             b?.quickRingChanged()

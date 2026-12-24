@@ -61,7 +61,7 @@ extension BoardBar {
         clear(middleRow)
         clear(toolsStack)
         if !readOnly {
-            for t in BoardTool.allCases {
+            for t in BoardBarLayout.shared.tools(with: BoardTools.shared.tool) {
                 toolsStack.addArrangedSubview(icon(t.symbol, t.title, selected: BoardTools.shared.tool == t) { [weak b] in b?.selectTool(t) })
             }
             toolsStack.addArrangedSubview(menuButton("plus", "Insert", b.insertMenu()))
@@ -93,7 +93,9 @@ extension BoardBar {
 extension BoardController {
     /// ⋯ on a narrow bar: what the wide bar shows as its own buttons, then the board menu.
     func compactMenu() -> [UIMenuElement] {
-        let extras = extraBarButtons().compactMap(menuElement(for:))
+        // everything of the bar but Undo and Redo, which stay on it, in the order he gave them (BoardBar+Layout.swift)
+        let row = BoardBarLayout.shared.now.top
+        let extras = snipBarButtons().compactMap { menuElement(for: $0) } + menuItems(row.on + row.off)
         var view: [UIMenuElement] = []
         if !readOnly { view.append(backgroundMenu()) }
         view.append(UIMenu(title: "Zoom \(Int((canvas.zoomScale * 100).rounded()))%", image: UIImage(systemName: "plus.magnifyingglass"), children: zoomMenu().children))
@@ -112,19 +114,19 @@ extension BoardController {
             UIMenu(options: .displayInline, children: room),
             UIMenu(options: .displayInline, children: extras),
             UIMenu(options: .displayInline, children: view),
-            UIMenu(options: .displayInline, children: boardMenu().children),
+            UIMenu(options: .displayInline, children: boardMenu().children + [editBarAction()]),
         ]
     }
 
     /// One of the wide bar's buttons as a menu item: its menu as a submenu, else its action.
-    func menuElement(for button: UIButton) -> UIMenuElement? {
+    func menuElement(for button: UIButton, named name: String? = nil) -> UIMenuElement? {
         let image = button.configuration?.image
         // the bar's buttons are tinted while on (an open panel, link mode, recording) and label-coloured while off
         let on = button.isSelected || button.tintColor != UIColor.label
         if let t = button as? TutorHoldButton {
             return UIAction(title: "Tutor", image: image) { _ in t.onTap?() }
         }
-        let title = button.accessibilityLabel ?? button.toolTip ?? ""
+        let title = name ?? button.accessibilityLabel ?? button.toolTip ?? ""
         guard !title.isEmpty else { return nil }
         if let m = button.menu {
             return UIMenu(title: title, image: image, children: m.children)
