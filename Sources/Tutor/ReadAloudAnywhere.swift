@@ -21,6 +21,9 @@ final class NexusAppDelegate: NSObject, UIApplicationDelegate {
 @MainActor
 enum ReadAloudAnywhere {
     private static var bar: UIHostingController<ReadAloudBar>?
+    private static var foot: NSLayoutConstraint?
+    /// Where the keyboard is on the screen (kept from the start: the bar opens over one that is already up).
+    private static var keyboard = CGRect.zero
     private static let rowId = UIMenu.Identifier("nexus.readaloud")
 
     static func joinEditMenus() {
@@ -33,12 +36,20 @@ enum ReadAloudAnywhere {
             before(responder, asked, builder)
         }
         method_setImplementation(method, imp_implementationWithBlock(build))
+        NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main) { note in
+            let to = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+            MainActor.assumeIsolated {
+                keyboard = to
+                guard let window = bar?.view.window else { return }
+                foot?.constant = -above(window)
+                UIView.animate(withDuration: 0.25) { window.layoutIfNeeded() }
+            }
+        }
     }
 
     /// (asked once for each responder up the chain: the first adds it)
     private static func addRow(to builder: any UIMenuBuilder, for responder: UIResponder) {
         guard builder.system == .context, builder.menu(for: rowId) == nil else { return }
-        trace(responder)
         let from = UIResponder.nxFirst ?? responder
         guard !hasOwn(from), hasWords(from) else { return }
         let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in readSelection(from) }
@@ -67,24 +78,6 @@ enum ReadAloudAnywhere {
         }
         guard let input = r as? any UITextInput, let picked = input.selectedTextRange else { return false }
         return !picked.isEmpty
-    }
-
-    // TEMPORARY (the first Mac runs): who is asked when a menu is built, for the test to print
-    private static func trace(_ asked: UIResponder) {
-        guard ProcessInfo.processInfo.arguments.contains("-NexusTestReadAloud") else { return }
-        func chain(_ r: UIResponder?) -> String {
-            var names: [String] = []
-            var at = r
-            while let x = at, names.count < 5 {
-                names.append(String(String(describing: type(of: x)).prefix(50)) + (x is any UITextInput ? " (input)" : ""))
-                at = x.next
-            }
-            return names.isEmpty ? "nobody" : names.joined(separator: " < ")
-        }
-        let said = "asked: \(chain(asked)); keys: \(chain(UIResponder.nxFirst))"
-        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-            for w in scene.windows { w.accessibilityIdentifier = said }
-        }
     }
 
     /// The words selected in `from`, read aloud.
@@ -123,16 +116,28 @@ enum ReadAloudAnywhere {
         host.sizingOptions = .intrinsicContentSize
         host.view.translatesAutoresizingMaskIntoConstraints = false
         window.addSubview(host.view)
+        // (a window's own keyboardLayoutGuide stays at its top, which put the bar off the screen: second Mac run)
+        let foot = host.view.bottomAnchor.constraint(equalTo: window.bottomAnchor, constant: -above(window))
+        self.foot = foot
         NSLayoutConstraint.activate([
             host.view.centerXAnchor.constraint(equalTo: window.centerXAnchor),
             host.view.leadingAnchor.constraint(greaterThanOrEqualTo: window.leadingAnchor, constant: 12),
-            host.view.bottomAnchor.constraint(equalTo: window.keyboardLayoutGuide.topAnchor, constant: -12),
+            foot,
         ])
         bar = host
+    }
+    /// How far over the window's foot the bar stands: over the keyboard, else over the safe area (and the iPhone's tab bar).
+    private static func above(_ window: UIWindow) -> CGFloat {
+        let k = window.convert(keyboard, from: window.screen.coordinateSpace)
+        // (a small floating keyboard is not at the foot)
+        let up = k.width >= window.bounds.width * 0.9 ? max(0, window.bounds.maxY - k.minY) : 0
+        if up > window.safeAreaInsets.bottom { return up + 12 }
+        return window.safeAreaInsets.bottom + (Device.isPhone ? 64 : 12)
     }
     private static func hide() {
         bar?.view.removeFromSuperview()
         bar = nil
+        foot = nil
     }
 }
 

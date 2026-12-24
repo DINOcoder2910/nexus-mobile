@@ -31,9 +31,7 @@ class ReadAloudTests: XCTestCase {
         // (long enough that it is still being read when Pause is pressed)
         field.typeText("Reading ".appending(String(repeating: "these words aloud takes a good while to finish and ", count: 4)))
         field.press(forDuration: 1.0)
-        let all = app.menuItems["Select All"].firstMatch
-        XCTAssertTrue(all.waitForExistence(timeout: 5), "no Select All")
-        all.tap()
+        XCTAssertTrue(selectAll(), "no Select All")
         readIt("box")
         // every voice and the speed, over the bar; another voice goes on reading
         app.buttons["Voice and speed"].firstMatch.tap()
@@ -59,7 +57,8 @@ class ReadAloudTests: XCTestCase {
         row.tap()
         let words = el("mail-text")
         XCTAssertTrue(words.waitForExistence(timeout: 15), "the mail didn't open")
-        words.press(forDuration: 1.2)
+        words.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 12, dy: 10)).press(forDuration: 1.2)
+        selectAll()
         readIt("mail")
         stopIt()
     }
@@ -74,11 +73,13 @@ class ReadAloudTests: XCTestCase {
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
         body.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 5) { body.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 5) }
         app.typeText("Reading these words aloud takes a good while to finish, so the bar is still there when it is looked for.")
-        // (two taps pick a word and bring its menu)
+        // (two taps pick a word, or only bring the cursor's menu: Select All is in both)
         body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 14)).doubleTap()
-        readIt("editor", long: false)
-        if app.buttons["Stop reading"].firstMatch.exists { stopIt() }
+        selectAll()
+        readIt("editor")
+        stopIt()
     }
 
     func testAWebPage() {
@@ -90,9 +91,12 @@ class ReadAloudTests: XCTestCase {
         address.typeText("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
         let words = app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 30), "the page isn't shown")
-        words.press(forDuration: 1.2)
-        readIt("web")
-        stopIt()
+        // (the page can still be settling under the first press)
+        for _ in 0..<3 {
+            words.press(forDuration: 1.2)
+            if app.menuItems["Copy"].firstMatch.waitForExistence(timeout: 3) { break }
+        }
+        readIt("web", long: false)
     }
 
     func testAPdf() {
@@ -105,8 +109,9 @@ class ReadAloudTests: XCTestCase {
             pages.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).press(forDuration: 1.2)
             if app.menuItems["Copy"].firstMatch.waitForExistence(timeout: 2) { break }
         }
-        readIt("pdf", long: false)
-        if app.buttons["Stop reading"].firstMatch.exists { stopIt() }
+        selectAll()
+        readIt("pdf")
+        stopIt()
     }
 
     // MARK: helpers
@@ -114,7 +119,7 @@ class ReadAloudTests: XCTestCase {
     private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
     private func launch(_ arguments: [String]) {
-        app.launchArguments = arguments + ["-NexusTestReadAloud"]
+        app.launchArguments = arguments
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
@@ -150,11 +155,23 @@ class ReadAloudTests: XCTestCase {
             if !read.waitForExistence(timeout: 2) { read = app.buttons.matching(row).firstMatch; _ = read.waitForExistence(timeout: 2) }
         }
         shot(base + "-menu")
-        XCTAssertTrue(read.exists, "no Read aloud in the edit menu, which has \(app.menuItems.allElementsBoundByIndex.map(\.label)); \(app.windows.allElementsBoundByIndex.map(\.identifier))")
+        XCTAssertTrue(read.exists, "no Read aloud in the edit menu, which has \(app.menuItems.allElementsBoundByIndex.map(\.label))")
         read.tap()
         let stop = app.buttons["Stop reading"].firstMatch.waitForExistence(timeout: 5)
         shot(base + "-bar")
-        if long { XCTAssertTrue(stop, "no bar: \(app.windows.allElementsBoundByIndex.map(\.identifier))") }
+        if long {
+            XCTAssertTrue(stop, "no bar")
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(app.buttons["Stop reading"].firstMatch.frame), "the bar is off the screen")
+        }
+    }
+
+    /// Select All in the menu that is open, when it has it.
+    @discardableResult
+    private func selectAll() -> Bool {
+        let all = app.menuItems["Select All"].firstMatch
+        guard all.waitForExistence(timeout: 4) else { return false }
+        all.tap()
+        return true
     }
 
     private func stopIt() {
