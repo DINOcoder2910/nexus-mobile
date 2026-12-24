@@ -16,6 +16,8 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
@@ -40,10 +42,13 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestTimeWeeks") { timeWeeks(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOrder") { dayOrder(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaths") { mathsPrep(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFelt") { feltHard(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestExams") { exams(store, set: true); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoExams") { exams(store, set: false); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
@@ -428,6 +433,53 @@ enum TestHooks {
         let slots = week.map { t, d, a, b in "{\"days\": \(d), \"start\": \"\(a)\", \"end\": \"\(b)\", \"title\": \"\(t)\", \"place\": \"Room 204\"}" }
         try? FolderAccess.write(store.folder.appendingPathComponent(Timetable.file), "{\n  \"slots\": [\(slots.joined(separator: ", "))]\n}\n")
         store.reload()
+    }
+
+    /// `-NexusTestHomeDay`: sample data, then a day for Home's sky (HomeSky.swift): seven tasks today with no time and, but with
+    /// `-NexusTestHomeOpen`, three at a time, two of them at once. Every other task of today loses its time, so the pictures and the
+    /// first card are the same each run. `-NexusTestHomeNow 21:15` holds the sky's clock (HomeClock).
+    static func homeDay(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let day = store.today
+        let timed = !ProcessInfo.processInfo.arguments.contains("-NexusTestHomeOpen")
+        let rows: [(title: String, est: String, time: String?)] = [
+            ("Redox problem set 6", "1h30m", "10:30"), ("Mark the vectors sheet", "1h", "11:00"), ("Robotics club kit list", "1h", "17:30"),
+            ("Integration worksheet", "1h", nil), ("Titration lab write-up", "2h", nil), ("Flashcards on organic reactions", "30m", nil),
+            ("Read 4.2 of the study guide", "30m", nil), ("Conjugation drill", "25m", nil),
+        ]
+        let editor = TaskEditor(root: store.folder)
+        for t in store.planning.dayPlan(on: day) where t.time(on: day) != nil && store.canEdit(t) {
+            _ = try? editor.setPlan(t, t.plan.map { PlanEntry(day: $0.day, time: $0.day == day ? nil : $0.time) }, in: store.snapshot)
+            store.reload()
+        }
+        for r in rows {
+            let at: String? = timed ? r.time : nil
+            if let t = store.snapshot.tasks.values.first(where: { $0.title == r.title && !$0.done }) {
+                _ = try? editor.setPlan(t, [PlanEntry(day: day, time: at)], in: store.snapshot)
+                store.reload()
+            } else {
+                store.add(title: r.title, workstream: "chemistry-hl", plan: [PlanEntry(day: day, time: at)], est: r.est)
+            }
+        }
+        store.toast = nil
+        SharedBackend.shared.changed(nil)
+    }
+
+    /// `-NexusTestAway`: sample data, then something new since he last looked (WhatChanged.swift): a task that came from a mail, an
+    /// ask shipped and one Claude is building; what this device had seen is forgotten.
+    static func away(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: WhatChangedModel.seenKey)
+        UserDefaults.standard.removeObject(forKey: WhatChangedModel.idsKey)
+        gmailTask(store)
+        let b = SharedBackend.shared, root = store.folder
+        for (text, status) in [("Home as a sky", "shipped"), ("The Time page as a journey", "building")] {
+            let made = try? b.call("ideaAdd", [("text", .string(text)), ("title", .string(text))], folder: root)
+            guard let id = made?["id"]?.string else { continue }
+            _ = try? b.call("ideaSet", [("id", .string(id)), ("status", .string(status))], folder: root)
+        }
+        store.reload()
+        store.toast = nil
     }
 
     /// `-NexusTestFullDays` (with `-NexusTestSchoolWeek`): today and the six days after it with planned work. Every day has a long
@@ -882,6 +934,29 @@ enum TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestTimeWeeks`: sample data with five weeks of tracked time in four subjects, some days more than others and every
+    /// ninth none, for the Time screen's squares. A folder of its own (`-NexusTestFresh`), so no other test meets the sessions.
+    static func timeWeeks(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let kinds: [(task: String, title: String)] = [("smp8", "Redox worksheet"), ("smp3", "Physics HW sheet"), ("study:nexus", "Nexus: study"), ("smap6", "Columbia short answers")]
+        let lengths: [Double] = [95, 40, 130, 60, 25, 150, 75]
+        var files: [String: String] = [:]
+        for back in (1...34).reversed() where back % 9 != 0 {
+            guard let (start, _) = TimeLog.dayRange(Days.add(store.today, -back)) else { continue }
+            // the afternoon, the evening, and on every other day the morning
+            for (i, hour) in [12.0, 15.5, 5.0].enumerated() where i < 2 || back % 2 == 1 {
+                let from: Date = start.addingTimeInterval(hour * 3600)
+                let kind = kinds[(back + i) % kinds.count]
+                let minutes: Double = lengths[(back * 3 + i * 2) % lengths.count]
+                let e = TimeLog.Entry(task: kind.task, title: kind.title, start: TimeLog.stamp(from), end: TimeLog.stamp(from.addingTimeInterval(minutes * 60)))
+                let file: String = TimeLog.file(device: "laptop", start: from)
+                files[file] = TimeLog.append(files[file], device: "laptop", e)
+            }
+        }
+        for (file, text) in files { try? FolderAccess.write(store.folder.appendingPathComponent(file), text) }
+        store.reload()
+    }
+
     static func timeSessions(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         guard TimeTracker.shared.entries.isEmpty else {
@@ -1087,6 +1162,28 @@ enum TestHooks {
         guard let set = try? SharedBackend.shared.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(day)), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder),
               let id = set["id"]?.string else { return }
         _ = try? SharedBackend.shared.call("examSat", [("id", .string(id)), ("felt", .string("badly")), ("hard", .array([.string("R3.1 Proton transfer reactions")]))], folder: folder)
+        store.reload()
+    }
+
+    /// `-NexusTestNoExams`: sample data with no exam set, so Exams asks to place them; `-NexusTestExams`: every subject's paper set, 40
+    /// days on and later, a day or two apart (UITests/ExamRoadTests). An earlier run's exams go first.
+    static func exams(_ store: NexusStore, set: Bool) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let folder = store.folder, b = SharedBackend.shared
+        b.changed(nil)
+        for t in store.snapshot.tasks.values where t.tags.contains("exam") && !t.done {
+            _ = try? b.call("examClear", [("id", .string(t.id))], folder: folder)
+        }
+        if set {
+            let v = try? b.call("exams", [], folder: folder)
+            for (i, s) in (v?["subjects"]?.array ?? []).enumerated() {
+                guard let id = s["id"]?.string else { continue }
+                let day = Days.add(store.today, 40 + i * 5)
+                _ = try? b.call("examSet", [("subject", .string(id)), ("date", .string(day)), ("time", .string("13:00")), ("paper", .string("Paper 1"))], folder: folder)
+                guard i == 0 else { continue }
+                _ = try? b.call("examSet", [("subject", .string(id)), ("date", .string(Days.add(day, 2))), ("time", .string("09:00")), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder)
+            }
+        }
         store.reload()
     }
 

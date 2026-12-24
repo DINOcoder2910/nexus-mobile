@@ -1,0 +1,169 @@
+// covers: Sources/Time/**, NC/{TimeDial,TimeLog,TimeMap}.swift
+import XCTest
+import UIKit
+
+extension XCUIApplication {
+    /// The page moved up by a drag at its right edge: one across the dial's ring would turn the dial instead.
+    func swipeUpBesideTheDial() {
+        let from = coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.75))
+        let to = coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3))
+        from.press(forDuration: 0.05, thenDragTo: to)
+    }
+
+    /// A focus another test ended with no note asks what got done where the dial stands: Skip.
+    func skipFocusQuestion() {
+        let skip = buttons["focus-skip"].firstMatch
+        var asked = 0
+        while skip.waitForExistence(timeout: 2) && asked < 4 { skip.tap(); asked += 1 }
+    }
+}
+
+/// The Time screen's dial (Dec 22 2026, as the laptop's): a length set on it starts a focus, no end a plain timer, and the same card
+/// is then the clock, with a break and back. The iPhone's class says the same steps there; "time-dial-…" screenshots go in the log.
+class TimeDialTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+    }
+
+    private func shot(_ base: String) {
+        let name = phone ? "phone-" + base : base
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    /// The Time screen with nothing running, through its link.
+    private func openResting(dark: Bool = false) {
+        openTime(["-NexusTestTime"] + (dark ? ["-NexusTestDark"] : []))
+        let stop = app.buttons["time-stop"].firstMatch
+        if stop.waitForExistence(timeout: 5) { stop.tap(); sleep(1) }
+        app.skipFocusQuestion()
+        XCTAssertTrue(app.buttons["time-dial-start"].firstMatch.waitForExistence(timeout: 8), "no dial to start from")
+    }
+
+    /// The Time screen through its link.
+    private func openTime(_ arguments: [String]) {
+        app.launchArguments = arguments
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.offered(timeout: 5) { sample.tap() }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        springboard.alerts.firstMatch.answerIfAsked()
+        sleep(1)
+        app.open(URL(string: "nexus://time")!)
+        let open = springboard.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 3) { open.tap() }
+        XCTAssertTrue(app.staticTexts["time-hero"].firstMatch.waitForExistence(timeout: 10), "the Time screen didn't open")
+    }
+
+    private var dial: XCUIElement { app.descendants(matching: .any)["time-dial"].firstMatch }
+
+    /// A place on the ring, by the minute it stands at.
+    private func onRing(_ minute: Double) -> XCUICoordinate {
+        let a: Double = minute / 60 * 2 * Double.pi - Double.pi / 2
+        let far: Double = 142.0 / 360.0
+        return dial.coordinate(withNormalizedOffset: CGVector(dx: 0.5 + far * cos(a), dy: 0.5 + far * sin(a)))
+    }
+
+    private func says(_ value: String) -> Bool {
+        let p = NSPredicate(format: "value == %@", value)
+        return XCTWaiter().wait(for: [expectation(for: p, evaluatedWith: dial)], timeout: 5) == .completed
+    }
+
+    func testTheDialStartsAFocus() {
+        openResting()
+        app.buttons["time-dial-25"].firstMatch.tap()
+        XCTAssertTrue(says("25 minutes"), "the dial's value: \(String(describing: dial.value))")
+        shot("time-dial-1-resting")
+
+        // turned by its knob to 40; the page under it stays where it was
+        let top = dial.frame.minY
+        onRing(25).press(forDuration: 0.1, thenDragTo: onRing(40))
+        XCTAssertTrue(says("40 minutes"), "turned to 40, the dial says \(String(describing: dial.value))")
+        XCTAssertEqual(dial.frame.minY, top, accuracy: 2, "turning the dial scrolled the page")
+        shot("time-dial-2-set")
+
+        // a tap on the ring sets it there; a length under it; no end
+        onRing(15).tap()
+        XCTAssertTrue(says("15 minutes"), "a tap on the ring at 15 says \(String(describing: dial.value))")
+        app.buttons["time-dial-0"].firstMatch.tap()
+        XCTAssertTrue(says("No end"))
+        app.buttons["time-dial-50"].firstMatch.tap()
+        XCTAssertTrue(says("50 minutes"))
+
+        app.buttons["time-dial-start"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["time-stop"].firstMatch.waitForExistence(timeout: 5), "Start started nothing")
+        XCTAssertTrue(app.staticTexts["Focus · 50 min"].firstMatch.waitForExistence(timeout: 5), "a length on the dial isn't a focus")
+        sleep(1)
+        shot("time-dial-3-running")
+
+        // a break, and back to the same thing with no end
+        app.buttons["time-break"].firstMatch.tap()
+        let back = app.buttons["time-break-back"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back from the break")
+        shot("time-dial-4-break")
+        back.tap()
+        XCTAssertTrue(app.buttons["time-stop"].firstMatch.waitForExistence(timeout: 5), "Back to it started nothing")
+        XCTAssertTrue(app.staticTexts["Running"].firstMatch.waitForExistence(timeout: 5), "back from a break is a plain timer")
+
+        // the week's outlines and the day's figures, under it
+        if phone {
+            app.swipeUpBesideTheDial()
+            sleep(1)
+        }
+        shot("time-dial-5-week")
+        app.buttons["Stop the timer"].firstMatch.tap()
+    }
+
+    /// The day along its hours and the last five weeks, with five weeks of sessions; a square shows its day.
+    func testFiveWeeks() {
+        for dark in [false, true] {
+            openTime(["-NexusTestFresh", UUID().uuidString, "-NexusTestTimeWeeks"] + (dark ? ["-NexusTestDark"] : []))
+            let weeks = app.descendants(matching: .any)["time-five-weeks"].firstMatch
+            var swipes = 0
+            while !(weeks.waitForExistence(timeout: 2) && weeks.isHittable) && swipes < 6 { scroll(); swipes += 1 }
+            XCTAssertTrue(weeks.exists, "no five weeks of squares")
+            XCTAssertTrue(app.descendants(matching: .any)["time-day-line"].firstMatch.exists, "no line of the day's hours")
+            let squares = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time-square-'"))
+            XCTAssertGreaterThan(squares.count, 28, "four whole weeks and this one's days so far")
+            let yesterday = squares.element(boundBy: squares.count - 2)
+            // the iPhone's squares stand under the line: clear of the bar at the foot, and no further (scrolled past, they are gone)
+            if phone && yesterday.frame.maxY > app.frame.height * 0.8 { scroll() }
+            XCTAssertFalse(yesterday.label.hasSuffix("nothing tracked"), "yesterday's sessions aren't on its square: \(yesterday.label)")
+            yesterday.tap()
+            XCTAssertTrue(yesterday.isSelected, "the tapped day isn't the one shown")
+            sleep(1)
+            shot("time-five-weeks-" + (dark ? "dark" : "light"))
+        }
+    }
+
+    private func scroll() {
+        if phone { app.swipeUpBesideTheDial() } else { app.swipeUp(velocity: .slow) }
+        sleep(1)
+    }
+
+    func testDark() {
+        openResting(dark: true)
+        app.buttons["time-dial-90"].firstMatch.tap()
+        XCTAssertTrue(says("90 minutes"))
+        shot("time-dial-6-dark")
+        app.buttons["time-dial-start"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["time-stop"].firstMatch.waitForExistence(timeout: 5), "Start started nothing")
+        sleep(1)
+        shot("time-dial-7-dark-running")
+        app.buttons["time-stop"].firstMatch.tap()
+        app.skipFocusQuestion()
+    }
+}
+
+final class TimeDialPhoneTests: TimeDialTests {
+    override class var forPhone: Bool { true }
+}

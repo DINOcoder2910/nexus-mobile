@@ -58,6 +58,8 @@ struct TaskRow: View {
     /// a row's own id ("task-card", "task-row"); the subtasks count's ("card-subcount", "row-subcount")
     var testId: String? = nil
     var stepsId: String? = nil
+    /// the hours its menu offers under Give it a time (Home's sky, whose drag this stands in for); none: no such menu
+    var hours: [Int] = []
 
     @State private var asking: Ask?
     @State private var typed = ""
@@ -109,7 +111,7 @@ struct TaskRow: View {
                     if let below { below }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 13)
-                .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: hours.isEmpty ? 88 : 72, alignment: .topLeading) // Home's are only words and chips
                 .background(Kit.page, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(inline ? color.opacity(0.45) : Kit.line, lineWidth: inline ? 1.5 : 1))
                 .shadow(color: .black.opacity(0.04), radius: 2, y: 1)
@@ -149,7 +151,7 @@ struct TaskRow: View {
         .contentShape(Rectangle())
         .onTapGesture { tap() }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
-        .contextMenu { TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }) }
+        .contextMenu { TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }, hours: hours) }
         .draggable(task.id) {
             HStack(spacing: 7) { SubjectDot(color: color); Text(task.text).font(.nx(.subheadline, .medium)) }
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -584,6 +586,14 @@ struct TaskMenu: View {
     /// the row's own asks (TaskRow): its words, who it waits on
     var rename: (() -> Void)? = nil
     var waiting: (() -> Void)? = nil
+    /// Give it a time: these hours on `day` (Home's sky)
+    var hours: [Int] = []
+
+    /// The hours still to come of a day that ends at 11 pm.
+    static func hours(from now: Int) -> [Int] {
+        let first = max(7, now / 60 + 1)
+        return first > 22 ? [] : Array(first...22)
+    }
 
     var body: some View {
         let today = store.today
@@ -597,6 +607,7 @@ struct TaskMenu: View {
                 Button { TimeTracker.shared.toggle(task, store: store) } label: { Label(on ? "Stop timer" : "Start timer", systemImage: on ? "stop.circle" : "timer") }
             }
             Divider()
+            if let day, !hours.isEmpty { giveTime(day) }
             if !task.plannedDays.contains(today) {
                 Button { store.plan(task, on: today) } label: { Label("Plan for today", systemImage: "sun.max") }
             }
@@ -620,6 +631,18 @@ struct TaskMenu: View {
             } label: { Label("Move to", systemImage: "arrow.right.square") }
             Divider()
             Button(role: .destructive) { store.delete(task) } label: { Label("Delete", systemImage: "trash") }
+        }
+    }
+
+    @ViewBuilder
+    private func giveTime(_ day: String) -> some View {
+        Menu {
+            ForEach(hours, id: \.self) { h in
+                Button(TimeWords.clockAp(h * 60)) { store.setTime(task, on: day, TimeWords.hm(h * 60)) }
+            }
+        } label: { Label("Give it a time", systemImage: "clock") }
+        if task.time(on: day) != nil {
+            Button { store.setTime(task, on: day, nil) } label: { Label("Any time today", systemImage: "clock.badge.xmark") }
         }
     }
 }
