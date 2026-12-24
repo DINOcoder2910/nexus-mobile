@@ -57,7 +57,11 @@ class ReadAloudTests: XCTestCase {
         row.tap()
         let words = el("mail-text")
         XCTAssertTrue(words.waitForExistence(timeout: 15), "the mail didn't open")
-        words.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 12, dy: 10)).press(forDuration: 1.2)
+        // (the mail can still be settling under the first press)
+        for _ in 0..<3 {
+            words.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 12, dy: 10)).press(forDuration: 1.2)
+            if app.menuItems["Copy"].firstMatch.waitForExistence(timeout: 4) { break }
+        }
         selectAll()
         readIt("mail")
         stopIt()
@@ -72,9 +76,16 @@ class ReadAloudTests: XCTestCase {
         compose.tap()
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
-        body.tap()
-        if !app.keyboards.firstMatch.waitForExistence(timeout: 5) { body.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 5) }
-        app.typeText("Reading these words aloud takes a good while to finish, so the bar is still there when it is looked for.")
+        // (on a busy Mac the keyboard is slow to come, and words typed before the page has the cursor are lost)
+        let typed = body.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'the bar is still there' OR value CONTAINS 'the bar is still there'")).firstMatch
+        for _ in 0..<3 where !typed.exists {
+            body.tap()
+            guard app.keyboards.firstMatch.waitForExistence(timeout: 15) else { continue }
+            sleep(1)
+            app.typeText("Reading these words aloud takes a good while to finish, so the bar is still there when it is looked for.")
+            _ = typed.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(typed.exists, "the words didn't reach the editor")
         // (two taps pick a word, or only bring the cursor's menu: Select All is in both)
         body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 14)).doubleTap()
         selectAll()

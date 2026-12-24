@@ -71,8 +71,11 @@ enum ReadAloudAnywhere {
     static func hasWords(_ r: UIResponder) -> Bool {
         var at: UIResponder? = r
         while let x = at {
-            // (the text editor's page has a cursor too)
-            if x is RichWebView, (r as? any UITextInput)?.selectedTextRange?.isEmpty == true { return false }
+            // (the text editor's page has a cursor too; before it has said where that is, only a selection can be copied)
+            if x is RichWebView {
+                if let picked = (r as? any UITextInput)?.selectedTextRange { return !picked.isEmpty }
+                return r.canPerformAction(#selector(UIResponderStandardEditActions.copy(_:)), withSender: nil)
+            }
             if x is WKWebView || x is PDFView { return true }
             at = x.next
         }

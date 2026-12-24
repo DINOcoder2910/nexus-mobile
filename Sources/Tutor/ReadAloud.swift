@@ -20,6 +20,10 @@ final class ReadAloud {
     /// Called with each word's range while reading (a PDF page marks it on the page).
     @ObservationIgnored var onWord: ((NSRange) -> Void)?
     @ObservationIgnored private var parts: [(range: NSRange, utterance: AVSpeechUtterance)] = []
+    /// iOS has loaded its speech and its list of voices, which the first reading waits for.
+    @ObservationIgnored private var warm = false
+    /// Which reading this is: one that was stopped while the voices loaded must not start after all.
+    @ObservationIgnored private var turn = 0
 
     /// Reads `text` aloud, sentence by sentence (each in its language), replacing anything being read.
     func read(_ text: String, onWord: ((NSRange) -> Void)? = nil) {
@@ -30,6 +34,22 @@ final class ReadAloud {
         self.onWord = onWord
         reading = true
         paused = false
+        turn += 1
+        if warm { return start() }
+        // the first time, off the main thread: it held the whole app for seconds, with no bar to show for it (a Mac run, Dec 24 2026)
+        let mine = turn
+        Task {
+            await Task.detached(priority: .userInitiated) {
+                _ = AVSpeechSynthesizer()
+                _ = Voices.voice(Voices.language(of: t))
+            }.value
+            warm = true
+            if reading, turn == mine { start() }
+        }
+    }
+
+    private func start() {
+        let t = text
         let sp = Speaker.shared
         sp.onWord = { [weak self] r, u in self?.said(r, in: u) }
         sp.onFinish = { [weak self] u in
@@ -45,6 +65,8 @@ final class ReadAloud {
         }
         if out.isEmpty { out = [(range: NSRange(location: 0, length: ns.length), utterance: Self.utterance(t))] }
         parts = out
+        // (paused while the voices loaded: it starts when it is let go on)
+        if paused { changed = true; return }
         Audio.prepareForSpeaking()
         for p in out { sp.synth.speak(p.utterance) }
     }
@@ -61,9 +83,10 @@ final class ReadAloud {
         return r > 0 ? r : Voices.rate
     }
     private static func utterance(_ s: String) -> AVSpeechUtterance {
-        let u = Speaker.shared.utterance(s)
+        let u = AVSpeechUtterance(string: s)
         u.voice = voice(Voices.language(of: s))
         u.rate = rate
+        u.postUtteranceDelay = 0.05
         return u
     }
 
@@ -120,12 +143,13 @@ final class ReadAloud {
     func pause(_ on: Bool) {
         guard reading else { return }
         paused = on
-        if !on && changed { sayAgain() } else { Speaker.shared.pause(on) }
+        // (nothing is being said yet while the voices load: `start` looks at `paused`)
+        if !on && changed { sayAgain() } else if !parts.isEmpty { Speaker.shared.pause(on) }
     }
 
     func stop() {
         guard reading else { return }
-        Speaker.shared.stop()
+        if !parts.isEmpty { Speaker.shared.stop() }
         done()
     }
 }
