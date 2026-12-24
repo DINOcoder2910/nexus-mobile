@@ -834,6 +834,8 @@ private struct ScoreField: View {
 /// today, or Undo after keeping. Nothing shows when there is no draft, or it was skipped.
 struct MorningPlanCard: View {
     @Environment(NexusStore.self) private var store
+    /// on Today, where Start is the one green button: Keep keeps green words
+    var quiet = false
     @State private var off: Set<String> = []
     @State private var busy = false
     @State private var said: String?
@@ -859,6 +861,15 @@ struct MorningPlanCard: View {
         .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("morning-drafting")
+    }
+
+    @ViewBuilder
+    private var keepButton: some View {
+        if quiet {
+            Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").fontWeight(.semibold).foregroundStyle(Theme.accent).frame(minWidth: 70) }.softButton()
+        } else {
+            Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").frame(minWidth: 70) }.mainButton()
+        }
     }
 
     private func toKeep(_ offered: Int) -> some View {
@@ -890,8 +901,7 @@ struct MorningPlanCard: View {
             if let p = DayLibrary.shared.draftProblem { Text(p).font(.nx(.footnote)).foregroundStyle(Theme.late) }
             let redrafting = DayLibrary.shared.drafting
             HStack(spacing: 10) {
-                Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").frame(minWidth: 70) }
-                    .mainButton().disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
+                keepButton.disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("morning-keep")
                 Button { again() } label: { Text(redrafting ? "Drafting…" : "Draft again").lineLimit(1).fixedSize() }
                     .softButton().disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
@@ -976,14 +986,16 @@ struct ShutdownStrip: View {
             Button { showing = true } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "moon.stars").foregroundStyle(Theme.accent)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Shut down the day").font(.nx(.headline)).foregroundStyle(Kit.ink)
-                        Text(Self.line(DayLibrary.shared.shutdown)).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                    // one line, so it doesn't push the list down; two where the words are large
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { words }
+                        VStack(alignment: .leading, spacing: 1) { words }
                     }
-                    Spacer()
+                    Spacer(minLength: 8)
                     Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                 }
-                .padding(14)
+                .padding(.horizontal, 14).padding(.vertical, 6)
+                .frame(minHeight: 44)
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(Rectangle())
             }
@@ -991,6 +1003,12 @@ struct ShutdownStrip: View {
             .accessibilityIdentifier("shutdown-strip")
             .sheet(isPresented: $showing) { EveningShutdownSheet() }
         }
+    }
+
+    @ViewBuilder
+    private var words: some View {
+        Text("Shut down the day").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+        Text(Self.line(DayLibrary.shared.shutdown)).font(.nx(.subheadline)).foregroundStyle(.secondary)
     }
 
     static func line(_ s: JSONValue?) -> String {

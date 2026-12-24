@@ -248,63 +248,6 @@ extension DecisionsCard {
     }
 }
 
-/// A person's sessions (dated notes in their folder), newest first, with New session; tap one to read and write in it.
-struct SessionsCard: View {
-    @Environment(NexusStore.self) private var store
-    let workstream: Workstream
-    let actions: WorkstreamActions
-    @State private var sessions: [WorkstreamText.Session] = []
-    @State private var role: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Sessions").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
-                if let role { Text(role).font(.nx(.subheadline)).foregroundStyle(Kit.faint).lineLimit(1) }
-                Spacer()
-                Button { actions.ask(.session(workstream.id)) } label: { Label("New session", systemImage: "plus") }
-                    .font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent).buttonStyle(.borderless)
-                    .disabled(store.snapshot.readOnlyReason != nil)
-                    .accessibilityIdentifier("new-session")
-            }
-            if sessions.isEmpty {
-                Text("No sessions yet.").font(.nx(.callout)).foregroundStyle(Kit.faint)
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(sessions, id: \.path) { s in
-                        Button {
-                            actions.note = (s.path, (try? FolderAccess.read(store.folder.appendingPathComponent(s.path))) ?? "")
-                        } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                Text(wsDayWords(s.date, today: store.today)).font(.nx(.footnote)).foregroundStyle(Kit.faint).frame(width: 64, alignment: .leading)
-                                Text(s.title).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Kit.faint)
-                            }
-                            .padding(.vertical, 5)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("session")
-                    }
-                }
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("ws-sessions")
-        .task(id: "\(workstream.folder)|\(store.snapshot.loadedAt.timeIntervalSince1970)") {
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: store.folder.appendingPathComponent(workstream.folder).path)) ?? []
-            sessions = WorkstreamText.sessions(names, folder: workstream.folder)
-            let yaml = (try? FolderAccess.read(store.folder.appendingPathComponent(workstream.folder + "/workstream.yaml"))).flatMap { try? TaskFile.settings($0) }
-            let r = yaml.flatMap { TaskFile.string($0["role"]) }, c = yaml.flatMap { TaskFile.string($0["cadence"]) }
-            role = r.map { $0 + (c.map { " · " + $0 } ?? "") }
-        }
-    }
-}
-
 /// "Today", "Yesterday", "Mon 3 Nov", "3 Nov 2025": a past day as the laptop's lists say it.
 private func wsDayWords(_ day: String, today: String) -> String {
     let n = Days.between(day, today)

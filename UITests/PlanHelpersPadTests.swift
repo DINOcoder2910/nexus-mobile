@@ -51,6 +51,8 @@ final class PlanHelpersPadTests: XCTestCase {
         XCTAssertTrue(el("look-alike-task").exists, "the pair isn't drawn as task rows")
         XCTAssertTrue(el("look-alike-will").exists, "no Merged it will have line")
         let merge = el("look-alike-merge")
+        // (the line of days stands over it)
+        if !merge.isHittable { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(merge.isHittable, "Merge into one can be tapped")
         merge.tap()
         // the Undo bar goes after 5 seconds: tap it first, then look (waiting 3 s for the card to go used most of that time on CI)
@@ -72,13 +74,18 @@ final class PlanHelpersPadTests: XCTestCase {
         sleep(1)
         shot("plan6-untouched")
         // round 7: Shortest first sorts by estimate
-        let short = el("tasks-short")
-        XCTAssertTrue(short.waitForExistence(timeout: 5), "Shortest first is in the toolbar")
         el("lens-All").tap()
+        sleep(1)
+        el("tasks-filter").tap()
+        let short = el("tasks-short")
+        XCTAssertTrue(short.waitForExistence(timeout: 5), "Shortest first is in the Filter panel")
         short.tap()
+        el("filter-done").tap()
         sleep(1)
         shot("plan7-shortest-first")
-        short.tap()
+        let off = el("used-short")
+        XCTAssertTrue(off.waitForExistence(timeout: 4), "Shortest first isn't a chip under the controls")
+        off.tap()
     }
 
     func testInboxFromAndAge() {

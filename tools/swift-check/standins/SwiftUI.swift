@@ -504,6 +504,7 @@ extension View {
   nonisolated public func sheet<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { M2() }
   nonisolated public func fullScreenCover<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> some View { M2() }
   nonisolated public func fullScreenCover<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { M2() }
+  nonisolated public func popover<C: View>(isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor, arrowEdge: Edge? = nil, @ViewBuilder content: @escaping () -> C) -> some View { M2() }
   nonisolated public func popover<C: View>(isPresented: Binding<Bool>, arrowEdge: Edge? = nil, @ViewBuilder content: @escaping () -> C) -> some View { M2() }
   nonisolated public func popover<I: Identifiable, C: View>(item: Binding<I?>, arrowEdge: Edge? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { M2() }
   nonisolated public func presentationDetents(_ d: Set<PresentationDetent>) -> some View { M2() }
@@ -701,3 +702,4 @@ extension View {
   nonisolated public func backgroundPreferenceValue<K: PreferenceKey, V: View>(_ key: K.Type = K.self, alignment: Alignment = .center, @ViewBuilder _ transform: @escaping (K.Value) -> V) -> some View { M2() }
 }
 extension UIColor { public convenience init(_ color: Color) { self.init(white: 0, alpha: 1) } }
+public enum PopoverAttachmentAnchor { case rect(Anchor<CGRect>.Source), point(UnitPoint) }

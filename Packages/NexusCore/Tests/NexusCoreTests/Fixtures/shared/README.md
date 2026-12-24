@@ -19,8 +19,6 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 
 - `parts/cases.json`: Claude's answers with Nexus parts (`desktop/src/claude/partslang.ts`, NexusCore `ClaudeParts.swift`): a reply cut into
   words and ```ui blocks, a block's small OpenUI Lang read into its root part (`dev/unit-claude-parts.mjs` runs them on the laptop).
-- `desk-link.json`: the link to a client's app (`docs/clients.md`): two computers (a Mac, a Windows one), each one's signed update and `.deskupdate`, a message sealed to both and one to the Mac only, what the app sends, each one's status, and five envelopes
-  that must be refused, with throwaway keys. The app (`clients/wockhardt`), the hub (`hub/tests/clients.rs`) and the laptop check it.
 - `clients.json`: a client's files in the data folder (`docs/clients.md`) and what both apps read out of them: unread, the last item, each
   computer's version and whether it is behind, how many drafts, the requests' counts, who has each update, the badge (`expect`); each person's
   drafts in order (`drafts`); and what changing a draft leaves in its file (`edits`: `was` under `id`, given `text`, is `gives` under `newId`
@@ -71,6 +69,10 @@ core passes the same answers as its own Swift.
   `Season.swift`): `seasons`, schools as their workstream.yaml has them with their open tasks, and what stands on the line (`points`:
   kind, day, last day, each mark's id, done and total), the work under each deadline (`gates`), what has no date; `fold` and `tighten`,
   a narrow line; `place` and `columns`, where each date and each opened deadline goes. Invented school names only.
+
+- `task-when/cases.json`: the day a task falls on, Tasks' By day sections and its line of days (`desktop/src/screens/taskWhen.ts`, run by
+  `dev/unit-task-when.mjs`; NexusCore `TaskWhen.swift`): `when`, late (past its deadline, or its planned day went by with none ahead) or
+  its next day, planned or due, whichever comes first; `missed`, whether a planned day went by. `clocks` are days round a clock change.
 
 ## Adding a case or a rule
 

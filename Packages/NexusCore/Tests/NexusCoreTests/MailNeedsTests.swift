@@ -130,6 +130,6 @@ final class MailNeedsTests: XCTestCase {
         XCTAssertEqual(MailNeeds.headTabs(ids, on: "important", unread: unread, count: 3), ["important", "all", "github"])
         XCTAssertEqual(MailNeeds.headTabs(ids, on: "updates", unread: unread, count: 2), ["important", "updates"])
         XCTAssertEqual(MailNeeds.headTabs(ids, on: "all", unread: unread, count: 1), ["all"])
-        XCTAssertEqual(MailNeeds.headTabs(ids, on: "all", unread: unread, count: 9), ids)
+        XCTAssertEqual(MailNeeds.headTabs(ids, on: "all", unread: unread, count: ids.count), ids)
     }
 }

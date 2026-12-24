@@ -40,10 +40,13 @@ extension Screen {
         case "reports": return .reports
         case "clients": return .clients
         case "second": return .second
+        case "mytools": return .mytools("")
+        case "brainMap": return .brainMap("")
         case "subject": return aClass.map { .subject($0) }
         case "project": return aProject.map { .subject($0) }
         case "studyPage": return aClass.map { .studyPage($0) }
         case "bank": return aClass.map { .bank($0, nil) }
+        case IntroCourse.id: return store.snapshot.introCourse ? .learn(name, "") : nil
         case "learn": return aClass.map { .learn($0, "") }
         default: return nil
         }

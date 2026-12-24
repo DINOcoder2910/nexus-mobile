@@ -58,6 +58,12 @@ final class ApplicationsPhoneTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.descendants(matching: .any)["essay-sent"].firstMatch.waitForExistence(timeout: 5), "no prompt on the board is marked sent")
         shot("phone-apps-tracker-lower")
+        // Your picks (Dec 22): a row for every school that lets you choose, and a set still to pick as one card on the board
+        XCTAssertTrue(app.buttons["apps-pick-columbia:long"].firstMatch.waitForExistence(timeout: 5), "Your picks has no row for Columbia")
+        XCTAssertTrue(app.buttons["board-pick"].firstMatch.exists, "the set still to pick isn't one card on the board")
+        app.swipeDown()
+        app.swipeDown()
+        sleep(1)
 
         // a school's page, its menu and the site check
         let nw = app.descendants(matching: .any)["apps-school-northwestern"].firstMatch
@@ -101,6 +107,15 @@ final class ApplicationsPhoneTests: XCTestCase {
         }
         sleep(1)
         shot("phone-apps-school-results-day")
+        // the result is asked for once the school is sent (Dec 23): mark it applied first
+        let applied = app.buttons["school-applied"].firstMatch
+        if applied.exists {
+            var ups = 0
+            while (!applied.isHittable || applied.frame.minY < app.frame.height * 0.1) && ups < 5 { app.swipeDown(); ups += 1 }
+            applied.tap()
+            sleep(2)
+            shot("phone-apps-school-sent")
+        }
         let result = app.buttons["school-result"].firstMatch
         if result.waitForExistence(timeout: 3) {
             // deferred first (Dec 7): Since you applied, where this iPhone's core has appsSince; Keep as a note makes the note
@@ -167,7 +182,12 @@ final class ApplicationsPhoneTests: XCTestCase {
         sleep(1)
         shot("phone-apps-school-end")
         app.swipeDown(); app.swipeDown(); app.swipeDown()
-        menu.tap()
+        // the site check is in the one Claude menu (Dec 23)
+        let claude = app.buttons["school-claude"].firstMatch
+        XCTAssertTrue(claude.waitForExistence(timeout: 5), "the page has no Ask Claude")
+        var downs = 0
+        while (!claude.isHittable || claude.frame.minY < app.frame.height * 0.1) && downs < 6 { app.swipeDown(); downs += 1 }
+        claude.tap()
         sleep(1)
         shot("phone-apps-school-menu")
         let check = app.buttons["Check the school's site"].firstMatch

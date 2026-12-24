@@ -41,6 +41,8 @@ enum TutorDemo {
         if words.lowercased().contains("circuit") { return circuit }
         if words.lowercased().contains("tax") { return tax }
         if words.lowercased().contains("rearrange") { return changing }
+        if words.lowercased().contains("ladder") { return ladder }
+        if words.lowercased().contains("water") { return water }
         return explain
     }
 
@@ -92,6 +94,43 @@ Fifteen over three is five.
 And that's the answer, so it goes over here in a box.
 <step>{"type":"move","target":"q3","to":"E7"}</step>
 <step>{"type":"box","target":"q3","color":"green"}</step>
+"""#
+
+    /// The live cards (UITests: a drawing Claude writes itself, then one of the app's own, each moved while its sentence is said; the
+    /// ladder's code is the guide's own example, nexus core tutor/steps.rs DRAW_GUIDE).
+    static let ladder = #"""
+<plan>drawing A1-H9; working A11 down</plan>
+Here is a five metre ladder leaning on a wall, and you can drag its foot.
+<draw id="w1" at="A1" title="A ladder sliding down a wall">
+const L = 5, y = (x) => Math.sqrt(Math.max(0, L * L - x * x));
+return {
+  title: 'A ladder sliding down a wall',
+  set: { x: { value: 3, min: 0.5, max: 4.9, step: 0.05, label: 'foot from the wall $x$', unit: 'm' } },
+  parts: { wall: 'the wall and the floor', ladder: 'the ladder', speeds: 'how fast each end moves' },
+  read: (v) => [['height $y$', y(v.x).toFixed(2) + ' m', 'blue'], ['$dy/dt$', (-v.x / y(v.x)).toFixed(2) + ' m/s', 'red']],
+  draw(c) {
+    const g = c.plot({ x: 150, y: 80, w: 1300, h: 720, view: [-0.4, 8.6, -0.3, 5.6], a: 0 }), h = y(c.v.x);
+    c.alpha(c.shows('wall'), () => { c.line([g.at(0, 5.5), g.at(0, 0), g.at(8, 0)], { col: 'ink', w: 6 }); });
+    c.line([g.at(0, h), g.at(c.v.x, 0)], { col: 'blue', w: 12, a: c.shows('ladder') });
+    c.alpha(c.shows('speeds'), () => { c.arrow(g.at(c.v.x, 0.15), g.at(c.v.x + 1, 0.15), { col: 'green', w: 6 }); c.arrow(g.at(-0.15, h), g.at(-0.15, Math.max(-0.2, h - c.v.x / h)), { col: 'red', w: 6 }); });
+    g.grab('x', c.v.x, 0, (X) => ({ x: X }));
+  },
+};
+</draw>
+Watch the red arrow as the foot slides out: the top falls faster and faster.
+<step>{"type":"act","target":"w1","do":[{"do":"set","to":{"x":4.4},"secs":2}]}</step>
+That is what the rates say too.
+<step>{"type":"math","id":"e1","tex":"x^2 + y^2 = 25 \\Rightarrow \\frac{dy}{dt} = -\\frac{x}{y}\\frac{dx}{dt}","at":"A11"}</step>
+"""#
+
+    static let water = #"""
+Here is water, and you can turn it.
+<step>{"type":"widget","kind":"molecule","id":"m1","molecule":"H2O","title":"Water","at":"A1"}</step>
+The two lone pairs, in purple, push the bonds together.
+<step>{"type":"act","target":"m1","do":[{"do":"lonepairs"},{"do":"turn","yaw":-5,"pitch":20}]}</step>
+So the angle is a hundred and four and a half degrees.
+<step>{"type":"act","target":"m1","do":[{"do":"angle","atoms":["H1","O","H2"]}]}</step>
+<step>{"type":"math","id":"e1","tex":"104.5^\\circ < 109.5^\\circ","color":"green","at":{"below":"m1"}}</step>
 """#
 
     static let practice = #"""

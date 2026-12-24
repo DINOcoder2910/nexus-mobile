@@ -9,6 +9,7 @@ import NexusCore
 struct TokenUseView: View {
     @Environment(NexusStore.self) private var store
     @State private var overview: TokenUse.Overview?
+    @State private var live: TokenUse.Live?
     @State private var audit: (at: String, saving: Double, findings: [TokenUse.Finding])?
     @State private var view = "areas"
     @State private var area: String?
@@ -18,6 +19,7 @@ struct TokenUseView: View {
 
     var body: some View {
         List {
+            if let l = live { liveSection(l) }
             if let o = overview {
                 Section {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], spacing: 10) {
@@ -113,6 +115,64 @@ struct TokenUseView: View {
         .navigationTitle("Token use")
         .task { load() }
         .refreshable { load() }
+        // the live view keeps itself current: read live.json again each minute while this is open
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                if Task.isCancelled { break }
+                live = (try? FolderAccess.read(store.folder.appendingPathComponent(TokenUse.dir).appendingPathComponent("live.json"))).flatMap(TokenUse.live)
+            }
+        }
+    }
+
+    /// "Thu 4:10 PM" in local time
+    private static func when(_ d: Date?) -> String { d.map { $0.formatted(.dateTime.weekday(.abbreviated).hour().minute()) } ?? "" }
+
+    /// Live (Dec 21 2026): the plan's week as it moves, written by the G14 every 5 minutes (nexus tokenlive.js), no Claude used to keep it
+    @ViewBuilder private func liveSection(_ l: TokenUse.Live) -> some View {
+        Section {
+            if let pct = l.pct {
+                VStack(alignment: .leading, spacing: 8) {
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.secondary.opacity(0.18))
+                            Capsule().fill(pct >= 80 || (l.ahead ?? 0) > 10 ? Theme.soon : Theme.accent).frame(width: g.size.width * min(1, pct / 100))
+                            if let e = l.even { Rectangle().fill(Color.primary.opacity(0.55)).frame(width: 2, height: 16).offset(x: g.size.width * min(1, e / 100) - 1) }
+                        }
+                    }
+                    .frame(height: 10)
+                    .accessibilityIdentifier("tokens.live.meter")
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                        figure("Plan this week", String(format: "%.1f%%", pct), l.ahead.map { $0 > 0 ? String(format: "%.1f%% ahead of even pace", $0) : String(format: "%.1f%% under even pace", -$0) } ?? "")
+                            .accessibilityIdentifier("tokens.live.pct")
+                        figure("Burning now", TokenUse.rate(l.lastHour), "6 h \(TokenUse.rate(l.last6h)) · 24 h \(TokenUse.rate(l.last24h))")
+                            .accessibilityIdentifier("tokens.live.burn")
+                        figure("Runs out", l.runOut.map { Self.when($0) } ?? "Lasts the week", l.runOut == nil ? "week's average \(TokenUse.rate(l.weekPace))" : "at the last 6 h pace")
+                            .accessibilityIdentifier("tokens.live.runout")
+                        if let t = l.countedToday { figure("Counted today", TokenUse.usd(t.usd), "\(TokenUse.tokens(t.tokens)) tokens; cloud threads add theirs daily") }
+                    }
+                    let top = max(l.hours.max() ?? 0, 0.2)
+                    HStack(alignment: .bottom, spacing: 2) {
+                        ForEach(0..<l.hours.count, id: \.self) { i in
+                            RoundedRectangle(cornerRadius: 1.5).fill(l.hours[i] > 0 ? Theme.accent.opacity(0.7) : Color.secondary.opacity(0.15))
+                                .frame(height: max(2, 30 * l.hours[i] / top))
+                        }
+                    }
+                    .frame(height: 32, alignment: .bottom)
+                    .accessibilityIdentifier("tokens.live.hours")
+                    let extra = ([l.fiveHour.map { "5-hour limit \(Int($0.rounded()))%" }].compactMap { $0 } + l.models + (l.whereWent.isEmpty ? [] : ["this week: " + l.whereWent])).joined(separator: " · ")
+                    if !extra.isEmpty { Text(extra).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("tokens.live.more") }
+                }
+                .padding(.vertical, 4)
+            }
+            if let p = l.problem { Text(p).font(.nx(.caption)).foregroundStyle(Theme.soon).accessibilityIdentifier("tokens.live.problem") }
+        } header: {
+            Text("Live")
+        } footer: {
+            Text((l.readAt.map { "Meter read \($0.formatted(.relative(presentation: .named)))" + (l.from.isEmpty ? "" : " by the \(l.from)") + ". " } ?? "")
+                 + "Updates itself every 5 minutes, no Claude used. Plan week \(Self.when(l.weekStart)) to \(Self.when(l.resets)); the bars are the last 24 hours.")
+                .accessibilityIdentifier("tokens.live.read")
+        }
     }
 
     private func figure(_ label: String, _ big: String, _ sub: String) -> some View {
@@ -158,6 +218,7 @@ struct TokenUseView: View {
         let dir = store.folder.appendingPathComponent(TokenUse.dir)
         if IdeasModel.testSeed { Self.seed(dir) }
         overview = (try? FolderAccess.read(dir.appendingPathComponent("index.json"))).flatMap(TokenUse.overview)
+        live = (try? FolderAccess.read(dir.appendingPathComponent("live.json"))).flatMap(TokenUse.live)
         audit = (try? FolderAccess.read(dir.appendingPathComponent("audit.json"))).flatMap(TokenUse.audit)
         read = true
     }

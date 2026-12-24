@@ -44,7 +44,7 @@ struct SeasonView: View {
 }
 
 /// Winter on the left, spring by the reply day.
-private struct SeasonWash: View {
+struct SeasonWash: View {
     var body: some View {
         let winter = Theme.workstream("blue", key: "blue").opacity(0.13)
         let mid = Theme.workstream("violet", key: "violet").opacity(0.06)
@@ -57,7 +57,7 @@ private struct SeasonWash: View {
     }
 }
 
-private enum SeasonInk {
+enum SeasonInk {
     static let thread = Kit.ink.opacity(0.24)
     static let been = Kit.ink.opacity(0.72)
 
@@ -122,15 +122,16 @@ private struct SeasonSign: View {
     }
 }
 
-private struct SeasonDiamond: View {
+struct SeasonDiamond: View {
     let color: Color
     let full: Bool
+    var size: CGFloat = 10
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 2)
         ZStack {
             if full { shape.fill(color) } else { shape.strokeBorder(color, lineWidth: 1.5) }
         }
-        .frame(width: 10, height: 10)
+        .frame(width: size, height: size)
         .rotationEffect(.degrees(45))
     }
 }

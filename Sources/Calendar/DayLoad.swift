@@ -43,12 +43,42 @@ extension WeekPlan.Day {
     var spoken: String { "\(loadWords) planned of \(TimeWords.about(free)) free" + (over ? ", more than fits" : "") }
 }
 
-/// The thin bar of a day's planned work, amber when more is planned than fits.
+extension WeekPlan.Week {
+    /// What every day's bar here is drawn against, so the days compare at a glance (DayShape).
+    var scale: Int { DayShape.scale(days.map { (load: $0.load, free: $0.free) }) }
+}
+
+/// The thin bar of a day's planned work, amber when more is planned than fits. With the `scale` of its days (WeekPlan.Week.scale) the
+/// track is as long as the day's free time, and what doesn't fit runs on past it in amber; without, the bar is the day's own.
 struct LoadBar: View {
     let day: WeekPlan.Day
     var height: CGFloat = 4
+    var scale: Int? = nil
 
     var body: some View {
+        if let scale { shared(DayShape.bar(load: day.load, free: day.free, over: day.over, scale: scale)) } else { own }
+    }
+
+    private func shared(_ b: DayShape.Bar) -> some View {
+        GeometryReader { g in
+            let track: CGFloat = g.size.width * CGFloat(b.track)
+            let gap: CGFloat = b.extra > 0 && track > 0 ? 2 : 0
+            HStack(spacing: gap) {
+                if track > 0 {
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(Kit.selected)
+                        Rectangle().fill(Theme.accent).frame(width: track * CGFloat(b.fill))
+                    }
+                    .frame(width: track)
+                    .clipShape(Capsule())
+                }
+                if b.extra > 0 { Capsule().fill(Theme.soon).frame(width: max(3, g.size.width * CGFloat(b.extra) - gap)) }
+            }
+        }
+        .frame(height: height)
+    }
+
+    private var own: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Kit.selected)
@@ -66,14 +96,18 @@ struct DayLoad: View {
     /// `short`: the planned time alone, where a day is too narrow for both.
     var words: Words = .full
     var size: CGFloat = 11.5
+    /// The scale its days share (LoadBar); nil: the bar is the day's own.
+    var scale: Int? = nil
+    /// The Calendar has the day's ribbon in the bar's place: green there is open time.
+    var bar = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: scale == nil ? 3 : 5) {
             (Text(day.loadWords).fontWeight(.medium).foregroundColor(day.over ? Theme.soon : Kit.ink)
                 + Text(words == .full ? " of \(TimeWords.about(day.free))" : ""))
                 .font(.nx(size: size)).foregroundStyle(day.over ? Theme.soon : Kit.muted)
                 .lineLimit(1).minimumScaleFactor(0.75)
-            LoadBar(day: day)
+            if bar { LoadBar(day: day, height: scale == nil ? 4 : 7, scale: scale) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(day.spoken)

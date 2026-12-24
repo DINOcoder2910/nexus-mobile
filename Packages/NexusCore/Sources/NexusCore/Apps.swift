@@ -266,6 +266,8 @@ public struct Essay: Identifiable, Equatable {
     public var docTitle = ""
     public var req = false, opt = false, pick = false, picked = false, approx = false
     public var note = ""
+    /// The page the prompt was found on and who found it, kept as written.
+    public var src = "", by = ""
     public var sys: String?
     /// Written (the laptop's school page ticks it): `done: true` on its entry.
     public var done = false
@@ -290,6 +292,7 @@ public struct Essay: Identifiable, Equatable {
         e.req = o["req"]?.bool == true; e.opt = o["opt"]?.bool == true; e.pick = o["pick"]?.bool == true
         e.picked = o["picked"]?.bool == true; e.approx = o["approx"]?.bool == true
         e.note = o["note"]?.text1 ?? ""
+        e.src = o["src"]?.text1 ?? ""; e.by = o["by"]?.text1 ?? ""
         e.sys = o["sys"]?.text1
         e.done = o["done"]?.bool == true
         e.idx = i
@@ -311,6 +314,8 @@ public struct Essay: Identifiable, Equatable {
         if picked { o.append(("picked", .bool(true))) }
         if approx { o.append(("approx", .bool(true))) }
         if !note.isEmpty { o.append(("note", .string(note))) }
+        if !src.isEmpty { o.append(("src", .string(src))) }
+        if !by.isEmpty { o.append(("by", .string(by))) }
         if let sys { o.append(("sys", .string(sys))) }
         if done { o.append(("done", .bool(true))) }
         return .object(o)
@@ -343,6 +348,26 @@ public struct ResearchPrompt: Equatable {
     public var lim: Int?
     public var unit: String
     public var why: Bool
+    public var opt = false
+    public var fam = "", note = "", src = "", by = ""
+    /// The set it is one of (a `PromptChoice` id) when the school lets him pick, and its few words on a pick.
+    public var group = "", short = ""
+    /// Why it is not his to answer (undeclared applicants only, a gap in school): kept in the research, never put on the board.
+    public var na: String?
+
+    /// Its `essays:` entry.
+    func entry(id: String) -> JSONValue {
+        AppsEditor.clean(.object([("id", .string(id)), ("title", .string(t)), ("lim", lim.map { .number(Double($0)) } ?? .null),
+                                  ("unit", unit == "characters" ? .string("characters") : .null), ("fam", .string(fam.isEmpty ? Apps.guessFamily(t) : fam)),
+                                  ("opt", opt ? .bool(true) : .null), ("note", note.isEmpty ? .null : .string(note)), ("src", src.isEmpty ? .null : .string(src)),
+                                  ("by", by.isEmpty ? .null : .string(by))])) ?? .null
+    }
+}
+
+/// A school's own rule for a set of its prompts (`research.choices`; the laptop's logic.ts `Choice`): answer up to `max`, at least `min`.
+public struct PromptChoice: Equatable {
+    public var id, name: String
+    public var min, max: Int
 }
 
 public struct Research: Equatable {
@@ -350,6 +375,7 @@ public struct Research: Equatable {
     public var rounds: [String: Round] = [:]
     public var notes = ""
     public var prompts: [ResearchPrompt] = []
+    public var choices: [PromptChoice] = []
     /// Source links by what they back ("ED date", "Requirements", a host…), in the file's order.
     public var sources: [(String, String)] = []
     public var loc = ""
@@ -358,7 +384,7 @@ public struct Research: Equatable {
     public var checkedLegacy = false
 
     public static func == (a: Research, b: Research) -> Bool {
-        a.qs == b.qs && a.usn == b.usn && a.usne == b.usne && a.acc == b.acc && a.rounds == b.rounds && a.notes == b.notes && a.prompts == b.prompts
+        a.qs == b.qs && a.usn == b.usn && a.usne == b.usne && a.acc == b.acc && a.rounds == b.rounds && a.notes == b.notes && a.prompts == b.prompts && a.choices == b.choices
             && a.sources.map { $0.0 + "\u{1}" + $0.1 } == b.sources.map { $0.0 + "\u{1}" + $0.1 } && a.loc == b.loc && a.reqs.map { $0.t + "\u{1}" + $0.src } == b.reqs.map { $0.t + "\u{1}" + $0.src }
             && a.checked == b.checked && a.checkedLegacy == b.checkedLegacy
     }
@@ -444,7 +470,16 @@ public struct School: Identifiable, Equatable {
         r.notes = res["notes"]?.text1 ?? ""
         r.prompts = (res["prompts"]?.array ?? []).compactMap { p in
             guard let t = p["t"]?.text1, !t.isEmpty else { return nil }
-            return ResearchPrompt(t: t, lim: p["lim"]?.num.map { Int($0) }, unit: p["unit"]?.text1 == "characters" ? "characters" : "words", why: p["why"]?.bool == true)
+            var q = ResearchPrompt(t: t, lim: p["lim"]?.num.map { Int($0) }, unit: p["unit"]?.text1 == "characters" ? "characters" : "words", why: p["why"]?.bool == true)
+            q.opt = p["opt"]?.bool == true
+            q.fam = p["fam"]?.text1 ?? ""; q.note = p["note"]?.text1 ?? ""; q.src = p["src"]?.text1 ?? ""; q.by = p["by"]?.text1 ?? ""
+            q.group = p["group"]?.text1 ?? ""; q.short = p["short"]?.text1 ?? ""
+            if p["na"]?.bool == true { q.na = "" } else if p["na"]?.bool == nil, let why = p["na"]?.text1, !why.isEmpty { q.na = why }
+            return q
+        }
+        r.choices = (res["choices"]?.array ?? []).compactMap { c in
+            guard let id = c["id"]?.text1, let most = c["max"]?.num, most >= 1 else { return nil }
+            return PromptChoice(id: id, name: c["name"]?.text1 ?? "", min: Swift.max(0, Int((c["min"]?.num ?? 0).rounded())), max: Int(most.rounded()))
         }
         r.sources = (res["sources"]?.object ?? []).compactMap { k, v in v.text1.map { (k, $0) } }
         r.loc = res["loc"]?.text1 ?? ""
@@ -711,10 +746,46 @@ public struct BoardRung: Equatable {
     public var cut: String
 }
 
+/// A school's run of one-line answers (USC's ten) as one card.
+public struct ShortAnswers: Identifiable, Equatable {
+    public var school: String
+    public var essays: [Essay]
+    public var id: String { school }
+}
+
+/// A set of prompts to pick from: a school's own (`research.choices`) or a system's (the UC questions). The picked ones are what `essays:`
+/// holds; while it still holds more than `max` none is picked, unless the written ones fit the rule (the laptop's logic.ts `schoolPicks`).
+public struct PickSet: Identifiable, Equatable {
+    public struct Option: Identifiable, Equatable {
+        public var id, short, title: String
+        public var essay: Essay?
+    }
+    public var id: String
+    public var school: School
+    public var sys: String?
+    public var name: String
+    public var min, max: Int
+    public var lim: Int?
+    public var unit: String
+    public var fam: String
+    public var list: [Option]
+    public var picked: [String]
+    /// Still to decide (an optional set he answers none of is decided).
+    public var open: Bool
+    public var sent = false
+
+    /// "answer 1 of 2", "answer up to 2 of 5, optional".
+    public var rule: String { "answer \(min < max ? "up to " : "")\(max) of \(list.count)\(min > 0 ? "" : ", optional")" }
+    public var limitText: String { lim.map { "\($0) \(unit)\(max > 1 ? " each" : "")" } ?? "" }
+}
+
 public struct BoardRow: Identifiable, Equatable {
     public var fam: Apps.Family
-    public var master: Essay
+    public var master: Essay?
     public var ladder: [BoardRung]
+    public var folds: [ShortAnswers] = []
+    /// Sets nothing is picked from yet, one card for the lot.
+    public var picks: [PickSet] = []
     public var count: Int
     public var schools: [String]
     public var max: Int
@@ -722,36 +793,96 @@ public struct BoardRow: Identifiable, Equatable {
 }
 
 extension Apps {
-    public static func boardRows(_ schools: [School], _ essays: [Essay]) -> [BoardRow] {
+    /// A prompt's words as a key: two copies of one prompt (quotes, dashes, spacing) are the same.
+    public static func promptKey(_ t: String) -> String {
+        let s = String(t.lowercased().unicodeScalars.map { ("a"..."z").contains($0) || ("0"..."9").contains($0) ? Character($0) : " " })
+        return String(s.split(separator: " ").joined(separator: " ").prefix(160))
+    }
+    static func shortened(_ t: String) -> String {
+        let s = t.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard s.count > 42 else { return s }
+        let cut = String(s.prefix(42))
+        return (cut.lastIndex(of: " ").map { String(cut[..<$0]) } ?? cut) + "…"
+    }
+    /// A school's own sets to pick from.
+    public static func schoolPicks(_ s: School) -> [PickSet] {
+        s.research.choices.compactMap { c in
+            let ps = s.research.prompts.filter { $0.group == c.id && $0.na == nil }
+            guard ps.count > c.max, let first = ps.first else { return nil }
+            let list = ps.map { p -> PickSet.Option in
+                let k = promptKey(p.t)
+                return .init(id: k, short: p.short.isEmpty ? shortened(p.t) : p.short, title: p.t, essay: s.essays.first { promptKey($0.title) == k })
+            }
+            let on = list.filter { $0.essay != nil }, written = on.filter { $0.essay?.done == true }
+            let picked = on.count <= c.max ? on : !written.isEmpty && written.count <= c.max ? written : []
+            let fam = on.first?.essay?.fam ?? (first.fam.isEmpty ? guessFamily(first.t) : first.fam)
+            return PickSet(id: "\(s.id):\(c.id)", school: s, sys: nil, name: c.name, min: Swift.min(c.min, c.max), max: c.max, lim: Set(ps.map(\.lim)).count == 1 ? first.lim : nil,
+                           unit: first.unit, fam: fam, list: list, picked: picked.map(\.id), open: picked.isEmpty && (!on.isEmpty || c.min > 0))
+        }
+    }
+    /// The essays of a school he is not answering: the ones of a set beyond his picks.
+    public static func unpickedIds(_ s: School) -> Set<String> {
+        Set(schoolPicks(s).flatMap { g in g.list.filter { !g.picked.contains($0.id) }.compactMap { $0.essay?.id } })
+    }
+    /// Every set to pick from, of the schools he applies to: the ones still to pick first, then the picked, the sent schools last.
+    public static func pickSets(_ schools: [School], sent: (School) -> Bool) -> [PickSet] {
+        var out: [PickSet] = []
+        for sys in systems where schools.contains(where: { $0.system == sys.id && $0.applying }) {
+            guard let def = systemEssays[sys.id], let lead = systemLead(schools, sys.id) else { continue }
+            let picked = systemPicked(schools, sys.id)
+            out.append(PickSet(id: sys.id, school: lead, sys: sys.id, name: def.name, min: def.pick, max: def.pick, lim: def.lim, unit: def.unit, fam: "other",
+                               list: def.list.map { q in .init(id: q.id, short: q.short, title: q.title, essay: lead.essays.first { $0.id == q.id }) }, picked: picked, open: picked.isEmpty, sent: sent(lead)))
+        }
+        for s in schools where s.applying { out += schoolPicks(s).map { var g = $0; g.sent = sent(s); return g } }
+        func rank(_ g: PickSet) -> Int { g.sent ? 2 : g.open ? 0 : 1 }
+        return out.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+    }
+    /// Its application is all sent: applied, and for a system every applying campus applied.
+    public static func sentInFull(_ s: School, _ schools: [School]) -> Bool {
+        guard s.applied != nil else { return false }
+        return s.system == nil || schools.filter { $0.system == s.system && $0.applying }.allSatisfy { $0.applied != nil }
+    }
+    /// The found prompts not in the school's `essays:` (not his to answer, or taken off), to put back.
+    public static func offBoard(_ s: School) -> [ResearchPrompt] {
+        let have = Set(s.essays.map { promptKey($0.title) }), sets = Set(schoolPicks(s).flatMap { $0.list.map(\.id) })
+        return s.research.prompts.filter { let k = promptKey($0.t); return !have.contains(k) && !sets.contains(k) }
+    }
+
+    public static func boardRows(_ schools: [School], _ essays: [Essay], picks: [PickSet] = []) -> [BoardRow] {
         let byId = Dictionary(schools.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         func earliest(_ e: Essay) -> String { byId[e.school].flatMap { $0.internalDate ?? $0.deadline } ?? "9999" }
         var rows: [BoardRow] = []
         let known = Set(families.map(\.id))
         for f in families {
-            let ps = essays.filter { (known.contains($0.fam) ? $0.fam : "other") == f.id }
-            if ps.isEmpty { continue }
+            let all = essays.filter { (known.contains($0.fam) ? $0.fam : "other") == f.id }
+            let open = picks.filter { $0.sys == nil && $0.open && !$0.sent && (known.contains($0.fam) ? $0.fam : "other") == f.id }
+            if all.isEmpty && open.isEmpty { continue }
+            var seen = Set<String>()
+            let ids = (all.map(\.school) + open.map(\.school.id)).filter { seen.insert($0).inserted }
+            let folds = ids.map { id in ShortAnswers(school: id, essays: all.filter { $0.school == id && $0.unit == "characters" }) }.filter { $0.essays.count >= 3 }
+            let folded = Set(folds.map(\.school))
+            let ps = all.filter { !($0.unit == "characters" && folded.contains($0.school)) }
             let w = ps.filter { $0.unit == "words" }.sorted { a, b in
                 if (a.lim ?? 0) != (b.lim ?? 0) { return (a.lim ?? 0) > (b.lim ?? 0) }
                 if earliest(a) != earliest(b) { return earliest(a) < earliest(b) }
                 return a.title < b.title
             }
             let seq = w + ps.filter { $0.unit != "words" }
-            let master = seq[0], rest = Array(seq.dropFirst())
+            let master = seq.first, rest = Array(seq.dropFirst())
             let ladder = rest.enumerated().map { i, e -> BoardRung in
-                let prev = i == 0 ? master : rest[i - 1]
+                let prev = i == 0 ? seq[0] : rest[i - 1]
                 var cut = ""
                 if prev.unit == "words", e.unit == "words", let l = e.lim, let pl = prev.lim { cut = l < pl ? "cut to \(l)" : "same length" }
                 return BoardRung(essay: e, cut: cut)
             }
-            var seen = Set<String>()
-            rows.append(BoardRow(fam: f, master: master, ladder: ladder, count: ps.count, schools: ps.map(\.school).filter { seen.insert($0).inserted },
+            rows.append(BoardRow(fam: f, master: master, ladder: ladder, folds: folds, picks: open, count: all.count + open.reduce(0) { $0 + $1.max }, schools: ids,
                                  max: Swift.max(1, w.map { $0.lim ?? 0 }.max() ?? 0)))
         }
         return rows
     }
     static func mastersBySchool(_ rows: [BoardRow]) -> [String: Int] {
         var m: [String: Int] = [:]
-        for r in rows where !r.ladder.isEmpty { m[r.master.school, default: 0] += r.ladder.count }
+        for r in rows { if let e = r.master, !r.ladder.isEmpty { m[e.school, default: 0] += r.ladder.count } }
         return m
     }
     /// The shortest "why us" limit of a school: its own why essays, else its research's prompts marked why.

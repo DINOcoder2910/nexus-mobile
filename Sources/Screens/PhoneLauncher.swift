@@ -158,6 +158,7 @@ struct PhoneLauncherGrid: View {
         case "someday": return data ? Tile(id: id, title: "Someday", icon: "moon.zzz", screen: .someday) : nil
         case "study": return data && StudyLibrary.shared.hasStudy ? Tile(id: id, title: "Study", icon: "rectangle.on.rectangle.angled", count: StudyLibrary.shared.dueTotal, screen: .study) : nil
         case "learn": return learnable.isEmpty ? nil : Tile(id: id, title: "Learn", icon: "graduationcap", ax: "launch-learn")
+        case IntroCourse.id: return s.introCourse ? Tile(id: id, title: IntroCourse.name, icon: "atom", ax: "sidebar-physics10", screen: .learn(id, "")) : nil
         case "exams": return data ? Tile(id: id, title: "Exams", icon: "calendar.badge.clock", screen: .exams) : nil
         case "courses": return data && StudyLibrary.shared.hasStudy ? Tile(id: id, title: "Courses", icon: "building.columns", screen: .courses) : nil
         case "recordings": return data ? Tile(id: id, title: "Recordings", icon: "waveform", count: RecordingsCount.review(store), ax: "sidebar-recordings", screen: .recordings) : nil
@@ -177,6 +178,7 @@ struct PhoneLauncherGrid: View {
         // (these three were on More's list and left out when Go took its place: nothing on the iPhone opened them)
         case "notices": return data ? Tile(id: id, title: "Notifications", icon: "bell", ax: "sidebar-notices", screen: .notices) : nil
         case "money": return data ? Tile(id: id, title: "Money", icon: "indianrupeesign.circle", ax: "sidebar-money", screen: .money) : nil
+        case "mytools": return data ? Tile(id: id, title: "Your tools", icon: "square.grid.2x2", ax: "sidebar-mytools", screen: .mytools("")) : nil
         case "reports": return data ? Tile(id: id, title: "Reports", icon: "chart.bar.xaxis", ax: "sidebar-reports", screen: .reports) : nil
         case "clients":
             guard data, !ClientsLibrary.shared.clients.isEmpty else { return nil }
@@ -280,6 +282,7 @@ struct PhoneLauncherGrid: View {
         case "time": return .time
         case "someday": return .someday
         case "study": return .study
+        case IntroCourse.id: return .learn(id, "")
         case "exams": return .exams
         case "courses": return .courses
         case "recordings": return .recordings
@@ -293,6 +296,7 @@ struct PhoneLauncherGrid: View {
         case "browser": return .browser
         case "youtube": return .youtube
         case "files": return .files("")
+        case "mytools": return .mytools("")
         case "home": return .home
         case "settings": return .settings
         case "guide": return .guide

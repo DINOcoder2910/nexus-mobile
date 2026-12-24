@@ -1,9 +1,9 @@
-// covers: Sources/Screens/{PlannerView,PlanTools,WeeklyReviewSheet}.swift, NC/TodayPlan.swift, NC/Timetable.swift, Sources/Calendar/**, @today, @tasks
+// covers: Sources/Screens/{PlannerView,PlannerParts,PlanTools,WeeklyReviewSheet}.swift, NC/TodayPlan.swift, NC/DayShape.swift, NC/Timetable.swift, Sources/Calendar/**, @today, @tasks
 import XCTest
 import UIKit
 
-/// The Planner as the new laptop app has it (Nov 21 2026), on sample data: the week's days with their loads, the Events and
-/// Deadlines rows, a lane per subject, and the task bank with its filters; the bank button hides it. The screenshots
+/// The Planner as the new laptop app has it (Nov 21 2026), on sample data: the week's days with their loads on one scale, the
+/// band of deadlines and events, a lane per subject with its repeats as a line of ticks, and the task bank with its filters; the bank button hides it. The screenshots
 /// ("look-planner-…", "phone-look-planner-…") are printed in the UI check log; `PlannerLookPhoneTests` runs it on the iPhone.
 class PlannerLookTests: XCTestCase {
     var app = XCUIApplication()
@@ -70,6 +70,73 @@ class PlannerLookTests: XCTestCase {
         while !(bank.exists && el("bank-card").isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(el("bank-card").exists, "no task in the bank")
         shot("look-planner-bank-\(mode)")
+    }
+
+    /// The week's shape first (Dec 23 2026): the work starts high, a repeat is one line of ticks and a tick is that day's only, a full
+    /// band opens in place, and what is hidden or empty takes no line. On the iPhone the strip's days go to their day.
+    func testTheWeeksShape() {
+        // the two subjects it adds go again, so no later test finds them
+        defer {
+            app.terminate()
+            app.launchArguments = ["-NexusTestNoPlanWeek"]
+            app.launch()
+            _ = app.wait(for: .runningForeground, timeout: 10)
+            sleep(3)
+            app.terminate()
+        }
+        openPlanner(dark: true, with: ["-NexusTestPlanWeek", "-NexusTestSchoolWeek"])
+        shot("planner-shape-week-dark")
+        app.terminate()
+        openPlanner(dark: false, with: ["-NexusTestPlanWeek", "-NexusTestSchoolWeek"])
+        let screen = app.windows.firstMatch.frame
+        if el("bank-toggle").exists && el("bank").exists { el("bank-toggle").tap(); sleep(1) }
+        defer { if !el("bank").exists { el("bank-toggle").tap() } }
+        shot("planner-shape-week")
+        let card = el("plan-card")
+        XCTAssertTrue(card.exists, "no planned card")
+        XCTAssertLessThan(card.frame.minY, screen.height * (phone ? 0.75 : 0.55), "the first card starts at \(card.frame.minY) of \(screen.height)")
+        XCTAssertFalse(el("plan-show").exists, "the Show row stands with nothing hidden")
+
+        // a repeat: a ring a day on one line; ticking one leaves the others
+        let ticks = app.buttons.matching(identifier: "plan-repeat-tick")
+        XCTAssertGreaterThan(ticks.count, 2, "no line of ticks (two tasks come back every day)")
+        let open = ticks.matching(NSPredicate(format: "label BEGINSWITH 'Mark done'")).count
+        let one = ticks.element(boundBy: 1)
+        let label = one.label.replacingOccurrences(of: "Mark done: ", with: "")
+        one.tap()
+        let done = ticks.matching(NSPredicate(format: "label == %@", "Mark not done: " + label)).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "the ring isn't filled for \(label)")
+        XCTAssertEqual(ticks.matching(NSPredicate(format: "label BEGINSWITH 'Mark done'")).count, open - 1, "a tick took more than its own day")
+        shot("planner-shape-ticked")
+        done.tap()
+        XCTAssertTrue(ticks.matching(NSPredicate(format: "label == %@", "Mark done: " + label)).firstMatch.waitForExistence(timeout: 10), "it couldn't be unticked")
+
+        if phone {
+            let days = app.buttons.matching(identifier: "plan-strip-day")
+            XCTAssertEqual(days.count, 7, "the strip isn't seven days")
+            let heads = app.descendants(matching: .any).matching(identifier: "day-head")
+            let was = heads.element(boundBy: 3).frame.minY
+            days.element(boundBy: 3).tap()
+            sleep(2)
+            XCTAssertLessThan(heads.element(boundBy: 3).frame.minY, was, "the strip's day didn't bring its day up")
+            shot("planner-shape-jump")
+            for _ in 0..<4 where !el("plan-span").isHittable { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast) }
+        } else {
+            let more = el("plan-band-more")
+            XCTAssertTrue(more.exists, "a day with five deadlines has no “n more”")
+            let due = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Deadline: '"))
+            let before = due.count
+            more.tap()
+            sleep(1)
+            XCTAssertGreaterThan(due.count, before, "“n more” showed no more")
+            shot("planner-shape-band-open")
+            el("plan-band-more").tap()
+        }
+        for (name, id) in [("3 days", "3days"), ("Month", "month"), ("Week", "")] {
+            el("plan-span").buttons[name].firstMatch.tap()
+            sleep(1)
+            if !id.isEmpty { shot("planner-shape-\(id)") }
+        }
     }
 
     /// The Planner's tools from the laptop: Find time (free stretches with this device's calendars) and the Weekly review

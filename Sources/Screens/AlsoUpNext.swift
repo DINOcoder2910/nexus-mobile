@@ -29,6 +29,8 @@ import NexusCore
 
 struct AlsoUpNextCard: View {
     var title = "Also up next"
+    /// rows on the page under the list (Today), rather than on a surface
+    var open = false
     /// closes the sheet it stands in when a row opens a place behind it (the evening shutdown)
     var leaving: () -> Void = {}
     @Environment(NexusStore.self) private var store
@@ -37,20 +39,25 @@ struct AlsoUpNextCard: View {
 
     var body: some View {
         let rows = AlsoUpNextLibrary.shared.rows
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.nx(.subheadline, .semibold))
-                Text("from Learn, WhatsApp and Mail").font(.nx(.caption)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: open ? 0 : 4) {
+            if open {
+                SectionHead(title: title, note: "from Learn, WhatsApp and Mail").padding(.bottom, 8)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title).font(.nx(.subheadline, .semibold))
+                    Text("from Learn, WhatsApp and Mail").font(.nx(.caption)).foregroundStyle(.secondary)
+                }
+                .padding(.bottom, 4)
             }
-            .padding(.bottom, 4)
             ForEach(rows, id: \.key) { r in
+                if open { Rectangle().fill(Kit.line).frame(height: 1) }
                 Button { go(r) } label: { row(r) }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("next-up-\(r.kind)")
             }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Kit.rests))
+        .padding(open ? 0 : 14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(open ? Color.clear : Kit.rests))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("next-up-list")
         .sheet(item: $lesson) { r in
@@ -86,6 +93,7 @@ struct AlsoUpNextCard: View {
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
         }
         .padding(.vertical, 6)
+        .frame(minHeight: open ? 44 : nil)
         .contentShape(Rectangle())
     }
 

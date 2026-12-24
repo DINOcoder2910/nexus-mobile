@@ -1,11 +1,12 @@
 import Foundation
 
 /// The Planner's Show row, as the new laptop app has it (nexus `desktop/src/screens/Planner.tsx` ShowRow): what the days leave out.
-/// Planned, Deadlines and Events; then the workstreams with work on the days shown (by id, the Inbox as "inbox"), each a pill that
+/// Working on, Planned, Deadlines and Events; then the workstreams with work on the days shown (by id, the Inbox as "inbox"), each a pill that
 /// hides it; then the calendars with events on them (the view's part, by name). A hidden one keeps its pill so it can come back, and
 /// Show everything clears them all. Each device keeps its own (the laptop keeps it in the app, not in the data folder).
 public struct PlannerShow: Equatable {
-    public enum Kind: String, CaseIterable { case plan, dl, ev }
+    /// `st`: the "Working on" bars (Stretches.swift)
+    public enum Kind: String, CaseIterable { case st, plan, dl, ev }
 
     public var kinds: Set<Kind> = []
     public var workstreams: Set<String> = []
@@ -21,6 +22,8 @@ public struct PlannerShow: Equatable {
 
     public var any: Bool { !kinds.isEmpty || !workstreams.isEmpty || !calendars.isEmpty }
     public func shows(_ k: Kind) -> Bool { !kinds.contains(k) }
+    /// A "Working on" bar: gone with its pill, or with its class or project.
+    public func shows(_ r: Stretch) -> Bool { shows(.st) && !workstreams.contains(Self.key(r.place?.id)) }
 
     // MARK: kept as one line (the app's own settings)
 
