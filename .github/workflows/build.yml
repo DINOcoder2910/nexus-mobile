@@ -29,8 +29,9 @@ jobs:
   build:
     # a claude/** push doesn't take a second Mac here (ui-check already compiles the app); a skipped job takes no runner
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[preview]')
-    runs-on: macos-latest
-    timeout-minutes: 40
+    # Intel: GitHub dropped main's build four times on Dec 24 for want of an arm64 Mac; a device build from an Intel Mac is the same arm64 app
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
