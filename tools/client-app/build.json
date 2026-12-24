@@ -1,0 +1,10 @@
+{
+  "ref": "56b87c5abe82fa117ceeea93c77181524d54ab1a",
+  "version": "1.0.0",
+  "what": "picker",
+  "on": [
+    "macos-26-intel"
+  ],
+  "to": "3UWarbieLEByN1YkWPumjRGzNzAZEQ+az64Yhcjgfks=",
+  "run": 17
+}
