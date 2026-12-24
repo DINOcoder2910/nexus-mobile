@@ -71,7 +71,10 @@ public enum DataFolder {
         s.introCourse = IntroCourse.inUse(root)
         s.dayOrder = DayOrder.parse(read(DayOrder.file))
         if let cfg = try? TaskFile.settings(nexus) {
-            s.daysOff = Set((cfg["days_off"]?.sequence ?? []).compactMap { TaskFile.string($0)?.trimmingCharacters(in: .whitespaces) }.filter(Days.isIso))
+            for n in cfg["days_off"]?.sequence ?? [] {
+                let day: String = (TaskFile.string(n) ?? "").trimmingCharacters(in: CharacterSet.whitespaces)
+                if Days.isIso(day) { s.daysOff.insert(day) }
+            }
             let v = TaskFile.string(cfg["nexus"]).flatMap { Int($0) } ?? 0
             if v < 2 { s.readOnlyReason = "This folder is in the old layout; open it in Nexus on the laptop first." }
             else if v > 2 { s.readOnlyReason = "This folder was made by a newer Nexus; update the app to change it." }
