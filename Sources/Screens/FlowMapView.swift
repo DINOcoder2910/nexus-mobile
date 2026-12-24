@@ -205,7 +205,7 @@ struct FlowMapView: View {
             }
         }
         .padding(.vertical, 2)
-        .listRowBackground(lit.contains(w.id) ? Color.accentColor.opacity(0.10) : nil)
+        .listRowBackground(lit.contains(w.id) ? Color.accentColor.opacity(0.10) : Kit.rests)
         .id(w.id)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("fm-row-\(w.id)")

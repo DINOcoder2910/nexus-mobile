@@ -81,6 +81,8 @@ class PlannerLookTests: XCTestCase {
         let find = app.buttons["Find time"].firstMatch
         XCTAssertTrue(find.waitForExistence(timeout: 5), "no Find time in Plan tools")
         find.tap()
+        // (a tap on a menu's row is lost now and then on the slow Mac simulator: the menu still stood open)
+        if !el("find-time-want").waitForExistence(timeout: 6), find.exists { find.tap() }
         XCTAssertTrue(el("find-time-want").waitForExistence(timeout: 10), "Find time didn't open")
         XCTAssertTrue(el("find-time-slot").exists || el("find-time-none").exists, "Find time shows neither stretches nor none")
         shot("planner-find-time")
@@ -93,6 +95,22 @@ class PlannerLookTests: XCTestCase {
         XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "the Weekly review didn't open")
         sleep(1)
         shot("planner-weekly-review")
+        // the note is the one text part (RichTextField): markdown typing becomes marks, saved a moment after typing stops
+        let note = app.webViews["review-note"].firstMatch
+        var swipes = 0
+        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 6 {
+            // over the middle of the sheet: a swipe on its first line is only as long as the line is tall, and moved nothing
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            swipes += 1
+        }
+        XCTAssertTrue(note.exists && note.isHittable, "the review's note isn't the rich text box")
+        note.tap()
+        sleep(1)
+        app.typeText("Physics went **well**\n[ ] redo the redox set")
+        XCTAssertTrue(note.staticTexts.matching(NSPredicate(format: "label CONTAINS 'well'")).firstMatch.waitForExistence(timeout: 5), "the typed words aren't in the note")
+        let state = el("review-note-state")
+        XCTAssertTrue(state.waitForExistence(timeout: 5), "no saving line under the note")
+        shot("planner-weekly-review-note")
         el("review-done-button").tap()
     }
 

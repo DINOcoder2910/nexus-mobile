@@ -97,6 +97,30 @@ final class QueriesTests: XCTestCase {
         XCTAssertNil(Queries.waLink("+1202", text: "Hi"))
     }
 
+    func testCallsAreInTheLog() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let day = 86_400_000.0
+        let ms = 1_800_000_000_000.0
+        func person(_ calls: [JSONValue], followed: Double) -> Queries.Person? {
+            Queries.person(.object([("id", .string("q")), ("status", .string("followed")), ("heard", .number(ms - 9 * day)),
+                                    ("followed", .object([("at", .number(followed)), ("channel", .string("call"))])), ("calls", .array(calls))]))
+        }
+        let spoke = JSONValue.object([("id", .string("c1")), ("at", .number(ms - 3 * day)), ("ended", .number(ms - 3 * day + 720_000)),
+                                      ("recording", .string("recordings/a")), ("note", .string("Wants a pair"))])
+        let missed = JSONValue.object([("id", .string("c2")), ("at", .number(ms - 2 * day)), ("missed", .bool(true))])
+        let p = try XCTUnwrap(person([spoke], followed: ms - 3 * day))
+        XCTAssertEqual(p.lines.first?.words, "Wants a pair")
+        XCTAssertEqual(Queries.callWords(p.lines[0], now: now, calendar: cal), "Call, 12 min, " + Queries.day(ms - 3 * day, now: now, calendar: cal) + ", recorded")
+        XCTAssertEqual(Queries.statusWords(p, now: now, calendar: cal), "Called 3 days ago")
+        XCTAssertEqual(Queries.lastWords(p, now: now, calendar: cal), "You last spoke 3 days ago, on a call, 12 min.")
+        let q = try XCTUnwrap(person([missed, spoke], followed: ms - 2 * day))
+        XCTAssertEqual(q.lines.map(\.id), ["c1", "c2"])
+        XCTAssertEqual(Queries.statusWords(q, now: now, calendar: cal), "No reply, 2 days")
+        XCTAssertEqual(Queries.lastWords(q, now: now, calendar: cal), "You called 2 days ago, no answer. No reply for 2 days.")
+    }
+
     func testWords() throws {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
@@ -106,7 +130,15 @@ final class QueriesTests: XCTestCase {
         XCTAssertEqual(Queries.statusWords(p, now: now, calendar: cal), "New")
         p.status = .followed
         p.followedAt = ms - 86_400_000
-        XCTAssertEqual(Queries.statusWords(p, now: now, calendar: cal), "Followed up yesterday")
+        XCTAssertEqual(Queries.statusWords(p, now: now, calendar: cal), "No reply, 1 day")
+        p.followedBy = .whatsapp
+        XCTAssertEqual(Queries.lastWords(p, now: now, calendar: cal), "You followed up on WhatsApp yesterday. No reply for 1 day.")
+        p.followedAt = ms - 60_000
+        XCTAssertEqual(Queries.statusWords(p, now: now, calendar: cal), "Followed up today")
+        p.heard = ms - 30_000
+        XCTAssertEqual(Queries.lastWords(p, now: now, calendar: cal), "They replied today. You haven't answered yet.")
+        p.followedAt = 0
+        XCTAssertEqual(Queries.lastWords(p, now: now, calendar: cal), "They wrote today. You haven't answered yet.")
         let mark = Queries.Line(id: "m", at: ms - 86_400_000, mine: true, channel: .whatsapp, words: "", mark: true)
         XCTAssertEqual(Queries.markWords(mark, now: now, calendar: cal), "You followed up on WhatsApp, yesterday")
         var b = Queries.Mailbox()

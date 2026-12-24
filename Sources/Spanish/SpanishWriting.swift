@@ -268,7 +268,7 @@ struct SpanishWriteView: View {
                 Button { SpanishKeyboard.hide(); guideOpen = true } label: {
                     Label(lib.guide(workstreamId, prompt: p).map { "Guide: " + $0.title } ?? "Text type guide", systemImage: "text.book.closed")
                 }
-                .buttonStyle(.bordered)
+                .softButton()
                 .accessibilityIdentifier("spanish-guide-open")
             }
             // the tutor's box: each paragraph is read by the checker after a pause and its mistakes are underlined as he writes
@@ -288,21 +288,20 @@ struct SpanishWriteView: View {
             if !c.skipped.isEmpty {
                 Text("Not counted: " + c.skipped.map { "\($0.why) “\($0.line)”" }.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.secondary)
             }
-            HStack(spacing: 10) {
+            FlowRow(spacing: 10) {
                 Button { SpanishKeyboard.hide(); SpanishGradeRun.mark(store, workstreamId, p) } label: {
                     if g?.busy == true { HStack { ProgressView(); Text("Marking…") } } else { Text("Mark it (IB Paper 1)") }
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(g?.busy == true || text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("spanish-mark")
-                ClaudeModeChip(small: true)
-                Spacer(minLength: 0)
+                ClaudeModeChip(small: true).frame(minHeight: 34)
                 // a session with his own tutor: write unchecked, her notes, then Claude (SpanishSessionView); the draft goes with it
                 Button {
                     SpanishKeyboard.hide()
                     if let stem = SpanishSessionStart.make(store, workstreamId, p, text: text.wrappedValue) { lib.drafts[k] = ""; tutorSession = stem }
                 } label: { Label("With my tutor", systemImage: "person.2") }
-                .buttonStyle(.bordered)
+                .softButton()
                 .disabled(g?.busy == true)
                 .accessibilityIdentifier("spanish-session-start")
             }
@@ -379,7 +378,7 @@ struct SpanishGradeView: View {
                 }
             }
             if !text.isEmpty {
-                Text("Your piece, its mistakes underlined").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+                Text("Your piece, its mistakes underlined").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
                 SpanishMarkedPiece(text: text, mistakes: x.mistakes)
             }
             if !x.applied.isEmpty { (Text("Examiner rules applied: ").bold() + Text(x.applied.joined(separator: " "))).font(.nx(.footnote)) }

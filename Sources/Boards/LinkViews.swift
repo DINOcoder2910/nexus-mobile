@@ -31,7 +31,7 @@ struct LinkPeek: View {
             HStack {
                 ForEach(actions) { a in
                     Button(role: a.destructive ? .destructive : nil) { close(); a.run() } label: { Text(a.title) }
-                        .buttonStyle(.bordered)
+                        .softButton()
                 }
                 Spacer()
             }
@@ -201,7 +201,7 @@ final class WordPickerController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Pick the words"
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Kit.ui.page
         textView.text = markdown
         textView.isEditable = false
         textView.isSelectable = true

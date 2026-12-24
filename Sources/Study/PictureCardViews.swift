@@ -43,7 +43,7 @@ struct PictureCardImage: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("review-picture")
             } else {
-                RoundedRectangle(cornerRadius: 8).fill(Color(uiColor: .tertiarySystemFill)).frame(height: 160)
+                RoundedRectangle(cornerRadius: 8).fill(Kit.hover).frame(height: 160)
                     .overlay(Text("The picture isn't on this iPad yet").font(.nx(.callout)).foregroundStyle(.secondary))
             }
         }
@@ -202,14 +202,14 @@ struct PictureCardsSheet: View {
                         .accessibilityIdentifier("pc-new-deck")
                 }
             }
-            TextField("Name", text: $title).textFieldStyle(.roundedBorder)
+            TextField("Name", text: $title).textFieldStyle(.kit)
             ScrollView {
                 VStack(spacing: 6) {
                     ForEach(parts.indices, id: \.self) { i in
                         HStack {
                             Text("\(i + 1)").font(.nx(.caption, .semibold)).foregroundStyle(.white)
                                 .frame(width: 22, height: 22).background(Theme.accent, in: RoundedRectangle(cornerRadius: 6))
-                            TextField("What's under it (optional)", text: $parts[i].answer).textFieldStyle(.roundedBorder)
+                            TextField("What's under it (optional)", text: $parts[i].answer).textFieldStyle(.kit)
                             Button { parts.remove(at: i) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
                                 .accessibilityLabel("Uncover part \(i + 1)")
                         }

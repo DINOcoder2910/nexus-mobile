@@ -70,10 +70,11 @@ final class QueriesModel {
         var undo: JSONValue?
     }
 
-    /// `queryDo`: sent, replied, close, reopen or redraft.
-    func act(_ project: String, _ id: String, _ what: String, _ channel: Queries.Channel? = nil) async throws -> Done {
+    /// `queryDo`: sent, replied, called (with `more`: when, answered, minutes, note), close, reopen or redraft.
+    func act(_ project: String, _ id: String, _ what: String, _ channel: Queries.Channel? = nil, more: [(String, JSONValue)] = []) async throws -> Done {
         var args: [(String, JSONValue)] = [("project", .string(project)), ("id", .string(id)), ("do", .string(what))]
         if let c = channel { args.append(("channel", .string(c.rawValue))) }
+        args += more
         let v = try await MailService.shared.call("queryDo", args)
         stamp += 1
         // written again: Claude's new words take the place of his changes, as the button says

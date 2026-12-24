@@ -110,8 +110,8 @@ struct WeeklyReviewSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     if let v { content(v) } else if let problem {
-                        Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.late)
-                    } else { ProgressView().frame(maxWidth: .infinity) }
+                        ProblemNote(what: problem)
+                    } else { LoadingNote(what: "Looking back over your week") }
                 }
                 .padding(20)
             }
@@ -258,7 +258,7 @@ struct WeeklyReviewSheet: View {
                         }
                         .padding(8)
                         .frame(minWidth: 84, alignment: .leading)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
                     }
                 }
             }
@@ -274,10 +274,8 @@ struct WeeklyReviewSheet: View {
             }
         }
         section("Your note", "what went well, what to change, next week's focus") {
-            TextEditor(text: $note)
-                .frame(minHeight: 110)
-                .scrollContentBackground(.hidden)
-                .accessibilityIdentifier("review-note")
+            // the one text part (RichTextField), saved a moment after typing stops
+            RichTextField(text: $note, placeholder: "How the week went", minHeight: 110, id: "review-note")
                 .onChange(of: note) { _, _ in noteChanged() }
             Text(noteState).font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("review-note-state")
         }

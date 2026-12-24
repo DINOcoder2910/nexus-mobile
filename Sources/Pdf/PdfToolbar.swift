@@ -36,7 +36,7 @@ struct PdfToolbar: View {
                 icon("printer", "Print or save", id: "pdf-print") { print() }
                 Text("Save").font(.nx(.subheadline, .semibold)).padding(.horizontal, 10).frame(height: 32)
                     .background(tab.dirty || tab.unsaved ? Theme.accent : Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
-                    .foregroundStyle(tab.dirty || tab.unsaved ? Color.white : Kit.muted)
+                    .foregroundStyle(tab.dirty || tab.unsaved ? Kit.onAccent : Kit.muted)
                     .barTap("Save", id: "pdf-save") { save() }
                 more
             }
@@ -56,7 +56,7 @@ struct PdfToolbar: View {
     /// recordings; PR 158 fought the same with content shapes and fills).
     private func icon(_ name: String, _ label: String, on: Bool = false, enabled: Bool = true, id: String, _ act: @escaping () -> Void) -> some View {
         Image(systemName: name).font(.nx(.body)).frame(width: 34, height: 34)
-            .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+            .background(on ? Kit.hover : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
             .foregroundStyle(Kit.ink)
             .opacity(enabled ? 1 : 0.35)
             .barTap(label, id: id, enabled: enabled, act)
@@ -70,8 +70,9 @@ struct PdfToolbar: View {
         }
         .frame(minWidth: 34, minHeight: 34)
         .padding(.horizontal, on && !Device.isPhone ? 8 : 0)
-        .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
-        .foregroundStyle(on ? Theme.accent : Kit.ink)
+        // a picked tool rests on a tone, in ink, as on a board's bar
+        .background(on ? Kit.hover : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+        .foregroundStyle(Kit.ink)
         .barTap(t.title, id: "pdf-tool-" + t.rawValue, value: on ? "on" : "off") { tab.tool = t }
     }
 
@@ -124,7 +125,7 @@ struct PdfToolbar: View {
                         .pickerStyle(.segmented).frame(width: 300)
                         .accessibilityIdentifier("pdf-measure-kind")
                     Button { scaleSheet = true } label: { Label(PdfMark.scaleWords(tab.scale), systemImage: "ruler") }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .accessibilityIdentifier("pdf-scale")
                     hint(tab.measure == .distance ? "Drag from one end to the other" : "Tap each corner, then Done")
                 case .edit:

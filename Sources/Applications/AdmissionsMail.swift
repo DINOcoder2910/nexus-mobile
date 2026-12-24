@@ -158,7 +158,7 @@ struct AdmissionsMailCard: View {
             Spacer(minLength: 6)
             if it.asks && store.snapshot.readOnlyReason == nil {
                 Button("Add task") { Task { await add(it) } }
-                    .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.small)
+                    .mainButton().tint(Theme.accent).controlSize(.small)
                     .disabled(busy == it.id)
                     .accessibilityIdentifier("am-add")
             }
@@ -292,15 +292,15 @@ struct AdmissionsDayCard: View {
             Spacer(minLength: 8)
             if let u = URL(string: r.portal), !r.portal.isEmpty {
                 Button { openURL(u) } label: { Label("Portal", systemImage: "link") }
-                    .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.small)
+                    .mainButton().tint(Theme.accent).controlSize(.small)
                     .accessibilityIdentifier("admday-portal")
             }
             Button(r.name) { WindowRouter.shared.link = URL(string: "nexus://school/\(r.id)") }
-                .buttonStyle(.bordered).controlSize(.small)
+                .softButton().controlSize(.small)
                 .accessibilityIdentifier("admday-school")
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Kit.rests))
         .accessibilityElement(children: .contain)
     }
 }

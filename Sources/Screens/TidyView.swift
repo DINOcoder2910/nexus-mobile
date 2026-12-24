@@ -52,7 +52,7 @@ struct TidyView: View {
                 Text(summary).font(.nx(.callout)).foregroundStyle(Kit.muted)
                     .accessibilityIdentifier("tidy-sum")
                 if claude == "looking" {
-                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Claude is reading the list too…").font(.nx(.footnote)).foregroundStyle(Kit.faint) }
+                    LoadingNote(what: "Claude is reading the list too", claude: true, now: true)
                 } else if claude != "done" {
                     Text("Claude couldn't look: \(claude)").font(.nx(.footnote)).foregroundStyle(Kit.faint)
                 }
@@ -97,10 +97,10 @@ struct TidyView: View {
             }
             Spacer(minLength: 6)
             Button(Self.button(it.act)) { Task { await accept(it) } }
-                .buttonStyle(.borderedProminent).disabled(!busy.isEmpty)
+                .mainButton().disabled(!busy.isEmpty)
                 .accessibilityIdentifier("tidy-accept")
             Button("Skip") { Task { await skip(it) } }
-                .buttonStyle(.bordered).disabled(!busy.isEmpty)
+                .softButton().disabled(!busy.isEmpty)
                 .accessibilityIdentifier("tidy-skip")
         }
         .padding(12)

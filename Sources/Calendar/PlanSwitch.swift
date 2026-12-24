@@ -34,3 +34,14 @@ struct PlanSwitch: View {
         }
     }
 }
+
+/// The switch in a page's bar: in the title's place on the iPhone; on the iPad in a glass of its own (iOS 26 puts neighbouring
+/// buttons on one glass, and the switch, which has its own, was drawn over them).
+struct PlanSwitchBar: ToolbarContent {
+    let on: PlanSwitch.Way
+
+    var body: some ToolbarContent {
+        if #available(iOS 26.0, *), !Device.isPhone { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+        ToolbarItem(placement: Device.isPhone ? .principal : .topBarTrailing) { PlanSwitch(on: on) }
+    }
+}

@@ -88,7 +88,7 @@ struct SpanishHomeContent: View {
             .padding(20)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
-        .background(Color(.systemGroupedBackground))
+        .background(Kit.page)
     }
 
     private func iphone(_ w: Workstream) -> some View {
@@ -112,7 +112,7 @@ struct SpanishHomeContent: View {
         VStack(alignment: .leading, spacing: 12) { c() }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func go(_ r: SpanishRoute, _ title: String, _ icon: String, _ note: String) -> some View {
@@ -140,7 +140,7 @@ struct SpanishHomeContent: View {
                     .font(.nx(.caption)).foregroundStyle(.secondary)
                 Spacer()
                 Button { typing = false; withAnimation { historyOpen.toggle() } } label: { Label("History", systemImage: "clock") }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .softButton().controlSize(.small)
                     .accessibilityIdentifier("spanish-history-toggle")
             }
         } else if !d.entries.isEmpty {
@@ -149,23 +149,25 @@ struct SpanishHomeContent: View {
         }
         TextField("The question it answers (optional)", text: $question)
             .autocorrectionDisabled()
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.kit)
             .accessibilityIdentifier("spanish-question")
         HStack(alignment: .bottom, spacing: 8) {
             TextField("Write in Spanish", text: $draft, axis: .vertical)
                 .lineLimit(1...5)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.sentences)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .focused($typing)
                 .onSubmit(check)
                 .accessibilityIdentifier("spanish-sentence")
             Button("Check", action: check)
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("spanish-check")
-            ClaudeModeChip(small: true).padding(.bottom, 6)
+            if !Device.isPhone { ClaudeModeChip(small: true).padding(.bottom, 6) }
         }
+        // under the box on the iPhone: beside it the box showed "Write in Spani…"
+        if Device.isPhone { ClaudeModeChip(small: true) }
         if let run = lib.current[workstreamId] {
             SpanishResultView(run: run).padding(.top, 4)
         } else {
@@ -214,13 +216,13 @@ struct SpanishHomeContent: View {
         let buttons = HStack(spacing: 10) {
             if let o = open {
                 Button { route = .chat } label: { Label(o.title == "Tutor chat" ? "Back to the open chat" : "Back to: \(o.title)", systemImage: "arrow.right") }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .accessibilityIdentifier("spanish-continue")
             }
             if open == nil {
-                Button { openChat() } label: { Label("New chat", systemImage: "plus") }.buttonStyle(.borderedProminent).accessibilityIdentifier("spanish-new-chat")
+                Button { openChat() } label: { Label("New chat", systemImage: "plus") }.mainButton().accessibilityIdentifier("spanish-new-chat")
             } else {
-                Button { openChat() } label: { Label("New chat", systemImage: "plus") }.buttonStyle(.bordered).accessibilityIdentifier("spanish-new-chat")
+                Button { openChat() } label: { Label("New chat", systemImage: "plus") }.softButton().accessibilityIdentifier("spanish-new-chat")
             }
             if wide {
                 Button("Teach me the imperative") { openChat(first: Self.imperative) }.buttonStyle(.borderless)
@@ -237,7 +239,7 @@ struct SpanishHomeContent: View {
                         HStack {
                             Text(c.title).font(.nx(.callout, .medium)).foregroundStyle(Color.primary)
                             Spacer()
-                            Text(String(c.started.prefix(10))).font(.nx(.caption)).foregroundStyle(.secondary)
+                            Text(Days.label(String(c.started.prefix(10)))).font(.nx(.caption)).foregroundStyle(.secondary)
                         }
                         if !c.summary.isEmpty { Text(c.summary).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2) }
                     }
@@ -267,7 +269,7 @@ struct SpanishHomeContent: View {
         HStack(alignment: .firstTextBaseline) {
             Text("Oral practice").font(.nx(.title3, .semibold))
             Spacer()
-            Button("Open") { route = .oral }.controlSize(.small).buttonStyle(.bordered).accessibilityIdentifier("spanish-oral")
+            Button("Open") { route = .oral }.controlSize(.small).softButton().accessibilityIdentifier("spanish-oral")
         }
         if let r = h.rows.first {
             Text("Last: \(r.title) · \(r.when)" + (r.total.map { " · \(OralRowView.mark($0))/\(OralRowView.mark(r.max))" } ?? "")).font(.nx(.caption)).foregroundStyle(.secondary)
@@ -281,7 +283,7 @@ struct SpanishHomeContent: View {
         HStack(alignment: .firstTextBaseline) {
             Text("Writing").font(.nx(.title3, .semibold))
             Spacer()
-            Button { addingPrompt = true } label: { Label("Add a prompt", systemImage: "plus") }.controlSize(.small).buttonStyle(.bordered)
+            Button { addingPrompt = true } label: { Label("Add a prompt", systemImage: "plus") }.controlSize(.small).softButton()
         }
         Text("IB Paper 1: 70–150 words · A Language /6 · B Message /6 · C Conceptual understanding /3").font(.nx(.caption)).foregroundStyle(.secondary)
         VStack(alignment: .leading, spacing: 10) { SpanishPromptRows(workstreamId: workstreamId) }
@@ -313,7 +315,7 @@ struct SpanishHomeContent: View {
                     let name = Spanish.skillName(s.id).lowercased()
                     openChat(first: d.status[s.id] == "reteach" ? "Teach me \(name) (\(s.id)) from scratch." : "Let's practise \(name) (\(s.id)).")
                 }
-                .controlSize(.small).buttonStyle(.bordered)
+                .controlSize(.small).softButton()
                 .disabled(d.status[s.id] == "not-yet")
             }
         }

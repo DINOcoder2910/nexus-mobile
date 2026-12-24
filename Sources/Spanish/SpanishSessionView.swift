@@ -139,7 +139,7 @@ struct SpanishSessionView: View {
                 Text("\(c.counted) words counted").font(.nx(.callout)).foregroundStyle(c.band == "ok" ? Color.primary : Theme.soon)
                 Spacer()
                 Button { done(s) } label: { Label("Done", systemImage: "checkmark") }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .disabled(empty)
                     .accessibilityIdentifier("spanish-s-done")
             }
@@ -223,26 +223,26 @@ struct SpanishSessionView: View {
             Text("Your tutor's corrections and tips").font(.nx(.headline))
             notesList(s, removable: true)
             TextField("On which words of your piece (optional)", text: $noteOn)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("spanish-s-on-in")
             TextField("A correction or tip from your tutor", text: $noteText, axis: .vertical)
                 .lineLimit(2...5)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .accessibilityIdentifier("spanish-s-note-in")
             HStack(spacing: 10) {
                 Button { say() } label: { Label(listening ? "Stop" : "Say it", systemImage: listening ? "stop.circle" : "mic") }
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .accessibilityIdentifier("spanish-s-say")
                 Spacer()
                 Button { add(s) } label: { Text("Add note") }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .disabled(noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("spanish-s-add")
             }
             Divider()
             Button { step(s, back: 0) } label: { Label("Tutor's gone: Claude's turn", systemImage: "sparkles") }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .tint(Theme.claude)
                 .accessibilityIdentifier("spanish-s-tutordone")
         }
@@ -321,7 +321,7 @@ struct SpanishSessionView: View {
                 Button { mark(s) } label: {
                     if run.busy { HStack { ProgressView(); Text("Marking…") } } else { Text(s.piece.isEmpty ? "Mark it (IB Paper 1)" : "Mark it again") }
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(run.busy)
                 .accessibilityIdentifier("spanish-s-mark")
                 ClaudeModeChip(small: true)

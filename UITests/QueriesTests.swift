@@ -126,6 +126,21 @@ class QueriesTests: XCTestCase {
         el("query-undo").tap()
         waitNote("Undone")
 
+        // a call he made goes in the log, with what came of it; Undo takes it out
+        XCTAssertTrue(el("query-last").label.contains("You haven't answered yet"), "the last contact: \(el("query-last").label)")
+        press("query-log-call")
+        let minutes = app.textFields["query-call-minutes"].firstMatch
+        reveal(minutes, in: "query-status")
+        minutes.tap()
+        minutes.typeText("12")
+        press("query-call-save")
+        waitNote("Logged a call")
+        XCTAssertTrue(el("query-status").label.contains("Called today"), "her status: \(el("query-status").label)")
+        XCTAssertTrue(el("query-last").label.contains("You last spoke today, on a call, 12 min"), "the last contact: \(el("query-last").label)")
+        shot("queries-call")
+        el("query-undo").tap()
+        waitNote("Undone")
+
         press("query-close")
         waitNote("Closed")
         el("query-undo").tap()

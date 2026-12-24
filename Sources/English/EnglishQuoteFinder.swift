@@ -99,7 +99,7 @@ struct EnglishQuoteFinder: View {
             if kept.contains(h.text) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent).accessibilityLabel("Kept")
             } else {
-                Button("Keep") { keep(h) }.buttonStyle(.bordered).accessibilityIdentifier("english-finder-keep")
+                Button("Keep") { keep(h) }.softButton().accessibilityIdentifier("english-finder-keep")
             }
         }
         .accessibilityElement(children: .contain)

@@ -128,7 +128,7 @@ public struct ClaudeError: Error, LocalizedError, Equatable, Sendable {
 
 public enum ClaudeModels {
     /// The short names the app uses -> the current ids (never Fable), as the laptop's claude-service.js MODEL_ALIASES.
-    public static let aliases = ["sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5", "opus": "claude-opus-5-5"]
+    public static let aliases = ["sonnet": "claude-sonnet-5-6", "haiku": "claude-haiku-5-5", "opus": "claude-opus-5-6"]
     public static func id(_ m: String?, default def: String = "sonnet") -> String {
         let s = (m ?? "").trimmingCharacters(in: .whitespaces)
         if let a = aliases[s.lowercased()] { return a }
@@ -137,9 +137,11 @@ public enum ClaudeModels {
 }
 
 public enum ClaudePrices {
-    /// $ per million tokens (Anthropic's first-party prices, 2026-11), the laptop's table. cw: writing the prompt cache, cr: reading it.
+    /// $ per million tokens (Anthropic's first-party prices, 2026-12), the laptop's table. cw: writing the prompt cache, cr: reading it.
     public struct Price: Sendable { public let input, output, cacheWrite, cacheRead: Double }
     public static let table: [String: Price] = [
+        "claude-opus-5-6": Price(input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2),
+        "claude-sonnet-5-6": Price(input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1),
         "claude-opus-5-5": Price(input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2),
         "claude-sonnet-5-5": Price(input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1),
         "claude-sonnet-5": Price(input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.2),
@@ -150,7 +152,7 @@ public enum ClaudePrices {
     public static func price(_ model: String) -> Price {
         if let p = table[model] { return p }
         let bare = model.replacingOccurrences(of: #"-\d{8}$"#, with: "", options: .regularExpression)
-        return table[bare] ?? table["claude-opus-5-5"]!
+        return table[bare] ?? table["claude-opus-5-6"]!
     }
     public static func cost(model: String, usage: ClaudeUsage?) -> Double {
         guard let u = usage else { return 0 }

@@ -51,7 +51,7 @@ struct ProjectLinkCard: View {
                     .font(.nx(.callout, .medium))
                     .accessibilityIdentifier("project-link-new")
                 }
-                if !linked || shown {
+                if shown {
                     ScrollView {
                         Text(words).font(.nx(.footnote)).foregroundStyle(Kit.ink).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(12)
@@ -68,7 +68,7 @@ struct ProjectLinkCard: View {
                     UIPasteboard.general.string = words
                     store.toast = .init(message: linked ? "Copied. Paste it in \(name)'s Project instructions" : "Copied. Paste it in the new project's Project instructions")
                 } label: { Label("Copy", systemImage: "doc.on.doc") }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .accessibilityIdentifier("project-link-copy")
             }
             .frame(maxWidth: .infinity, alignment: .leading)

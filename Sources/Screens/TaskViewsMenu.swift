@@ -33,7 +33,7 @@ struct TaskViewsMenu: View {
         } label: {
             Label(views.isEmpty ? "Views" : "Views \(views.count)", systemImage: "bookmark").font(.nx(.subheadline))
         }
-        .buttonStyle(.bordered).tint(Theme.accent).fixedSize()
+        .softButton().tint(Theme.accent).fixedSize()
         .opacity(known ? 1 : 0)
         .disabled(!known)
         .accessibilityIdentifier("tasks-views")

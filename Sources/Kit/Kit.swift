@@ -29,6 +29,8 @@ enum Kit {
     // MARK: colour's washes (a chip's or a done unit's background)
 
     static let accentWash = Theme.dynamic(Tok.accentWash)
+    /// words on the accent
+    static let onAccent = Theme.dynamic(Tok.onAccent)
     static let warnWash = Theme.dynamic(Tok.warnWash)
     static let lateWash = Theme.dynamic(Tok.lateWash)
     /// The default ink: navy, the first of the pen's colours in the new look.
@@ -91,7 +93,7 @@ struct KitButtonStyle: ButtonStyle {
 
     private var foreground: Color {
         switch kind {
-        case .primary: return .white
+        case .primary: return Kit.onAccent
         case .tone, .plain: return Kit.ink
         case .claude: return Theme.claude
         }

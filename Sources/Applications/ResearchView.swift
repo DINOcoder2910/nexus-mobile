@@ -34,7 +34,7 @@ struct ResearchView: View {
         VStack(spacing: 0) {
             header(all: all, rows: rows)
             if data.dbState == .loading && data.db == nil {
-                ProgressView("Reading the universities database…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingNote(what: "Reading the universities database", page: true)
             } else if rows.isEmpty {
                 EmptyNote(title: list == "all" ? "No school matches" : "No school in \(list == "applying" ? "Applying" : "Considering")",
                           detail: list == "all" ? "Clear the search or a filter." : "Find schools in All and choose Consider.", icon: "magnifyingglass")
@@ -45,7 +45,7 @@ struct ResearchView: View {
                 phoneList(rows)
             }
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Kit.page)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search schools or cities")
         .sheet(item: $record) { r in UniRecordSheet(row: r, go: go) }
         .sheet(isPresented: $filtering) { FiltersSheet(filters: Binding(get: { filters }, set: { filters = $0 })) }
@@ -74,7 +74,7 @@ struct ResearchView: View {
                 }
                 if !compare.isEmpty {
                     Button { comparing = true } label: { Label("Compare \(compare.count)", systemImage: "square.split.3x1") }
-                        .buttonStyle(.bordered)
+                        .softButton()
                 }
             }
             let chips = Unis.activeFilters(filters)
@@ -174,7 +174,7 @@ struct ResearchView: View {
     // MARK: the iPhone's list
 
     private func phoneList(_ rows: [UniRow]) -> some View {
-        List {
+        List(plain: true) {
             ForEach(rows.prefix(400)) { r in
                 Button { open(r) } label: {
                     VStack(alignment: .leading, spacing: 4) {

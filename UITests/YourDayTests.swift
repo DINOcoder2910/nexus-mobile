@@ -1,4 +1,4 @@
-// covers: Sources/Screens/YourDay.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore
+// covers: Sources/Screens/YourDay.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore, NC/PlaceLink.swift
 import XCTest
 
 /// Your day on the iPad (Dec 4 2026): the morning plan, the evening shutdown and the finals' countdown on Today and Home, Needs
@@ -33,7 +33,7 @@ final class YourDayTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestYourDay"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestYourDay"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         sidebar("Today")
@@ -133,7 +133,7 @@ final class YourDayTests: XCTestCase {
     /// bring; yesterday's paper asks how it went with a line to type. Screenshots "paper-day-…".
     func testPaperDay() {
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestYourDay", "-NexusTestPaperDay"]
+        app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestYourDay", "-NexusTestPaperDay"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         sidebar("Today")
@@ -191,7 +191,7 @@ final class YourDayPhoneTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestYourDay"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestYourDay"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         let today = app.tabBars.buttons["Today"].firstMatch
         if today.waitForExistence(timeout: 30) { today.tap() }

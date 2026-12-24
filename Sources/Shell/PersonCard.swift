@@ -147,7 +147,7 @@ struct TutorLearns: View {
                 Toggle(isOn: Binding(get: { !learn }, set: { _ in flip(learn) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Never learn from \(name)").font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-                        Text(Self.words(learn: learn, recordings: recordings)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        Text(Self.words(learn: learn, recordings: recordings)).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .tint(Theme.accent)

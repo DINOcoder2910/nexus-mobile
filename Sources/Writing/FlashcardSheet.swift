@@ -32,7 +32,7 @@ final class FlashcardSheet: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Make a flashcard"
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = Kit.ui.page
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         let add = UIBarButtonItem(title: "Add", primaryAction: UIAction { [weak self] _ in self?.add() })
         add.style = .done

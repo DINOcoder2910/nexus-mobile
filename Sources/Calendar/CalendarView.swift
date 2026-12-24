@@ -50,9 +50,16 @@ struct CalThing: Identifiable {
     var timeText: String {
         switch kind {
         case .event(let e): return e.timeText
-        case .task: return DayLayout.hhmm(start)
+        // as an event says it ("4:00 PM – 4:45 PM"): "16:00" beside those read as another kind of time
+        case .task: return "\(Self.clock(start)) – \(Self.clock(end))"
         case .deadline: return "Deadline"
         }
+    }
+
+    private static func clock(_ minutes: Int) -> String {
+        let day = Calendar.current.startOfDay(for: Date())
+        let at = Calendar.current.date(bySettingHour: min(23, minutes / 60), minute: minutes % 60, second: 0, of: day) ?? day
+        return at.formatted(date: .omitted, time: .shortened)
     }
 }
 
@@ -97,6 +104,7 @@ struct CalendarView: View {
         let events = cal.events(from: shown.first ?? focus, through: shown.last ?? focus, blocks: !cal.showTasks)
         HStack(spacing: 0) {
             grid(shown, events: events, p: p)
+                .safeAreaInset(edge: .bottom, spacing: 0) { if compact { phoneAdd } }
             if placing && !compact {
                 Divider()
                 // a drawer, not a second navigation stack: its own small header
@@ -110,7 +118,7 @@ struct CalendarView: View {
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     PlaceTasksList(day: focus)
                 }
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background(Kit.page)
                 .frame(width: 320)
                 .transition(.move(edge: .trailing))
             }
@@ -119,8 +127,8 @@ struct CalendarView: View {
             NavigationStack { PlaceTasksList(day: focus, close: { placing = false }) }
                 .presentationDetents([.medium, .large])
         }
-        .background(Color(uiColor: .systemBackground))
-        .navigationTitle(title)
+        .background(Kit.page)
+        .navigationTitle("Calendar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .eventSheet($sheet, store: cal)
@@ -149,26 +157,29 @@ struct CalendarView: View {
     @ViewBuilder
     private func grid(_ shown: [String], events: [CalEvent], p: Planning) -> some View {
         VStack(spacing: 0) {
+            head
             // the laptop's head since round 5: one line for today, and what is wrong as a card of its own under it
             let problem: CalendarWords.Problem? = calProblem
             if let line = CalendarWords.lede(todayEvents: todaysTimed(), hidden: cal.hiddenCount, problem: problem) {
                 Text(line)
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+                    .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 4)
                     .accessibilityIdentifier("cal-sum")
             }
             if let problem { CalendarAccessCard(problem: problem).padding([.horizontal, .top], 16) }
+            // how full each day is, as the Planner says it; with the tasks hidden, or in the list, nothing says it
+            let loads: [String: WeekPlan.Day] = cal.showTasks && mode != .list ? PlanNumbers.loads(store, cal, days: shown) : [:]
             switch mode {
             case .day, .three, .week:
-                TimeGridView(days: shown, today: store.today,
+                TimeGridView(days: shown, today: store.today, loads: loads,
                              timed: { timed(on: $0, events: events, p: p) },
                              allDay: { allDay(on: $0, events: events, p: p) },
                              tap: { open($0) }, openDay: { openDay($0) },
                              newEvent: { day, minute in sheet = .new(date(day, minute)) },
                              dropTask: { id, day, minute in plan(id, on: day, at: minute, shown: shown) })
             case .month:
-                MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: store.today, compact: compact,
+                MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: store.today, compact: compact, loads: loads,
                               things: { allDay(on: $0, events: events, p: p) + timed(on: $0, events: events, p: p).sorted { $0.start < $1.start } },
                               openDay: { openDay($0) })
             case .list:
@@ -184,21 +195,11 @@ struct CalendarView: View {
 
     // MARK: toolbar
 
+    /// Lanes, Time and Agenda, and Place tasks. The rest of the way round (which days, how many, a new event) is on the page's own
+    /// head, as on the Planner: the bar held all of it before, the switch drawn over the buttons beside it.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { PlanSwitch(on: mode == .list ? .agenda : .time) }
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                Picker("View", selection: $modeRaw) {
-                    ForEach(CalMode.available) { m in Text(m.label).tag(m.rawValue) }
-                }
-                Toggle("Show tasks and deadlines", isOn: Binding(get: { cal.showTasks }, set: { cal.showTasks = $0 }))
-            } label: {
-                Label(mode.label, systemImage: "calendar")
-                    .labelStyle(.titleAndIcon)
-            }
-            .accessibilityIdentifier("calendar-view")
-        }
+        PlanSwitchBar(on: mode == .list ? .agenda : .time)
         ToolbarItem(placement: .topBarLeading) {
             Button { withAnimation(.snappy) { placing.toggle() } } label: {
                 if compact {
@@ -210,40 +211,74 @@ struct CalendarView: View {
             .accessibilityLabel("Place tasks")
             .disabled(!store.snapshot.isDataFolder)
         }
-        if compact {
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button { withAnimation(.snappy) { step(-1) } } label: { Image(systemName: "chevron.left") }
+    }
+
+    /// The days shown in large, ‹ Today ›, and how many days (the Planner's head).
+    private var head: some View {
+        HStack(alignment: .center, spacing: compact ? 6 : 10) {
+            Text(title).font(.nx(size: compact ? 26 : 30, .bold, display: true)).foregroundStyle(Kit.ink)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityIdentifier("cal-range")
+            HStack(spacing: 2) {
+                Button { withAnimation(.snappy) { step(-1) } } label: { Image(systemName: "chevron.left").frame(width: 32, height: 36).contentShape(Rectangle()) }
                     .accessibilityLabel("Earlier")
-                Spacer()
                 Button("Today") { withAnimation(.snappy) { anchor = nil } }
+                    .font(.nx(.subheadline, .medium)).lineLimit(1).fixedSize()
+                    .foregroundStyle(anchor == nil ? Kit.muted : Theme.accent)
                     .disabled(anchor == nil)
-                Spacer()
-                Button { withAnimation(.snappy) { step(1) } } label: { Image(systemName: "chevron.right") }
+                Button { withAnimation(.snappy) { step(1) } } label: { Image(systemName: "chevron.right").frame(width: 32, height: 36).contentShape(Rectangle()) }
                     .accessibilityLabel("Later")
-                Spacer()
-                Button { sheet = .new(newEventStart()) } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("New event")
             }
-        } else {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { withAnimation(.snappy) { step(-1) } } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Earlier")
-                Button("Today") { withAnimation(.snappy) { anchor = nil } }
-                    .disabled(anchor == nil)
-                Button { withAnimation(.snappy) { step(1) } } label: { Image(systemName: "chevron.right") }
-                    .accessibilityLabel("Later")
+            .buttonStyle(.plain).foregroundStyle(Kit.muted)
+            .layoutPriority(1)
+            Spacer(minLength: 0)
+            Menu {
+                Picker("View", selection: $modeRaw) {
+                    ForEach(CalMode.available) { m in Text(m.label).tag(m.rawValue) }
+                }
+                Toggle("Show tasks and deadlines", isOn: Binding(get: { cal.showTasks }, set: { cal.showTasks = $0 }))
+            } label: {
+                HStack(spacing: 5) {
+                    Text(mode.label)
+                    Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(Kit.muted)
+                }
+                .lineLimit(1).fixedSize()
+            }
+            .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+            .layoutPriority(1)
+            .accessibilityLabel(mode.label)
+            .accessibilityIdentifier("calendar-view")
+            if !compact {
                 Button { sheet = .new(newEventStart()) } label: { Label("New event", systemImage: "plus") }
+                    .buttonStyle(KitButtonStyle(kind: .primary, small: true))
             }
         }
+        .padding(.horizontal, 16).padding(.top, 8)
+    }
+
+    /// The iPhone's new event, over the grid's foot where every other tab has its +. (A bottom toolbar held it: the tab bar covers
+    /// it, so for weeks it could be neither seen nor tapped.)
+    private var phoneAdd: some View {
+        Button { sheet = .new(newEventStart()) } label: {
+            Image(systemName: "plus")
+                .font(.nx(.title2, .semibold))
+                .foregroundStyle(Kit.onAccent)
+                .frame(width: 56, height: 56)
+                .background(Theme.accent, in: Circle())
+                .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("New event")
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.trailing, 18).padding(.bottom, 18)
     }
 
     private var title: String {
         let shown = days
         switch mode {
-        case .day: return (focus == store.today ? "Today · " : "") + Days.label(focus)
-        case .three, .week: return "\(Days.label(shown.first ?? focus)) – \(Days.label(shown.last ?? focus))"
+        case .day: return Days.label(focus)
         case .month: return (Days.date(focus) ?? Date()).formatted(.dateTime.month(.wide).year())
-        case .list: return "From " + Days.label(focus)
+        case .three, .week, .list: return PlannerView.range(shown.first ?? focus, shown.last ?? focus)
         }
     }
 
@@ -425,14 +460,14 @@ struct CalendarAccessCard: View {
                 Text(card.title).font(.nx(.headline))
                 Text(card.detail).font(.nx(.callout)).foregroundStyle(.secondary)
                 Button(card.button) { fix() }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .controlSize(.small)
                     .accessibilityIdentifier("cal-problem-fix")
             }
             Spacer(minLength: 0)
         }
         .padding(14)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cal-problem-\(problem.rawValue)")
     }

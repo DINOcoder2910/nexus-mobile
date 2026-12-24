@@ -206,7 +206,7 @@ struct ShipLineSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color(.secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: 8).fill(Kit.rests))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(tone.opacity(0.35), lineWidth: 1))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("shipline-chip")

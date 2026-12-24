@@ -49,7 +49,7 @@ final class TutorReplayViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         overrideUserInterfaceStyle = .light
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Kit.ui.page
         try? FolderAccess.write(scratch.appendingPathComponent(path, isDirectory: true).appendingPathComponent("board.json"), BoardFormat.boardJSON())
 
         // the scratch board: the board's own view, no bar, nothing to draw with; no onSaved and no store, so it never syncs
@@ -81,7 +81,7 @@ final class TutorReplayViewController: UIViewController {
         head.alignment = .center
         head.isLayoutMarginsRelativeArrangement = true
         head.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
-        head.backgroundColor = .systemBackground
+        head.backgroundColor = Kit.ui.page
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let stage = UIView()

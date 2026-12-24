@@ -57,7 +57,7 @@ struct RecMarkButton: View {
             Button(action: mark) {
                 if words { Label(flash ?? "Mark", systemImage: "flag").fixedSize() } else { Image(systemName: "flag") }
             }
-            .buttonStyle(.bordered)
+            .softButton()
             .accessibilityLabel("Mark this moment").accessibilityIdentifier("rec-mark")
         }
     }

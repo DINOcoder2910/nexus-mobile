@@ -22,6 +22,8 @@ final class QueriesFake {
         var wrote: Double
         var closed = false
         var marks: [(id: String, at: Double, out: Bool, channel: String)] = []
+        /// calls: ended 0 when it wasn't said
+        var calls: [(id: String, at: Double, ended: Double, missed: Bool, note: String)] = []
         /// their mails after the first, and his
         var more: [(id: String, at: Double, out: Bool, words: String)] = []
         var drafts: [String: (subject: String, body: String)] = [:]
@@ -113,6 +115,13 @@ final class QueriesFake {
             people[i].marks.append((id: "m\(count)", at: Self.now, out: what == "sent", channel: channel))
             words = (what == "sent" ? "Followed up by " : "Replied by ") + label
             token = "mark:m\(count)"
+        case "called":
+            let at: Double = a["at"]?.number ?? Self.now
+            let missed: Bool = a["answered"]?.bool == false
+            let minutes: Double = missed ? 0 : (a["minutes"]?.number ?? 0)
+            people[i].calls.append((id: "c\(count)", at: at, ended: minutes > 0 ? at + minutes * 60_000 : 0, missed: missed, note: a["note"]?.string ?? ""))
+            words = missed ? "Logged a call, no answer" : "Logged a call"
+            token = "call:c\(count)"
         case "close":
             people[i].closed = true
             words = "Closed"
@@ -144,6 +153,7 @@ final class QueriesFake {
         let x = parts.count > 1 ? parts[1] : ""
         switch kind {
         case "mark": people[i].marks.removeAll { $0.id == x }
+        case "call": people[i].calls.removeAll { $0.id == x }
         case "close": people[i].closed = false
         case "reopen": people[i].closed = true
         default: if let w = people[i].was[x] { people[i].drafts[w.channel] = w.draft }
@@ -177,6 +187,13 @@ final class QueriesFake {
             marks.append(.object([("id", .string(m.id)), ("at", .number(m.at)), ("dir", .string(m.out ? "out" : "in")), ("channel", .string(m.channel)), ("by", .string("you"))]))
             if m.out { last = (at: m.at, channel: m.channel) } else { heard = max(heard, m.at) }
         }
+        var calls: [JSONValue] = []
+        for c in p.calls {
+            var o: Fields = [("id", .string(c.id)), ("at", .number(c.at)), ("missed", .bool(c.missed)), ("note", .string(c.note))]
+            if c.ended > 0 { o.append(("ended", .number(c.ended))) }
+            calls.append(.object(o))
+            if c.at > (last?.at ?? 0) { last = (at: c.at, channel: "call") }
+        }
         var status = "new"
         if let l = last { status = heard > l.at ? "replied" : "followed" }
         if p.closed { status = "closed" }
@@ -191,6 +208,7 @@ final class QueriesFake {
         o.append(("heard", .number(heard)))
         o.append(("messages", .array(said)))
         o.append(("marks", .array(marks)))
+        o.append(("calls", .array(calls)))
         o.append(("drafts", .object(drafts)))
         o.append(("compose", compose(p)))
         if let w = Queries.waNumber(p.phone, country: "") { o.append(("wa", .string(w))) } else { o.append(("wa", .null)) }

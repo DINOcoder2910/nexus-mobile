@@ -84,14 +84,14 @@ struct IdeasView: View {
                         .onSubmit(add)
                         .accessibilityIdentifier("ideas.input")
                     Button("Add", action: add)
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.error != nil)
                         .accessibilityIdentifier("ideas.add")
                 }
             } header: {
                 Text(Ideas.countLine(model.items)).accessibilityIdentifier("ideas.count")
             } footer: {
-                Text("Dump anything here: app ideas, projects, life stuff. Claude sorts new ones into topics a batch at a time and tidies the wording; what you wrote is always kept. On each idea pick Claude or Me. The same list is on the laptop (Customize › Ideas).")
+                Text("Write down anything. Claude sorts it into a topic and tidies the wording; your own words are kept.")
             }
             Section {
                 // the line above its buttons, not beside them: with Sort now, Tidy up and the mode chip in one row the line was
@@ -100,16 +100,16 @@ struct IdeasView: View {
                     HStack(spacing: 10) {
                         if model.sorting { ProgressView().controlSize(.small) }
                         Text(model.statusLine).font(.nx(.callout)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        // (beside the two buttons the iPhone had room for "P…" and "…" of it)
+                        ClaudeModeChip(small: true).fixedSize()
                     }
                     HStack(spacing: 10) {
-                        Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles") }
-                            .buttonStyle(.bordered).controlSize(.small)
+                        Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles").lineLimit(1).fixedSize() }
+                            .softButton().controlSize(.small)
                             .disabled(model.sorting || g.waiting.isEmpty || model.error != nil)
-                        Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist") }
-                            .buttonStyle(.bordered).controlSize(.small)
+                        Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist").lineLimit(1).fixedSize() }
+                            .softButton().controlSize(.small)
                             .accessibilityIdentifier("ideas-tidy")
-                        Spacer(minLength: 0)
-                        ClaudeModeChip(small: true)
                     }
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
@@ -204,8 +204,10 @@ struct IdeasView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if !done { whoButtons(x) }
+                if !done && !Device.isPhone { whoButtons(x) }
             }
+            // under the words on the iPhone: beside them "Claude" and "Unclear" were cut to "Cl…" and "Unc…"
+            if !done && Device.isPhone { whoButtons(x).padding(.leading, 36) }
             if let reply = x.reply {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Claude").font(.nx(.caption, .semibold)).foregroundStyle(Theme.claude)
@@ -225,7 +227,7 @@ struct IdeasView: View {
             Button { model.tick(x) } label: { Label(done ? "Not done" : "Done", systemImage: "checkmark.circle") }
             Button(role: .destructive) { model.remove(x) } label: { Label("Remove", systemImage: "trash") }
         }
-        .listRowBackground(lit == x.id ? Kit.accentWash : nil)
+        .listRowBackground(lit == x.id ? Kit.accentWash : Kit.rests)
         .id(x.id)
         .accessibilityIdentifier("idea." + x.id)
     }
@@ -259,7 +261,7 @@ struct IdeasView: View {
             Text(label).font(.nx(.footnote, .semibold))
                 .padding(.horizontal, 10).frame(height: 26)
                 .foregroundStyle(on ? tint : .secondary)
-                .background(on ? Color(uiColor: .systemBackground) : .clear, in: Capsule())
+                .background(on ? Kit.page : .clear, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

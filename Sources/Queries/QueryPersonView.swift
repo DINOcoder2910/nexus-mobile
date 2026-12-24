@@ -19,6 +19,12 @@ struct QueryPersonView: View {
     /// Write to them again: the drafts shown though they were already followed up
     @State private var more = false
     @State private var earlier = false
+    /// a call he made, being put in the log
+    @State private var logging = false
+    @State private var callMissed = false
+    @State private var callDay = Date()
+    @State private var callMinutes = ""
+    @State private var callNote = ""
     @State private var busy = false
     @State private var note: Note?
     @State private var compose: MailCompose?
@@ -86,9 +92,12 @@ struct QueryPersonView: View {
                     .accessibilityIdentifier("query-status")
                 if !p.ask.isEmpty { Text(p.ask).font(.nx(.body, .medium)).foregroundStyle(Kit.ink) }
             }
+            Text(Queries.lastWords(p, now: Date())).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
+                .accessibilityIdentifier("query-last")
             said(p)
             reach(p)
             if p.needsYou || more, !p.channels.isEmpty { followUp(p) }
+            if logging { callForm }
             actions(p)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,7 +113,9 @@ struct QueryPersonView: View {
                     .font(.nx(.subheadline, .medium)).accessibilityIdentifier("query-earlier")
             }
             ForEach(shown) { l in
-                if l.mark {
+                if l.call != nil {
+                    callLine(l)
+                } else if l.mark {
                     Text(Queries.markWords(l, now: Date())).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                         .accessibilityIdentifier("query-mark")
                 } else {
@@ -114,9 +125,54 @@ struct QueryPersonView: View {
         }
     }
 
+    private func callLine(_ l: Queries.Line) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(Queries.callWords(l, now: Date()), systemImage: "phone").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            if !l.words.isEmpty { Text(l.words).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("query-call")
+    }
+
+    /// Log a call: whether they spoke, the day, how long and what came of it.
+    private var callForm: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Log a call").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+            KitSwitch(items: [(false, "We spoke"), (true, "No answer")], selection: $callMissed)
+            DatePicker("Day", selection: $callDay, in: ...Date(), displayedComponents: .date)
+                .font(.nx(.body)).frame(minHeight: 44).accessibilityIdentifier("query-call-day")
+            if !callMissed {
+                TextField("Minutes", text: $callMinutes).keyboardType(.numberPad).focused($writing)
+                    .font(.nx(.body)).padding(.horizontal, 12).frame(minHeight: 44)
+                    .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                    .accessibilityIdentifier("query-call-minutes")
+            }
+            TextField("What came of it (optional)", text: $callNote, axis: .vertical).lineLimit(2...6).focused($writing)
+                .font(.nx(.body)).padding(12)
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                .accessibilityIdentifier("query-call-note")
+            FlowRow(spacing: 8) {
+                Button("Add to the log") { logCall() }.buttonStyle(KitButtonStyle(kind: .primary)).disabled(busy).accessibilityIdentifier("query-call-save")
+                Button("Cancel") { logging = false }.buttonStyle(.kit).accessibilityIdentifier("query-call-cancel")
+            }
+        }
+    }
+
+    private func logCall() {
+        var x: [(String, JSONValue)] = [("answered", .bool(!callMissed))]
+        // (another day's call: that day at noon, so it falls in the right place among the mails)
+        if !Calendar.current.isDateInToday(callDay), let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: callDay) {
+            x.append(("at", .number((noon.timeIntervalSince1970 * 1000).rounded())))
+        }
+        if !callMissed, let m = Double(callMinutes), m > 0 { x.append(("minutes", .number(m))) }
+        let words = callNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !words.isEmpty { x.append(("note", .string(words))) }
+        act("called", nil, x)
+    }
+
     private func message(_ l: Queries.Line, _ p: Queries.Person) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text((l.mine ? "You" : p.who) + ", " + Queries.day(l.at, now: Date())).font(.nx(.caption)).foregroundStyle(Kit.muted)
+            Text((l.mine ? "You" : p.who) + ", by email, " + Queries.day(l.at, now: Date())).font(.nx(.caption)).foregroundStyle(Kit.muted)
             Text(l.words).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -287,11 +343,15 @@ struct QueryPersonView: View {
 
     private func actions(_ p: Queries.Person) -> some View {
         FlowRow(spacing: 8) {
+            if !logging {
+                Button { openCallForm() } label: { Label("Log a call", systemImage: "phone") }
+                    .buttonStyle(.kit).accessibilityIdentifier("query-log-call")
+            }
             if !p.needsYou && !more && !p.channels.isEmpty {
                 Button { withAnimation(Kit.spring) { more = true } } label: { Label("Write to them again", systemImage: "square.and.pencil") }
                     .buttonStyle(.kit).accessibilityIdentifier("query-more")
             }
-            if p.status == .followed, let by = p.followedBy, by != .email {
+            if p.status == .followed, let by = p.followedBy ?? (p.phone.isEmpty ? nil : Queries.Channel.sms), by != .email {
                 Button { act("replied", by) } label: { Label("They replied", systemImage: "arrowshape.turn.up.left") }
                     .buttonStyle(.kit).disabled(busy).accessibilityIdentifier("query-replied")
             }
@@ -303,6 +363,14 @@ struct QueryPersonView: View {
                     .accessibilityIdentifier("query-close")
             }
         }
+    }
+
+    private func openCallForm() {
+        callMissed = false
+        callDay = Date()
+        callMinutes = ""
+        callNote = ""
+        withAnimation(Kit.spring) { logging = true }
     }
 
     // MARK: the bar at the foot
@@ -356,14 +424,15 @@ struct QueryPersonView: View {
         }
     }
 
-    private func act(_ what: String, _ c: Queries.Channel? = nil) {
+    private func act(_ what: String, _ c: Queries.Channel? = nil, _ more: [(String, JSONValue)] = []) {
         writing = false
         busy = true
         Task { @MainActor in
             defer { busy = false }
             do {
-                let r = try await model.act(project, id, what, c)
-                if what == "sent" { more = false }
+                let r = try await model.act(project, id, what, c, more: more)
+                if what == "called" { logging = false }
+                if what == "sent" { self.more = false }
                 note = Note(words: r.words, undo: r.undo)
                 // Claude is writing: look again until it has finished
                 if what == "redraft" { await waitForDrafts() }

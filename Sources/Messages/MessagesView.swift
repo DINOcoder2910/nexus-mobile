@@ -60,7 +60,7 @@ struct MessagesView: View {
     }
 
     private var list: some View {
-        List {
+        List(plain: true) {
             if query.isEmpty && !showArchived {
                 // study groups: who studies now, leaderboards, sessions (StudyFriends.swift)
                 Button { sheet = .study } label: {
@@ -231,20 +231,23 @@ struct MsgSetup: View {
     var body: some View {
         Form {
             Section {
-                Text("Chat with friends who use Nexus. Only the people in a chat can read it: not the server on your G14, not Nexus.")
-                    .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                Picker("How", selection: $addDevice) {
-                    Text("I have an invite").tag(false)
-                    Text("Add this device to my account").tag(true)
+                VStack(spacing: 14) {
+                    EmptyNote(title: "Chat with friends who use Nexus", detail: "Only the people in a chat can read it: not the server on your G14, not Nexus.", icon: "bubble.left.and.bubble.right")
+                    Picker("How", selection: $addDevice) {
+                        Text("I have an invite").tag(false)
+                        Text("I have a code").tag(true)
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             if addDevice {
                 Section {
                     TextField("Server (https://…:8443)", text: $server).textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("Code", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 } footer: {
-                    Text("On your laptop: Messages › People › Add a device shows the server and a code.")
+                    Text("The code adds this \(Device.name) to your own account. On your laptop, Messages › People › Add a device shows the server and the code.")
                 }
             } else {
                 Section {
@@ -254,7 +257,9 @@ struct MsgSetup: View {
                 }
             }
             Section {
-                Button(busy ? "Joining…" : "Join") { join() }.disabled(busy).accessibilityIdentifier("msg-setup-go")
+                Button { join() } label: { Text(busy ? "Joining…" : "Join").frame(maxWidth: .infinity) }
+                    .mainButton().controlSize(.large).disabled(busy).accessibilityIdentifier("msg-setup-go")
+                    .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 if let error { Text(error).font(.nx(.footnote)).foregroundStyle(Theme.late).accessibilityIdentifier("msg-setup-err") }
             }
         }
@@ -426,7 +431,7 @@ struct MsgChat: View {
                             }
                             Spacer(minLength: 6)
                             Button(inIt ? "Can't make it" : "I'm in") { Task { try? await msg.rsvp(conv, m.id, !inIt) } }
-                                .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-plan-in")
+                                .font(.nx(.caption, .semibold)).softButton().accessibilityIdentifier("msg-plan-in")
                         }
                         .accessibilityElement(children: .contain).accessibilityIdentifier("msg-plan")
                     }
@@ -441,7 +446,7 @@ struct MsgChat: View {
                             Spacer(minLength: 6)
                             if !m.mine {
                                 Button("Add to my tasks") { store.addPlaced(title: card.title, workstream: QuickAdd.home(card.title, store: store), due: card.due, from: "a message from \(m.name)") }
-                                    .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-card-add")
+                                    .font(.nx(.caption, .semibold)).softButton().accessibilityIdentifier("msg-card-add")
                             }
                         }
                         .padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Kit.paper))
@@ -1005,7 +1010,7 @@ struct MsgListBody: View {
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("msg-list-item")
             }
-            TextField("+ Add one", text: $add).font(.nx(.subheadline)).textFieldStyle(.roundedBorder)
+            TextField("+ Add one", text: $add).font(.nx(.subheadline)).textFieldStyle(.kit)
                 .onSubmit { let t = add.trimmingCharacters(in: .whitespaces); guard !t.isEmpty else { return }; add = ""; Task { try? await msg.listAdd(conv, id, t) } }
                 .accessibilityIdentifier("msg-list-add")
         }
@@ -1044,7 +1049,7 @@ struct MsgSessionBody: View {
                         Label("In", systemImage: "checkmark").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-session-in")
                     } else if live {
                         Button("Join") { pressJoin(now: now) }
-                            .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-session-join")
+                            .font(.nx(.caption, .semibold)).softButton().accessibilityIdentifier("msg-session-join")
                     }
                 }
                 if picking && live && !inIt {

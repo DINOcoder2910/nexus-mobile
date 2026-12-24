@@ -85,7 +85,7 @@ struct PdfTAskView: View {
                                         tab.go(page: n - 1)
                                         close()
                                     }
-                                    .buttonStyle(.bordered)
+                                    .softButton()
                                     .accessibilityIdentifier("pdf-ask-page-\(n)")
                                 }
                             }

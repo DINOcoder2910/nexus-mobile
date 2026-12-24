@@ -112,6 +112,7 @@
       "code": ["desktop/src/shots/Editor.tsx::sortAnything(", "desktop/src/shots/Editor.tsx::'addTask'", "desktop/src/shots/Editor.tsx::'paperPhotosAdd'"] }
   ],
   "notWays": {
+    "desktop/backend/src/tidy.rs": "Look-alikes' Merge into one: the other task's steps are written again under the kept task (deleted, then AddTask back as its steps); nothing new comes in",
     "desktop/src/claude/RunSuggestions.tsx": "Roadmap › Suggestions: Accept and Not now only change a suggestion's status (editIdeas); nothing new is added",
     "desktop/src/launcher/scopes.ts": "the launcher's list of features (names and words only); feature.ts does them (launcher-do)",
     "desktop/src/claude/ideastore.ts": "the Ideas store itself (editIdeas), called by the ways above",

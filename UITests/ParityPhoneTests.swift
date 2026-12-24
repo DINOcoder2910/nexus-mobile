@@ -34,6 +34,7 @@ final class ParityPhoneTests: XCTestCase {
 
     func testCalendarHasAWeekView() {
         allowCalendar()
+        app.launchArguments = ["-NexusTestSchoolWeek"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }

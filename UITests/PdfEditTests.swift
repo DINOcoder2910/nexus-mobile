@@ -37,10 +37,11 @@ class PdfEditTests: XCTestCase {
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
     var pages: XCUIElement { el("pdf-pages") }
 
-    /// a point on the page, in its points from the top left (the page fits the view's width)
+    /// a point on the page, in its points from the top left (the page fits the view's width; on the iPhone it is shorter than the view
+    /// and stands in its middle)
     func onPage(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
         let s = pages.frame.width / 595
-        return pages.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x * s, dy: y * s + 6))
+        return pages.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x * s, dy: y * s + max(6, (pages.frame.height - 842 * s) / 2 + 3)))
     }
 
     func menuItem(_ id: String, _ label: String) -> XCUIElement {

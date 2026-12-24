@@ -16,14 +16,37 @@ struct TimerClock: View {
     }
 }
 
-/// The running dot.
+/// The running dot: still, with a halo (the clock beside it is what moves; a dot that pulsed for hours redrew every screen it was on).
 struct TimerDot: View {
-    @State private var dim = false
     var body: some View {
         Circle().fill(Theme.accent).frame(width: 8, height: 8)
-            .opacity(dim ? 0.35 : 1)
-            .onAppear { withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true } }
+            .background { Circle().fill(Theme.accent.opacity(0.18)).frame(width: 16, height: 16) }
             .accessibilityHidden(true)
+    }
+}
+
+/// Stop, inside a ring that fills as the task's estimate (or the focus) is used up: how far along it is, at a glance.
+private struct StopRing: View {
+    let entry: TimeLog.Entry
+    /// seconds spent on the task before this session, and what it should take
+    let before: Double
+    let whole: Double?
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Kit.line, lineWidth: 2.5)
+            if let whole, whole > 0 {
+                TimelineView(.periodic(from: .now, by: 15)) { ctx in
+                    let part: Double = (before + Double(entry.seconds(now: ctx.date))) / whole
+                    Circle().trim(from: 0, to: CGFloat(min(1, part)))
+                        .stroke(part > 1 ? Theme.soon : Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+            }
+            Image(systemName: "stop.fill").font(.system(size: 12)).foregroundStyle(Kit.ink)
+        }
+        .frame(width: 34, height: 34)
+        .contentShape(Circle())
     }
 }
 
@@ -44,16 +67,30 @@ struct RunningTimerPill: View {
                 }
                 .buttonStyle(.plain)
                 Button { tracker.stop(store: store) } label: {
-                    Image(systemName: "stop.fill").font(.nx(.subheadline)).frame(width: 34, height: 34).background(.thinMaterial, in: Circle())
+                    StopRing(entry: c, before: before(c), whole: whole(c))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Stop the timer")
             }
             .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
             .background(.regularMaterial, in: Capsule())
-            .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+            .overlay { Capsule().strokeBorder(Kit.line).allowsHitTesting(false) }
+            .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
             .accessibilityIdentifier("timer-pill")
         }
+    }
+
+    /// a focus fills its own ring; a plain timer fills the task's estimate, earlier sessions counted
+    private func before(_ c: TimeLog.Entry) -> Double {
+        if c.goal != nil { return 0 }
+        let own: Double = c.seconds()
+        return max(0, tracker.seconds(c.task, in: store.snapshot) - own)
+    }
+
+    private func whole(_ c: TimeLog.Entry) -> Double? {
+        if let g = c.goal { return Double(g) * 60 }
+        guard let t = store.task(c.task), let hours = store.planning.estimate(t) else { return nil }
+        return hours * 3600
     }
 }
 
@@ -106,11 +143,11 @@ struct TaskTimeSection: View {
                         HStack(spacing: 6) { Image(systemName: "stop.fill").imageScale(.small); TimerClock(entry: mine) }
                             .lineLimit(1).fixedSize()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .accessibilityIdentifier("task-timer")
                 } else {
                     Button { tracker.start(task, store: store) } label: { Label("Start timer", systemImage: "play.fill") }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .disabled(!task.hasId || store.snapshot.readOnlyReason != nil)
                         .accessibilityIdentifier("task-timer")
                 }
@@ -365,14 +402,21 @@ struct TimeView: View {
                         Section {
                             ForEach(open) { t in
                                 HStack {
-                                    Text(t.title).lineLimit(1)
-                                    Spacer()
-                                    Button { tracker.start(t, store: store) } label: { Label("Start", systemImage: "play.fill") }
-                                        .buttonStyle(.bordered).controlSize(.small)
+                                    // the whole name, over two lines when it needs them (the two buttons left it "Redox works…")
+                                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                        Circle().fill(store.color(t)).frame(width: 7, height: 7)
+                                        Text(t.title).lineLimit(2)
+                                    }
+                                    Spacer(minLength: 8)
+                                    Button { tracker.start(t, store: store) } label: {
+                                        if Device.isPhone { Image(systemName: "play.fill").frame(minHeight: 20) } else { Label("Start", systemImage: "play.fill") }
+                                    }
+                                        .softButton().controlSize(.small)
+                                        .accessibilityLabel("Start")
                                         .accessibilityIdentifier("time-start")
                                     // the laptop's Focus 25m: a countdown, notices held (your Focus shortcut, when set up)
-                                    Button { tracker.start(t, goal: 25, store: store) } label: { Text("Focus 25m") }
-                                        .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                                    Button { tracker.start(t, goal: 25, store: store) } label: { Text("Focus 25m").lineLimit(1).fixedSize() }
+                                        .softButton().controlSize(.small).tint(Theme.accent)
                                         .accessibilityIdentifier("time-focus25")
                                 }
                             }
@@ -462,10 +506,11 @@ struct TimeView: View {
             if r.task.done { Image(systemName: "checkmark").font(.nx(.caption)).foregroundStyle(.secondary) }
             Text(r.task.title).lineLimit(1).foregroundStyle(r.task.done ? .secondary : .primary)
             Spacer(minLength: 8)
-            ProgressView(value: part).frame(width: 80).tint(over ? Theme.soon : Color.accentColor)
+            ProgressView(value: part).frame(width: Device.isPhone ? 48 : 80).tint(over ? Theme.soon : Color.accentColor)
             Text("\(r.spent > 0 ? TimeLog.spent(r.spent) : "–") / \(TimeLog.spent(r.estimate))")
                 .font(.nx(.caption)).monospacedDigit().foregroundStyle(over ? Theme.soon : .secondary)
-                .frame(minWidth: 84, alignment: .trailing)
+                .lineLimit(1).fixedSize()
+                .frame(minWidth: Device.isPhone ? 60 : 84, alignment: .trailing)
         }
         .accessibilityIdentifier("time-plan-row")
     }
@@ -520,7 +565,7 @@ struct TimeView: View {
                                 }
                                 .font(.nx(.footnote, on ? .semibold : .regular))
                                 .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(on ? Theme.accent.opacity(0.18) : Kit.rests, in: Capsule())
+                                .background(on ? Theme.accent.opacity(0.18) : Kit.hover, in: Capsule())
                                 .foregroundStyle(on ? Theme.accent : Kit.ink)
                             }
                             .buttonStyle(.plain)
@@ -531,11 +576,11 @@ struct TimeView: View {
             }
             HStack {
                 Button { startStudy(title, subject: subject?.id, goal: nil) } label: { Label("Start studying", systemImage: "play.fill") }
-                    .buttonStyle(.borderedProminent).controlSize(.small)
+                    .mainButton().controlSize(.small)
                     .disabled(title.isEmpty)
                     .accessibilityIdentifier("time-study-start")
                 Button { startStudy(title, subject: subject?.id, goal: 25) } label: { Text("Focus 25m") }
-                    .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                    .softButton().controlSize(.small).tint(Theme.accent)
                     .disabled(title.isEmpty)
                     .accessibilityIdentifier("time-study-focus25")
             }
@@ -577,7 +622,7 @@ struct TimeView: View {
             Button { tracker.stop(store: store) } label: {
                 HStack(spacing: 6) { Image(systemName: "stop.fill").imageScale(.small); Text("Stop") }.lineLimit(1).fixedSize()
             }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .accessibilityIdentifier("time-stop")
         }
         .padding(.vertical, 4)
@@ -587,12 +632,12 @@ struct TimeView: View {
                 Image(systemName: "moon.fill").foregroundStyle(Theme.accent)
                 Text("Focus · \(g) min").font(.nx(.subheadline, .semibold))
                 Spacer()
-                Button("Plain timer") { tracker.setFocus(0, store: store) }.buttonStyle(.bordered).accessibilityIdentifier("focus-off")
+                Button("Plain timer") { tracker.setFocus(0, store: store) }.softButton().accessibilityIdentifier("focus-off")
             } else {
                 Text("Make it a focus").font(.nx(.subheadline)).foregroundStyle(.secondary)
                 Spacer()
                 ForEach([25, 50, 90], id: \.self) { m in
-                    Button("\(m)m") { tracker.setFocus(m, store: store) }.buttonStyle(.bordered).accessibilityIdentifier("focus-\(m)")
+                    Button("\(m)m") { tracker.setFocus(m, store: store) }.softButton().accessibilityIdentifier("focus-\(m)")
                 }
             }
         }
@@ -609,7 +654,7 @@ struct TimeView: View {
                 Text(tracker.title(e, in: store.snapshot)).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Button("What did you get done?") { note = ""; noting = e }.buttonStyle(.borderedProminent).accessibilityIdentifier("focus-ask")
+            Button("What did you get done?") { note = ""; noting = e }.mainButton().accessibilityIdentifier("focus-ask")
             Button { skipped = e.id } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Skip")
         }
         .padding(.vertical, 4)
@@ -665,7 +710,7 @@ struct TimeView: View {
                     Button { tracker.resume(e, store: store) } label: {
                         HStack(spacing: 4) { Image(systemName: "play.fill").imageScale(.small); Text("Resume") }.font(.nx(.caption)).lineLimit(1).fixedSize()
                     }
-                    .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                    .softButton().controlSize(.small).tint(Theme.accent)
                     .accessibilityLabel("Resume \(tracker.title(e, in: store.snapshot))")
                     .accessibilityIdentifier("session-resume")
                 }

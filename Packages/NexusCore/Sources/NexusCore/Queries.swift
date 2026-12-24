@@ -38,6 +38,29 @@ public enum Queries {
         public var channel: Channel
         public var words: String
         public var mark: Bool
+        /// a call: made in Nexus (recorded) or logged by hand; `words` is what came of it
+        public var call: Call?
+        public init(id: String, at: Double, mine: Bool, channel: Channel, words: String, mark: Bool, call: Call? = nil) {
+            self.id = id
+            self.at = at
+            self.mine = mine
+            self.channel = channel
+            self.words = words
+            self.mark = mark
+            self.call = call
+        }
+    }
+    public struct Call: Equatable, Sendable {
+        /// 0 when it wasn't said
+        public var minutes: Int
+        /// nobody picked up
+        public var missed: Bool
+        public var recorded: Bool
+        public init(minutes: Int = 0, missed: Bool = false, recorded: Bool = false) {
+            self.minutes = minutes
+            self.missed = missed
+            self.recorded = recorded
+        }
     }
     public struct Draft: Equatable, Sendable {
         public var subject: String
@@ -54,10 +77,11 @@ public enum Queries {
         public var ask = ""
         public var status = Status.new
         public var followedAt: Double = 0
+        /// nil when it was a call, or he hasn't
         public var followedBy: Channel?
         /// when they last wrote (ms)
         public var heard: Double = 0
-        /// mails and marks, oldest first
+        /// the log: mails, marks and calls, oldest first
         public var lines: [Line] = []
         public var drafts: [Channel: Draft] = [:]
         /// what the composer opens with (`mail`); nil when they left no address or there is no draft
@@ -68,6 +92,8 @@ public enum Queries {
         public var drafting = false
         public init(id: String) { self.id = id }
 
+        /// the call his last word to them was, when it was one
+        public var lastCall: Call? { followedAt > 0 ? lines.last { $0.call != nil && $0.at == followedAt }?.call : nil }
         public var who: String { [name, email, phone].first { !$0.isEmpty } ?? "Someone" }
         /// new, or answered since: waiting on him
         public var needsYou: Bool { status == .new || status == .replied }
@@ -167,7 +193,8 @@ public enum Queries {
         }
         let said: [Line] = (v["messages"]?.array ?? []).compactMap { line($0, mark: false) }
         let marks: [Line] = (v["marks"]?.array ?? []).compactMap { line($0, mark: true) }
-        p.lines = (said + marks).sorted { $0.at < $1.at }
+        let calls: [Line] = (v["calls"]?.array ?? []).compactMap(callLine)
+        p.lines = (said + marks + calls).sorted { $0.at < $1.at }
         for c in Channel.allCases {
             guard let d = v["drafts"]?[c.rawValue], let body = d["body"]?.string else { continue }
             p.drafts[c] = Draft(subject: d["subject"]?.string ?? "", body: body)
@@ -186,6 +213,15 @@ public enum Queries {
         let words = m["words"]?.string ?? ""
         return Line(id: id, at: m["at"]?.number ?? 0, mine: m["dir"]?.string == "out", channel: Channel(rawValue: m["channel"]?.string ?? "") ?? .email,
                     words: words.isEmpty ? (m["subject"]?.string ?? "") : words, mark: mark)
+    }
+
+    private static func callLine(_ c: JSONValue) -> Line? {
+        guard let id = c["id"]?.string else { return nil }
+        let at: Double = c["at"]?.number ?? 0
+        let ended: Double = c["ended"]?.number ?? 0
+        let minutes: Int = ended > at ? max(1, Int(((ended - at) / 60_000).rounded())) : 0
+        let call = Call(minutes: minutes, missed: c["missed"]?.bool ?? false, recorded: !(c["recording"]?.string ?? "").isEmpty)
+        return Line(id: id, at: at, mine: true, channel: .sms, words: c["note"]?.string ?? "", mark: false, call: call)
     }
 
     /// Those who need him first, then those he followed up with, then the closed ones; the latest to write first in each.
@@ -210,13 +246,46 @@ public enum Queries {
         MailBox.when(ms, now: now, calendar: calendar).replacingOccurrences(of: "Yesterday", with: "yesterday")
     }
 
-    /// The row's chip: New, Replied, Followed up yesterday, Closed.
+    /// whole days since, by the calendar
+    static func daysSince(_ ms: Double, now: Date, calendar: Calendar) -> Int {
+        let then = calendar.startOfDay(for: Date(timeIntervalSince1970: ms / 1000))
+        return max(0, calendar.dateComponents([.day], from: then, to: calendar.startOfDay(for: now)).day ?? 0)
+    }
+    private static func ago(_ days: Int) -> String { days == 0 ? "today" : (days == 1 ? "yesterday" : "\(days) days ago") }
+    private static func count(_ days: Int) -> String { "\(days) \(days == 1 ? "day" : "days")" }
+
+    /// Where it stands and when they were last in touch, over the log (the laptop's `lastContact`).
+    public static func lastWords(_ p: Person, now: Date, calendar: Calendar = .current) -> String {
+        let heard: String = ago(daysSince(p.heard, now: now, calendar: calendar))
+        if p.followedAt <= 0 { return "They wrote \(heard). You haven't answered yet." }
+        if p.heard > p.followedAt { return "They replied \(heard). You haven't answered yet." }
+        let days: Int = daysSince(p.followedAt, now: now, calendar: calendar)
+        let since: String = days == 0 ? "No reply yet." : "No reply for \(count(days))."
+        if let c = p.lastCall {
+            if c.missed { return "You called \(ago(days)), no answer. " + since }
+            return "You last spoke \(ago(days)), on a call" + (c.minutes > 0 ? ", \(c.minutes) min." : ".")
+        }
+        return "You followed up \((p.followedBy ?? .email).by) \(ago(days)). " + since
+    }
+
+    /// "Call, 12 min, yesterday" (a call's line)
+    public static func callWords(_ l: Line, now: Date, calendar: Calendar = .current) -> String {
+        guard let c = l.call else { return "" }
+        let when: String = day(l.at, now: now, calendar: calendar)
+        if c.missed { return "You called, no answer, " + when }
+        return "Call, " + (c.minutes > 0 ? "\(c.minutes) min, " : "") + when + (c.recorded ? ", recorded" : "")
+    }
+
+    /// The row's chip: New, Replied, Closed, and after a follow-up how long they haven't replied ("No reply, 4 days").
     public static func statusWords(_ p: Person, now: Date, calendar: Calendar = .current) -> String {
         switch p.status {
         case .new: return "New"
         case .replied: return "Replied"
         case .closed: return "Closed"
-        case .followed: return ("Followed up " + day(p.followedAt, now: now, calendar: calendar)).trimmingCharacters(in: .whitespaces)
+        case .followed:
+            let days: Int = daysSince(p.followedAt, now: now, calendar: calendar)
+            if let c = p.lastCall, !c.missed { return "Called " + ago(days) }
+            return days == 0 ? "Followed up today" : "No reply, " + count(days)
         }
     }
 

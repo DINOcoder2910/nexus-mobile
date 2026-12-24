@@ -278,7 +278,7 @@ struct BankAllFilters: View {
                 Button { dismiss() } label: {
                     Text("Show \(countText)").font(.nx(.body, .semibold)).frame(maxWidth: .infinity).padding(.vertical, 4)
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .tint(Theme.accent)
                 .padding(.horizontal, 18).padding(.vertical, 10)
                 .background(.bar)
@@ -325,7 +325,7 @@ struct BankAllFilters: View {
             } label: {
                 Text(on ? "OR" : "AND").font(.nx(.caption2, .bold)).foregroundStyle(on ? Theme.accent : .secondary)
                     .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(on ? Theme.accent.opacity(0.2) : Color(uiColor: .tertiarySystemFill), in: Capsule())
+                    .background(on ? Theme.accent.opacity(0.2) : Kit.hover, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(on ? "\(title): Or" : "\(title): And")
@@ -350,7 +350,7 @@ struct BankAllFilters: View {
             join(s.key, s.title)
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
-        .background(isAt ? Color(uiColor: .tertiarySystemFill) : .clear, in: RoundedRectangle(cornerRadius: 10))
+        .background(isAt ? Kit.hover : .clear, in: RoundedRectangle(cornerRadius: 10))
     }
 
     @ViewBuilder private var addedNav: some View {
@@ -397,7 +397,7 @@ struct BankAllFilters: View {
             // Select all (then untick the ones you don't want), and Only these or All except these
             HStack(spacing: 10) {
                 Button("Select all") { s.value.wrappedValue = s.nodes.flatMap(\.values).joined(separator: "|") }
-                    .font(.nx(.callout)).buttonStyle(.bordered).tint(Theme.accent)
+                    .font(.nx(.callout)).softButton().tint(Theme.accent)
                     .accessibilityIdentifier("\(idPrefix)-\(s.key)-selectall")
                 if !s.picked.isEmpty {
                     Picker("Only or except", selection: Binding(get: { isNot(s.key) ? "not" : "only" }, set: { v in if (v == "not") != isNot(s.key) { not = BankTrees.flip(not, s.key) } })) {
@@ -417,7 +417,7 @@ struct BankAllFilters: View {
                 }
                 .font(.nx(.callout))
                 .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+                .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
             }
             BankTreeList(nodes: s.nodes, value: s.value, idPrefix: "\(idPrefix)-\(s.key)", find: narrow ? "" : find)
                 .id(s.key)

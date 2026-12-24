@@ -99,7 +99,7 @@ struct EconExampleRow: View {
 
     private func bullets(_ head: String, _ points: [AttributedString], evaluate: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(head.uppercased()).font(.nx(.caption, .semibold)).foregroundStyle(evaluate ? Theme.accent : Kit.muted)
+            Text(head).font(.nx(.footnote, .semibold)).foregroundStyle(evaluate ? Theme.accent : Kit.ink)
             ForEach(Array(points.enumerated()), id: \.offset) { _, t in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("•").foregroundStyle(Kit.faint)
@@ -111,7 +111,7 @@ struct EconExampleRow: View {
 
     private func ib(_ e: EconTermMarks.Explained) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("IN THE IB COURSE").font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted)
+            Text("In the IB course").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
             let topics = EconTermMarks.topics(x, units: units)
             if !topics.isEmpty { labelled("Topics", topics.joined(separator: " · ")) }
             let ideas = x["use"]?.array?.compactMap(\.string) ?? []

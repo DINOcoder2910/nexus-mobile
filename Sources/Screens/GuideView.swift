@@ -17,7 +17,7 @@ struct GuideView: View {
             Nexus works on plain files you own: one data folder, the same on the laptop, the iPad and the iPhone. Tasks are YAML, notes are markdown, a board is a folder of ink, text and pictures, and any PDF or document can sit beside them. Sync through the hub on the G14 keeps every device's copy the same; it works offline and catches up when it can reach the hub.
             """),
             Part(id: "around", title: "Getting around", icon: phone ? "rectangle.split.1x2" : "sidebar.left", text: phone ? """
-            The tab bar holds what you use most: **Today**, **Calendar**, the **Inbox**, your **Notebooks**, and **More**, which lists every place in Nexus (Home, the Planner, Tasks, Study, Ideas, Claude, each workstream, Files, Settings, this guide). The round **+** adds a task wherever you are. **Go anywhere**, at the top of Subjects, finds any place, subject, school, board, task or day (\"fri\" opens the Calendar on it), the words inside your notes and recordings, and commands such as Shut down the day, and captures the words or asks Claude with them. Less-used things sit in **⋯** menus and in what you get by holding a row.
+            The tab bar holds what you use most: **Today**, **Calendar**, **Study**, **Subjects** and **Go**, which has every other place in Nexus as a tile (Home, the Planner, Tasks, the Inbox, Notifications, Ideas, Claude, Files, Settings, this guide). The round **+** adds a task wherever you are. **Find**, at the top of Go, finds any place, subject, school, board, task or day (\"fri\" opens the Calendar on it), the words inside your notes and recordings, and commands such as Shut down the day, and captures the words or asks Claude with them. Less-used things sit in **⋯** menus and in what you get by holding a row.
             """ : """
             The sidebar lists every place: Home, Today, the Planner, the Calendar, Tasks, Study, Ideas, Claude, your workstreams by group, the Inbox and Someday, your notebooks, Files and Settings. **⌘K** (or the magnifier over the sidebar) goes anywhere: type a place, a subject, a school, a board, a task or a day (\"fri\" opens the Calendar on it); its foot captures the words or asks Claude, and a line starting with + only captures, ? only asks. With a keyboard, hold **⌘** to see the keys (⌘1 to ⌘6 for the main places, ⌘N for a new task). New windows come from holding the app's icon; a board's menu has **Open in a new window**.
             """),
@@ -39,7 +39,7 @@ struct GuideView: View {
             A board is an endless page: the Pencil writes, fingers scroll and pick things (or turn on **Fingers draw too**). Hold the Pencil still at the end of a stroke to snap it to a shape. PDFs, pictures, typed blocks and the Study tools go on it from **+** and **Tools**. Tap the board's name for **Side by side**: Today, the Calendar, another board or a PDF beside it. **Search boards** finds handwriting and typed words.
             """),
             Part(id: "claude", title: "Claude", icon: "sparkles", text: phone ? """
-            The **Claude** row in More, or ✦ on Today, **Ask Claude** on a task and a workstream's **⋯**, opens the conversation. Claude reads your data folder and proposes each change as a card to **Accept** or **Reject**; nothing is written without your Accept. The model, New conversation and Earlier conversations are behind **⋯**, the commands behind **/**. The Plan / API chip says which Claude answers.
+            **Claude** in Go, or ✦ on Today, **Ask Claude** on a task and a workstream's **⋯**, opens the conversation. Claude reads your data folder and proposes each change as a card to **Accept** or **Reject**; nothing is written without your Accept. The model, New conversation and Earlier conversations are behind **⋯**, the commands behind **/**. The Plan / API chip says which Claude answers.
             """ : """
             **✦** in any screen's toolbar opens the conversation beside it; the sidebar's **Claude** row shows it full width. Claude reads your data folder and proposes each change as a card to **Accept** or **Reject**; nothing is written without your Accept. The model menu, the commands and the Plan / API chip are in view.
             """),
@@ -64,34 +64,23 @@ struct GuideView: View {
     var body: some View {
         List {
             Section {
-                NavigationLink { WhatsNewView() } label: {
-                    Label("What's new", systemImage: "sparkles").font(.nx(.body, .semibold))
-                }
-                .accessibilityIdentifier("guide-whatsnew")
-                NavigationLink { FeaturesView() } label: {
-                    Label("Everything Nexus can do", systemImage: "sparkles.rectangle.stack").font(.nx(.body, .semibold))
-                }
-                .accessibilityIdentifier("guide-features")
-                NavigationLink { ViewMapView() } label: {
-                    Label("View map", systemImage: "map").font(.nx(.body, .semibold))
-                }
-                .accessibilityIdentifier("guide-viewmap")
-                NavigationLink { FlowMapView() } label: {
-                    Label("Flow map", systemImage: "arrow.triangle.branch").font(.nx(.body, .semibold))
-                }
-                .accessibilityIdentifier("guide-flowmap")
-                NavigationLink { GuideAtlas() } label: {
-                    Label("Feature map (Atlas)", systemImage: "point.3.connected.trianglepath.dotted").font(.nx(.body, .semibold))
-                }
-                .accessibilityIdentifier("guide-atlas")
-            } footer: {
-                Text("Every feature on the laptop, iPad and iPhone: what it does, where it is, one thing to try, and what's new this week. The View map is every screen and the presses it takes to get there; the Flow map is every way something gets into Nexus and where it lands; the Feature map (Atlas) is how the parts of Nexus stand and connect, also under Ideas › Atlas.")
+                NavigationLink { WhatsNewView() } label: { Self.way("What's new", "What changed this week", "sparkles") }
+                    .accessibilityIdentifier("guide-whatsnew")
+                NavigationLink { FeaturesView() } label: { Self.way("Everything Nexus can do", "Each feature, where it is and one thing to try", "sparkles.rectangle.stack") }
+                    .accessibilityIdentifier("guide-features")
+                NavigationLink { ViewMapView() } label: { Self.way("View map", "Every screen and the way to it", "map") }
+                    .accessibilityIdentifier("guide-viewmap")
+                NavigationLink { FlowMapView() } label: { Self.way("Flow map", "How things get into Nexus and where they land", "arrow.triangle.branch") }
+                    .accessibilityIdentifier("guide-flowmap")
+                NavigationLink { GuideAtlas() } label: { Self.way("Feature map", "The Atlas: how the parts of Nexus connect", "point.3.connected.trianglepath.dotted") }
+                    .accessibilityIdentifier("guide-atlas")
             }
-            ForEach(Self.parts) { p in
-                Section {
-                    Text(.init(p.text)).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true)
-                } header: {
-                    Label(p.title, systemImage: p.icon).font(.nx(.subheadline, .semibold))
+            Section("The guide") {
+                ForEach(Self.parts) { p in
+                    Fold(title: p.title, icon: p.icon, id: "guide-part-\(p.id)") {
+                        Text(.init(p.text)).font(.nx(.callout)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                            .padding(.vertical, 4)
+                    }
                 }
             }
         }
@@ -101,6 +90,16 @@ struct GuideView: View {
         .onChange(of: WhatsNew.shared.pending) { _, p in if p { WhatsNew.shared.pending = false; whatsNew = true } }
         .navigationTitle("How Nexus works")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private static func way(_ title: String, _ about: String, _ icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                Text(about).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+        }
     }
 }
 

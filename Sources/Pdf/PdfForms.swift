@@ -520,7 +520,7 @@ struct PdfFormBar: View {
                     Button { fields() } label: { Image(systemName: "list.bullet") }.accessibilityLabel("Fields").accessibilityIdentifier("pdf-fields-open")
                 }
                 Button("Cancel") { tab.cancelForm() }.accessibilityIdentifier("pdf-form-cancel")
-                Button("Done") { tab.finishForm() }.buttonStyle(.borderedProminent).accessibilityIdentifier("pdf-form-done")
+                Button("Done") { tab.finishForm() }.mainButton().accessibilityIdentifier("pdf-form-done")
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -596,7 +596,7 @@ struct PdfFieldsPanel: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(f.id == draft.selected ? Theme.accent.opacity(0.12) : nil)
+                    .listRowBackground(f.id == draft.selected ? Theme.accent.opacity(0.12) : Kit.rests)
                     .accessibilityIdentifier("pdf-field-row")
                     .swipeActions {
                         Button("Take out", role: .destructive) { draft.remove(f.id) }

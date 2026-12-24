@@ -16,11 +16,9 @@ struct RecordingNotesSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if rec.notes.isEmpty && marks.isEmpty {
-                    ContentUnavailableView("Nothing written yet", systemImage: "square.and.pencil",
-                                           description: Text("Type what you want to remember, ask or do. Each note keeps its moment in the recording, and Claude reads them with the words."))
-                        .frame(maxHeight: .infinity)
+                    EmptyNote(title: "Nothing written yet", detail: "Type what you want to remember, ask or do. Each note keeps its moment in the recording, and Claude reads them with the words.", icon: "square.and.pencil").frame(maxHeight: .infinity)
                 } else {
-                    List {
+                    List(plain: true) {
                         // the moments marked with Mark (the pill, the card), above the notes
                         ForEach(marks, id: \.at) { p in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -53,10 +51,10 @@ struct RecordingNotesSheet: View {
                     Button { asTask.toggle() } label: {
                         Label(asTask ? "Task" : "Note", systemImage: asTask ? "checkmark.circle.fill" : "note.text")
                     }
-                    .buttonStyle(.bordered).tint(asTask ? Theme.accent : .secondary)
+                    .softButton().tint(asTask ? Theme.accent : .secondary)
                     .accessibilityIdentifier("rec-note-kind")
                     TextField(asTask ? "Something to do…" : "Write a note…", text: $text)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.kit)
                         .focused($focused)
                         .submitLabel(.send)
                         .onSubmit(add)
