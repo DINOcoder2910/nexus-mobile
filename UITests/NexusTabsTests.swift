@@ -263,7 +263,9 @@ final class NexusTabsTests: XCTestCase {
         let sidebar = app.collectionViews["Sidebar"].exists ? app.collectionViews["Sidebar"] : app.collectionViews.firstMatch
         for h in heads {
             var swipes = 0
-            while !(h.exists && h.isHittable) && swipes < 8 { sidebar.swipeUp(velocity: .slow); swipes += 1 }
+            // (above the sidebar's foot: a header under it says it is hittable, and the tap opened Settings)
+            let foot: CGFloat = app.windows.firstMatch.frame.maxY - 130
+            while !(h.exists && h.isHittable && h.frame.maxY < foot) && swipes < 8 { sidebar.swipeUp(velocity: .slow); swipes += 1 }
             guard h.exists, h.isHittable else { continue }
             h.tap()
             folded.append(h)

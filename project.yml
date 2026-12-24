@@ -76,12 +76,6 @@ targets:
               - public.audio
               - com.apple.m4a-audio
               - public.mpeg-4-audio
-        # a tab dragged in the iPad's tab row (NavTabs.tabType): iOS offers a drop only the types an app declares
-        UTExportedTypeDeclarations:
-          - UTTypeIdentifier: app.nexus.tab
-            UTTypeDescription: Nexus tab
-            UTTypeConformsTo:
-              - public.data
         UIRequiresFullScreen: false
         # the iPad can have several Nexus windows (side by side, Stage Manager); each has its own task panel, add sheet and Undo
         UIApplicationSceneManifest:
