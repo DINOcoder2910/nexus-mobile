@@ -14,6 +14,7 @@ struct IAOverview<Below: View, Side: View>: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
     @Environment(\.openURL) private var openURL
+    @Environment(\.pushPage) private var pushPage
     @State private var ia: IA?
     @State private var show: IAShow = .todo
     @State private var asking = false
@@ -56,6 +57,7 @@ struct IAOverview<Below: View, Side: View>: View {
             now?.latex = ia?.latex
             ia = now
             let latex = await IAFacts.latex(folder, w)
+            if latex != nil { await LatexHere.shared.look(folder) }
             if !Task.isCancelled { ia?.latex = latex }
         }
         .alert("Research question", isPresented: $asking) {
@@ -272,10 +274,22 @@ struct IAOverview<Below: View, Side: View>: View {
         }
     }
 
-    /// The LaTeX draft: on Overleaf, a tap opens it there.
+    /// The LaTeX draft: a tap opens it in the editor here (LatexView); with a core too old for that, on Overleaf when it is there.
     @ViewBuilder
     private func latexRow(_ l: IA.Latex) -> some View {
-        if let there = l.overleaf {
+        if LatexHere.shared.ready, let pushPage {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { pushPage(.latex(workstream.folder + "/latex")) } label: { line(Text(l.name), l.pages.map(IAFacts.pages)) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ia-latex")
+                if let there = l.overleaf {
+                    Text("Your laptop keeps it the same as Overleaf.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    Button("Open on Overleaf") { openURL(there) }
+                        .font(.nx(.callout)).foregroundStyle(Theme.accent).buttonStyle(.borderless).padding(.vertical, 8)
+                        .accessibilityIdentifier("ia-overleaf")
+                }
+            }
+        } else if let there = l.overleaf {
             VStack(alignment: .leading, spacing: 0) {
                 Button { openURL(there) } label: { line(Text(l.name), l.pages.map(IAFacts.pages)) }
                     .buttonStyle(.plain)

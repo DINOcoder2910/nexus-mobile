@@ -252,6 +252,8 @@ enum Screen: Hashable, Codable {
     case second
     /// IAs: every Internal Assessment side by side, its feedback, words and dates (Sources/Screens/IAsView.swift)
     case ias
+    /// The LaTeX editor on a project folder, a .tex or a .bib (Sources/Writing/LatexView.swift)
+    case latex(String)
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -986,6 +988,7 @@ struct RootView: View {
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .ias: return "IAs (each IA's feedback, words and dates: ia.yaml and ia-docs.json in its folder)"
+        case .latex(let path): return "the LaTeX editor on \(path)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1145,6 +1148,7 @@ struct RootView: View {
             case .reports: ReportsView()
             case .library: LibraryView()
             case .ias: IAsView(go: go)
+            case .latex(let path): LatexView(path: path)
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
             case .launcher: PhoneLauncher(open: go)

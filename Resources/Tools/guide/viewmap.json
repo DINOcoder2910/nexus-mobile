@@ -993,6 +993,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      }
     ],
     "from": [
@@ -1401,6 +1405,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      },
      {
       "to": "screen/library",
@@ -2335,6 +2343,25 @@
      "Sources/Screens/IAsView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/latex",
+    "label": "Latex",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Latex"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Writing/LatexView.swift"
+    ]
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -6328,6 +6355,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      }
     ],
     "from": [
@@ -6745,6 +6776,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      },
      {
       "to": "screen/library",
@@ -7685,6 +7720,26 @@
      "Sources/Screens/IAsView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/latex",
+    "label": "Latex",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Latex"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Writing/LatexView.swift"
+    ]
    },
    {
     "id": "page/EveningShutdownSheet",
