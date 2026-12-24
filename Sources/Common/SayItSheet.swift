@@ -37,15 +37,24 @@ struct SayItSheet: View {
                         DictationMic(title: dictation.listening ? "Stop" : "Talk", icon: dictation.listening ? "stop.circle.fill" : "mic.circle.fill") {
                             Task { problem = await dictation.toggle($said, folder: store.folder) }
                         }
+<<<<<<< HEAD
                         .font(.nx(.body, .semibold))
                         .softButton()
                         .tint(dictation.listening ? Theme.late : Theme.accent)
+=======
+                        .softButton()
+                        .tint(listening ? Theme.late : Theme.accent)
+>>>>>>> origin/main
                         .accessibilityIdentifier("sayit-mic")
                         Spacer()
                         if working { ProgressView().controlSize(.small) }
                         Button("File them") { Task { await file() } }
                             .mainButton()
+<<<<<<< HEAD
                             .disabled(working || dictation.listening || said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+=======
+                            .disabled(working || listening || said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+>>>>>>> origin/main
                             .accessibilityIdentifier("sayit-file")
                     }
                     DictationLine(dictation: dictation, text: said)
