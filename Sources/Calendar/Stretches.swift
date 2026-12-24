@@ -41,6 +41,9 @@ final class StretchBoard {
 
     @ObservationIgnored private let grounds = NSHashTable<StretchTouchView>.weakObjects()
     @ObservationIgnored private var last: Task<Void, Never>?
+    /// The days last read, and how many reads were asked for: the newest one is shown.
+    @ObservationIgnored private var days: (from: String, to: String)?
+    @ObservationIgnored private var reads = 0
 
     // MARK: what shows
 
@@ -119,8 +122,12 @@ final class StretchBoard {
 
     // MARK: reading and saving
 
-    /// The bars touching these days, read off the main thread.
+    /// The bars touching these days, read off the main thread. The newest read counts, cancelled or not: a read dropped because its
+    /// view's task was cancelled left the bars as they were before an Undo (StretchPhoneTests, Dec 24).
     func load(_ store: NexusStore, from: String, to: String) async {
+        days = (from, to)
+        reads += 1
+        let mine = reads
         guard store.snapshot.isDataFolder else { base = []; return }
         // it tells the backend what this app and sync write, so a bar's class and what is due there are today's
         _ = DayLibrary.shared
@@ -129,9 +136,15 @@ final class StretchBoard {
         let v: JSONValue? = try? await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
             try SharedBackend.shared.call("stretches", args, folder: folder)
         }.value
-        if Task.isCancelled { return }
+        if mine != reads { return }
         base = v.map { Stretches.rows($0) } ?? []
         put = nil
+    }
+
+    /// The same days again, once an Undo has put a bar back.
+    private func again(_ store: NexusStore) {
+        guard let days else { return }
+        Task { await load(store, from: days.from, to: days.to) }
     }
 
     /// A change, after the ones before it.
@@ -142,13 +155,13 @@ final class StretchBoard {
         let before = last
         last = Task {
             await before?.value
-            let done: Bool = await Self.write(cmd, args, store)
+            let done: Bool = await Self.write(cmd, args, store, undone: { [weak self] in self?.again(store) })
             if !done { put = nil }
         }
     }
 
     /// One command, with what it did and Undo on the bar (Actions' own, `actionUndo`, which puts the file's line back as it was).
-    static func write(_ cmd: String, _ args: [(String, JSONValue)], _ store: NexusStore) async -> Bool {
+    static func write(_ cmd: String, _ args: [(String, JSONValue)], _ store: NexusStore, undone: @escaping @MainActor () -> Void = {}) async -> Bool {
         if let why = store.snapshot.readOnlyReason { store.toast = .init(message: why); return false }
         let folder = store.folder
         do {
@@ -157,7 +170,7 @@ final class StretchBoard {
             }.value
             store.reload()
             store.didWrite(touched: [Stretches.file, NexusStore.actionsFile])
-            store.offerUndo(r)
+            store.offerUndo(r, after: undone)
             return true
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
