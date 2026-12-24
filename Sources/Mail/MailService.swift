@@ -107,7 +107,9 @@ struct MailPending: Equatable { let id: String; let at: Double; let later: Bool;
 /// mail with a PDF, a newsletter, and what was sent. It answers the commands the screens use, the laptop's way.
 @MainActor
 final class MailFake {
-    struct Msg { var id: String; var from: String; var addr: String; var mine: Bool; var to: String; var cc: String; var text: String; var at: Double; var draft: Bool; var att: Bool }
+    struct Msg { var id: String; var from: String; var addr: String; var mine: Bool; var to: String; var cc: String; var text: String; var at: Double; var draft: Bool; var att: Bool; var files: [MailBox.File] = [] }
+    /// `-NexusTestPdfRequest` (TestHooks+Pdf): the PDF someone sends back a moment after one is sent to them
+    static var signs: ((_ to: String, _ file: MailBox.File) -> MailBox.File?)?
     struct Thread { var id: String; var subject: String; var labels: Set<String>; var msgs: [Msg] }
     private var threads: [Thread]
     private(set) var sent: [JSONValue] = []
@@ -279,6 +281,10 @@ final class MailFake {
             let a: Fields = [("id", .string("att1")), ("name", .string("redox-set.pdf")), ("size", .number(2048)), ("mime", .string("application/pdf"))]
             atts.append(.object(a))
         }
+        for (i, f) in m.files.enumerated() {
+            let a: Fields = [("id", .string("f\(i)")), ("name", .string(f.name)), ("size", .number(Double(f.size))), ("mime", .string("application/pdf"))]
+            atts.append(.object(a))
+        }
         o.append(("attachments", .array(atts)))
         return .object(o)
     }
@@ -307,12 +313,19 @@ final class MailFake {
         }
         let tid = arg("threadId")
         let body = arg("body")
+        let files: [MailBox.File] = (a["files"]?.array ?? []).map { f in
+            let data = Data(base64Encoded: f["data"]?.string ?? "") ?? Data()
+            return MailBox.File(name: f["name"]?.string ?? "", type: f["type"]?.string ?? "", data: data)
+        }
         let msg = Msg(id: "s\(sent.count)", from: "Me", addr: "me@example.com", mine: true, to: arg("to"), cc: arg("cc"), text: body,
-                      at: Date().timeIntervalSince1970 * 1000, draft: false, att: false)
+                      at: Date().timeIntervalSince1970 * 1000, draft: false, att: false, files: files)
         var into = tid
         if let i = threads.firstIndex(where: { $0.id == tid }) { threads[i].msgs.append(msg); threads[i].labels.insert("SENT") }
         else { into = "t\(100 + sent.count)"; threads.append(Thread(id: into, subject: arg("subject"), labels: ["SENT"], msgs: [msg])) }
         if let r = a["remind"]?.number { nudges[into] = r }
+        if let f = msg.files.first, let back = Self.signs?(MailBox.address(arg("to")), f), let i = threads.firstIndex(where: { $0.id == into }) {
+            threads[i].msgs.append(Msg(id: "back\(sent.count)", from: MailBox.name(arg("to")), addr: MailBox.address(arg("to")), mine: false, to: "me@example.com", cc: "", text: "Signed, here it is.", at: msg.at + 1000, draft: false, att: false, files: [back]))
+        }
         return .object([("id", .string(msg.id)), ("threadId", .string(into))])
     }
 
@@ -459,6 +472,10 @@ final class MailFake {
         case "mailTemplates":
             let one: JSONValue = .object([("name", .string("Absent today")), ("subject", .string("Absent today")), ("body", .string("Dear {name},\n\nI am ill today and will catch up on the notes."))])
             return .object([("items", .array([one]))])
+        case "mailPerson":
+            let who = arg("addr").lowercased()
+            let theirs = threads.filter { t in t.msgs.contains { $0.addr.lowercased() == who || $0.to.lowercased().contains(who) } }
+            return .object([("recent", .array(theirs.map { row($0) }))])
         case "mailContacts":
             let q = arg("q").lowercased()
             let known: [(String, String)] = [("Ms Rao", "ms.rao@school.example"), ("Syanne (Viral Doshi's office)", "office@doshi.example"), ("Ana Lopez", "ana@example.com")]
@@ -535,6 +552,9 @@ final class MailFake {
             items.append(.object(wa))
             return .object([("items", .array(items))])
         case "mailAttachment":
+            if let m = threads.flatMap(\.msgs).first(where: { $0.id == arg("message") }), let i = m.files.indices.first(where: { "f\($0)" == arg("id") }) {
+                return .object([("name", .string(m.files[i].name)), ("size", .number(Double(m.files[i].size))), ("program", .bool(false)), ("data", .string(m.files[i].data))])
+            }
             let data = Data("%PDF-1.4 pretend".utf8).base64EncodedString()
             let o: Fields = [("name", .string("redox-set.pdf")), ("size", .number(9)), ("program", .bool(false)), ("data", .string(data))]
             return .object(o)

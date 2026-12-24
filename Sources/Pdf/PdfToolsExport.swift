@@ -39,6 +39,18 @@ enum PdfTExport: String, CaseIterable, Identifiable {
         }
     }
 
+    /// the files it makes of a PDF called `name`
+    func files(_ d: PDFDocument, name: String) -> [(String, Data)] {
+        switch self {
+        case .word: return [(name + ".docx", Self.word(d))]
+        case .excel: return [(name + ".xlsx", Self.excel(d))]
+        case .text: return [(name + ".txt", Self.text(d))]
+        case .markdown: return [(name + ".md", Self.markdown(d))]
+        case .web: return [(name + ".html", Self.web(d, title: name))]
+        case .pictures: return Self.pictures(d)
+        }
+    }
+
     /// a block of the PDF's text: a heading, or a paragraph of lines run together
     enum Block {
         case heading(String), para(String), pageBreak
