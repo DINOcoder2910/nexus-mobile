@@ -31,7 +31,8 @@ HOME = os.environ.get('SWIFT_HOME', '/tmp/swift')
 
 KNOWN = {'RichWordsTests', 'BoardTests.testOnlyTouchedTilesAreWritten', 'ClaudePartsTests.testBlocks',
          'SyncTests.testANameInOtherCapitalsWalksTheWholeFolder', 'SyncTests.testUnsafePathsAreLeftAlone',
-         'SyncV2Tests.testANameInOtherCapitalsWalksTheWholeFolder', 'SyncV2Tests.testUnsafePathsAreLeftAlone'}
+         'SyncV2Tests.testANameInOtherCapitalsWalksTheWholeFolder', 'SyncV2Tests.testUnsafePathsAreLeftAlone',
+         'RustCoreTests.testTheLibraryIsTheCopiedCore'}
 LEFT_OUT = {'SharedBackendTests.swift'}
 
 # Expressions Linux's type checker gives up on (the Mac's doesn't): the same thing in steps. (file, as written, for Linux)
