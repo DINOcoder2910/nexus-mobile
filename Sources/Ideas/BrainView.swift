@@ -60,9 +60,18 @@ struct BrainView: View {
         let shown = later ? found.filter { Self.isLater($0) } : found
         let days: [String] = Self.days(shown)
         if loaded && shown.isEmpty {
-            Text(later ? "Nothing waits to be read. Read later in the laptop's Browser keeps a page here." : find.isEmpty ? "Nothing kept yet. Keep a note, a link or a photo from the Capture sheet." : "Nothing kept holds “\(find)”.")
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("brain.none")
+            Group {
+                if later {
+                    EmptyNote(title: "Nothing waits to be read", detail: "Read later in the laptop's Browser keeps a page here.", icon: "bookmark")
+                } else if find.isEmpty {
+                    EmptyNote(title: "Nothing kept yet", detail: "Keep a note, a link or a photo from the Capture sheet.", icon: "brain")
+                } else {
+                    EmptyNote(title: "Nothing kept holds “\(find)”", icon: "magnifyingglass")
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("brain.none")
+            .listRowBackground(Color.clear)
         }
         if find.trimmingCharacters(in: .whitespaces).isEmpty {
             ForEach(days, id: \.self) { d in

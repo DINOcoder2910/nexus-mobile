@@ -366,7 +366,7 @@ struct PhysicsOptions: View {
                 Button { pick(l) } label: {
                     Text(l).font(.nx(.title2, .bold)).frame(maxWidth: .infinity, minHeight: 54)
                         .foregroundStyle(right || on ? Theme.accent : wrong ? Theme.late : Kit.ink)
-                        .background(right || on ? Kit.accentWash : wrong ? Kit.lateWash : Kit.rests,
+                        .background(right || on ? Kit.accentWash : wrong ? Kit.lateWash : Kit.hover,
                                     in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
                             .stroke(right || on ? Theme.accent : wrong ? Theme.late : Color.clear, lineWidth: 2))

@@ -80,8 +80,7 @@ struct ShortcutsView: View {
                 }
             } else if side == .laptop && center.laptopMissing {
                 Section {
-                    ContentUnavailableView("No laptop shortcuts yet", systemImage: "laptopcomputer",
-                                           description: Text("The laptop's list appears here once Nexus on the laptop has run with this data folder (it writes shortcuts/laptop.yaml)."))
+                    EmptyNote(title: "No laptop shortcuts yet", detail: "The laptop's list appears here once Nexus on the laptop has run with this data folder (it writes shortcuts/laptop.yaml).", icon: "laptopcomputer").frame(maxHeight: .infinity)
                 }
             }
         }
@@ -356,7 +355,7 @@ struct KeyChip: View {
             .foregroundStyle(muted ? Color.secondary : Color.primary)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color(.tertiarySystemFill)))
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Kit.hover))
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(bad ? Color.red : Color(.separator), lineWidth: bad ? 1.5 : 0.5))
     }
 }

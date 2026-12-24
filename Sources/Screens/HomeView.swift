@@ -76,7 +76,7 @@ struct HomeView: View {
             // the homework radar's To confirm (RadarCard.swift)
             .task(id: store.snapshot.loadedAt) { await RadarModel.shared.load(store) }
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Kit.page)
         .navigationTitle("Home")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -185,7 +185,7 @@ struct HomeView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
-                        .background(Color(uiColor: .systemGroupedBackground).opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(Kit.page.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -195,7 +195,7 @@ struct HomeView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     /// The iPhone's: three numbers in a row, each a button to the place that owns it.
@@ -210,7 +210,7 @@ struct HomeView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                    .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home-fig-\(f.id)")
@@ -246,7 +246,7 @@ struct HomeView: View {
                         }
                         .frame(width: 180, alignment: .leading)
                         .padding(12)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
                     .overlay(alignment: .topTrailing) { TickRing(task: t, size: 18).padding(10) }

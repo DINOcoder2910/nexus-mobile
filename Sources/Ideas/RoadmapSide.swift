@@ -56,7 +56,7 @@ struct RoadmapSide: View {
             }
             .padding(16)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Kit.page)
     }
 
     private func go(_ x: Idea?) { if let x { store.ideaFocus = x.id } }
@@ -68,7 +68,7 @@ struct RoadmapSide: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Kit.rests))
     }
 
     private func line(_ label: String, _ value: String, warn: Bool = false, _ action: @escaping () -> Void) -> some View {

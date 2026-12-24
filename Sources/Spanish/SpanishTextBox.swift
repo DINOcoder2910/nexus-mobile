@@ -41,7 +41,7 @@ struct SpanishTextBox: UIViewRepresentable {
         v.font = UIFont.preferredFont(forTextStyle: .body)
         v.adjustsFontForContentSizeCategory = true
         v.textColor = .label
-        v.backgroundColor = .secondarySystemBackground
+        v.backgroundColor = Kit.ui.rests
         v.layer.cornerRadius = 8
         v.textContainerInset = UIEdgeInsets(top: 8, left: 6, bottom: 8, right: 6)
         v.autocorrectionType = .no

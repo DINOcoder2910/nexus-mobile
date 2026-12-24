@@ -22,7 +22,7 @@ struct MoneyView: View {
 
     var body: some View {
         List {
-            if let problem { Section { Text(problem).font(.nx(.callout)).foregroundStyle(Theme.late) } }
+            if let problem { Section { ProblemNote(what: problem).bareRow() } }
             if loaded && v?["project"]?["id"]?.string == nil {
                 Section { Text("Start a project called Money ideas on the laptop's Projects: every money stream lives there, and this page tells you what to do next.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
             } else if loaded && v?["set"]?.bool != true {
@@ -111,7 +111,7 @@ struct MoneyView: View {
             }
             Spacer(minLength: 8)
             Button { Task { await run("moneyStream", [("stream", .string(id)), ("did", .bool(true))]) } } label: { Label("Done", systemImage: "checkmark") }
-                .buttonStyle(.bordered).accessibilityIdentifier("money-did-\(id)")
+                .softButton().accessibilityIdentifier("money-did-\(id)")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("money-now-\(id)")
@@ -129,7 +129,7 @@ struct MoneyView: View {
                 Button("Pause") { Task { await run("moneyStream", [("stream", .string(id)), ("state", .string("paused"))]) } }.font(.nx(.caption)).buttonStyle(.borderless)
             }
             TextField("Its next step…", text: Binding(get: { nextFor[id] ?? "" }, set: { nextFor[id] = $0 }))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .onSubmit {
                     let t = (nextFor[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !t.isEmpty else { return }

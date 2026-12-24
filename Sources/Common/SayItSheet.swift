@@ -39,13 +39,13 @@ struct SayItSheet: View {
                             Label(listening ? "Stop" : "Talk", systemImage: listening ? "stop.circle.fill" : "mic.circle.fill")
                                 .font(.nx(.body, .semibold))
                         }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .tint(listening ? Theme.late : Theme.accent)
                         .accessibilityIdentifier("sayit-mic")
                         Spacer()
                         if working { ProgressView().controlSize(.small) }
                         Button("File them") { Task { await file() } }
-                            .buttonStyle(.borderedProminent)
+                            .mainButton()
                             .disabled(working || listening || said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("sayit-file")
                     }

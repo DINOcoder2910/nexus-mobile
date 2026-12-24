@@ -1,10 +1,12 @@
 #!/bin/bash
 # The app and its UI tests built for the simulator (ui-check.yml): bash tools/ci/build_app.sh [<simulator id> [<build setting>=<value> ...]]
-# Without a simulator it only proves that everything compiles. Prints the errors, the slowest kinds of build step, then the
+# Without a simulator it only proves that everything compiles. Prints the errors (all of them:
+# it goes on after the first), the slowest kinds of build step, then the
 # expressions and functions that took the type checker over half a second.
 if [ -n "$1" ]; then DEST="platform=iOS Simulator,id=$1"; else DEST="generic/platform=iOS Simulator"; fi
 xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme NexusMobileUITests -destination "$DEST" -derivedDataPath DerivedData \
   ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
+  -IDEBuildingContinueBuildingAfterErrors=YES \
   OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -warn-long-expression-type-checking=500 -Xfrontend -warn-long-function-bodies=500' \
   -showBuildTimingSummary "${@:2}" > build.log 2>&1
 STATUS=$?

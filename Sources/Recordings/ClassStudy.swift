@@ -124,11 +124,17 @@ struct ClassGoOverIt: View {
         .accessibilityIdentifier("class-study")
         .sheet(item: $lesson) { l in
             NavigationStack {
-                if let w = store.workstream(found.subject) { LearnView(workstream: w, at: l.id) }
+                if let w = store.workstream(found.subject) {
+                    LearnView(workstream: w, at: l.id)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { lesson = nil } } }
+                }
             }
         }
         .sheet(isPresented: $bank) {
-            NavigationStack { BankView(workstreamId: found.subject) }
+            NavigationStack {
+                BankView(workstreamId: found.subject)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { bank = false } } }
+            }
         }
     }
 }

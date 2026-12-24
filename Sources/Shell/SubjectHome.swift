@@ -17,7 +17,7 @@ struct TeachersFeed: View {
             if items != nil || problem != nil {
                 Text("From your teachers").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
                 if let problem {
-                    Text(problem).font(.nx(.callout)).foregroundStyle(Kit.muted)
+                    ProblemNote(what: problem)
                 } else if let items, items.isEmpty {
                     Text("Nothing from \(workstream.name)'s teachers or chats in the last 30 days. Mail and WhatsApp chats show here when their subject line or chat name says \(workstream.name), or when the class's people list the teachers' addresses and the class chat.")
                         .font(.nx(.callout)).foregroundStyle(Kit.muted)
@@ -133,7 +133,7 @@ struct InDrive: View {
                 }
             } else if let problem {
                 Text("In Drive").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
-                Text(problem).font(.nx(.callout)).foregroundStyle(Kit.muted)
+                ProblemNote(what: problem)
             }
         }
         .accessibilityElement(children: .contain)

@@ -49,7 +49,7 @@ struct ActionsView: View {
             }
             if let note { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
             if items == nil {
-                ProgressView()
+                LoadingNote(what: "Reading what changed")
             } else if list.isEmpty {
                 Text(showing.wrappedValue == .nexus ? "No Nexus updates in the last \(WhatsNew.days) days."
                      : "Nothing yet. When you tick a task, mark a question Done or Hard, or log a habit, or a Claude changes something, it shows here with Undo.")
@@ -127,13 +127,13 @@ struct ActionsView: View {
             Spacer(minLength: 6)
             if r.update {
                 NavigationLink { WhatsNewView() } label: { Label("What's new", systemImage: "sparkles") }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .softButton().controlSize(.small)
                     .accessibilityIdentifier("history-update-open")
             } else if r.undone {
                 Text("Undone").font(.nx(.caption)).foregroundStyle(.secondary)
             } else if r.canUndo {
                 Button { Task { await undo(r) } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .softButton().controlSize(.small)
                     .disabled(busy || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("action-undo-\(r.id)")
             }

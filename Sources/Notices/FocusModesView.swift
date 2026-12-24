@@ -262,26 +262,35 @@ struct TimerStudyRow: View {
     @State private var note: String?
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "graduationcap").foregroundStyle(nowId.isEmpty ? Kit.muted : Theme.accent)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(nowId.isEmpty ? "Study is off" : "\(nowName) is on").font(.nx(.subheadline, .semibold))
-                Text(note ?? (nowId.isEmpty ? "Notices come as usual until this timer stops"
-                    : nowId == "study" ? "WhatsApp (but the chats you follow), mail, Drop and deadlines wait until the timer stops"
-                    : "What it doesn't let through waits in Notifications"))
-                    .font(.nx(.caption)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "graduationcap").foregroundStyle(nowId.isEmpty ? Kit.muted : Theme.accent)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(nowId.isEmpty ? "Study is off" : "\(nowName) is on").font(.nx(.subheadline, .semibold))
+                    Text(note ?? (nowId.isEmpty ? "Notices come as usual until this timer stops"
+                        : nowId == "study" ? "WhatsApp (but the chats you follow), mail, Drop and deadlines wait until the timer stops"
+                        : "What it doesn't let through waits in Notifications"))
+                        .font(.nx(.caption)).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("time-study-state")
+                Spacer(minLength: 0)
+                if !Device.isPhone { toggleButton }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("time-study-state")
-            Spacer(minLength: 0)
-            // a mode that is only on by its weekly schedule (Sleep at night) doesn't hide the toggle: Study comes first when it is on again
-            if nowId.isEmpty || nowId == "study" || nowWhy == "schedule" {
-                Button(nowId == "study" ? "Turn Study off" : "Turn Study on") { toggle() }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("time-study-toggle")
-            }
+            // under the words on the iPhone: beside it they were five short lines
+            if Device.isPhone { toggleButton }
         }
         .task(id: key) { await set(nil, []) }
+    }
+
+    @ViewBuilder
+    private var toggleButton: some View {
+        // a mode that is only on by its weekly schedule (Sleep at night) doesn't hide the toggle: Study comes first when it is on again
+        if nowId.isEmpty || nowId == "study" || nowWhy == "schedule" {
+            Button(nowId == "study" ? "Turn Study off" : "Turn Study on") { toggle() }
+            .softButton()
+            .accessibilityIdentifier("time-study-toggle")
+        }
     }
 
     private func toggle() {

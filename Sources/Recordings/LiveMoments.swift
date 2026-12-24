@@ -135,7 +135,7 @@ struct LiveButtons: View {
                                 }
                                 .frame(maxWidth: .infinity, minHeight: big ? 64 : 46)
                             }
-                            .buttonStyle(.bordered)
+                            .softButton()
                             .tint(Self.tint(k))
                             .accessibilityLabel("Pin: " + Recordings.pinLabel(k))
                             .accessibilityIdentifier("rec-pin-\(k)")

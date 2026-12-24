@@ -39,7 +39,7 @@ struct SuggestionsSection: View {
             HStack(spacing: 10) {
                 Button { model.setAsk(x, ["status": "asked"], message: rule == nil ? "Accepted: on Roadmap as an ask" : "Accepted: the next daily run makes this change") } label: {
                     Label("Accept", systemImage: "checkmark")
-                }.buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("suggestion.accept")
+                }.softButton().controlSize(.small).accessibilityIdentifier("suggestion.accept")
                 Button("Not now") { model.setAsk(x, ["status": "parked"], message: "Not now: it won't be suggested again") }
                     .buttonStyle(.borderless).controlSize(.small).accessibilityIdentifier("suggestion.reject")
             }

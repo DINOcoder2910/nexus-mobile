@@ -32,19 +32,19 @@ struct SpeakersSection: View {
                 HStack {
                     if s.speakers.count > 1 {
                         Button("Play on all") { Task { await act([("call", .string("play")), ("speakers", .string("all"))]) } }
-                            .buttonStyle(.bordered)
+                            .softButton()
                             .accessibilityIdentifier("speakers-all")
                     }
                     if !s.playing.isEmpty {
                         Button("Stop") { Task { await act([("call", .string("stopAll"))]) } }
-                            .buttonStyle(.bordered)
+                            .softButton()
                             .accessibilityIdentifier("speakers-stop")
                     }
                     Spacer()
                 }
                 .accessibilityElement(children: .contain)
             } else {
-                ProgressView()
+                LoadingNote(what: "Looking for speakers")
             }
         } header: {
             Text("Speakers")

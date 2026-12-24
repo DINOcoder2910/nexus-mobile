@@ -114,7 +114,7 @@ struct DayBriefCard: View {
         }
         .padding(lit ? 20 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { if lit { litSurface } else { RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .secondarySystemGroupedBackground)) } }
+        .background { if lit { litSurface } else { RoundedRectangle(cornerRadius: 14).fill(Kit.rests) } }
         .task(id: store.today) { writer.ensure(store, calendar: calendar) }
     }
 
@@ -150,7 +150,7 @@ struct FromClaude: View {
                 }
                 Button(action: open) {
                     HStack(spacing: 4) {
-                        Text(words(needs.count, did)).font(.nx(.callout, .medium))
+                        Text(words(needs.count, did)).font(.nx(.callout, .medium)).multilineTextAlignment(.leading)
                         Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(Theme.claude)
@@ -164,11 +164,11 @@ struct FromClaude: View {
         .task(id: store.snapshot.loadedAt) { await now.ensure(store) }
     }
 
-    /// "1 more needs you · 2 done for you today · Open Claude"
+    /// "1 more needs you · 2 done for you today · Open Claude" (the iPhone's line has room for the first two)
     private func words(_ needs: Int, _ did: Int) -> String {
         var w = "Nothing from Claude needs you"
         if needs > 3 { w = "\(needs - 2) more need you" } else if needs == 3 { w = "1 more needs you" } else if needs > 0 { w = "Claude’s brief" }
         if did > 0 { w += " · \(did) done for you today" }
-        return w + " · Open Claude"
+        return Device.isPhone ? w : w + " · Open Claude"
     }
 }

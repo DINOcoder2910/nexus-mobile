@@ -132,7 +132,7 @@ struct TutorPanel: View {
             footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemBackground))
+        .background(Kit.page)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
         .shadow(color: .black.opacity(0.16), radius: 18, y: 6)
@@ -269,7 +269,7 @@ struct TutorPanel: View {
                 tip("lightbulb", "Hints only: I guide you without giving the answer away.")
                 tip("hand.raised", "Talk or type while I'm explaining to cut in.")
             }
-            Text("Start with").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+            Text("Start with").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
             VStack(spacing: 8) {
                 starter("Explain what's on my board", "text.magnifyingglass") { tutor.ask(BoardTutor.explainWords) }
                 starter("Check my work", "checkmark.circle") { tutor.checkWork() }
@@ -296,7 +296,7 @@ struct TutorPanel: View {
                 Image(systemName: "arrow.up.right").font(.nx(.caption, .semibold)).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 12).padding(.vertical, 11)
-            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -313,11 +313,11 @@ struct TutorPanel: View {
             Text(BoardTutor.cleanTurn(ask)).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Button { tutor.checkWork() } label: { Label("Check my work", systemImage: "checkmark.circle.fill").lineLimit(1).fixedSize() }
-                    .buttonStyle(.borderedProminent).tint(TutorStyle.turn)
+                    .mainButton().tint(TutorStyle.turn)
                 Button { tutor.hint() } label: { Label("Hint", systemImage: "lightbulb").lineLimit(1).fixedSize() }
-                    .buttonStyle(.bordered)
+                    .softButton()
                 Button { tutor.showMe() } label: { Label("Show me", systemImage: "eye").lineLimit(1).fixedSize() }
-                    .buttonStyle(.bordered)
+                    .softButton()
             }
             .controlSize(.small)
         }
@@ -333,7 +333,7 @@ struct TutorPanel: View {
                 Text(p).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true)
                 if tutor.lastRequest != nil, !tutor.busy, tutor.phase != .listening {
                     Button { tutor.retry() } label: { Label("Try again", systemImage: "arrow.clockwise") }
-                        .buttonStyle(.bordered).controlSize(.small)
+                        .softButton().controlSize(.small)
                 }
             }
             Spacer(minLength: 0)
@@ -356,7 +356,7 @@ struct TutorPanel: View {
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 12)
-        .background(Color(uiColor: .secondarySystemBackground).opacity(0.5))
+        .background(Kit.rests.opacity(0.5))
     }
 
     /// While it thinks or talks: the sentence before again, pause, the next sentence, stop.
@@ -378,7 +378,7 @@ struct TutorPanel: View {
             RoundButton(symbol: "stop.fill", label: "Stop", tint: .red) { tutor.stop() }
         }
         .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 5)
-        .background(Color(uiColor: .systemBackground), in: Capsule())
+        .background(Kit.page, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
     }
 
@@ -443,7 +443,7 @@ struct TutorPanel: View {
                     }
                 }
                 .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
-                .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                .background(Kit.page, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(Color.primary.opacity(typing ? 0.25 : 0.1)))
             }
         }
@@ -615,7 +615,7 @@ struct TutorAvatar: View {
             if phase != .idle {
                 Circle().fill(TutorStatus.colour(phase))
                     .frame(width: size * 0.3, height: size * 0.3)
-                    .overlay(Circle().strokeBorder(Color(uiColor: .systemBackground), lineWidth: 2))
+                    .overlay(Circle().strokeBorder(Kit.page, lineWidth: 2))
                     .offset(x: 1, y: 1)
             }
         }
@@ -661,7 +661,7 @@ struct HeaderIcon: View {
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(.secondary)
             .frame(width: 30, height: 30)
-            .background(Color(uiColor: .tertiarySystemFill), in: Circle())
+            .background(Kit.hover, in: Circle())
     }
 }
 
@@ -679,7 +679,7 @@ struct RoundButton: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(enabled ? tint : Color.secondary.opacity(0.4))
                 .frame(width: 34, height: 34)
-                .background(Color(uiColor: .tertiarySystemFill).opacity(enabled ? 1 : 0.5), in: Circle())
+                .background(Kit.hover.opacity(enabled ? 1 : 0.5), in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -702,7 +702,7 @@ struct TutorChip: View {
             }
             .foregroundStyle(on ? Color.white : Color.primary)
             .padding(.horizontal, 12).frame(height: 32)
-            .background(on ? AnyShapeStyle(Color.orange) : AnyShapeStyle(Color(uiColor: .systemBackground)), in: Capsule())
+            .background(on ? AnyShapeStyle(Color.orange) : AnyShapeStyle(Kit.page), in: Capsule())
             .overlay(Capsule().strokeBorder(on ? Color.clear : Color.primary.opacity(0.12)))
         }
         .buttonStyle(.plain)
@@ -779,7 +779,7 @@ struct AnswerBubble: View {
                     if stopped { Text("Stopped").font(.nx(.caption)).foregroundStyle(.secondary) }
                 }
                 .padding(.horizontal, 13).padding(.vertical, 10)
-                .background(Color(uiColor: .secondarySystemBackground),
+                .background(Kit.rests,
                             in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 18, style: .continuous))
                 .contextMenu {
                     if let onReplay {
@@ -840,7 +840,7 @@ struct ThinkingBubble: View {
             }
             .foregroundStyle(.secondary)
             .padding(.horizontal, 13).padding(.vertical, 10)
-            .background(Color(uiColor: .secondarySystemBackground),
+            .background(Kit.rests,
                         in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 18, style: .continuous))
             Spacer(minLength: 24)
         }
@@ -916,7 +916,7 @@ struct TutorPill: View {
                 RoundButton(symbol: "stop.fill", label: "Stop", tint: .red) { tutor.stop() }
             } else if tutor.yourTurn != nil {
                 Button { tutor.checkWork() } label: { Label("Check", systemImage: "checkmark.circle.fill") }
-                    .buttonStyle(.borderedProminent).tint(TutorStyle.turn).controlSize(.small)
+                    .mainButton().tint(TutorStyle.turn).controlSize(.small)
                     .accessibilityLabel("Check my work")
             } else {
                 MicButton(tutor: tutor, size: 34)
@@ -968,10 +968,10 @@ struct DemoList: View {
             }
             .padding([.horizontal, .top], 16).padding(.bottom, 8)
             TextField("Find a demo", text: $find)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .accessibilityIdentifier("tutor-demos-find")
                 .padding(.horizontal, 16).padding(.bottom, 8)
-            List(shown) { r in
+            List(plain: true, shown) { r in
                 Button { onPlay(r) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {

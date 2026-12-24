@@ -50,6 +50,10 @@ struct TaskRow: View {
     var onAddStep: (() -> Void)? = nil
     /// the Planner's Month: the words only
     var small = false
+    /// a task that comes back every day or week, on a day of the Planner: its words in the muted tone
+    var quiet = false
+    /// the width a lane's row has, where the days are narrow (nil: room enough): a smaller ring, and words no longer than it
+    var column: CGFloat? = nil
     var swipes: Swipes = .drag
     /// a row's own id ("task-card", "task-row"); the subtasks count's ("card-subcount", "row-subcount")
     var testId: String? = nil
@@ -111,9 +115,10 @@ struct TaskRow: View {
                 .shadow(color: .black.opacity(0.04), radius: 2, y: 1)
             case .lane:
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .top, spacing: small ? 5 : 7) {
-                        TickRing(task: task, day: day, size: small ? 14 : 17, onTick: onTick, testId: tickId)
-                        words(size: small ? 11.5 : 13, weight: .medium, lines: small ? 1 : 3)
+                    let tight = small || column != nil
+                    HStack(alignment: .top, spacing: tight ? 5 : 7) {
+                        TickRing(task: task, day: day, size: small ? 14 : tight ? 15 : 17, onTick: onTick, testId: tickId)
+                        words(size: small ? 11.5 : laneSize, weight: quiet ? .regular : .medium, lines: small ? 1 : 3)
                         Spacer(minLength: 0)
                         // the words-only card of a task due that day: the Deadlines row leaves it out, so the card flags it
                         if small, let day, task.due == day, !task.isDone(on: day) {
@@ -123,7 +128,7 @@ struct TaskRow: View {
                                 .accessibilityIdentifier("tl-due-here")
                         }
                     }
-                    if !small { chipRow.padding(.leading, 24) }
+                    if !small { chipRow.padding(.leading, tight ? 20 : 24) }
                 }
             case .row:
                 HStack(alignment: .top, spacing: 10) {
@@ -160,12 +165,25 @@ struct TaskRow: View {
     }
 
     /// "Parent › ", ★ and the title
+    /// A lane card's word size: 13, smaller where its longest word doesn't fit the day's width (it was broken in the middle:
+    /// "calculation / s").
+    private var laneSize: CGFloat {
+        guard let column else { return 13 }
+        let room: CGFloat = column - 15 - 10 - 1
+        let words = task.text.split(separator: " ").map(String.init)
+        let sizes: [CGFloat] = [13, 12.5, 12, 11.5, 11, 10.5]
+        return sizes.first { size in
+            let font = UIFont.nx(UIFontMetrics.default.scaledValue(for: size), .medium)
+            return words.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= room }
+        } ?? 10.5
+    }
+
     private func words(size: CGFloat, weight: Font.Weight, lines: Int) -> some View {
         let done = task.isDone(on: day ?? store.today)
         let crumb = showCrumb ? store.planning.crumb(task) : nil
         return ((crumb.map { Text($0 + " › ").foregroundColor(Kit.faint) } ?? Text(""))
             + (task.key ? Text("★ ").foregroundColor(Theme.key) : Text(""))
-            + Text(task.text).foregroundColor(done ? Kit.faint : Kit.ink).strikethrough(done, color: Kit.muted))
+            + Text(task.text).foregroundColor(done ? Kit.faint : quiet ? Kit.muted : Kit.ink).strikethrough(done, color: Kit.muted))
             .font(.nx(size: size, weight))
             .lineLimit(lines)
             .multilineTextAlignment(.leading)
@@ -195,7 +213,10 @@ struct TaskRow: View {
         var text: String
         var icon: String? = nil
         var fg: Color = Kit.muted
-        var bg: Color = Kit.hover
+        /// only what presses (late, due soon, over its time, waiting, a running timer) keeps a tint, so the eye finds it; the rest are
+        /// words with a small mark (nil)
+        var bg: Color? = nil
+        var dot: Color? = nil
         var id: String { "\(kind.rawValue)-\(text)" }
     }
 
@@ -211,7 +232,7 @@ struct TaskRow: View {
         }
         if showWorkstream && size != .lane {
             let c = store.color(task)
-            out.append(Fact(kind: .ws, text: store.workstreamName(task), fg: c, bg: c.opacity(0.13)))
+            out.append(Fact(kind: .ws, text: store.workstreamName(task), dot: c))
         }
         if doneLens, let d = task.doneOn.map({ String($0.prefix(10)) }) {
             out.append(Fact(kind: .done, text: "done " + (d == today ? "today" : Days.label(d))))
@@ -223,7 +244,7 @@ struct TaskRow: View {
             }
         } else if day == nil, !done, let st = task.sometime.flatMap({ Sometime.info($0, today: today) }) {
             let passed = st.state == "passed"
-            out.append(Fact(kind: .plan, text: st.label.lowercased(), icon: "calendar", fg: passed ? Theme.soon : Kit.muted, bg: passed ? Kit.warnWash : Kit.hover))
+            out.append(Fact(kind: .plan, text: st.label.lowercased(), icon: "calendar", fg: passed ? Theme.soon : Kit.muted, bg: passed ? Kit.warnWash : nil))
         }
         let tracker = TimeTracker.shared
         if tracker.isRunning(task.id) {
@@ -234,7 +255,7 @@ struct TaskRow: View {
         if spent >= 60 {
             let over = est > 0 && Double(spent) > Double(est * 60)
             out.append(Fact(kind: .est, text: TimeLog.spent(spent) + (est > 0 ? " of \(TimeWords.dur(est))" : ""), icon: "clock",
-                            fg: over ? Theme.soon : Kit.muted, bg: over ? Kit.warnWash : Kit.hover))
+                            fg: over ? Theme.soon : Kit.muted, bg: over ? Kit.warnWash : nil))
         } else if est > 0 {
             out.append(Fact(kind: .est, text: TimeWords.dur(est), icon: "clock"))
         }
@@ -242,7 +263,7 @@ struct TaskRow: View {
             let w = TimeWords.due(due, today: today)
             let near = Days.between(today, due) <= 2
             out.append(Fact(kind: .due, text: w.text, icon: "flag", fg: w.late ? Theme.late : near ? Theme.soon : Kit.muted,
-                            bg: w.late ? Kit.lateWash : near ? Kit.warnWash : Kit.hover))
+                            bg: w.late ? Kit.lateWash : near ? Kit.warnWash : nil))
         }
         if let w = task.waitingOn {
             let since = task.waitingSince.map { " · \(max(0, Days.between($0, today)))d" } ?? ""
@@ -261,7 +282,7 @@ struct TaskRow: View {
     private var chipRow: some View {
         let items = facts()
         if !items.isEmpty || note != nil {
-            FlowRow(spacing: 5) {
+            FlowRow(spacing: 6) {
                 if let note {
                     Text(note.text).font(.nx(size: 12)).foregroundStyle(note.tone).lineLimit(1).frame(height: 22).accessibilityIdentifier("tl-note")
                 }
@@ -274,7 +295,7 @@ struct TaskRow: View {
 
     private func chipLabel(_ f: Fact) -> some View {
         HStack(spacing: 4) {
-            if f.kind == .ws { Circle().fill(f.fg).frame(width: 7, height: 7) } else if let i = f.icon { Image(systemName: i).font(.system(size: 10, weight: .medium)) }
+            if let dot = f.dot { Circle().fill(dot).frame(width: 7, height: 7) } else if let i = f.icon { Image(systemName: i).font(.system(size: 10, weight: .medium)) }
             Text(f.text).lineLimit(1)
             if f.kind == .steps && onSteps != nil {
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).rotationEffect(.degrees(stepsOpen ? 180 : 0))
@@ -282,9 +303,9 @@ struct TaskRow: View {
         }
         .font(.nx(size: size == .lane ? 11 : 12))
         .foregroundStyle(f.fg)
-        .padding(.horizontal, size == .lane ? 5 : 7)
+        .padding(.horizontal, f.bg == nil ? 2 : size == .lane ? 5 : 7)
         .frame(height: size == .lane ? 19 : 22)
-        .background(f.bg, in: RoundedRectangle(cornerRadius: Kit.chipRadius - 1, style: .continuous))
+        .background(f.bg ?? .clear, in: RoundedRectangle(cornerRadius: Kit.chipRadius - 1, style: .continuous))
         .contentShape(Rectangle())
     }
 

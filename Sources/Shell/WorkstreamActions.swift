@@ -130,6 +130,8 @@ struct WorkstreamMenu: View {
             }
         }
         .disabled(locked)
+        // (it stood in a second ⋯ of the page's Tasks part)
+        Button { ClaudeChatSession.open(looking: "\(w.name) (\(w.folder))") } label: { Label("Ask Claude about this", systemImage: "sparkles") }
     }
 }
 

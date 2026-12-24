@@ -104,7 +104,7 @@ struct BookletPdfView: UIViewRepresentable {
         v.autoScales = true
         v.displayMode = .singlePageContinuous
         v.displayDirection = .vertical
-        v.backgroundColor = .secondarySystemBackground
+        v.backgroundColor = Kit.ui.rests
         v.document = PDFDocument(url: url)
         let at = BookletShelf.page(path)
         if at > 0, let p = v.document?.page(at: at) { DispatchQueue.main.async { v.go(to: p) } }

@@ -63,7 +63,7 @@ final class MarkController: UIViewController, UITextViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Kit.ui.page
         guard let m = mark, let b = board else { return }
         let ghost = b.markSpot(m).ghost
         let ink = BoardMarks.kind(m) == "ink"
@@ -81,13 +81,13 @@ final class MarkController: UIViewController, UITextViewDelegate {
         textView.text = m.string("text") ?? ""
         textView.delegate = self
         textView.layer.cornerRadius = 8
-        textView.backgroundColor = .secondarySystemBackground
+        textView.backgroundColor = Kit.ui.rests
         textView.isEditable = !b.readOnly
         startText = textView.text
 
         canvas.drawingPolicy = .anyInput
         canvas.tool = PKInkingTool(.pen, color: .label, width: 2)
-        canvas.backgroundColor = .secondarySystemBackground
+        canvas.backgroundColor = Kit.ui.rests
         canvas.layer.cornerRadius = 8
         canvas.isOpaque = false
         let strokes = BoardMarks.strokes(m, absolute: false).flatMap { InkConvert.pkStrokes($0, offset: .zero) }

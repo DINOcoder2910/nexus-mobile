@@ -5,6 +5,8 @@ import NexusCore
 struct WorkstreamView: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String?
+    /// the Tasks part of a subject's page: that page has the name, where it stands and the bar's + and ⋯ already
+    let inPage: Bool
 
     @State private var folded: Set<String> = []
     @State private var showSomeday = false
@@ -21,8 +23,9 @@ struct WorkstreamView: View {
         var id: String { path }
     }
 
-    init(workstreamId: String?) {
+    init(workstreamId: String?, inPage: Bool = false) {
         self.workstreamId = workstreamId
+        self.inPage = inPage
     }
 
     private var ws: Workstream? { store.workstream(workstreamId) }
@@ -36,7 +39,7 @@ struct WorkstreamView: View {
                         .listRowBackground(Color.clear)
                 }
             } else {
-                headerSection
+                if !inPage { headerSection }
                 if workstreamId == nil { ToSortSections() }
                 tasksSection
                 studySection
@@ -50,6 +53,7 @@ struct WorkstreamView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
+        .titleOnScroll(name, on: !inPage)
         .refreshable { store.reload() }
         .task(id: "\(workstreamId ?? "")|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
         .sheet(isPresented: Binding(get: { editingNotes != nil }, set: { if !$0 { editingNotes = nil } })) {
@@ -64,17 +68,19 @@ struct WorkstreamView: View {
         }
         .spanishAutoSetup(workstreamId)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: add) { Label("Add a task", systemImage: "plus") }
-                    .disabled(store.snapshot.readOnlyReason != nil)
-            }
-            // Claude, behind the ⋯ menu: about this workstream, and File my Inbox on the Inbox
-            ToolbarItem(placement: .secondaryAction) {
-                Button {
-                    let w = store.workstream(workstreamId)
-                    ClaudeChatSession.open(looking: w.map { "\($0.name) (\($0.folder))" } ?? "the Inbox (inbox.yaml)")
-                } label: {
-                    Label("Ask Claude about this", systemImage: "sparkles")
+            if !inPage {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(action: add) { Label("Add a task", systemImage: "plus") }
+                        .disabled(store.snapshot.readOnlyReason != nil)
+                }
+                // Claude, behind the ⋯ menu: about this workstream, and File my Inbox on the Inbox
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        let w = store.workstream(workstreamId)
+                        ClaudeChatSession.open(looking: w.map { "\($0.name) (\($0.folder))" } ?? "the Inbox (inbox.yaml)")
+                    } label: {
+                        Label("Ask Claude about this", systemImage: "sparkles")
+                    }
                 }
             }
             if workstreamId == nil {
@@ -108,8 +114,8 @@ struct WorkstreamView: View {
                 }
                 Text(facts.joined(separator: " · ")).font(.nx(.subheadline)).foregroundStyle(.secondary)
                 if workstreamId == nil {
-                    Text("What waits on you to decide: dates to confirm, the tasks Nexus couldn't place (each with its best guess, one tap to file it), and new files in Drop.")
-                        .font(.nx(.callout)).foregroundStyle(.secondary)
+                    Text("What waits on you: dates to confirm, tasks Nexus couldn't place, and new files in Drop.")
+                        .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 }
             }
             .padding(.vertical, 4)
@@ -126,16 +132,39 @@ struct WorkstreamView: View {
         let later = workstreamId == nil ? open.filter { InboxLater.isLater($0, today: store.today) } : []
         let tops = later.isEmpty ? open : open.filter { !InboxLater.isLater($0, today: store.today) }
         let rows = TaskTree.rows(tops, in: s, folded: folded, keep: { !$0.done && !$0.someday })
+        let folds = rows.contains { $0.hasKids }
         return Section {
             if tops.isEmpty {
                 Text(workstreamId == nil ? "Nothing here: everything found its place." : "No open tasks.")
                     .foregroundStyle(.secondary)
             }
             ForEach(rows) { r in
+                // the Inbox: File in <its subject> and Move to…, as on the laptop; under the words on the iPhone, where beside them
+                // a title had a third of the row and "File in Chemistry HL" was cut
+                let files = workstreamId == nil && r.level == 0
+                if files && Device.isPhone {
+                    // (with no subject to offer, Move to… stands beside the words: alone under them it left an empty line)
+                    let offers = InboxFiling.guess(r.task, store: store) != nil
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .top, spacing: 6) {
+                            TaskTreeRow(row: r, folded: $folded, folds: folds)
+                            if !offers { InboxFileControls(task: r.task) }
+                        }
+                        HStack(spacing: 6) {
+                            InboxFrom(task: r.task)
+                            if offers {
+                                Spacer(minLength: 0)
+                                InboxFileControls(task: r.task)
+                            }
+                        }
+                        .padding(.leading, folds ? 36 : 12)
+                    }
+                    .taskSwipes(r.task, store: store)
+                    .contextMenu { if store.canEdit(r.task) { InboxLater.menu(r.task, store: store) } }
+                } else {
                 HStack(alignment: .top, spacing: 6) {
-                    TaskTreeRow(row: r, folded: $folded)
-                    // the Inbox: File in <its subject> and Move to…, as on the laptop
-                    if workstreamId == nil && r.level == 0 {
+                    TaskTreeRow(row: r, folded: $folded, folds: folds)
+                    if files {
                         InboxFrom(task: r.task).padding(.top, 4)
                         InboxFileControls(task: r.task).padding(.top, 2)
                     }
@@ -143,6 +172,7 @@ struct WorkstreamView: View {
                 .taskSwipes(r.task, store: store)
                 .contextMenu {
                     if workstreamId == nil && r.level == 0 && store.canEdit(r.task) { InboxLater.menu(r.task, store: store) }
+                }
                 }
             }
             if !later.isEmpty {
@@ -154,7 +184,7 @@ struct WorkstreamView: View {
             Button(action: add) { Label("Add a task", systemImage: "plus") }
                 .disabled(store.snapshot.readOnlyReason != nil)
         } header: {
-            SectionTitle(title: workstreamId == nil ? "Tasks to place" : "Tasks", count: tops.count)
+            SectionTitle(title: workstreamId == nil ? "Tasks to place" : "Tasks", count: inPage ? nil : tops.count)
         }
     }
 
@@ -243,7 +273,7 @@ struct WorkstreamView: View {
                         SectionTitle(title: "Notes", count: nil)
                         Spacer()
                         if editable && !empty {
-                            Button("Edit") { editingNotes = text }.font(.nx(.callout)).textCase(nil)
+                            Button("Edit") { editingNotes = text }.font(.nx(.callout)).textCase(nil).accessibilityIdentifier("ws-notes-edit")
                         }
                     }
                 }
@@ -346,9 +376,13 @@ struct NotesEditor: View {
 
     var body: some View {
         NavigationStack {
-            TextEditor(text: $text)
-                .font(.nx(.body))
-                .padding(.horizontal, 12)
+            // the one text part (RichTextField): the boards' typing, / menu and tables, as the laptop's notes box
+            ScrollView {
+                RichTextField(text: $text, placeholder: "Write here. Type / for headings, lists, tables and more.", minHeight: 480, size: 17, id: "notes-editor")
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+            }
+            .scrollDismissesKeyboard(.interactively)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

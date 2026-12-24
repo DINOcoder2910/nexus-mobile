@@ -46,7 +46,8 @@ final class TokenUsePhoneTests: XCTestCase {
         let bar = app.navigationBars.firstMatch
         if bar.exists {
             link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                .press(forDuration: 0.05, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 4)))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3) // held: a flung row ran on under the parts' bar (train 20)
             sleep(1)
         }
         link.tap()

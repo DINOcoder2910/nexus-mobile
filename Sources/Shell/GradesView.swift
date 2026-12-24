@@ -60,7 +60,7 @@ struct GradesView: View {
 
     var body: some View {
         List {
-            if let problem { Text(problem).foregroundStyle(Theme.late).accessibilityIdentifier("grades-problem") }
+            if let problem { ProblemNote(what: problem, id: "grades-problem").bareRow() }
             if let d = data {
                 let courses = d["courses"]?.array ?? []
                 if courses.isEmpty {

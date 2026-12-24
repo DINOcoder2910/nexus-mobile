@@ -39,12 +39,17 @@ final class BankPhoneTests: XCTestCase {
         let row = el(id)
         let shelf = el("shelf-learn")
         let start = Date()
-        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout { sleep(1) }
+        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
+        let top = el("start-studying")
+        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout {
+            if top.exists && Date().timeIntervalSince(start) > 6 { break }
+            sleep(1)
+        }
         var index: Int?
         var n = 0
         while !(row.exists && row.isHittable) && n < 14 {
             if index == nil {
-                let probe = shelf.exists ? shelf : row
+                let probe = shelf.exists ? shelf : row.exists ? row : top
                 if probe.exists {
                     let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
                     index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }

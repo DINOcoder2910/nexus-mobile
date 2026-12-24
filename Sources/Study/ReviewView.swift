@@ -22,7 +22,7 @@ struct ReviewView: View {
                 if session.phase == .end { endView } else { cardView }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(Kit.page)
             .navigationTitle(session.deck.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -36,11 +36,7 @@ struct ReviewView: View {
                         Text(subtitle).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button(action: undo) { Label("Undo", systemImage: "arrow.uturn.backward") }
-                        .disabled(!session.canUndo)
-                        .keyboardShortcut("z", modifiers: .command)
-                }
+                ToolBarItems(undo: ToolStep(can: session.canUndo, run: undo)) { } claude: { } main: { } more: { }
             }
             .alert("Couldn't save", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -109,10 +105,10 @@ struct ReviewView: View {
                     .focused($typing)
                     .submitLabel(.done)
                     .onSubmit(submit)
-                Button("Check", action: submit).buttonStyle(.bordered)
+                Button("Check", action: submit).softButton()
             }
             .padding(12)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
             .onAppear { typing = true }
         } else if let r = session.result {
             let v = verdict(r)
@@ -152,7 +148,7 @@ struct ReviewView: View {
                         .padding(14)
                         .frame(maxWidth: .infinity)
                         .background(RoundedRectangle(cornerRadius: 12).fill(
-                            shown && isRight ? Theme.planned.opacity(0.14) : shown && isPicked ? Theme.late.opacity(0.14) : Color(uiColor: .secondarySystemGroupedBackground)))
+                            shown && isRight ? Theme.planned.opacity(0.14) : shown && isPicked ? Theme.late.opacity(0.14) : Kit.rests))
                     }
                     .buttonStyle(.plain)
                     .disabled(shown)
@@ -188,7 +184,7 @@ struct ReviewView: View {
             if session.phase == .ask {
                 if session.cardMode == .flip {
                     Button { session.reveal() } label: { Text("Show answer").font(.nx(.headline)).frame(maxWidth: .infinity, minHeight: 34) }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .controlSize(.large)
                         .keyboardShortcut(.space, modifiers: [])
                 } else if session.cardMode == .type {
@@ -209,7 +205,7 @@ struct ReviewView: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .tint(color(p.grade.g))
                         .overlay { if on && session.cardMode != .flip { RoundedRectangle(cornerRadius: 9).stroke(color(p.grade.g), lineWidth: 2) } }
                         .keyboardShortcut(KeyEquivalent(Character(String(p.grade.g))), modifiers: [])
@@ -245,9 +241,9 @@ struct ReviewView: View {
             if !next.isEmpty { Text(next).font(.nx(.callout)).foregroundStyle(.secondary) }
             HStack(spacing: 12) {
                 if !s.practise && (left.due > 0 || left.new > 0) {
-                    Button("Review more") { close(true) }.buttonStyle(.bordered).controlSize(.large)
+                    Button("Review more") { close(true) }.softButton().controlSize(.large)
                 }
-                Button("Done") { close(false) }.buttonStyle(.borderedProminent).controlSize(.large)
+                Button("Done") { close(false) }.mainButton().controlSize(.large)
                     .keyboardShortcut(.return, modifiers: [])
             }
             .padding(.top, 8)

@@ -107,7 +107,7 @@ struct ChemLabView: View {
                         .onSubmit { search(text) }
                         .accessibilityIdentifier("lab-search")
                     Button("Look") { search(text) }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .disabled(busy)
                         .accessibilityIdentifier("lab-go")
                 }
@@ -124,14 +124,14 @@ struct ChemLabView: View {
                 Text("Switch a lens off and it stays off, here and on the laptop.").font(.nx(.caption))
             }
             if let problem {
-                Section { Text(problem).foregroundStyle(.red).accessibilityIdentifier("lab-problem") }
+                Section { ProblemNote(what: problem, id: "lab-problem").bareRow() }
             }
             if let rx {
                 LabReactionSections(workstreamId: workstreamId, r: rx, off: off, pinned: pinned.contains(shown), pin: { pin(shown) }, temp: $temp, ea: $ea)
             } else if let mol {
                 LabSpeciesSections(workstreamId: workstreamId, q: shown, m: mol, rows: rows, off: off)
             } else if busy {
-                Section { ProgressView() }
+                Section { LoadingNote(what: "Looking it up") }
             }
             Section {
                 ForEach(ChemLab.lenses.filter { $0.full != nil }) { l in
@@ -177,7 +177,7 @@ struct ChemLabView: View {
         Button { search(q) } label: {
             Label(q, systemImage: pin ? "pin.fill" : "clock.arrow.circlepath").font(.nx(.caption)).lineLimit(1)
         }
-        .buttonStyle(.bordered)
+        .softButton()
         .accessibilityIdentifier("lab-chip")
     }
 
@@ -709,7 +709,7 @@ struct LabOrbitals: View {
                 Button { lesson = Self.moLesson } label: { Label(p.mo == nil ? "Bond energy, orbitals" : "\(p.mo!)'s orbitals", systemImage: "play.fill") }
                     .accessibilityIdentifier("lab-orb-mo")
             }
-            .buttonStyle(.bordered)
+            .softButton()
         }
         .sheet(item: Binding(get: { lesson.map { LessonId(id: $0) } }, set: { lesson = $0?.id })) { l in
             NavigationStack {

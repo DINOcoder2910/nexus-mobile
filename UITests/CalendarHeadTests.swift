@@ -2,7 +2,7 @@
 import XCTest
 
 /// The Calendar's head on the iPad (this class) and the iPhone (CalendarHeadPhoneTests), as the laptop's since round 5: one line
-/// for today ("3 events today", "Nothing on today") or, when something is wrong (no access yet, access refused, no calendar on
+/// for today ("3 events today", "No events today") or, when something is wrong (no access yet, access refused, no calendar on
 /// the device, every calendar switched off), a card of its own with the one button that fixes it, never both. The simulator
 /// may or may not have allowed calendar access, so the test checks whichever shows. Screenshots "cal-head-…".
 class CalendarHeadTests: XCTestCase {
