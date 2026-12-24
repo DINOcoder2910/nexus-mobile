@@ -41,9 +41,9 @@ struct MasteryView: View {
                     SectionTitle(title: "Units", count: m.units.count)
                 }
             } else if let problem {
-                Text(problem).foregroundStyle(.secondary)
+                ProblemNote(what: problem).bareRow()
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                LoadingNote(what: "Working out where each unit stands")
             }
         }
         .navigationTitle("Mastery")
@@ -85,7 +85,7 @@ struct MasteryView: View {
                         NavigationLink { LearnView(workstream: w, at: u.nextLesson ?? "unit:\(u.code)") } label: {
                             Label(u.nextLesson == nil ? "Lessons" : "Learn", systemImage: "graduationcap")
                         }
-                        .buttonStyle(.bordered).controlSize(.small)
+                        .softButton().controlSize(.small)
                         .accessibilityIdentifier("mastery-learn-\(u.code)")
                     }
                     if u.questions > 0 {
@@ -95,7 +95,7 @@ struct MasteryView: View {
                             if u.toTry > 0 { f.mark = "none" }
                             openBank(f)
                         } label: { Label(u.toTry > 0 ? "\(u.toTry) to try" : "Questions", systemImage: "rectangle.stack") }
-                        .buttonStyle(.bordered).controlSize(.small)
+                        .softButton().controlSize(.small)
                         .accessibilityIdentifier("mastery-bank-\(u.code)")
                     }
                 }
@@ -109,7 +109,7 @@ struct MasteryView: View {
     private func chip(_ s: String) -> some View {
         Text(s).font(.nx(.caption)).foregroundStyle(Kit.muted)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Kit.rests, in: Capsule())
+            .background(Kit.hover, in: Capsule())
     }
 
     private func level(_ u: MasteryUnit) -> some View {

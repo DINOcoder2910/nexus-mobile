@@ -377,7 +377,7 @@ struct LiveHelpView: View {
                     .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Button(help.catching ? "Catching up…" : "Catch me up") { Task { await help.catchUp() } }
-                    .font(.caption).buttonStyle(.bordered).disabled(help.catching)
+                    .font(.caption).softButton().disabled(help.catching)
                     .accessibilityIdentifier("live-catchup")
             }
             if let p = help.problem {
@@ -406,7 +406,7 @@ struct LiveHelpView: View {
             }
             ForEach(help.cards) { c in LiveHelpCard(card: c) { help.keep(c) } }
             if help.lines.contains(where: { $0.en != nil }) {
-                Toggle("English only", isOn: $help.englishOnly).font(.caption).toggleStyle(.button).buttonStyle(.bordered)
+                Toggle("English only", isOn: $help.englishOnly).font(.caption).toggleStyle(.button).softButton()
                     .accessibilityIdentifier("live-english")
             }
             ForEach(help.lines.suffix(4)) { l in
@@ -427,7 +427,7 @@ struct LiveHelpView: View {
                         Toggle(isOn: $t.kept) {
                             Text(todoLine(t)).font(.callout)
                         }
-                        .toggleStyle(.button).buttonStyle(.bordered).tint(t.kept ? Theme.accent : .secondary)
+                        .toggleStyle(.button).softButton().tint(t.kept ? Theme.accent : .secondary)
                         .accessibilityIdentifier("live-todo")
                     }
                 }
@@ -446,9 +446,9 @@ struct LiveHelpView: View {
                 }
             }
             HStack {
-                TextField("Ask Live", text: $question).textFieldStyle(.roundedBorder).submitLabel(.send)
+                TextField("Ask Live", text: $question).textFieldStyle(.kit).submitLabel(.send)
                     .onSubmit(send).accessibilityIdentifier("live-ask-field")
-                Button("Ask", action: send).buttonStyle(.bordered).disabled(question.isEmpty).accessibilityIdentifier("live-ask")
+                Button("Ask", action: send).softButton().disabled(question.isEmpty).accessibilityIdentifier("live-ask")
             }
         }
         .padding(12)
@@ -509,7 +509,7 @@ struct LiveHelpCard: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("live-card")
     }

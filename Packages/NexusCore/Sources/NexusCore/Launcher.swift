@@ -23,7 +23,7 @@ public enum Launcher {
     public static let groups: [Group] = [
         Group(title: "Your day", ids: ["today", "tasks", "calendar", "inbox", "planner", "habits", "time", "someday"]),
         Group(title: "Study", ids: ["study", "learn", "exams", "courses", "recordings", "applications"]),
-        Group(title: "Everything else", ids: ["drop", "mail", "messages", "claude", "ideas", "browser", "youtube", "printer", "files", "home", "settings", "guide"]),
+        Group(title: "Everything else", ids: ["drop", "mail", "messages", "claude", "notices", "ideas", "browser", "youtube", "money", "reports", "printer", "files", "history", "home", "settings", "guide"]),
     ]
 
     /// Every place, in the grid's order.

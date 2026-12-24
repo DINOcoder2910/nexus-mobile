@@ -41,7 +41,7 @@ class SchoolDayTests: XCTestCase {
         go("Today")
         let card = el("class-card-now")
         XCTAssertTrue(card.waitForExistence(timeout: 20), "Today has no In class now card")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'IN CLASS NOW'")).firstMatch.exists, "the card doesn't say In class now")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH[c] 'in class now'")).firstMatch.exists, "the card doesn't say In class now")
         XCTAssertTrue(app.staticTexts["Hand in the titration sheet"].firstMatch.exists, "the homework due isn't on the card")
         sleep(1)
         shot("school-day-today-\(device)-\(mode)")

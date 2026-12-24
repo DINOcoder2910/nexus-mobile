@@ -90,61 +90,25 @@ struct BankFilterBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if !presets.isEmpty {
+            if Device.isPhone {
+                // one line that slides (eight rows of pills stood over the first question): All filters first, then the quick picks and the rest
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(presets) { p in
-                            Button(action: p.toggle) {
-                                HStack(spacing: 5) {
-                                    Image(systemName: p.isOn ? "checkmark" : p.icon).imageScale(.small)
-                                    Text(p.label).lineLimit(1)
-                                }
-                                .modifier(BankChipLook(on: p.isOn, small: true))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(p.isOn ? .isSelected : [])
-                            .accessibilityIdentifier(idPrefix + "-quick-" + p.id)
-                        }
+                        allButton
+                        clearButton
+                        picked
+                        quick
+                        pills
                     }
                 }
-            }
-            FlowRow(spacing: 8) {
-                ForEach(lists) { l in pill(l) }
-                HStack(spacing: 0) {
-                    if setCount > 1 && (!addedFrom.isEmpty || !addedTo.isEmpty) { joinButton("added", "Added") }
-                    addedPill
-                }
-                ForEach(chips) { c in
-                    Button(action: c.remove) {
-                        HStack(spacing: 4) {
-                            Text(BankFilterSheetWords.short(c.label, 34)).lineLimit(1)
-                            Image(systemName: "xmark").imageScale(.small)
-                        }
-                        .modifier(BankChipLook(on: true, small: true))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Take off \(c.label)")
-                    .accessibilityIdentifier("\(idPrefix)-chip-\(c.id)")
-                }
-                if let openAll {
-                    Button(action: openAll) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "line.3.horizontal.decrease.circle").imageScale(.small)
-                            Text("All filters")
-                            if setCount > 0 { Text("\(setCount)").font(.nx(.caption, .bold)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 1).background(Theme.accent, in: Capsule()) }
-                        }
-                        .modifier(BankChipLook(on: false, small: true))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier(idPrefix + "-all")
-                }
-                if setCount > 0 {
-                    Button("Clear", action: clear)
-                        .font(.nx(.callout, .medium))
-                        .buttonStyle(.borderless)
-                        .tint(Theme.accent)
-                        .padding(.vertical, 6)
-                        .accessibilityIdentifier(idPrefix + "-clear")
+                .scrollClipDisabled()
+            } else {
+                if !presets.isEmpty { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { quick } } }
+                FlowRow(spacing: 8) {
+                    pills
+                    picked
+                    allButton
+                    clearButton
                 }
             }
             if added == "custom" {
@@ -157,6 +121,74 @@ struct BankFilterBar: View {
                 .font(.nx(.callout))
                 .fixedSize()
             }
+        }
+    }
+
+    /// the quick picks: Not done yet, My hard ones…
+    private var quick: some View {
+        ForEach(presets) { p in
+            Button(action: p.toggle) {
+                HStack(spacing: 5) {
+                    Image(systemName: p.isOn ? "checkmark" : p.icon).imageScale(.small)
+                    Text(p.label).lineLimit(1)
+                }
+                .modifier(BankChipLook(on: p.isOn, small: true))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(p.isOn ? .isSelected : [])
+            .accessibilityIdentifier(idPrefix + "-quick-" + p.id)
+        }
+    }
+
+    /// a pick list each: Unit, Source, Marked…
+    @ViewBuilder private var pills: some View {
+        ForEach(lists) { l in pill(l) }
+        HStack(spacing: 0) {
+            if setCount > 1 && (!addedFrom.isEmpty || !addedTo.isEmpty) { joinButton("added", "Added") }
+            addedPill
+        }
+    }
+
+    /// what was picked in All filters, each with its x
+    private var picked: some View {
+        ForEach(chips) { c in
+            Button(action: c.remove) {
+                HStack(spacing: 4) {
+                    Text(BankFilterSheetWords.short(c.label, 34)).lineLimit(1)
+                    Image(systemName: "xmark").imageScale(.small)
+                }
+                .modifier(BankChipLook(on: true, small: true))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Take off \(c.label)")
+            .accessibilityIdentifier("\(idPrefix)-chip-\(c.id)")
+        }
+    }
+
+    @ViewBuilder private var allButton: some View {
+        if let openAll {
+            Button(action: openAll) {
+                HStack(spacing: 5) {
+                    Image(systemName: "line.3.horizontal.decrease.circle").imageScale(.small)
+                    Text("All filters")
+                    if setCount > 0 { Text("\(setCount)").font(.nx(.caption, .bold)).foregroundStyle(Kit.onAccent).padding(.horizontal, 6).padding(.vertical, 1).background(Theme.accent, in: Capsule()) }
+                }
+                .lineLimit(1)
+                .modifier(BankChipLook(on: false, small: true))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(idPrefix + "-all")
+        }
+    }
+
+    @ViewBuilder private var clearButton: some View {
+        if setCount > 0 {
+            Button("Clear", action: clear)
+                .font(.nx(.callout, .medium))
+                .buttonStyle(.borderless)
+                .tint(Theme.accent)
+                .padding(.vertical, 6)
+                .accessibilityIdentifier(idPrefix + "-clear")
         }
     }
 
@@ -177,7 +209,7 @@ struct BankFilterBar: View {
                 .font(.nx(.caption2, .bold))
                 .foregroundStyle(on ? Theme.accent : .secondary)
                 .padding(.horizontal, 8).padding(.vertical, 9)
-                .background(on ? Theme.accent.opacity(0.22) : Color(uiColor: .tertiarySystemFill), in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 0, topTrailingRadius: 0))
+                .background(on ? Theme.accent.opacity(0.22) : Kit.hover, in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 0, topTrailingRadius: 0))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(on ? "\(title): Or, any one of the Or filters is enough" : "\(title): And, it must pass")
@@ -306,7 +338,7 @@ struct BankChipLook: ViewModifier {
             .font(.nx(small ? .subheadline : .callout, on ? .semibold : .regular))
             .foregroundStyle(on ? Theme.accent : .primary)
             .padding(.horizontal, small ? 11 : 12).padding(.vertical, 7)
-            .background(on ? Theme.accent.opacity(0.15) : Color(uiColor: .tertiarySystemFill), in: shape)
+            .background(on ? Theme.accent.opacity(0.15) : Kit.hover, in: shape)
             .overlay(shape.strokeBorder(on ? Theme.accent.opacity(0.45) : .clear, lineWidth: 1))
             .contentShape(shape)
     }
@@ -402,7 +434,7 @@ struct PaperPeek: View {
                     ProgressView().padding(40)
                 }
             }
-            .background(Color(uiColor: .secondarySystemBackground))
+            .background(Kit.rests)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
         }

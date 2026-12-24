@@ -359,7 +359,7 @@ struct EconHome: View {
                     }
                     Spacer()
                     if kept.contains(title) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
-                    else { Button("Keep") { Task { await keep(x) } }.buttonStyle(.bordered).accessibilityIdentifier("econ-find-keep") }
+                    else { Button("Keep") { Task { await keep(x) } }.softButton().accessibilityIdentifier("econ-find-keep") }
                 }
                 // .contain: the row's id would otherwise be taken by the Keep button inside it too
                 .accessibilityElement(children: .contain)
@@ -860,7 +860,7 @@ struct EconDrillView: View {
                 if !topic.con.isEmpty { points("Against", topic.con) }
                 Text("The claim to evaluate").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
                 TextField("e.g. Raising interest rates is the best way to bring inflation down", text: $claim, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.kit)
                     .accessibilityIdentifier("econ-claim")
                 Text("A few lines: both sides, an angle or two, an example, a judgement").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
                 TextEditor(text: $text)

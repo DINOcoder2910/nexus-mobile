@@ -121,6 +121,9 @@ final class MailTimesTests: XCTestCase {
         XCTAssertEqual(MailBox.firstName("ana@example.com"), "")
         XCTAssertEqual(MailBox.useTemplate(t[0], body: "", to: "Ms Rao <rao@school.example>"), "Dear Ms Rao,\n\nI am ill today.")
         XCTAssertEqual(MailBox.useTemplate(t[0], body: "\n\nOn Fri, Ana wrote:\n> hi", to: "ana@example.com"), "Dear there,\n\nI am ill today.\n\nOn Fri, Ana wrote:\n> hi")
+        // a template written in the rich text box: markdown escaped its closing brace
+        let rich: JSONValue = .object([("items", .array([.object([("name", .string("Late")), ("subject", .string("Late")), ("body", .string("Hi {Name\\},\n\n**Running late**, $5 owed."))])]))])
+        XCTAssertEqual(MailBox.useTemplate(MailBox.templates(rich)[0], body: "", to: "Ana Lopez <ana@example.com>"), "Hi Ana,\n\n**Running late**, $5 owed.")
     }
 
     func testSendWorryAsksAboutAMissingFileOrSubject() {

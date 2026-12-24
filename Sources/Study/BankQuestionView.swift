@@ -195,7 +195,7 @@ struct BankQuestionView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("This paper has no board yet.").font(.nx(.callout)).foregroundStyle(.secondary)
                         Button { store.writeOn(pdf: paper) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
-                            .buttonStyle(.borderedProminent).tint(Theme.accent)
+                            .mainButton().tint(Theme.accent)
                             .accessibilityIdentifier("bq-write")
                     }
                     .padding(.vertical, 4)
@@ -216,7 +216,7 @@ struct BankQuestionView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
                             .foregroundStyle(mark == m ? Color.white : Color.primary)
-                            .background(mark == m ? BankMarks.color(m) : Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(mark == m ? BankMarks.color(m) : Kit.hover, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                         .buttonStyle(.borderless)
                         .keyboardShortcut(KeyEquivalent(Character(String(k + 1))), modifiers: [])
@@ -442,7 +442,7 @@ struct PdfSpotView: UIViewRepresentable {
         v.autoScales = true
         v.displayMode = .singlePageContinuous
         v.displayDirection = .vertical
-        v.backgroundColor = .secondarySystemBackground
+        v.backgroundColor = Kit.ui.rests
         return v
     }
 
@@ -470,10 +470,7 @@ struct WhyPick: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Why did it lose marks?").font(.nx(.callout)).foregroundStyle(.secondary)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { buttons }
-                VStack(alignment: .leading, spacing: 6) { buttons }
-            }
+            FlowRow(spacing: 6) { buttons }
         }
         .padding(.vertical, 4)
         .onAppear { picked = why }
@@ -491,7 +488,7 @@ struct WhyPick: View {
                 Text(w.word).font(.nx(.callout, .medium)).lineLimit(1)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .foregroundStyle(on ? Color.white : Color.primary)
-                    .background(on ? BankMarks.color("hard") : Color(uiColor: .tertiarySystemFill), in: Capsule())
+                    .background(on ? BankMarks.color("hard") : Kit.hover, in: Capsule())
             }
             .buttonStyle(.borderless)
             .disabled(!BankLibrary.shared.canWrite(store))

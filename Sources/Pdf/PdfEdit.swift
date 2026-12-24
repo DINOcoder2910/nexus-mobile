@@ -622,7 +622,7 @@ final class PdfEditOverlay: UIView {
             for p in info.pictures where !(t.pickedPicture == PdfPicturePick(page: i, n: p.n)) { cx.stroke(onScreen(p.box, page)) }
             cx.setLineDash(phase: 0, lengths: [])
         }
-        if let (page, box) = pickedBox() {
+        if t.editKind == .content, let (page, box) = pickedBox() {
             let r = onScreen(drag?.now ?? box, page)
             cx.setStrokeColor(accent.cgColor)
             cx.setLineWidth(2)

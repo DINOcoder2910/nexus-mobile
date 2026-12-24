@@ -59,11 +59,11 @@ struct ProjectQuestionsCard: View {
             if let n = a.note, !n.isEmpty { Text(n).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(3) }
             HStack(spacing: 8) {
                 TextField("Your answer", text: Binding(get: { answers[a.id] ?? "" }, set: { answers[a.id] = $0 }), axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.kit)
                     .lineLimit(1...4)
                     .accessibilityIdentifier("home-question-answer-\(a.id)")
                 Button("Answer") { answer(a) }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .disabled((answers[a.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("home-question-send-\(a.id)")
             }

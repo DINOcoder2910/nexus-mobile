@@ -382,7 +382,7 @@ struct SitStripView: View {
                 Button(role: .destructive) { askStop = true } label: { Label("Stop sitting…", systemImage: "stop") }
             } label: { Label("Edit", systemImage: "pencil") }
                 .accessibilityIdentifier("sit-edit")
-            Button("Finish") { Task { await model.finish() } }.buttonStyle(.borderedProminent).controlSize(.small)
+            Button("Finish") { Task { await model.finish() } }.mainButton().controlSize(.small)
                 .accessibilityIdentifier("sit-finish")
             Button { model.setSmall(true) } label: { Image(systemName: "minus") }
                 .foregroundStyle(.secondary).accessibilityLabel("Hide it to the time alone").accessibilityIdentifier("sit-hide")
@@ -395,14 +395,14 @@ struct SitStripView: View {
             Text("Mark it").foregroundStyle(.secondary)
             Text("Question \(BankRow.qName(q.q).replacingOccurrences(of: "Question ", with: ""))").bold().accessibilityIdentifier("sit-q")
             Text("\(k + 1) of \(n)").foregroundStyle(.secondary)
-            TextField("got", text: $model.got).keyboardType(.decimalPad).frame(width: 44).textFieldStyle(.roundedBorder)
+            TextField("got", text: $model.got).keyboardType(.decimalPad).frame(width: 44).textFieldStyle(.kit)
                 .focused($focus).accessibilityIdentifier("sit-got").onSubmit { Task { await model.save(next: k + 1) } }
             Text("of")
-            TextField("?", text: $model.of).keyboardType(.decimalPad).frame(width: 44).textFieldStyle(.roundedBorder)
+            TextField("?", text: $model.of).keyboardType(.decimalPad).frame(width: 44).textFieldStyle(.kit)
                 .accessibilityIdentifier("sit-of")
             Button { Task { await model.save(next: k - 1) } } label: { Image(systemName: "chevron.left") }
                 .disabled(k == 0 || model.busy).accessibilityLabel("The question before").accessibilityIdentifier("sit-prev")
-            Button(last ? "Done" : "Next") { Task { await model.save(next: k + 1) } }.buttonStyle(.bordered).controlSize(.small)
+            Button(last ? "Done" : "Next") { Task { await model.save(next: k + 1) } }.softButton().controlSize(.small)
                 .disabled(model.busy).accessibilityIdentifier("sit-next")
             Button("Later") { Task { await model.save(next: nil) } }.disabled(model.busy).accessibilityIdentifier("sit-mark-later")
         }

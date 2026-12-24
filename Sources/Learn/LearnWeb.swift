@@ -27,11 +27,16 @@ struct LearnView: View {
     @State private var beside = false
     /// a lesson's explainer video, playing in the app's player (the page's Watch the video asks with {video}: nexus learn/pad/VideoWatch.tsx)
     @State private var playing: LessonVideos.Lesson?
+    /// the page has had its first answer, so it has something to draw: until then a line says it is opening
+    @State private var ready = false
 
     var body: some View {
-        LearnWebView(workstream: workstream, at: at, folder: store.folder, dark: scheme == .dark) { msg in handle(msg) }
+        LearnWebView(workstream: workstream, at: at, folder: store.folder, dark: scheme == .dark, onReady: { ready = true }) { msg in handle(msg) }
             .ignoresSafeArea(.container, edges: .bottom)
-            .navigationTitle(at.isEmpty ? "Learn" : "Workbench")
+            .overlay { if !ready { LoadingNote(what: bench ? "Opening the workbench" : "Opening Learn", page: true) } }
+            // a page that asks for nothing (a workbench) is there long before this
+            .task { try? await Task.sleep(for: .seconds(5)); ready = true }
+            .navigationTitle(bench ? "Workbench" : "Learn")
             .navigationBarTitleDisplayMode(.inline)
             .overlay(alignment: .topLeading) { markers }
             .inspector(isPresented: $beside) {
@@ -42,6 +47,9 @@ struct LearnView: View {
             // a lesson may be done now: Study's line, a unit's ring and Go anywhere read the course again
             .onDisappear { LearnMap.shared.forget(workstream.id) }
     }
+
+    /// a subject's workbench, not a lesson or a unit
+    private var bench: Bool { at.hasSuffix(":bench") }
 
     private var markers: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -93,6 +101,7 @@ struct LearnWebView: UIViewRepresentable {
     var at = ""
     let folder: URL
     let dark: Bool
+    var onReady: () -> Void = {}
     let onHost: ([String: Any]) -> Void
 
     func makeCoordinator() -> LearnBridge { LearnBridge(folder: folder) }
@@ -106,12 +115,13 @@ struct LearnWebView: UIViewRepresentable {
         cfg.userContentController.add(weak, name: "nexusLearn")
         let web = WKWebView(frame: .zero, configuration: cfg)
         web.isOpaque = false
-        web.backgroundColor = .systemBackground
-        web.scrollView.backgroundColor = .systemBackground
+        web.backgroundColor = Kit.ui.page
+        web.scrollView.backgroundColor = Kit.ui.page
         web.accessibilityIdentifier = "learn-web"
         web.isInspectable = true
         context.coordinator.web = web
         context.coordinator.onHost = onHost
+        context.coordinator.onReady = onReady
         context.coordinator.dark = dark
         var q = URLComponents()
         let hex = Theme.workstreamHex(workstream.color, key: workstream.id)
@@ -139,6 +149,8 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler {
     let folder: URL
     weak var web: WKWebView?
     var onHost: (([String: Any]) -> Void)?
+    /// called once, when the page has had its first answer
+    var onReady: (() -> Void)?
     var dark = false
 
     init(folder: URL) { self.folder = folder }
@@ -169,7 +181,10 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler {
 
     private func reply(_ id: Int, _ json: String, _ err: String?) {
         let e = err.map { JSONValue.string($0).text } ?? "undefined"
-        web?.evaluateJavaScript("window.__nexusReply && __nexusReply(\(id), \(json), \(e))", completionHandler: nil)
+        web?.evaluateJavaScript("window.__nexusReply && __nexusReply(\(id), \(json), \(e))") { [weak self] _, _ in
+            self?.onReady?()
+            self?.onReady = nil
+        }
     }
 
     // MARK: the page and the folder's files

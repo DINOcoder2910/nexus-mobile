@@ -206,7 +206,7 @@ struct PdfSignSheet: View {
                         .accessibilityIdentifier("pdf-sign-pad")
                     Button("Clear") { canvas.drawing = PKDrawing() }.font(.nx(.subheadline))
                 case .type:
-                    TextField("Your name", text: $typed).textFieldStyle(.roundedBorder).accessibilityIdentifier("pdf-sign-typed")
+                    TextField("Your name", text: $typed).textFieldStyle(.kit).accessibilityIdentifier("pdf-sign-typed")
                     Picker("Style", selection: $font) {
                         ForEach(["SnellRoundhand-Bold", "Zapfino", "Noteworthy-Bold", "Bradley Hand"], id: \.self) { f in Text(typed.isEmpty ? "Signature" : typed).font(.custom(f, size: 22)).tag(f) }
                     }
@@ -332,7 +332,7 @@ struct PdfVersionsSheet: View {
                         Button("Put back") {
                             do { try tab.putBack(v); dismiss() } catch { NexusPdf.shared.problem = "Couldn't put it back: \(error.localizedDescription)" }
                         }
-                        .buttonStyle(.bordered)
+                        .softButton()
                     }
                 }
             }

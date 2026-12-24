@@ -52,7 +52,7 @@ final class DraftTabs: UIView {
             c.imagePadding = 3
             c.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 9)
             let on = d.id == shown
-            c.baseBackgroundColor = on ? BlockLook.accent : UIColor.secondarySystemBackground
+            c.baseBackgroundColor = on ? BlockLook.accent : Kit.ui.rests
             c.baseForegroundColor = on ? .white : .label
             c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
                 var a = a
@@ -95,7 +95,7 @@ final class DraftCompareController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Kit.ui.page
         textView.isEditable = false
         textView.textContainerInset = UIEdgeInsets(top: 16, left: 16, bottom: 24, right: 16)
         textView.translatesAutoresizingMaskIntoConstraints = false

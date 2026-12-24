@@ -25,6 +25,8 @@ enum KitFonts {
         nav.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: UIFont.nx(17, .semibold))]
         UISegmentedControl.appearance().setTitleTextAttributes([.font: UIFont.nx(13, .medium)], for: .normal)
         UISegmentedControl.appearance().setTitleTextAttributes([.font: UIFont.nx(13, .semibold)], for: .selected)
+        // on the narrow screen a choice is as wide as its words ("Evaluati…", "People and top…" were cut in equal thirds)
+        if UIDevice.current.userInterfaceIdiom == .phone { UISegmentedControl.appearance().apportionsSegmentWidthsByContent = true }
         UITabBarItem.appearance().setTitleTextAttributes([.font: UIFont.nx(10, .medium)], for: .normal)
     }
 

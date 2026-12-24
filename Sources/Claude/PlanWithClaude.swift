@@ -91,7 +91,7 @@ struct PlanWithClaudeButton: View {
                     Label(plan.running ? "Planning…" : "Plan with Claude", systemImage: "sparkles")
                         .font(.nx(.callout, .semibold))
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .tint(prominent ? Theme.accent : Theme.claude)
                 .disabled(plan.running || !store.snapshot.isDataFolder || store.snapshot.readOnlyReason != nil)
                 .accessibilityIdentifier("plan-with-claude")

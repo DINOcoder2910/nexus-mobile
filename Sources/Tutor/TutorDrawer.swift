@@ -898,7 +898,7 @@ extension TutorDrawer {
         t.contentsScale = max(2, board.view.window?.screen.scale ?? 2) * 2
         let at = worldPoint(p)
         t.frame = CGRect(x: start ? at.x : at.x - size.width / 2, y: at.y - size.height / 2, width: ceil(size.width) + 1, height: ceil(size.height))
-        t.shadowColor = UIColor.systemBackground.resolvedColor(with: board.traitCollection).cgColor
+        t.shadowColor = Kit.ui.page.resolvedColor(with: board.traitCollection).cgColor
         t.shadowOpacity = 1
         t.shadowRadius = 1.5
         t.shadowOffset = .zero

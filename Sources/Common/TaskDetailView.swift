@@ -29,6 +29,8 @@ struct TaskDetailView: View {
     @State private var sure = false
     @State private var pickDue = false
     @FocusState private var focus: Field?
+    /// typing in the note (the rich text box isn't a SwiftUI field, so it isn't in `focus`)
+    @State private var noteTyping = false
 
     private enum Field { case waiting, note }
     static let estimates = ["15m", "30m", "45m", "1h", "1h30m", "2h", "3h"]
@@ -71,7 +73,7 @@ struct TaskDetailView: View {
     private func watched<V: View>(_ v: V, _ t: NexusTask) -> some View {
         v.onAppear { title = t.title; fill(t) }
             .onChange(of: t.title) { _, new in if !titleFocused { title = new } }
-            .onChange(of: store.snapshot.loadedAt) { _, _ in if focus == nil, let now = store.task(taskId) { fill(now) } }
+            .onChange(of: store.snapshot.loadedAt) { _, _ in if focus == nil, !noteTyping, let now = store.task(taskId) { fill(now) } }
             .onChange(of: focus) { old, _ in if let old, let now = store.task(taskId) { commit(old, now) } }
             .onChange(of: titleFocused) { _, now in if !now, let cur = store.task(taskId) { commitTitle(cur) } }
     }
@@ -83,7 +85,8 @@ struct TaskDetailView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         // where it opens (TaskOpen.swift): beside the screen, in the list, over the page, full screen
-                        if place != nil { ToolbarItem(placement: .principal) { OpenAsSwitch(taskId: taskId) } }
+                        // (beside the screen the bar is the screen's own, whose title took the switch's place: it stands in the panel there)
+                        if place != nil && place != .side { ToolbarItem(placement: .principal) { OpenAsSwitch(taskId: taskId) } }
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { commitTitle(t); commitFields(t); close() } }
                         // the laptop's "drag a task onto Claude": the conversation, told which task this is
                         ToolbarItem(placement: .topBarLeading) {
@@ -127,6 +130,13 @@ struct TaskDetailView: View {
         if scrolls {
             ScrollView { fields(t).padding(.top, 4).padding(.bottom, 30) }
                 .scrollDismissesKeyboard(.interactively)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if place == .side {
+                        HStack { OpenAsSwitch(taskId: taskId); Spacer(minLength: 0) }
+                            .padding(.horizontal, 20).padding(.vertical, 8)
+                            .background(Kit.page)
+                    }
+                }
                 .background(Kit.page)
         } else {
             fields(t).padding(.bottom, 14)
@@ -143,7 +153,7 @@ struct TaskDetailView: View {
                         .font(.nx(.callout)).foregroundStyle(Kit.muted)
                     if !t.hasId {
                         Button { giveIds(t) } label: { Label("Give it an id", systemImage: "number") }
-                            .buttonStyle(.bordered)
+                            .softButton()
                             .accessibilityIdentifier("task-give-id")
                     }
                 }
@@ -715,21 +725,15 @@ struct TaskDetailView: View {
             Text("Notes").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
             // the task's notes board (TaskNotesBoard.swift), the same one the laptop's task panel shows; the text note beside it
             if editable || t.board != nil { TaskNotesBoardCard(task: t) }
-            TextEditor(text: $noteText)
-                .font(.nx(.body))
-                .scrollContentBackground(.hidden)
-                .frame(minHeight: 110)
-                .padding(10)
-                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(alignment: .topLeading) {
-                    if noteText.isEmpty {
-                        Text(t.board == nil ? "Anything worth remembering: links, what the teacher said, page numbers." : "A quick line: it goes onto the board when the laptop next opens this task.")
-                            .font(.nx(.body)).foregroundStyle(Kit.faint).padding(.horizontal, 15).padding(.vertical, 18).allowsHitTesting(false)
-                    }
-                }
-                .focused($focus, equals: .note)
-                .disabled(!editable)
-                .accessibilityIdentifier("panel-note")
+            // the one text part (RichTextField), as the laptop's task panel: saved when typing ends, as the other fields are
+            RichTextField(text: $noteText,
+                          placeholder: t.board == nil ? "Anything worth remembering: links, what the teacher said, page numbers." : "A quick line: it goes onto the board when the laptop next opens this task.",
+                          minHeight: 90, editable: editable, id: "panel-note") { on in
+                noteTyping = on
+                if !on, let now = store.task(taskId) { commit(.note, now) }
+            }
+            .padding(10)
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 

@@ -27,6 +27,11 @@ const nexusPlugin = {
   name: 'nexus',
   setup(b) {
     b.onResolve({ filter: /^nexus\// }, (a) => ({ path: path.join(src, a.path.slice(6)) }));
+    // nexusdesk/... is the laptop's new app (desktop/src): the compose box's mail HTML (mail/mailhtml.ts), the same code on both
+    b.onResolve({ filter: /^nexusdesk\// }, (a) => ({ path: path.join(nexus, 'desktop', 'src', a.path.slice(10)) }));
+    // DOMPurify needs a page (JavaScriptCore has none): the mail's HTML is his own words, so a small cleaner stands in (purify.js)
+    b.onResolve({ filter: /^dompurify$/ }, () => ({ path: path.join(here, 'purify.js') }));
+    b.onResolve({ filter: /^marked$/ }, () => ({ path: req.resolve('marked') }));
   },
 };
 const bundle = async (entry, fmt) => (await build({ entryPoints: [path.join(here, entry)], bundle: true, format: fmt, minify: true, write: false, plugins: [nexusPlugin], nodePaths: [path.join(nexus, 'node_modules')], platform: 'browser', loader: { '.css': 'empty' }, target: 'safari17', legalComments: 'none', charset: 'utf8' })).outputFiles[0].text;
@@ -42,7 +47,7 @@ fs.rmSync(pageOut, { recursive: true, force: true });
 fs.mkdirSync(path.join(pageOut, 'fonts'), { recursive: true });
 for (const f of fs.readdirSync(path.join(katexDir, 'dist', 'fonts'))) if (f.endsWith('.woff2')) fs.copyFileSync(path.join(katexDir, 'dist', 'fonts', f), path.join(pageOut, 'fonts', f));
 const katexCss = fs.readFileSync(path.join(katexDir, 'dist', 'katex.min.css'), 'utf8').replace(/src:url\((fonts\/[^)]+\.woff2)\) format\("woff2"\)[^;}]*/g, 'src:url($1) format("woff2")');
-const pageCss = fs.readFileSync(path.join(here, 'page.css'), 'utf8');
+const pageCss = fs.readFileSync(path.join(src, 'board', 'richui.css'), 'utf8') + '\n' + fs.readFileSync(path.join(here, 'page.css'), 'utf8');
 const html = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <!-- Built by tools/richtext/build.mjs from nexus ${rev}. Do not edit by hand. -->
