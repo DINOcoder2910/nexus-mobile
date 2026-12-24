@@ -53,8 +53,10 @@ class ReminderSettingsTests: XCTestCase {
         while !(footer.exists && footer.isHittable) && swipes < 20 { app.swipeUp(velocity: .slow); swipes += 1 }
         XCTAssertTrue(footer.isHittable, "Settings › Reminders doesn't say each deadline comes once")
         XCTAssertTrue(footer.label.contains("Remind me"), "it doesn't name a task's own Remind me")
+        XCTAssertTrue(footer.label.contains("Start timer when it begins"), "it doesn't say a linked event brings Start timer")
         // the section's switches above its footer, in view for the picture
         app.swipeDown(velocity: .slow)
+        XCTAssertTrue(app.switches["Start timer when a linked event begins"].firstMatch.waitForExistence(timeout: 5), "no switch for it")
         shot("settings")
     }
 }

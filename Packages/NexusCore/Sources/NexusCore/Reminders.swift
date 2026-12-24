@@ -5,7 +5,8 @@ import Foundation
 // earlier heads-up for key dates (★) a few days off in that digest, and a notice shortly before a task planned at a time.
 // Done, repeating, Someday and parked tasks are never mentioned. Calendar events get a notice only when they have no alarm of
 // their own (the Calendar app already tells about those) and aren't the laptop's
-// study blocks (the planned task's notice is it). A task's own reminders (`remind:`) come at their time.
+// study blocks (the planned task's notice is it). An event linked to a task gets one more when it begins, with Start timer for that
+// task (the laptop's evlinks.rs `event_start_tasks`; it comes for an event with its own alarm too). A task's own reminders (`remind:`) come at their time.
 // Never the same thing twice on this device (Dec 2026, his rule): a deadline is told once, in the first digest that has it (the
 // keys `dl:<id>:<due>` and `dk:<id>:<due>`, as the laptop's), and `told` holds the keys of digests already shown here. A planned
 // time before the day-start hour is the night after (00:30 is late that night), as on the laptop.
@@ -21,7 +22,23 @@ public struct ReminderSettings: Equatable, Codable {
     /// Minutes before a planned time or an event.
     public var lead = 10
     public var events = true
+    /// When an event linked to a task begins: a notice with Start timer.
+    public var timers = true
     public init() {}
+
+    /// A choice added later is on in settings saved before it (the rest are kept, not reset).
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = ReminderSettings()
+        on = try c.decodeIfPresent(Bool.self, forKey: .on) ?? d.on
+        deadlines = try c.decodeIfPresent(Bool.self, forKey: .deadlines) ?? d.deadlines
+        deadlineAt = try c.decodeIfPresent(String.self, forKey: .deadlineAt) ?? d.deadlineAt
+        keyLead = try c.decodeIfPresent(Int.self, forKey: .keyLead) ?? d.keyLead
+        plans = try c.decodeIfPresent(Bool.self, forKey: .plans) ?? d.plans
+        lead = try c.decodeIfPresent(Int.self, forKey: .lead) ?? d.lead
+        events = try c.decodeIfPresent(Bool.self, forKey: .events) ?? d.events
+        timers = try c.decodeIfPresent(Bool.self, forKey: .timers) ?? d.timers
+    }
 }
 
 /// A calendar event the app read, for its notice.
@@ -33,8 +50,20 @@ public struct ReminderEvent: Equatable {
     public var hasAlarm: Bool
     /// One of the laptop's study blocks (DayLayout.isStudyBlock): never told, the planned task's own notice already is.
     public var block: Bool
-    public init(id: String, title: String, day: String, minute: Int, hasAlarm: Bool, block: Bool = false) {
-        self.id = id; self.title = title; self.day = day; self.minute = minute; self.hasAlarm = hasAlarm; self.block = block
+    /// The calendar's own id for it (its iCalendar UID), as a task's `event:` link keeps it.
+    public var uid: String
+    public init(id: String, title: String, day: String, minute: Int, hasAlarm: Bool, block: Bool = false, uid: String = "") {
+        self.id = id; self.title = title; self.day = day; self.minute = minute; self.hasAlarm = hasAlarm; self.block = block; self.uid = uid
+    }
+
+    /// Whether a task's link is to this very event: on its day, by its id (Google's `abc` on the laptop is `abc@google.com` here)
+    /// or its title. The day counts because the events of a series share one id here.
+    func isLinked(_ l: TaskEventLink) -> Bool {
+        guard l.day == day else { return false }
+        let bare = { (s: String) in s.hasSuffix("@google.com") ? String(s.dropLast("@google.com".count)) : s }
+        if let i = l.id, !i.isEmpty, bare(i) == bare(uid) { return true }
+        let name: String = title.trimmingCharacters(in: .whitespaces)
+        return !name.isEmpty && l.title == name
     }
 }
 
@@ -58,9 +87,11 @@ public enum Reminders {
     /// iOS keeps at most 64 pending notices per app; leave room.
     public static let most = 60
 
-    /// Everything to schedule from now (`today` at `nowMinute`) for `days` days, soonest first.
+    /// Everything to schedule from now (`today` at `nowMinute`) for `days` days, soonest first. `timing`: the tasks timed now, which
+    /// need no Start timer.
     public static func plan(_ s: Snapshot, today: String, nowMinute: Int, days: Int = 7, events: [ReminderEvent] = [],
-                            settings: ReminderSettings, told: Set<String> = [], dayStartHour: Int = Days.dayStartHour) -> [Reminder] {
+                            settings: ReminderSettings, told: Set<String> = [], timing: Set<String> = [],
+                            dayStartHour: Int = Days.dayStartHour) -> [Reminder] {
         guard settings.on, Days.isIso(today) else { return [] }
         let tasks = Planning(s, today: today).open.filter { $0.every == nil && $0.everyRaw == nil && $0.hasId }
         let lastDay = Days.add(today, days - 1)
@@ -107,6 +138,22 @@ public enum Reminders {
                 guard fire >= 0, isFuture(e.day, fire) else { continue }
                 out.append(Reminder(id: "ev:\(e.id):\(e.day)", kind: .event, day: e.day, minute: fire, title: short(e.title),
                                     body: "Starts at \(DayLayout.hhmm(e.minute)) (in \(settings.lead) min)", taskIds: []))
+            }
+        }
+
+        // a linked event begins: Start timer for its task (the first of several; the others are named). Not for an exam, whose
+        // linked tasks are its revision, nor for what is done before or after the event (its Prepare for and Follow up)
+        if settings.timers {
+            let linked: [NexusTask] = tasks.filter { $0.event != nil }
+            for e in events where !linked.isEmpty && !e.block && e.day <= lastDay && isFuture(e.day, e.minute) {
+                let all: [NexusTask] = linked.filter { t in t.event.map { e.isLinked($0) } ?? false }
+                if all.contains(where: { $0.tags.contains("exam") }) { continue }
+                let mine: [NexusTask] = all.filter { !$0.title.hasPrefix("Prepare for ") && !$0.title.hasPrefix("Follow up: ") }.sorted { $0.order < $1.order }
+                guard let first = mine.first, !mine.contains(where: { timing.contains($0.id) }) else { continue }
+                var body: String = "Started at \(DayLayout.hhmm(e.minute))\nTask: \(short(first.text, 60))"
+                if mine.count > 1 { body += "\nAlso linked: " + list(mine.dropFirst().map { short($0.text, 50) }, max: 2) }
+                out.append(Reminder(id: "ev:start:\(e.id):\(e.day)", kind: .event, day: e.day, minute: e.minute, title: short(e.title),
+                                    body: body, taskIds: mine.map(\.id)))
             }
         }
 
