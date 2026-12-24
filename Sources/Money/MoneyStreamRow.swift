@@ -65,12 +65,14 @@ struct MoneyStreamRow: View {
                 Spacer(minLength: 0)
                 menu
             }
-            step
+            // under the name, past its dot (the step's own words start 10 in from its box)
+            step.padding(.leading, 9)
             FlowRow(spacing: 10) {
                 who
                 Text(hasWorth ? "\(amount) a month" : amount).font(.nx(.footnote)).foregroundStyle(Kit.muted)
                 moved
             }
+            .padding(.leading, 19)
         }
     }
 
@@ -108,7 +110,7 @@ struct MoneyStreamRow: View {
     private var step: some View {
         VStack(alignment: .leading, spacing: 4) {
             MoneyStepField(id: s.id, title: s.title, was: s.next, open: s.open) { set([("next", .string($0))]) }
-            if s.whose == .other && !s.waits.isEmpty { Text("Waiting for \(s.waits)").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+            if s.whose == .other && !s.waits.isEmpty { Text("Waiting for \(s.waits)").font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.leading, 10) }
         }
     }
 

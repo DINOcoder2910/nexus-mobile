@@ -67,11 +67,14 @@ struct MoneyView: View {
     }
 
     @ViewBuilder private func page(_ proxy: ScrollViewProxy) -> some View {
-        Section { facts.padding(.horizontal, 4).bareRow() }
         Section {
-            MoneyHero(now: lines("now").map { MoneyMap.Stream($0) }, streams: streams, colours: colours, earned: earned, on: on, brands: brandNames,
-                      done: { id in Task { await set(id, [("did", .bool(true))]) } }, talk: talk, pick: { show($0, proxy) })
-                .bareRow()
+            VStack(alignment: .leading, spacing: 14) {
+                // in line with the words in the picture under it (a row's rounded corner cut the first figure off nearer the edge)
+                facts.padding(.horizontal, 16).padding(.top, 4)
+                MoneyHero(now: lines("now").map { MoneyMap.Stream($0) }, streams: streams, colours: colours, earned: earned, on: on, brands: brandNames,
+                          done: { id in Task { await set(id, [("did", .bool(true))]) } }, talk: talk, pick: { show($0, proxy) })
+            }
+            .bareRow()
         }
         table
         weigh

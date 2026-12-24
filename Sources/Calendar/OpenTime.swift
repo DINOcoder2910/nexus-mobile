@@ -230,7 +230,7 @@ struct OpenTimeList: View {
             HStack(spacing: 10) {
                 Circle().strokeBorder(store.color(f.task), lineWidth: 1.75).frame(width: 15, height: 15)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text((f.task.key ? "★ " : "") + f.task.text).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+                    (Text(f.task.key ? "★ " : "").foregroundColor(Theme.soon) + Text(f.task.text)).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
                         .lineLimit(2).multilineTextAlignment(.leading)
                     Text(TimeWords.dur(OpenDay.minutes(f.task)) + (f.planned ? "" : ", not on a day")).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 }

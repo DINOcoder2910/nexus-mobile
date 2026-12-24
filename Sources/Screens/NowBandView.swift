@@ -27,7 +27,7 @@ struct NowBandView: View {
     private func beside(_ look: NowBand.Look, _ clock: String?) -> some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(Array(look.halves.enumerated()), id: \.offset) { _, h in
-                half(h).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background { wash(h) }.overlay(alignment: .top) { line(h) }
+                half(h).padding(.top, clock == nil ? 0 : 4).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background { wash(h) }.overlay(alignment: .top) { line(h) }
             }
         }
         // both halves as tall as the taller one's words
@@ -81,7 +81,8 @@ struct NowBandView: View {
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 9).padding(.vertical, 2)
             .background(Theme.accent, in: Capsule())
-            .alignmentGuide(.top) { $0[VerticalAlignment.center] - 1.5 }
+            // no taller than the line it is centred on (an alignment guide was lost through the `if` around it: it hung over the words)
+            .frame(height: 3)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
