@@ -124,7 +124,8 @@ struct TodayHabitsStrip: View {
             Text(h.avoid ? "Not: \(h.name)" : h.name)
                 .font(.nx(.caption2))
                 .foregroundStyle(Kit.muted)
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .frame(maxWidth: 76)
                 .accessibilityIdentifier("today-habit-name-\(h.id)")
         }
@@ -157,16 +158,19 @@ struct TodayHabitRing: View {
         let f: Double = HabitBoard.fraction(h)
         let count: Bool = h.kind == "count" && !h.avoid
         let slipped: Bool = h.avoid && h.value > 0
+        // kept is a full green ring, as on Habits (one to avoid is not filled in: the day isn't over)
+        let done: Bool = h.kept && !h.avoid
         let mark: String? = h.avoid ? (slipped ? "xmark" : "checkmark") : (h.met ? "checkmark" : nil)
         ZStack {
             Circle().stroke(Kit.line, lineWidth: 3)
             Circle().trim(from: 0, to: CGFloat(f))
                 .stroke(slipped ? Theme.late : Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+            Circle().fill(Theme.accent).opacity(done ? 1 : 0)
             if count {
-                Text("\(Int(h.value.rounded()))").font(.nx(.caption2, .semibold)).foregroundStyle(Kit.ink)
+                Text("\(Int(h.value.rounded()))").font(.nx(.caption2, .semibold)).foregroundStyle(done ? Kit.onAccent : Kit.ink)
             } else if let mark {
-                Image(systemName: mark).font(.nx(.caption2, .bold)).foregroundStyle(Theme.accent)
+                Image(systemName: mark).font(.nx(.caption2, .bold)).foregroundStyle(done ? Kit.onAccent : slipped ? Theme.late : Theme.accent)
             }
         }
         .frame(width: 30, height: 30)

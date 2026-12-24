@@ -160,6 +160,7 @@ enum PinTarget {
         case .board(let path): self = .board(path)
         case .pdf, .file: return nil
         case .screen(let s):
+            if s == IntroCourse.id { self = .screen(.learn(s, ""), tab: nil); return }
             guard s == "guide" else { return nil }
             self = .screen(.guide, tab: nil)
         }

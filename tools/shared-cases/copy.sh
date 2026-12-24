@@ -10,4 +10,12 @@ dst="$here/Packages/NexusCore/Tests/NexusCoreTests/Fixtures/shared"
 [ -f "$src/README.md" ] || { echo "no shared cases at $src (pass the nexus checkout)"; exit 1; }
 rm -rf "$dst"
 cp -R "$src" "$dst"
+# this repo is public: the cases that name a client stay in nexus (the app reads none of them), and so do README's words on them
+awk '/^- /{skip = /^- `(access|desk-link)\.json`/} /^$/{skip = 0} !skip' "$src/README.md" > "$dst/README.md"
+rm -f "$dst/access.json" "$dst/desk-link.json"
+for e in "$nexus"/design/editions/*.json; do
+  who=$(basename "$e" .json)
+  case $who in nexus|community) continue ;; esac
+  if grep -rli "$who" "$dst"; then echo "a shared case names a client: leave it out here, this repo is public"; exit 1; fi
+done
 echo "copied $(find "$dst" -type f | wc -l | tr -d ' ') files from $src (nexus $(git -C "$nexus" rev-parse --short HEAD 2>/dev/null || echo '?'))"

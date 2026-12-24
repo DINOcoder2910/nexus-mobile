@@ -25,6 +25,8 @@ struct FilesView: View {
     @State private var makingFolder = false
     @State private var showHidden = false
     @State private var zip: FileEntry?
+    /// the file whose links show (LinkedSheet)
+    @State private var linked: FileEntry?
     /// a row to scroll to (its rel): the folder an unpack made
     @State private var reveal: String?
 
@@ -100,6 +102,7 @@ struct FilesView: View {
         } message: {
             Text("It goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
         }
+        .sheet(item: $linked) { e in LinkedSheet(path: e.rel) { linked = nil } }
         // a .zip opens as what it holds (ZipView.swift)
         .sheet(item: $zip) { e in
             NavigationStack { ZipView(url: e.url, rel: e.rel) { folder, open in unpacked(folder, open: open) } }
@@ -169,6 +172,9 @@ struct FilesView: View {
         if !e.isFolder && PdfOpen.isPDF(e.url) {
             Button { store.writeOn(pdf: e.rel) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
                 .disabled(store.snapshot.readOnlyReason != nil)
+        }
+        if !e.isFolder || e.isBoard {
+            Button { linked = e } label: { Label("What it’s linked to", systemImage: "link") }.accessibilityIdentifier("file-linked")
         }
         if !e.isFolder { Button { PdfShare.present(e.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
         if !e.isFolder && !DropFolder.isDropPath(e.rel) {

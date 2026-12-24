@@ -163,7 +163,7 @@ public enum PlacePath: Equatable {
         case "board": guard !rest.isEmpty else { return nil }; self = .board(rest)
         case "pdf": guard !rest.isEmpty else { return nil }; self = .pdf(rest)
         case "file": guard !rest.isEmpty else { return nil }; self = .file(rest)
-        case "exams", "grapher", "guide", "update": self = .screen(head)
+        case "exams", "grapher", "guide", "update", "physics10": self = .screen(head)
         default: return nil
         }
     }

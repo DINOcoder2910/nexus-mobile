@@ -589,10 +589,30 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_beats(RustBuffer events, RustCall
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_check_step(RustBuffer raw, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_PICTURE_WIDGETS_PROMPT
-#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_PICTURE_WIDGETS_PROMPT
-RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_picture_widgets_prompt(RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_DRAW_FIX_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_DRAW_FIX_PROMPT
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_draw_fix_prompt(RustBuffer code, RustBuffer problem, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_DRAW_FIXED
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_DRAW_FIXED
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_draw_fixed(RustBuffer reply, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_IPAD_STEPS_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_IPAD_STEPS_PROMPT
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_ipad_steps_prompt(RustCallStatus *_Nonnull out_status
     
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_IPAD_SYSTEM_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_IPAD_SYSTEM_PROMPT
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_ipad_system_prompt(RustBuffer name, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_LIVE_MODELS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_LIVE_MODELS
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_live_models(RustBuffer lines, RustBuffer subject, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_READ_REPLY
@@ -623,6 +643,17 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_play(RustBuffer name, Rust
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_SUBJECT
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_SUBJECT
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_subject(RustBuffer path, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPES_KEPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPES_KEPT
+void uniffi_nexus_core_ffi_fn_func_tutor_recipes_kept(RustBuffer file, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_SPANISH_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_SPANISH_PROMPT
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_spanish_prompt(RustCallStatus *_Nonnull out_status
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_SPEAKABLE
@@ -1092,9 +1123,33 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_check_step(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_PICTURE_WIDGETS_PROMPT
-#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_PICTURE_WIDGETS_PROMPT
-uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_picture_widgets_prompt(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_DRAW_FIX_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_DRAW_FIX_PROMPT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_draw_fix_prompt(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_DRAW_FIXED
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_DRAW_FIXED
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_draw_fixed(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_IPAD_STEPS_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_IPAD_STEPS_PROMPT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_ipad_steps_prompt(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_IPAD_SYSTEM_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_IPAD_SYSTEM_PROMPT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_ipad_system_prompt(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_LIVE_MODELS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_LIVE_MODELS
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_live_models(void
     
 );
 #endif
@@ -1131,6 +1186,18 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_play(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_SUBJECT
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_SUBJECT
 uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_subject(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPES_KEPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPES_KEPT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipes_kept(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_SPANISH_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_SPANISH_PROMPT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_spanish_prompt(void
     
 );
 #endif
