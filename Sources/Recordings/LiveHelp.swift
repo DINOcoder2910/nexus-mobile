@@ -494,6 +494,7 @@ struct LiveHelpView: View {
 struct LiveHelpCard: View {
     var card: LiveHelp.Card
     var keep: () -> Void = {}
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -505,16 +506,28 @@ struct LiveHelpCard: View {
                 Button(action: keep) { Image(systemName: "pin") }.buttonStyle(.borderless)
                     .accessibilityLabel("Keep in notes").accessibilityIdentifier("live-card-keep")
             }
-            if !card.about.isEmpty { Text(card.about).font(.callout).foregroundStyle(.secondary) }
+            if !card.about.isEmpty { Text(card.about).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             ForEach(card.answers) { a in
                 Text(a.answer).font(.callout.weight(.semibold)).foregroundStyle(Theme.accent).accessibilityIdentifier("live-card-answer")
             }
             if !card.facts.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), alignment: .leading)], alignment: .leading, spacing: 6) {
-                    ForEach(card.facts) { f in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(f.label).font(.caption2).foregroundStyle(.secondary)
-                            Text(f.value).font(.callout.weight(.medium))
+                // plain rows: this card is in a list's row, which is as tall as it says; a lazy grid guesses its height first, and a Grid
+                // counts a figure that wraps as one line, so something else on the card was cut off
+                let across = sizeClass == .regular ? 4 : 2
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(stride(from: 0, to: card.facts.count, by: across)), id: \.self) { from in
+                        HStack(alignment: .top, spacing: 8) {
+                            ForEach(card.facts[from..<min(from + across, card.facts.count)]) { f in
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(f.label).font(.caption2).foregroundStyle(.secondary)
+                                    Text(f.value).font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            // a short last row keeps the others' columns
+                            ForEach(0..<max(0, from + across - card.facts.count), id: \.self) { _ in
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                            }
                         }
                     }
                 }

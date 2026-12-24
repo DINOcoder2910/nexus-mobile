@@ -13,6 +13,14 @@ struct RecordingsView: View {
     @State private var allFiled = false
     /// A recording asked for from elsewhere (the one box, a nexus://recording link): its page, pushed over the list.
     @State private var opened: Opened?
+    /// Another tab or a recording's page is in front. This list stays alive behind it, and iOS quit the app when a recording's live
+    /// card changed the list there ("stuck in a recursive layout loop"), so until he is back it keeps its rows and the card's height.
+    @State private var away = false
+    @State private var kept: [Recordings.Entry] = []
+    @State private var card = CardHeight()
+
+    /// the live card's height as last seen (a class: noting it doesn't draw the list again)
+    private final class CardHeight { var seen: CGFloat = 0 }
 
     struct Opened: Hashable, Identifiable {
         let path: String
@@ -22,7 +30,7 @@ struct RecordingsView: View {
 
     var body: some View {
         let _ = rec.version
-        let all = Recordings.list(store.folder)
+        let all = away ? kept : Recordings.list(store.folder)
         List {
             if !find.trimmingCharacters(in: .whitespaces).isEmpty {
                 let hits = RecordingFind.hits(all, find, folder: store.folder)
@@ -32,7 +40,10 @@ struct RecordingsView: View {
                 } header: { Text("Said in recordings") }
             } else {
             Section {
-                RecordButtons(big: false)
+                // in a stack of its own, so it is one row whatever it shows: bare, the list was laid out again at every tick of the clock
+                VStack(alignment: .leading, spacing: 0) { RecordButtons(big: false) }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !away { card.seen = $0 } }
+                    .frame(height: away && card.seen > 0 ? card.seen : nil, alignment: .top)
                 // a sound from Files (a voice memo, a call recording saved there): made into a recording like one recorded here
                 Button { addSound() } label: { Label("Add a sound file", systemImage: "waveform.badge.plus") }
                     .accessibilityIdentifier("rec-add-sound")
@@ -73,6 +84,8 @@ struct RecordingsView: View {
             }
             }
         }
+        .onAppear { away = false }
+        .onDisappear { kept = Recordings.list(store.folder); away = true }
         .navigationTitle("Recordings")
         .searchable(text: $find, prompt: "Find what was said")
         .task { RecordingDemo.seed(store); rec.resume(); rec.changed(); takeOpen() }
@@ -170,6 +183,9 @@ struct RecordButtons: View {
             // the buttons have their words on the iPad and only their pictures on the iPhone, never wrapped
             VStack(alignment: .leading, spacing: 10) {
                 running(a, words: sizeClass == .regular)
+                // the iPhone's top line has no room for the level or "No sound for 1 min" beside the time and three buttons; both are as
+                // tall, so the card keeps its height when one gives way to the other
+                if sizeClass != .regular { RecLevel().frame(height: 16) }
                 LiveButtons(big: big)
                 if a.meta.kind == .meeting && LiveHelp.shared.running {
                     LiveHelpView()
@@ -194,12 +210,22 @@ struct RecordButtons: View {
         }
     }
 
+    /// the microphone has heard nothing for a minute
+    private var silent: Bool { rec.quiet >= RecordingChip.quietAfter }
+
     private func running(_ a: RecordingService.Active, words: Bool) -> some View {
-        HStack {
-            Circle().fill(rec.quiet >= RecordingChip.quietAfter ? Color.secondary : Color.red).frame(width: 10, height: 10)
-            Text("\(a.meta.kind.word) · \(Recordings.clock(rec.elapsed))").monospacedDigit().lineLimit(1).fixedSize()
-                .font(big ? .title3.weight(.semibold) : .body.weight(.semibold))
-            RecLevel()
+        let dot = Circle().fill(silent ? Color.secondary : Color.red).frame(width: 10, height: 10)
+        let time = Text("\(a.meta.kind.word) · \(Recordings.clock(rec.elapsed))").monospacedDigit()
+            .font(big ? .title3.weight(.semibold) : .body.weight(.semibold)).lineLimit(1)
+        return HStack {
+            if words {
+                dot
+                time.fixedSize()
+                RecLevel()
+            } else {
+                // never wider than the iPhone: the words shrink before the buttons are pushed out
+                HStack { dot; time.minimumScaleFactor(0.7) }.layoutPriority(1)
+            }
             Spacer(minLength: 8)
             Button { rec.notesOpen = true } label: {
                 let n = rec.notes.isEmpty ? "Notes" : "Notes \(rec.notes.count)"
