@@ -105,6 +105,17 @@ class SmallerTests: XCTestCase {
         shot("beside")
     }
 
+    /// a photo with an iPhone's HDR layer: made smaller only when the copy has the layer too (SmallerPicture says HDR otherwise)
+    func testAnHdrPhotoKeepsItsLayer() {
+        openFiles()
+        hold("Lab photo.jpg")
+        app.buttons["Keep the quality"].firstMatch.tap()
+        sums("the HDR photo", 90)
+        shot("done-photo")
+        el("smaller-undo").tap()
+        XCTAssertTrue(el("file-Lab photo (smaller).jpg").waitForNonExistence(timeout: 10), "Undo didn't take the new photo away")
+    }
+
     func testAFilmUnderASize() {
         openFiles()
         // (the film is still being made when Files opens)

@@ -34,16 +34,16 @@ enum SmallerPicture {
             let head = Smaller.JpegHead(data)
             if let head, head.parts != 1, head.parts != 3 { throw Failure("This photo is in print colours (CMYK), which would change: it was left as it is.") }
             if let most { return try under(src, data, props, .jpeg, most, said) }
-            if isHdr(src, data) { return .none(.hdr, after: data.count) }
+            guard let bright = brighter(src, data) else { return .none(.hdr, after: data.count) }
             if let head, head.quality <= Smaller.done { return .none(.same, after: data.count) }
-            return try same(src, data, props, .jpeg, whole: head?.whole ?? false, said)
+            return try same(src, data, props, .jpeg, whole: head?.whole ?? false, bright, said)
         }
         if type.conforms(to: .heic) || type.conforms(to: .heif) {
             if let most { return try under(src, data, props, .heic, most, said) }
-            if isHdr(src, data) { return .none(.hdr, after: data.count) }
+            guard let bright = brighter(src, data) else { return .none(.hdr, after: data.count) }
             let w = props[kCGImagePropertyPixelWidth] as? Int ?? 0, h = props[kCGImagePropertyPixelHeight] as? Int ?? 0
             if w * h > 0, Double(data.count) * 8 / Double(w * h) <= Smaller.heicDone { return .none(.same, after: data.count) }
-            return try same(src, data, props, .heic, whole: false, said)
+            return try same(src, data, props, .heic, whole: false, bright, said)
         }
         if type.conforms(to: .webP) {
             if CGImageSourceGetCount(src) > 1 { throw Failure("A picture that moves can’t be made smaller here yet.") }
@@ -56,23 +56,27 @@ enum SmallerPicture {
     // MARK: the two ways
 
     /// the lowest quality that still measures as the same picture
-    private static func same(_ src: CGImageSource, _ data: Data, _ props: [CFString: Any], _ to: UTType, whole: Bool, _ said: SmallerSaid) throws -> SmallerWork.Made {
+    private static func same(_ src: CGImageSource, _ data: Data, _ props: [CFString: Any], _ to: UTType, whole: Bool, _ bright: [Layer], _ said: SmallerSaid) throws -> SmallerWork.Made {
         let img = try decoded(src)
         guard let was = planes(img, whole: whole) else { throw Failure("This picture couldn’t be read.") }
         var n = 0
         let r = try Smaller.lightest(low: 60) { q in
             n += 1
             try said(min(0.95, 0.1 + 0.14 * Double(n)), "Finding the smallest that looks the same…", nil)
-            return try autoreleasepool { try tried(img, was, q, to, props) }
+            return try autoreleasepool { try tried(img, was, q, to, props, bright) }
         }
         guard let r, Smaller.worth(before: data.count, after: r.data.count) else { return .none(.same, after: data.count) }
+        // (only handed over when the copy really has the layer: an HDR photo never comes out an ordinary one)
+        if !bright.isEmpty {
+            guard let made = CGImageSourceCreateWithData(r.data as CFData, nil), let kept = brighter(made, r.data), !kept.isEmpty else { return .none(.hdr, after: data.count) }
+        }
         return .new(.init(data: r.data, ext: to == .heic ? "heic" : "jpg", out: .init(made: nil, before: data.count, after: r.data.count)))
     }
 
     /// one quality written, and whether it still is the same picture. ImageIO's numbers aren't the laptop's encoder's, so a JPEG's own
     /// table says whether it went under the lowest quality allowed.
-    private static func tried(_ img: CGImage, _ was: Smaller.Planes, _ q: Int, _ to: UTType, _ props: [CFString: Any]) throws -> (data: Data, same: Bool) {
-        let d = try encoded(img, Double(q) / 100, to, props)
+    private static func tried(_ img: CGImage, _ was: Smaller.Planes, _ q: Int, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer] = []) throws -> (data: Data, same: Bool) {
+        let d = try encoded(img, Double(q) / 100, to, props, bright)
         if to == .jpeg, let h = Smaller.JpegHead(d), h.quality < Smaller.floor { return (d, false) }
         guard let s = CGImageSourceCreateWithData(d as CFData, nil), let back = planes(try decoded(s), whole: was.whole) else { return (d, false) }
         return (d, was.same(as: back))
@@ -174,7 +178,7 @@ enum SmallerPicture {
         return i
     }
     /// with the photo's own details (how it turns, when and where it was taken); its colour profile goes with the picture
-    static func encoded(_ img: CGImage, _ quality: Double, _ to: UTType, _ props: [CFString: Any]) throws -> Data {
+    static func encoded(_ img: CGImage, _ quality: Double, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer] = []) throws -> Data {
         let out = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(out, to.identifier as CFString, 1, nil) else { throw Failure("The smaller picture couldn’t be written.") }
         var o = props
@@ -185,6 +189,7 @@ enum SmallerPicture {
             o[kCGImagePropertyJFIFDictionary] = j
         }
         CGImageDestinationAddImage(dest, img, o as CFDictionary)
+        for l in bright { CGImageDestinationAddAuxiliaryDataInfo(dest, l.kind, l.info) }
         guard CGImageDestinationFinalize(dest) else { throw Failure("The smaller picture couldn’t be written.") }
         return out as Data
     }
@@ -205,14 +210,22 @@ enum SmallerPicture {
         return p
     }
 
-    /// a photo with a second layer that brightens it on an HDR screen, or kept in HDR colours: written again, that is lost
-    private static func isHdr(_ src: CGImageSource, _ data: Data) -> Bool {
-        if CGImageSourceCopyAuxiliaryDataInfoAtIndex(src, 0, kCGImageAuxiliaryDataTypeHDRGainMap) != nil { return true }
-        if #available(iOS 18.0, *), CGImageSourceCopyAuxiliaryDataInfoAtIndex(src, 0, kCGImageAuxiliaryDataTypeISOGainMap) != nil { return true }
-        if Smaller.hasGainMap(data) { return true }
+    /// the second layer an iPhone photo has, which brightens it on an HDR screen (its gain map), as the file keeps it
+    typealias Layer = (kind: CFString, info: CFDictionary)
+
+    /// that layer, to be written into the copy as it is: empty for an ordinary photo; nil for one whose HDR can't be carried over (kept
+    /// in HDR colours, or a layer ImageIO doesn't read)
+    private static func brighter(_ src: CGImageSource, _ data: Data) -> [Layer]? {
+        // (Apple's own first; a photo with both says the same thing twice)
+        var kinds: [CFString] = [kCGImageAuxiliaryDataTypeHDRGainMap]
+        if #available(iOS 18.0, *) { kinds.append(kCGImageAuxiliaryDataTypeISOGainMap) }
+        for k in kinds {
+            if let info = CGImageSourceCopyAuxiliaryDataInfoAtIndex(src, 0, k) { return [(k, info)] }
+        }
+        if Smaller.hasGainMap(data) { return nil }
         // (asked of the file, not of a decoded picture: its colours are known without its pixels)
-        guard let i = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCache: false] as CFDictionary), let s = i.colorSpace else { return false }
-        return CGColorSpaceUsesITUR_2100TF(s)
+        guard let i = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCache: false] as CFDictionary), let s = i.colorSpace else { return [] }
+        return CGColorSpaceUsesITUR_2100TF(s) ? nil : []
     }
 
     // MARK: its pixels, a strip at a time

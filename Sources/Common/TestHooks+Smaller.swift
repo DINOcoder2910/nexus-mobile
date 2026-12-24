@@ -1,9 +1,11 @@
 import AVFoundation
+import ImageIO
 import UIKit
+import UniformTypeIdentifiers
 import NexusCore
 
 /// `-NexusTestSmaller` (UITests/SmallerTests): at the top of Files, a picture of flat colours ("Lab shot.png"), a PDF whose page is words
-/// and a photo ("Lab sheet.pdf") and, once it is made, four seconds of film ("Lab clip.mov"), each made here and made new at every
+/// and a photo ("Lab sheet.pdf"), a photo with an iPhone's HDR layer ("Lab photo.jpg") and, once it is made, four seconds of film ("Lab clip.mov"), each made here and made new at every
 /// launch, with what an earlier test made of them gone.
 extension TestHooks {
     nonisolated static var smaller: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestSmaller") }
@@ -16,6 +18,7 @@ extension TestHooks {
         for n in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where n.hasPrefix("Lab ") { try? fm.removeItem(at: dir.appendingPathComponent(n)) }
         try? flat.pngData()?.write(to: dir.appendingPathComponent("Lab shot.png"))
         try? sheet.write(to: dir.appendingPathComponent("Lab sheet.pdf"))
+        if let d = brightPhoto { try? d.write(to: dir.appendingPathComponent("Lab photo.jpg")) }
         Task.detached {
             let tmp = fm.temporaryDirectory.appendingPathComponent("smaller-clip-\(UUID().uuidString).mov")
             await film(to: tmp)
@@ -52,6 +55,20 @@ extension TestHooks {
               let i = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
                               bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: p, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return UIImage() }
         return UIImage(cgImage: i)
+    }
+
+    /// a photo written far heavier than it needs, with the layer an iPhone adds for HDR screens
+    private static var brightPhoto: Data? {
+        guard let img = photo(1600, 1200).cgImage else { return nil }
+        let w = 400, h = 300, out = NSMutableData()
+        let layer: [CFString: Any] = [
+            kCGImageAuxiliaryDataInfoData: Data((0..<(w * h)).map { UInt8($0 % w * 255 / w) }) as CFData,
+            kCGImageAuxiliaryDataInfoDataDescription: [kCGImagePropertyWidth: w, kCGImagePropertyHeight: h, kCGImagePropertyBytesPerRow: w, kCGImagePropertyPixelFormat: Int(kCVPixelFormatType_OneComponent8)] as [CFString: Any],
+        ]
+        guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, img, [kCGImageDestinationLossyCompressionQuality: 0.99] as CFDictionary)
+        CGImageDestinationAddAuxiliaryDataInfo(dest, kCGImageAuxiliaryDataTypeHDRGainMap, layer as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? out as Data : nil
     }
 
     private static var sheet: Data {
