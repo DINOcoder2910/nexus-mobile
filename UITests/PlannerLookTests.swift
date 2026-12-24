@@ -152,9 +152,12 @@ class PlannerLookTests: XCTestCase {
         openPlanner(dark: false, with: ["-NexusTestPlanWeek", "-NexusTestEvenWeek"])
         let sum = el("week-sum")
         XCTAssertTrue(sum.label.contains("over the free time"), "no day is over: \(sum.label)")
+        shot("planner-over")
+        let flag = app.buttons["week-goals-button"].firstMatch
+        XCTAssertTrue(flag.waitForExistence(timeout: 10), "a week without goals has no way to set one")
+        flag.tap()
         let field = app.textFields["week-goal-add"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no place to type a goal")
-        shot("planner-goals-empty")
         for words in ["Finish the statistics draft", "Swim twice"] {
             field.tap()
             field.typeText(words + "\n")

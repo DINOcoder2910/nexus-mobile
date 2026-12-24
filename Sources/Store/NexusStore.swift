@@ -348,7 +348,7 @@ final class NexusStore {
     /// Even out: every move as one step (the Planner's Even out the week), with one Undo.
     func evenOut(_ moves: [WeekPlan.Move]) {
         let plans = WeekPlan.plans(after: moves).filter { canEdit($0.task) }
-        guard !plans.isEmpty else { toast = Toast(message: "No day before the deadlines has room"); return }
+        guard !plans.isEmpty else { toast = Toast(message: "Nothing here can move: it has a time, or no day before its deadline has room"); return }
         let what: String = plans.count == 1 ? "Moved \"\(plans[0].task.text)\" to a day with room" : "Moved \(plans.count) tasks to days with room"
         perform { try $0.setPlans(plans, in: $1, message: what) }
     }

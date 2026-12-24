@@ -11,7 +11,7 @@ public enum OfferTable {
         public var tone: Tone
         public init(_ text: String, note: String? = nil, tone: Tone = .plain) { self.text = text; self.note = note; self.tone = tone }
         /// Nothing known.
-        public static let none = Cell("·", tone: .none)
+        public static let none = Cell("–", tone: .none)
     }
 
     public struct Row: Equatable, Identifiable {

@@ -134,7 +134,7 @@ final class EvenOutTests: XCTestCase {
         let rows = OfferTable.rows(a, today: "2026-11-20", uni: { UniRow(key: $0.id, u: nil, s: $0, dropped: nil, t: nil) }, notes: { $0.id == "oak" ? "Good labs\n" : "" })
         XCTAssertEqual(rows.map(\.id), ["net", "four", "cost", "grants", "loans", "reply", "notes"], "a row nobody has anything for stays away")
         let cell = { (r: String) in rows.first { $0.id == r }?.cells ?? [] }
-        XCTAssertEqual(cell("net").map(\.text), ["$40,000", "$50,000", "·"])
+        XCTAssertEqual(cell("net").map(\.text), ["$40,000", "$50,000", "–"])
         XCTAssertEqual(cell("net").map(\.tone), [.best, .plain, .none])
         XCTAssertEqual(cell("four").first?.text, "$160,000")
         XCTAssertEqual(cell("grants").map(\.note), [nil, "need-based $30,000, merit $10,000", nil])

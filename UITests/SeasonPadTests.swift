@@ -93,8 +93,14 @@ final class SeasonPadTests: XCTestCase {
         open.tap()
         XCTAssertTrue(el("compare-net").waitForExistence(timeout: 10), "the comparison didn't open")
         XCTAssertTrue(el("compare-reply").exists, "no reply day")
-        app.swipeUp(velocity: .slow)
-        sleep(1)
+        // its top near the top of the page, for the picture
+        let head = app.buttons["compare-school-wexcombe"].firstMatch
+        n = 0
+        while head.frame.minY > app.windows.firstMatch.frame.height * 0.4 && n < 5 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
+            sleep(1)
+            n += 1
+        }
         shot("season-pad-offers")
         let commit = app.buttons["commit-wexcombe"].firstMatch
         n = 0

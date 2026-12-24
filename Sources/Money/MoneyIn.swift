@@ -32,7 +32,8 @@ struct MoneyInSection: View {
     var body: some View {
         if !ventures.isEmpty || !entries.isEmpty {
             Section {
-                if !ventures.isEmpty && store.snapshot.readOnlyReason == nil { form }
+                // (the line under it runs the whole width, not from its last button's words)
+                if !ventures.isEmpty && store.snapshot.readOnlyReason == nil { form.alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] } }
                 if entries.isEmpty { Text("Nothing yet. The first sale goes here.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
                 ForEach(Array(entries.prefix(all ? entries.count : Self.few).enumerated()), id: \.offset) { _, e in entry(e) }
                 if entries.count > Self.few {

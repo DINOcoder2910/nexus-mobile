@@ -18,7 +18,7 @@ struct CompareOffers: View {
     private var label: CGFloat { wide ? 190 : 0 }
     private var column: CGFloat {
         let room: CGFloat = width - label - 28
-        return max(wide ? 160 : 150, min(room / CGFloat(max(1, admits.count)), 280))
+        return max(wide ? 160 : 150, min(room / CGFloat(max(1, admits.count)), 440))
     }
 
     var body: some View {

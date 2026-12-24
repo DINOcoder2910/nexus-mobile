@@ -9,7 +9,10 @@ struct WeekGoalsRow: View {
     let monday: String
     /// One under the other (the iPhone), or in a line.
     let stacked: Bool
-    @State private var goals: [WeekGoals.Goal]?
+    /// As the file has them; the Planner reads them with the folder (a week with none has its flag button instead of this row).
+    @Binding var goals: [WeekGoals.Goal]
+    /// The box stands open for the first one.
+    @Binding var open: Bool
     @State private var draft = ""
     @FocusState private var typing: Bool
 
@@ -17,32 +20,29 @@ struct WeekGoalsRow: View {
     private var writable: Bool { store.snapshot.readOnlyReason == nil }
 
     var body: some View {
-        // always there: an empty view has nothing to load itself with
-        VStack(alignment: .leading, spacing: 0) {
-            if let goals, writable || !goals.isEmpty {
-                if stacked {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if !goals.isEmpty { head }
-                        ForEach(Array(goals.enumerated()), id: \.offset) { _, g in row(g) }
-                        if canAdd(goals) { field(goals) }
-                    }
-                } else {
-                    FlowRow(spacing: 14) {
-                        head.frame(minHeight: 36)
-                        ForEach(Array(goals.enumerated()), id: \.offset) { _, g in row(g) }
-                        if canAdd(goals) { field(goals).frame(width: 250) }
-                    }
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 2) {
+                    if !goals.isEmpty { head }
+                    ForEach(Array(goals.enumerated()), id: \.offset) { _, g in row(g) }
+                    if canAdd(goals) { field(goals) }
+                }
+            } else {
+                FlowRow(spacing: 14) {
+                    head.frame(minHeight: 36)
+                    ForEach(Array(goals.enumerated()), id: \.offset) { _, g in row(g) }
+                    if canAdd(goals) { field(goals).frame(width: 250) }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("week-goals")
-        .task(id: "\(monday)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { goals = read() }
+        .task { if open { typing = true } }
     }
 
     private func canAdd(_ g: [WeekGoals.Goal]) -> Bool { writable && g.count < WeekGoals.most }
-    private func read() -> [WeekGoals.Goal] { WeekGoals.parse(DataFolder.text(store.folder, path) ?? "") }
+    static func read(_ store: NexusStore, _ monday: String) -> [WeekGoals.Goal] { WeekGoals.parse(DataFolder.text(store.folder, WeekGoals.path(monday)) ?? "") }
 
     private var head: some View {
         HStack(spacing: 6) {
@@ -90,7 +90,7 @@ struct WeekGoalsRow: View {
                 .focused($typing)
                 .submitLabel(.done)
                 .onSubmit(add)
-                .onChange(of: typing) { if !typing { add() } }
+                .onChange(of: typing) { if !typing { add(); open = false } }
                 .accessibilityIdentifier("week-goal-add")
         }
         .font(.nx(.callout))
@@ -105,7 +105,7 @@ struct WeekGoalsRow: View {
     }
 
     private func change(_ edit: (inout [WeekGoals.Goal]) -> Void) {
-        let was = read()
+        let was = Self.read(store, monday)
         var now = was
         edit(&now)
         if now == was { goals = was; return }

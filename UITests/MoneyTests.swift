@@ -84,7 +84,10 @@ class MoneyPadTests: XCTestCase {
         openMoney()
         let amount = app.textFields["income-amount"].firstMatch
         XCTAssertTrue(down(to: amount), "no place to log what came in")
+        // well inside the screen: at its very edge the tap missed the box
+        if amount.frame.maxY > app.windows.firstMatch.frame.height * 0.7 { page().swipeUp(velocity: .slow) }
         amount.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 4) { amount.tap() }
         amount.typeText("24.50")
         let what = app.textFields["income-what"].firstMatch
         what.tap()
