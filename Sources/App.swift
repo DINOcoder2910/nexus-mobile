@@ -584,6 +584,7 @@ struct RootView: View {
                         // an opened task beside the screen (Open as: Side panel, the default; TaskOpen.swift)
                         TaskBeside(width: geo.size.width)
                     }
+                    .environment(\.besideTab, tabs.tab(tabs.beside) != nil)
                 }
             }
         }
