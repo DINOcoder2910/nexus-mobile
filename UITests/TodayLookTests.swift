@@ -2,7 +2,8 @@
 import XCTest
 import UIKit
 
-/// Today as the new laptop app has it (Nov 21 2026), on sample data: Key dates and From Study, Next up, the list beside the day's hours,
+/// Today as the laptop has it (its Dec 23 2026 design), on sample data: the key dates' one line, the band for now and next, the list beside
+/// the day's hours, then From Study,
 /// Slipped and Tomorrow; Today on Slipped plans a slipped task today again, and Accept gives a suggested time. The screenshots
 /// ("look-today-…", "phone-look-today-…") are printed in the UI check log; `TodayLookPhoneTests` runs it on the iPhone.
 class TodayLookTests: XCTestCase {
@@ -27,9 +28,9 @@ class TodayLookTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    func launch(dark: Bool, extra: [String] = []) {
+    func launch(dark: Bool, args: [String] = ["-NexusTestSchoolWeek"], extra: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestSchoolWeek"] + extra
+        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + args + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 8) { sample.tap() }
@@ -55,7 +56,7 @@ class TodayLookTests: XCTestCase {
         let mode = dark ? "dark" : "light"
         launch(dark: dark)
         XCTAssertTrue(el("today-sum").exists, "no summary line")
-        XCTAssertTrue(el("key-date").exists, "no Key dates card (the sample has a starred deadline)")
+        XCTAssertTrue(el("key-date").exists, "no key date on the line (the sample has a starred deadline)")
         // From Study reads the laptop's one practice-due list: a subject's card, the oral reminder (the sample's Spanish has an
         // oral 3 days ago and nothing else due, ui-check on f874fc5), or the quiet line when nothing is due
         let fromStudy = el("study-cards").waitForExistence(timeout: 10) || el("study-oral").exists
@@ -73,6 +74,43 @@ class TodayLookTests: XCTestCase {
         reach(el("tomorrow"), "Tomorrow")
         shot("look-today-bottom-\(mode)")
     }
+
+    /// Just after a class (the backend's clock at 10:20): the class and the next task are one band, side by side on the iPad and one
+    /// under the other on the iPhone, the key dates one line above it, and the list starts high on the page.
+    func band(dark: Bool) {
+        launch(dark: dark, args: ["-NexusTestSchoolDay", "-NexusTestClassEnded"])
+        let lesson = el("class-card-ended"), next = el("next-up"), list = el("today-list"), keys = el("today-keys")
+        XCTAssertTrue(lesson.waitForExistence(timeout: 20), "no Just ended in the band at 10:20")
+        XCTAssertTrue(next.exists, "no next task in the band")
+        XCTAssertTrue(el("now-band").exists, "the two aren't one band")
+        XCTAssertTrue(el("next-start").exists, "no Start")
+        if phone {
+            XCTAssertLessThanOrEqual(lesson.frame.maxY, next.frame.minY + 8, "what is now isn't over what is next")
+        } else {
+            XCTAssertLessThanOrEqual(lesson.frame.maxX, next.frame.minX + 1, "the class isn't left of the next task")
+            // by their first words: the two halves' own frames count their room differently
+            let over = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Just ended'")).firstMatch
+            let after = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Next up'")).firstMatch
+            XCTAssertEqual(over.frame.minY, after.frame.minY, accuracy: 2, "the halves don't start level")
+            XCTAssertEqual(list.frame.minY, el("day-card").frame.minY, accuracy: 6, "the list and the day don't start level")
+        }
+        XCTAssertLessThan(keys.frame.height, 60, "the key dates are more than one line")
+        XCTAssertLessThan(keys.frame.maxY, el("now-band").frame.minY, "the key dates aren't above the band")
+        print("UISTEP today-list-top \(list.frame.minY) of \(app.frame.height)")
+        // the class's added tasks are a line each, and an earlier class's tests can have added some
+        let added = el("class-card-homework")
+        let more: CGFloat = added.exists ? max(0, added.frame.height - 30) : 0
+        XCTAssertLessThan(list.frame.minY, (phone ? 700 : 520) + more, "the list starts low on the page")
+        XCTAssertGreaterThan(el("from-study").frame.minY, list.frame.minY, "From Study stands above the list")
+        shot("today-band-\(dark ? "dark" : "light")")
+        if !dark {
+            reach(el("from-study"), "From Study")
+            shot("today-under-the-list")
+        }
+    }
+
+    func testBandLight() { band(dark: false) }
+    func testBandDark() { band(dark: true) }
 
     func testTodayLight() { run(dark: false) }
     func testTodayDark() { run(dark: true) }

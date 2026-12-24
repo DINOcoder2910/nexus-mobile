@@ -30,14 +30,17 @@ final class MailBoxTests: XCTestCase {
         let list = try JSONValue.parse("""
         {"items":[{"id":"g","subject":"Run failed","from":"DINOcoder2910","addr":"notifications@github.com","snippet":"","at":3,"unread":true,"starred":false,"labels":["INBOX"],"count":1,"draft":null,"bucket":"github","important":false},
         {"id":"p","subject":"Lab partners?","from":"Ana","addr":"ana@example.com","snippet":"","at":2,"unread":true,"starred":false,"labels":["INBOX"],"count":1,"draft":null,"bucket":"people","important":true},
-        {"id":"n","subject":"A=2, B=4","from":"Brilliant","addr":"news@brilliant.org","snippet":"","at":1,"unread":false,"starred":true,"labels":["INBOX"],"count":1,"draft":null,"bucket":"newsletters","important":true}],"next":"pg2","view":"inbox"}
+        {"id":"n","subject":"A=2, B=4","from":"Brilliant","addr":"news@brilliant.org","snippet":"","at":1,"unread":false,"starred":true,"labels":["INBOX"],"count":1,"draft":null,"bucket":"newsletters","important":true},
+        {"id":"s","subject":"Your subscription is renewing","from":"Apple","addr":"no_reply@email.apple.com","snippet":"","at":0,"unread":false,"starred":false,"labels":["INBOX"],"count":1,"draft":null,"bucket":"subscriptions","important":false}],"next":"pg2","view":"inbox"}
         """)
         let rows = MailBox.rows(list)
         XCTAssertEqual(MailBox.tabs.first?.id, "important")
         XCTAssertTrue(MailBox.sorted(rows))
         XCTAssertEqual(rows.filter { MailBox.inTab($0, "important") }.map(\.id), ["p", "n"], "people's mail and what he starred")
         XCTAssertEqual(rows.filter { MailBox.inTab($0, "github") }.map(\.id), ["g"])
-        XCTAssertEqual(rows.filter { MailBox.inTab($0, "all") }.count, 3)
+        XCTAssertEqual(rows.filter { MailBox.inTab($0, "all") }.count, 4)
+        XCTAssertEqual(rows.filter { MailBox.inTab($0, "subscriptions") }.map(\.id), ["s"])
+        XCTAssertEqual(MailBox.tabs.map(\.id), ["important", "all", "people", "school", "tutors", "github", "subscriptions", "receipts", "newsletters", "updates"], "the laptop's tabs, in its order")
         XCTAssertEqual(MailBox.next(list), "pg2")
         let old = MailBox.rows(try JSONValue.parse(#"{"items":[{"id":"x","subject":"s","from":"f","snippet":"","at":1,"unread":false,"starred":false,"labels":[],"count":1,"draft":null}],"next":null}"#))
         XCTAssertFalse(MailBox.sorted(old), "no buckets: no tabs")

@@ -26,6 +26,8 @@ public struct AppsModel {
     public var essays: [Essay]
     public var items: [WorkItem]
     public var board: [BoardRow]
+    /// Every set of prompts a school lets him pick from ("Your picks").
+    public var picks: [PickSet]
     public var ordered: [WorkItem]
     public var runway: Runway
     public var cap: CapStatus
@@ -43,10 +45,14 @@ public struct AppsModel {
         }
         folder = f
         schools = f.schools
-        let mine = f.schools.filter(\.applying).flatMap { sc in sc.essays.map { e -> Essay in var x = e; x.path = sc.path; return x } }
+        let mine = f.schools.filter(\.applying).flatMap { sc -> [Essay] in
+            let off = Apps.unpickedIds(sc)
+            return sc.essays.filter { !off.contains($0.id) }.map { e -> Essay in var x = e; x.path = sc.path; return x }
+        }
         essays = Apps.dedupeSystemEssays(mine, f.schools) + f.generalEssays
         items = Apps.workItems(s, folder: f, today: today)
-        board = Apps.boardRows(f.schools, essays)
+        picks = Apps.pickSets(f.schools) { Apps.sentInFull($0, f.schools) }
+        board = Apps.boardRows(f.schools, essays, picks: picks)
         ordered = Apps.orderItems(items, rows: board, today: today)
         runway = Apps.buildRunway(items, schools: f.schools, today: today)
         cap = Apps.capStatus(f.schools)
@@ -64,10 +70,7 @@ public struct AppsModel {
     // MARK: Submitted essays (Dec 21 2026; the laptop's logic.ts `sentInFull` / `sentRows`)
 
     /// Its application is all sent: applied, and for a system every applying campus applied.
-    public func sentInFull(_ s: School) -> Bool {
-        guard s.applied != nil else { return false }
-        return s.system == nil || schools.filter { $0.system == s.system && $0.applying }.allSatisfy { $0.applied != nil }
-    }
+    public func sentInFull(_ s: School) -> Bool { Apps.sentInFull(s, schools) }
     /// Each school sent in full (a system's campuses as one row), newest sent first, with its final essays docs (a system's from any
     /// campus, once each) and the prompts it holds that link a doc of their own.
     public var sentRows: [SentRow] {
@@ -269,12 +272,9 @@ public struct AppsEditor {
         let plan = m.startPlan(s, round: round)
         var values: [(String, JSONValue?)] = [("applying", .bool(true)), ("round", .string(round))]
         if let i = plan.internal { values.append(("internal", .string(i))) } else if s.internalDate != nil { values.append(("internal", nil)) }
-        if s.essays.isEmpty && !s.research.prompts.isEmpty {
-            let base = String(s.id.prefix(4))
-            values.append(("essays", .array(s.research.prompts.enumerated().map { i, q in
-                AppsEditor.clean(.object([("id", .string("\(base)\(i + 1)")), ("title", .string(q.t)), ("lim", q.lim.map { .number(Double($0)) } ?? .null),
-                                          ("unit", q.lim != nil && q.unit == "characters" ? .string("characters") : .null), ("fam", .string(Apps.guessFamily(q.t)))])) ?? .null
-            })))
+        let asked = s.research.prompts.filter { $0.na == nil }
+        if s.essays.isEmpty && !asked.isEmpty {
+            values.append(("essays", .array(asked.enumerated().map { i, q in q.entry(id: "\(s.id.prefix(4))\(i + 1)") })))
         }
         if s.requirements.isEmpty {
             let found: [JSONValue] = s.research.reqs.isEmpty
@@ -305,7 +305,7 @@ public struct AppsEditor {
         var tc = tc0
         // every essay prompt is a task inside it, as on the laptop (taskmatch.rs `essay_tasks_sync`); one Undo takes all
         let cards: [Apps.PromptCard] = s.essays.isEmpty
-            ? s.research.prompts.map { Apps.PromptCard(title: $0.t, lim: $0.lim, fam: Apps.guessFamily($0.t)) }
+            ? asked.map { Apps.PromptCard(title: $0.t, lim: $0.lim, fam: $0.fam.isEmpty ? Apps.guessFamily($0.t) : $0.fam, opt: $0.opt, note: $0.note) }
             : s.essays.filter { !$0.general }.map { Apps.PromptCard(title: $0.title, lim: $0.lim, fam: $0.fam, opt: $0.opt, note: $0.note) }
         let steps = Apps.promptTasks(short: s.short, cards: cards)
         if !steps.isEmpty {
@@ -460,6 +460,29 @@ public struct AppsEditor {
     public func setSystemPicks(_ sysId: String, _ ids: [String], model m: AppsModel) throws -> Change {
         guard let lead = Apps.systemLead(m.schools, sysId) else { throw Failure.cannot("None of its campuses is on your list.") }
         return try details(lead.path, [("essays", .array(Apps.withSystemPicks(lead.essays, sysId, ids)))], message: "\(Apps.system(sysId)?.short ?? sysId) questions picked")
+    }
+
+    /// A set's picks: the picked prompts are what `essays:` holds (one there already keeps its doc and tick), the rest stay in the research.
+    public func setPicks(_ g: PickSet, _ ids: [String], model m: AppsModel) throws -> Change {
+        if let sys = g.sys { return try setSystemPicks(sys, ids, model: m) }
+        guard let s = m.school(g.school.id) else { throw Failure.cannot("That school is gone.") }
+        let off = Set(g.list.filter { !ids.contains($0.id) }.compactMap { $0.essay?.id })
+        var taken = Set(s.essays.map(\.id))
+        let add = g.list.filter { $0.essay == nil && ids.contains($0.id) }.prefix(g.max).compactMap { q in
+            s.research.prompts.first { Apps.promptKey($0.t) == q.id }.map { $0.entry(id: AppsEditor.freeId(s, &taken)) }
+        }
+        return try details(s.path, [("essays", .array(s.essays.filter { !off.contains($0.id) }.map(\.written) + add))], message: "\(s.short) prompts picked")
+    }
+    /// A found prompt taken off the board, put back.
+    public func putBack(_ q: ResearchPrompt, of s: School) throws -> Change {
+        var taken = Set(s.essays.map(\.id))
+        return try details(s.path, [("essays", .array(s.essays.map(\.written) + [q.entry(id: AppsEditor.freeId(s, &taken))]))], message: "Prompt back on the board")
+    }
+    static func freeId(_ s: School, _ taken: inout Set<String>) -> String {
+        var n = s.essays.count + 1
+        while taken.contains("\(s.id.prefix(4))\(n)") { n += 1 }
+        let id = "\(s.id.prefix(4))\(n)"; taken.insert(id)
+        return id
     }
 
     public func toggleRequirement(_ s: School, at i: Int, na: Bool = false) throws -> Change {

@@ -17,6 +17,8 @@ public struct Snapshot {
     /// Why nothing may be written to this folder (an old or newer format), or nil.
     public var readOnlyReason: String?
     public var isDataFolder = false
+    /// The 10-hour intro to physics is in use here (IntroCourse.swift).
+    public var introCourse = false
     public var loadedAt = Date()
     /// Your own order of each day's tasks with no time (`nexus-day-order.yaml`, DayOrder.swift): day -> task ids.
     public var dayOrder: [String: [String]] = [:]
@@ -64,6 +66,7 @@ public enum DataFolder {
         }
         guard let nexus = read("nexus.yaml") else { return s }
         s.isDataFolder = true
+        s.introCourse = IntroCourse.inUse(root)
         s.dayOrder = DayOrder.parse(read(DayOrder.file))
         if let cfg = try? TaskFile.settings(nexus) {
             let v = TaskFile.string(cfg["nexus"]).flatMap { Int($0) } ?? 0
@@ -157,6 +160,8 @@ public enum DataFolder {
                 for b in list(a) where b.pathExtension == "yaml" { stamp(b) }
                 continue
             }
+            // what he is working on over some days, changed here or by the other device
+            if a.lastPathComponent == "planner" { stamp(root.appendingPathComponent(Stretches.file)) }
             if a.lastPathComponent == TimeLog.dir {
                 // time tracked on each device (time/<device>/<month>.yaml): a timer started or stopped elsewhere shows here
                 for b in list(a) where (try? b.resourceValues(forKeys: keys).isDirectory) == true {

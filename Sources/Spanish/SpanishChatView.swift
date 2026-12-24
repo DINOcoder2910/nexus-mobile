@@ -164,30 +164,54 @@ struct SpanishChatBody: View {
 
     // MARK: the composer
 
+    /// What he writes, then the board tutor's row: Hints only, Try one, and the blue Ask.
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            // Spanish underlines as he writes (each paragraph read after a pause, not counted), Return sends
-            SpanishTextBox(text: $chat.draft, placeholder: "Message the tutor", wsId: chat.wsId, identifier: "spanish-chat-input") {
-                if !chat.busy { chat.send(store, chat.draft) }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .bottom, spacing: 8) {
+                // Spanish underlines as he writes (each paragraph read after a pause, not counted), Return sends
+                SpanishTextBox(text: $chat.draft, placeholder: SpanishChatBody.askWords, wsId: chat.wsId, identifier: "spanish-chat-input") {
+                    if !chat.busy { chat.send(store, chat.draft) }
+                }
+                .overlay(alignment: .topLeading) {
+                    if chat.draft.isEmpty {
+                        Text(SpanishChatBody.askWords).foregroundStyle(.tertiary).lineLimit(1).minimumScaleFactor(0.8)
+                            .padding(.horizontal, 11).padding(.vertical, 8).allowsHitTesting(false)
+                    }
+                }
+                ClaudeModeChip(small: true).padding(.bottom, 6)
             }
-            .overlay(alignment: .topLeading) {
-                if chat.draft.isEmpty {
-                    Text("Message the tutor").foregroundStyle(.tertiary).padding(.horizontal, 11).padding(.vertical, 8).allowsHitTesting(false)
+            HStack(spacing: 8) {
+                TutorChip(title: "Hints only", symbol: chat.hints ? "lightbulb.fill" : "lightbulb", on: chat.hints,
+                          label: chat.hints ? "Hints only: on" : "Hints only: off") { chat.hints.toggle() }
+                    .accessibilityIdentifier("spanish-hints")
+                TutorChip(title: "Try one", symbol: "square.and.pencil") { chat.practice(store) }
+                    .disabled(cannotPractise)
+                    .opacity(cannotPractise ? 0.45 : 1)
+                    .accessibilityIdentifier("spanish-try-one")
+                Spacer(minLength: 0)
+                if chat.busy {
+                    Button { chat.stop() } label: { Label("Stop", systemImage: "stop.fill") }
+                        .softButton()
+                        .accessibilityLabel("Stop")
+                } else {
+                    // the tutor's blue with white words in both themes (mainButton's words are the accent's)
+                    Button("Ask") { chat.send(store, chat.draft) }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.roundedRectangle(radius: Kit.controlRadius))
+                        .tint(TutorStyle.brand)
+                        .foregroundStyle(blank ? Kit.faint : Color.white)
+                        .disabled(blank)
+                        .accessibilityIdentifier("spanish-ask")
                 }
             }
-            if chat.busy {
-                Button { chat.stop() } label: { Image(systemName: "stop.circle.fill").font(.nx(.title2)) }
-                    .accessibilityLabel("Stop")
-            } else {
-                Button { chat.send(store, chat.draft) } label: { Image(systemName: "arrow.up.circle.fill").font(.nx(.title2)) }
-                    .disabled(chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel("Send")
-            }
-            ClaudeModeChip(small: true).padding(.bottom, 6)
         }
         .padding(.horizontal).padding(.vertical, 10)
         .frame(maxWidth: wide ? 760 : .infinity)
     }
+
+    static let askWords = "Ask the tutor, or write to it in Spanish"
+    private var cannotPractise: Bool { chat.busy || chat.messages.isEmpty }
+    private var blank: Bool { chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 /// An answer to a check card: one line (Return checks it) and Check.

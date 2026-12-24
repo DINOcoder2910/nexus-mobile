@@ -1,7 +1,7 @@
 #!/bin/sh
 # What can be checked of the Swift without a Mac (Linux: a cloud thread, or ui-check.yml's plan job): every file parses (5 seconds),
-# and NexusCore type-checks against the Rust core's header (about 45 seconds). The app itself (SwiftUI, UIKit) is type-checked only on
-# GitHub's Mac.
+# and NexusCore type-checks against the Rust core's header (about 45 seconds). The app's own files (SwiftUI, UIKit) are app.sh's work,
+# beside this: it type-checks the ones a branch changed against stand-ins for Apple's modules. Only GitHub's Mac has the real ones.
 #   sh tools/swift-check/check.sh           needs swiftc 6.2 on the PATH or in SWIFT_HOME; the first run gets it with --get (1 GB):
 #   sh tools/swift-check/check.sh --get     into /tmp/swift (Ubuntu 24.04)
 #   sh tools/swift-check/check.sh --parse   only the parsing, and no member written twice in a type (what CI stops a push for)

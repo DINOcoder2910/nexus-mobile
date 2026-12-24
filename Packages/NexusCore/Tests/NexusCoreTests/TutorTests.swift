@@ -59,7 +59,8 @@ final class TutorTests: XCTestCase {
         XCTAssertFalse(TutorSteps.iPadPrompt.contains("\"on\":\"screen\""), "the iPad has no screen overlay")
         XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"kind\":\"lewis\""), "the iPad draws the laptop's chemistry diagrams too (Sources/Render)")
         XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"kind\":\"circuit\""), "the picture widgets too")
-        XCTAssertFalse(TutorSteps.iPadPrompt.contains("\"kind\":\"space\""), "no live widgets on the iPad")
+        for k in ["live", "space", "molecule"] { XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"kind\":\"\(k)\""), "the live cards: " + k) }
+        XCTAssertFalse(TutorSteps.iPadPrompt.contains("\"kind\":\"model\""), "a 3D model file needs the laptop")
         // a widget keeps its description for the picture; empty axes are fine when they are named for curves to come
         let w = step(#"{"type":"widget","kind":"econ","id":"e1","at":{"below":"t1"},"curves":[{"name":"D","from":[1,9],"to":[9,2]}]}"#)
         XCTAssertEqual(w?.kind, "econ"); XCTAssertEqual(w?.widget?["curves"]?.array?.count, 1); XCTAssertNotNil(w?.at)
@@ -93,18 +94,26 @@ final class TutorTests: XCTestCase {
                     #"{"type":"widget","kind":"truss","id":"t1","nodes":{"A":[0,0],"B":[3,0],"C":[1.5,2]},"members":[["A","B"],["A","C"],["B","C"]],"supports":{"A":"pin","B":"roller"},"loads":[{"at":"C","fy":-12}]}"#] {
             XCTAssertNotNil(step(raw), raw)
         }
-        XCTAssertNil(step(#"{"type":"widget","kind":"space","lines":["A = (1, 2, 3)"]}"#))
+        // the live cards, and what is done to one (its 3D model files stay on the laptop)
+        for raw in [#"{"type":"widget","kind":"space","id":"s1","lines":["A = (1, 2, 3)"]}"#, #"{"type":"widget","kind":"live","id":"w1","src":"maths/area-strips"}"#,
+                    #"{"type":"widget","kind":"plane","id":"p1","m":[[1,1],[0,1]]}"#, #"{"type":"widget","kind":"molecule","id":"m1","molecule":"H2O"}"#,
+                    #"{"type":"act","target":"w1","do":[{"do":"set","to":{"n":50}}]}"#] {
+            XCTAssertNotNil(step(raw), raw)
+        }
+        XCTAssertNil(step(#"{"type":"widget","kind":"model","id":"m2","src":"assets/rotor.glb"}"#))
+        XCTAssertNil(step(#"{"type":"act","target":"w1","do":[]}"#))
+        XCTAssertNil(step(#"{"type":"act","do":[{"do":"reset"}]}"#))
         XCTAssertNotNil(step(#"{"type":"graph","id":"g1","x":[0,10],"y":[0,5]}"#))
         XCTAssertNil(step(#"{"type":"graph","x":[0,10],"y":[0,5]}"#))
         let sys = TutorPrompt.iPadSystem(name: "Sam")
         XCTAssertTrue(sys.contains("Sam's study app") && sys.contains("tutor button") && sys.contains("<handwriting>"))
         XCTAssertEqual(TutorPrompt.iPadSystem(name: "Sam"), sys, "the same every turn, so it caches")
-        // questions only when they help (Nov 12: it asked too many, as if forced), on both devices
-        for p in [sys, TutorPrompt.system(name: "Sam")] {
-            XCTAssertFalse(p.contains("Check understanding sometimes") || p.contains("predict the next step"))
-            XCTAssertTrue(p.contains("Most answers end without a question") && p.contains("Hand them a step only when they are practising"))
-            XCTAssertTrue(p.contains("explain it all the way through: no yourturn"))
-        }
+        // one teaching text (nexus core tutor/prompt.rs), so the iPad's tutor teaches as the laptop's: the part before what each one sees
+        let teaching = TutorPrompt.system(name: "Sam").components(separatedBy: "\n").filter { $0.count > 200 && !$0.contains("picture") && !$0.contains("board") && !$0.contains("key") && !$0.hasPrefix("- ") }
+        XCTAssertGreaterThan(teaching.count, 1)
+        for l in teaching.prefix(3) { XCTAssertTrue(sys.contains(l), l) }
+        for p in [sys, TutorPrompt.system(name: "Sam")] { XCTAssertFalse(p.contains("Check understanding sometimes") || p.contains("predict the next step")) }
+        for k in ["\"kind\":\"live\"", "<draw ", "\"type\":\"act\""] { XCTAssertTrue(sys.contains(k), k) }
         XCTAssertTrue(TutorPrompt.system(name: "Sam").contains(TutorSteps.prompt), "the laptop's prompt carries the steps word for word")
     }
 
@@ -456,9 +465,63 @@ final class TutorTests: XCTestCase {
         XCTAssertEqual(RustCore.recipeSubject(path: "notebooks/Physics demos/Algebra.board"), "physics")
         XCTAssertNil(RustCore.recipeSubject(path: "notebooks/Tutor test/Algebra.board"))
         XCTAssertEqual(RustCore.recipeDemos(subject: "economics").first?.subject, "economics")
-        XCTAssertFalse(RustCore.recipeDemos(subject: nil).contains { $0.name == "eigenvectors" }, "a recipe that drives a live card is laptop only")
+        XCTAssertTrue(RustCore.recipeDemos(subject: nil).contains { $0.name == "eigenvectors" }, "a recipe that drives a live card plays here too")
         XCTAssertTrue(RustCore.playRecipe("multiplier", id: "d1").contains("<step>"))
         XCTAssertEqual(RustCore.playRecipe("no-such-demo", id: "d1"), "")
+    }
+
+    /// A drawing Claude writes itself: word of it as soon as its tag is there (so the board can say what is coming), then the live card
+    /// it is, with its code. Kept ones come back in one step and in Demos.
+    func testADrawingItWrites() {
+        let r = TutorReader()
+        var ev = r.push("Here is the ladder.\n<draw id=\"w2\" at=\"A2\" title=\"A ladder sliding down a wall\">return { draw(c) { if (c.v.x <")
+        XCTAssertEqual(ev, [.say("Here is the ladder.", n: 0), .drawing("A ladder sliding down a wall")])
+        ev = r.push(" 3) c.dot(1, 2); } };</draw>\nPull its foot out.") + r.end()
+        guard case .step(let s)? = ev.first else { return XCTFail("no card: \(ev)") }
+        XCTAssertEqual([s.type, s.kind, s.id], ["widget", "live", "w2"])
+        XCTAssertEqual(s.widget?["code"]?.string, "return { draw(c) { if (c.v.x < 3) c.dot(1, 2); } };")
+        XCTAssertEqual(ev.last, .say("Pull its foot out.", n: 1))
+        XCTAssertTrue(r.problems.isEmpty, "\(r.problems)")
+        XCTAssertEqual(TutorSteps.summarize([s]), "w2 widget \"live: A ladder sliding down a wall\"")
+
+        RustCore.keepRecipes(#"{"format":"nexus-tutor-recipes/1","recipes":[{"name":"a-ladder","about":"A ladder (a drawing they can move)","subject":"maths","params":{"set":{}},"steps":[{"type":"widget","kind":"live","id":"$id","title":"A ladder","set":"$set","code":"return { draw(c) {} };"}]}]}"#)
+        XCTAssertTrue(RustCore.recipeDemos(subject: "maths").contains { $0.name == "a-ladder" })
+        XCTAssertTrue(RustCore.recipeListing(subject: "maths").contains("a-ladder"))
+        XCTAssertEqual(TutorReader.read("<step>{\"type\":\"recipe\",\"use\":\"a-ladder\",\"id\":\"q1\"}</step>").steps.first?.widget?["code"]?.string, "return { draw(c) {} };")
+        RustCore.keepRecipes(nil)
+        XCTAssertFalse(RustCore.recipeDemos(subject: "maths").contains { $0.name == "a-ladder" })
+
+        XCTAssertEqual(RustCore.drawFixed("```js\nreturn { draw(c) {} };\n```"), "return { draw(c) {} };")
+        XCTAssertNil(RustCore.drawFixed("I can't."))
+        XCTAssertTrue(RustCore.drawFixPrompt(code: "return {};", problem: "words collide").ask.contains("words collide"))
+        XCTAssertEqual(RustCore.liveModels([], subject: "maths"), "")
+        let l = RustCore.liveModels(["maths/area-strips: The area. set n 1 to 60", "chem/x: A cell"], subject: "maths")
+        XCTAssertTrue(l.contains("maths/area-strips") && !l.contains("chem/x"), l)
+    }
+
+    /// A live card's opening state and its first orders (the laptop's drawer.ts), and its size on the board.
+    func testALiveCardsStart() {
+        func start(_ raw: String) -> [String] { TutorSteps.liveStart(try! JSONValue.parse(raw)).map { [$0.state.text] + $0.actions.map(\.text) } ?? [] }
+        XCTAssertEqual(start(#"{"type":"widget","kind":"live","id":"w1","src":"maths/area-strips","set":{"n":5},"hide":["area"],"do":[{"do":"reset"}]}"#),
+                       [#"{"src":"maths/area-strips","set":{"n":5},"hide":["area"]}"#, #"{"do":"check"}"#, #"{"do":"reset"}"#])
+        XCTAssertEqual(start(#"{"kind":"space","lines":["x + y = 1"]}"#), [#"{"lines":["x + y = 1",""],"show":{"panel":false}}"#])
+        XCTAssertEqual(start(#"{"kind":"molecule","molecule":"H2O","title":"Water"}"#), ["{}", #"{"do":"show","molecule":"H2O","title":"Water"}"#])
+        XCTAssertEqual(start(#"{"kind":"mechanism","atoms":["C"]}"#), ["{}", #"{"do":"draw","atoms":["C"]}"#])
+        XCTAssertEqual(start(#"{"kind":"mechanics","L":4}"#), ["{}", #"{"do":"beam","L":4}"#])
+        XCTAssertEqual(start(#"{"kind":"forces"}"#), [])
+        XCTAssertEqual(TutorSteps.estimateSize(step(#"{"type":"widget","kind":"live","id":"w1","src":"maths/area-strips"}"#)!), [720, 540 + ToolCatalog.headHeight])
+        for (kind, card) in TutorSteps.liveCards { XCTAssertNotNil(ToolCatalog.known(named: card.tool), kind) }
+    }
+
+    /// A column a wide picture reaches into moves right of it (values from the laptop's steps.js besideSpot).
+    func testBesideAWidePicture() {
+        let pic = TutorBox(0, 0, 500, 300)
+        func at(_ p: [Double], _ taken: [TutorBox]) -> [Double] { TutorSteps.besideSpot(p, size: [200, 40], taken: taken) }
+        XCTAssertEqual(at([320, 20], [pic]), [524, 20])
+        XCTAssertEqual(at([100, 20], [pic]), [100, 20], "over its left half: meant under it")
+        XCTAssertEqual(at([600, 20], [pic]), [600, 20], "clear already")
+        XCTAssertEqual(at([320, 20], [pic, TutorBox(500, 0, 300, 300)]), [320, 20], "too far to go")
+        XCTAssertEqual(at([400, 120], [TutorBox(0, 60, 480, 330), TutorBox(500, 60, 100, 100)]), [624, 120], "past a second picture too")
     }
 
     func testEventsComeAsSoonAsTheyCan() {
@@ -543,6 +606,7 @@ final class TutorTests: XCTestCase {
             switch e {
             case .say(let s, let n): return "say \(n) " + s
             case .step(let s): return "step " + s.type + (s.brief ? " brief" : "")
+            case .drawing(let t): return "drawing " + t
             }
         }
         XCTAssertEqual(turns[0].map(show), ["say 0 Here is the equation.", "step math", "say 1 This factor gives x equals one.", "step point brief", "step underline brief"])
@@ -579,8 +643,8 @@ final class TutorTests: XCTestCase {
         for k in ["<check>", "<hints>", "<practice>", "<selection>", "<interrupted>", "yourturn", "Letting them do it:"] {
             XCTAssertTrue(sys.contains(k), k); XCTAssertTrue(ipad.contains(k), k)
         }
-        XCTAssertTrue(sys.contains("the picture of that part is attached"), "the laptop's words")
-        XCTAssertTrue(ipad.contains("its box is given (in this turn's coordinates)"), "the iPad gives the box")
+        XCTAssertTrue(sys.contains("its picture is attached"), "the laptop's words")
+        XCTAssertTrue(ipad.contains("its box is given, in this turn's coordinates"), "the iPad gives the box")
 
         let cut = TutorPrompt.iPadTurn(words: "wait, why?", asking: .init(interrupted: "Manganese gains five electrons."))
         XCTAssertTrue(cut.hasPrefix("<interrupted>They cut your last answer off. They had heard up to: \"Manganese gains five electrons.\"</interrupted>"), cut)
