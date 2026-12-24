@@ -97,7 +97,8 @@ final class LiveCoach {
     // MARK: asking
 
     private func look() {
-        // one microphone hears everyone, so every line is the room's: which side said it isn't known here
+        // one microphone hears everyone, so every line is the room's: the laptop's coach tells from the words who is speaking
+        // (nexus coach.rs SYSTEM, "Room"), and stays quiet when it can't
         let lines = LiveHelp.shared.lines.map { CallCoach.Line(i: $0.id, who: LiveHelp.who, text: $0.text) }
         var notes = RecordingService.shared.notes.map { CallCoach.Note(at: $0.at, text: $0.text) }
         for n in LiveHelp.shared.notes { notes.append(CallCoach.Note(at: n.at, text: n.text)) }
