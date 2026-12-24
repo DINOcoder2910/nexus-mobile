@@ -52,7 +52,7 @@ struct InstallExpiryCard: View {
                     .accessibilityIdentifier("install-expiry-dismiss")
             }
             .padding(14)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("install-expiry")
         }

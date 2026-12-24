@@ -88,15 +88,13 @@ struct ChemToolScreen: View {
                 EmptyNote(title: "\(t?.title ?? "This tool") isn't here yet", detail: "It comes from the laptop: open Nexus there and it sends it with sync.", icon: "atom")
             }
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(Kit.page)
         .navigationTitle(t?.title ?? name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button { StudyTools.keep(name, nil); generation += 1 } label: { Label("Start again", systemImage: "arrow.counterclockwise") }
-                    if let t { Text(t.desc) }
-                } label: { Label("More", systemImage: "ellipsis.circle") }
+            ToolBarItems { } claude: { } main: { } more: {
+                Button { StudyTools.keep(name, nil); generation += 1 } label: { Label("Start again", systemImage: "arrow.counterclockwise") }
+                if let t { Text(t.desc) }
             }
         }
     }

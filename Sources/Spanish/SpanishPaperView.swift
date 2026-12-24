@@ -189,9 +189,9 @@ struct SpanishPaperView: View {
                     .pickerStyle(.menu)
                     Spacer()
                     Button { run.sitting.seed += 1; run.sitting.pick = [:] } label: { Label("Draw again", systemImage: "arrow.clockwise") }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .accessibilityIdentifier("spanish-paper-draw")
-                    if !short { askButton.buttonStyle(.bordered) }
+                    if !short { askButton.softButton() }
                 }
                 Button {
                     run.sitting.pick = run.sitting.pick.filter { ready.contains($0.key) }
@@ -201,7 +201,7 @@ struct SpanishPaperView: View {
                     Label(ready.count == 2 ? "Start the clock" : ready.count == 1 ? "Start with Task \(ready[0]) only" : "Pick a prompt for each task", systemImage: "clock")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(ready.isEmpty)
                 .accessibilityIdentifier("spanish-paper-start")
             }
@@ -277,7 +277,7 @@ struct SpanishPaperView: View {
                     if run.busy { HStack { ProgressView(); Text("Claude is marking both…") }.frame(maxWidth: .infinity) }
                     else { Label(empty.isEmpty ? "Hand it in" : "Hand it in (Task \(empty.joined(separator: ", ")) is empty)", systemImage: "sparkles").frame(maxWidth: .infinity) }
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(run.busy || empty.count == tasks.count)
                 .accessibilityIdentifier("spanish-paper-hand")
                 HStack {
@@ -361,7 +361,7 @@ struct SpanishPaperView: View {
                     Spacer(minLength: 0)
                 }
                 Button { run.startOver() } label: { Label("Another paper", systemImage: "arrow.clockwise") }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .accessibilityIdentifier("spanish-paper-again")
                 ForEach(run.marked) { m in
                     Text("Task \(m.task)").font(.nx(.title3, .semibold))

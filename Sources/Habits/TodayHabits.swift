@@ -109,7 +109,7 @@ struct TodayHabitsStrip: View {
                 .accessibilityIdentifier("today-habits-open")
             }
             .padding(12)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
             .accessibilityElement(children: .contain)
         }
     }

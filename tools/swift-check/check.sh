@@ -4,7 +4,7 @@
 # GitHub's Mac.
 #   sh tools/swift-check/check.sh           needs swiftc 6.2 on the PATH or in SWIFT_HOME; the first run gets it with --get (1 GB):
 #   sh tools/swift-check/check.sh --get     into /tmp/swift (Ubuntu 24.04)
-#   sh tools/swift-check/check.sh --parse   only the parsing, which is never wrong about a file (what CI stops a push for)
+#   sh tools/swift-check/check.sh --parse   only the parsing, and no member written twice in a type (what CI stops a push for)
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 home=${SWIFT_HOME:-/tmp/swift}
@@ -24,6 +24,7 @@ find Sources UITests Widgets Packages/NexusCore/Sources Packages/NexusCore/Tests
 at='^[^ ]*\.swift:[0-9]*:[0-9]*: error:'
 grep "$at" "$out/parse.txt" || true
 [ $bad = 0 ] && echo "every Swift file parses"
+python3 tools/swift-check/twice.py || bad=1
 [ "$1" = "--parse" ] && exit $bad
 
 # NexusCore with empty stand-ins for Apple's modules. What a file that imports one of them says is left out, since the stand-in lacks

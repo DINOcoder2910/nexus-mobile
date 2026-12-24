@@ -301,22 +301,12 @@ final class YouTubeWebHost: NSObject, WKNavigationDelegate, WKUIDelegate {
 
 private struct YouTubeWeb: UIViewRepresentable {
     let web: WKWebView
-    func makeUIView(context: Context) -> UIView {
-        let box = UIView()
+    func makeUIView(context: Context) -> WebBox { // (BrowserView.swift)
+        let box = WebBox(web)
         box.backgroundColor = .black
-        web.removeFromSuperview()
-        web.frame = box.bounds
-        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        box.addSubview(web)
         return box
     }
-    func updateUIView(_ box: UIView, context: Context) {
-        if web.superview !== box {
-            web.removeFromSuperview()
-            web.frame = box.bounds
-            box.addSubview(web)
-        }
-    }
+    func updateUIView(_ box: WebBox, context: Context) { box.show(web) }
 }
 
 struct YouTubeView: View {
@@ -401,10 +391,10 @@ struct YouTubeView: View {
     private var pane: some View {
         VStack(alignment: .leading, spacing: 10) {
             if model.state.id.isEmpty {
-                Text("Open a video: what it says and its description show here, and Snap saves the frame on screen.")
-                    .font(.callout).foregroundStyle(.secondary)
+                EmptyNote(title: "Open a video", detail: "What it says and its description show here, and Snap saves the frame on screen.", icon: "play.rectangle")
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("yt-pane-empty")
-                Spacer()
+                Spacer(minLength: 0)
             } else {
                 head
                 Picker("", selection: $tab) {
@@ -417,7 +407,7 @@ struct YouTubeView: View {
             }
         }
         .padding(12)
-        .background(Color(uiColor: .systemBackground))
+        .background(Kit.page)
     }
 
     private var head: some View {
@@ -440,7 +430,7 @@ struct YouTubeView: View {
                 } label: {
                     Label(model.state.ad ? "Ad playing" : "Snap \(YouTube.clock(model.state.t))", systemImage: "camera")
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(model.state.ad || model.snapping || subject.isEmpty)
                 .accessibilityIdentifier("yt-snap")
             }
@@ -499,7 +489,7 @@ struct YouTubeView: View {
             Spacer()
         default:
             TextField("Find in the transcript", text: $find)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .accessibilityIdentifier("yt-find")
             let now = YouTube.lineAt(model.lines, model.state.t)
             ScrollViewReader { reader in
@@ -520,7 +510,7 @@ struct YouTubeView: View {
                     Spacer()
                     Button("Clear") { model.picked = [] }
                     Button("Add to board") { model.addLines(store, subject: subject) }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .accessibilityIdentifier("yt-add-lines")
                 }
             }

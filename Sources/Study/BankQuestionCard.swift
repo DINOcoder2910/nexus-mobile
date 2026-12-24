@@ -63,7 +63,7 @@ struct BankQuestionCard: View {
                         Text(BankRow.qName(r.q)).font(.nx(.callout, .semibold)).monospacedDigit()
                         Text(r.title).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Text(r.meta.isEmpty ? "No unit yet" : r.meta).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                    Text(r.meta.isEmpty ? "No unit yet" : r.meta).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(Device.isPhone ? 2 : 1).multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -83,13 +83,20 @@ struct BankQuestionCard: View {
             mark = on ? nil : m
             lib.mark(store, workstreamId, paper: r.paper, q: r.q, on ? nil : m)
         } label: {
-            Label(word, systemImage: on ? icon + ".fill" : icon)
-                .font(.nx(.caption, .semibold))
-                .labelStyle(.titleAndIcon)
-                .padding(.horizontal, 9).padding(.vertical, 5)
-                .foregroundStyle(on ? Color.white : BankMarks.color(m))
-                .background(on ? BankMarks.color(m) : BankMarks.color(m).opacity(0.12), in: Capsule())
+            // the iPhone's row keeps its width for the question: the two signs alone, a thumb wide
+            Group {
+                if Device.isPhone {
+                    Image(systemName: on ? icon + ".fill" : icon).font(.system(size: 16, weight: .semibold)).frame(width: 38, height: 38)
+                } else {
+                    Label(word, systemImage: on ? icon + ".fill" : icon).font(.nx(.caption, .semibold)).labelStyle(.titleAndIcon)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                }
+            }
+            .foregroundStyle(on ? Color.white : BankMarks.color(m))
+            .background(on ? BankMarks.color(m) : BankMarks.color(m).opacity(0.12), in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
         }
+        .accessibilityLabel(word)
+        .sensoryFeedback(.selection, trigger: on)
         .buttonStyle(.borderless)
         .disabled(!lib.canWrite(store))
         .accessibilityValue(on ? "on" : "off")

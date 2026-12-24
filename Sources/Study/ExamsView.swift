@@ -210,7 +210,7 @@ struct ExamsView: View {
                 addingPaper = false
                 picking = s
             }
-            .buttonStyle(.bordered)
+            .softButton()
             .accessibilityIdentifier("exam-set")
         }
     }

@@ -50,7 +50,14 @@ struct IAOverview<Below: View, Side: View>: View {
                 list(wide: false)
             }
         }
-        .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { ia = IA.load(store.folder, workstream) }
+        .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") {
+            let w = workstream, folder = store.folder
+            var now = IA.load(folder, w)
+            now?.latex = ia?.latex
+            ia = now
+            let latex = await IAFacts.latex(folder, w)
+            if !Task.isCancelled { ia?.latex = latex }
+        }
         .alert("Research question", isPresented: $asking) {
             TextField("Your question", text: $question)
             Button("Save") {
@@ -228,7 +235,9 @@ struct IAOverview<Below: View, Side: View>: View {
     @ViewBuilder
     private func about(_ ia: IA) -> some View {
         card("Drafts", nil) {
-            if ia.drafts.isEmpty {
+            if let l = ia.latex { latexRow(l) }
+            if ia.latex != nil && !ia.drafts.isEmpty { Kit.line.frame(height: 1) }
+            if ia.drafts.isEmpty && ia.latex == nil {
                 line(Text("No draft linked. Link one on your laptop."), nil)
             }
             ForEach(Array(ia.drafts.enumerated()), id: \.offset) { i, d in
@@ -248,7 +257,8 @@ struct IAOverview<Below: View, Side: View>: View {
                 }
             }
         }
-        if let cited = ia.mainDoc?.sources, !cited.isEmpty {
+        let cited = ia.sources
+        if !cited.isEmpty {
             card("Sources", "\(cited.count) cited") {
                 ForEach(Array((allSources ? cited : Array(cited.prefix(6))).enumerated()), id: \.offset) { i, s in
                     if i > 0 { Kit.line.frame(height: 1) }
@@ -259,6 +269,21 @@ struct IAOverview<Below: View, Side: View>: View {
                         .font(.nx(.callout)).foregroundStyle(Theme.accent).buttonStyle(.borderless).padding(.vertical, 8)
                 }
             }
+        }
+    }
+
+    /// The LaTeX draft: on Overleaf, a tap opens it there.
+    @ViewBuilder
+    private func latexRow(_ l: IA.Latex) -> some View {
+        if let there = l.overleaf {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { openURL(there) } label: { line(Text(l.name), l.pages.map(IAFacts.pages)) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ia-latex")
+                Text("Your laptop keeps it the same as Overleaf.").font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.bottom, 10)
+            }
+        } else {
+            line(Text(l.name), l.pages.map(IAFacts.pages)).accessibilityIdentifier("ia-latex")
         }
     }
 
@@ -427,7 +452,11 @@ enum IAFacts {
         let d = days(due(w, store), store)
         var out = [Fact(id: "days", value: d.value, words: d.words)]
         let doc = ia.mainDoc
-        if let limit = ia.limit {
+        if let l = ia.latexDraft {
+            if let wanted = ia.kind.pages {
+                out.append(Fact(id: "words", value: l.pages.map(IAFacts.pages) ?? "No PDF yet", words: l.pages == nil ? "\(wanted) wanted" : "of \(wanted)"))
+            }
+        } else if let limit = ia.limit {
             out.append(Fact(id: "words", value: doc.map { $0.words.formatted() } ?? "No count", words: "words of \(limit.formatted())"))
         } else if let pages = ia.kind.pages {
             out.append(Fact(id: "words", value: pages, words: doc.map { "\($0.words.formatted()) words so far" } ?? "is what it should fill"))
@@ -444,8 +473,19 @@ enum IAFacts {
     }
 
     static func unread(_ ia: IA) -> String {
-        ia.drafts.isEmpty ? "Your laptop reads the comments from Google Docs. Link a draft there first."
-                          : "Your laptop reads the comments from Google Docs. They show here once it has read this draft."
+        if let l = ia.latexDraft {
+            return l.overleaf == nil ? "What a teacher says shows here once you put it in with Add feedback."
+                                     : "Overleaf doesn't share its comments with other apps, so add what a teacher writes there with Add feedback."
+        }
+        return ia.drafts.isEmpty ? "Your laptop reads the comments from Google Docs. Link a draft there first."
+                                 : "Your laptop reads the comments from Google Docs. They show here once it has read this draft."
+    }
+
+    static func pages(_ n: Int) -> String { n == 1 ? "1 page" : "\(n) pages" }
+
+    /// Its LaTeX project, read off the main thread.
+    static func latex(_ folder: URL, _ w: Workstream) async -> IA.Latex? {
+        await Task.detached(priority: .userInitiated) { IA.latex(folder, w) }.value
     }
 
     /// "4 Dec"

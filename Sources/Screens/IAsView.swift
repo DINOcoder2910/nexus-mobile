@@ -42,13 +42,22 @@ struct IAsView: View {
             if !all.isEmpty { ToolbarItem(placement: .primaryAction) { IAAddButton { sheet = IASheetStart(workstream: nil) } } }
         }
         .sheet(item: $sheet) { IAFeedbackSheet(start: $0) }
-        .task(id: store.snapshot.loadedAt) { load() }
+        .task(id: store.snapshot.loadedAt) { await load() }
     }
 
-    private func load() {
+    private func load() async {
+        let all = IAFacts.all(store), folder = store.folder
         var out: [String: IA] = [:]
-        for w in IAFacts.all(store) { out[w.id] = IA.load(store.folder, w) }
+        for w in all {
+            out[w.id] = IA.load(folder, w)
+            out[w.id]?.latex = read[w.id]?.latex
+        }
         read = out
+        for w in all {
+            let latex = await IAFacts.latex(folder, w)
+            if Task.isCancelled { return }
+            read[w.id]?.latex = latex
+        }
     }
 
     /// "Hand-ins in Nexus: Maths IA on Wed 13 Jan, Physics IA on Mon 18 Jan."
@@ -77,7 +86,10 @@ struct IAsView: View {
                 }
                 fact("Feedback", ia.counts.todo == 0 ? "nothing to do" : "\(ia.counts.todo) to do", feedback(ia))
                 words(ia, color)
-                if let doc = ia.mainDoc {
+                if let l = ia.latexDraft {
+                    fact("Draft", l.overleaf == nil ? "in LaTeX" : "on Overleaf", notes(ia.counts.notes))
+                    fact("Sources", l.sources.isEmpty ? "none yet" : "\(l.sources.count) cited", nil)
+                } else if let doc = ia.mainDoc {
                     fact("Draft", doc.editedDay.map { "edited \(IAFacts.day($0))" } ?? "", notes(ia.counts.notes))
                     fact("Sources", doc.sources.isEmpty ? "none yet" : "\(doc.sources.count) cited", nil)
                 }
@@ -104,7 +116,9 @@ struct IAsView: View {
 
     @ViewBuilder
     private func words(_ ia: IA, _ color: Color) -> some View {
-        if let doc = ia.mainDoc {
+        if let l = ia.latexDraft {
+            if let wanted = ia.kind.pages { fact("Pages", l.pages.map { "\($0)" } ?? "no PDF yet", "\(wanted) wanted.") }
+        } else if let doc = ia.mainDoc {
             if let limit = ia.limit {
                 let left = limit - doc.words
                 VStack(alignment: .leading, spacing: 6) {

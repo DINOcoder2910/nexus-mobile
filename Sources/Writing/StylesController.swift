@@ -35,7 +35,7 @@ final class StylesController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Styles"
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = Kit.ui.page
         navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         picker.selectedSegmentIndex = BlockStyle.allCases.firstIndex(of: style) ?? 4
         picker.addAction(UIAction { [weak self] _ in

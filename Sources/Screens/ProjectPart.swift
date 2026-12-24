@@ -111,7 +111,7 @@ struct ProjectPart: View {
             HStack(spacing: 8) {
                 pulseNumber(String(open), open == 1 ? "open task" : "open tasks")
                 pulseNumber(String(questions.count), questions.count == 1 ? "question for you" : "questions for you", warn: !questions.isEmpty)
-                pulseNumber(since.map(String.init) ?? "–", since == 1 ? "day since its last entry" : "days since its last entry")
+                pulseNumber(since.map(String.init) ?? "–", since == 1 ? "day since a log" : "days since a log")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -196,10 +196,10 @@ struct ProjectPart: View {
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("Your answer", text: typed, axis: .vertical)
                         .lineLimit(1...5)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.kit)
                         .accessibilityIdentifier("project-answer-box")
                     Button("Answer") { answer(q) }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .disabled(typed.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("project-answer")
                 }
@@ -215,7 +215,7 @@ struct ProjectPart: View {
             if canLog && store.snapshot.readOnlyReason == nil {
                 Button { asked = nil; writing = true } label: { Label("Engineering notebook entry", systemImage: "book.closed") }
                     .font(.nx(.subheadline, .medium))
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .accessibilityIdentifier("project-notebook-new")
             }
             VStack(spacing: 0) {

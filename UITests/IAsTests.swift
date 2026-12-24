@@ -1,8 +1,8 @@
-// covers: Sources/Shell/{IAPage,IAFeedbackSheet,SubjectPage}.swift, Sources/Screens/IAsView.swift, NC/IAs.swift
+// covers: Sources/Shell/{IAPage,IAFeedbackSheet,SubjectPage}.swift, Sources/Screens/IAsView.swift, NC/{IAs,IAsLatex}.swift
 import XCTest
 import UIKit
 
-/// IAs (Dec 23 2026): a Physics IA with a teacher's comments and a Maths IA with nothing linked (-NexusTestIAs). All of them on one
+/// IAs (Dec 23 2026): a Physics IA with a teacher's comments and a Maths IA in LaTeX (-NexusTestIAs). All of them on one
 /// page from Go anywhere, then the Physics IA's: a comment ticked off and put back with Undo, and feedback added by hand.
 /// Screenshots "pad-ias-…" (iPad) and "phone-ias-…" (iPhone).
 class IAsTests: XCTestCase {
@@ -82,6 +82,29 @@ class IAsTests: XCTestCase {
         app.buttons["ia-add-save"].firstMatch.tap()
         XCTAssertTrue(part("To do 5").waitForExistence(timeout: 8), "the feedback wasn't added")
         shot("added")
+    }
+
+    /// The Maths IA is written in LaTeX on Overleaf: its draft, its source and what it is marked on, read by the built core.
+    func testLatexIA() throws {
+        app.openGoAnywhere()
+        let field = app.textFields["go-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "Go anywhere didn't open")
+        field.tap()
+        field.typeText("ias")
+        let place = app.buttons["go-p-ias"].firstMatch
+        XCTAssertTrue(place.waitForExistence(timeout: 8), "Go anywhere doesn't list IAs")
+        place.tap()
+        let maths = app.buttons["ias-card-maths-ia"].firstMatch
+        XCTAssertTrue(maths.waitForExistence(timeout: 10), "the IAs page has no Maths IA")
+        maths.tap()
+        XCTAssertTrue(el("ia-question").waitForExistence(timeout: 10), "the Maths IA's page didn't open")
+        let draft = app.buttons["ia-latex"].firstMatch
+        if phone { for _ in 0..<4 where !draft.exists { app.swipeUp() } }
+        // (a core built before nexus had IAs in LaTeX shows the page without the draft)
+        try XCTSkipUnless(draft.waitForExistence(timeout: 10), "the built core can't read a LaTeX IA yet: rebuild it from a nexus main with ia-overleaf")
+        XCTAssertTrue(draft.label.contains("Overleaf draft"), "the draft reads \(draft.label)")
+        sleep(1)
+        shot("latex")
     }
 }
 

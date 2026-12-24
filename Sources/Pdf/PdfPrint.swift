@@ -195,7 +195,8 @@ struct PdfPrintSheet: View {
     }
 }
 
-/// The share sheet for a file, from whatever is on top (a sheet, Nexus PDF).
+/// The share sheet for a file or a link, from whatever is on top (a sheet, Nexus PDF). In a menu use this in a Button, never a
+/// `ShareLink`: the first one of a launch loads iOS's sharing while the finger is down, the hold is missed and the row opens instead.
 @MainActor
 enum PdfShare {
     static func present(_ u: URL) {

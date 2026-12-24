@@ -366,7 +366,9 @@ public enum MailBox {
     public static func useTemplate(_ t: Template, body: String, to: String) -> String {
         let first: String = firstName(to)
         let name: String = first.isEmpty ? "there" : first
-        let words: String = t.body.replacingOccurrences(of: "{name}", with: name).replacingOccurrences(of: "{Name}", with: name)
+        // a template written in the rich text box is markdown, which escapes a closing brace ({name\}): either way is the first name
+        let words: String = t.body.replacingOccurrences(of: #"\{name\\?\}"#, with: NSRegularExpression.escapedTemplate(for: name),
+                                                        options: [.regularExpression, .caseInsensitive])
         if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return words }
         if body.hasPrefix("\n") { return words + body }
         return words + "\n\n" + body

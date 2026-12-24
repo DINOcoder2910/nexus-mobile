@@ -1,4 +1,4 @@
-// covers: Sources/Boards/TaskNotesBoard.swift, Sources/Common/TaskDetailView.swift
+// covers: Sources/Boards/TaskNotesBoard.swift, Sources/Common/TaskDetailView.swift, Sources/Writing/RichTextField.swift
 import XCTest
 
 /// A task's notes are a board (Dec 17, as the laptop's task panel): the panel's Notes has "Make the notes a board", which makes the
@@ -22,6 +22,67 @@ final class TaskNotesBoardTests: XCTestCase {
     }
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// Slides the task panel up by its middle (a swipe on the title fails once the title itself is out of sight).
+    func slidePanel() {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+    }
+
+    /// The task's text note is the one text part (RichTextField, the laptop's editor): markdown typing turns into marks, / opens the
+    /// insert menu, and the words are kept when the panel closes.
+    func testTheNoteTypesLikeABoard() {
+        openLab()
+        let note = app.webViews["panel-note"].firstMatch
+        var swipes = 0
+        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 8 { slidePanel(); swipes += 1 }
+        XCTAssertTrue(note.exists && note.isHittable, "the task's note isn't the rich text box")
+        note.tap()
+        sleep(1)
+        app.typeText("Bring **goggles** and the data sheet\n")
+        app.typeText("/")
+        XCTAssertTrue(note.staticTexts["Heading 1"].waitForExistence(timeout: 5) || app.staticTexts["Heading 1"].exists, "/ opened no menu in the note")
+        shot("task-note-slash-ipad")
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
+        app.typeText("- page 42\n")
+        let bold = note.staticTexts.matching(NSPredicate(format: "label CONTAINS 'goggles'")).firstMatch
+        XCTAssertTrue(bold.waitForExistence(timeout: 5), "the typed words aren't in the note")
+        shot("task-note-rich-ipad")
+        app.buttons["Done"].firstMatch.tap()
+        // opened again: the words were kept
+        let lab = app.staticTexts["Lab report"].firstMatch
+        XCTAssertTrue(lab.waitForExistence(timeout: 10), "the panel didn't close")
+        lab.tap()
+        XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open again")
+        let again = app.webViews["panel-note"].firstMatch
+        swipes = 0
+        while !(again.waitForExistence(timeout: 2) && again.isHittable) && swipes < 8 { slidePanel(); swipes += 1 }
+        XCTAssertTrue(again.staticTexts.matching(NSPredicate(format: "label CONTAINS 'goggles'")).firstMatch.waitForExistence(timeout: 10), "the note wasn't kept")
+    }
+
+    /// Sample data, the Tasks screen, Lab report's panel open.
+    func openLab() {
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        let row = app.staticTexts["Tasks"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
+        row.tap()
+        if !el("tasks").waitForExistence(timeout: 12) { row.tap() }
+        XCTAssertTrue(el("tasks").waitForExistence(timeout: 20), "the Tasks screen isn't up")
+        sleep(2)
+        let lab = app.staticTexts["Lab report"].firstMatch
+        var swipes = 0
+        while !(lab.waitForExistence(timeout: 2) && lab.isHittable) && swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(lab.exists, "no Lab report card")
+        lab.tap()
+        XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
+    }
 
     func testTheNotesBoardOpensFromTheTask() {
         app.launch()

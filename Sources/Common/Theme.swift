@@ -89,9 +89,9 @@ struct EmptyNote: View {
     var icon = "checkmark.circle"
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 34)).foregroundStyle(.tertiary)
-            Text(title).font(.nx(.headline)).foregroundStyle(.secondary)
-            if let detail { Text(detail).font(.nx(.callout)).foregroundStyle(.tertiary).multilineTextAlignment(.center) }
+            EmptyArt(icon: icon).padding(.bottom, 8)
+            Text(title).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).multilineTextAlignment(.center)
+            if let detail { Text(detail).font(.nx(.subheadline)).foregroundStyle(Kit.muted).multilineTextAlignment(.center).frame(maxWidth: 380) }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)

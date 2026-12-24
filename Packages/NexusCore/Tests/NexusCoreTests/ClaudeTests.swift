@@ -5,9 +5,9 @@ import XCTest
 /// and its streamed events, and the plan relay's lines.
 final class ClaudeTests: XCTestCase {
     func testModelNames() {
-        XCTAssertEqual(ClaudeModels.id("sonnet"), "claude-sonnet-5-5")
+        XCTAssertEqual(ClaudeModels.id("sonnet"), "claude-sonnet-5-6")
         XCTAssertEqual(ClaudeModels.id("Haiku"), "claude-haiku-5-5")
-        XCTAssertEqual(ClaudeModels.id("opus"), "claude-opus-5-5")
+        XCTAssertEqual(ClaudeModels.id("opus"), "claude-opus-5-6")
         XCTAssertEqual(ClaudeModels.id("claude-opus-4-8"), "claude-opus-4-8")
         XCTAssertEqual(ClaudeModels.id(nil, default: "haiku"), "claude-haiku-5-5")
         XCTAssertEqual(ClaudeMode.api.chip, "API")
@@ -17,6 +17,7 @@ final class ClaudeTests: XCTestCase {
     func testPricesMatchTheLaptop() {
         let u = ClaudeUsage(inputTokens: 1_000_000, outputTokens: 100_000, cacheCreationInputTokens: 0, cacheReadInputTokens: 1_000_000)
         XCTAssertEqual(ClaudePrices.cost(model: "claude-sonnet-5-5", usage: u), 2 + 1 + 0.1, accuracy: 1e-9)
+        XCTAssertEqual(ClaudePrices.cost(model: "claude-sonnet-5-6", usage: u), 2 + 1 + 0.1, accuracy: 1e-9)
         XCTAssertEqual(ClaudePrices.cost(model: "claude-haiku-5-5", usage: ClaudeUsage(inputTokens: 1_000_000)), 0.1, accuracy: 1e-9)
         // an unknown model is counted at Opus prices; a dated id falls back to its family
         XCTAssertEqual(ClaudePrices.cost(model: "claude-new-thing", usage: ClaudeUsage(outputTokens: 1_000_000)), 20, accuracy: 1e-9)
@@ -60,7 +61,7 @@ final class ClaudeTests: XCTestCase {
             ClaudeMessage(role: "user", content: [.image(mediaType: "image/jpeg", base64: "AAAA"), .text("and this?")]),
         ], maxTokens: 900, effort: "low")
         let b = ClaudeWire.apiBody(r)
-        XCTAssertEqual(b["model"]?.string, "claude-sonnet-5-5")
+        XCTAssertEqual(b["model"]?.string, "claude-sonnet-5-6")
         XCTAssertEqual(b["max_tokens"]?.number, 900)
         XCTAssertEqual(b["stream"]?.bool, true)
         XCTAssertEqual(b["system"]?.array?.first?["cache_control"]?["type"]?.string, "ephemeral")
@@ -102,7 +103,7 @@ final class ClaudeTests: XCTestCase {
 
     func testRelay() throws {
         let b = ClaudeWire.relayBody(ClaudeRequest(model: "opus", system: "sys", messages: [.user("hi")], maxTokens: 100, effort: "low", sessionId: "s-1"))
-        XCTAssertEqual(b["model"]?.string, "claude-opus-5-5")
+        XCTAssertEqual(b["model"]?.string, "claude-opus-5-6")
         XCTAssertEqual(b["sessionId"]?.string, "s-1")
         XCTAssertEqual(b["maxTokens"]?.number, 100)
         XCTAssertEqual(b["job"]?.string, "Claude tests") // (the file that asked, for Token use)

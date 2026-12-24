@@ -104,7 +104,7 @@ struct PdfMakeSheet: View {
             source("A note", "square.and.pencil", id: "pdf-make-note") { note = "" }
             source("A web page", "globe", id: "pdf-make-web") { web = "" }
         }
-        .buttonStyle(.bordered)
+        .softButton()
     }
 
     private func source(_ title: String, _ icon: String, id: String, _ act: @escaping () -> Void) -> some View {

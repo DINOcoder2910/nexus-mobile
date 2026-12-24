@@ -25,8 +25,8 @@ struct CoursesView: View {
                         .accessibilityIdentifier("courses-ib")
                 }
             }
-            if let failed { Section { Text(failed).font(.nx(.callout)).foregroundStyle(.secondary) } }
-            if data == nil && failed == nil { Section { ProgressView().frame(maxWidth: .infinity) } }
+            if let failed { Section { ProblemNote(what: failed).bareRow() } }
+            if data == nil && failed == nil { Section { LoadingNote(what: "Reading your courses") } }
             ForEach(tracks, id: \.id) { t in
                 Section {
                     ForEach(courses(in: t.id), id: \.id) { c in row(c) }
@@ -82,11 +82,11 @@ struct CoursesView: View {
                 Spacer()
                 if let w = c.started {
                     Button("Open") { go(w) }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .accessibilityIdentifier("course-open-\(c.id)")
                 } else if StudyLibrary.shared.canWrite(store) {
                     Button(starting == c.id ? "Starting…" : "Start") { Task { await start(c) } }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .disabled(starting != nil)
                         .accessibilityIdentifier("course-start-\(c.id)")
                 }

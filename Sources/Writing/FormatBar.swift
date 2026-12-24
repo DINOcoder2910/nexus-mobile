@@ -20,7 +20,7 @@ final class FormatBar: UIInputView {
         self.session = session
         super.init(frame: CGRect(x: 0, y: 0, width: 800, height: 50), inputViewStyle: .keyboard)
         autoresizingMask = [.flexibleWidth]
-        backdrop.backgroundColor = .secondarySystemBackground
+        backdrop.backgroundColor = Kit.ui.rests
         backdrop.translatesAutoresizingMaskIntoConstraints = false
         hairline.backgroundColor = .separator
         hairline.translatesAutoresizingMaskIntoConstraints = false

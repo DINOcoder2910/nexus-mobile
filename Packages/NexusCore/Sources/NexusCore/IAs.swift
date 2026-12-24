@@ -118,6 +118,18 @@ public struct IA: Equatable, Sendable {
         public var editedDay: String? { IA.day(modified) }
     }
 
+    /// A draft written in LaTeX (nexus docs/data-format.md "LaTeX projects and Overleaf"): what `<IA>/latex/` says about itself, read by
+    /// the laptop's own code in the shared core. The laptop keeps it the same as Overleaf; from here it is only read.
+    public struct Latex: Equatable, Sendable {
+        /// The project on Overleaf, when it is connected to one.
+        public var overleaf: URL?
+        /// The pages of the last PDF made of it; nil when there is none yet.
+        public var pages: Int?
+        public var parts: [String]
+        public var sources: [String]
+        public var name: String { overleaf == nil ? "LaTeX draft" : "Overleaf draft" }
+    }
+
     public var kind: Kind
     public var question = ""
     /// The words it may have: his own number, else the kind's.
@@ -128,6 +140,8 @@ public struct IA: Equatable, Sendable {
     /// When the laptop last read the Docs; nil when it hasn't.
     public var syncedAt: Date?
     public var docs: [Doc] = []
+    /// Its LaTeX project, once `latex(_:_:)` has read it.
+    public var latex: Latex?
     /// ia.yaml can't be read, so nothing in it may be changed from here.
     public var problem: String?
 
@@ -150,6 +164,15 @@ public struct IA: Equatable, Sendable {
     public static func load(_ root: URL, _ w: Workstream) -> IA? {
         guard let k = kind(w) else { return nil }
         return IA(kind: k, yaml: DataFolder.text(root, w.folder + "/" + file), docs: DataFolder.text(root, w.folder + "/" + docsFile))
+    }
+
+    /// The core's answer, with the project's id out of latex.yaml (IAsLatex.swift).
+    static func latex(_ v: JSONValue?, yaml: String?, pages: Int?) -> Latex? {
+        guard let v, v.object != nil else { return nil }
+        let id = (try? YamlValue.document(yaml ?? ""))?["overleaf"]?["project"]?.text1 ?? ""
+        let real = id.count == 24 && id.allSatisfy { $0.isASCII && $0.isHexDigit }
+        return Latex(overleaf: real ? URL(string: "https://www.overleaf.com/project/" + id) : nil, pages: pages.flatMap { $0 > 0 ? $0 : nil },
+                     parts: (v["parts"]?.array ?? []).compactMap { $0["name"]?.text1 }, sources: (v["sourcesList"]?.array ?? []).compactMap(\.text1))
     }
 
     private mutating func read(_ v: JSONValue) {
@@ -194,6 +217,12 @@ public struct IA: Equatable, Sendable {
         guard let m = mainDraft else { return docs.first }
         return doc(m)
     }
+    /// The LaTeX draft, when that is the one he is writing: no Google Doc is linked (the laptop's `latexDraft`).
+    public var latexDraft: Latex? { drafts.isEmpty ? latex : nil }
+    /// The parts of the draft he is writing, in its order.
+    public var partNames: [String] { latexDraft?.parts ?? (mainDoc?.parts ?? []).map(\.name) }
+    /// The sources that draft cites.
+    public var sources: [String] { latexDraft?.sources ?? mainDoc?.sources ?? [] }
     public func doc(_ d: Draft) -> Doc? { docs.first { $0.id == d.id } }
     /// What a Doc is called here: his label for it, else its name in Google.
     public func label(_ d: Doc) -> String {
@@ -244,6 +273,7 @@ public struct IA: Equatable, Sendable {
         public var part: String
         public var items: [Item]
         public var id: String { part }
+        public init(part: String, items: [Item]) { self.part = part; self.items = items }
     }
 
     public static let beforeFirst = "Before the first part"
@@ -280,11 +310,11 @@ public struct IA: Equatable, Sendable {
                                 text: c.text, quote: c.quote, replies: c.replies, resolved: c.resolved, link: ""))
             }
         }
-        let parts = main?.parts ?? []
+        let parts = partNames
         for f in feedback {
             let typed = f.part.trimmingCharacters(in: .whitespaces)
-            let found = parts.first { Self.plainPart($0.name) == Self.plainPart(typed) }
-            let group = typed.isEmpty ? Self.whole : found?.name ?? typed
+            let found = parts.first { Self.plainPart($0) == Self.plainPart(typed) }
+            let group = typed.isEmpty ? Self.whole : found ?? typed
             out.append(Item(itemId: f.id, docId: nil, place: f.done == nil ? .todo : .settled, group: group, who: f.who, from: f.from, at: f.at, text: f.text,
                             quote: f.quote, replies: [], resolved: false, link: f.link))
         }
@@ -292,7 +322,7 @@ public struct IA: Equatable, Sendable {
     }
 
     /// The items in these places by where they sit in the draft, newest first in each.
-    public func groups(_ places: Set<Place> = [.todo]) -> [Group] { Self.grouped(items.filter { places.contains($0.place) }, parts: (mainDoc?.parts ?? []).map(\.name)) }
+    public func groups(_ places: Set<Place> = [.todo]) -> [Group] { Self.grouped(items.filter { places.contains($0.place) }, parts: partNames) }
 
     static func grouped(_ items: [Item], parts: [String]) -> [Group] {
         var order: [String] = [beforeFirst] + parts
@@ -341,7 +371,7 @@ public struct IA: Equatable, Sendable {
 
     /// How a criterion stands from its own part of the draft: "4 to do", "3 answered", "nothing open"; nil when the draft has no such part.
     public func standing(_ c: Criterion) -> String? {
-        guard (mainDoc?.parts ?? []).contains(where: { c.covers($0.name) }) else { return nil }
+        guard partNames.contains(where: { c.covers($0) }) else { return nil }
         let own = items.filter { c.covers($0.group) && !($0.docId != nil && $0.group.hasPrefix("In the tab ")) }
         let todo = own.filter { $0.place == .todo }.count, answered = own.filter { $0.place == .answered }.count
         return todo > 0 ? "\(todo) to do" : answered > 0 ? "\(answered) answered" : "nothing open"

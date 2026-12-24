@@ -56,7 +56,7 @@ struct MoneyProjectCard: View {
             }
             Spacer(minLength: 8)
             Button { Task { await done(id) } } label: { Label("Done", systemImage: "checkmark") }
-                .buttonStyle(.bordered).accessibilityIdentifier("money-glance-did-\(id)")
+                .softButton().accessibilityIdentifier("money-glance-did-\(id)")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("money-glance-now-\(id)")

@@ -62,7 +62,7 @@ struct InboxFileControls: View {
                     }
                     .font(.nx(.caption, .medium))
                 }
-                .buttonStyle(.bordered)
+                .softButton()
                 .controlSize(.small)
                 .accessibilityIdentifier("inbox-file")
                 .accessibilityLabel("File in \(w.name)")

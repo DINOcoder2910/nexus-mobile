@@ -63,7 +63,7 @@ struct SubjectPage: View {
             Group {
                 switch tab.wrappedValue {
                 case .overview: if IA.kind(w) != nil { iaOverview(w) } else { overview(w) }
-                case .tasks: WorkstreamView(workstreamId: w.id)
+                case .tasks: WorkstreamView(workstreamId: w.id, inPage: true)
                 case .notebooks: notebooksTab(w)
                 case .study: StudyPage(workstreamId: w.id)
                 case .grades: GradesView(workstreamId: w.id)
@@ -76,6 +76,7 @@ struct SubjectPage: View {
         .background(Kit.page)
         .navigationTitle(w.name)
         .navigationBarTitleDisplayMode(.inline)
+        .titleOnPage()
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: { Label("Task", systemImage: "plus") }
@@ -134,6 +135,9 @@ struct SubjectPage: View {
         let p = store.planning
         let n = p.openCount(w.id)
         var parts = [n == 1 ? "1 open task" : "\(n) open tasks"]
+        // the questions its Claude left stand in its Tasks list too, and aren't counted as tasks ("2 open tasks" stood over three rows)
+        let asked = store.snapshot.tasks.values.filter { $0.workstream == w.id && !$0.done && Projects.isQuestion($0) }.count
+        if asked > 0 { parts.append(asked == 1 ? "1 question for you" : "\(asked) questions for you") }
         if let key = p.keyDates.first(where: { $0.workstream == w.id && ($0.due ?? "") >= store.today }), let due = key.due {
             let days = Days.between(store.today, due)
             parts.append(key.title + " " + (days == 0 ? "today" : days == 1 ? "tomorrow" : "in \(days) days"))
@@ -393,26 +397,29 @@ struct SubjectPage: View {
         if !sites.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 cardHead("Sites", link: "Browser") { BrowserModel.page(browserTab).space = w.id; BrowserModel.page(browserTab).showStart = true; go(.browser) }
-                ForEach(sites.prefix(6)) { b in
-                    Button {
-                        if let u = URL(string: b.url) { BrowserModel.page(browserTab).open(u); go(.browser) }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "globe").font(.system(size: 16)).foregroundStyle(Kit.muted)
-                                .frame(width: 34, height: 34).background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(b.name).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
-                                Text(WebLists.site(b.url)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                VStack(spacing: 0) {
+                    ForEach(Array(sites.prefix(6).enumerated()), id: \.element.id) { i, b in
+                        if i > 0 { Divider().padding(.leading, 56) }
+                        Button {
+                            if let u = URL(string: b.url) { BrowserModel.page(browserTab).open(u); go(.browser) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "globe").font(.system(size: 16)).foregroundStyle(Kit.muted)
+                                    .frame(width: 34, height: 34).background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(b.name).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
+                                    Text(WebLists.site(b.url)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                                }
+                                Spacer()
                             }
-                            Spacer()
+                            .padding(10)
+                            .contentShape(Rectangle())
                         }
-                        .padding(10)
-                        .kitSurface()
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("subject-site")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("subject-site")
                 }
+                .kitSurface()
             }
         }
     }

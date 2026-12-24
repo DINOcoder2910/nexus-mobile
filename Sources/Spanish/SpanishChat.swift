@@ -240,10 +240,10 @@ final class SpanishChat: Identifiable {
 
 /// The tutor's model (Sonnet or Opus), kept on the device; the laptop keeps its own.
 enum SpanishModel {
-    static let all: [(id: String, label: String)] = [("sonnet", "Sonnet 5.5"), ("opus", "Opus 5.5")]
+    static let all: [(id: String, label: String)] = [("sonnet", "Sonnet 5.6"), ("opus", "Opus 5.6")]
     static var current: String {
         get { UserDefaults.standard.string(forKey: "spanish.model") == "opus" ? "opus" : "sonnet" }
         set { UserDefaults.standard.set(newValue == "opus" ? "opus" : "sonnet", forKey: "spanish.model") }
     }
-    static func label(_ id: String) -> String { all.first { $0.id == id }?.label ?? "Sonnet 5.5" }
+    static func label(_ id: String) -> String { all.first { $0.id == id }?.label ?? "Sonnet 5.6" }
 }

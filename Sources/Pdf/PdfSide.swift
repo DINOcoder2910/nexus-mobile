@@ -66,7 +66,7 @@ private struct PdfContents: View {
             Text("This PDF has no contents of its own. Its pages are under Pages.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
-            List(rows) { r in
+            List(plain: true, rows) { r in
                 Button { go(r.outline) } label: {
                     Text(r.title).font(.nx(.subheadline, r.depth == 0 ? .semibold : .regular)).padding(.leading, CGFloat(r.depth) * 14)
                 }
@@ -174,7 +174,7 @@ private struct PdfComments: View {
         }
         VStack(spacing: 0) {
             HStack(spacing: 6) {
-                TextField("Find in comments", text: $query).textFieldStyle(.roundedBorder).font(.nx(.subheadline))
+                TextField("Find in comments", text: $query).textFieldStyle(.kit).font(.nx(.subheadline))
                 Menu {
                     Picker("Show", selection: $only) {
                         Text("Everything").tag(PdfMark.Group?.none)
@@ -192,7 +192,7 @@ private struct PdfComments: View {
                 Text(all.isEmpty ? "No comments or marks yet. Comment, Highlight, Draw and the other tools put them here." : "None match.")
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
-                List(shown) { i in row(i) }
+                List(plain: true, shown) { i in row(i) }
                     .listStyle(.plain)
             }
         }

@@ -119,7 +119,7 @@ struct MailView: View {
     }
 
     private var list: some View {
-        List {
+        List(plain: true) {
             Section {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -225,7 +225,7 @@ struct MailView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .overlay { if loading && rows.isEmpty { ProgressView() } }
+        .overlay { if loading && rows.isEmpty { LoadingNote(what: "Reading your mail", page: true) } }
         .refreshable { _ = try? await mail.call("mailSync"); await mail.refresh(); await load(quiet: true) }
         .contentMargins(.bottom, Device.isPhone ? 84 : 0, for: .scrollContent)
     }
@@ -548,10 +548,7 @@ private struct MailRowView: View {
 
 private struct MailEmpty: View {
     var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "envelope").font(.system(size: 30, weight: .light)).foregroundStyle(Kit.faint)
-            Text("Pick a conversation").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-        }
+        EmptyNote(title: "Pick a conversation", icon: "envelope")
         .accessibilityIdentifier("mail-empty")
     }
 }
@@ -563,8 +560,7 @@ private struct MailNotReady: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("MAIL").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).kerning(0.6)
-                Text("Your Gmail, beside your tasks").font(.nx(.largeTitle))
+                Text("Your Gmail, beside your tasks").font(.nx(.title, .bold)).foregroundStyle(Kit.ink)
                 Text("Read and answer your mail here. Claude Duet keeps doing the thinking: what it labels Needs reply shows at the top, and its drafts wait for you to finish and send. Nothing is ever sent unless you press Send.")
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
                 VStack(alignment: .leading, spacing: 8) {
@@ -621,7 +617,7 @@ struct MailReader: View {
                         Button { Task { await catchMeUp(c) } } label: {
                             Label(catchingUp ? "Reading…" : "Catch me up", systemImage: "sparkles").font(.nx(.callout, .medium))
                         }
-                        .buttonStyle(.bordered).tint(Theme.claude)
+                        .softButton().tint(Theme.claude)
                         .disabled(catchingUp)
                         .accessibilityIdentifier("mail-catchup-btn")
                     }
@@ -661,7 +657,7 @@ struct MailReader: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("mail-thread-error")
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(40)
+                    LoadingNote(what: "Opening the message", page: true).padding(40)
                 }
             }
             .padding(sizeClass == .compact ? 16 : 24)
@@ -693,7 +689,9 @@ struct MailReader: View {
     }
 
     @ViewBuilder private func header(_ c: MailBox.Conversation) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        // the iPhone has the icons on a line of their own: beside them a subject broke into four short lines
+        let layout = sizeClass == .compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
             Text(c.subject.isEmpty ? "(no subject)" : c.subject).font(.nx(.title2)).foregroundStyle(Kit.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("mail-subject")
@@ -732,6 +730,7 @@ struct MailReader: View {
                 }
                 .accessibilityIdentifier("mail-more")
             }
+            .padding(.leading, sizeClass == .compact ? -10 : 0)
         }
         HStack(spacing: 8) {
             HStack(spacing: 0) {
@@ -1044,6 +1043,17 @@ private struct MailMessageCard: View {
     }
 }
 
+/// The composer's small actions: a sign alone on the iPhone, where four with their words took three lines each.
+private struct ExtraLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        if Device.isPhone {
+            Label(configuration).labelStyle(.iconOnly).font(.nx(.body)).frame(width: 34, height: 34).contentShape(Rectangle())
+        } else {
+            Label(configuration).labelStyle(.titleAndIcon)
+        }
+    }
+}
+
 /// Writing: To, Cc, Subject and the words; Send (the only way anything is sent), Save draft, or throw it away.
 struct MailComposer: View {
     @State var draft: MailBox.Draft
@@ -1102,13 +1112,10 @@ struct MailComposer: View {
                     }
                     if showCc || !draft.cc.isEmpty { field("Cc", $draft.cc, id: "mail-cc") }
                     field("Subject", $draft.subject, id: "mail-subject-field")
-                    TextEditor(text: $draft.body)
-                        .font(.nx(.body))
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 260)
+                    // the one text part (RichTextField): the board's typing, / menu and tables; it goes as plain text and, with marks, HTML
+                    RichTextField(text: $draft.body, placeholder: "Write your email", minHeight: 260, size: 17, id: "mail-body")
                         .padding(.top, 8)
-                        .accessibilityIdentifier("mail-body")
-                    extras
+                    if !Device.isPhone { extras }
                     if let e = error {
                         Text(e).font(.nx(.subheadline)).foregroundStyle(Theme.late).padding(.top, 8).accessibilityIdentifier("mail-send-error")
                     }
@@ -1117,6 +1124,13 @@ struct MailComposer: View {
                 .padding(.top, 8)
             }
             .background(Kit.page)
+            // on the iPhone Attach, Photo, Templates and the reminder stand over the keyboard (under the words it covered them)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if Device.isPhone {
+                    extras.padding(.horizontal, 20).padding(.bottom, 10).background(Kit.page)
+                        .overlay(alignment: .top) { Rectangle().fill(Kit.line).frame(height: 1) }
+                }
+            }
             .onChange(of: draft.to) { _, line in Task { await look(line) } }
             .onChange(of: photo) { _, item in Task { await addPhoto(item) } }
             .task { if let v = try? await mail.call("mailTemplates", []) { templates = MailBox.templates(v) } }
@@ -1184,21 +1198,21 @@ struct MailComposer: View {
                 }
             }
             HStack(spacing: 14) {
-                Button { FilePicker.pick([.item]) { add($0) } } label: { Label("Attach", systemImage: "paperclip") }
+                Button { FilePicker.pick([.item]) { add($0) } } label: { Label("Attach", systemImage: "paperclip").labelStyle(ExtraLabel()) }
                     .accessibilityIdentifier("mail-attach")
-                PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }
+                PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo").labelStyle(ExtraLabel()) }
                     .accessibilityIdentifier("mail-attach-photo")
                 if !templates.isEmpty {
                     Menu {
                         ForEach(templates) { t in
                             Button(t.name) { use(t) }.accessibilityIdentifier("mail-tpl-\(t.name)")
                         }
-                    } label: { Label("Templates", systemImage: "rectangle.on.rectangle") }
+                    } label: { Label("Templates", systemImage: "rectangle.on.rectangle").labelStyle(ExtraLabel()) }
                     .accessibilityIdentifier("mail-templates")
                 }
                 Spacer()
                 if let r = draft.remind {
-                    Button { draft.remind = nil } label: { Label("If no reply, " + MailTimes.label(r, now: Date()), systemImage: "bell.fill") }
+                    Button { draft.remind = nil } label: { Label("If no reply, " + MailTimes.label(r, now: Date()), systemImage: "bell.fill").lineLimit(1) }
                         .accessibilityIdentifier("mail-remind-chip")
                 } else {
                     Menu {
@@ -1206,7 +1220,7 @@ struct MailComposer: View {
                             Button(c.label + " · " + MailTimes.label(c.ms, now: Date())) { draft.remind = c.ms }
                                 .accessibilityIdentifier("mail-remind-\(c.id)")
                         }
-                    } label: { Label("Remind me if no reply", systemImage: "bell") }
+                    } label: { Label("Remind me if no reply", systemImage: "bell").lineLimit(1) }
                     .accessibilityIdentifier("mail-remind")
                 }
             }
@@ -1281,7 +1295,7 @@ struct MailComposer: View {
         defer { busy = false }
         do {
             let thread = draft.threadId
-            var args = argsList(draft.args)
+            var args = withHtml(argsList(draft.args))
             if let t = at { args.append(("at", .number(t))) } else { args.append(("undo", .bool(true))) }
             let v = try await mail.call("mailSend", args)
             if let q = v["queued"]?.string {
@@ -1310,7 +1324,7 @@ struct MailComposer: View {
         busy = true
         defer { busy = false }
         do {
-            let v = try await mail.call("mailSaveDraft", argsList(draft.args))
+            let v = try await mail.call("mailSaveDraft", withHtml(argsList(draft.args)))
             if let d = v["draftId"]?.string { draft.draftId = d }
             mail.changed()
             store.toast = .init(message: "Saved in Drafts")
@@ -1320,4 +1334,13 @@ struct MailComposer: View {
     }
 
     private func argsList(_ v: JSONValue) -> [(String, JSONValue)] { v.object ?? [] }
+
+    /// The words as the mail's HTML part beside the plain text (the laptop's mailHtml): bold, lists and tables look as they did in the box.
+    private func withHtml(_ args: [(String, JSONValue)]) -> [(String, JSONValue)] {
+        let html: String = RichWords.shared.mailHtml(draft.body)
+        guard !html.isEmpty else { return args }
+        var out: [(String, JSONValue)] = args.filter { $0.0 != "html" }
+        out.append(("html", .string(html)))
+        return out
+    }
 }

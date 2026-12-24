@@ -24,7 +24,7 @@ struct WatchLessonButton: View {
 
     var body: some View {
         if lessons.count == 1, let only = lessons.first {
-            Button { playing = only } label: { Label("Watch", systemImage: "play.rectangle") }
+            Button { playing = only } label: { Label("Watch", systemImage: "play.rectangle").lineLimit(1).fixedSize() }
                 .buttonStyle(KitButtonStyle(kind: .tone, small: small))
                 .accessibilityIdentifier(testId)
         } else if !lessons.isEmpty {
@@ -32,7 +32,7 @@ struct WatchLessonButton: View {
                 ForEach(lessons) { l in
                     Button(l.title) { playing = l }
                 }
-            } label: { Label("Watch", systemImage: "play.rectangle") }
+            } label: { Label("Watch", systemImage: "play.rectangle").lineLimit(1).fixedSize() }
                 .buttonStyle(KitButtonStyle(kind: .tone, small: small))
                 .accessibilityIdentifier(testId)
         }

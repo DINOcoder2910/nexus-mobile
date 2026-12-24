@@ -124,7 +124,7 @@ struct SheetsBrowser: View {
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+            .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     chipMenu(label(unitOptions(all), filter.unit, "Any unit"), on: !filter.unit.isEmpty) { picker("Unit", $filter.unit, unitOptions(all)) }
@@ -137,7 +137,7 @@ struct SheetsBrowser: View {
             }
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Kit.page)
     }
 
     private func chipMenu<C: View>(_ text: String, on: Bool, @ViewBuilder _ content: () -> C) -> some View {
@@ -149,7 +149,7 @@ struct SheetsBrowser: View {
             .font(.nx(.callout, on ? .semibold : .regular))
             .foregroundStyle(on ? Theme.accent : .primary)
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(on ? Theme.accent.opacity(0.14) : Color(uiColor: .tertiarySystemFill), in: Capsule())
+            .background(on ? Theme.accent.opacity(0.14) : Kit.hover, in: Capsule())
         }
     }
 
@@ -372,27 +372,45 @@ struct SheetRow: View {
 }
 
 /// Small views in rows that wrap onto the next line when they don't fit.
+/// It wraps in place where it wrapped when it was measured: iOS rounds the width it gives to whole pixels, and a row that just fits
+/// wrapped in one and not in the other, so its height was wrong.
 struct FlowRow: Layout {
+    /// where the lines begin, for the widths it was asked about
+    typealias Cache = [(width: CGFloat, starts: Set<Int>)]
+    func makeCache(subviews: Subviews) -> Cache { [] }
+
     var spacing: CGFloat = 6
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    /// a view's own size, or wrapped to the row's width when it is wider than a whole row
+    private static func size(_ v: LayoutSubview, _ width: CGFloat) -> CGSize {
+        let s = v.sizeThatFits(.unspecified)
+        return s.width > width ? v.sizeThatFits(ProposedViewSize(width: width, height: nil)) : s
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         let w = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x > 0 && x + s.width > w { y += line + spacing; x = 0; line = 0 }
+        var starts = Set<Int>()
+        for (i, v) in subviews.enumerated() {
+            let s = Self.size(v, w)
+            if x > 0 && x + s.width > w { y += line + spacing; x = 0; line = 0; starts.insert(i) }
             x += s.width + spacing
             line = max(line, s.height)
             widest = max(widest, x - spacing)
         }
-        return CGSize(width: proposal.width ?? widest, height: y + line)
+        let width: CGFloat = proposal.width ?? widest
+        cache.removeAll { abs($0.width - width) < 0.01 }
+        if cache.count > 7 { cache.removeFirst() }
+        cache.append((width, starts))
+        return CGSize(width: width, height: y + line)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let measured = cache.filter { abs($0.width - bounds.width) < 1 }.min { abs($0.width - bounds.width) < abs($1.width - bounds.width) }?.starts
         var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + s.width > bounds.maxX { y += line + spacing; x = bounds.minX; line = 0 }
+        for (i, v) in subviews.enumerated() {
+            let s = Self.size(v, bounds.width)
+            if measured?.contains(i) ?? (x > bounds.minX && x + s.width > bounds.maxX) { y += line + spacing; x = bounds.minX; line = 0 }
             v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
             x += s.width + spacing
             line = max(line, s.height)

@@ -82,7 +82,7 @@ struct LibraryView: View {
     private func chip(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
             Text(t).font(.nx(.caption, .semibold)).padding(.horizontal, 10).padding(.vertical, 5)
-                .background(on ? Kit.selected : Kit.rests, in: Capsule())
+                .background(on ? Kit.selected : Kit.hover, in: Capsule())
                 .foregroundStyle(Kit.ink)
         }
         .buttonStyle(.plain)

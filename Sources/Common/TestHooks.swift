@@ -12,6 +12,9 @@ enum TestHooks {
             LiveActivities.paper = .init(key: "test", name: "Chemistry paper 2", end: Date().addingTimeInterval(45 * 60))
             LiveActivities.refresh()
         }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
@@ -396,6 +399,49 @@ enum TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestSchoolWeek`: sample data, then a school week as he has one: five or six periods a day, Monday to Friday, two free
+    /// afternoons. For every picture of a day or a week: the timetable BrowserTests leaves behind has one class on all day, which
+    /// made the Calendar's and Today's pictures look broken (Dec 22 2026).
+    static func schoolWeek(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let week: [(String, [Int], String, String)] = [
+            ("Physics HL", [1, 3, 4], "08:30", "09:45"), ("Chemistry HL", [2, 5], "08:30", "09:45"),
+            ("Chemistry HL", [1, 4], "10:00", "11:15"), ("Physics HL", [2, 5], "10:00", "11:15"),
+            ("Maths AA HL", [1, 2, 3, 5], "11:30", "12:45"), ("English", [3], "10:00", "11:15"),
+            ("Economics", [1, 2, 4], "13:30", "14:45"), ("Spanish", [3, 4], "15:00", "15:50"),
+        ]
+        let slots = week.map { t, d, a, b in "{\"days\": \(d), \"start\": \"\(a)\", \"end\": \"\(b)\", \"title\": \"\(t)\", \"place\": \"Room 204\"}" }
+        try? FolderAccess.write(store.folder.appendingPathComponent(Timetable.file), "{\n  \"slots\": [\(slots.joined(separator: ", "))]\n}\n")
+        store.reload()
+    }
+
+    /// `-NexusTestFullDays` (with `-NexusTestSchoolWeek`): today and the six days after it with planned work. Every day has a long
+    /// evening task at 16:00 and another that starts at 17:30 over it (an hour later today, where the sample has Q1–5 at 16:00); today and the day after tomorrow have more than fits; two
+    /// tasks come back every day. For the heads that say how full a day is, and the blocks that lie over each other (UITests/DayLoadTests).
+    static func fullDays(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        func has(_ title: String, _ day: String) -> Bool {
+            store.snapshot.tasks.values.contains { $0.title == title && !$0.done && $0.plannedDays.contains(day) }
+        }
+        let long = ["Past paper 2, timed", "Titration lab write-up", "Circular motion problem set", "Organic synthesis routes", "Past paper 1, timed", "Unit test on bonding", "Fields and orbits notes"]
+        let over = ["Reaction rates questions", "Mark the past paper", "Equilibrium worksheet", "Momentum questions", "Buffer calculations", "Capacitor questions", "Redox half-equations"]
+        let subjects = ["physics-hl", "chemistry-hl"]
+        for n in 0..<7 {
+            let day: String = Days.add(store.today, n)
+            if !has(long[n], day) { store.add(title: long[n], workstream: subjects[n % 2], plan: [PlanEntry(day: day, time: n == 0 ? "17:00" : "16:00")], est: "3h") }
+            if !has(over[n], day) { store.add(title: over[n], workstream: subjects[(n + 1) % 2], plan: [PlanEntry(day: day, time: n == 0 ? "18:30" : "17:30")], est: "1h") }
+            if n % 2 == 0 && n < 4 && !has("Revise the whole of unit \(n + 3)", day) {
+                store.add(title: "Revise the whole of unit \(n + 3)", workstream: subjects[(n / 2) % 2], plan: [PlanEntry(day: day, time: nil)], est: "4h")
+            }
+        }
+        for (title, est) in [("Organic flashcards", "15m"), ("Call Grandma", "10m")] where !store.snapshot.tasks.values.contains(where: { $0.title == title }) {
+            guard let id = store.add(title: title, workstream: "chemistry-hl", est: est), let t = store.task(id) else { continue }
+            store.setRepeat(t, NexusCore.Repeat(freq: "day"))
+        }
+        store.reload()
+        store.toast = nil
+    }
+
     /// `-NexusTestProject`: sample data, then the sample's Nexus project as its own Claude keeps it through the connector (nexus
     /// desktop/backend/src/projects.rs): a stage, goal and next milestone, two log entries, a question for you and a message from
     /// another project's Claude (UITests/ProjectPageTests).
@@ -497,6 +543,14 @@ enum TestHooks {
         store.toast = nil
     }
 
+    /// `-NexusTestDayOld`: the sample made anew as if it were yesterday (a run across 4 am): most days of the Month are empty and the
+    /// bank holds what slipped. The iPad's Planner froze on Month in that folder (WorkstreamsAndPlannerTests, Dec 23 2026).
+    static func dayOld(_ store: NexusStore) {
+        try? FileManager.default.removeItem(at: store.folder)
+        try? SampleFolder.make(at: store.folder, today: Days.add(store.today, -1))
+        store.reload()
+    }
+
     /// `-NexusTestFourViews`: sample data, then deadlines today on two tasks planned today, the Redox worksheet (no time) and Q1–5
     /// (at 16:00), so the Planner, the Calendar and the task rows show each once (UITests/FourViewsTests, Dec 20 2026).
     static func fourViews(_ store: NexusStore) {
@@ -523,6 +577,11 @@ enum TestHooks {
         // "due tomorrow" (round 1 of Dec 7)
         let dues: [(String, Int)] = [("smpb", 0), ("smp8", 1)]
         for (id, n) in dues {
+            // planned today too: in a sample made before 4 am they were yesterday's by now, and the shutdown listed only one
+            if let t = store.task(id), !t.plannedDays.contains(store.today) {
+                _ = try? TaskEditor(root: store.folder).plan(t, on: store.today, time: nil, in: store.snapshot)
+                store.reload()
+            }
             let day: String = Days.add(store.today, n)
             if let t = store.task(id), t.due != day {
                 _ = try? TaskEditor(root: store.folder).setDue(t, day, in: store.snapshot)
@@ -594,7 +653,7 @@ enum TestHooks {
     }
 
     /// `-NexusTestIAs`: a Physics IA with a teacher's comments read from its Doc, one added by hand and a hand-in in 26 days, and a
-    /// Maths IA nothing is linked to; each run starts from them (UITests/IAsTests)
+    /// Maths IA written in LaTeX on Overleaf; each run starts from them (UITests/IAsTests)
     static func ias(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let due: String = Days.add(store.today, 26)
@@ -617,6 +676,9 @@ enum TestHooks {
                 + "    label: The one you're writing\n    main: true\nfeedback:\n  - id: f1\n    who: Mr Lopez\n    from: in person\n    at: 2026-12-01\n    part: Conclusion\n    text: Say what the gradient means\n"),
             ("projects/physics-ia/ia-docs.json", docs),
             ("projects/maths-ia/workstream.yaml", "id: maths-ia\nname: Maths IA\ncolor: green\nkind: project\nstatus: active\n"),
+            ("projects/maths-ia/latex.yaml", "main: main.tex\noverleaf:\n  project: 0123456789abcdef01234567\n"),
+            ("projects/maths-ia/latex/main.tex", "\\documentclass{article}\n\\begin{document}\n\\section{The cone}\nA cone.\n\\section{Evaluation}\nIt leaks.\n"
+                + "\\begin{thebibliography}{9}\n\\bibitem{a} A Book on Cones. 2001.\n\\end{thebibliography}\n\\end{document}\n"),
         ]
         for (path, text) in files {
             let url = store.folder.appendingPathComponent(path)

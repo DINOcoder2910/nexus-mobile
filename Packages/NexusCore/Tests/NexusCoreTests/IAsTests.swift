@@ -62,6 +62,28 @@ final class IAsTests: XCTestCase {
         XCTAssertNotNil(ia("question: [").problem)
     }
 
+    /// A draft in LaTeX (the core reads the files; nexus ialatex.rs tests that): its parts place the feedback, unless a Google Doc is linked.
+    func testLatexDraft() throws {
+        let v = try JSONValue.parse(#"{"latex": {"overleaf": true, "parts": [{"name": "1 The cone"}, {"name": "2 Evaluation"}], "sourcesList": ["A Book. 2001."]}}"#)
+        let id = "0123456789abcdef01234567"
+        let l = IA.latex(v["latex"], yaml: "main: main.tex\noverleaf:\n  project: \(id)\n", pages: 14)
+        XCTAssertEqual(l, IA.Latex(overleaf: URL(string: "https://www.overleaf.com/project/" + id), pages: 14, parts: ["1 The cone", "2 Evaluation"], sources: ["A Book. 2001."]))
+        XCTAssertEqual(l?.name, "Overleaf draft")
+        XCTAssertNil(IA.latex(.null, yaml: nil, pages: nil))
+        let plain = IA.latex(v["latex"], yaml: "overleaf: {project: ../x}", pages: 0)
+        XCTAssertNil(plain?.overleaf)
+        XCTAssertNil(plain?.pages)
+        var a = IA(kind: .maths, yaml: "feedback:\n  - id: f1\n    part: the cone\n    text: Say how thick\n", docs: nil)
+        XCTAssertEqual(a.groups().map(\.part), ["the cone"])
+        a.latex = l
+        XCTAssertEqual(a.groups().map(\.part), ["1 The cone"])
+        XCTAssertEqual(a.sources, ["A Book. 2001."])
+        var b = ia(kept)
+        b.latex = l
+        XCTAssertNil(b.latexDraft)
+        XCTAssertEqual(b.partNames, [])
+    }
+
     func testTickAndUntick() throws {
         let on = try IAEdit.tick(kept, comment: "c9", day: "2026-12-23")
         XCTAssertEqual(on, kept.replacingOccurrences(of: "  AAAB-x_1: 2026-12-21\n", with: "  AAAB-x_1: 2026-12-21\n  c9: 2026-12-23\n"))

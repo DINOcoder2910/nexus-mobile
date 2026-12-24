@@ -106,7 +106,9 @@ struct KeyDateCard: View {
                     Text(n < 0 ? "\(-n) day\(n == -1 ? "" : "s") late" : n == 0 ? "Today" : n == 1 ? "Tomorrow" : "\(n) days")
                         .font(.nx(size: 22, .bold, display: true))
                         .foregroundStyle(n < 0 ? Theme.late : n <= 3 ? Theme.soon : Kit.ink)
-                    Text(Days.label(k.task.due ?? "")).font(.nx(.caption)).foregroundStyle(Kit.faint)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    // Today and Tomorrow say the day themselves (beside the date, an iPhone's card broke the word in two: "Tomorr / ow")
+                    if n != 0 && n != 1 { Text(Days.label(k.task.due ?? "")).font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1) }
                 }
                 Spacer(minLength: 10)
                 HStack(spacing: 3) {
@@ -116,7 +118,7 @@ struct KeyDateCard: View {
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .topLeading)
             .kitSurface(Kit.rests, radius: 16)
         }
         .buttonStyle(.plain)
@@ -278,7 +280,7 @@ struct NextUpCard: View {
 
     private func words(_ color: Color, _ start: Int?) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(when(start)).font(.nx(.caption, .semibold)).tracking(0.3).foregroundStyle(color)
+            Text(when(start)).font(.nx(.footnote, .semibold)).foregroundStyle(color)
             Text(task.text).font(.nx(size: 22, .semibold, display: true)).foregroundStyle(Kit.ink).lineLimit(2)
             HStack(spacing: 12) {
                 HStack(spacing: 5) { SubjectDot(color: color); Text(store.workstreamName(task)) }
@@ -320,10 +322,10 @@ struct NextUpCard: View {
     }
 
     private func when(_ start: Int?) -> String {
-        guard let s = start else { return "NEXT UP" }
+        guard let s = start else { return "Next up" }
         let d = s - v.now
-        if d <= 0 { return "NOW · SINCE \(TimeWords.clockAp(s).uppercased())" }
-        return "NEXT UP · \(TimeWords.clockAp(s).uppercased()), IN " + (d < 60 ? "\(d) MIN" : TimeWords.dur(d).uppercased())
+        if d <= 0 { return "Now · since \(TimeWords.clockAp(s))" }
+        return "Next up · \(TimeWords.clockAp(s)), in " + (d < 60 ? "\(d) min" : TimeWords.dur(d))
     }
 }
 

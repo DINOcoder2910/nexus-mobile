@@ -38,7 +38,7 @@ struct MathsCheckView: View {
                     editor
                     HStack(spacing: 10) {
                         Button { fromBoard() } label: { Label("From the board", systemImage: "text.viewfinder") }
-                            .buttonStyle(.bordered)
+                            .softButton()
                             .disabled(reading)
                             .accessibilityIdentifier("maths-from-board")
                         if reading {
@@ -47,7 +47,7 @@ struct MathsCheckView: View {
                         }
                         Spacer(minLength: 0)
                         Button { check() } label: { Label("Check", systemImage: "checkmark") }
-                            .buttonStyle(.borderedProminent).tint(TutorStyle.brand)
+                            .mainButton().tint(TutorStyle.brand)
                             .disabled(lines.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("maths-check")
                     }
@@ -110,7 +110,7 @@ struct MathsCheckView: View {
             }
         }
         .padding(8)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     /// One row a written line: ✓ follows, ✗ the slip, – not compared (the first line, or one it couldn't read), with why.
@@ -130,7 +130,7 @@ struct MathsCheckView: View {
     private func lineRow(_ text: String, _ c: RustCore.Maths.Line, first: Bool) -> some View {
         let mark = c.ok == true ? "checkmark.circle.fill" : c.ok == false ? "xmark.circle.fill" : "minus.circle"
         let tint: Color = c.ok == true ? .green : c.ok == false ? .red : .secondary
-        let fill: Color = first ? Color.red.opacity(0.09) : Color(uiColor: .secondarySystemBackground)
+        let fill: Color = first ? Color.red.opacity(0.09) : Kit.rests
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: mark).foregroundStyle(tint)
             VStack(alignment: .leading, spacing: 3) {
@@ -162,7 +162,7 @@ struct MathsCheckView: View {
             }
             if r.first != nil {
                 Button { hint(r) } label: { Label("Ask the tutor for a hint", systemImage: "lightbulb") }
-                    .buttonStyle(.borderedProminent).tint(TutorStyle.brand)
+                    .mainButton().tint(TutorStyle.brand)
                     .disabled(tutor.busy)
                     .accessibilityIdentifier("maths-hint")
             }

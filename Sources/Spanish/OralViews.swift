@@ -195,7 +195,7 @@ struct OralPicture: View {
         if let url, let img = UIImage(contentsOfFile: url.path) {
             Image(uiImage: img).resizable().scaledToFill().clipShape(RoundedRectangle(cornerRadius: 8))
         } else {
-            RoundedRectangle(cornerRadius: 8).fill(Kit.rests)
+            RoundedRectangle(cornerRadius: 8).fill(Kit.hover)
                 .overlay(Image(systemName: "waveform").foregroundStyle(.tertiary))
         }
     }
@@ -216,7 +216,7 @@ struct OralDetail: View {
         Group {
             if let o = h.oral(oralId), let w = store.workstream(workstreamId) {
                 ScrollView { content(o, w, h).padding(16).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity) }
-                    .background(Color(.systemGroupedBackground))
+                    .background(Kit.page)
             } else {
                 EmptyNote(title: "This oral is gone", icon: "questionmark.folder")
             }
@@ -290,7 +290,7 @@ struct OralDetail: View {
                     Button { problem = player.toggle(u) } label: {
                         Label(player.playing ? "Pause the recording" : "Play the recording", systemImage: player.playing ? "pause.fill" : "play.fill")
                     }
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .accessibilityIdentifier("oral-play")
                 } else {
                     Text("Recording: \(o.recording) (on the laptop)").font(.nx(.caption)).foregroundStyle(.secondary)
@@ -366,7 +366,7 @@ struct OralDetail: View {
         VStack(alignment: .leading, spacing: 8) { c() }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: Kit.surfaceRadius))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius))
     }
 }
 
@@ -406,7 +406,7 @@ struct OralAddSheet: View {
                             Text("Recording " + OralMic.time(mic.seconds)).monospacedDigit()
                             Spacer()
                             Button("Stop") { if let u = mic.stop() { file = u; fileNote = "Recorded here, " + OralMic.time(mic.seconds) } }
-                                .buttonStyle(.borderedProminent)
+                                .mainButton()
                                 .accessibilityIdentifier("oral-i-stop")
                         }
                     } else {
@@ -561,7 +561,7 @@ struct OralListeningTest: View {
             HStack {
                 if recording == l.id {
                     Button { if let u = mic.stop() { done[l.id] = u }; recording = nil } label: { Label("Stop " + OralMic.time(mic.seconds), systemImage: "stop.fill") }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .accessibilityIdentifier("oral-t-stop")
                 } else {
                     Button {
@@ -569,7 +569,7 @@ struct OralListeningTest: View {
                             if let why = await mic.start() { problem = why } else { recording = l.id }
                         }
                     } label: { Label(done[l.id] == nil ? "Record" : "Again", systemImage: "mic") }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .disabled(mic.on)
                         .accessibilityIdentifier("oral-t-rec-\(l.id)")
                 }

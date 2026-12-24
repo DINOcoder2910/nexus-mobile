@@ -83,7 +83,11 @@ struct IAFeedbackSheet: View {
             } else { focused = true }
         }
         .task(id: workstream) {
-            ia = store.workstream(workstream).flatMap { IA.load(store.folder, $0) }
+            let w = store.workstream(workstream), folder = store.folder
+            var now = w.flatMap { IA.load(folder, $0) }
+            if let w { now?.latex = await IAFacts.latex(folder, w) }
+            if Task.isCancelled { return }
+            ia = now
             if start.editing == nil && !parts.contains(part) { part = "" }
         }
     }
@@ -95,7 +99,7 @@ struct IAFeedbackSheet: View {
 
     /// The draft's own parts, else what it is marked on; and the part it already has.
     private var parts: [String] {
-        var out: [String] = (ia?.mainDoc?.parts ?? []).map(\.name).filter { !$0.isEmpty }
+        var out: [String] = (ia?.partNames ?? []).filter { !$0.isEmpty }
         if out.isEmpty, let k = ia?.kind { out = k.criteria.map(\.name) }
         var seen: Set<String> = []
         out = out.filter { seen.insert($0).inserted }

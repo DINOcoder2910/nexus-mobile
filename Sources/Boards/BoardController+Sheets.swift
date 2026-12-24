@@ -120,7 +120,7 @@ extension BoardController {
                 var c = UIButton.Configuration.filled()
                 c.cornerStyle = .capsule
                 c.image = UIImage(systemName: "doc.text", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .medium))
-                c.baseBackgroundColor = .secondarySystemBackground
+                c.baseBackgroundColor = Kit.ui.rests
                 c.baseForegroundColor = .secondaryLabel
                 let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.openCleanPrintout(id) })
                 b.accessibilityLabel = "The PDF on its own"
