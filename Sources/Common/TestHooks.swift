@@ -916,6 +916,7 @@ enum TestHooks {
             }
         }
         for (file, text) in files { try? FolderAccess.write(store.folder.appendingPathComponent(file), text) }
+        SharedBackend.shared.changed(Array(files.keys))
         store.reload()
     }
 
