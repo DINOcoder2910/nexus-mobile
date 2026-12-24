@@ -216,7 +216,7 @@ struct StudyGroupPage: View {
                     if s.going.contains(msg.me) {
                         Label("You're in", systemImage: "checkmark").font(.nx(.footnote, .semibold)).foregroundStyle(Theme.accent).accessibilityIdentifier("friends-session-in")
                     } else {
-                        Button("Join") { act { try await msg.rsvp(g.id, s.id, true) } }.buttonStyle(.borderedProminent).accessibilityIdentifier("friends-session-join")
+                        Button("Join") { act { try await msg.rsvp(g.id, s.id, true) } }.mainButton().accessibilityIdentifier("friends-session-join")
                     }
                 }
                 .padding(14)
@@ -229,7 +229,7 @@ struct StudyGroupPage: View {
                 Spacer()
                 ForEach([25, 50, 90], id: \.self) { m in
                     Button("\(m) min") { act { try await msg.startSession(g.id, mins: m, title: StudyShare.mine()?.what ?? "Study session") } }
-                        .buttonStyle(.bordered).accessibilityIdentifier("friends-session-\(m)")
+                        .softButton().accessibilityIdentifier("friends-session-\(m)")
                 }
             }
             .accessibilityElement(children: .contain)

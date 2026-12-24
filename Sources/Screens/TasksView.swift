@@ -154,6 +154,7 @@ struct TasksView: View {
         .refreshable { store.reload() }
         .sheet(isPresented: $tidy) { NavigationStack { TidyView(list: "tasks") } }
         .navigationTitle(lens == .someday ? "Someday" : "Tasks")
+        .titleOnScroll(lens == .someday ? "Someday" : "Tasks")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("tasks")
     }
@@ -164,9 +165,10 @@ struct TasksView: View {
         let all = count(p, .all), dl = count(p, .deadlines), sl = count(p, .slipped), wt = count(p, .waiting)
         let hiddenAll = TaskLenses.count(p, .all) - all
         return VStack(alignment: .leading, spacing: 4) {
-            Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            // (on All it would say "Open tasks" over "Tasks" over "20 open tasks")
+            if lens != .all && lens != .someday { Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
             HStack(alignment: .firstTextBaseline) {
-                Text("Tasks").font(.nx(size: Device.isPhone ? 30 : 36, .bold, display: true)).foregroundStyle(Kit.ink)
+                Text(lens == .someday ? "Someday" : "Tasks").font(.nx(size: Device.isPhone ? 30 : 36, .bold, display: true)).foregroundStyle(Kit.ink)
                 Spacer()
                 Button { store.capture = .init(workstream: subjects.count == 1 && !subjects.contains("inbox") ? subjects.first : nil, parent: nil, plan: nil) } label: {
                     Label("New task", systemImage: "plus")
@@ -174,11 +176,17 @@ struct TasksView: View {
                 .buttonStyle(.kitPrimary)
                 .accessibilityIdentifier("new-task")
             }
+            if lens == .someday {
+                Text("Parked until you want them, and out of the other lists.")
+                    .font(.nx(.body)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("tasks-sum")
+            } else {
             (Text("\(all) open task\(all == 1 ? "" : "s")").fontWeight(.semibold).foregroundColor(Kit.ink)
                 + Text(", \(dl) with a deadline, \(sl) slipped, \(wt) waiting on someone.")
                 + Text(hideWs.isEmpty && hideTags.isEmpty ? "" : " \(hiddenAll) more in what you hid.").foregroundColor(Kit.faint))
                 .font(.nx(.body)).foregroundStyle(Kit.muted)
                 .accessibilityIdentifier("tasks-sum")
+            }
         }
     }
 
@@ -280,7 +288,7 @@ struct TasksView: View {
         // Tidy up sits with Find, not in the switches: there it made the row too wide for a portrait iPad, the switches spilled
         // past the left edge and a tap on List missed (train 12 run 3, TasksLookTests)
         let tidyButton = Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles").font(.nx(.subheadline)) }
-            .buttonStyle(.bordered).tint(Theme.accent).fixedSize()
+            .softButton().tint(Theme.accent).fixedSize()
             .accessibilityIdentifier("tasks-tidy")
         // Views: this lens, these filters and this look under a name, shared with the laptop (TaskViewsMenu, views/tasks.json)
         let viewsMenu = TaskViewsMenu(current: { name in
@@ -298,10 +306,50 @@ struct TasksView: View {
                 hideLensesRaw = hideLenses.filter { $0 != v.lens.laptopId }.joined(separator: "|")
             }
         })
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { segs; Spacer(minLength: 8); viewsMenu; tidyButton; findField.frame(width: 240); count }
-            VStack(alignment: .leading, spacing: 10) { segs; HStack(spacing: 10) { findField; viewsMenu; tidyButton; count } }
+        return Group {
+            if Device.isPhone {
+                // one line on the iPhone (Dec 22 2026): Find, how the list looks, saved views. The switches took three rows and the chips
+                // five more, so no task was on the first screen
+                HStack(spacing: 8) {
+                    findField
+                    lookMenu
+                    viewsMenu.labelStyle(.iconOnly)
+                    if shown != total || hidden > 0 { count }
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { segs; Spacer(minLength: 8); viewsMenu; tidyButton; findField.frame(width: 240); count }
+                    VStack(alignment: .leading, spacing: 10) { segs; HStack(spacing: 10) { findField; viewsMenu; tidyButton; count } }
+                }
+            }
         }
+    }
+
+    /// How the list looks, on the iPhone: cards or a list, grouped how, the shortest first, and Tidy up (switches on the iPad)
+    private var lookMenu: some View {
+        Menu {
+            Picker("Show as", selection: $view) {
+                Label("Cards", systemImage: "rectangle.grid.1x2").tag("cards")
+                Label("List", systemImage: "list.bullet").tag("list")
+            }
+            Picker("Group", selection: $group) {
+                Label("In order", systemImage: "arrow.down").tag("none")
+                Label("By subject", systemImage: "circle.grid.2x1").tag("subject")
+                Label("By day", systemImage: "calendar").tag("when")
+            }
+            Toggle(isOn: $shortFirst) { Label("Shortest first", systemImage: "hourglass") }
+            Divider()
+            Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles") }.accessibilityIdentifier("tasks-tidy")
+        } label: {
+            let changed = group != "none" || shortFirst
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(changed ? Theme.accent : Kit.ink)
+                .frame(width: 38, height: 34)
+                .background(changed ? Kit.accentWash : Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+        }
+        .accessibilityLabel("How the list looks")
+        .accessibilityIdentifier("tasks-look")
     }
 
     // MARK: the subject and tag chips
@@ -322,64 +370,77 @@ struct TasksView: View {
         return (order, counts, tagCounts)
     }
 
+    /// The subjects then the tags, to narrow the list by: on the iPad they wrap, on the iPhone they are one line that slides.
     @ViewBuilder
     private func chips(_ pool: [NexusTask], _ raw: [NexusTask]) -> some View {
         let c = chipCounts(pool)
-        let order = c.order, counts = c.counts, tagCounts = c.tags
-        let wsName = { (k: String) -> String in k == "inbox" ? "Inbox" : store.workstream(k)?.name ?? k }
-        if order.count > 1 || !subjects.isEmpty || !hideWs.isEmpty {
-            FlowRow(spacing: 8) {
-                ForEach(order, id: \.self) { k in
-                    let on = subjects.contains(k)
-                    let ws = k == "inbox" ? nil : k
-                    chip(on: on, dot: store.color(workstream: ws), title: wsName(k), count: counts[k] ?? 0) {
-                        if on { subjects.remove(k) } else { subjects.insert(k) }
+        let hasSubjects = c.order.count > 1 || !subjects.isEmpty || !hideWs.isEmpty
+        if hasSubjects || !c.tags.isEmpty || !hideTags.isEmpty {
+            Group {
+                if Device.isPhone {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) { chipRow(c, raw, subjects: hasSubjects) }.padding(.horizontal, 16)
                     }
-                    .contextMenu { chipMenu(only: { subjects = [k] }, hide: { hide(ws: k) }, name: wsName(k)) }
-                }
-                if !subjects.isEmpty { Button("Clear") { subjects = [] }.font(.nx(.footnote)).foregroundStyle(Kit.muted).buttonStyle(.plain).padding(.vertical, 6) }
-                // Hide…: a place to leave out (also: press and hold a chip)
-                if order.count > 1 {
-                    Menu {
-                        ForEach(order, id: \.self) { k in Button(wsName(k)) { hide(ws: k) }.accessibilityIdentifier("hide-ws-\(k)") }
-                    } label: { Label("Hide…", systemImage: "eye.slash").font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.vertical, 6) }
-                    .accessibilityIdentifier("hide-ws")
-                }
-                ForEach(hideWs, id: \.self) { k in
-                    let ws = k == "inbox" ? nil : k
-                    hiddenChip(dot: store.color(workstream: ws), title: wsName(k), count: raw.filter { wsKey($0) == k }.count) {
-                        hideWsRaw = hideWs.filter { $0 != k }.joined(separator: "|")
-                    }
-                    .accessibilityIdentifier("chip-hidden-ws-\(k)")
+                    .accessibilityElement(children: .contain)
+                    .padding(.horizontal, -16)
+                } else {
+                    FlowRow(spacing: 8) { chipRow(c, raw, subjects: hasSubjects) }
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("subject-chips")
         }
-        if !tagCounts.isEmpty || !hideTags.isEmpty {
-            FlowRow(spacing: 8) {
-                Text("Tags").font(.nx(.footnote)).foregroundStyle(Kit.faint).padding(.vertical, 6)
-                ForEach(tagCounts.keys.sorted(), id: \.self) { t in
-                    let on = tags.contains(t)
-                    chip(on: on, dot: nil, title: "#" + t, count: tagCounts[t] ?? 0) { if on { tags.remove(t) } else { tags.insert(t) } }
-                        .contextMenu { chipMenu(only: { tags = [t] }, hide: { hide(tag: t) }, name: "#" + t) }
-                }
-                if !tags.isEmpty { Button("Clear") { tags = [] }.font(.nx(.footnote)).foregroundStyle(Kit.muted).buttonStyle(.plain).padding(.vertical, 6) }
-                ForEach(hideTags, id: \.self) { t in
-                    hiddenChip(dot: nil, title: "#" + t, count: raw.filter { $0.tags.contains(t) }.count) {
-                        hideTagsRaw = hideTags.filter { $0 != t }.joined(separator: "|")
-                    }
-                    .accessibilityIdentifier("chip-hidden-tag-\(t)")
-                }
-                if hideWs.count + hideTags.count > 1 {
-                    Button("Show all") { withAnimation(Kit.snap) { hideWsRaw = ""; hideTagsRaw = "" } }
-                        .font(.nx(.footnote)).foregroundStyle(Kit.muted).buttonStyle(.plain).padding(.vertical, 6)
-                        .accessibilityIdentifier("chips-show-all")
-                }
+    }
+
+    @ViewBuilder
+    private func chipRow(_ c: (order: [String], counts: [String: Int], tags: [String: Int]), _ raw: [NexusTask], subjects hasSubjects: Bool) -> some View {
+        let wsName = { (k: String) -> String in k == "inbox" ? "Inbox" : store.workstream(k)?.name ?? k }
+        // Hide…: a place to leave out (also: press and hold a chip); first on the iPhone's line, where the end is off screen
+        let hideMenu = Menu {
+            ForEach(c.order, id: \.self) { k in Button(wsName(k)) { hide(ws: k) }.accessibilityIdentifier("hide-ws-\(k)") }
+        } label: {
+            Group {
+                if Device.isPhone { Image(systemName: "eye.slash").accessibilityLabel("Hide…") } else { Label("Hide…", systemImage: "eye.slash") }
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("tag-chips")
+            .font(.nx(.footnote)).foregroundStyle(Kit.muted).frame(height: 28).padding(.trailing, 2)
         }
+        .accessibilityIdentifier("hide-ws")
+        if hasSubjects {
+            if Device.isPhone && c.order.count > 1 { hideMenu }
+            ForEach(c.order, id: \.self) { k in
+                let on = subjects.contains(k)
+                chip(on: on, dot: store.color(workstream: k == "inbox" ? nil : k), title: wsName(k), count: c.counts[k] ?? 0) {
+                    if on { subjects.remove(k) } else { subjects.insert(k) }
+                }
+                .contextMenu { chipMenu(only: { subjects = [k] }, hide: { hide(ws: k) }, name: wsName(k)) }
+            }
+            ForEach(hideWs, id: \.self) { k in
+                hiddenChip(dot: store.color(workstream: k == "inbox" ? nil : k), title: wsName(k), count: raw.filter { wsKey($0) == k }.count) {
+                    hideWsRaw = hideWs.filter { $0 != k }.joined(separator: "|")
+                }
+                .accessibilityIdentifier("chip-hidden-ws-\(k)")
+            }
+        }
+        ForEach(c.tags.keys.sorted(), id: \.self) { t in
+            let on = tags.contains(t)
+            chip(on: on, dot: nil, title: "#" + t, count: c.tags[t] ?? 0) { if on { tags.remove(t) } else { tags.insert(t) } }
+                .contextMenu { chipMenu(only: { tags = [t] }, hide: { hide(tag: t) }, name: "#" + t) }
+        }
+        ForEach(hideTags, id: \.self) { t in
+            hiddenChip(dot: nil, title: "#" + t, count: raw.filter { $0.tags.contains(t) }.count) {
+                hideTagsRaw = hideTags.filter { $0 != t }.joined(separator: "|")
+            }
+            .accessibilityIdentifier("chip-hidden-tag-\(t)")
+        }
+        if !subjects.isEmpty || !tags.isEmpty { quiet("Clear") { subjects = []; tags = [] }.accessibilityIdentifier("chips-clear") }
+        if hideWs.count + hideTags.count > 1 { quiet("Show all") { hideWsRaw = ""; hideTagsRaw = "" }.accessibilityIdentifier("chips-show-all") }
+        if hasSubjects && !Device.isPhone && c.order.count > 1 { hideMenu }
+    }
+
+    /// a word to press at the end of the chips
+    private func quiet(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(title) { withAnimation(Kit.snap) { action() } }
+            .font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted).buttonStyle(.plain).frame(height: 28)
     }
 
     /// a chip's press-and-hold menu: only this, or hide it
@@ -611,6 +672,8 @@ enum TaskTree {
 struct TaskTreeRow: View {
     let row: TaskTree.Row
     @Binding var folded: Set<String>
+    /// whether any row of its list folds: with none, the words begin at the edge (the chevrons' column stood empty)
+    var folds = true
     var showWorkstream = false
 
     var body: some View {
@@ -630,7 +693,7 @@ struct TaskTreeRow: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(isFolded ? "Show subtasks" : "Hide subtasks")
-            } else {
+            } else if folds {
                 Color.clear.frame(width: 22, height: 30)
             }
             // A root shows its crumb (a subtask whose parent is done); indented rows sit under their parent already.

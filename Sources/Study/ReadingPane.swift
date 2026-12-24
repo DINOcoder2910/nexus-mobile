@@ -126,7 +126,7 @@ struct ReadingPane: View {
     }
 
     private func section(_ t: String) -> some View {
-        Text(t.uppercased()).font(.nx(.caption2, .semibold)).foregroundStyle(.secondary).padding(.top, 2)
+        Text(t).font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink).padding(.top, 2)
     }
 
     private func unitRow(_ u: JSONValue) -> some View {

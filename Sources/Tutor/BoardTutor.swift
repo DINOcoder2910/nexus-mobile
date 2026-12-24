@@ -549,7 +549,8 @@ extension BoardController {
         c.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 9, bottom: 8, trailing: 9)
         c.cornerStyle = .medium
         let b = TutorHoldButton(configuration: c)
-        b.tintColor = .label
+        // blue and the sparkle mean Claude, here too
+        b.tintColor = Theme.uiDynamic(Tok.claude)
         b.accessibilityLabel = "Tutor: hold to ask, tap to type"
         b.toolTip = "Tutor: hold to ask, tap to type"
         b.onTap = { [weak self] in self?.toggleTutorPanel() }

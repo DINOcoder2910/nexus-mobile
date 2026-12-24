@@ -57,12 +57,14 @@ class LessonVideosTests: XCTestCase {
     func reachRow(_ id: String) -> Bool {
         let row = el(id)
         let shelf = el("shelf-learn")
+        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
+        let top = el("start-studying")
         _ = shelf.waitForExistence(timeout: 15)
         var index: Int?
         var n = 0
         while !(row.exists && row.isHittable) && n < 14 {
             if index == nil {
-                let probe = shelf.exists ? shelf : row
+                let probe = shelf.exists ? shelf : row.exists ? row : top
                 if probe.exists {
                     let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
                     index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }

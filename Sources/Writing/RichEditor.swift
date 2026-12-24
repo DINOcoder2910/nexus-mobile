@@ -32,12 +32,20 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
 
     weak var session: WritingSession?
+    /// A text box outside a board (RichTextField.swift) has no session: it hears the page through these instead.
+    var onChange: ((String) -> Void)?
+    var onSize: ((CGFloat) -> Void)?
+    var onFocus: ((Bool) -> Void)?
+    var onCaret: (() -> Void)?
+    var onReloaded: (() -> Void)?
     let web: RichWebView
     private(set) var loaded = false
     private var waiting: [String] = []
     private(set) var state = State()
     /// The words' height in the page (points at the session's styling scale).
     private(set) var contentHeight: CGFloat = 0
+    /// Where an open menu (/, a table's) ends in the page; 0 with none open.
+    private(set) var menuBottom: CGFloat = 0
     /// Comment rectangles asked for, by request.
     private var asks: [Int: ([CGRect?]) -> Void] = [:]
     private var askId = 0
@@ -59,6 +67,14 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         return e
     }
 
+    /// An editor for a text box outside a board (RichTextField): no session, the box's closures instead.
+    static func takeForField() -> RichEditor {
+        let e = idle.popLast() ?? RichEditor()
+        e.session = nil
+        e.web.session = nil
+        return e
+    }
+
     /// The session is over: the page is emptied and kept for the next block.
     func release() {
         call("rich.close()")
@@ -68,8 +84,11 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.accessory = nil
         session = nil
         web.session = nil
+        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil
+        web.accessibilityIdentifier = nil
         state = State()
         contentHeight = 0
+        menuBottom = 0
         if RichEditor.idle.count < 2 { RichEditor.idle.append(self) }
     }
 
@@ -174,9 +193,11 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             loaded = true
             let w = waiting; waiting = []
             for js in w { web.evaluateJavaScript(js, completionHandler: nil) }
-            if !first || w.isEmpty { session?.richReloaded() }
+            if !first || w.isEmpty { session?.richReloaded(); onReloaded?() }
         case "change":
-            if let md = m["md"] as? String { session?.richChanged(md) }
+            if let md = m["md"] as? String { session?.richChanged(md); onChange?(md) }
+        case "focus":
+            onFocus?(m["on"] as? Bool ?? false)
         case "es":
             // a tap on a Spanish underline: where it starts in the markdown, its box in the page
             let n = { (k: String) in CGFloat((m[k] as? NSNumber)?.doubleValue ?? 0) }
@@ -199,11 +220,17 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             }
             state = s
             session?.richStateChanged()
+            onCaret?()
         case "size":
             contentHeight = CGFloat(m["h"] as? Double ?? 0)
+            menuBottom = CGFloat(m["menu"] as? Double ?? 0)
             session?.richSized()
+            onSize?(contentHeight)
         case "key":
             if let name = m["name"] as? String { session?.perform(name) }
+        case "open":
+            // a chip or link in the words (a place opens Google Maps, a web link its page): only web addresses leave the app
+            if let s = m["url"] as? String, let u = URL(string: s), ["https", "http"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
         default: break
         }
     }
@@ -270,7 +297,8 @@ final class RichWebView: WKWebView {
     static var focusing = false
 
     override var keyCommands: [UIKeyCommand]? {
-        BlockTextView.blockKeys(#selector(richKey(_:)))
+        // a text box outside a board (no session): the page's own keys (⌘B, ⌘I, …) do the work
+        session == nil ? nil : BlockTextView.blockKeys(#selector(richKey(_:)))
     }
 
     @objc func richKey(_ sender: UIKeyCommand) {

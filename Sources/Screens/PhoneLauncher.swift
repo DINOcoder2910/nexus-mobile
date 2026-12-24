@@ -173,6 +173,11 @@ struct PhoneLauncherGrid: View {
             // the Claude place (Dec 21 2026): what today's brief says needs you, else a chat's answer waiting
             let needs = ClaudeNow.shared.needsToday(store.today).count
             return data ? Tile(id: id, title: "Claude", icon: "sparkles", count: needs > 0 ? needs : ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude", screen: .claude) : nil
+        // (these three were on More's list and left out when Go took its place: nothing on the iPhone opened them)
+        case "notices": return data ? Tile(id: id, title: "Notifications", icon: "bell", ax: "sidebar-notices", screen: .notices) : nil
+        case "money": return data ? Tile(id: id, title: "Money", icon: "indianrupeesign.circle", ax: "sidebar-money", screen: .money) : nil
+        case "reports": return data ? Tile(id: id, title: "Reports", icon: "chart.bar.xaxis", ax: "sidebar-reports", screen: .reports) : nil
+        case "history": return data ? Tile(id: id, title: "History", icon: "clock.arrow.circlepath", ax: "sidebar-history", screen: .history) : nil
         case "ideas": return Tile(id: id, title: "Ideas", icon: "lightbulb", screen: .ideas)
         case "browser": return data ? Tile(id: id, title: "Browser", icon: "globe", ax: "sidebar-browser", screen: .browser) : nil
         case "youtube": return Tile(id: id, title: "YouTube", icon: "play.rectangle", ax: "sidebar-youtube", screen: .youtube)

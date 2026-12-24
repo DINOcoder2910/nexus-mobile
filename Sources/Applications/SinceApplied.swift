@@ -62,7 +62,7 @@ struct SinceAppliedPart: View {
                     Label(f.note == nil ? "Keep as a note" : "Update the note", systemImage: "square.and.pencil")
                 }
                 .font(.nx(.subheadline))
-                .buttonStyle(.bordered)
+                .softButton()
                 .disabled(keeping || store.snapshot.readOnlyReason != nil)
                 .accessibilityIdentifier("school-since-keep")
                 if let path = f.note, let name = f.noteName {
@@ -78,7 +78,7 @@ struct SinceAppliedPart: View {
 
     private func block(_ b: AppsSince.Block) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(b.label.uppercased()).font(.nx(.caption2, .semibold)).foregroundStyle(.secondary)
+            Text(b.label).font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
             ForEach(b.lines) { l in
                 lineText(l).font(.nx(.caption)).fixedSize(horizontal: false, vertical: true)
             }

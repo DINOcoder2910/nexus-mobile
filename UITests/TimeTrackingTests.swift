@@ -138,7 +138,11 @@ class TimeTrackingTests: XCTestCase {
         if resume.isHittable { resume.tap() }
         sleep(2)
         XCTAssertFalse(app.buttons["Resume Redox worksheet"].firstMatch.exists, "Resume still offered on what now runs")
-        XCTAssertTrue(app.buttons["Resume Q1–5"].firstMatch.waitForExistence(timeout: 5), "Q1–5 stopped, so it can be resumed")
+        // Q1–5 is the day's last session: on the iPhone its row can be below the edge, where the List has not made it yet
+        let again = app.buttons["Resume Q1–5"].firstMatch
+        down = 0
+        while !again.waitForExistence(timeout: 2) && down < 5 { app.swipeUp(velocity: .slow); down += 1 }
+        XCTAssertTrue(again.exists, "Q1–5 stopped, so it can be resumed")
         shot("time-8-resumed")
     }
 

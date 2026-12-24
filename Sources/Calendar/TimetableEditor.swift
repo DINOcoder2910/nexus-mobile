@@ -123,7 +123,7 @@ private struct TimetableDays: View {
 
     private func day(_ d: Int) -> some View {
         let on: Bool = days.contains(d)
-        let fill: Color = on ? Theme.accent.opacity(0.2) : Color(uiColor: .tertiarySystemFill)
+        let fill: Color = on ? Theme.accent.opacity(0.2) : Kit.hover
         let ink: Color = on ? Theme.accent : Color.secondary
         let said: String = TimetableEditor.dayNames[d - 1] + (on ? ", on" : "")
         return Button(TimetableEditor.dayLetters[d - 1]) { toggle(d) }

@@ -86,7 +86,7 @@ struct EnglishPicture: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
             } else {
-                RoundedRectangle(cornerRadius: 6).fill(Color(uiColor: .tertiarySystemFill))
+                RoundedRectangle(cornerRadius: 6).fill(Kit.hover)
                     .overlay(Image(systemName: "doc.text").foregroundStyle(.secondary))
             }
         }
@@ -411,7 +411,7 @@ struct EnglishGuidePage: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 

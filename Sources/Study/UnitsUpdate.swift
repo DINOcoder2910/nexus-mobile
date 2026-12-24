@@ -35,7 +35,7 @@ struct UnitsUpdateSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Label(classLine(offer), systemImage: "mic").font(.nx(.callout))
                             Button(offer.count == 1 ? "Mark it partly" : "Mark them partly") { offer.forEach { set($0.code, "partial") } }
-                                .buttonStyle(.bordered)
+                                .softButton()
                                 .accessibilityIdentifier("units-update-classes-go")
                         }
                         .accessibilityElement(children: .contain)
@@ -98,7 +98,7 @@ struct UnitsUpdateSheet: View {
                 ForEach(Self.statuses, id: \.0) { s in
                     let on = now(u.code) == s.0
                     Button(s.1) { set(u.code, s.0) }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .tint(on ? .accentColor : .secondary)
                         .font(.nx(.caption))
                         .accessibilityIdentifier("units-update-\(u.code)-\(s.0)")
@@ -108,7 +108,7 @@ struct UnitsUpdateSheet: View {
         }
         // the three buttons keep their own ids (a List row otherwise makes one element of them)
         .accessibilityElement(children: .contain)
-        .listRowBackground(draft[u.code] != nil ? Kit.rests : nil)
+        .listRowBackground(draft[u.code] != nil ? Kit.hover : Kit.rests)
     }
 
     /// The units the last month's class recordings covered (nothing when the shared library is older than this); while the bank's

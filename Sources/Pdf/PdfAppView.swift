@@ -243,7 +243,7 @@ struct PdfTabView: View {
         VStack(spacing: 12) {
             Image(systemName: "lock.doc").font(.system(size: 44)).foregroundStyle(Kit.muted)
             Text("“\(tab.name)” has a password").font(.nx(.headline))
-            SecureField("Password", text: $password).textFieldStyle(.roundedBorder).frame(maxWidth: 280)
+            SecureField("Password", text: $password).textFieldStyle(.kit).frame(maxWidth: 280)
                 .onSubmit { if !tab.unlock(password) { NexusPdf.shared.problem = "That password didn't open it." } }
             Button("Open") { if !tab.unlock(password) { NexusPdf.shared.problem = "That password didn't open it." } }.buttonStyle(.kitPrimary)
         }
@@ -292,7 +292,7 @@ struct PdfTabView: View {
                 Button("Comment") { commentOn(sel) }.accessibilityIdentifier("pdf-words-comment")
                 Button("Copy") { UIPasteboard.general.string = sel.string; clearPicked() }
             }
-            .buttonStyle(.bordered)
+            .softButton()
             .font(.nx(.subheadline))
             .padding(8)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Kit.menuRadius))
@@ -308,15 +308,15 @@ struct PdfTabView: View {
                 Button { asked = .note(m.id) } label: { Label("Comment", systemImage: "text.bubble") }.accessibilityIdentifier("pdf-picked-comment")
                 Button(role: .destructive) { tab.remove(m.id) } label: { Label("Delete", systemImage: "trash") }.accessibilityIdentifier("pdf-picked-delete")
             }
-            .buttonStyle(.bordered)
+            .softButton()
             .padding(8)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Kit.menuRadius))
             .accessibilityElement(children: .contain)
         } else if !tab.pending.isEmpty {
             HStack(spacing: 10) {
                 Text("\(tab.pending.count / 2) points · tap more, then Done").font(.nx(.subheadline))
-                Button("Done") { tab.finishPending() }.buttonStyle(.borderedProminent).tint(Theme.accent).accessibilityIdentifier("pdf-points-done")
-                Button("Cancel") { tab.endPending() }.buttonStyle(.bordered)
+                Button("Done") { tab.finishPending() }.mainButton().tint(Theme.accent).accessibilityIdentifier("pdf-points-done")
+                Button("Cancel") { tab.endPending() }.softButton()
             }
             .padding(8)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Kit.menuRadius))

@@ -61,9 +61,6 @@ class NoticesPadTests: XCTestCase {
         }
         let row = app.buttons["sidebar-notices"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Notifications in the sidebar")
-        let list = app.collectionViews.firstMatch
-        var swipes = 0
-        while !(row.exists && row.isHittable) && swipes < 8 { list.swipeUp(); swipes += 1 }
         row.tap()
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 15), "Notifications didn't open")
     }

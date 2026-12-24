@@ -570,7 +570,7 @@ final class FindReplaceController: UIViewController, UITableViewDataSource, UITa
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = Kit.ui.page
         preferredContentSize = CGSize(width: 520, height: 600)
         for (f, p) in [(find, "Find on this board"), (replace, "Replace with")] {
             f.placeholder = p

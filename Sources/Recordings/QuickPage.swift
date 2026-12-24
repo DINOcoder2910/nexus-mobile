@@ -31,9 +31,13 @@ struct QuickPage: View {
                     if store.snapshot.isDataFolder { events; tasks }
                 }
                 .padding(16)
+                .frame(maxWidth: 760, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
+            .background(Kit.page)
             .navigationTitle(Days.label(store.today))
-            .navigationBarTitleDisplayMode(.large)
+            // the iPad's tiles stand in a column in the middle: a large title sat alone at the screen's left edge
+            .navigationBarTitleDisplayMode(Device.isPhone ? .large : .inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close).accessibilityIdentifier("quick-done") } }
             .navigationDestination(isPresented: $openRecordings) { RecordingsView() }
         }
@@ -59,7 +63,7 @@ struct QuickPage: View {
                 }
             }
         }
-        .buttonStyle(.bordered)
+        .softButton()
         .accessibilityIdentifier(id)
     }
 
@@ -95,7 +99,7 @@ struct QuickPage: View {
         }
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
         .padding(12)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .kitSurface()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }

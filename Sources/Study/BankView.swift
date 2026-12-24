@@ -222,8 +222,11 @@ struct BankView: View {
 
     /// Back from a board opened from this list: at its question again, at once.
     private func backAt(_ ids: [String], _ proxy: ScrollViewProxy) {
-        guard let at = lib.lastAt, ids.contains(at) else { return }
+        // not while a board opens: the column starts its stack again just before the board shows (App.swift, detailRound), and where the
+        // bank is the screen itself that new list took the place, so the board closed to the top of the bank (Dec 22 2026)
+        guard store.openBoard == nil, let at = lib.lastAt, ids.contains(at) else { return }
         lib.lastAt = nil
+        if lib.returnTo?.target.list == true { lib.returnTo = nil }
         DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
     }
 
@@ -451,7 +454,7 @@ struct BankView: View {
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+                .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
                 Menu {
                     Picker("Order", selection: $pOrder) { ForEach(orders, id: \.id) { Text($0.label).tag($0.id) } }
                 } label: {
@@ -509,7 +512,7 @@ struct BankView: View {
                 Label("\(s.done + 1) of \(s.of) · Stop", systemImage: "stop.circle").lineLimit(1)
             }
             .font(.nx(.callout, .medium))
-            .buttonStyle(.bordered)
+            .softButton()
             .tint(Theme.accent)
             .accessibilityIdentifier("bank-sort-all-stop")
         } else if !todo.isEmpty {
@@ -517,7 +520,7 @@ struct BankView: View {
                 Label("Sort all \(todo.count)", systemImage: "wand.and.stars").lineLimit(1)
             }
             .font(.nx(.callout, .semibold))
-            .buttonStyle(.borderedProminent)
+            .mainButton()
             .tint(Theme.accent)
             .accessibilityLabel("Sort all \(todo.count) papers not sorted yet")
             .accessibilityIdentifier("bank-sort-all")
@@ -531,7 +534,7 @@ struct BankView: View {
                     Label("Link repeats", systemImage: "link").lineLimit(1)
                 }
                 .font(.nx(.callout))
-                .buttonStyle(.bordered)
+                .softButton()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Link repeats")
                 .accessibilityAddTraits(.isButton)
@@ -582,6 +585,17 @@ struct BankView: View {
         .accessibilityIdentifier("bank-paper")
     }
 
+    /// what the paper is, in chips: beside its title on the iPad, on a line of their own on the iPhone (squeezed in, both were cut)
+    @ViewBuilder private func paperChips(_ p: BankLibrary.Paper, _ origins: [BankLibrary.Choice]) -> some View {
+        if p.isClass { Chip(text: "class", color: Theme.soon) }
+        if p.working { Chip(text: "working on", color: Theme.accent) }
+        if !p.isClass {
+            ForEach(p.origin, id: \.self) { o in
+                Chip(text: origins.first { $0.key == o }?.label ?? o, color: Theme.soon).accessibilityIdentifier("bank-paper-origin-" + o)
+            }
+        }
+    }
+
     private func paperDetails(_ p: BankLibrary.Paper, origins: [BankLibrary.Choice]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -594,13 +608,7 @@ struct BankView: View {
                     HStack(spacing: 4) { ProgressView().controlSize(.mini); Text("Opening…").font(.nx(.caption)).foregroundStyle(.secondary) }
                         .accessibilityIdentifier("bank-paper-opening")
                 }
-                if p.isClass { Chip(text: "class", color: Theme.soon) }
-                if p.working { Chip(text: "working on", color: Theme.accent) }
-                if !p.isClass {
-                    ForEach(p.origin, id: \.self) { o in
-                        Chip(text: origins.first { $0.key == o }?.label ?? o, color: Theme.soon).accessibilityIdentifier("bank-paper-origin-" + o)
-                    }
-                }
+                if !Device.isPhone { paperChips(p, origins) }
                 Spacer(minLength: 4)
                 if p.isPdf {
                     Button { peek = p.path } label: { Image(systemName: "doc.viewfinder").foregroundStyle(Theme.accent) }
@@ -630,9 +638,10 @@ struct BankView: View {
                         }
                 }
             }
+            if Device.isPhone && (p.isClass || p.working || !p.origin.isEmpty) { FlowRow(spacing: 6) { paperChips(p, origins) } }
             let facts = Self.factsLine(p)
             if !facts.isEmpty { Text(facts).font(.nx(.caption)).foregroundStyle(.secondary) }
-            HStack(spacing: 8) {
+            FlowRow(spacing: 8) {
                 if p.sorted {
                     Text("\(p.written) of \(p.questions) written on · \(p.done) done").font(.nx(.caption)).foregroundStyle(Kit.muted)
                         .accessibilityIdentifier("bank-paper-written")
@@ -703,7 +712,8 @@ struct BankView: View {
     /// behind More filters) and quick picks; what's picked shows as chips under the find field, each one tap to take off.
     private func filters(_ b: BankLibrary.Bank) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            let line = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            line {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Find a question", text: $filter.find)
@@ -718,8 +728,8 @@ struct BankView: View {
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
-                if paper == nil { sortAllButton(b) }
+                .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
+                if paper == nil { HStack(spacing: 8) { sortAllButton(b) } }
             }
             BankFilterBar(idPrefix: "bank-f", presets: questionPresets(), lists: questionLists(b), all: $filter.all, match: $filter.match,
                           added: $filter.added, addedFrom: $filter.addedFrom, addedTo: $filter.addedTo, or: $filter.or, not: $filter.not, setKeys: filter.setKeys,

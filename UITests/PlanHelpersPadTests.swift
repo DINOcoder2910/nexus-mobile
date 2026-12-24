@@ -84,9 +84,8 @@ final class PlanHelpersPadTests: XCTestCase {
     func testInboxFromAndAge() {
         // the sample's mail slip back in the Inbox: an earlier class on this simulator may have filed it (docs/ci-lessons.md, Dec 11)
         launch(["-NexusTestInboxSlip"])
-        let row = app.staticTexts["Inbox"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
-        row.tap()
+        // (never the row's words: they can stand under the icons at the sidebar's foot, and the tap opened Money, train 20)
+        tapSidebarRow("sidebar-Inbox", in: app)
         let via = el("inbox-via")
         XCTAssertTrue(via.waitForExistence(timeout: 15), "an Inbox task from mail says Mail")
         XCTAssertTrue(el("inbox-old").exists, "the slip that waited 24 days says so")

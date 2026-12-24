@@ -84,7 +84,7 @@ struct MathsPrepRedoView: View {
                 Button { ms.toggle() } label: {
                     Label(ms ? "Hide the markscheme" : "Markscheme", systemImage: "checkmark.seal")
                 }
-                .buttonStyle(.bordered)
+                .softButton()
                 .keyboardShortcut("m", modifiers: [])
                 .accessibilityIdentifier("mp-redo-ms")
                 if ms && size != .regular { parts(r) }
@@ -104,7 +104,7 @@ struct MathsPrepRedoView: View {
                         }
                     }
                     Button { save(r, h) } label: { Text("Save").font(.nx(.body, .semibold)).frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        .mainButton().tint(Theme.accent)
                         .disabled(got == nil || !lib.canWrite(store))
                         .accessibilityIdentifier("mp-redo-save")
                 }

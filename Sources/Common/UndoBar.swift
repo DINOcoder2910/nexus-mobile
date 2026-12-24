@@ -51,3 +51,20 @@ struct UndoBar: View {
         }
     }
 }
+
+/// The Undo bar as the window shows it. It and AboveUndoBar read the toast themselves: read in the window's own body, every bar that
+/// came or went made the whole window again, and a ⋯ menu's open submenu closed under his finger (Colour, PR 168 run 9).
+struct SlidingUndoBar: View {
+    @Environment(NexusStore.self) private var store
+    var body: some View { ZStack(alignment: .bottom) { UndoBar() }.animation(.snappy, value: store.toast) }
+}
+
+/// What stands at the window's foot (feedback, the running timer, the iPhone's +) moves up while the Undo bar shows.
+struct AboveUndoBar: ViewModifier {
+    let rest: CGFloat
+    let lifted: CGFloat
+    @Environment(NexusStore.self) private var store
+    func body(content: Content) -> some View {
+        content.padding(.bottom, store.toast == nil ? rest : lifted).animation(.snappy, value: store.toast == nil)
+    }
+}

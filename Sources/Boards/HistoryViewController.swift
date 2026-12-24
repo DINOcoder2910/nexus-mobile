@@ -167,7 +167,7 @@ final class HistoryViewController: UIViewController {
         head.alignment = .center
         head.isLayoutMarginsRelativeArrangement = true
         head.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
-        head.backgroundColor = .systemBackground
+        head.backgroundColor = Kit.ui.page
 
         playButton.setImage(UIImage(systemName: "play.fill"), for: .normal)
         playButton.accessibilityLabel = "Play"
@@ -217,7 +217,7 @@ final class HistoryViewController: UIViewController {
         bar.alignment = .center
         bar.isLayoutMarginsRelativeArrangement = true
         bar.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 16)
-        bar.backgroundColor = .systemBackground
+        bar.backgroundColor = Kit.ui.page
 
         for v in [head, stage, bar] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
         let g = view.safeAreaLayoutGuide
