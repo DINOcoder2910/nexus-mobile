@@ -15,6 +15,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
@@ -29,6 +30,9 @@ enum TestHooks {
             try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("habits", isDirectory: true))
             SharedBackend.shared.changed(["habits/"])
         }
+        // the 10-hour intro to physics as sync brings it (its folder), or gone again (UITests/IntroCourseTests)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestIntro") { introCourse(store, there: true) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoIntro") { introCourse(store, there: false) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestGmailFrom") { gmailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEventLink") { eventLinkedTask(store) }
@@ -47,6 +51,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         if pdfAppCheck { pdfApp(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPrinter") { printerFiles(store); return }
+        if myToolsDemo { myTools(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
@@ -75,6 +80,17 @@ enum TestHooks {
         }
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         try? NotebookActions().newBoard(pdfData: finePrint(), named: "Zoom test", in: dir, store)
+    }
+
+    /// The 10-hour intro to physics with nothing done yet, or not in the folder.
+    @MainActor
+    private static func introCourse(_ store: NexusStore, there: Bool) {
+        guard store.snapshot.isDataFolder else { return }
+        let dir = store.folder.appendingPathComponent(IntroCourse.folder, isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+        if there { try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+        SharedBackend.shared.changed([IntroCourse.folder + "/"])
+        store.reload()
     }
 
     /// With `-NexusTestPdfBoard`: `-NexusTestSharedPens` puts a pens file in the data folder as the laptop writes it (the pen red at
@@ -436,6 +452,28 @@ enum TestHooks {
         for (title, est) in [("Organic flashcards", "15m"), ("Call Grandma", "10m")] where !store.snapshot.tasks.values.contains(where: { $0.title == title }) {
             guard let id = store.add(title: title, workstream: "chemistry-hl", est: est), let t = store.task(id) else { continue }
             store.setRepeat(t, NexusCore.Repeat(freq: "day"))
+        }
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestStretches`: sample data, then what he is working on over some days (UITests/StretchTests), and only these: Math IA
+    /// from yesterday for five days, with a task of its class due tomorrow, and Physics IA from in two days for eight.
+    static func stretches(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder, math = "classes/math-aa-hl"
+        try? FolderAccess.write(root.appendingPathComponent(math + "/workstream.yaml"),
+                                "id: math-aa-hl\nname: Math AA HL\ncolor: rose\naliases: [math]\nstatus: active\n")
+        try? FolderAccess.write(root.appendingPathComponent(math + "/tasks.yaml"),
+                                "tasks:\n  - id: smst1\n    title: Math IA first draft\n    due: \(Days.add(store.today, 1))\n    est: 2h\n")
+        try? FileManager.default.removeItem(at: root.appendingPathComponent(Stretches.file))
+        store.reload()
+        SharedBackend.shared.changed(nil)
+        let seeds: [(String, String, Int, Int)] = [("Math IA", "math-aa-hl", -1, 3), ("Physics IA", "physics-hl", 2, 9)]
+        for (title, ws, from, to) in seeds {
+            let args: [(String, JSONValue)] = [("title", .string(title)), ("ws", .string(ws)),
+                                               ("from", .string(Days.add(store.today, from))), ("to", .string(Days.add(store.today, to)))]
+            do { _ = try SharedBackend.shared.call("stretchSave", args, folder: root) } catch { store.problem = "stretchSave: \(error)" }
         }
         store.reload()
         store.toast = nil

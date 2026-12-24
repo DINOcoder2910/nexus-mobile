@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "sometime", "status", "sync-transfers", "talk", "tutor", "webvoice"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "sometime", "status", "sync-transfers", "talk", "tutor", "webvoice"])
     }
 
     /// memory-evidence/cases.json `parse`: a topic file of Claude's memory read as its facts, each with the lines indented under it
@@ -163,6 +163,17 @@ final class SharedCasesTests: XCTestCase {
         }
         for x in c["url"]?.array ?? [] {
             XCTAssertEqual(Projects.claudeProjectURL(x["id"]?.string ?? ""), x["expect"]?.string)
+        }
+    }
+
+    /// deadline-hint/cases.json: the deadline a message names, as the capture box reads it after "by" (MailBox.deadlineHint; the core's hint.rs).
+    func testDeadlineHint() throws {
+        let c = try cases("deadline-hint")
+        let all = c["cases"]?.array ?? []
+        XCTAssertFalse(all.isEmpty)
+        for x in all {
+            let text = x["text"]?.string ?? ""
+            XCTAssertEqual(MailBox.deadlineHint(text), x["expect"]?.string, text)
         }
     }
 

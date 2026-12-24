@@ -28,6 +28,15 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         add(a)
     }
 
+    /// Brings `e` up from the iPhone's foot, where the round + and the Undo bar lie over the page and take the tap.
+    func lift(_ e: XCUIElement) {
+        guard phone else { return }
+        for _ in 0..<4 where e.exists && e.frame.midY > app.frame.height * 0.6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            usleep(400_000)
+        }
+    }
+
     /// What a swipe scrolls. On the iPhone the screen itself: its first scroll view can be the page's own row of tabs, and a swipe
     /// that starts there turns the page to Notebooks (Dec 22 2026).
     /// On the iPad the page itself, never the row of parts over it; its Tasks part is a List, a collection view right of the sidebar's.
@@ -286,6 +295,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         var tries = 0
         while !(add.exists && add.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(add.exists, "no Add a decision")
+        lift(add)
         add.tap()
         answer("Meet on Fridays, not Mondays: the room is free", "Add")
         XCTAssertTrue(row("decision", "Meet on Fridays, not Mondays").waitForExistence(timeout: 8), "the decision isn't on the page")
@@ -294,6 +304,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         func decisionMenu(_ item: String, _ id: String) {
             let more = el("decision-more")
             XCTAssertTrue(more.waitForExistence(timeout: 5), "no ⋯ on the decision")
+            lift(more)
             more.tap()
             let byId = el(id)
             let b = byId.waitForExistence(timeout: 3) ? byId : app.buttons[item].firstMatch

@@ -85,6 +85,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         let top = view.safeAreaInsets.top
         bar.compact = view.bounds.width < BoardBar.compactWidth // a narrow screen gives the tools their own row
         bar.tight = view.bounds.width < BoardBar.tightWidth // a pane beside: the page and zoom go down a row
+        bar.roomy = view.bounds.width >= BoardBar.roomyWidth
         bar.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: top + bar.height)
         showBarsButton.frame = CGRect(x: view.bounds.width - view.safeAreaInsets.right - 56, y: top + 8, width: 44, height: 32)
         quickRing.isHidden = !QuickRingPrefs.on || readOnly
@@ -316,11 +317,18 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         if !replay {
             items.append(UIAction(title: "Earlier versions", image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in self?.openHistory() })
         }
+        if let t = tabsItem() { items.append(t) }
         items.append(UIAction(title: "Hide the bars", image: UIImage(systemName: "rectangle.expand.vertical")) { [weak self] _ in
             self?.setBarsHidden(true)
         })
         items.append(UIAction(title: "Board info", image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.showInfo() })
         return UIMenu(children: items)
+    }
+
+    /// The app's tab row over the board, shown or folded.
+    func tabsItem() -> UIAction? {
+        guard let onTabs else { return nil }
+        return UIAction(title: "Show or hide the tabs", image: UIImage(systemName: "square.on.square")) { _ in onTabs() }
     }
 
     /// Buttons other parts of the app put in the top row, before the board menu.

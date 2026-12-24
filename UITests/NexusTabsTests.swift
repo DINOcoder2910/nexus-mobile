@@ -88,10 +88,16 @@ final class NexusTabsTests: XCTestCase {
         el("tabs-beside-close").tap()
         XCTAssertTrue(el("tabs-beside-close").waitForNonExistence(timeout: 5), "the tab beside didn't go")
 
-        // the row folds to a handle and comes back
+        XCTAssertFalse(el("tabs-drop-zones").exists, "a tab's hold menu left the drag's signs over the page")
+
+        // the row folds to a button in the screen's bar and comes back; folded it takes no room: the page moves up by the whole row (Dec 18 2026: his "it doesnt collapse fully")
+        let pageTop = el("browser-star").frame.minY
         el("tabs-fold").tap()
         XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold")
         XCTAssertFalse(el("tab-0").exists, "the tabs still show folded")
+        sleep(1)
+        print("UISTEP folded: handle \(el("tabs-unfold").frame), page top \(pageTop) -> \(el("browser-star").frame.minY)")
+        XCTAssertLessThan(el("browser-star").frame.minY, pageTop - 25, "folding the row didn't give its room to the page")
         shot("tabs-folded")
         el("tabs-unfold").tap()
         XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the row didn't come back")
@@ -209,19 +215,126 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("subject-page-learn").waitForExistence(timeout: 10), "Back beside didn't go back to the subject's page")
     }
 
-    /// (Dec 17 2026) over a board the row folds by itself to its handle; the handle shows it until the board closes
+    /// (Dec 18 2026, his "dragging tabs to split and dock and overlay doesnt work") hold a tab and drag it onto the page: the right
+    /// part shows it beside, the middle floats it over the page (with an icon on the dock), the left part beside on the left, the
+    /// right edge docks it; onto another tab, it goes before that one
+    func testDragATabOntoThePage() {
+        if el("tabs-unfold").waitForExistence(timeout: 3) { el("tabs-unfold").tap() }
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 10), "no tab row above Today")
+        let tasks = el("sidebar-Tasks")
+        XCTAssertTrue(tasks.waitForExistence(timeout: 10), "no Tasks in the sidebar")
+        tasks.press(forDuration: 1.2)
+        let item = app.buttons["Open in new tab"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "no Open in new tab on Tasks' hold menu")
+        item.tap()
+        XCTAssertTrue(el("tab-1").waitForExistence(timeout: 5), "Open in new tab made no tab")
+        XCTAssertTrue(el("today-list").exists, "the new tab came in front")
+
+        let w = app.windows.firstMatch
+        // the page under the row: from the row's left edge to the window's right
+        let left = el("tabs-row").frame.minX - 10
+        let width = w.frame.maxX - left
+        func drag(_ id: String, _ share: CGFloat) {
+            let to = w.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: left + width * share, dy: w.frame.height * 0.55))
+            el(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
+        }
+
+        // the right part: beside the tab you're on
+        drag("tab-1", 0.8)
+        XCTAssertTrue(el("tabs-beside-close").waitForExistence(timeout: 5), "a tab dragged to the page's right didn't show beside")
+        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10) && el("today-list").exists, "not Today and Tasks side by side")
+        XCTAssertFalse(el("tabs-drop-zones").exists, "the drop signs stayed after the drop")
+        shot("tabs-drag-beside")
+        el("tabs-beside-close").tap()
+        XCTAssertTrue(el("tabs-beside-close").waitForNonExistence(timeout: 5), "the tab beside didn't go")
+
+        // the middle: floating over the page, its icon on the dock, out of the row
+        drag("tab-1", 0.45)
+        XCTAssertTrue(el("tabs-float").waitForExistence(timeout: 5), "a tab dragged to the middle didn't float over the page")
+        XCTAssertTrue(el("tabs-dock-0").exists, "no icon on the dock for the floating tab")
+        XCTAssertFalse(el("tab-1").exists, "the floating tab is still in the row")
+        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the floating tab doesn't show Tasks")
+        shot("tabs-drag-float")
+        el("tabs-float-fold").tap()
+        XCTAssertTrue(el("tabs-float").waitForNonExistence(timeout: 5), "fold didn't put the floating tab away")
+        XCTAssertTrue(el("tabs-dock-0").exists, "the folded tab left the dock")
+        shot("tabs-docked")
+        el("tabs-dock-0").tap()
+        XCTAssertTrue(el("tabs-float").waitForExistence(timeout: 5), "the dock's icon didn't float its tab again")
+        el("tabs-float-back").tap()
+        XCTAssertTrue(el("tab-1").waitForExistence(timeout: 5), "Back to the tabs didn't put it in the row")
+        XCTAssertFalse(el("tabs-dock").exists, "the dock stayed with nothing on it")
+
+        // the left part: beside, on the left
+        drag("tab-1", 0.15)
+        XCTAssertTrue(el("tabs-beside-close").waitForExistence(timeout: 5), "a tab dragged to the page's left didn't show beside")
+        XCTAssertLessThan(el("tasks-find").frame.midX, el("today-list").frame.midX, "the tab beside isn't on the left")
+        shot("tabs-drag-left")
+        el("tabs-beside-close").tap()
+        XCTAssertTrue(el("tabs-beside-close").waitForNonExistence(timeout: 5), "the tab beside didn't go")
+
+        // onto another tab: it goes before that one
+        el("tab-1").press(forDuration: 0.6, thenDragTo: el("tab-0"), withVelocity: .slow, thenHoldForDuration: 0.8)
+        XCTAssertTrue(el("tab-0").label.contains("Tasks"), "Tasks didn't move before Today: \(el("tab-0").label)")
+
+        // the right edge: docked, not floating
+        drag("tab-0", 0.97)
+        XCTAssertTrue(el("tabs-dock-0").waitForExistence(timeout: 5), "a tab dragged to the right edge didn't dock")
+        XCTAssertFalse(el("tabs-float").exists, "docked at the edge, it floats")
+        XCTAssertFalse(el("tab-1").exists, "the docked tab is still in the row")
+    }
+
+    /// (Dec 18 2026, his "the spacing between Classes, IAs, Projects is too much") folded groups in the sidebar sit close together,
+    /// one short line each
+    func testSidebarGroupsSitClose() {
+        let ids = ["classes", "projects", "applications"]
+        let heads = ids.map { el("sidebar-group-\($0)") }
+        XCTAssertTrue(heads[0].waitForExistence(timeout: 10), "no Classes group in the sidebar")
+        // fold them (the header's tap), measure, and unfold them before any check: other tests look for subjects in the sidebar
+        var folded: [XCUIElement] = []
+        // (the list makes its rows as they come up: the groups stand under the places, more of them since train 20)
+        let sidebar = app.collectionViews["Sidebar"].exists ? app.collectionViews["Sidebar"] : app.collectionViews.firstMatch
+        for h in heads {
+            var swipes = 0
+            while !(h.exists && h.isHittable) && swipes < 8 { sidebar.swipeUp(velocity: .slow); swipes += 1 }
+            guard h.exists, h.isHittable else { continue }
+            h.tap()
+            folded.append(h)
+            sleep(1)
+        }
+        guard heads.allSatisfy({ $0.exists }) else { shot("sidebar-groups-close"); return XCTFail("not every group is in the sidebar") }
+        var gaps: [CGFloat] = []
+        for i in 1..<heads.count {
+            let gap: CGFloat = heads[i].frame.midY - heads[i - 1].frame.midY
+            gaps.append(gap)
+        }
+        print("UISTEP sidebar folded group gaps: \(gaps)")
+        shot("sidebar-groups-close")
+        for h in folded.reversed() where h.exists && h.isHittable { h.tap(); sleep(1) }
+        XCTAssertEqual(folded.count, heads.count, "couldn't reach every group in the sidebar")
+        for g in gaps { XCTAssertLessThanOrEqual(g, 44, "a folded group still takes \(g) pt (all: \(gaps))") }
+    }
+
+    /// (Dec 17 2026) over a board the row folds by itself; the board's bar or menu shows it until the board closes
     func testTheRowFoldsOnABoard() {
         app.launchArguments = ["-NexusTestPdfBoard"]
         app.launch()
         // (the board's bar: with the sidebar open and Syllabus / Data booklet in it the title is squeezed to nothing and leaves the tree,
         // so the board is known by its Draw mode, not its title)
         XCTAssertTrue(el("board-mode-draw").waitForExistence(timeout: 30), "the board didn't open")
-        XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold on the board")
         XCTAssertFalse(el("tab-0").exists, "the tabs still show over the board")
+        // (Dec 24 2026) shown and folded from the board's bar, or from its menu where the bar has no room (the sidebar open)
         shot("tabs-on-a-board")
-        el("tabs-unfold").tap()
-        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the handle didn't show the tabs")
+        func toggle() {
+            if el("board-tabs").exists { el("board-tabs").tap(); return }
+            app.buttons["Board menu"].firstMatch.tap()
+            let item = app.buttons["Show or hide the tabs"].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "no way to the tabs in the board's menu")
+            item.tap()
+        }
+        toggle()
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the board's button didn't show the tabs")
         el("tabs-fold").tap()
-        XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold again")
+        XCTAssertTrue(el("tab-0").waitForNonExistence(timeout: 5), "the row didn't fold again")
     }
 }

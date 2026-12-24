@@ -12,6 +12,7 @@ struct BoardHost: UIViewControllerRepresentable {
     /// The board in the side pane (its close button closes the pane).
     var isSide = false
     var onSidebar: (() -> Void)?
+    var onTabs: (() -> Void)?
     /// Today or the Calendar for Side by side's second pane (SideBySide.swift).
     var makeScreen: ((SideScreen, @escaping () -> Void) -> UIViewController)?
 
@@ -22,6 +23,7 @@ struct BoardHost: UIViewControllerRepresentable {
         vc.store = store
         vc.isSidePane = isSide
         vc.onSidebar = onSidebar
+        vc.onTabs = onTabs
         vc.focusEnd = target.focusEnd
         vc.solving = target.solve
         vc.recordOnOpen = target.record
