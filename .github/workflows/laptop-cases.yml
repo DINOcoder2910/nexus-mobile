@@ -21,6 +21,7 @@ jobs:
       shards: ${{ steps.r.outputs.shards }}
       alone: ${{ steps.r.outputs.alone }}
       slow: ${{ steps.r.outputs.slow }}
+      day: ${{ steps.r.outputs.day }}
       cases: ${{ steps.r.outputs.cases }}
       walks: ${{ steps.r.outputs.walks }}
     steps:
@@ -28,13 +29,13 @@ jobs:
         with: { sparse-checkout: request.json, sparse-checkout-cone-mode: false }
       - id: r
         run: |
-          jq -e '(.ref|test("^[0-9a-f]{40}$")) and (.of|type=="number" and .>=1 and .<=14) and ((.slow//0)|type=="number" and .>=0 and .<=8) and ((.cases//[])|type=="array" and length<=400 and all(.[]; type=="string" and length==16 and test("^[0-9a-f]{16}$"))) and ((.walks//[])|type=="array" and length<=2 and all(.[]; . == "access" or . == "clients")) and ((.areas//"")|test("^[a-z0-9 ,&'"'"'.-]*$";"i"))' request.json > /dev/null
-          { echo "ref=$(jq -r .ref request.json)"; echo "areas=$(jq -r '.areas//""' request.json)"; echo "of=$(jq -r .of request.json)"; echo "alone=$(jq -r 'if .alone == true then "--alone" else "" end' request.json)"; echo "slow=$(jq -r '.slow//""' request.json)"; echo "cases=$(jq -r '.cases//[]|join(",")' request.json)"; echo "walks=$(jq -r '.walks//[]|join(",")' request.json)"; echo "shards=$(jq -c '[range(1; .of+1)]' request.json)"; } >> "$GITHUB_OUTPUT"
+          jq -e '(.ref|test("^[0-9a-f]{40}$")) and (.of|type=="number" and .>=1 and .<=14) and ((.slow//0)|type=="number" and .>=0 and .<=8) and ((.day//"")|test("^([0-9]{4}-[0-9]{2}-[0-9]{2})?$")) and ((.cases//[])|type=="array" and length<=400 and all(.[]; type=="string" and length==16 and test("^[0-9a-f]{16}$"))) and ((.walks//[])|type=="array" and length<=2 and all(.[]; . == "access" or . == "clients")) and ((.areas//"")|test("^[a-z0-9 ,&'"'"'.-]*$";"i"))' request.json > /dev/null
+          { echo "ref=$(jq -r .ref request.json)"; echo "areas=$(jq -r '.areas//""' request.json)"; echo "of=$(jq -r .of request.json)"; echo "alone=$(jq -r 'if .alone == true then "--alone" else "" end' request.json)"; echo "slow=$(jq -r '.slow//""' request.json)"; echo "day=$(jq -r '.day//""' request.json)"; echo "cases=$(jq -r '.cases//[]|join(",")' request.json)"; echo "walks=$(jq -r '.walks//[]|join(",")' request.json)"; echo "shards=$(jq -c '[range(1; .of+1)]' request.json)"; } >> "$GITHUB_OUTPUT"
 
   cases:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ needs.plan.outputs.slow && 45 || 25 }}
+    timeout-minutes: ${{ (needs.plan.outputs.slow || needs.plan.outputs.day) && 45 || 25 }}
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +48,8 @@ jobs:
       NEXUS_BROWSER_ROOT: "1"
       # slow mode (desktop/tests/run.mjs): only a run asked for by hand with --slow
       NEXUS_TEST_SLOW: ${{ needs.plan.outputs.slow }}
+      # as if today were that day (desktop/tests/run.mjs): only a run asked for by hand with --day
+      NEXUS_TEST_DAY: ${{ needs.plan.outputs.day }}
       # a list of cases, by the numbers this log knows them by, or the walks of the real programs, one a machine (shard.mjs)
       NEXUS_SHARD_CASES: ${{ needs.plan.outputs.cases }}
       NEXUS_SHARD_WALKS: ${{ needs.plan.outputs.walks }}
