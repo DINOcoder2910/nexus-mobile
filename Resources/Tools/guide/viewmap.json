@@ -1503,6 +1503,18 @@
       "label": "Money"
      },
      {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
@@ -4390,6 +4402,60 @@
     ]
    },
    {
+    "id": "page/TrySheet",
+    "label": "Try (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Try"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/TestLogForm",
+    "label": "Test Log Form (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Test Log Form"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TestLogForm.swift"
+    ]
+   },
+   {
+    "id": "page/TryEditSheet",
+    "label": "Try Edit (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Try Edit"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
     "id": "page/SpanishWriteView",
     "label": "A class › Spanish Write",
     "group": "Opened from a page",
@@ -6800,6 +6866,18 @@
      {
       "to": "screen/money",
       "label": "Money"
+     },
+     {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
      },
      {
       "to": "page/SheetLabelView",
@@ -9725,6 +9803,63 @@
     ],
     "files": [
      "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/TrySheet",
+    "label": "Try (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Try"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/TestLogForm",
+    "label": "Test Log Form (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Test Log Form"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TestLogForm.swift"
+    ]
+   },
+   {
+    "id": "page/TryEditSheet",
+    "label": "Try Edit (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Try Edit"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
     ]
    },
    {

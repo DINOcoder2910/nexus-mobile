@@ -55,6 +55,7 @@ struct ProjectPart: View {
             }
             if !messages.isEmpty && part != .main { messagesCard }
             if part != .side { ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject) }
+            if part != .side { TestLogSection(workstream: workstream) }
             if part != .side { logCard }
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
