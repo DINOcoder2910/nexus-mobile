@@ -25,6 +25,8 @@ struct SmartHomeView: View {
     @State private var say = ""
     @State private var adding = false
     @State private var jump = 0
+    /// pulled down to look again: the laptop's volumes too
+    @State private var pulls = 0
     @State private var addAt = SmartHomeView.defaultAt()
     @State private var addLight = ""
     @State private var addKind = "off"
@@ -54,6 +56,7 @@ struct SmartHomeView: View {
                 Section { LoadingNote(what: "Asking your home") }
             }
             SpeakersSection()
+            AppVolumesSection(pulls: pulls)
             Section {
                 PrinterScreen(embedded: true).id("smarthome-printer")
             } header: {
@@ -80,7 +83,7 @@ struct SmartHomeView: View {
         }
         .navigationTitle("Smart home")
         .task { await load() }
-        .refreshable { await load() }
+        .refreshable { await pulled() }
         // the lights just added: back to the top, where they are (the key fields were at the foot)
         .onChange(of: jump) { _, _ in proxy.scrollTo("smarthome-top", anchor: .top) }
         .task {
@@ -314,6 +317,11 @@ struct SmartHomeView: View {
     }
 
     private func words(_ e: Error) -> String { (e as? SmartHomeError)?.words ?? e.localizedDescription }
+
+    private func pulled() async {
+        pulls += 1
+        await load()
+    }
 
     private func load() async {
         do {
