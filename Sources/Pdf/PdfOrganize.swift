@@ -166,20 +166,24 @@ struct PdfOrganize: View {
         done()
     }
 
-    /// the same for pages with layers: PDFKit leaves their list of layers behind, so the engine puts it back
+    /// the same for pages with layers, which PDFKit's own way of adding them to a PDF would lose
     private func insertLayered(_ files: [Data], at: Int) {
         let marks = PdfTMarks.list(tab)
         tab.runEdit("Adding the pages…", name: "Add pages") { b in
             guard let before = Data(base64Encoded: b), let d = PDFDocument(data: before) else { throw PdfError.write }
-            var k = at
+            // (the PDF itself first: it is the one that is changed)
+            let own = PdfSource(d, before)
+            var k = at, kept: [PDFDocument] = [], from = [own].compactMap { $0 }
             for f in files {
                 guard let other = PDFDocument(data: f) else { continue }
+                kept.append(other)
+                if let s = PdfSource(other, f) { from.append(s) }
                 for i in 0..<other.pageCount {
                     if let p = other.page(at: i)?.copy() as? PDFPage { d.insert(p, at: min(k, d.pageCount)); k += 1 }
                 }
             }
-            guard let joined = d.dataRepresentation() else { throw PdfError.write }
-            let out = await PdfLayerList.kept(joined, from: [before] + files)
+            guard let out = PdfLayerList.data(d, from: from, own: own != nil) else { throw PdfError.write }
+            _ = kept
             // PDFKit drops the marks' own keys as it writes
             let moved = marks.map { m in PdfAnnots.Mark(page: m.page >= at ? m.page + k - at : m.page, rect: m.rect, nm: m.nm, json: m.json) }
             return (moved.isEmpty ? out : PdfAnnots.stamp([UInt8](out), marks: moved).map { Data($0) } ?? out, "Pages added")
@@ -190,13 +194,13 @@ struct PdfOrganize: View {
     /// to save where you choose
     private func extract() {
         let ps = picked.sorted()
-        guard let out = tab.subset(ps, of: tab.wholeDoc()) else { return }
+        guard let out = tab.picked(ps) else { return }
         let name = "\(tab.name) (pages \(PdfPageRange.words(ps))).pdf"
         if !tab.scoped && !tab.unsaved {
             let dir = tab.url.deletingLastPathComponent()
             let taken = Set((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
             let u = dir.appendingPathComponent(PdfNames.free(PdfNames.clean(name), taken: taken))
-            if let data = out.dataRepresentation(), (try? FolderAccess.writeData(u, data)) != nil {
+            if (try? FolderAccess.writeData(u, out)) != nil {
                 if let root = tab.root, u.path.hasPrefix(root.path + "/") { store.didWrite(listChanged: true, touched: [String(u.path.dropFirst(root.path.count + 1))]) }
                 close()
                 NexusPdf.shared.open(u, root: tab.root)

@@ -139,7 +139,7 @@ extension PdfTab {
         guard let s = r["pdf"] as? String, let out = Data(base64Encoded: s), let d = PDFDocument(data: out) else { throw PdfEngine.Failure(message: "The signed PDF couldn’t be read, so nothing was changed.") }
         guard revision == was else { throw PdfEngine.Failure(message: "The PDF was changed while it was being signed. Sign it again.") }
         changeAnyway = false
-        replace(with: d, name: look.certify > 0 ? "Certify" : "Sign with a digital ID", signed: out)
+        replace(with: d, from: out, name: look.certify > 0 ? "Certify" : "Sign with a digital ID", signed: true)
         notice = look.certify > 0 ? "Certified: Save writes it into the file" : "Signed: Save writes it into the file"
     }
 

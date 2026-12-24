@@ -186,7 +186,7 @@ extension PdfTab {
             do {
                 let (out, msg) = try await job(b64)
                 guard let d = PDFDocument(data: out) else { throw PdfEngine.Failure(message: "Nexus couldn't read the changed PDF.") }
-                replace(with: d, name: name)
+                replace(with: d, from: out, name: name)
                 notice = msg
             } catch {
                 notice = error.localizedDescription

@@ -60,6 +60,7 @@ final class PdfStepsWorker: PdfStepWork {
             let r = try await Task.detached { try PdfTWork.readWords(data, note: say) }.value
             return r.pages == 0 ? PdfStepMade(data, said: "had its words already") : PdfStepMade(Self.keyed(r.data, data), said: "\(r.words) words read")
         case .compress:
+            if PdfLayerList.has(PDFDocument(data: data)) { return PdfStepMade(data, said: "left at its size, as it has layers") }
             let out = try await Task.detached { try PdfTWork.compress(data) }.value
             guard out.count < data.count else { return PdfStepMade(data, said: "as small as it gets") }
             return PdfStepMade(Self.keyed(out, data), said: "\(PdfTOut.mb(data.count)) → \(PdfTOut.mb(out.count))")
@@ -85,7 +86,7 @@ final class PdfStepsWorker: PdfStepWork {
         case .turn:
             guard let d = PDFDocument(data: data) else { throw PdfTWork.Failure.read }
             for i in 0..<d.pageCount { if let p = d.page(at: i) { p.rotation = (p.rotation + s.by) % 360 } }
-            guard let out = d.dataRepresentation() else { throw PdfTWork.Failure.write }
+            guard let out = PdfLayerList.data(d, from: [PdfSource(d, data)].compactMap { $0 }) else { throw PdfTWork.Failure.write }
             return PdfStepMade(Self.keyed(out, data))
         case .archive:
             PdfEngine.shared.onNote = { t, _, _ in note(t) }
@@ -147,17 +148,18 @@ final class PdfStepsWorker: PdfStepWork {
 
     func join(_ parts: [Data]) async throws -> Data {
         let out = PDFDocument()
-        var keys: [PdfAnnots.Mark] = [], from: [PDFDocument] = []
+        var keys: [PdfAnnots.Mark] = [], from: [PDFDocument] = [], layered: [PdfSource] = []
         for p in parts {
             guard let d = PDFDocument(data: p) else { continue }
             let at = out.pageCount
             keys += Self.keys(p).map { PdfAnnots.Mark(page: $0.page + at, rect: $0.rect, nm: $0.nm, json: $0.json) }
             for i in 0..<d.pageCount { if let q = d.page(at: i)?.copy() as? PDFPage { out.insert(q, at: out.pageCount) } }
             from.append(d)
+            if let s = PdfSource(d, p) { layered.append(s) }
         }
-        guard out.pageCount > 0, let joined = out.dataRepresentation() else { throw PdfTWork.Failure.write }
+        guard out.pageCount > 0, let joined = PdfLayerList.data(out, from: layered, own: false) else { throw PdfTWork.Failure.write }
         _ = from
-        return Self.stamped(await PdfLayerList.kept(joined, from: parts), keys)
+        return Self.stamped(joined, keys)
     }
 
     func write(_ data: Data, name: String) throws -> String {
@@ -598,9 +600,9 @@ struct PdfStepsView: View {
         let access = into?.startAccessingSecurityScopedResource() ?? false
         let data = try? Data(contentsOf: u)
         if access { into?.stopAccessingSecurityScopedResource() }
-        guard let data, let d = PDFDocument(data: data) else { return }
+        guard let data, PDFDocument(data: data) != nil else { return }
         close()
-        NexusPdf.shared.open(made: d, name: u.lastPathComponent, root: store.folder)
+        NexusPdf.shared.open(made: data, name: u.lastPathComponent, root: store.folder)
     }
 }
 

@@ -222,8 +222,7 @@ enum PdfTMarks {
     static func apply(_ tab: PdfTab, _ out: Data, _ marks: [PdfAnnots.Mark], name: String) -> Bool {
         let data = marks.isEmpty ? out : PdfAnnots.stamp([UInt8](out), marks: marks).map { Data($0) } ?? out
         guard let d = PDFDocument(data: data) else { return false }
-        PdfTab.take(d, data)
-        tab.replace(with: d, name: name)
+        tab.replace(with: d, from: data, name: name)
         return true
     }
 }
@@ -438,7 +437,7 @@ struct PdfTProtect: View {
         do {
             let out = try PdfTWork.protect(data, open: password, owner: owner)
             let r = PdfTOut.deliver([(tab.name + " (locked).pdf", out)], tab: tab)
-            result = r.words
+            result = r.words + (PdfLayerList.has(tab.doc) ? " In that copy its layers are part of the pages." : "")
             made = r.url
         } catch { failed = error.localizedDescription; result = failed }
     }
@@ -475,8 +474,9 @@ struct PdfTUnlock: View {
         do {
             let out = try PdfTWork.unlock(data, password: password)
             if PDFDocument(data: out)?.isLocked != false { result = "Nexus couldn't take the password off."; return }
+            let layered = PdfLayerList.has(tab.doc)
             guard PdfTMarks.apply(tab, out, marks, name: "Take the password off") else { return }
-            result = "The password is off. Save keeps it that way."
+            result = "The password is off. Save keeps it that way." + (layered ? " Its layers are part of the pages now." : "")
         } catch { failed = error.localizedDescription; result = failed }
     }
 }

@@ -275,7 +275,7 @@ struct PdfPrintSheet: View {
         if layout != .pages { return laid?.data }
         let ps = pages
         if !printing, tab.flat, tab.layers?.hidden.isEmpty == true {
-            return ps == Array(0..<tab.pageCount) ? tab.bytes() : tab.subset(ps, of: tab.wholeDoc())?.dataRepresentation()
+            return ps == Array(0..<tab.pageCount) ? tab.bytes() : tab.picked(ps)
         }
         if ps.count == tab.pageCount && ps == Array(0..<tab.pageCount) { return tab.shownBytes() }
         return tab.subset(ps)?.dataRepresentation()

@@ -164,12 +164,13 @@ enum PdfTWork {
     // MARK: the tools
 
     enum Failure: LocalizedError {
-        case read, write, password
+        case read, write, password, layers
         var errorDescription: String? {
             switch self {
             case .read: return "Nexus couldn't read this PDF."
             case .write: return "Nexus couldn't write the new PDF."
             case .password: return "That password doesn't open it."
+            case .layers: return "This PDF has layers, and making it smaller would lose them. Flatten them first (Layers, at the side)."
             }
         }
     }
@@ -185,6 +186,7 @@ enum PdfTWork {
     /// found. A page at a time, each one's picture let go of before the next.
     static func readWords(_ data: Data, pages: [Int]? = nil, note: ((Int, Int) -> Void)? = nil) throws -> (data: Data, pages: Int, words: Int) {
         guard let doc = PDFDocument(data: data) else { throw Failure.read }
+        let from = PdfSource(doc, data)
         var keep: [PDFDocument] = []
         var done = 0, words = 0
         let list = pages ?? Array(0..<doc.pageCount)
@@ -206,7 +208,7 @@ enum PdfTWork {
             }
         }
         guard done > 0 else { return (data, 0, 0) }
-        guard let out = doc.dataRepresentation() else { throw Failure.write }
+        guard let out = PdfLayerList.data(doc, from: [from].compactMap { $0 }) else { throw Failure.write }
         _ = keep
         return (out, done, words)
     }
@@ -235,6 +237,7 @@ enum PdfTWork {
     /// Make smaller: pictures saved as JPEG and sized for screens. Never gives a bigger file than it was.
     static func compress(_ data: Data) throws -> Data {
         guard let doc = PDFDocument(data: data) else { throw Failure.read }
+        if PdfLayerList.has(doc) { throw Failure.layers }
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("nexus-pdf-small-\(UUID().uuidString.prefix(8)).pdf")
         defer { try? FileManager.default.removeItem(at: u) }
         let opts: [PDFDocumentWriteOption: Any] = [.saveImagesAsJPEGOption: true, .optimizeImagesForScreenOption: true]
@@ -264,6 +267,7 @@ enum PdfTWork {
     /// Remove hidden information: the author, app and dates, attached files and file links.
     static func scrub(_ data: Data) throws -> (Data, Int) {
         guard let doc = PDFDocument(data: data) else { throw Failure.read }
+        let from = PdfSource(doc, data)
         var gone = (doc.documentAttributes ?? [:]).count
         doc.documentAttributes = [:]
         for i in 0..<doc.pageCount {
@@ -273,7 +277,7 @@ enum PdfTWork {
                 gone += 1
             }
         }
-        guard let out = doc.dataRepresentation() else { throw Failure.write }
+        guard let out = PdfLayerList.data(doc, from: [from].compactMap { $0 }, own: false, clean: true) else { throw Failure.write }
         return (out, gone)
     }
 

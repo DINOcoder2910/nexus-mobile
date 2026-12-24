@@ -205,6 +205,7 @@ extension PdfTab {
         guard let d = PDFDocument(data: data) else { return }
         Self.take(d, data)
         doc = d
+        source = PdfSource(d, data)
         view?.document = d
         formScripts = scripts
         formOrder = order
