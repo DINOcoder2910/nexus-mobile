@@ -1,4 +1,4 @@
-// covers: Sources/Pdf/PdfMindMapView.swift, Sources/Pdf/PdfTranslation.swift, Sources/Pdf/PdfReader.swift, Resources/PdfEdit/, tools/pdfedit/, Packages/NexusCore/Sources/NexusCore/PdfMindMap.swift
+// covers: Sources/Pdf/PdfMindMapView.swift, Sources/Pdf/PdfTranslation.swift, Sources/Pdf/PdfReader.swift, Resources/PdfEdit/**, Packages/NexusCore/Sources/NexusCore/PdfMindMap.swift
 import XCTest
 import UIKit
 

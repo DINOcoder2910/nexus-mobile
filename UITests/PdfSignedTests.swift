@@ -1,4 +1,4 @@
-// covers: Sources/Pdf/PdfDigital.swift, Sources/Pdf/PdfSeal.swift, Sources/Pdf/PdfScans.swift, Sources/Pdf/PdfEngine.swift, Resources/PdfEdit/
+// covers: Sources/Pdf/PdfDigital.swift, Sources/Pdf/PdfSeal.swift, Sources/Pdf/PdfScans.swift, Sources/Pdf/PdfEngine.swift, Resources/PdfEdit/**, NC/PdfSigns.swift
 import XCTest
 import UIKit
 

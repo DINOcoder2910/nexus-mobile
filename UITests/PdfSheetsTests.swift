@@ -1,4 +1,4 @@
-// covers: Sources/Pdf/PdfLayersPanel.swift, Sources/Pdf/PdfSide.swift, Sources/Pdf/PdfPrint.swift, Sources/Pdf/PdfSteps.swift, Resources/PdfEdit/, tools/pdfedit/, Packages/NexusCore/Sources/NexusCore/PdfLayers.swift, Packages/NexusCore/Sources/NexusCore/PdfSteps.swift
+// covers: Sources/Pdf/PdfLayersPanel.swift, Sources/Pdf/PdfSide.swift, Sources/Pdf/PdfPrint.swift, Sources/Pdf/PdfSteps.swift, Resources/PdfEdit/**, Packages/NexusCore/Sources/NexusCore/PdfLayers.swift, Packages/NexusCore/Sources/NexusCore/PdfSteps.swift, NC/PdfSheetWords.swift
 import XCTest
 import UIKit
 

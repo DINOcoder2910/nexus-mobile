@@ -1,4 +1,4 @@
-// covers: Sources/Pdf/PdfRequests.swift, Sources/Pdf/PdfRequestViews.swift, Sources/Pdf/PdfRequestBoxes.swift, Resources/PdfEdit/, tools/pdfedit/, Packages/NexusCore/Sources/NexusCore/PdfRequest.swift
+// covers: Sources/Pdf/PdfRequests.swift, Sources/Pdf/PdfRequestViews.swift, Sources/Pdf/PdfRequestBoxes.swift, Resources/PdfEdit/**, Packages/NexusCore/Sources/NexusCore/PdfRequest.swift, Sources/Common/TestHooks+PdfRequest.swift
 import XCTest
 import UIKit
 
