@@ -22,6 +22,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClients") { clients(store) }
         if meaningDemo { meaningPictures(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         nestedNotebooks(store)
@@ -1010,6 +1011,60 @@ enum TestHooks {
     static func noBankCheck(_ store: NexusStore) {
         let nb = store.folder.appendingPathComponent("notebooks/Bank check", isDirectory: true)
         if FileManager.default.fileExists(atPath: nb.path) { try? FileManager.default.removeItem(at: nb); store.reload() }
+    }
+
+    /// `-NexusTestClients` (UITests/ClientsTests): sample data, with an invented client as the laptop writes one (NexusCore ClientsSample):
+    /// Northgate, its two people, their talk, requests and updates, and the marked picture one of them sent.
+    static func clients(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let fm = FileManager.default
+        let now = Date()
+        try? fm.removeItem(at: store.folder.appendingPathComponent(Clients.folder))
+        UserDefaults.standard.removeObject(forKey: "clients-typing")
+        #if targetEnvironment(simulator)
+        ClientPresses.shared.reset()
+        #endif
+        var files: [String: String] = ClientsSample.files(now: now)
+        // `-NexusTestClientsBoard`: Nexus Community too, a client with a board
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsBoard") {
+            files.merge(ClientsSample.boardFiles(now: now)) { a, _ in a }
+        }
+        for (path, text) in files {
+            let url = store.folder.appendingPathComponent(path)
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data(text.utf8).write(to: url)
+        }
+        let size = CGSize(width: 900, height: 520)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let png = UIGraphicsImageRenderer(size: size, format: format).pngData { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            func words(_ s: String, _ x: CGFloat, _ y: CGFloat, _ font: UIFont, _ color: UIColor = .black) {
+                (s as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: [.font: font, .foregroundColor: color])
+            }
+            words("Orders", 40, 30, .boldSystemFont(ofSize: 34))
+            let rows: [(String, String)] = [("Blue Hill Stores", "4,200"), ("Lakeview Chemist", "8,200"), ("Total", "31,950")]
+            for (i, r) in rows.enumerated() {
+                let y: CGFloat = 110 + CGFloat(i) * 90
+                UIColor(white: i == 2 ? 0.88 : 0.95, alpha: 1).setFill()
+                UIBezierPath(roundedRect: CGRect(x: 40, y: y, width: 820, height: 74), cornerRadius: 10).fill()
+                words(r.0, 64, y + 22, .systemFont(ofSize: 24))
+                words(r.1, 730, y + 22, .boldSystemFont(ofSize: 24))
+            }
+            UIColor.systemRed.setStroke()
+            let ring = UIBezierPath(ovalIn: CGRect(x: 700, y: 286, width: 150, height: 82))
+            ring.lineWidth = 5
+            ring.stroke()
+            words("only my branch", 520, 400, .boldSystemFont(ofSize: 28), .systemRed)
+        }
+        for path in ClientsSample.pictures(now: now) {
+            let url = store.folder.appendingPathComponent(path)
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? png.write(to: url)
+        }
+        SharedBackend.shared.changed([Clients.folder])
+        store.reload()
     }
 
     /// `-NexusTestInboxSlip`: sample data, with a mail slip (from Mail, added 24 days ago) open in the Inbox. Earlier classes on the

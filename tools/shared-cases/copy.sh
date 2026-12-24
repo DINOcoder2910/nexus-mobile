@@ -10,4 +10,7 @@ dst="$here/Packages/NexusCore/Tests/NexusCoreTests/Fixtures/shared"
 [ -f "$src/README.md" ] || { echo "no shared cases at $src (pass the nexus checkout)"; exit 1; }
 rm -rf "$dst"
 cp -R "$src" "$dst"
+# this repository is public: nexus's own page and the cases that name a real client stay there (nothing here runs them)
+rm -f "$dst/README.md" "$dst/access.json" "$dst/desk-link.json"
+git -C "$here" checkout -q -- "$dst/README.md"
 echo "copied $(find "$dst" -type f | wc -l | tr -d ' ') files from $src (nexus $(git -C "$nexus" rev-parse --short HEAD 2>/dev/null || echo '?'))"

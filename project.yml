@@ -85,7 +85,9 @@ targets:
         NexusBuild: $(NEXUS_BUILD)
         # when the cloud build made it (NEXUS_BUILT, UTC): What's new and the laptop's Roadmap › Ships list what came after it
         NexusBuilt: $(NEXUS_BUILT)
-        NSCameraUsageDescription: Nexus scans pages into a new board or a practice sheet into your study folder, films a class, and snaps the board while recording.
+        NSCameraUsageDescription: Nexus scans pages into a new board or a practice sheet into your study folder, films a class, snaps the board while recording, and reads the code your laptop shows to pair with it.
+        # Clients: each code he makes and each access he changes from here is signed by a key only his face (or the passcode) opens
+        NSFaceIDUsageDescription: Nexus asks for your face before it makes a client's code or changes what someone gets.
         NSPhotoLibraryUsageDescription: Nexus puts a photo on a new board, sends photos and videos to your other devices through Drop, or to a friend in Messages.
         NSMicrophoneUsageDescription: Nexus listens while you hold the tutor button, records meetings and classes when you ask it to, and records voice notes in Messages.
         NSSpeechRecognitionUsageDescription: Nexus turns what you ask the tutor, and your recordings, into words on this device.

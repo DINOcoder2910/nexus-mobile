@@ -213,6 +213,8 @@ enum Screen: Hashable, Codable {
     case browser
     /// Messages: end-to-end encrypted chats with friends on Nexus (Sources/Messages).
     case messages
+    /// Clients: everyone he builds an app for, what they say and asked for, and their versions (Sources/Clients; clients/)
+    case clients
     /// A subject's page (a workstream in the new look: its next tasks, notebooks, study and files), and its Study page.
     case subject(String), studyPage(String)
     /// A Spanish subject's Oral practice page (Today's From Study oral card).
@@ -533,6 +535,10 @@ struct RootView: View {
         case "reports": screen = .reports
         case "browser": screen = .browser
         case "messages": screen = .messages
+        // the laptop's notice about a client's requests (nexus clients/work.rs: nexus://clients/<client>)
+        case "clients":
+            if Clients.isName(url.lastPathComponent) { ClientsLibrary.shared.ask = .requests(client: url.lastPathComponent, open: nil) }
+            screen = .clients
         // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
         case let host? where Launcher.link(host) != nil: launch(Launcher.link(host)!)
         // any screen by its View map name (Shell/ScreenNames.swift; the UI check's WidthTests opens every screen this way)
@@ -981,6 +987,7 @@ struct RootView: View {
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
@@ -1140,6 +1147,7 @@ struct RootView: View {
             case .history: ActionsView()
             case .money: MoneyView()
             case .reports: ReportsView()
+            case .clients: ClientsView()
             case .library: LibraryView()
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }

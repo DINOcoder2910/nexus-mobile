@@ -1,0 +1,435 @@
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift
+import XCTest
+import UIKit
+
+/// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a client's overview, a person's talk, several
+/// drafts (opened, edited, reverted, put away and put back), a new reply, a request opened in place and its chat, the updates. Nothing here can go to a client: the page
+/// has no Send. Screenshots are "clients-…" (iPad) and "phone-clients-…" (iPhone), in light and dark.
+class ClientsTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+    private var mode = "light"
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+    }
+
+    private func launch(dark: Bool, _ more: [String] = []) {
+        mode = dark ? "dark" : "light"
+        app.launchArguments = ["-NexusTestClients"] + more + (dark ? ["-NexusTestDark"] : [])
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    private func shot(_ name: String) {
+        let full = (phone ? "phone-clients-" : "clients-") + name + "-" + mode
+        print("UISTEP \(Date().timeIntervalSince1970) \(full)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = full
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    private func button(_ id: String) -> XCUIElement { app.buttons.matching(identifier: id).firstMatch }
+
+    private func press(_ id: String, _ why: String) {
+        let b = button(id)
+        XCTAssertTrue(b.waitForExistence(timeout: 12), why)
+        b.tap()
+    }
+
+    /// The place, from the sidebar (iPad) or its tile on Go (iPhone).
+    private func openClients(_ person: String = "asha") {
+        if phone {
+            let tab = app.tabBars.buttons["Go"].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Go tab")
+            tab.tap()
+            press("launch-search", "no Find on Go")
+            let field = app.textFields["go-field"].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
+            field.tap()
+            field.typeText("clients")
+            press("go-p-clients", "the box doesn't list Clients")
+        } else {
+            tapSidebarRow("sidebar-clients", in: app)
+        }
+        XCTAssertTrue(button("client-person-\(person)").waitForExistence(timeout: 15), "Clients didn't open")
+    }
+
+    /// back to the list on the iPhone; the iPad has it beside the page
+    private func back() {
+        guard phone else { return }
+        let b = app.navigationBars.buttons["Clients"].firstMatch
+        if b.waitForExistence(timeout: 4) { b.tap() } else { app.navigationBars.buttons["Back"].firstMatch.tap() }
+        XCTAssertTrue(button("client-person-asha").waitForExistence(timeout: 8), "didn't go back to the list")
+    }
+
+    private func openAsha() {
+        press("client-person-asha", "Asha isn't in the list")
+        XCTAssertTrue(app.staticTexts["Could the orders also go out to Excel?"].firstMatch.waitForExistence(timeout: 12), "her talk didn't open")
+    }
+
+    private var lines: XCUIElementQuery { app.buttons.matching(identifier: "client-draft-line") }
+
+    private func waitLines(_ n: Int, _ why: String) {
+        let e = expectation(for: NSPredicate { [lines] _, _ in lines.count == n }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [e], timeout: 12), .completed, why)
+    }
+
+    private func words(_ part: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    /// Claude's second draft, which he has changed: a line until it is pressed.
+    private func openSecond() {
+        let second = lines.matching(NSPredicate(format: "label CONTAINS %@", "The total on Orders")).firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 8), "no line for the second draft")
+        second.tap()
+        XCTAssertTrue(app.staticTexts["client-draft-edited"].firstMatch.waitForExistence(timeout: 8), "the second draft didn't open, or doesn't say Edited")
+        XCTAssertTrue(button("client-draft-revert").exists, "no Revert on a changed draft")
+    }
+
+    /// Three drafts wait: one is open, the others are a line each.
+    func testTheDrafts() {
+        launch(dark: false)
+        openClients()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'client-person-asha' AND label CONTAINS '3 drafts'")).firstMatch.waitForExistence(timeout: 5), "the list doesn't count her drafts")
+        shot("1-list")
+        openAsha()
+        XCTAssertTrue(app.staticTexts["Claude's draft"].firstMatch.waitForExistence(timeout: 8), "no draft of Claude's")
+        waitLines(2, "the other two drafts aren't a line each")
+        XCTAssertFalse(app.buttons["Send"].exists, "nothing is sent from here")
+        XCTAssertFalse(button("client-draft-revert").exists, "Revert on a draft he hasn't changed")
+        shot("2-person")
+
+        press("client-draft-edit", "no Edit on the draft")
+        let box = app.descendants(matching: .any).matching(identifier: "client-draft-box").firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 8), "the words didn't become a box")
+        box.tap()
+        box.typeText(" By Friday.")
+        XCTAssertTrue(button("client-draft-revert").waitForExistence(timeout: 5), "no Revert once the words differ")
+        shot("3-editing")
+        press("client-draft-save", "no Save")
+        XCTAssertTrue(app.staticTexts["client-draft-edited"].firstMatch.waitForExistence(timeout: 10), "a changed draft doesn't say Edited")
+        XCTAssertTrue(words("By Friday.").waitForExistence(timeout: 5), "the edit wasn't saved")
+        XCTAssertTrue(app.staticTexts["Claude's draft"].firstMatch.exists, "it is still Claude's")
+        let writeReply = app.descendants(matching: .any).matching(identifier: "client-reply").firstMatch
+        let inSight = expectation(for: NSPredicate { [app] _, _ in
+            let revert = app.buttons["client-draft-revert"].firstMatch
+            return revert.exists && writeReply.exists && revert.frame.maxY <= writeReply.frame.minY
+        }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [inSight], timeout: 8), .completed, "the saved draft's buttons are under the reply box")
+        shot("4-edited")
+
+        press("client-draft-revert", "no Revert to original")
+        XCTAssertTrue(app.staticTexts[Self.first].firstMatch.waitForExistence(timeout: 10), "Claude's words didn't come back")
+        XCTAssertTrue(app.staticTexts["client-draft-edited"].firstMatch.waitForNonExistence(timeout: 5), "it still says Edited")
+        press("client-revert-undo", "no Undo after Revert")
+        XCTAssertTrue(words("By Friday.").waitForExistence(timeout: 10), "Undo didn't bring the edit back")
+
+        openSecond()
+        XCTAssertEqual(lines.count, 2, "more than one draft is open")
+        shot("8-edited-draft")
+        press("client-draft-not-now", "no Not now on the draft")
+        waitLines(1, "Not now didn't take away just the one")
+        press("client-draft-undo", "no Undo after Not now")
+        waitLines(2, "Undo didn't bring the draft back")
+    }
+
+    private static let first = "Thank you, I can see it. I'm fixing the total now. And yes to Excel: which columns do you want in it?"
+
+    /// A reply of his own beside Claude's drafts.
+    func testANewReply() {
+        launch(dark: false)
+        openClients()
+        openAsha()
+        let reply = app.descendants(matching: .any).matching(identifier: "client-reply").firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 8), "no Write a reply while drafts wait")
+        reply.tap()
+        reply.typeText("I'll ring you at four.")
+        shot("9-new-reply")
+        press("client-reply-keep", "no Keep draft")
+        XCTAssertTrue(app.staticTexts["I'll ring you at four."].firstMatch.waitForExistence(timeout: 10), "the reply isn't a draft")
+        XCTAssertTrue(app.staticTexts["Your draft"].firstMatch.exists, "it isn't his")
+        waitLines(3, "the other drafts are gone")
+        shot("10-your-draft")
+    }
+
+    /// Its name opens the overview: people, requests, updates, each opening its page.
+    func testTheOverview() {
+        launch(dark: false)
+        openClients()
+        overview()
+        press("client-overview-person-asha", "Asha isn't in the overview")
+        XCTAssertTrue(app.staticTexts["Could the orders also go out to Excel?"].firstMatch.waitForExistence(timeout: 12), "her talk didn't open")
+        guard phone else { return }
+        // Back is the overview again, then the list
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(button("client-overview-updates").waitForExistence(timeout: 8), "Back didn't bring the overview")
+        press("client-overview-updates", "no Updates in the overview")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-version").firstMatch.waitForExistence(timeout: 10), "the updates didn't open")
+    }
+
+    private func overview() {
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        XCTAssertTrue(button("client-overview-person-ravi").exists, "Ravi isn't in the overview")
+        XCTAssertTrue(button("client-overview-requests").exists, "no Requests in the overview")
+        XCTAssertTrue(button("client-overview-access").exists, "no Invitations in the overview")
+        XCTAssertTrue(button("client-overview-updates").exists, "no Updates in the overview")
+        shot("11-overview")
+    }
+
+    /// The Community's board: the asks by votes, the news with Claude's draft changed here, a request that is on it, and who has beta updates.
+    func testTheBoard() {
+        launch(dark: false, ["-NexusTestClientsBoard"])
+        openClients("mila")
+        press("client-name-community", "Nexus Community isn't in the list")
+        XCTAssertTrue(button("client-overview-board").waitForExistence(timeout: 10), "no Board in the overview")
+        shot("20-community")
+        button("client-overview-board").tap()
+        // a draft waits, so the news is what opens
+        XCTAssertTrue(app.staticTexts["client-news-by"].firstMatch.waitForExistence(timeout: 10), "Claude's draft isn't there")
+        XCTAssertTrue(words("when you press Send on your laptop").waitForExistence(timeout: 5), "it doesn't say when it goes out")
+        XCTAssertFalse(app.buttons["Send to everyone"].exists, "nothing is sent from here")
+        shot("21-news")
+        press("client-news-edit", "no Edit on the draft")
+        let title = app.textFields["client-news-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 8), "the news didn't open")
+        title.tap()
+        title.typeText("!")
+        shot("22-write")
+        press("client-news-save", "no Save draft")
+        XCTAssertTrue(app.staticTexts["Your draft"].firstMatch.waitForExistence(timeout: 12), "the draft isn't his once he changed it")
+        press("client-news-discard", "no Discard")
+        XCTAssertTrue(button("client-news-write").waitForExistence(timeout: 10), "no Write news once there is no draft")
+        press("client-news-undo", "no Undo")
+        XCTAssertTrue(app.staticTexts["Your draft"].firstMatch.waitForExistence(timeout: 10), "Undo didn't bring the draft back")
+
+        let asks = app.segmentedControls.buttons["Asks"].firstMatch
+        XCTAssertTrue(asks.waitForExistence(timeout: 5), "no Asks")
+        asks.tap()
+        let calendar = button("client-board-ask-a-calendar")
+        XCTAssertTrue(calendar.waitForExistence(timeout: 8), "the asks didn't open")
+        shot("23-asks")
+        calendar.tap()
+        XCTAssertTrue(words("@mila, @tomas show their name").waitForExistence(timeout: 5), "the ask didn't open in place")
+        shot("24-ask")
+        press("client-board-work", "no See the request")
+        XCTAssertTrue(button("client-request-board").waitForExistence(timeout: 10), "its request doesn't say it is on the board")
+        shot("25-request")
+
+        // a fresh start for the person: each page is pushed on the iPhone
+        app.terminate()
+        launch(dark: true, ["-NexusTestClientsBoard"])
+        openClients("mila")
+        press("client-person-ines", "Ines isn't in the list")
+        XCTAssertTrue(app.staticTexts["Nothing said yet"].firstMatch.waitForExistence(timeout: 10), "her page didn't open")
+        let computers = button("client-computers")
+        if computers.waitForExistence(timeout: 4) { computers.tap() }
+        XCTAssertTrue(app.staticTexts["client-person-beta"].firstMatch.waitForExistence(timeout: 8), "it doesn't say she has beta updates")
+        XCTAssertTrue(piece("client-person-vote").exists, "what she voted for isn't there")
+        shot("26-person")
+    }
+
+    /// Who asks to come in, the codes and where each stands, who came in and what each has. Nothing changes from here.
+    func testInvitations() {
+        launch(dark: false)
+        openClients()
+        invitations()
+        back()
+        openAsha()
+        press("client-access-open", "no What they get on her page")
+        XCTAssertTrue(app.staticTexts["client-access-has"].firstMatch.waitForExistence(timeout: 8), "what Asha has didn't open")
+        XCTAssertTrue(app.staticTexts["Office"].firstMatch.exists, "she isn't on Office")
+        press("client-access-done", "no Done")
+    }
+
+    func testInvitationsDark() {
+        launch(dark: true)
+        openClients()
+        invitations()
+    }
+
+    // MARK: asking the laptop (the simulator's stand-in key and laptop: Sources/Clients/PressStandIn.swift)
+
+    private func pair() {
+        press("client-access-northgate", "no Invitations row")
+        press("client-press-pair", "no Pair this device")
+        XCTAssertTrue(button("client-press-scan-test").waitForExistence(timeout: 8), "no scanner")
+        shot("20-pair")
+        button("client-press-scan-test").tap()
+        XCTAssertTrue(app.staticTexts["Waiting for your laptop"].firstMatch.waitForExistence(timeout: 8), "it doesn't wait for the laptop")
+        XCTAssertTrue(words("is paired").waitForExistence(timeout: 12), "the laptop's yes didn't come through")
+        shot("21-paired")
+        press("client-access-done", "no Done on pairing")
+    }
+
+    /// The laptop is off: a new code shows at once and says it waits, and what was asked for waits in its row.
+    private func whileTheLaptopIsOff() {
+        pair()
+        press("client-access-make", "no Invite someone")
+        let name = app.textFields["client-give-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 8), "the sheet didn't open")
+        XCTAssertFalse(button("client-give-go").isEnabled, "it can be made for nobody")
+        name.tap()
+        name.typeText("Harbour shop\n")
+        press("client-give-version-office", "no Office to start from")
+        shot("22-invite")
+        press("client-give-go", "no Make the invitation")
+        let code = app.staticTexts["client-give-code"].firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 10), "the new code doesn't show")
+        XCTAssertNotNil(code.label.range(of: "^[0-9A-Z]{4}-[0-9A-Z]{4}$", options: .regularExpression), code.label)
+        XCTAssertEqual(piece("client-give-stands").label, "Waiting for your laptop")
+        shot("23-new-code")
+        press("client-access-done", "no Done on the code")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 8), "the new one isn't in the list")
+        press("client-access-no", "no Not now for Meera")
+        XCTAssertTrue(app.descendants(matching: .any)["Not now, waiting for your laptop"].firstMatch.waitForExistence(timeout: 8), "Not now doesn't wait")
+        shot("24-waiting")
+    }
+
+    func testPressWhileTheLaptopIsOff() {
+        launch(dark: false, ["-NexusTestPressAway"])
+        openClients()
+        whileTheLaptopIsOff()
+    }
+
+    func testPressDark() {
+        launch(dark: true, ["-NexusTestPressAway"])
+        openClients()
+        whileTheLaptopIsOff()
+    }
+
+    /// The laptop is on: letting someone in, ending someone's access, and one it says no to.
+    func testPress() {
+        launch(dark: false)
+        openClients()
+        pair()
+        press("client-access-let", "no Let in for Meera")
+        press("client-give-version-everyday", "no Everyday to start from")
+        shot("25-let-in")
+        press("client-give-go", "no Let Meera in")
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: piece("client-access-ask"))
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "Meera still waits to come in")
+        let meera = button("client-access-person-p-7d03")
+        reach(meera)
+        XCTAssertTrue(meera.exists, "Meera isn't among who came in")
+        let tomas = button("client-access-person-p-7d01")
+        reach(tomas)
+        tomas.tap()
+        XCTAssertTrue(button("client-access-end").waitForExistence(timeout: 8), "no End access")
+        shot("26-person")
+        button("client-access-end").tap()
+        let sure = app.buttons.matching(NSPredicate(format: "label == 'End access'"))
+        XCTAssertTrue(words("At their next check-in").waitForExistence(timeout: 6), "it doesn't say what ending does")
+        sure.element(boundBy: sure.count - 1).tap()
+        XCTAssertTrue(app.staticTexts["Tomas's access has ended"].firstMatch.waitForExistence(timeout: 15), "his access didn't end")
+        press("client-access-done", "no Done on Tomas")
+        let lena = button("client-access-person-p-7d02")
+        reach(lena)
+        lena.tap()
+        press("client-access-back", "no Let Lena back in")
+        XCTAssertTrue(words("Changed on the laptop since").waitForExistence(timeout: 15), "the laptop's no doesn't show")
+        shot("27-refused")
+        press("client-press-read", "no OK")
+        XCTAssertFalse(words("Changed on the laptop since").waitForExistence(timeout: 2), "it stays after OK")
+    }
+
+    private func piece(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// brings a row of the open page into sight
+    private func reach(_ e: XCUIElement) {
+        for _ in 0..<6 where !(e.exists && e.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeUp() }
+    }
+
+    private func invitations() {
+        press("client-access-northgate", "no Invitations row")
+        XCTAssertTrue(piece("client-access-ask").waitForExistence(timeout: 10), "Meera, who asks to come in, isn't there")
+        XCTAssertTrue(piece("client-access-invite").exists, "no codes")
+        for word in ["Let in", "Not now", "Copy code", "Turn off", "End access"] { XCTAssertFalse(app.buttons[word].exists, "\(word) can't work from here") }
+        shot("13-invitations")
+        let tomas = button("client-access-person-p-7d01")
+        reach(tomas)
+        shot("14-came-in")
+        tomas.tap()
+        XCTAssertTrue(app.staticTexts["client-access-has"].firstMatch.waitForExistence(timeout: 8), "what Tomas has didn't open")
+        XCTAssertTrue(words("Just for Tomas").waitForExistence(timeout: 5) || piece("client-access-feature-stock").exists, "his own change isn't marked")
+        shot("15-what-he-gets")
+        press("client-access-done", "no Done")
+        let office = button("client-access-version-office")
+        reach(office)
+        office.tap()
+        XCTAssertTrue(piece("client-access-feature-charts").waitForExistence(timeout: 8), "the version doesn't list its features")
+        shot("16-version")
+        press("client-access-done", "no Done on the version")
+        let lena = button("client-access-person-p-7d02")
+        reach(lena)
+        lena.tap()
+        XCTAssertTrue(app.staticTexts["Lena's access has ended"].firstMatch.waitForExistence(timeout: 8), "it doesn't say her access ended")
+        shot("17-ended")
+        press("client-access-done", "no Done on Lena")
+    }
+
+    func testRequestsAndUpdates() {
+        launch(dark: false)
+        openClients()
+        walk()
+    }
+
+    func testDark() {
+        launch(dark: true)
+        openClients()
+        shot("1-list")
+        overview()
+        back()
+        openAsha()
+        shot("2-person")
+        openSecond()
+        shot("8-edited-draft")
+        back()
+        walk()
+    }
+
+    /// A request in Look at these, its chat, the person's computers, the updates.
+    private func walk() {
+        press("client-requests-northgate", "no Requests row")
+        press("client-request-ready", "no fix to look at")
+        XCTAssertTrue(app.staticTexts["What Claude changed"].firstMatch.waitForExistence(timeout: 8), "the request didn't open in place")
+        XCTAssertTrue(app.staticTexts["client-request-laptop"].firstMatch.waitForExistence(timeout: 5), "it doesn't say where to ship it")
+        XCTAssertFalse(app.buttons["Ship it"].exists, "nothing ships from here")
+        shot("5-request")
+        let chat = button("client-open-chat")
+        for _ in 0..<4 where !(chat.exists && chat.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeUp() }
+        press("client-open-chat", "no Open the chat")
+        XCTAssertTrue(app.staticTexts["Could the orders also go out to Excel?"].firstMatch.waitForExistence(timeout: 12), "the chat didn't open")
+        // a wide window has the computers beside the talk
+        let computers = button("client-computers")
+        if computers.waitForExistence(timeout: 4) {
+            computers.tap()
+            let done = button("client-computers-done")
+            XCTAssertTrue(done.waitForExistence(timeout: 8), "the computers didn't open")
+            XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 5), "her course doesn't show")
+            shot("6-computers")
+            press("client-course-each", "no Each lesson")
+            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-course-lesson").firstMatch.waitForExistence(timeout: 5), "the lessons didn't open")
+            shot("12-lessons")
+            done.tap()
+        }
+        back()
+        press("client-updates-northgate", "no Updates row")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-version").firstMatch.waitForExistence(timeout: 10), "no version listed")
+        shot("7-updates")
+    }
+}
+
+/// The same on the iPhone, where each page is pushed.
+final class ClientsPhoneTests: ClientsTests {
+    override class var forPhone: Bool { true }
+}
