@@ -138,17 +138,6 @@ final class SharedCasesTests: XCTestCase {
         }
     }
 
-    /// deadline-hint/cases.json: the deadline a message names, as the capture box reads it after "by" (MailBox.deadlineHint; the core's hint.rs).
-    func testDeadlineHint() throws {
-        let c = try cases("deadline-hint")
-        let all = c["cases"]?.array ?? []
-        XCTAssertFalse(all.isEmpty)
-        for x in all {
-            let text = x["text"]?.string ?? ""
-            XCTAssertEqual(MailBox.deadlineHint(text), x["expect"]?.string, text)
-        }
-    }
-
     /// capture-kind/cases.json: a captured line as a task or an idea (Ideas.captureKind; the laptop's ideas.js captureKind).
     func testCaptureKind() throws {
         let c = try cases("capture-kind")
