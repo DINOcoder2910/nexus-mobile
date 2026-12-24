@@ -17,8 +17,9 @@ extension Printer {
 
     public enum Glance: Equatable { case running(Now), ended(Ended) }
 
-    /// how long a finished print stays (a failed one stays until it is closed)
-    public static let finishedMinutes = 30
+    /// how long a finished print stays; a failed one stays until it is closed, but one from days ago is no news (a device that
+    /// opens this for the first time would start with it)
+    public static let finishedMinutes = 30, failedMinutes = 3 * 24 * 60
 
     /// the last report, from the data folder
     public static func now(root: URL) -> Now? {
@@ -66,8 +67,8 @@ extension Printer {
             return stale(n, at: at) ? nil : .running(n)
         }
         guard let ended, ended.key != closed else { return nil }
-        if ended.failed { return .ended(ended) }
-        guard let end = TimeLog.date(ended.end), at.timeIntervalSince(end) < Double(finishedMinutes) * 60 else { return nil }
+        let stays = ended.failed ? failedMinutes : finishedMinutes
+        guard let end = TimeLog.date(ended.end), at.timeIntervalSince(end) < Double(stays) * 60 else { return nil }
         return .ended(ended)
     }
 }

@@ -40,6 +40,7 @@ final class PrinterGlanceTests: XCTestCase {
         XCTAssertNil(Printer.glance(done, ended: e, closed: e.key, at: at("2026-12-24T16:50")), "closed")
         let bad = ended("2026-12-24T16:40", failed: true)
         XCTAssertEqual(Printer.glance(report("FAILED", "2026-12-24T16:40"), ended: bad, closed: "", at: at("2026-12-25T09:00")), .ended(bad), "a failed one waits")
+        XCTAssertNil(Printer.glance(report("FAILED", "2026-12-24T16:40"), ended: bad, closed: "", at: at("2026-12-28T09:00")), "one from days ago is no news")
         XCTAssertNil(Printer.glance(report("FAILED", "2026-12-24T16:40"), ended: bad, closed: bad.key, at: at("2026-12-24T16:41")))
         // the laptop started again and wrote its report anew: the print's own time counts
         XCTAssertNil(Printer.glance(report("FINISH", "2026-12-24T21:00", percent: 100, left: 0), ended: e, closed: "", at: at("2026-12-24T21:01")))
