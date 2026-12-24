@@ -53,12 +53,18 @@ public enum SchoolStretch {
         }
     }
 
-    /// The day to reply by: the offer's, else a week after a binding round's decision, else 1 May.
+    /// Whether a yes there must be taken: an early decision round's promise, which a deferral or a waitlist lets go of.
+    static func binds(_ s: School) -> Bool {
+        let d = AppsResults.decision(s.raw)
+        guard let round = d?.round ?? s.round, Apps.binding.contains(round) else { return false }
+        return d?.result != "deferred" && d?.result != "waitlisted"
+    }
+
+    /// The day to reply by: the offer's, else a week after a binding round's answer, else 1 May.
     public static func replyDay(_ s: School, today: String) -> String {
         if let r = AppsResults.offer(s.raw)?.reply { return r }
-        let d = AppsResults.decision(s.raw)
-        if let round = d?.round ?? s.round, Apps.binding.contains(round) { return max(today, Days.add(d?.at ?? today, 7)) }
-        return AppsSeason.mayAfter(today)
+        guard binds(s) else { return AppsSeason.mayAfter(today) }
+        return max(today, Days.add(AppsResults.decision(s.raw)?.at ?? AppsResults.resultsDay(s.raw)?.on ?? today, 7))
     }
 
     /// The day term starts: the offer's, else the next 20 August.
@@ -113,8 +119,10 @@ public enum SchoolStretch {
         // what is after the answer: the day to reply by, and for an admit the day it starts; nothing once it is closed
         let closed = result == "denied" || result == "withdrawn"
         if !closed {
+            // an early decision is replied to a week after its answer: no day for that until the answer has one
+            let open: Bool = binds(s) && result == nil && AppsResults.offer(s.raw)?.reply == nil && AppsResults.resultsDay(s.raw) == nil
             let reply = replyDay(s, today: today)
-            if reply >= today { put(.end, reply, "Reply by") }
+            if !open && reply >= today { put(.end, reply, "Reply by") }
             if result == "admitted" { put(.end, termDay(s, today: today), "Term starts") }
             put(.today, today, "Today")
         }
