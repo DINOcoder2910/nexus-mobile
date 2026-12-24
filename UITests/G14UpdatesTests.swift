@@ -67,7 +67,8 @@ class G14UpdatesTests: XCTestCase {
         shot(prefix + "mixed")
 
         // by itself unless he turns it off; the words under the parts say what that means
-        let auto = show("g14parts-auto")
+        show("g14parts-auto")
+        let auto = app.switches["g14parts-auto"].firstMatch
         XCTAssertEqual(auto.value as? String, "1", "Update by itself isn't on without a file")
         flip(auto, to: "0")
         flip(auto, to: "1")
@@ -83,11 +84,11 @@ class G14UpdatesTests: XCTestCase {
         shot(prefix + "mixed-parts")
 
         // Update: asked for, the button gone, and when it goes in
+        el("g14part-update-search").tap()
+        says("g14part-says-search", "Asked for.")
         show("g14part-update-nexus").tap()
         says("g14part-says-nexus", "Asked for. Goes in the next time Nexus is closed on the G14.")
         XCTAssertFalse(el("g14part-update-nexus").exists, "still a button once asked for")
-        el("g14part-update-search").tap()
-        says("g14part-says-search", "Asked for.")
         shot(prefix + "asked")
 
         show("g14part-keepalive")
