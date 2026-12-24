@@ -24,13 +24,14 @@ jobs:
       day: ${{ steps.r.outputs.day }}
       cases: ${{ steps.r.outputs.cases }}
       walks: ${{ steps.r.outputs.walks }}
+      rust: ${{ steps.r.outputs.rust }}
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: request.json, sparse-checkout-cone-mode: false }
       - id: r
         run: |
-          jq -e '(.ref|test("^[0-9a-f]{40}$")) and (.of|type=="number" and .>=1 and .<=14) and ((.slow//0)|type=="number" and .>=0 and .<=8) and ((.day//"")|test("^([0-9]{4}-[0-9]{2}-[0-9]{2})?$")) and ((.cases//[])|type=="array" and length<=400 and all(.[]; type=="string" and length==16 and test("^[0-9a-f]{16}$"))) and ((.walks//[])|type=="array" and length<=2 and all(.[]; . == "access" or . == "clients")) and ((.areas//"")|test("^[a-z0-9 ,&'"'"'.-]*$";"i"))' request.json > /dev/null
-          { echo "ref=$(jq -r .ref request.json)"; echo "areas=$(jq -r '.areas//""' request.json)"; echo "of=$(jq -r .of request.json)"; echo "alone=$(jq -r 'if .alone == true then "--alone" else "" end' request.json)"; echo "slow=$(jq -r '.slow//""' request.json)"; echo "day=$(jq -r '.day//""' request.json)"; echo "cases=$(jq -r '.cases//[]|join(",")' request.json)"; echo "walks=$(jq -r '.walks//[]|join(",")' request.json)"; echo "shards=$(jq -c '[range(1; .of+1)]' request.json)"; } >> "$GITHUB_OUTPUT"
+          jq -e '(.ref|test("^[0-9a-f]{40}$")) and (.of|type=="number" and .>=1 and .<=14) and ((.slow//0)|type=="number" and .>=0 and .<=8) and ((.day//"")|test("^([0-9]{4}-[0-9]{2}-[0-9]{2})?$")) and ((.cases//[])|type=="array" and length<=400 and all(.[]; type=="string" and length==16 and test("^[0-9a-f]{16}$"))) and ((.walks//[])|type=="array" and length<=2 and all(.[]; . == "access" or . == "clients")) and ((.rust//[])|type=="array" and length<=100 and all(.[]; type=="string" and test("^(backend|core|connector):[0-9a-f]{16}$"))) and ((.areas//"")|test("^[a-z0-9 ,&'"'"'.-]*$";"i"))' request.json > /dev/null
+          { echo "ref=$(jq -r .ref request.json)"; echo "areas=$(jq -r '.areas//""' request.json)"; echo "of=$(jq -r .of request.json)"; echo "alone=$(jq -r 'if .alone == true then "--alone" else "" end' request.json)"; echo "slow=$(jq -r '.slow//""' request.json)"; echo "day=$(jq -r '.day//""' request.json)"; echo "cases=$(jq -r '.cases//[]|join(",")' request.json)"; echo "walks=$(jq -r '.walks//[]|join(",")' request.json)"; echo "rust=$(jq -r '.rust//[]|join(",")' request.json)"; echo "shards=$(jq -c '[range(1; .of+1)]' request.json)"; } >> "$GITHUB_OUTPUT"
 
   cases:
     needs: plan
@@ -53,6 +54,8 @@ jobs:
       # a list of cases, by the numbers this log knows them by, or the walks of the real programs, one a machine (shard.mjs)
       NEXUS_SHARD_CASES: ${{ needs.plan.outputs.cases }}
       NEXUS_SHARD_WALKS: ${{ needs.plan.outputs.walks }}
+      # or Rust tests by their numbers, one crate a machine
+      NEXUS_SHARD_RUST: ${{ needs.plan.outputs.rust }}
     steps:
       # (not actions/checkout: it writes the commit's title into this public log, and a title can name anything, Dec 23 2026)
       - name: The version asked for
@@ -87,8 +90,8 @@ jobs:
           (npm ci --ignore-scripts --no-audit --no-fund --loglevel=error > /dev/null 2>&1) &
           a=$!
           # (the browser's system packages come from Ubuntu's servers, which hung one machine of 14 for 6 minutes on Dec 22: past 60 s it
-          # goes on with those the machine already has)
-          (cd desktop && npm ci --no-audit --no-fund --loglevel=error > /dev/null 2>&1 && { timeout -k 5 60 node node_modules/playwright/cli.js install --with-deps chromium > /dev/null 2>&1 || node node_modules/playwright/cli.js install chromium > /dev/null 2>&1; }) &
+          # goes on with those the machine already has. Rust tests need no browser)
+          (cd desktop && npm ci --no-audit --no-fund --loglevel=error > /dev/null 2>&1 && { [ -n "$NEXUS_SHARD_RUST" ] || timeout -k 5 60 node node_modules/playwright/cli.js install --with-deps chromium > /dev/null 2>&1 || node node_modules/playwright/cli.js install chromium > /dev/null 2>&1; }) &
           b=$!
           wait $a && wait $b
       - name: Tests
@@ -97,10 +100,15 @@ jobs:
         run: |
           # (a version from before lists would run every case instead)
           if [ -n "$NEXUS_SHARD_CASES$NEXUS_SHARD_WALKS" ] && ! grep -q NEXUS_SHARD_WALKS desktop/tests/shard.mjs; then echo "FAIL this version can't run a list"; exit 1; fi
+          if [ -n "$NEXUS_SHARD_RUST" ]; then
+            [ -f tools/cloud-cases/rust.mjs ] || { echo "FAIL this version can't run Rust tests by name"; exit 1; }
+            node tools/cloud-cases/rust.mjs --shard=${{ matrix.shard }}/${{ needs.plan.outputs.of }} 2> /dev/null
+            exit
+          fi
           export NEXUS_BROWSER="$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome 2> /dev/null | tail -1)"
           node desktop/tests/shard.mjs --shard=${{ matrix.shard }}/${{ needs.plan.outputs.of }} "--areas=${{ needs.plan.outputs.areas }}" ${{ needs.plan.outputs.alone }} 2> /dev/null
       - name: Keep only the public crates
-        if: matrix.shard == 1 && !needs.plan.outputs.walks && steps.cache.outputs.cache-hit != 'true'
+        if: matrix.shard == 1 && !needs.plan.outputs.walks && !needs.plan.outputs.rust && steps.cache.outputs.cache-hit != 'true'
         working-directory: nexus/desktop/backend/target
         run: |
           find . -mindepth 1 -maxdepth 1 ! -name testcloud -exec rm -rf {} +
@@ -109,7 +117,7 @@ jobs:
           test -z "$(find . -iname '*nexus*' -print -quit)"
           test -z "$(grep -rlaE 'nexus[-_](core|desktop|hub)' . | head -1)"
       - uses: actions/cache/save@v4
-        if: matrix.shard == 1 && !needs.plan.outputs.walks && steps.cache.outputs.cache-hit != 'true'
+        if: matrix.shard == 1 && !needs.plan.outputs.walks && !needs.plan.outputs.rust && steps.cache.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.cargo/registry/index
