@@ -363,8 +363,10 @@ struct PdfMindMapScreen: View {
     private func tell(_ s: String, kept: String? = nil) {
         said = s
         keptId = kept
+        // (UI checks keep it longer: a simulator's first look at the screen on a cold Mac can take more than 8 s)
+        let secs = ProcessInfo.processInfo.arguments.contains("-NexusTestSlowToast") ? 40 : 8
         Task {
-            try? await Task.sleep(for: .seconds(8))
+            try? await Task.sleep(for: .seconds(secs))
             if said == s { said = nil; keptId = nil }
         }
     }

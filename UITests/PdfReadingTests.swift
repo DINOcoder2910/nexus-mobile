@@ -14,7 +14,7 @@ class PdfReadingTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = false
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestPdfApp", "-NexusClaudeDemo"]
+        app.launchArguments = ["-NexusTestPdfApp", "-NexusClaudeDemo", "-NexusTestSlowToast"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
@@ -109,7 +109,7 @@ class PdfReadingTests: XCTestCase {
         button("pdf-map-keep").tap()
         button("pdf-map-brain").tap()
         let said = app.staticTexts["pdf-map-said"].firstMatch
-        XCTAssertTrue(said.waitForExistence(timeout: 10), "nothing said it was kept")
+        XCTAssertTrue(said.waitForExistence(timeout: 30), "nothing said it was kept")
         XCTAssertTrue(said.label.contains("Kept in your Brain"), said.label)
         if phone {
             app.segmentedControls["pdf-map-as"].firstMatch.buttons.element(boundBy: 0).tap()
