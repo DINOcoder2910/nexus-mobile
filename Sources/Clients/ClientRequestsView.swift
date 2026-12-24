@@ -129,7 +129,11 @@ struct ClientRequestsView: View {
         FlowRow(spacing: 8) {
             ForEach(r.people) { p in
                 Button { go(.person(client: client, person: p.id)) } label: {
-                    Label(r.people.count == 1 ? "Open the chat" : "Open \(p.name)'s chat", systemImage: "bubble.left")
+                    // (as above: a Label's icon column here left no room for its words)
+                    HStack(spacing: 6) {
+                        Image(systemName: "bubble.left").accessibilityHidden(true)
+                        Text(r.people.count == 1 ? "Open the chat" : "Open \(p.name)'s chat")
+                    }
                 }
                 .buttonStyle(.kit)
                 .accessibilityIdentifier("client-open-chat")

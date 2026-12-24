@@ -188,8 +188,7 @@ class ClientsTests: XCTestCase {
             reach(r)
             XCTAssertTrue(r.exists, "no \(what) in the overview")
         }
-        guard phone else { return }
-        shot("11-overview-lower")
+        if phone { shot("11-overview-lower") }
         let asha = button("client-overview-person-asha")
         for _ in 0..<4 where !(asha.exists && asha.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeDown() }
     }
@@ -231,6 +230,8 @@ class ClientsTests: XCTestCase {
         shot("24-ask")
         press("client-board-work", "no See the request")
         XCTAssertTrue(button("client-request-board").waitForExistence(timeout: 10), "its request doesn't say it is on the board")
+        let chat = button("client-open-chat").frame
+        XCTAssertTrue(chat.width > 90 && chat.height < 60, "Open the chat isn't one line: \(chat)")
         shot("25-request")
 
         // a fresh start for the person: each page is pushed on the iPhone
@@ -358,6 +359,15 @@ class ClientsTests: XCTestCase {
         for _ in 0..<6 where !(e.exists && e.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeUp() }
     }
 
+    /// The same in a sheet: on the iPad the lists behind it are in the tree too, and the last of them can be one of those, so this
+    /// drags the middle of the window, which the sheet covers on both devices.
+    private func reachInSheet(_ e: XCUIElement) {
+        let w = app.windows.firstMatch
+        for _ in 0..<8 where !(e.exists && e.isHittable) {
+            w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+        }
+    }
+
     private func invitations() {
         press("client-access-northgate", "no Invitations row")
         XCTAssertTrue(piece("client-access-ask").waitForExistence(timeout: 10), "Meera, who asks to come in, isn't there")
@@ -371,7 +381,7 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["client-access-has"].firstMatch.waitForExistence(timeout: 8), "what Tomas has didn't open")
         shot("15-what-he-gets")
         let own = piece("client-access-feature-stock")
-        reach(own)
+        reachInSheet(own)
         XCTAssertTrue(words("Just for Tomas").waitForExistence(timeout: 5) || own.exists, "his own change isn't marked")
         if phone { shot("15-what-he-gets-lower") }
         press("client-access-done", "no Done")
