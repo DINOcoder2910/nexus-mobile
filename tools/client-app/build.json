@@ -1,10 +1,10 @@
 {
-  "ref": "7e7e6908dd8893c8cd28461a28d1176815e05887",
+  "ref": "bf9409ffcf9cb719a5ac45ef15a8b2037397c4ed",
   "version": "1.0.0",
-  "what": "picker",
+  "what": "packs",
   "on": [
-    "macos-15-intel"
+    "windows-2025"
   ],
   "to": "3UWarbieLEByN1YkWPumjRGzNzAZEQ+az64Yhcjgfks=",
-  "run": 19
+  "run": 20
 }
