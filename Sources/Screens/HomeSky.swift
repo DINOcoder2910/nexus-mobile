@@ -182,7 +182,7 @@ private struct SkyPicture: View {
 
     private var up: some View {
         // where the buttons stand under the words, the sun keeps clear of them
-        VStack(alignment: .leading, spacing: phone ? 14 : width >= 820 ? 12 : 26) {
+        VStack(alignment: .leading, spacing: phone ? 24 : width >= 820 ? 12 : 26) {
             SkyTop(look: look, colours: colours, width: width, go: go)
             SkyAir(at: HomeSky.place(look.now, in: look.span), night: hour == .night, colours: colours, reach: phone ? 230 : 400)
                 .frame(height: phone ? 90 : 96)
@@ -514,6 +514,8 @@ private struct SkyLine: View {
     /// An item with its place and what it has room to say.
     private struct Placed: Identifiable {
         let item: HomeSky.Item
+        /// its name, cut at a word where the whole one doesn't fit
+        let name: String
         let x: CGFloat
         let room: CGFloat
         let bar: CGFloat
@@ -580,11 +582,12 @@ private struct SkyLine: View {
             let time: String = it.on(look.now) ? "until " + HomeSky.clock(it.to) : HomeSky.clock(it.from)
             let room: CGFloat = CGFloat(HomeSky.room(i, look.items, in: look.span)) * perMinute
             let bar: CGFloat = CGFloat(min(it.to, look.span.upperBound) - it.from) * perMinute
-            let nameWide: CGFloat = (it.title as NSString).size(withAttributes: [.font: bold]).width + 1
+            let wide: (String) -> Double = { Double(($0 as NSString).size(withAttributes: [.font: bold]).width) + 1 }
+            let name: String = HomeSky.short(it.title, room: Double(room - 6), wide: wide)
             let timeWide: CGFloat = (time as NSString).size(withAttributes: [.font: light]).width + 1
             // 6 points of air before the next one's name
-            let words = HomeSky.words(room: Double(room - 6), name: Double(nameWide), time: Double(timeWide))
-            return Placed(item: it, x: x(it.from, width), room: room, bar: bar, words: words, time: time)
+            let words = HomeSky.words(room: Double(room - 6), name: wide(name), time: Double(timeWide))
+            return Placed(item: it, name: name, x: x(it.from, width), room: room, bar: bar, words: words, time: time)
         }
     }
 
@@ -593,7 +596,7 @@ private struct SkyLine: View {
         let event: CalEvent? = look.events[p.item.id]
         let task: NexusTask? = p.item.task.flatMap { store.task($0) }
         let color: Color = event?.color ?? task.map { store.color($0) } ?? Theme.accent
-        let shown = SkyItem(title: p.item.title, time: p.time, words: p.words, color: color, bar: p.bar, room: p.room,
+        let shown = SkyItem(title: p.name, time: p.time, words: p.words, color: color, bar: p.bar, room: p.room,
                             on: p.item.on(look.now), past: p.item.past(look.now), second: p.item.row == 1)
             .onTapGesture { open(p.item, event) }
         Group {

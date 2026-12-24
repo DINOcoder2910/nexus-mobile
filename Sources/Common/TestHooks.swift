@@ -939,7 +939,7 @@ enum TestHooks {
     /// ninth none, for the Time screen's squares. A folder of its own (`-NexusTestFresh`), so no other test meets the sessions.
     static func timeWeeks(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
-        let kinds: [(task: String, title: String)] = [("smp8", "Redox worksheet"), ("smp3", "Physics HW sheet"), ("study:spanish-ab", "Spanish"), ("smp4", "Q1–5")]
+        let kinds: [(task: String, title: String)] = [("smp8", "Redox worksheet"), ("smp3", "Physics HW sheet"), ("study:nexus", "Nexus: study"), ("smap6", "Columbia short answers")]
         let lengths: [Double] = [95, 40, 130, 60, 25, 150, 75]
         var files: [String: String] = [:]
         for back in (1...34).reversed() where back % 9 != 0 {
