@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{PlannerView,PlannerParts,PlanTools,WeeklyReviewSheet}.swift, NC/TodayPlan.swift, NC/DayShape.swift, NC/Timetable.swift, Sources/Calendar/**, @today, @tasks
+// covers: Sources/Screens/{PlannerView,PlannerParts,PlanTools,WeeklyReviewSheet}.swift, NC/{TodayPlan,EvenOut,WeekGoals}.swift, Sources/Screens/WeekGoalsRow.swift, NC/DayShape.swift, NC/Timetable.swift, Sources/Calendar/**, @today, @tasks
 import XCTest
 import UIKit
 
@@ -137,6 +137,65 @@ class PlannerLookTests: XCTestCase {
             sleep(1)
             if !id.isEmpty { shot("planner-shape-\(id)") }
         }
+    }
+
+    /// The week's goals: typed over the days, ticked, taken off; and Even out the week: two days over their free time, one press, one Undo
+    func testGoalsAndEvenOut() {
+        defer {
+            app.terminate()
+            app.launchArguments = ["-NexusTestNoPlanWeek"]
+            app.launch()
+            _ = app.wait(for: .runningForeground, timeout: 10)
+            sleep(3)
+            app.terminate()
+        }
+        openPlanner(dark: false, with: ["-NexusTestPlanWeek", "-NexusTestEvenWeek"])
+        let sum = el("week-sum")
+        XCTAssertTrue(sum.label.contains("over the free time"), "no day is over: \(sum.label)")
+        let field = app.textFields["week-goal-add"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no place to type a goal")
+        shot("planner-goals-empty")
+        for words in ["Finish the statistics draft", "Swim twice"] {
+            field.tap()
+            field.typeText(words + "\n")
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'week-goal' AND label == %@", words)).firstMatch.waitForExistence(timeout: 8), "\(words) isn't on the list")
+        }
+        let first = app.buttons.matching(identifier: "week-goal").firstMatch
+        first.tap()
+        expectation(for: NSPredicate(format: "value == 'Done'"), evaluatedWith: first)
+        waitForExpectations(timeout: 8)
+        // the bar over the foot goes by itself
+        sleep(6)
+        shot("planner-goals")
+
+        let was = sum.label
+        let even = app.buttons["even-week"].firstMatch
+        XCTAssertEqual(even.label, "Even out the week")
+        even.tap()
+        // (today itself can stay over: late in the day its timed work has nowhere to go)
+        let names = [1, 3].map { n -> String in
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "EEEE"
+            return f.string(from: Calendar.current.date(byAdding: .day, value: n, to: Date()) ?? Date())
+        }
+        expectation(for: NSPredicate(format: "NOT (label CONTAINS %@) AND NOT (label CONTAINS %@)", names[0], names[1]), evaluatedWith: sum)
+        waitForExpectations(timeout: 10)
+        shot("planner-evened")
+        app.buttons["Undo"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "label == %@", was), evaluatedWith: sum)
+        waitForExpectations(timeout: 10)
+
+        for _ in 0..<2 {
+            let x = app.buttons.matching(identifier: "week-goal-remove").firstMatch
+            XCTAssertTrue(x.waitForExistence(timeout: 5), "a goal has no x")
+            x.tap()
+            sleep(1)
+        }
+        XCTAssertFalse(app.buttons.matching(identifier: "week-goal").firstMatch.exists, "a goal stayed")
+        app.terminate()
+        openPlanner(dark: true, with: ["-NexusTestPlanWeek", "-NexusTestEvenWeek"])
+        shot("planner-over-dark")
     }
 
     /// The Planner's tools from the laptop: Find time (free stretches with this device's calendars) and the Weekly review

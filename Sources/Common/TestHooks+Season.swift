@@ -20,6 +20,7 @@ extension TestHooks {
             school("aldermoor", "ea", -45, "applied: \(d(-47))\n", done: 4), school("carrow", "ea", -38, "applied: \(d(-40))\nresults_on: \(d(37))\n", done: 4),
             school("elmstead", "ea", -38, "applied: \(d(-39))\ndecision: {result: deferred, at: \(d(-7)), round: ea}\n", done: 4),
             school("ashcombe", "ea", -50, "applied: \(d(-52))\nportal: https://portal.example.com\ndecision: {result: admitted, at: \(d(-7)), round: ea}\noffer: {cost: 60000, merit: 10000, deposit: 500}\n", done: 4),
+            school("wexcombe", "ea", -50, "tier: target\ntier_level: 2\napplied: \(d(-51))\ndecision: {result: admitted, at: \(d(-5)), round: ea}\noffer: {cost: 82000, need: 36000, merit: 4000, loans: 5500, work: 3000, reply: \(d(5)), deposit: 400}\n", done: 4),
             school("brindle", "rd", 9, "", done: 3), school("delphin", "rd", 12, "", done: 1), school("fenwright", "rd", 12, "", done: 2),
             school("gorseley", "rd", 12, ""), school("hollin", "rd", 24, "internal: \(d(5))\n", done: 1), school("mossgate", nil, nil, ""),
         ]
@@ -40,6 +41,7 @@ extension TestHooks {
             try? FolderAccess.write(dir.appendingPathComponent("tasks.yaml"), tasks.isEmpty ? "tasks: []\n" : "tasks:\n" + tasks)
             SharedBackend.shared.changed(["applications/\(id)/workstream.yaml", "applications/\(id)/tasks.yaml"])
         }
+        try? FolderAccess.write(store.folder.appendingPathComponent("applications/wexcombe/notes.md"), "The robotics lab takes first years. Two trains from the airport.\n")
         store.reload()
         store.toast = nil
     }

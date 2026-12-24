@@ -7,7 +7,7 @@ import NexusCore
 /// subject, where a repeat is one line of ticks across the days. Working on takes a line only when there is some. The Month is a grid
 /// of days with their cards. Show (a button; its row stays while something is hidden) hides planned work, deadlines, events, what he
 /// is working on, a subject or a calendar (each device keeps its own, as the laptop does). The task bank is full width below, shown or hidden
-/// with its button. Drag a card to another day, a bank card onto a day to plan it, a card back to the bank to take its day off. The
+/// with its button. The week's goals (WeekGoalsRow.swift) stand over the days, and Even out by the sum when a day is over. Drag a card to another day, a bank card onto a day to plan it, a card back to the bank to take its day off. The
 /// sums are NexusCore WeekPlan's and the Show row NexusCore PlannerShow, the same as the laptop's. Narrow (the iPhone) the days stack
 /// under a strip of them (tap a day to go to it), and the Month is a small grid: tap a day for its cards under it.
 struct PlannerView: View {
@@ -61,6 +61,7 @@ struct PlannerView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     header(shown)
+                    if !all, let monday = WeekGoals.monday(of: w.days.map(\.date)) { WeekGoalsRow(monday: monday, stacked: stacked) }
                     if all {
                         PlannerAll(week: w, hot: $hot)
                     } else if showing || show.any {
@@ -143,9 +144,11 @@ struct PlannerView: View {
             if !all {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     sum(w, over, spanWord)
+                    if !stacked { EvenOutButton(days: over.map(\.date)) }
                     Spacer(minLength: 0)
                     if stacked { showButton(words: false) } else if show.shows(.st) { workingOn(w.today) }
                 }
+                if stacked { EvenOutButton(days: over.map(\.date)) }
             }
         }
     }

@@ -25,6 +25,20 @@ extension TestHooks {
         ]
         let yaml = "reviewed: \(store.today)\nstreams:\n" + streams.map { "  - { \($0) }\n" }.joined()
         try? FolderAccess.write(store.folder.appendingPathComponent("projects/money-ideas/streams.yaml"), yaml)
+        // two ventures of his own and what they brought in so far (Money in)
+        let ventures: [(String, String, String)] = [("small-web-tools", "Small web tools", "tools"), ("study-packs", "Study packs", "packs")]
+        try? FolderAccess.write(store.folder.appendingPathComponent("income/group.yaml"), "label: Side income\nkind: income\n")
+        for (id, name, key) in ventures {
+            try? FolderAccess.write(store.folder.appendingPathComponent("income/\(id)/workstream.yaml"), "id: \(id)\nname: \(name)\nkind: project\nstatus: active\nventure: \(key)\n")
+            try? FolderAccess.write(store.folder.appendingPathComponent("income/\(id)/tasks.yaml"), "tasks: []\n")
+        }
+        try? FolderAccess.write(store.folder.appendingPathComponent(MoneyInSection.file), """
+            earnings:
+              - {id: e1, date: \(d(-12)), venture: packs, amount: 12, currency: USD, what: First pack sale}
+              - {id: e2, date: \(d(-4)), venture: tools, amount: 450, currency: INR, what: A tip}
+
+            """)
+        SharedBackend.shared.changed(nil)
         store.reload()
     }
 }

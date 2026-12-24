@@ -345,6 +345,13 @@ final class NexusStore {
     func setPlan(_ t: NexusTask, _ plan: [PlanEntry]) { perform { try $0.setPlan(t, plan, in: $1) } }
     /// Moves a planned day (the Planner's drag); `from` nil adds the day.
     func move(_ t: NexusTask, from: String?, to: String) { perform { try $0.move(t, from: from, to: to, in: $1) } }
+    /// Even out: every move as one step (the Planner's Even out the week), with one Undo.
+    func evenOut(_ moves: [WeekPlan.Move]) {
+        let plans = WeekPlan.plans(after: moves).filter { canEdit($0.task) }
+        guard !plans.isEmpty else { toast = Toast(message: "No day before the deadlines has room"); return }
+        let what: String = plans.count == 1 ? "Moved \"\(plans[0].task.text)\" to a day with room" : "Moved \(plans.count) tasks to days with room"
+        perform { try $0.setPlans(plans, in: $1, message: what) }
+    }
     /// Gives a task a time on a day (planning it that day), or takes the time off (nil): Today's day card.
     func setTime(_ t: NexusTask, on day: String, _ time: String?) {
         var p = t.plan.filter { $0.day != day }
