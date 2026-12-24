@@ -101,8 +101,8 @@ class StretchTests: XCTestCase {
 
     func bar(_ label: String) -> XCUIElement { all("stretch").matching(NSPredicate(format: "label == %@", label)).firstMatch }
 
-    func see(_ label: String, _ why: String) {
-        if bar(label).waitForExistence(timeout: 12) { return }
+    func see(_ label: String, _ why: String, _ wait: TimeInterval = 12) {
+        if bar(label).waitForExistence(timeout: wait) { return }
         let there: [String] = all("stretch").allElementsBoundByIndex.map(\.label)
         XCTFail("\(why): no “\(label)” among \(there)")
     }
@@ -122,9 +122,10 @@ class StretchTests: XCTestCase {
 
     func undo() {
         let b = el("toast-undo-action")
-        // the bars move before the change is written: until then the Undo there is the change before's, or the closing editor's
-        sleep(2)
-        XCTAssertTrue(b.waitForExistence(timeout: 8), "no Undo on the bar")
+        // (its Undo comes once the change is written, behind whatever the backend is reading: seconds on CI's Macs)
+        XCTAssertTrue(b.waitForExistence(timeout: 30), "no Undo on the bar")
+        // the closing editor has a copy of the bar
+        sleep(1)
         b.tap()
         sleep(1)
     }
@@ -165,7 +166,7 @@ class StretchTests: XCTestCase {
         end.press(forDuration: 0.05, thenDragTo: end.withOffset(CGVector(dx: each, dy: 0)))
         see(name("Math IA", 0, 5), "dragging its end didn't make it a day longer")
         undo()
-        see(name("Math IA", 0, 4), "Undo didn't put its end back")
+        see(name("Math IA", 0, 4), "Undo didn't put its end back", 30)
 
         // done, from its editor
         tapBar(name("Math IA", 0, 4))
@@ -174,14 +175,14 @@ class StretchTests: XCTestCase {
         let ticked = all("stretch").matching(NSPredicate(format: "label == %@ AND value == 'done'", name("Math IA", 0, 4))).firstMatch
         XCTAssertTrue(ticked.waitForExistence(timeout: 12), "it isn't marked done")
         undo()
-        XCTAssertTrue(ticked.waitForNonExistence(timeout: 12), "Undo left it done")
+        XCTAssertTrue(ticked.waitForNonExistence(timeout: 30), "Undo left it done")
 
         // taken off, and back with Undo
         tapBar(made)
         el("stretch-remove").tap()
         XCTAssertTrue(bar(made).waitForNonExistence(timeout: 12), "it wasn't taken off")
         undo()
-        see(made, "Undo didn't bring it back")
+        see(made, "Undo didn't bring it back", 30)
 
         span("Month")
         see(name("Math IA", 0, 4), "the Planner's Month has no bar")

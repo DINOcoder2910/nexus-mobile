@@ -82,6 +82,8 @@ class MyToolsPadTests: XCTestCase {
         el("mytool-ask-send").tap()
         XCTAssertTrue(el("mytool-version-2").waitForExistence(timeout: 40), "the next version")
         shot("change")
+        // (the new version shows before the page has been tried on his data, and until then nothing here can be pressed)
+        XCTAssertTrue(enabled(el("mytool-back-to-1")), "Go back to this stays off")
         el("mytool-back-to-1").tap()
         XCTAssertTrue(el("mytool-version-3").waitForExistence(timeout: 15), "going back is a version too, nothing is lost")
     }
