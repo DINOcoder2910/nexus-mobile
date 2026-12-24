@@ -92,7 +92,8 @@ struct PlannerAll: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("plan-all-head-\(s.id)")
             ForEach(s.rows) { t in
-                TaskListRow(task: t, lens: .all, open: $open, adding: $adding)
+                // on the iPhone a hold is the drag to a day; the task's page has what the menu had
+                TaskListRow(task: t, lens: .all, open: $open, adding: $adding, menu: !Device.isPhone)
                 Rectangle().fill(Kit.line).frame(height: 1)
             }
         }

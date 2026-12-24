@@ -95,6 +95,8 @@ class PlannerAllTests: XCTestCase {
         let gone = NSPredicate { _, _ in self.noDay() == before - 1 }
         expectation(for: gone, evaluatedWith: nil)
         waitForExpectations(timeout: 10)
+        // moved, not ticked: on the iPhone the drag had pressed Done in the row's menu, and a task fewer looked like a move (Dec 24)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Done'")).firstMatch.exists, "the drag ticked the task")
         shot("planall-dropped-\(mode)")
         var downs = 0
         while !el("plan-span").isHittable && downs < 14 { app.swipeDown(velocity: .fast); downs += 1 }

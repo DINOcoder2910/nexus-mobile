@@ -62,6 +62,9 @@ struct TaskRow: View {
     var stepsId: String? = nil
     /// the hours its menu offers under Give it a time (Home's sky, whose drag this stands in for); none: no such menu
     var hours: [Int] = []
+    /// Off where a hold is for dragging alone (the Planner's All on the iPhone): there the menu opened first, and a finger that went on
+    /// to a day pressed what the menu had under it ("Done", Dec 24 2026).
+    var menu = true
 
     @State private var asking: Ask?
     @State private var typed = ""
@@ -153,7 +156,7 @@ struct TaskRow: View {
         .contentShape(Rectangle())
         .onTapGesture { tap() }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
-        .contextMenu { TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }, hours: hours) }
+        .modifier(HoldMenu(on: menu) { TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }, hours: hours) })
         .draggable(task.id) {
             HStack(spacing: 7) { SubjectDot(color: color); Text(task.text).font(.nx(.subheadline, .medium)) }
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -541,6 +544,17 @@ struct TaskRow: View {
             }
         case nil: break
         }
+    }
+}
+
+/// A held row's menu, or none.
+struct HoldMenu<M: View>: ViewModifier {
+    let on: Bool
+    @ViewBuilder let menu: () -> M
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if on { content.contextMenu { menu() } } else { content }
     }
 }
 

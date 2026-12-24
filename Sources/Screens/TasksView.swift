@@ -800,13 +800,14 @@ struct TaskListRow: View {
     let lens: Planning.Lens
     @Binding var open: Set<String>
     @Binding var adding: String?
+    var menu = true
 
     var body: some View {
         let shown = open.contains(task.id) || adding == task.id
         TaskRow(task: task, doneLens: lens == .done,
                 below: shown ? AnyView(SubtaskList(task: task, adding: $adding).padding(.leading, 32)) : nil,
                 onSteps: { toggle(open: $open, adding: $adding, task.id) }, stepsOpen: shown,
-                testId: "task-row", stepsId: "row-subcount")
+                testId: "task-row", stepsId: "row-subcount", menu: menu)
             .padding(.horizontal, 6).padding(.vertical, 7)
     }
 }

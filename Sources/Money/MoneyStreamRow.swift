@@ -198,9 +198,11 @@ struct MoneyStepField: View {
             .submitLabel(.done)
             .onChange(of: text) { old, t in
                 // a box that grows takes Return as a new line: here it keeps the step (pasted lines just join up)
-                guard t.contains("\n") else { return }
+                let returns = t.filter { $0 == "\n" }.count
+                guard returns > 0 else { return }
                 text = t.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
-                guard t.count == old.count + 1 else { return }
+                // the last letters and Return can come in one change when the app is busy
+                guard returns == 1 && (t.hasSuffix("\n") || t.count == old.count + 1) else { return }
                 keep()
                 typing = false
             }
