@@ -70,7 +70,7 @@ final class OpenDayTests: XCTestCase {
 
     private func task(_ id: String, _ hours: Double?, due: String? = nil, key: Bool = false, at: String? = nil) -> NexusTask {
         var t = NexusTask(id: id, title: id, file: "inbox.yaml", workstream: nil)
-        t.estHours = hours
+        t.est = hours.map { "\($0)h" }
         t.due = due
         t.key = key
         if let at { t.plan = [PlanEntry(day: "2026-12-23", time: at)] }
