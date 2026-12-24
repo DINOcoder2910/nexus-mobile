@@ -2,15 +2,6 @@ import SwiftUI
 import PhotosUI
 import NexusCore
 
-/// The chat's name in the bar of a screen of its own. Beside a page (`inColumn`) it says nothing there: its title won over the
-/// page's, and a school's page and a course's lesson were called "Claude" (Dec 24 2026).
-private struct ChatTitle: ViewModifier {
-    let words: String?
-    func body(content: Content) -> some View {
-        if let words { content.navigationTitle(words).navigationBarTitleDisplayMode(.inline) } else { content }
-    }
-}
-
 /// The Claude conversation, the laptop's Claude panel on the iPhone and iPad: Claude reads your files and proposes each change as a card
 /// you Accept or Reject. `conversation` picks which one (`main`, or `apps` for Applications); `context` is added to every message (the
 /// screen's own facts, as Applications' schools).
@@ -47,7 +38,7 @@ struct ClaudeChatView: View {
             inputBar(c)
         }
         .background(Kit.page)
-        .modifier(ChatTitle(words: inColumn ? nil : conversation == "apps" ? "Applications · Claude" : "Claude"))
+        .modifier(ScreenTitle(title: inColumn ? nil : conversation == "apps" ? "Applications · Claude" : "Claude"))
         .toolbar { if !inColumn { toolbar(c) } }
         .sheet(isPresented: $showEarlier) { EarlierConversations(conversation: conversation) }
         // a laptop chat found in the one box opens over the Claude screen (not the column or the iPhone's sheet)
@@ -55,6 +46,14 @@ struct ClaudeChatView: View {
         .onAppear { if let context { c.context = context } }
         // the conversation closed: talking stops with it (the microphone never stays on unseen)
         .onDisappear { if TalkSession.shared.phase != .off && TalkSession.shared.key == conversation { TalkSession.shared.stop() } }
+    }
+
+    /// A column has no title of its own: beside a pushed page (a school's), even closed, it took the page's name in the bar.
+    private struct ScreenTitle: ViewModifier {
+        let title: String?
+        func body(content: Content) -> some View {
+            if let title { content.navigationTitle(title).navigationBarTitleDisplayMode(.inline) } else { content }
+        }
     }
 
     private var laptopShown: Binding<Bool> {

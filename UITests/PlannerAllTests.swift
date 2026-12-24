@@ -84,7 +84,9 @@ class PlannerAllTests: XCTestCase {
         var ups = 0
         while (!head.exists || head.frame.maxY > window.maxY * 0.6) && ups < 14 { app.swipeUp(velocity: .slow); ups += 1 }
         XCTAssertTrue(days.element(boundBy: 3).isHittable, "the days left the screen")
-        let row = all("task-row").allElementsBoundByIndex.first { $0.frame.minY > head.frame.maxY - 2 && $0.frame.maxY < window.maxY - 90 }
+        // the first one clear of the week of days, which stays on top of the list
+        let clear = max(head.frame.maxY - 2, days.element(boundBy: 3).frame.maxY + 8)
+        let row = all("task-row").allElementsBoundByIndex.first { $0.frame.minY > clear && $0.frame.maxY < window.maxY - 90 }
         guard let row else { XCTFail("no task under No day in sight"); return }
         shot("planall-scrolled-\(mode)")
         let from = row.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
@@ -94,6 +96,8 @@ class PlannerAllTests: XCTestCase {
         let gone = NSPredicate { _, _ in self.noDay() == before - 1 }
         expectation(for: gone, evaluatedWith: nil)
         waitForExpectations(timeout: 10)
+        // moved, not ticked: on the iPhone the drag had pressed Done in the row's menu, and a task fewer looked like a move (Dec 24)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Done'")).firstMatch.exists, "the drag ticked the task")
         shot("planall-dropped-\(mode)")
         var downs = 0
         while !el("plan-span").isHittable && downs < 14 { app.swipeDown(velocity: .fast); downs += 1 }

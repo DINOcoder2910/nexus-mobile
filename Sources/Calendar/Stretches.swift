@@ -41,8 +41,9 @@ final class StretchBoard {
 
     @ObservationIgnored private let grounds = NSHashTable<StretchTouchView>.weakObjects()
     @ObservationIgnored private var last: Task<Void, Never>?
-    /// The days the screen shows, as last read (an Undo reads them again).
-    @ObservationIgnored private var asked: StretchSpan?
+    /// The days last read, and how many reads were asked for: the newest one is shown.
+    @ObservationIgnored private var days: (from: String, to: String)?
+    @ObservationIgnored private var reads = 0
 
     // MARK: what shows
 
@@ -121,11 +122,13 @@ final class StretchBoard {
 
     // MARK: reading and saving
 
-    /// The bars touching these days, read off the main thread.
+    /// The bars touching these days, read off the main thread. The newest read counts, cancelled or not: a read dropped because its
+    /// view's task was cancelled left the bars as they were before an Undo (StretchPhoneTests, Dec 24).
     func load(_ store: NexusStore, from: String, to: String) async {
+        days = (from, to)
+        reads += 1
+        let mine = reads
         guard store.snapshot.isDataFolder else { base = []; return }
-        asked = StretchSpan(from: from, to: to)
-        let t0 = Date()
         // it tells the backend what this app and sync write, so a bar's class and what is due there are today's
         _ = DayLibrary.shared
         let folder = store.folder
@@ -133,10 +136,15 @@ final class StretchBoard {
         let v: JSONValue? = try? await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
             try SharedBackend.shared.call("stretches", args, folder: folder)
         }.value
-        TestTrace.note("STRETCH read in \(Int(Date().timeIntervalSince(t0) * 1000)) ms\(Task.isCancelled ? " (let go)" : v == nil ? " (failed)" : "")")
-        if Task.isCancelled { return }
+        if mine != reads { return }
         base = v.map { Stretches.rows($0) } ?? []
         put = nil
+    }
+
+    /// The same days again, once an Undo has put a bar back.
+    private func again(_ store: NexusStore) {
+        guard let days else { return }
+        Task { await load(store, from: days.from, to: days.to) }
     }
 
     /// A change, after the ones before it.
@@ -149,24 +157,13 @@ final class StretchBoard {
         if store.toast?.action != nil { store.toast = nil }
         last = Task {
             await before?.value
-            let was: [Stretch] = base
-            // (Dec 24 2026) an Undo shows at once, as the change did: the screen's own read after it can stand behind the backend's
-            // other work, or be let go of, and the bar stayed as it was for half a minute (UITests/StretchTests)
-            let done: Bool = await Self.write(cmd, args, store, undoing: { [weak self] in
-                self?.base = was
-                self?.put = nil
-            }, undone: { [weak self] in
-                guard let self, let asked else { return }
-                Task { await self.load(store, from: asked.from, to: asked.to) }
-            })
+            let done: Bool = await Self.write(cmd, args, store, undone: { [weak self] in self?.again(store) })
             if !done { put = nil }
         }
     }
 
     /// One command, with what it did and Undo on the bar (Actions' own, `actionUndo`, which puts the file's line back as it was).
-    /// `undoing`: as Undo is pressed; `undone`: once the backend has answered it, whether it could or not.
-    static func write(_ cmd: String, _ args: [(String, JSONValue)], _ store: NexusStore, undoing: @escaping @MainActor () -> Void = {},
-                      undone: @escaping @MainActor () -> Void = {}) async -> Bool {
+    static func write(_ cmd: String, _ args: [(String, JSONValue)], _ store: NexusStore, undone: @escaping @MainActor () -> Void = {}) async -> Bool {
         if let why = store.snapshot.readOnlyReason { store.toast = .init(message: why); return false }
         let folder = store.folder
         do {
@@ -175,7 +172,7 @@ final class StretchBoard {
             }.value
             store.reload()
             store.didWrite(touched: [Stretches.file, NexusStore.actionsFile])
-            store.offerUndo(r, first: undoing, after: undone)
+            store.offerUndo(r, after: undone)
             return true
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
@@ -464,7 +461,7 @@ struct StretchAddItem: View {
 
 // MARK: a month
 
-/// Where the room for the bars is in a month's cell, so the bars over the row stand in it.
+/// Where the room for the bars is in a month's cell, so the bars over the row stand in it. (NexusCore has an `Anchor` of its own.)
 struct StretchRoomKey: PreferenceKey {
     static var defaultValue: SwiftUI.Anchor<CGRect>? { nil }
     static func reduce(value: inout SwiftUI.Anchor<CGRect>?, nextValue: () -> SwiftUI.Anchor<CGRect>?) { if value == nil { value = nextValue() } }
@@ -538,18 +535,25 @@ struct StretchLines: View {
     let board: StretchBoard
     let rows: [Stretch]
     let today: String
+    /// rows on the page under the day (Today), rather than on a surface
+    var open = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Working on").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted).padding(.bottom, 4)
+            if open {
+                SectionHead(title: "Working on").padding(.bottom, 8)
+                Rectangle().fill(Kit.line).frame(height: 1)
+            } else {
+                Text("Working on").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted).padding(.bottom, 4)
+            }
             ForEach(rows) { r in
                 if r.id != rows.first?.id { Rectangle().fill(Kit.line).frame(height: 1) }
                 line(r)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, open ? 0 : 16).padding(.vertical, open ? 0 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .kitSurface()
+        .kitSurface(open ? .clear : Kit.rests)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("working-on")
     }

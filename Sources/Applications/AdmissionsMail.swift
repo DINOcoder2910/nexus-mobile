@@ -110,17 +110,20 @@ struct AdmissionsMailCard: View {
     @ViewBuilder private func decisionDay(_ id: String) -> some View {
         let d = decides[id]
         if d != nil || canSet {
-            HStack(spacing: 10) {
-                Image(systemName: "graduationcap").foregroundStyle(Theme.accent)
-                Text(d?.about == true ? "Decision expected around" : "Decision expected").font(.nx(.subheadline))
-                if canSet && store.snapshot.readOnlyReason == nil {
-                    DatePicker("", selection: Binding(get: { Days.date(d?.day ?? "") ?? Date() }, set: { setDay(id, Days.iso($0)) }), displayedComponents: .date)
-                        .labelsHidden()
-                        .accessibilityIdentifier("school-decides-day")
-                } else if let d { Text(Days.label(d.day)).font(.nx(.subheadline, .semibold)) }
-                Text(d?.from == "mail" ? "from their email" : d == nil ? "Today reminds you the day before" : "")
-                    .font(.nx(.caption)).foregroundStyle(.secondary)
-                Spacer()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    Image(systemName: "graduationcap").foregroundStyle(Theme.accent)
+                    Text(d?.about == true ? "Decision expected around" : "Decision expected").font(.nx(.subheadline))
+                    if canSet && store.snapshot.readOnlyReason == nil {
+                        DatePicker("", selection: Binding(get: { Days.date(d?.day ?? "") ?? Date() }, set: { setDay(id, Days.iso($0)) }), displayedComponents: .date)
+                            .labelsHidden()
+                            .accessibilityIdentifier("school-decides-day")
+                    } else if let d { Text(Days.label(d.day)).font(.nx(.subheadline, .semibold)) }
+                    Spacer(minLength: 0)
+                }
+                if d?.from == "mail" || d == nil {
+                    Text(d == nil ? "Today reminds you the day before" : "From their email").font(.nx(.caption)).foregroundStyle(.secondary)
+                }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("school-decides")

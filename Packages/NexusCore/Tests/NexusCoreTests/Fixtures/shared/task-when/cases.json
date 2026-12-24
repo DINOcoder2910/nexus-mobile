@@ -1,0 +1,33 @@
+{
+  "today": "2026-12-23",
+  "tasks": [
+    { "about": "past its deadline", "due": "2026-12-22", "when": "late" },
+    { "about": "past its deadline, planned again: the deadline still went by", "due": "2026-12-20", "plans": ["2026-12-24"], "when": "late" },
+    { "about": "past its deadline while waiting on someone", "due": "2026-12-20", "waiting": true, "when": "late" },
+    { "about": "its only planned day went by", "plans": ["2026-12-22"], "missed": true, "when": "late" },
+    { "about": "planned long ago, not only on the last day that had tasks", "plans": ["2026-11-02"], "missed": true, "when": "late" },
+    { "about": "its planned day went by and its deadline is ahead", "due": "2026-12-26", "plans": ["2026-12-21"], "missed": true, "when": "late" },
+    { "about": "Today's own list says it slipped", "slipped": true, "due": "2026-12-26", "missed": true, "when": "late" },
+    { "about": "a day went by, another is ahead", "plans": ["2026-12-21", "2026-12-24"], "when": "tomorrow" },
+    { "about": "a repeat never slips by its plan", "plans": ["2026-12-21"], "repeat": true, "when": "none" },
+    { "about": "a wait never slips by its plan", "plans": ["2026-12-21"], "waiting": true, "when": "none" },
+    { "about": "a wait whose plan went by stands on its deadline", "plans": ["2026-12-21"], "due": "2027-01-15", "waiting": true, "when": "later" },
+    { "about": "done is never late", "due": "2026-12-20", "done": true, "when": "today" },
+    { "about": "planned today", "plans": ["2026-12-23"], "when": "today" },
+    { "about": "due today", "due": "2026-12-23", "when": "today" },
+    { "about": "planned today, due later: the first of the two", "due": "2026-12-29", "plans": ["2026-12-23"], "when": "today" },
+    { "about": "due before the day it is planned", "due": "2026-12-24", "plans": ["2026-12-27"], "when": "tomorrow" },
+    { "about": "a planned day with a time", "plans": ["2026-12-24 16:00"], "when": "tomorrow" },
+    { "about": "in two days", "due": "2026-12-25", "when": "week" },
+    { "about": "in seven days, the last of the week ahead", "due": "2026-12-30", "when": "week" },
+    { "about": "in eight days", "due": "2026-12-31", "when": "later" },
+    { "about": "over the new year", "plans": ["2027-02-01"], "when": "later" },
+    { "about": "nothing set", "when": "none" }
+  ],
+  "clocks": [
+    { "about": "the week the clocks go forward in New York is still seven days", "today": "2027-03-12", "due": "2027-03-19", "when": "week" },
+    { "about": "and the eighth day is later", "today": "2027-03-12", "due": "2027-03-20", "when": "later" },
+    { "about": "the night the clocks go back", "today": "2027-10-30", "due": "2027-10-31", "when": "tomorrow" },
+    { "about": "the last day of February", "today": "2027-02-28", "due": "2027-03-01", "when": "tomorrow" }
+  ]
+}

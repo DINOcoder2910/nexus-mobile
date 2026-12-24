@@ -104,7 +104,9 @@ class StretchTests: XCTestCase {
     func see(_ label: String, _ why: String, _ wait: TimeInterval = 12) {
         if bar(label).waitForExistence(timeout: wait) { return }
         let there: [String] = all("stretch").allElementsBoundByIndex.map(\.label)
-        XCTFail("\(why): no “\(label)” among \(there)")
+        // what the last fingers did, as the app heard it (StretchTouch.swift)
+        let heard: String = el("stretch-days").value as? String ?? ""
+        XCTFail("\(why): no “\(label)” among \(there); heard:\(heard)")
     }
 
     /// A place on the row of days: the column's middle, near its top.
@@ -121,6 +123,8 @@ class StretchTests: XCTestCase {
     }
 
     func undo() {
+        // the bar moves at once and is saved after: the message there can still be the change before's
+        sleep(2)
         let b = el("toast-undo-action")
         // (its Undo comes once the change is written, behind whatever the backend is reading: seconds on CI's Macs)
         XCTAssertTrue(b.waitForExistence(timeout: 30), "no Undo on the bar")
@@ -205,7 +209,13 @@ class StretchTests: XCTestCase {
         let row = el("working-on-row")
         XCTAssertTrue(row.waitForExistence(timeout: 12), "Today doesn't say what he is working on")
         XCTAssertTrue(el("working-on-when").label.hasPrefix("day 1 of 5, until "), "Today says “\(el("working-on-when").label)”")
+        // under the day (or, on the iPhone, under the list and the day) since Dec 23 2026
+        let page = app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch
+        var down = 0
+        while !row.isHittable && down < 14 { page.swipeUp(velocity: .slow); down += 1 }
+        XCTAssertTrue(row.isHittable, "can't reach what he is working on")
         shot("working-on-today-\(mode)")
+        for _ in 0..<down { page.swipeDown() }
 
         let plus = phone ? app.buttons["phone-add"].firstMatch : el("today-add")
         XCTAssertTrue(plus.waitForExistence(timeout: 8), "no + on Today")

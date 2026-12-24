@@ -1,0 +1,152 @@
+import NexusCore
+import SwiftUI
+
+/// The week as seven small skies, Home's own (Dec 23 2026, the laptop's `WeekSkies` in WeeklyReview.tsx): a day gone is a night with
+/// what was done as its stars, today is still light with the sun on its path, a day to come is pale. The moon hangs over the day with
+/// most done. Pressing a day opens it under them: its names, each opening the task (the laptop says them on hover).
+struct WeekSkies: View {
+    let days: [DoneStars.Day]
+    let best: String?
+    /// minutes studied by day
+    let studied: [String: Int]
+    let now: Int
+    let width: CGFloat
+    let open: (String) -> Void
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var picked: String?
+
+    /// seven across, or four and three where they would be too thin to read
+    private var across: Int { type.isAccessibilitySize ? 2 : width < 560 ? 4 : 7 }
+
+    var body: some View {
+        let rows: [[DoneStars.Day]] = stride(from: 0, to: days.count, by: across).map { Array(days[$0..<min($0 + across, days.count)]) }
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(alignment: .top, spacing: across == 7 ? 7 : 9) {
+                    ForEach(row) { d in sky(d) }
+                    ForEach(0..<(across - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                }
+            }
+            if let d = days.first(where: { $0.date == picked }) { detail(d) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("review-skies")
+    }
+
+    private func sky(_ d: DoneStars.Day) -> some View {
+        Button {
+            withAnimation(still ? nil : Kit.spring) { picked = picked == d.date ? nil : d.date }
+        } label: {
+            WeekSky(day: d, best: best == d.date, minutes: studied[d.date] ?? 0, now: now, picked: picked == d.date)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(d))
+        .accessibilityHint(picked == d.date ? "Closes the day" : "Shows what was done")
+        .accessibilityAddTraits(picked == d.date ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("review-sky-\(d.date)")
+    }
+
+    private func spoken(_ d: DoneStars.Day) -> String {
+        let name: String = TodayView.weekday(d.date)
+        if d.when == .ahead { return "\(name): still to come" }
+        let time: String = TimeWords.dur(studied[d.date] ?? 0)
+        return "\(name): \(d.stars.count) done" + (time.isEmpty ? "" : ", \(time) studied") + (best == d.date ? ", the most" : "")
+    }
+
+    private func detail(_ d: DoneStars.Day) -> some View {
+        let time: String = TimeWords.dur(studied[d.date] ?? 0)
+        let planned: [NexusTask] = d.when == .ahead ? store.planning.dayPlan(on: d.date) : []
+        let note: String = d.when == .ahead ? "still to come" : "\(d.stars.count) done" + (time.isEmpty ? "" : " · \(time) studied")
+        return VStack(alignment: .leading, spacing: 8) {
+            SectionHead(title: d.when == .today ? "Today" : TodayView.weekday(d.date), note: note)
+            if d.when == .ahead {
+                Text(planned.isEmpty ? "Nothing planned yet." : DayWords.plural(planned.count, "task") + " planned: " + DayWords.names(planned.map(\.text), max: 5))
+                    .font(.nx(.subheadline)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+            } else if d.stars.isEmpty {
+                Text("Nothing ticked off.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            } else {
+                DoneNames(items: d.stars, ink: Kit.ink, open: open)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kitSurface(Kit.rests, radius: 16)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("review-sky-day")
+    }
+}
+
+/// One day of the week: its sky and, under it, its name, what was done and the time studied.
+private struct WeekSky: View {
+    let day: DoneStars.Day
+    let best: Bool
+    let minutes: Int
+    let now: Int
+    let picked: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    private var ahead: Bool { day.when == .ahead }
+
+    var body: some View {
+        let hour = DoneStars.hour(day.when, now: now)
+        let colours = SkyColours.at(hour, dark: scheme == .dark)
+        let ink: Color = ahead ? Kit.muted : colours.words
+        VStack(alignment: .leading, spacing: 0) {
+            picture(colours, night: hour == .night)
+            words(ink)
+                .padding(.horizontal, 10).padding(.top, 7).padding(.bottom, 9)
+                .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
+                .background(ahead ? Color.clear : colours.ground.opacity(colours.groundShare))
+        }
+        .background { back(colours, night: hour == .night) }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay { if picked { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(ink.opacity(0.8), lineWidth: 1.5) } }
+        .padding(3)
+        // the day with most done wears a gold ring, with its word
+        .overlay { if best { RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Theme.key, lineWidth: 2) } }
+        .contentShape(Rectangle())
+        .environment(\.colorScheme, hour.dark ? .dark : scheme)
+    }
+
+    @ViewBuilder
+    private func back(_ colours: SkyColours, night: Bool) -> some View {
+        if ahead {
+            // a day to come is pale: a breath of the morning over the page
+            ZStack {
+                Kit.rests
+                LinearGradient(colors: [colours.air[0].opacity(0.3), colours.air[2].opacity(0.26)], startPoint: .top, endPoint: .bottom)
+            }
+        } else {
+            SkyBack(colours: colours, stars: night)
+        }
+    }
+
+    private func picture(_ colours: SkyColours, night: Bool) -> some View {
+        let air = DoneStars.air(day.when, best: best, now: now)
+        return ZStack {
+            SkyAir(at: air.at, night: night, colours: colours, reach: 90, orb: air.orb ? 18 : nil, line: 1.5)
+                .opacity(day.when == .gone && !best ? 0.5 : 1)
+            SkyDoneStars(stars: day.stars, to: air.to, night: night, size: best ? 14 : 11, press: false)
+        }
+        .frame(height: 58)
+        .padding(.horizontal, 10).padding(.top, 34).padding(.bottom, 10)
+    }
+
+    private func words(_ ink: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(day.when == .today ? "Today" : TodayView.weekday(day.date, short: true)).font(.nx(.subheadline, .semibold)).foregroundStyle(ink)
+                Spacer(minLength: 0)
+                if best { Text("most").font(.nx(.caption2, .medium)).foregroundStyle(Theme.key) }
+            }
+            if !ahead {
+                Text(day.stars.isEmpty ? "Nothing done" : "\(day.stars.count) done").font(.nx(.caption)).foregroundStyle(ink)
+                if minutes > 0 { Text(TimeWords.dur(minutes)).font(.nx(.caption2)).foregroundStyle(ink.opacity(0.78)) }
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.75)
+    }
+}

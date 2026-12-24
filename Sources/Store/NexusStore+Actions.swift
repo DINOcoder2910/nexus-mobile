@@ -9,12 +9,10 @@ extension NexusStore {
     /// this device's log in the data folder
     static var actionsFile: String { "actions/\(Device.isPhone ? "iphone" : "ipad").jsonl" }
 
-    /// The bar after a backend command Actions logged: what it did, with Undo (`first` shows it undone at once, before the backend
-    /// answers; `after` shows the screen again once undone).
-    func offerUndo(_ answer: JSONValue?, first: @escaping @MainActor () -> Void = {}, after: @escaping @MainActor () -> Void = {}) {
+    /// The bar after a backend command Actions logged: what it did, with Undo (`after` shows the screen again once undone).
+    func offerUndo(_ answer: JSONValue?, after: @escaping @MainActor () -> Void = {}) {
         guard let a = answer?["action"], let id = a["id"]?.string, let words = a["words"]?.string else { return }
         toast = Toast(message: words, action: ToastAction(label: "Undo", testId: "toast-undo-action", run: { [weak self] in
-            first()
             Task { @MainActor in await self?.undoAction(id); after() }
         }))
     }

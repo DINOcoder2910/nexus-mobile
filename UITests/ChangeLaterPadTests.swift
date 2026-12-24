@@ -63,7 +63,7 @@ final class ChangeLaterPadTests: XCTestCase {
         sleep(2)
         let lab = app.staticTexts["Lab report"].firstMatch
         var swipes = 0
-        while !(lab.waitForExistence(timeout: 2) && lab.isHittable) && swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
+        while !(lab.waitForExistence(timeout: 2) && lab.isHittable) && swipes < 12 { app.swipeUp(velocity: .slow); swipes += 1 }
         XCTAssertTrue(lab.exists, "no Lab report card")
         lab.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")

@@ -21,9 +21,14 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
-        if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestMoney") { money(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestEvening") { evening(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPlanWeek") { planWeek(store, there: true) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
@@ -32,11 +37,15 @@ enum TestHooks {
         nestedNotebooks(store)
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestBrainLinks") { brainLinks(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
         // Habits as on the first day (UITests/HabitsTests): what an earlier test or try left goes
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoHabits"), store.snapshot.isDataFolder {
             try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("habits", isDirectory: true))
             SharedBackend.shared.changed(["habits/"])
+        }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestHabits") {
+            HabitsSeed.run(store, many: ProcessInfo.processInfo.arguments.contains("-NexusTestManyHabits"))
         }
         // the 10-hour intro to physics as sync brings it (its folder), or gone again (UITests/IntroCourseTests)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestIntro") { introCourse(store, there: true) }
@@ -471,6 +480,39 @@ enum TestHooks {
         SharedBackend.shared.changed(nil)
     }
 
+    /// `-NexusTestEvening`: sample data, then a day to close (ShutdownSheet.swift), its sheet open: six things done today, two on each
+    /// earlier day of this week, two tasks still open today and one of them due today. With `-NexusTestEveningNone` nothing was done today.
+    static func evening(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
+        let day = store.today
+        let none = ProcessInfo.processInfo.arguments.contains("-NexusTestEveningNone")
+        let editor = TaskEditor(root: store.folder)
+        for t in store.snapshot.tasks.values where t.done && (t.doneOn ?? "").hasPrefix(day) {
+            _ = try? editor.untick(t, in: store.snapshot, today: day)
+            store.reload()
+        }
+        let open: [(title: String, due: String?)] = [("Integration worksheet", day), ("Conjugation drill", nil)]
+        for r in open { store.add(title: r.title, workstream: "chemistry-hl", due: r.due, plan: [PlanEntry(day: day)], est: "1h") }
+        var did: [(title: String, day: String)] = []
+        if !none {
+            for t in ["Water the plants", "Annotate the poem", "Balance the half-equations", "Chemistry flashcards", "Pack the lab coat", "Vectors past paper Q3"] { did.append((t, day)) }
+        }
+        let monday: String = Days.add(day, -((Days.weekday(day) + 6) % 7))
+        for i in 0..<max(0, Days.between(monday, day)) {
+            did.append(("Lab pre-read \(i + 1)", Days.add(monday, i)))
+            did.append(("Vocabulary quiz \(i + 1)", Days.add(monday, i)))
+        }
+        for d in did {
+            guard let id = store.add(title: d.title, workstream: "chemistry-hl", plan: [PlanEntry(day: d.day)]), let t = store.task(id) else { continue }
+            _ = try? editor.tick(t, in: store.snapshot, today: d.day)
+            store.reload()
+        }
+        store.toast = nil
+        SharedBackend.shared.changed(nil)
+        store.shutDown = true
+    }
+
     /// `-NexusTestAway`: sample data, then something new since he last looked (WhatChanged.swift): a task that came from a mail, an
     /// ask shipped and one Claude is building; what this device had seen is forgotten.
     static func away(_ store: NexusStore) {
@@ -513,6 +555,72 @@ enum TestHooks {
         }
         store.reload()
         store.toast = nil
+    }
+
+    /// `-NexusTestPlanWeek`: sample data, then a full week for the Planner (UITests/PlannerLookTests): two more subjects with work on
+    /// most days, tomorrow far over its free time, two tasks that come back every day and more deadlines tomorrow than a band holds.
+    /// `-NexusTestNoPlanWeek` takes the two subjects away again.
+    static func planWeek(_ store: NexusStore, there: Bool) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let files = FileManager.default
+        let maths = store.folder.appendingPathComponent("classes/maths-aa-hl", isDirectory: true)
+        let bio = store.folder.appendingPathComponent("classes/biology-sl", isDirectory: true)
+        guard there else {
+            for f in [maths, bio] { try? files.removeItem(at: f) }
+            store.reload()
+            return
+        }
+        for f in [maths, bio] { try? files.createDirectory(at: f, withIntermediateDirectories: true) }
+        let d = { (n: Int) in Days.add(store.today, n) }
+        try? FolderAccess.write(maths.appendingPathComponent("workstream.yaml"), "id: maths-aa-hl\nname: Maths AA HL\ncolor: blue\nstatus: active\n")
+        try? FolderAccess.write(maths.appendingPathComponent("tasks.yaml"), """
+            tasks:
+              - id: pwk1
+                title: Integration worksheet
+                plan: [\(d(0))]
+                est: 1h
+              - id: pwk2
+                title: Past paper 2 (timed)
+                plan: [\(d(1)), \(d(4))]
+                est: 6h
+              - id: pwk3
+                title: Ten minutes of vectors
+                est: 10m
+                every: {freq: day}
+              - id: pwk4
+                title: Hand in the vectors booklet
+                due: \(d(1))
+              - id: pwk5
+                title: Choose an exploration topic
+                due: \(d(1))
+                key: true
+
+            """)
+        try? FolderAccess.write(bio.appendingPathComponent("workstream.yaml"), "id: biology-sl\nname: Biology SL\ncolor: teal\nstatus: active\n")
+        try? FolderAccess.write(bio.appendingPathComponent("tasks.yaml"), """
+            tasks:
+              - id: pwk6
+                title: Enzyme lab write-up
+                plan: [\(d(1)), \(d(2))]
+                est: 5h
+                due: \(d(3))
+              - id: pwk7
+                title: Flashcards on the cell
+                est: 20m
+                every: {freq: day}
+              - id: pwk8
+                title: Return the field trip slip
+                due: \(d(1))
+              - id: pwk9
+                title: Order the lab notebook
+                due: \(d(1))
+              - id: pwka
+                title: Read chapter 9
+                plan: [\(d(5))]
+                est: 45m
+
+            """)
+        store.reload()
     }
 
     /// `-NexusTestStretches`: sample data, then what he is working on over some days (UITests/StretchTests), and only these: Math IA
@@ -1368,7 +1476,7 @@ enum TestHooks {
             ("people/ms-lee/workstream.yaml", "id: ms-lee\nname: Ms Lee\nrole: counsellor\ncadence: every two weeks\nstatus: active\n"),
             ("people/ms-lee/\(Days.add(store.today, -9)) College list.md", WorkstreamText.sessionTemplate + "\nTrimmed to twelve schools.\n"),
             ("people/ms-lee/notes.md", "# Ms Lee\n\n## Decisions\n\n- \(Days.add(store.today, -9)) Apply ED to Columbia, not Northwestern: the programme fits.\n"),
-            // her Brain page (PersonCard: From your Brain)
+            // her Brain page (PersonOverview: Remember and the timeline's Log)
             ("brain/topics/Ms Lee.md", "---\nkind: person\naliases: [Counsellor]\n---\n\n# Ms Lee\n\nCollege counsellor. Wants drafts two days early.\n\n## Log\n\n- \(Days.add(store.today, -9)): Went through the college list\n"),
         ]
         for (rel, text) in files {
@@ -1377,7 +1485,7 @@ enum TestHooks {
             try? FolderAccess.write(url, text)
         }
         store.reload()
-        // a task in the inbox waiting on her, named another way (PersonCard: They owe you)
+        // a task in the inbox waiting on her, named another way (PersonOverview: Waiting on Ms Lee)
         if let id = store.add(title: "Recommendation letter", workstream: nil), let t = store.task(id) {
             store.setWaiting(t, on: "Lee", since: Days.add(store.today, -3))
         }

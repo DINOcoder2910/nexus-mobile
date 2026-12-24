@@ -1,0 +1,60 @@
+{
+  "note": "Mail's Needs you: the time sums (desktop/src/mail/needstime.ts, NexusCore MailNeeds.swift). Times hold in any time zone: `waited` and `line` give how long ago in minutes or days, never a clock, and `due` gives the mail's time as a wall clock without a zone (YYYY-MM-DDTHH:MM), which each runner reads in its own zone. Places are % of the line's width, to two decimals.",
+  "waited": [
+    { "minutes": 0, "expect": "1 minute" },
+    { "minutes": 1, "expect": "1 minute" },
+    { "minutes": 20, "expect": "20 minutes" },
+    { "minutes": 59, "expect": "59 minutes" },
+    { "minutes": 60, "expect": "1 hour" },
+    { "minutes": 119, "expect": "1 hour" },
+    { "minutes": 180, "expect": "3 hours" },
+    { "minutes": 1439, "expect": "23 hours" },
+    { "minutes": 1440, "expect": "1 day" },
+    { "minutes": 2880, "expect": "2 days" },
+    { "minutes": 20159, "expect": "13 days" },
+    { "minutes": 20160, "expect": "2 weeks" },
+    { "minutes": 50400, "expect": "5 weeks" },
+    { "minutes": -30, "expect": "1 minute" },
+    { "minutes": null, "expect": "" }
+  ],
+  "due": [
+    { "about": "a Wednesday's friday", "hint": "friday", "at": "2026-12-23T10:00", "expect": "2026-12-25" },
+    { "about": "a short weekday", "hint": "tues", "at": "2026-12-23T10:00", "expect": "2026-12-29" },
+    { "about": "next friday is the friday after it was written", "hint": "next friday", "at": "2026-12-23T10:00", "expect": "2026-12-25" },
+    { "about": "the weekday it was written on is a week on", "hint": "wednesday", "at": "2026-12-23T10:00", "expect": "2026-12-30" },
+    { "about": "a weekday over the year's turn", "hint": "friday", "at": "2026-12-30T10:00", "expect": "2027-01-01" },
+    { "about": "today", "hint": "today", "at": "2026-12-23T23:30", "expect": "2026-12-23" },
+    { "about": "tomorrow, written late", "hint": "tomorrow", "at": "2026-12-23T23:30", "expect": "2026-12-24" },
+    { "about": "tomorrow over the year's turn", "hint": "tomorrow", "at": "2026-12-31T10:00", "expect": "2027-01-01" },
+    { "about": "day then month", "hint": "29 dec", "at": "2026-12-23T10:00", "expect": "2026-12-29" },
+    { "about": "month then day, in full", "hint": "December 29", "at": "2026-12-23T10:00", "expect": "2026-12-29" },
+    { "about": "a month long gone is next year's", "hint": "5 jan", "at": "2026-12-23T10:00", "expect": "2027-01-05" },
+    { "about": "a day just gone stays this year's", "hint": "20 dec", "at": "2026-12-23T10:00", "expect": "2026-12-20" },
+    { "about": "59 days gone stays", "hint": "25 oct", "at": "2026-12-23T10:00", "expect": "2026-10-25" },
+    { "about": "61 days gone is next year's", "hint": "23 oct", "at": "2026-12-23T10:00", "expect": "2027-10-23" },
+    { "about": "a day the month lacks runs on", "hint": "31 jun", "at": "2026-06-10T10:00", "expect": "2026-07-01" },
+    { "about": "a date as it is written", "hint": "2027-01-15", "at": "2026-12-23T10:00", "expect": "2027-01-15" },
+    { "about": "a month alone is no day", "hint": "december", "at": "2026-12-23T10:00", "expect": null },
+    { "about": "other words", "hint": "soon", "at": "2026-12-23T10:00", "expect": null },
+    { "about": "no words", "hint": null, "at": "2026-12-23T10:00", "expect": null },
+    { "about": "no time", "hint": "friday", "at": null, "expect": null }
+  ],
+  "line": [
+    { "about": "both: now is just past the middle", "past": true, "ahead": true, "x": [[-14, 6], [-7, 6], [-3, 21.33], [-1, 36.67], [0, 52], [1, 66], [3, 80], [7, 94], [30, 94]],
+      "time": [[0, 52], [1, 36.67], [3, 21.33], [7, 6], [40, 6], [-1, 52]],
+      "day": [["2026-12-31", "2026-12-31", 52], ["2027-01-01", "2026-12-31", 66], ["2027-01-07", "2026-12-31", 94], ["2026-12-30", "2026-12-31", 52]] },
+    { "about": "only past: now is the right end", "past": true, "ahead": false, "x": [[-7, 6], [-3, 34.67], [-1, 63.33], [0, 92], [3, 92]],
+      "time": [[0, 92], [1, 63.33], [7, 6]], "day": [["2026-12-24", "2026-12-23", 92]] },
+    { "about": "only ahead: now is the left end", "past": false, "ahead": true, "x": [[-3, 6], [0, 6], [1, 34.67], [3, 63.33], [7, 92]],
+      "time": [[2, 6]], "day": [["2026-12-23", "2026-12-23", 6], ["2026-12-26", "2026-12-23", 63.33], ["2027-02-01", "2026-12-23", 92]] }
+  ],
+  "clusters": [
+    { "about": "none", "x": [], "expect": [] },
+    { "about": "apart, put in order", "x": [50, 10, 30], "expect": [{ "x": 10, "items": [1] }, { "x": 30, "items": [2] }, { "x": 50, "items": [0] }] },
+    { "about": "near ones share the first one's place", "x": [10, 14, 16.5], "expect": [{ "x": 10, "items": [0, 1, 2] }] },
+    { "about": "counted from the place, not the last one in it", "x": [10, 15, 18], "expect": [{ "x": 10, "items": [0, 1] }, { "x": 18, "items": [2] }] },
+    { "about": "the gap itself is apart", "x": [10, 17], "expect": [{ "x": 10, "items": [0] }, { "x": 17, "items": [1] }] },
+    { "about": "the same place keeps their order", "x": [6, 6, 6], "expect": [{ "x": 6, "items": [0, 1, 2] }] },
+    { "about": "a wider gap", "gap": 12, "x": [10, 20, 30], "expect": [{ "x": 10, "items": [0, 1] }, { "x": 30, "items": [2] }] }
+  ]
+}

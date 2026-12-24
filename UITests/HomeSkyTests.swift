@@ -54,11 +54,17 @@ final class HomeSkyTests: XCTestCase {
         guard card.isHittable else { XCTFail("the first card is off the screen"); return }
         let to = line.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
         // moved as soon as the card lifts: held longer its menu opens, and the finger then picks from the menu
-        for hold in [0.55, 0.7, 0.85] where items.count == before {
+        for hold in [0.55, 0.7, 0.85, 0.55, 0.7] where items.count == before {
             card.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)).press(forDuration: hold, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 1)
             sleep(2)
+            // the menu, and the hours beside it when the finger stopped on "Give it a time": a tap outside closes one of them
             let open = app.buttons["Give it a time"].firstMatch
-            if open.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.02)).tap(); _ = open.waitForNonExistence(timeout: 5) }
+            var taps = 0
+            while open.exists && taps < 3 {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.02)).tap()
+                _ = open.waitForNonExistence(timeout: 4)
+                taps += 1
+            }
         }
         shot("home-sky-dropped")
         XCTAssertEqual(items.count, before + 1, "the card dropped on the line has no time")
