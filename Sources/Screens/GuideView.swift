@@ -15,6 +15,8 @@ struct GuideView: View {
         return [
             Part(id: "files", title: "Your files", icon: "folder", text: """
             Nexus works on plain files you own: one data folder, the same on the laptop, the iPad and the iPhone. Tasks are YAML, notes are markdown, a board is a folder of ink, text and pictures, and any PDF or document can sit beside them. Sync through the hub on the G14 keeps every device's copy the same; it works offline and catches up when it can reach the hub.
+
+            Hold a picture, a video or a PDF in Files › **Make smaller**, for WhatsApp, email and the portals that take only so much: **Keep the quality** makes the smallest file that looks the same, a size makes the best that fits. The new file goes beside it, with Share and Undo; the file itself isn't touched. Something shared into Nexus can be made smaller and shared straight on.
             """),
             Part(id: "around", title: "Getting around", icon: phone ? "rectangle.split.1x2" : "sidebar.left", text: phone ? """
             The tab bar holds what you use most: **Today**, **Calendar**, **Study**, **Subjects** and **Go**, which has every other place in Nexus as a tile (Home, the Planner, Tasks, the Inbox, Notifications, Ideas, Claude, Files, Settings, this guide). The round **+** adds a task wherever you are. **Find**, at the top of Go, finds any place, subject, school, board, task or day (\"fri\" opens the Calendar on it), the words inside your notes and recordings, and commands such as Shut down the day, and captures the words or asks Claude with them. Less-used things sit in **⋯** menus and in what you get by holding a row.
