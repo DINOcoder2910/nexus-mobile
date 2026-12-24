@@ -193,7 +193,7 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
     }
 
     private var scroll: UIScrollView? { Self.firstScroll(in: pdf) }
-    private static func firstScroll(in v: UIView) -> UIScrollView? {
+    static func firstScroll(in v: UIView) -> UIScrollView? {
         for s in v.subviews {
             if let sv = s as? UIScrollView { return sv }
             if let found = firstScroll(in: s) { return found }

@@ -191,6 +191,9 @@ struct PdfTDigital: View {
     @State private var newOrg = ""
     @State private var newPassword = ""
     @State private var again = ""
+    /// the box being typed in: return goes on to the next one, so none has to be looked for under the keyboard
+    private enum Box { case name, email, org, password, again }
+    @FocusState private var box: Box?
     @State private var choosing = false
     @State private var file: (name: String, data: Data)?
 
@@ -367,15 +370,22 @@ struct PdfTDigital: View {
                 .font(.nx(.callout)).foregroundStyle(Kit.muted)
         }
         Section {
-            TextField("Name, as the signature should show it", text: $newName).textContentType(.name).accessibilityIdentifier("pdf-id-name")
+            TextField("Name, as the signature should show it", text: $newName).textContentType(.name)
+                .focused($box, equals: .name).submitLabel(.next).onSubmit { box = .email }
+                .accessibilityIdentifier("pdf-id-name")
             TextField("Email (optional)", text: $newEmail).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .focused($box, equals: .email).submitLabel(.next).onSubmit { box = .org }
                 .accessibilityIdentifier("pdf-id-email")
-            TextField("School or company (optional)", text: $newOrg)
+            TextField("School or company (optional)", text: $newOrg).focused($box, equals: .org).submitLabel(.next).onSubmit { box = .password }
         }
         Section {
             // (not `.newPassword`: iOS would offer a strong one of its own over the keyboard, and nobody could type it on the laptop)
-            SecureField("Password", text: $newPassword).textContentType(.oneTimeCode).accessibilityIdentifier("pdf-id-pw")
-            SecureField("The same again", text: $again).textContentType(.oneTimeCode).accessibilityIdentifier("pdf-id-again")
+            SecureField("Password", text: $newPassword).textContentType(.oneTimeCode)
+                .focused($box, equals: .password).submitLabel(.next).onSubmit { box = .again }
+                .accessibilityIdentifier("pdf-id-pw")
+            SecureField("The same again", text: $again).textContentType(.oneTimeCode)
+                .focused($box, equals: .again).submitLabel(.done)
+                .accessibilityIdentifier("pdf-id-again")
         } footer: {
             Text("You type the password each time you sign. Nexus doesn’t keep it and can’t get it back. An ID you make yourself proves the PDF wasn’t changed; other people’s apps will say they don’t know its issuer, as nobody but you vouches for the name.")
         }

@@ -372,7 +372,7 @@ struct PdfMindMapScreen: View {
     private func toBrain(_ m: PdfMindMap) {
         let folder = store.folder
         var args: [(String, JSONValue)] = [("text", .string(m.outline())), ("title", .string("\(tab.name): mind map")), ("from", .string(Device.isPhone ? "iphone" : "ipad"))]
-        if let p = tab.dataPath { args.append(("src", .string(p))) }
+        if let p = tab.dataPath { args.append(("file", .string(p))) } // (a path in the data folder; `src` is one anywhere on the device)
         let sent = args
         Task {
             do {

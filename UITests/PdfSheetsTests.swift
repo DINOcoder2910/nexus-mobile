@@ -56,7 +56,8 @@ class PdfSheetsTests: XCTestCase {
     func waitRed(_ on: Bool, _ why: String) {
         let end = Date().addingTimeInterval(25)
         while Date() < end {
-            if (red() > 0.03) == on { return }
+            // (on the iPhone the side covers most of the block: 0.02 of the screen is left, and none when it is hidden)
+            if (red() > 0.01) == on { return }
             usleep(500_000)
         }
         XCTFail("\(why): \(red()) of the screen is red")
@@ -112,9 +113,11 @@ class PdfSheetsTests: XCTestCase {
         let item = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-all-tools' OR label == 'All tools…'")).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 8), "no All tools… in ⋯")
         item.tap()
-        let row = button(id)
+        _ = button("pdf-all-ocr")
         sleep(1)
-        if !row.isHittable { app.swipeUp(velocity: .slow) }
+        // (a row further down the iPhone's list isn't there until it is scrolled to)
+        let row = app.buttons[id].firstMatch
+        seek(row, id)
         row.tap()
     }
 
@@ -172,11 +175,14 @@ class PdfSheetsTests: XCTestCase {
 
     /// swipes the open sheet's form up until this shows
     func seek(_ e: XCUIElement, _ id: String) {
-        let has = NSPredicate(format: "identifier BEGINSWITH 'pdf-print-' OR identifier BEGINSWITH 'pdf-steps-'")
+        let has = NSPredicate(format: "identifier BEGINSWITH 'pdf-print-' OR identifier BEGINSWITH 'pdf-steps-' OR identifier BEGINSWITH 'pdf-all-'")
         var swipes = 0
-        while !(e.exists && e.isHittable) && swipes < 6 {
+        while !(e.exists && e.isHittable) && swipes < 9 {
             let lists = [app.collectionViews.containing(has).firstMatch, app.tables.containing(has).firstMatch, app.scrollViews.containing(has).firstMatch]
-            (lists.first(where: { $0.exists }) ?? app.windows.firstMatch).swipeUp(velocity: .slow)
+            // (a third of the list at a time: a whole swipe took the thing looked for up under the sheet's title)
+            let list = lists.first(where: { $0.exists }) ?? app.windows.firstMatch
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)), withVelocity: .slow, thenHoldForDuration: 0.2)
             swipes += 1
         }
         XCTAssertTrue(e.waitForExistence(timeout: 4), "no \(id)")

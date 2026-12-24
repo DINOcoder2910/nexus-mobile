@@ -79,12 +79,14 @@ class PdfSignedTests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 6), "Make a digital ID didn't open")
         name.tap()
         name.typeText("Test Signer")
-        for id in ["pdf-id-pw", "pdf-id-again"] {
-            let f = app.secureTextFields[id].firstMatch
-            show(f, beside: "pdf-id-")
-            f.tap()
-            f.typeText("kinetics7")
-        }
+        let pw = app.secureTextFields["pdf-id-pw"].firstMatch, again = app.secureTextFields["pdf-id-again"].firstMatch
+        show(pw, beside: "pdf-id-")
+        pw.tap()
+        // (return goes on to the second box: on the iPhone it can lie under Make it, where a tap presses the bar)
+        pw.typeText("kinetics7\n")
+        XCTAssertTrue(again.waitForExistence(timeout: 4), "no second box for the password")
+        sleep(1)
+        again.typeText("kinetics7")
         shot("pdf-signed-make-id")
         button("pdf-digital-go").tap()
         XCTAssertTrue(button("pdf-id").waitForExistence(timeout: 60), "the ID wasn't made: \(words("pdf-digital-err").exists ? words("pdf-digital-err").label : "nothing said")")
@@ -142,8 +144,12 @@ class PdfSignedTests: XCTestCase {
         show(count, beside: "pdf-clean-")
         XCTAssertTrue(count.label.contains("2 scans"), "it says \(count.label)")
         XCTAssertTrue(count.label.contains("one ordinary page"), "it says \(count.label)")
-        for _ in 0..<3 { app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'pdf-clean-'")).firstMatch.swipeDown(velocity: .slow) }
         let turned = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'After, turned'")).firstMatch
+        // back up to the preview, and no further: a swipe down on a list already at its top closes the sheet
+        let top = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'pdf-clean-shown', 'pdf-clean-before', 'pdf-clean-after'}")).firstMatch
+        for _ in 0..<3 where !(turned.exists || (top.exists && top.isHittable)) {
+            app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'pdf-clean-'")).firstMatch.swipeDown(velocity: .slow)
+        }
         XCTAssertTrue(turned.waitForExistence(timeout: 60), "the preview didn't straighten the page")
         shot("pdf-signed-clean")
         show(button("pdf-all-run"), beside: "pdf-clean-")

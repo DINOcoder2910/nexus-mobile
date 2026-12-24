@@ -14,6 +14,7 @@ extension TestHooks {
         let url = store.folder.appendingPathComponent(pdfAppFile)
         try? FileManager.default.removeItem(at: PdfVersions.folder(for: url))
         UserDefaults.standard.removeObject(forKey: PdfRecents.key)
+        UserDefaults.standard.removeObject(forKey: "pdfMindMaps") // (PdfKeptMaps: a map kept by an earlier test starts with its own folds)
         let lines = [
             ["Kinetics worksheet", "1. Define the rate constant k and give its units for a second-order reaction.",
              "2. Sketch a Maxwell-Boltzmann distribution at two temperatures.", "3. Explain why a catalyst increases the rate.",

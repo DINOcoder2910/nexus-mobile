@@ -28,8 +28,9 @@ public final class SharedBackend: @unchecked Sendable {
     /// sets it at launch; without it the backend writes the laptop's log.
     public static var device: String?
 
-    public struct Failure: Error, CustomStringConvertible {
+    public struct Failure: LocalizedError, CustomStringConvertible {
         public var description: String
+        public var errorDescription: String? { description }
     }
 
     /// One command. `args` is the command's JSON object; the answer is what the laptop's screens get, or the backend's words as a Failure.

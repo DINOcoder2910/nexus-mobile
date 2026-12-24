@@ -236,9 +236,10 @@ extension PdfTab {
     private func put(_ f: PDFDocument, over u: PdfUnder, flat isFlat: Bool) {
         guard let d = doc else { return }
         let v = view, at = page
-        let dest = v?.currentDestination
-        let point = dest?.point, scale = v?.scaleFactor ?? 1, fits = v?.autoScales ?? true
-        let from = dest?.page.map { d.index(for: $0) } ?? at
+        let scale = v?.scaleFactor ?? 1, fits = v?.autoScales ?? true
+        // the pages are the same size, so the same offset is the same place (`currentDestination` read while a PDF had just opened
+        // sent the iPhone to its second page)
+        let offset = layout == .single ? nil : v.flatMap { PdfCanvasView.firstScroll(in: $0) }?.contentOffset
         u.carry(from: d, to: f, moving: true)
         doc = f
         flat = isFlat
@@ -247,11 +248,21 @@ extension PdfTab {
         v?.document = f
         if let v {
             if !fits { v.scaleFactor = scale }
-            if let p = f.page(at: max(0, min(from, f.pageCount - 1))) {
-                if let point { v.go(to: PDFDestination(page: p, at: point)) } else { v.go(to: p) }
-            }
+            if let offset {
+                v.layoutDocumentView()
+                Self.scroll(v, to: offset)
+                // (PDFKit lays a new document out once more after this turn)
+                DispatchQueue.main.async { [weak self] in if self?.doc === f { Self.scroll(v, to: offset) } }
+            } else if let p = f.page(at: max(0, min(at, f.pageCount - 1))) { v.go(to: p) }
         }
         revision += 1
+    }
+
+    private static func scroll(_ v: PDFView, to p: CGPoint) {
+        guard let s = PdfCanvasView.firstScroll(in: v) else { return }
+        let i = s.adjustedContentInset
+        let mx = max(-i.left, s.contentSize.width - s.bounds.width + i.right), my = max(-i.top, s.contentSize.height - s.bounds.height + i.bottom)
+        s.contentOffset = CGPoint(x: min(mx, max(-i.left, p.x)), y: min(my, max(-i.top, p.y)))
     }
 
     /// "Keep it this way": every app opens the PDF with these layers shown
