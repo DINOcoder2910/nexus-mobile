@@ -370,7 +370,8 @@ struct LaptopRemoteView: View {
                         .font(.nx(.caption)).foregroundStyle(Kit.faint).multilineTextAlignment(.center)
                         .padding(12).allowsHitTesting(false)
                 }
-                .frame(minHeight: 260)
+                // (low enough on the iPad to give way to the keyboard: at 260 the page was pushed up, Keys, Nexus and Windows under Done)
+                .frame(minHeight: Device.isPhone ? 260 : 80)
             HStack(spacing: 10) {
                 wideButton("Left click", id: "remote-left") { link.send(PadRemote.click(0, times: 1)) }
                 wideButton("Right click", id: "remote-right") { link.send(PadRemote.click(2, times: 1)) }

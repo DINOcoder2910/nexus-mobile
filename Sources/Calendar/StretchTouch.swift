@@ -100,7 +100,8 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
         switch hold.state {
         case .began: start(hold.location(in: self).x, hold.location(in: nil))
         case .changed: board?.over(hold.location(in: nil))
-        case .ended: stop(keep: true)
+        // (a quick drag can end without a .changed for its last way: it counted as not moved, and opened the bar)
+        case .ended: if active { board?.over(hold.location(in: nil)) }; stop(keep: true)
         case .cancelled, .failed: stop(keep: false)
         default: break
         }
@@ -113,7 +114,7 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
             let moved: CGPoint = grip.translation(in: self)
             start(grip.location(in: self).x - moved.x, grip.location(in: nil))
         case .changed: board?.over(grip.location(in: nil))
-        case .ended: stop(keep: true)
+        case .ended: if active { board?.over(grip.location(in: nil)) }; stop(keep: true)
         case .cancelled, .failed: stop(keep: false)
         default: break
         }

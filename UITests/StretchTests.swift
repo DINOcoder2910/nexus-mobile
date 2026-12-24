@@ -158,12 +158,12 @@ class StretchTests: XCTestCase {
         let math = bar(name("Math IA", -1, 3))
         let middle = math.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
         let each: CGFloat = el("stretch-days").frame.width / 7
-        middle.press(forDuration: 0.7, thenDragTo: middle.withOffset(CGVector(dx: each, dy: 0)))
+        middle.press(forDuration: 0.7, thenDragTo: middle.withOffset(CGVector(dx: each, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.4)
         see(name("Math IA", 0, 4), "a hold and a drag didn't move it a day")
 
         // drag its end a day on: no hold needed
         let end = column(4).withOffset(CGVector(dx: each / 2 - 10, dy: 0))
-        end.press(forDuration: 0.05, thenDragTo: end.withOffset(CGVector(dx: each, dy: 0)))
+        end.press(forDuration: 0.05, thenDragTo: end.withOffset(CGVector(dx: each, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.4)
         see(name("Math IA", 0, 5), "dragging its end didn't make it a day longer")
         undo()
         see(name("Math IA", 0, 4), "Undo didn't put its end back", 30)
