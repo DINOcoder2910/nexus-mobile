@@ -1,0 +1,30 @@
+name: Ask again for Macs
+
+# When GitHub drops a job of a UI check because it has no arm64 Mac free, this asks again (tools/ci/ask_again.py), so a train doesn't
+# stand still until somebody looks. One short look each time a check ends and every 15 minutes, over every branch's newest check. Until
+# Dec 24 2026 a job waited beside each check (ui-again.yml), for hours: eight of them held 8 of the 20 jobs the account may run at once,
+# and the laptop's tests, on the same account, started 12 minutes late. (Only main's copy of this file runs.)
+on:
+  workflow_run:
+    workflows: ["UI check (simulator)"]
+    types: [completed]
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ui-macs
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask again for each Mac GitHub didn't give
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/ask_again.py --repo "$GITHUB_REPOSITORY"
