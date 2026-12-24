@@ -36,6 +36,9 @@ final class WritingViewController: UIViewController, UITableViewDataSource, UITa
     private var headings: [(title: String, level: Int, at: Int)] = []
     private var comments: [BoardItem] = []
     private var panelWidth: NSLayoutConstraint?
+    /// Beside the page the panel goes down to the keyboard; floating it is as tall as its rows, up to there.
+    private var panelBottom: NSLayoutConstraint?
+    private var panelFit: NSLayoutConstraint?
     private var deskLeading: NSLayoutConstraint?
     private var pageEdges: [NSLayoutConstraint] = []
     private var pageWidth: NSLayoutConstraint?
@@ -161,6 +164,12 @@ final class WritingViewController: UIViewController, UITableViewDataSource, UITa
         // over the keyboard; where it leaves hardly any room (a phone on its side) the panel keeps its header and a row
         let bottom = panel.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -12)
         bottom.priority = .defaultHigh
+        panelBottom = bottom
+        let most = panel.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor, constant: -12)
+        most.priority = UILayoutPriority(900)
+        let fit = panel.heightAnchor.constraint(equalToConstant: 96)
+        fit.priority = .defaultHigh
+        panelFit = fit
         let edges = [page.leadingAnchor.constraint(greaterThanOrEqualTo: desk.leadingAnchor, constant: 16),
                      desk.trailingAnchor.constraint(greaterThanOrEqualTo: page.trailingAnchor, constant: 16)]
         pageEdges = edges
@@ -187,7 +196,7 @@ final class WritingViewController: UIViewController, UITableViewDataSource, UITa
             panel.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8),
             panel.topAnchor.constraint(equalTo: page.topAnchor),
             panel.heightAnchor.constraint(greaterThanOrEqualToConstant: 96),
-            bottom, sw,
+            bottom, most, sw,
             dl,
             desk.trailingAnchor.constraint(equalTo: g.trailingAnchor),
             page.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 8),
@@ -308,10 +317,14 @@ final class WritingViewController: UIViewController, UITableViewDataSource, UITa
         let o = layout.outline
         panelWidth?.constant = CGFloat(layout.panelWidth)
         deskLeading?.constant = o == .beside ? 8 + CGFloat(WritingLayout.besideWidth) : 0
+        panelFit?.constant = rows.indices.reduce(46 + 8) { $0 + rowHeight($1) }
         if let p = placed, p.outline == o, p.wide == layout.isWide { return }
         let first = placed == nil
         placed = (o, layout.isWide)
         let floating = o == .floating
+        // (off before on, so the two never both hold)
+        (floating ? panelBottom : panelFit)?.isActive = false
+        (floating ? panelFit : panelBottom)?.isActive = true
         // (in the dark the page's own tone would leave the panel without an edge)
         panel.backgroundColor = floating ? (dark ? Kit.ui.hover : Kit.ui.page) : .clear
         panel.layer.shadowOpacity = floating ? (dark ? 0.5 : 0.16) : 0
@@ -605,9 +618,11 @@ final class WritingViewController: UIViewController, UITableViewDataSource, UITa
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { rows.count }
 
-    func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
-        if case .commentsHead = rows[indexPath.row] { return 40 }
-        if case .empty = rows[indexPath.row] { return 56 }
+    func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat { rowHeight(indexPath.row) }
+
+    private func rowHeight(_ i: Int) -> CGFloat {
+        if case .commentsHead = rows[i] { return 40 }
+        if case .empty = rows[i] { return 56 }
         return layout.isWide ? 36 : 44
     }
 

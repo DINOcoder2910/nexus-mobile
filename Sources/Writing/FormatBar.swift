@@ -104,7 +104,11 @@ final class FormatBar: UIInputView {
         b.accessibilityLabel = "Chemistry as you type"
         b.accessibilityIdentifier = "format-chemauto"
         b.toolTip = "Chemistry as you type: H2O, SO42- and Fe3+ written properly when a word ends"
-        b.configurationUpdateHandler = Self.lit
+        // (nearly always on, so its colour says so and no wash: it was the loudest thing in the bar)
+        b.configurationUpdateHandler = { b in
+            Self.lit(b)
+            b.configuration?.background.backgroundColor = .clear
+        }
         b.addAction(UIAction { [weak self] _ in self?.session?.perform("chemauto") }, for: .touchUpInside)
         b.isSelected = WritingSession.chemAuto
         return b
