@@ -14,8 +14,9 @@ struct LaptopSettings: View {
     @State private var asking: DeviceAsk?
     /// What the remote's last key did, shown under its keys (the Laptop section's note is a screen up by then)
     @State private var remoteNote: String?
-    /// the live Remote (LaptopRemote.swift), over the whole screen
-    @State private var remoteOpen = false
+    /// opens the live Remote (LaptopRemote.swift). SettingsView holds the cover, outside its Form: on a Section here the list
+    /// dropped it as soon as it covered the screen, and the Remote closed by itself
+    @Binding var remoteOpen: Bool
 
     var body: some View {
         // read again after a write here and after each sync
@@ -92,7 +93,6 @@ struct LaptopSettings: View {
         } header: { Text("Laptop remote") } footer: {
             Text("Open Remote works the laptop live over Tailscale: a touchpad, typing, keys and shortcuts, play and volume, Nexus's places and its open windows. The keys here turn the pages of a PDF or a board, play or pause, scroll, or open Today, Home or the Calendar there, through the hub. Turn it off on the laptop in Settings › Phone and iPad.")
         }
-        .fullScreenCover(isPresented: $remoteOpen) { LaptopRemoteView() }
         .task { link.seedForTest() }
         .sheet(item: $asking) { ask in
             PhotoTaker { image in
