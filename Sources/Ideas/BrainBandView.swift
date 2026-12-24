@@ -66,13 +66,16 @@ struct BrainBandView: View {
                 .accessibilityIdentifier("brain-open-map")
             }
             Button(action: keep) {
-                Label(capture, systemImage: "plus")
+                // (beside the map there is room for one word on the iPhone)
+                Label(Device.isPhone && kept > 0 ? "Capture" : capture, systemImage: "plus")
+                    .lineLimit(1)
                     .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
                     .padding(.horizontal, 14).frame(minHeight: 44)
                     .background(Kit.page.opacity(0.75), in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(capture)
             .accessibilityIdentifier("brain.keep")
         }
     }

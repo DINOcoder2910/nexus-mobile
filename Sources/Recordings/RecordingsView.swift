@@ -484,6 +484,8 @@ struct RecordingPage: View {
             Text([kind, m.startedDate.map { RecordingWhen.nice($0) }, Recordings.length(m.duration), from].compactMap { $0 }.joined(separator: " · "))
                 .font(.nx(.footnote)).foregroundStyle(Kit.muted)
         }
+        // in line with the words under it: a row's rounded corner cut the title's first letter off nearer the edge
+        .padding(.horizontal, 14).padding(.top, 4)
     }
 
     /// the words read, or (none yet) the length alone

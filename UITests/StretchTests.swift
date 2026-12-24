@@ -121,6 +121,8 @@ class StretchTests: XCTestCase {
     }
 
     func undo() {
+        // the bar moves at once and is saved after: the message there can still be the change before's
+        sleep(2)
         let b = el("toast-undo-action")
         XCTAssertTrue(b.waitForExistence(timeout: 8), "no Undo on the bar")
         b.tap()

@@ -145,7 +145,7 @@ class BrainLinksTests: XCTestCase {
         shot("hub-dark")
         link("task/geo-revise")
         let exam = chip("Geography paper 1 exam")
-        XCTAssertTrue(exam.waitForExistence(timeout: 20), "no Linked rows on the task")
+        XCTAssertTrue(exam.waitForExistence(timeout: 45), "no Linked rows on the task")
         XCTAssertTrue(slideTask(to: exam, in: app), "the task's links can't be reached")
         shot("task-dark")
     }

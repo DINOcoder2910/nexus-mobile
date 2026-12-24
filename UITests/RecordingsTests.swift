@@ -80,6 +80,9 @@ class RecordingsTests: XCTestCase {
         let h = app.windows.firstMatch.frame.height
         var n = 0
         while e.exists && e.frame.midY > h * 0.8 && n < 4 { app.swipeUp(velocity: .slow); n += 1 }
+        // (under the title bar it still reads as hittable, and the tap lands on the bar)
+        n = 0
+        while e.exists && e.frame.minY < h * 0.13 && n < 4 { app.swipeDown(velocity: .slow); n += 1 }
     }
 
     func press(_ id: String) {

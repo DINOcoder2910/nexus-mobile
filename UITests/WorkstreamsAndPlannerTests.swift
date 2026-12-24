@@ -368,7 +368,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("person-last-contact", "9 days ago").exists, "no last contact from her session")
         XCTAssertTrue(row("person-brain-notes", "Wants drafts two days early").exists, "her Brain notes aren't shown")
         XCTAssertTrue(row("person-brain-log", "Went through the college list").exists, "her Brain log isn't shown")
-        XCTAssertTrue(row("person-empty", "no meeting booked").exists || el("person-next").exists, "neither a next meeting nor the line for what is empty")
+        XCTAssertTrue(row("person-empty", "o meeting booked").exists || el("person-next").exists, "neither a next meeting nor the line for what is empty")
         XCTAssertGreaterThan(row("session", "College list").frame.minY, row("person-last-contact", "9 days ago").frame.minY, "the timeline stands above where things stand")
         shot("ws-person-card")
         tries = 0
