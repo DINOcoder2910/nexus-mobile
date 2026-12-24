@@ -44,6 +44,8 @@ final class NavTabs {
     var dragging: UUID?
     /// the tab last held (it may have been for its hold menu, not a drag); `dragging` once it is over the page
     @ObservationIgnored var held: UUID?
+    /// counts the drags' ways in and out of the row (TabRowDrop)
+    @ObservationIgnored var rowTurns = 0
     /// tabs docked at the right edge, out of the row: icons on a strip there (DockStrip), as the laptop's side docks
     var docked: [NavTab] = []
     /// the docked tab floating over the page now (tap its icon again, or fold it, and it goes back to its icon)
@@ -118,10 +120,12 @@ final class NavTabs {
 
     static let tabDragPrefix = "nexus-tab-id:"
     /// what a dragged tab is known by over the page (a dragged task or text is only text)
-    static let tabType = UTType(importedAs: "app.nexus.tab", conformingTo: .data)
+    /// (declared in project.yml, UTExportedTypeDeclarations: iOS hands an undeclared type to no onDrop)
+    static let tabType = UTType(exportedAs: "app.nexus.tab", conformingTo: .data)
     static func tabItem(_ id: UUID) -> NSItemProvider {
         let words = tabDragPrefix + id.uuidString
-        let p = NSItemProvider(object: words as NSString)
+        // no text beside it: Today's list and hours take dragged text, and swallowed a tab let go over them
+        let p = NSItemProvider()
         p.registerDataRepresentation(forTypeIdentifier: tabType.identifier, visibility: .all) { give in
             give(Data(words.utf8), nil)
             return nil
@@ -248,23 +252,13 @@ struct TabRow: View {
         // board in the board's bar and menu: iPadOS keeps every tap in the status bar's strip, where a handle stood (Dec 24 2026)
         Group {
             if writing ? tabs.peek : tabs.shown {
-                row.dropDestination(for: String.self) { items, _ in TabRow.drop(items, tabs: tabs, open: open) }
+                row.onDrop(of: TabRowDrop.types, delegate: TabRowDrop(tabs: tabs, before: nil, open: open))
             } else {
                 Color.clear.frame(height: 0)
             }
         }
         .background { keys }
         .onReceive(NotificationCenter.default.publisher(for: NavTabs.closeSites)) { n in closeSites(n) }
-    }
-
-    /// sidebar rows dropped on the row open as tabs; a docked tab dropped there comes back into the row
-    static func drop(_ items: [String], tabs: NavTabs, open: (Screen) -> Void) -> Bool {
-        let screens = items.compactMap(NavTabs.dropped)
-        for s in screens { open(s) }
-        let ids = items.compactMap(NavTabs.draggedTab)
-        for id in ids { tabs.undock(id) }
-        tabs.dragging = nil
-        return !screens.isEmpty || !ids.isEmpty
     }
 
     /// a pin folder's web tabs (its hold menu's Close its open tabs), closed at once; one tab always stays
@@ -423,12 +417,53 @@ struct TabRow: View {
             tabs.held = t.id
             return NavTabs.tabItem(t.id)
         }
-        .dropDestination(for: String.self) { items, _ in
-            let ids = items.compactMap(NavTabs.draggedTab)
-            for id in ids { withAnimation(.snappy) { tabs.move(id, before: t.id) } }
-            if !ids.isEmpty { tabs.dragging = nil; return true }
-            return TabRow.drop(items, tabs: tabs, open: open)
+        .onDrop(of: TabRowDrop.types, delegate: TabRowDrop(tabs: tabs, before: t.id, open: open))
+    }
+}
+
+/// The row and each tab in it, taking a tab (it goes before the one it is let go on; a docked one comes back into the row) or a
+/// sidebar row (it opens as a tab). A tab dragged off the row brings up the page's drop signs, over a web page or a PDF too, which
+/// may keep a drag to themselves.
+struct TabRowDrop: DropDelegate {
+    let tabs: NavTabs
+    let before: UUID?
+    let open: (Screen) -> Void
+    static let types: [UTType] = [NavTabs.tabType, .plainText, .utf8PlainText, .text]
+
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: Self.types) }
+    func dropEntered(info: DropInfo) { tabs.rowTurns += 1 }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: info.hasItemsConforming(to: [NavTabs.tabType]) ? .move : .copy) }
+    func dropExited(info: DropInfo) {
+        tabs.rowTurns += 1
+        guard info.hasItemsConforming(to: [NavTabs.tabType]) else { return }
+        // (going from one tab to the next is a way out and a way in: wait a moment to see which it was)
+        let n = tabs.rowTurns
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            if n == tabs.rowTurns, tabs.dragging == nil, let id = tabs.held { withAnimation(.snappy) { tabs.dragging = id } }
         }
+    }
+    func performDrop(info: DropInfo) -> Bool {
+        tabs.rowTurns += 1
+        tabs.dragging = nil
+        if let p = info.itemProviders(for: [NavTabs.tabType]).first {
+            _ = p.loadDataRepresentation(forTypeIdentifier: NavTabs.tabType.identifier) { d, _ in
+                guard let d else { return }
+                DispatchQueue.main.async {
+                    guard let id = NavTabs.draggedTab(String(decoding: d, as: UTF8.self)) else { return }
+                    tabs.held = nil
+                    withAnimation(.snappy) { if let before { tabs.move(id, before: before) } else { tabs.undock(id) } }
+                }
+            }
+            return true
+        }
+        let texts = info.itemProviders(for: [.plainText, .utf8PlainText, .text])
+        for p in texts {
+            _ = p.loadObject(ofClass: NSString.self) { s, _ in
+                guard let s = s as? String else { return }
+                DispatchQueue.main.async { if let screen = NavTabs.dropped(s) { open(screen) } }
+            }
+        }
+        return !texts.isEmpty
     }
 }
 
@@ -453,6 +488,14 @@ struct TabDropPage: ViewModifier {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // up as a tab left the row (TabRowDrop), and it never came over the page: they go again
+            .onChange(of: tabs.dragging) { _, now in if now != nil { tidy(after: 2.5) } }
+    }
+
+    private func tidy(after: Double) {
+        exits += 1
+        let n = exits
+        DispatchQueue.main.asyncAfter(deadline: .now() + after) { if n == exits, hover == nil { tabs.dragging = nil } }
     }
 
     private var drop: ZoneDrop {
@@ -466,9 +509,7 @@ struct TabDropPage: ViewModifier {
             if let id { place(z, id) }
         }, left: {
             // the drag went off the page (dropped elsewhere, or let go): the signs go a moment later unless it comes back
-            exits += 1
-            let n = exits
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if n == exits, hover == nil { tabs.dragging = nil } }
+            tidy(after: 1.2)
         })
     }
 
