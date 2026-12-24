@@ -154,7 +154,8 @@ struct ReadAloudBar: View {
         Task {
             // (asking for the voices the first time takes a moment)
             let found = await Task.detached(priority: .userInitiated) { Voices.options(lang) }.value
-            voices = found
+            // the better ones (Premium, Enhanced) first, whatever their accent
+            voices = [3, 2, 1].flatMap { rank in found.filter { $0.rank == rank } }
             picked = ReadAloud.voice(lang)?.identifier ?? ""
         }
     }
@@ -211,6 +212,8 @@ struct ReadAloudBar: View {
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .shadow(color: .black.opacity(0.1), radius: 8, y: 2)
+            // (it stands in the window by itself, outside the app's views and their tint)
+            .tint(Theme.accent)
         }
     }
 
@@ -223,7 +226,7 @@ struct ReadAloudBar: View {
         var out = AttributedString(ns.substring(with: NSRange(location: s, length: reader.word.location - s)))
         var w = AttributedString(ns.substring(with: reader.word))
         w.font = .body.bold()
-        w.foregroundColor = .accentColor
+        w.foregroundColor = Theme.accent
         out += w
         out += AttributedString(ns.substring(with: NSRange(location: NSMaxRange(reader.word), length: e - NSMaxRange(reader.word))))
         return out

@@ -109,9 +109,8 @@ class ReadAloudTests: XCTestCase {
             pages.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).press(forDuration: 1.2)
             if app.menuItems["Copy"].firstMatch.waitForExistence(timeout: 2) { break }
         }
-        selectAll()
-        readIt("pdf")
-        stopIt()
+        // (a PDF's Select All closes the menu, so the one word is read)
+        readIt("pdf", long: false)
     }
 
     // MARK: helpers
