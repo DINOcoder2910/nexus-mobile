@@ -170,6 +170,8 @@ final class WindowRouter {
     /// A `nexus://` link tapped inside the app (a task's From, an event's subject, "Open it" on a reply): opened as the system's
     /// links are (RootView.openLink), without a trip through the system.
     var link: URL?
+    /// Words selected anywhere in Nexus to look up ("What Nexus has on …" in the edit menu): Go anywhere opens on them.
+    var lookUp: String?
 }
 
 /// One window: its own store (its task panel, add sheet, Undo and open board), on the shared data folder.
@@ -1025,6 +1027,11 @@ struct RootView: View {
             router.photo = false
             store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true)
         }
+        if let words = router.lookUp {
+            router.lookUp = nil
+            store.goAnywhereText = words
+            store.goAnywhere = true
+        }
         if let url = router.link {
             router.link = nil
             quickOpen = false
@@ -1401,6 +1408,7 @@ private struct RouterAsks: ViewModifier {
             .onChange(of: router.photo) { _, _ in answer() }
             .onChange(of: router.shareIn?.id) { _, _ in answer() }
             .onChange(of: router.link) { _, _ in answer() }
+            .onChange(of: router.lookUp) { _, _ in answer() }
             .nexusPdfHost()
     }
 }

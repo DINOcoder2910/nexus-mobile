@@ -53,7 +53,48 @@ enum ReadAloudAnywhere {
         let from = UIResponder.nxFirst ?? responder
         guard !hasOwn(from), hasWords(from) else { return }
         let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in readSelection(from) }
-        builder.insertSibling(UIMenu(identifier: rowId, options: .displayInline, children: [read]), afterMenu: .standardEdit)
+        var rows: [UIMenuElement] = [read]
+        if canLookUp(from) {
+            rows.insert(UIAction(title: lookUpTitle(from), image: UIImage(systemName: "text.magnifyingglass")) { _ in lookUp(from) }, at: 0)
+        }
+        builder.insertSibling(UIMenu(identifier: rowId, options: .displayInline, children: rows), afterMenu: .standardEdit)
+    }
+
+    // MARK: What Nexus has on "…" (Dec 24 2026, the laptop's right-click): Go anywhere on the words, the notes, lessons, bank questions
+    // and flashcards that say them.
+
+    /// Go anywhere is a sheet of the window itself, so it can't open over a sheet or a full-screen page (Nexus PDF): no row there,
+    /// rather than one that does nothing until that closes.
+    private static func canLookUp(_ from: UIResponder) -> Bool {
+        guard let root = (from as? UIView)?.window?.rootViewController else { return false }
+        return root.presentedViewController == nil
+    }
+
+    /// (a web page says its words only a moment later, so its row can't name them)
+    private static func lookUpTitle(_ from: UIResponder) -> String {
+        var at: UIResponder? = from
+        var words = ""
+        while let x = at {
+            if x is WKWebView { return "What Nexus has on this" }
+            if let pdf = x as? PDFView { words = pdf.currentSelection?.string ?? ""; break }
+            at = x.next
+        }
+        if words.isEmpty, let input = from as? any UITextInput, let r = input.selectedTextRange { words = input.text(in: r) ?? "" }
+        let line = oneLine(words)
+        if line.isEmpty { return "What Nexus has on this" }
+        return "What Nexus has on “\(line.count > 24 ? line.prefix(23).trimmingCharacters(in: .whitespaces) + "…" : line)”"
+    }
+
+    private static func oneLine(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+
+    private static func lookUp(_ from: UIResponder) {
+        words(from) { text in
+            let line = String(oneLine(text).prefix(80))
+            guard !line.isEmpty else { return }
+            // the keyboard goes first, or it comes back up over the page when the box closes
+            from.resignFirstResponder()
+            WindowRouter.shared.lookUp = line
+        }
     }
 
     static func hasOwn(_ r: UIResponder) -> Bool {
