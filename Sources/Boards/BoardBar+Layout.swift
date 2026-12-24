@@ -123,7 +123,8 @@ extension BoardController {
                     UIAction(title: t.title, image: UIImage(systemName: t.symbol)) { [weak self] _ in self?.selectTool(t) }
                 }))
             }
-            done([UIMenu(options: .displayInline, children: out)] + self.boardMenu().children + [self.editBarAction()])
+            out.append(self.editBarAction())
+            done([UIMenu(options: .displayInline, children: out)] + self.boardMenu().children)
         }])
     }
 

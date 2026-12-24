@@ -44,6 +44,9 @@ extension BoardBar {
             UIDeferredMenuElement.uncached { [weak b] done in done(b?.compactMenu() ?? []) },
         ]))
         more.accessibilityIdentifier = "board-more"
+        // on the iPhone the system's keyboard came up over the open menu, though nothing was being typed (Dec 24 2026, seen in
+        // BoardBarEditPhoneTests; why is not known): the canvas lets go of the keyboard's focus before the menu shows
+        more.addAction(UIAction { [weak b] _ in if Device.isPhone { b?.canvas.resignFirstResponder() } }, for: .menuActionTriggered)
         topRow.addArrangedSubview(more)
 
         // an upright iPhone: the tools float at the foot of the board (PhoneToolPill.swift), the bar is the top row only
@@ -95,7 +98,7 @@ extension BoardController {
     func compactMenu() -> [UIMenuElement] {
         // everything of the bar but Undo and Redo, which stay on it, in the order he gave them (BoardBar+Layout.swift)
         let row = BoardBarLayout.shared.now.top
-        let extras = snipBarButtons().compactMap { menuElement(for: $0) } + menuItems(row.on + row.off)
+        let extras = snipBarButtons().compactMap { menuElement(for: $0) } + menuItems(row.on + row.off) + [editBarAction()] // under what it moves: at the menu's foot it was out of sight
         var view: [UIMenuElement] = []
         if let t = tabsItem() { view.append(t) }
         if !readOnly { view.append(backgroundMenu()) }
@@ -115,7 +118,7 @@ extension BoardController {
             UIMenu(options: .displayInline, children: room),
             UIMenu(options: .displayInline, children: extras),
             UIMenu(options: .displayInline, children: view),
-            UIMenu(options: .displayInline, children: boardMenu().children + [editBarAction()]),
+            UIMenu(options: .displayInline, children: boardMenu().children),
         ]
     }
 

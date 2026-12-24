@@ -28,6 +28,8 @@ final class BoardBarEditPhoneTests: XCTestCase {
 
     func edit(_ row: String, _ why: String) {
         press("board-more", "the board has no ⋯")
+        shot("phone-bar-menu")
+        XCTAssertEqual(app.keyboards.count, 0, "the keyboard came up over the board's menu")
         press("board-edit-toolbar", "the board's menu has no Edit toolbar")
         press(row, why)
     }
