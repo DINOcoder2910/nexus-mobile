@@ -142,7 +142,7 @@ struct ClientBuildsView: View {
                             .accessibilityIdentifier("client-feature-\(f.feature ?? f.own)")
                     }
                 } footer: {
-                    Text("You put parts into Nexus, ask for a change and change what they build with on your laptop.")
+                    Text("On your laptop you can put parts into Nexus, ask for a change, or change what they build with.")
                         .accessibilityIdentifier("client-builds-laptop")
                 }
             }

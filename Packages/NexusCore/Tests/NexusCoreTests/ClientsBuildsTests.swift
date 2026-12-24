@@ -227,6 +227,8 @@ final class ClientsBuildsTests: XCTestCase {
         XCTAssertEqual(c.people.map(\.builds.new), [0, 0, 2, 0])
         XCTAssertEqual(c.people[2].builds.newest?.text, "is starting Mood log")
         XCTAssertEqual(c.people.map(\.unread), [1, 0, 0, 0])
+        // an answer's lines are sentences on the one line of a row
+        XCTAssertTrue(try XCTUnwrap(c.people[3].last?.text).hasPrefix("Asked about: How many days this week, on the row. Left for now: Brighter ticks. "))
 
         let all = try XCTUnwrap(Clients.builds(of: "northgate", in: data))
         XCTAssertEqual(all.features.map(\.name), ["Mood log", "Habits", "Tide times"])

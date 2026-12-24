@@ -44,21 +44,22 @@ class ClientsTests: XCTestCase {
         b.tap()
     }
 
-    /// The place, from the sidebar (iPad) or its tile on Go (iPhone).
+    /// A place by the iPad's sidebar, or by the iPhone's Go and its Find.
+    private func place(_ name: String, sidebar: String) {
+        guard phone else { return tapSidebarRow(sidebar, in: app) }
+        let tab = app.tabBars.buttons["Go"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Go tab")
+        tab.tap()
+        press("launch-search", "no Find on Go")
+        let field = app.textFields["go-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
+        field.tap()
+        field.typeText(name)
+        press("go-p-\(name)", "the box doesn't list \(name)")
+    }
+
     private func openClients() {
-        if phone {
-            let tab = app.tabBars.buttons["Go"].firstMatch
-            XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Go tab")
-            tab.tap()
-            press("launch-search", "no Find on Go")
-            let field = app.textFields["go-field"].firstMatch
-            XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
-            field.tap()
-            field.typeText("clients")
-            press("go-p-clients", "the box doesn't list Clients")
-        } else {
-            tapSidebarRow("sidebar-clients", in: app)
-        }
+        place("clients", sidebar: "sidebar-clients")
         XCTAssertTrue(button("client-person-asha").waitForExistence(timeout: 15), "Clients didn't open")
     }
 
@@ -186,13 +187,21 @@ class ClientsTests: XCTestCase {
         reach("client-overview-requests")
         reach("client-overview-builds")
         reach("client-overview-updates")
-        if phone { app.swipeDown() }
+        let asha = button("client-overview-person-asha")
+        for _ in 0..<4 where !(asha.exists && asha.isHittable) { page(up: false) }
+    }
+
+    /// Drags the open page, which on the iPad is the right part of the window: a swipe on the window would take the list beside it.
+    private func page(up: Bool) {
+        let x: CGFloat = phone ? 0.5 : 0.75
+        let (low, high) = (app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75)), app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.4)))
+        if up { low.press(forDuration: 0.05, thenDragTo: high) } else { high.press(forDuration: 0.05, thenDragTo: low) }
     }
 
     /// A row further down the page: a list's rows out of sight aren't there yet.
     private func reach(_ id: String) {
         let b = button(id)
-        for _ in 0..<4 where !(b.exists && b.isHittable) && phone { app.swipeUp() }
+        for _ in 0..<4 where !(b.exists && b.isHittable) { page(up: true) }
         XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(id) on the page")
     }
 
@@ -201,9 +210,10 @@ class ClientsTests: XCTestCase {
     /// Home's Needs you names what co-developers sent, and opens Builds.
     func testBuildsFromHome() {
         launch(dark: false)
+        place("home", sidebar: "sidebar-Home")
         let row = button("needs-you-clients-builds-northgate")
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "needs-you").firstMatch.waitForExistence(timeout: 20), "Home has no Needs you")
-        for _ in 0..<6 where !row.exists || !row.isHittable { app.swipeUp(velocity: .slow) }
+        _ = row.waitForExistence(timeout: 15)
+        for _ in 0..<6 where !row.exists || !row.isHittable { page(up: true) }
         XCTAssertTrue(row.exists, "Home doesn't name the new builds")
         XCTAssertTrue(row.label.contains("builds to look at") && row.label.contains("Sam"), row.label)
         shot("builds-0-home")

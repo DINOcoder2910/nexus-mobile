@@ -740,9 +740,11 @@ public enum Clients {
                     _ level: ClientBuildLevel?) -> ClientPerson {
             let drafts = self.drafts(pid)
             let talk = self.talk(pid), seen = self.seen(pid)
-            let last = talk.last { ClientTalkItem.From(rawValue: str($0, "from")) != nil }.map { x in
-                ClientLast(from: str(x, "from") == "me" ? .me : .them, at: str(x, "at"), kind: .init(rawValue: str(x, "kind")) ?? .message,
-                           text: clip(str(x, "text"), 160), state: .init(rawValue: str(x, "state")))
+            let last = talk.last { ClientTalkItem.From(rawValue: str($0, "from")) != nil }.map { x -> ClientLast in
+                // (an answer about a build is a line for each thing said: on the one line of a row they need a stop between them)
+                let words: String = str(x, "kind") == "build" ? str(x, "text").replacingOccurrences(of: "\n", with: ". ") : str(x, "text")
+                return ClientLast(from: str(x, "from") == "me" ? .me : .them, at: str(x, "at"), kind: .init(rawValue: str(x, "kind")) ?? .message,
+                           text: clip(words, 160), state: .init(rawValue: str(x, "state")))
             }
             let computers = devices.map { d -> ClientComputer in
                 let st = d.said, os = osOf(str(st, "os")), version = str(st, "version"), new = newest(updates, os, for: pid)
