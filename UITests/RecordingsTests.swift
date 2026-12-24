@@ -289,6 +289,56 @@ class RecordingsTests: XCTestCase {
         app.buttons["rec-pill-stop"].firstMatch.tap()
     }
 
+    /// Leaving Recordings in the middle of a recording: the app quit in a layout loop as its list, still alive behind Today, was laid
+    /// out again and again (Dec 22 and 23, both with a silent microphone, whose words made the card wider than the iPhone). Left and
+    /// opened again many times, at once after Record, then stopped from Today: Nexus is still there, and so is the recording.
+    func testLeavingARecording() {
+        launch(["-NexusTestSilentMic", "-NexusTestLongRecording"])
+        openRecordings()
+        let start = app.buttons["rec-start-meeting"].firstMatch
+        reveal(start)
+        start.tap()
+        let stop = app.buttons["rec-stop"].firstMatch, pillStop = app.buttons["rec-pill-stop"].firstMatch
+        func leave() { if phone { app.tabBars.buttons["Today"].tap() } else { app.buttons["Today"].firstMatch.tap() } }
+        func comeBack() { if phone { app.tabBars.buttons["Go"].tap() } else { app.buttons["Recordings"].firstMatch.tap() } }
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "recording didn't start")
+        for i in 1...10 {
+            leave()
+            XCTAssertTrue(pillStop.waitForExistence(timeout: 10), "leaving Recordings, time \(i): no recording pill")
+            // now and then long enough for the live help's cards to arrive while the list is behind Today
+            if i % 3 == 0 { sleep(4) }
+            comeBack()
+            XCTAssertTrue(stop.waitForExistence(timeout: 10), "back on Recordings, time \(i): no Stop")
+            if app.state != .runningForeground { return XCTFail("Nexus quit, time \(i)") }
+        }
+        // over an hour with no sound: Stop is inside the screen, and the warning is there to read
+        XCTAssertTrue(app.staticTexts["rec-silent"].firstMatch.exists, "no No sound warning on the card")
+        XCTAssertLessThanOrEqual(stop.frame.maxX, app.windows.firstMatch.frame.maxX - 16, "the card is wider than the screen")
+        shot("rec-chip-5-card-hour")
+        // the live help's card shows its words whole: on the iPhone these take two lines each, and one of them was cut to one
+        if phone {
+            for words in ["Ayaan, Virginia Tech ka acceptance rate kya hai?", "A public research university, strong in engineering.", "Blacksburg, Virginia"] {
+                XCTAssertTrue(app.staticTexts[words].firstMatch.waitForExistence(timeout: 5), "not on the live card: \(words)")
+                // his name's line is there twice: in the alert, and among the lines said
+                for text in app.staticTexts.matching(NSPredicate(format: "label == %@", words)).allElementsBoundByIndex {
+                    XCTAssertGreaterThan(text.frame.height, 30, "cut off on the live card: \(words)")
+                }
+            }
+        }
+        leave()
+        XCTAssertTrue(pillStop.waitForExistence(timeout: 10), "no recording pill")
+        pillStop.tap()
+        XCTAssertTrue(pillStop.waitForNonExistence(timeout: 10), "recording didn't stop")
+        comeBack()
+        XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 10), "the card still says it records")
+        // the demo's meetings are all prepared under one title: the one seeded, and the one just recorded
+        let meetings = app.buttons.matching(identifier: "rec-row-Counsellor letter with Ms Rivera")
+        var tries = 0
+        while meetings.count < 2 && tries < 8 { sleep(1); if tries > 2 { app.swipeUp(velocity: .slow) }; tries += 1 }
+        XCTAssertGreaterThanOrEqual(meetings.count, 2, "the recording isn't there to review")
+        shot("rec-chip-6-after-leaving")
+    }
+
     /// A recorded class on Accept (as the laptop's, Dec 2): its flashcards ticked on the review, then a page in the subject's
     /// notebook under Classes and the cards in its "From classes" deck, listed on the filed page.
     func testClassPage() {
@@ -381,11 +431,7 @@ class RecordingsTests: XCTestCase {
 
     /// A new notebook with a blank board, open (as TutorPanelTests does).
     func openNewBoard(_ notebook: String) {
-        let make = app.buttons["New notebook…"]
-        var tries = 0
-        while !make.isHittable && tries < 6 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
-        XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
-        make.tap()
+        tapSidebarRow("New notebook…", in: app)
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         alert.textFields.firstMatch.typeText(notebook)
