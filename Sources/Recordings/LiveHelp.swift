@@ -480,6 +480,7 @@ struct LiveHelpView: View {
 struct LiveHelpCard: View {
     var card: LiveHelp.Card
     var keep: () -> Void = {}
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -496,11 +497,18 @@ struct LiveHelpCard: View {
                 Text(a.answer).font(.callout.weight(.semibold)).foregroundStyle(Theme.accent).accessibilityIdentifier("live-card-answer")
             }
             if !card.facts.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), alignment: .leading)], alignment: .leading, spacing: 6) {
-                    ForEach(card.facts) { f in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(f.label).font(.caption2).foregroundStyle(.secondary)
-                            Text(f.value).font(.callout.weight(.medium))
+                // a plain grid: a lazy one guesses its height first, and this card is in a list's row, which is as tall as it says
+                let across = sizeClass == .regular ? 4 : 2
+                Grid(alignment: .topLeading, horizontalSpacing: 8, verticalSpacing: 6) {
+                    ForEach(Array(stride(from: 0, to: card.facts.count, by: across)), id: \.self) { from in
+                        GridRow {
+                            ForEach(card.facts[from..<min(from + across, card.facts.count)]) { f in
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(f.label).font(.caption2).foregroundStyle(.secondary)
+                                    Text(f.value).font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
                     }
                 }
