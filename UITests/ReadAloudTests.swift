@@ -2,24 +2,23 @@
 import XCTest
 
 /// Read aloud on words selected anywhere in Nexus (Sources/Tutor/ReadAloudAnywhere.swift): the edit menu's row in a plain text box
-/// (App feedback's), inside a sheet; the bar over it with Pause and Stop. Screenshots named "readaloud-…".
+/// (App feedback's, in a sheet), on plain text (an email), in the text editor, on a web page (the Browser) and in Nexus PDF; the bar over whatever is open,
+/// with Pause and Stop. Screenshots named "readaloud-…".
 class ReadAloudTests: XCTestCase {
     class var forPhone: Bool { false }
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     override func setUpWithError() throws {
-        try XCTSkipIf((UIDevice.current.userInterfaceIdiom == .phone) != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
     }
 
-    func testSelectedWordsAreReadWithPauseAndStop() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-NexusTestIdeas"]
-        app.launch()
-        let sample = app.buttons["Try with sample data"]
-        if sample.offered(timeout: 10) { sample.tap() }
-        let pad = UIDevice.current.userInterfaceIdiom == .pad
-        if !pad {
-            let add = app.buttons["phone-add"].firstMatch
+    func testATextBoxInASheet() {
+        launch(["-NexusTestIdeas"])
+        if phone {
+            let add = el("phone-add")
             XCTAssertTrue(add.waitForExistence(timeout: 15), "no + on this screen")
             add.press(forDuration: 1.2)
         }
@@ -35,20 +34,122 @@ class ReadAloudTests: XCTestCase {
         let all = app.menuItems["Select All"].firstMatch
         XCTAssertTrue(all.waitForExistence(timeout: 5), "no Select All")
         all.tap()
+        readIt("box")
+        let pause = app.buttons["Pause reading"].firstMatch
+        pause.tap()
+        XCTAssertTrue(app.buttons["Go on reading"].firstMatch.waitForExistence(timeout: 5), "it didn't pause")
+        stopIt()
+    }
+
+    func testPlainText() {
+        launch(["-NexusTestMail", "-nexus-mail-tab-2", "all"])
+        openRow("sidebar-mail")
+        let row = el("mail-row-t3")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the class mail isn't in the Inbox")
+        row.tap()
+        let words = el("mail-text")
+        XCTAssertTrue(words.waitForExistence(timeout: 15), "the mail didn't open")
+        words.press(forDuration: 1.2)
+        readIt("mail")
+        stopIt()
+    }
+
+    /// The one text editor outside a board (an email being written here): it has no menu rows of its own.
+    func testTheTextEditor() {
+        launch(["-NexusTestMail", "-nexus-mail-tab-2", "all"])
+        openRow("sidebar-mail")
+        let compose = el("mail-new")
+        XCTAssertTrue(compose.waitForExistence(timeout: 20), "no New mail")
+        compose.tap()
+        let body = app.webViews["mail-body"].firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
+        body.tap()
+        app.typeText("Reading these words aloud takes a good while to finish, so the bar is still there when it is looked for.")
+        body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 20)).press(forDuration: 1.2)
+        let all = app.menuItems["Select All"].firstMatch
+        if all.waitForExistence(timeout: 3) { all.tap() }
+        readIt("editor")
+        stopIt()
+    }
+
+    func testAWebPage() {
+        launch(["-NexusTestBrowser", "-NexusTestMail", "-NexusTestMotion"])
+        openRow("sidebar-browser")
+        let address = el("browser-address")
+        XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
+        address.tap()
+        address.typeText("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
+        let words = app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 30), "the page isn't shown")
+        words.press(forDuration: 1.2)
+        readIt("web")
+        stopIt()
+    }
+
+    func testAPdf() {
+        launch(["-NexusTestPdfApp"])
+        let pages = el("pdf-pages")
+        XCTAssertTrue(pages.waitForExistence(timeout: 25), "Nexus PDF didn't open the worksheet")
+        sleep(1)
+        // a press selects the word under it; the page's words start near its top left
+        for (x, y) in [(0.4, 0.2), (0.35, 0.3), (0.45, 0.4), (0.3, 0.15)] {
+            pages.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).press(forDuration: 1.2)
+            if app.menuItems["Copy"].firstMatch.waitForExistence(timeout: 2) { break }
+        }
+        readIt("pdf", long: false)
+        if app.buttons["Stop reading"].firstMatch.exists { stopIt() }
+    }
+
+    // MARK: helpers
+
+    private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    private func launch(_ arguments: [String]) {
+        app.launchArguments = arguments + ["-NexusTestReadAloud"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.offered(timeout: 10) { sample.tap() }
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.answerIfAsked()
+    }
+
+    /// A row of the sidebar (the iPhone's Go page), opened.
+    private func openRow(_ id: String) {
+        if phone {
+            let go = app.tabBars.buttons["Go"]
+            XCTAssertTrue(go.waitForExistence(timeout: 20), "no Go tab")
+            go.tap()
+        }
+        let row = el(id)
+        _ = row.waitForExistence(timeout: phone ? 4 : 15)
+        for _ in 0..<8 where !(row.exists && row.isHittable) {
+            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() }
+            else if app.collectionViews.firstMatch.exists { app.collectionViews.firstMatch.swipeUp() }
+            else { app.swipeUp() }
+        }
+        XCTAssertTrue(row.exists, "no \(id)")
+        row.tap()
+    }
+
+    /// Read aloud in the menu that is open, then the bar. One word (`long` false) can be over before the bar is looked for.
+    private func readIt(_ name: String, long: Bool = true) {
+        let base = "readaloud-\(phone ? "phone" : "ipad")-\(name)"
         // the row can be on the menu's next page on a narrow screen
         let read = app.menuItems["Read aloud"].firstMatch
         for _ in 0..<4 where !read.waitForExistence(timeout: 2) {
-            let next = app.buttons["Show more items"].firstMatch.exists ? app.buttons["Show more items"].firstMatch : app.menuItems["Show more items"].firstMatch
-            if next.exists { next.tap() }
+            for next in ["Show more items", "Forward"] {
+                if app.buttons[next].firstMatch.exists { app.buttons[next].firstMatch.tap(); break }
+                if app.menuItems[next].firstMatch.exists { app.menuItems[next].firstMatch.tap(); break }
+            }
         }
-        XCTAssertTrue(read.exists, "no Read aloud in the edit menu")
-        shot("readaloud-\(pad ? "ipad" : "phone")-menu")
+        shot(base + "-menu")
+        XCTAssertTrue(read.exists, "no Read aloud in the edit menu, which has \(app.menuItems.allElementsBoundByIndex.map(\.label)); \(app.windows.allElementsBoundByIndex.map(\.identifier))")
         read.tap()
-        let pause = app.buttons["Pause reading"].firstMatch
-        XCTAssertTrue(pause.waitForExistence(timeout: 5), "no bar over the sheet")
-        shot("readaloud-\(pad ? "ipad" : "phone")-bar")
-        pause.tap()
-        XCTAssertTrue(app.buttons["Go on reading"].firstMatch.waitForExistence(timeout: 5), "it didn't pause")
+        let stop = app.buttons["Stop reading"].firstMatch.waitForExistence(timeout: 5)
+        shot(base + "-bar")
+        if long { XCTAssertTrue(stop, "no bar: \(app.windows.allElementsBoundByIndex.map(\.identifier))") }
+    }
+
+    private func stopIt() {
         app.buttons["Stop reading"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Stop reading"].firstMatch.waitForNonExistence(timeout: 5), "the bar stayed after Stop")
     }

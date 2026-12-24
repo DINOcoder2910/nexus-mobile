@@ -7,12 +7,14 @@ import PDFKit
 /// box, page, mail, web page and PDF. The words are read in the voice of Settings › Tutor, and a small bar over whatever is open
 /// (a sheet too) shows them with Pause and Stop. iOS lets no app read another app's words; there the system's own Speak Selection does.
 ///
-/// The row is added by the app's delegate, the last one UIKit asks as it builds an edit menu. The board's and the notes' editors
-/// have a Read aloud of their own in that menu, so it is left out there.
+/// The row is added by the app's delegate, the last one UIKit asks as it builds an edit menu. A board's own text editors have a Read
+/// aloud of their own in that menu, so it is left out there; the same editor outside a board (a task's note, an email) has none and gets this one.
 final class NexusAppDelegate: UIResponder, UIApplicationDelegate {
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
-        guard builder.system == .context, let from = UIResponder.nxFirst, !ReadAloudAnywhere.hasOwn(from) else { return }
+        guard builder.system == .context else { return }
+        ReadAloudAnywhere.trace()
+        guard let from = UIResponder.nxFirst, !ReadAloudAnywhere.hasOwn(from), !ReadAloudAnywhere.nothingPicked(from) else { return }
         let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in ReadAloudAnywhere.readSelection() }
         builder.insertSibling(UIMenu(options: .displayInline, children: [read]), afterMenu: .standardEdit)
     }
@@ -25,10 +27,30 @@ enum ReadAloudAnywhere {
     static func hasOwn(_ r: UIResponder) -> Bool {
         var at: UIResponder? = r
         while let x = at {
-            if x is BlockTextView || x is RichWebView { return true }
+            if let block = x as? BlockTextView { return block.session?.board != nil }
+            if let page = x as? RichWebView { return page.session?.board != nil }
             at = x.next
         }
         return false
+    }
+
+    /// Only the cursor is in the text box: its menu (Paste, Select) has nothing to read.
+    static func nothingPicked(_ r: UIResponder) -> Bool {
+        if let box = r as? UITextView { return box.selectedRange.length == 0 }
+        if let box = r as? UITextField { return box.selectedTextRange?.isEmpty ?? true }
+        return false
+    }
+
+    // TEMPORARY (first Mac run): what has the keys when a menu is built, for the test to print
+    static func trace() {
+        guard ProcessInfo.processInfo.arguments.contains("-NexusTestReadAloud") else { return }
+        var names: [String] = []
+        var at: UIResponder? = UIResponder.nxFirst
+        while let x = at, names.count < 6 { names.append(String(String(describing: type(of: x)).prefix(60)) + (x is any UITextInput ? " (input)" : "")); at = x.next }
+        let said = "menu built; first: " + (names.isEmpty ? "nobody" : names.joined(separator: " < "))
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for w in scene.windows { w.accessibilityIdentifier = said }
+        }
     }
 
     /// The words selected where the keys are, read aloud.
