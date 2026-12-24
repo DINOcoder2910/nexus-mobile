@@ -177,7 +177,7 @@ jobs:
           exit $STATUS
 
   # On an arm64 Mac: an Intel one can't run them (Dec 23 2026: 5 minutes to start an iPhone, 40 seconds to open Settings in it, and an iPad
-  # froze the whole Mac). When GitHub has none to give, ui-again.yml asks again.
+  # froze the whole Mac). When GitHub has none to give, ui-macs.yml asks again.
   ui:
     needs: [plan, compile]
     if: needs.plan.outputs.mode == 'ui'
@@ -197,7 +197,7 @@ jobs:
       PHONE: ${{ matrix.phone }}
       SKIP: ${{ matrix.skip }}
     steps:
-      # asked again by ui-again.yml for the Macs GitHub didn't give: tests that ran here and failed for real don't take a Mac again
+      # asked again by ui-macs.yml for the Macs GitHub didn't give: tests that ran here and failed for real don't take a Mac again
       # (a person's re-run does run them)
       - name: Did these tests already have their Mac?
         id: turn
