@@ -1,14 +1,16 @@
 import NexusCore
+import PhotosUI
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import WebKit
 
 /// The LaTeX editor on the iPad and iPhone: the laptop's own (Visual, Code, the PDF beside them) for a project folder, a .tex or a
 /// .bib, in a web view. The page is nexus `desktop/src/latex/pad/main.tsx`, built into Resources/Tools/latex.html by
 /// tools/latex/copy.sh; the contract is nexus docs/latex.md "On the iPad and iPhone". Its commands (`nexus` handler) are answered by
 /// the shared Rust backend on this data folder, but `latexHub`, which the G14 answers through the hub (an iPad can't run TeX), each on
-/// its own so that a long compile holds nothing up. What it asks of the app comes over `nexusLatex`: back, a file, a link, its title, a
-/// message. The last words typed are saved before the screen goes (`LatexBridge.leave`).
+/// its own so that a long compile holds nothing up. What it asks of the app comes over `nexusLatex`: back, a file (shown,
+/// sent or printed, or in its folder), photos and files for the project, a link, its title. The last words typed are saved before the screen goes (`LatexBridge.leave`).
 struct LatexView: View {
     /// A .tex, a .bib or a project folder, relative to the data folder.
     let path: String
@@ -24,6 +26,17 @@ struct LatexView: View {
     @State private var failed = LatexBridge.page() == nil
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
+    @State private var sharing: ShareFile?
+    /// the project's folder that photos or files are being added to
+    @State private var adding = ""
+    @State private var asking = false
+    @State private var photos = false
+    @State private var picked: [PhotosPickerItem] = []
+
+    private struct ShareFile: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
 
     var body: some View {
         Group {
@@ -58,29 +71,104 @@ struct LatexView: View {
         }
         .quickLookPreview($preview)
         .pdfPage($pdf)
+        .sheet(item: $sharing) { ShareSheet(url: $0.url) }
+        .alert("Add to the project", isPresented: $asking) {
+            Button("Photos") { photos = true }
+            Button("Files") {
+                let into = adding
+                FilePicker.pick([.item]) { add($0, to: into) }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .photosPicker(isPresented: $photos, selection: $picked, maxSelectionCount: 20, matching: .images)
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            picked = []
+            add(items, to: adding)
+        }
     }
 
     private func handle(_ m: [String: Any]) {
         if let t = m["title"] as? String { title = t }
-        if let t = m["toast"] as? String, !t.isEmpty { store.toast = .init(message: t) }
         if let s = m["web"] as? String, let u = URL(string: s), ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { openURL(u) }
-        if let f = m["file"] as? String, !f.isEmpty { open(f) }
+        if let f = m["file"] as? String, !f.isEmpty {
+            if m["reveal"] as? Bool == true { selectScreen?(.files((f as NSString).deletingLastPathComponent)) }
+            else { open(f, share: m["share"] as? Bool == true) }
+        }
+        if let into = m["add"] as? String, SyncPaths.isSafe(into) {
+            adding = into
+            asking = true
+        }
         if m["back"] as? Bool == true {
             // pushed: the page it came from; a tab's own screen: the folder it is in
             if isPresented { dismiss() } else { selectScreen?(.files((path as NSString).deletingLastPathComponent)) }
         }
     }
 
-    /// As Files opens it: a board, a PDF on its page, anything else in Quick Look.
-    private func open(_ rel: String) {
+    /// As Files opens it: a board, a PDF on its page, anything else in Quick Look; or the share sheet, which prints too.
+    private func open(_ rel: String, share: Bool = false) {
         let url = store.folder.appendingPathComponent(rel)
         guard SyncPaths.isSafe(rel), FileManager.default.fileExists(atPath: url.path) else {
             store.toast = .init(message: "“\((rel as NSString).lastPathComponent)” isn't on this \(Device.name) yet.")
             return
         }
-        if rel.lowercased().hasSuffix(".board") { store.openBoard = .init(path: rel, focus: nil) }
+        if share { sharing = ShareFile(url: url) }
+        else if rel.lowercased().hasSuffix(".board") { store.openBoard = .init(path: rel, focus: nil) }
         else if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) }
         else { preview = url }
+    }
+
+    /// Files he picked, copied into the project; the page hears of them as of any change (NexusStore.wrote).
+    private func add(_ urls: [URL], to into: String) {
+        guard !urls.isEmpty else { return }
+        let store = store
+        let dir = store.folder.appendingPathComponent(into, isDirectory: true)
+        Task { @MainActor in
+            let names = await Task.detached(priority: .userInitiated) {
+                urls.compactMap { u in LatexAdd.put(u.lastPathComponent, in: dir) { try FileManager.default.copyItem(at: u, to: $0) } }
+            }.value
+            added(names, of: urls.count, to: into, store)
+        }
+    }
+
+    /// Photos, as JPEG: TeX reads no HEIC.
+    private func add(_ items: [PhotosPickerItem], to into: String) {
+        let store = store
+        let dir = store.folder.appendingPathComponent(into, isDirectory: true)
+        Task { @MainActor in
+            var names: [String] = []
+            for item in items {
+                guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+                let name = await Task.detached(priority: .userInitiated) { () -> String? in
+                    let png = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
+                    guard let out = png || data.starts(with: [0xFF, 0xD8]) ? data : UIImage(data: data)?.jpegData(compressionQuality: 0.9) else { return nil }
+                    return LatexAdd.put(png ? "picture.png" : "photo.jpg", in: dir) { try out.write(to: $0, options: .atomic) }
+                }.value
+                if let name { names.append(name) }
+            }
+            added(names, of: items.count, to: into, store)
+        }
+    }
+
+    private func added(_ names: [String], of asked: Int, to into: String, _ store: NexusStore) {
+        if !names.isEmpty { store.didWrite(touched: names.map { into + "/" + $0 }) }
+        let lost = asked - names.count
+        if lost > 0 { store.toast = .init(message: lost == 1 ? "One of them could not be added." : "\(lost) of them could not be added.") }
+        else { store.toast = .init(message: names.count == 1 ? "Added \(names[0])" : "Added \(names.count) files") }
+    }
+}
+
+/// Puts one file into a project folder under a name that is free there.
+private enum LatexAdd {
+    static func put(_ name: String, in dir: URL, _ write: (URL) throws -> Void) -> String? {
+        let fm = FileManager.default
+        let taken = Set((try? fm.contentsOfDirectory(atPath: dir.path)) ?? [])
+        let free = LatexPage.freeName(name, taken: taken)
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            try write(dir.appendingPathComponent(free))
+            return free
+        } catch { return nil }
     }
 }
 

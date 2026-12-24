@@ -65,4 +65,11 @@ final class LatexPageTests: XCTestCase {
         XCTAssertEqual(LatexPage.changedArgument(nil), "null")
         XCTAssertEqual(try? JSONValue.parse(LatexPage.changedArgument(["a/\"b\".tex"])).array?.first?.string, "a/\"b\".tex")
     }
+
+    func testNamesOfAddedFiles() {
+        XCTAssertEqual(LatexPage.freeName("photo.jpg", taken: []), "photo.jpg")
+        XCTAssertEqual(LatexPage.freeName("photo.jpg", taken: ["Photo.JPG", "photo-2.jpg"]), "photo-3.jpg")
+        XCTAssertEqual(LatexPage.freeName("50% #1.png", taken: []), "50- -1.png")
+        XCTAssertEqual(LatexPage.freeName("refs", taken: ["refs"]), "refs-2")
+    }
 }

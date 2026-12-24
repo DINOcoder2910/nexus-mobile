@@ -102,4 +102,22 @@ public enum LatexPage {
     }
 
     private static func clean(_ p: String) -> String { p.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
+
+    /// A name for a file added to a project: as it is, without what TeX or Windows can't take in a name, and with -2, -3 … while
+    /// another there has it (capitals aside, as on Windows).
+    public static func freeName(_ name: String, taken: Set<String>) -> String {
+        let bad = CharacterSet(charactersIn: "\\/:*?\"<>|#%&{}$^~").union(.controlCharacters)
+        let clean = name.components(separatedBy: bad).joined(separator: "-")
+        var ext = (clean as NSString).pathExtension
+        var stem = (clean as NSString).deletingPathExtension.trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        if stem.isEmpty { stem = "file" }
+        ext = ext.isEmpty ? "" : "." + ext
+        let has = Set(taken.map { $0.lowercased() })
+        var out = stem + ext, n = 2
+        while has.contains(out.lowercased()) {
+            out = "\(stem)-\(n)\(ext)"
+            n += 1
+        }
+        return out
+    }
 }
