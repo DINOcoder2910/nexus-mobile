@@ -20,7 +20,7 @@ final class BoardNavigationController: UINavigationController {
 
     override var keyCommands: [UIKeyCommand]? {
         // a sheet over the board (the text editor, a picker) keeps the keyboard to itself
-        guard let b = board, presentedViewController == nil, b.presentedViewController == nil else { return [] }
+        guard let b = board, presentedViewController == nil, !b.covered else { return [] }
         var out: [UIKeyCommand] = []
         for s in ShortcutCenter.shared.ipad.shortcuts where s.scope == "board" && s.kind == .key && b.canRunShortcut(s.id) {
             for k in s.keys {
@@ -171,7 +171,7 @@ final class BoardGestures: NSObject, UIGestureRecognizerDelegate, UIPencilIntera
         // the Pencil writing or just lifted: a hand landing on the glass, not an Undo (Redo, Show everything)
         if board?.palmQuiet == true { return }
         if g === twoFingersTwice {
-            if let b = board, b.presentedViewController == nil { b.showEverything() }
+            if let b = board, !b.covered { b.showEverything() }
             return
         }
         run(g === twoFingers ? ShortcutRegistry.twoFingerTap : ShortcutRegistry.threeFingerTap)
@@ -179,7 +179,7 @@ final class BoardGestures: NSObject, UIGestureRecognizerDelegate, UIPencilIntera
 
     /// Runs what the gesture is bound to now.
     func run(_ gesture: String) {
-        guard let b = board, b.presentedViewController == nil, let id = ShortcutCenter.shared.action(forGesture: gesture) else { return }
+        guard let b = board, !b.covered, let id = ShortcutCenter.shared.action(forGesture: gesture) else { return }
         if id == ShortcutRegistry.systemPencil { systemAction(gesture); return }
         b.runShortcut(id)
     }

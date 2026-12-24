@@ -411,6 +411,15 @@ final class WritingViewController: UIViewController, UITableViewDataSource, UITa
         session.unfocus()
         let board = session.board
         let s = session
+        // in the board's own pane (Side by side): the board is still under it and takes the words at once
+        if let split = parent as? BoardSplitController {
+            board?.writingPane = nil
+            split.uncover(self)
+            board?.finish(s)
+            if let board, !board.readOnly, board.view.window != nil { board.canvas.becomeFirstResponder() }
+            board?.updateBar()
+            return
+        }
         dismiss(animated: true) { board?.finish(s) }
     }
 

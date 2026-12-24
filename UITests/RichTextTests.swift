@@ -1,4 +1,4 @@
-// covers: Sources/Writing/**, Sources/Boards/{TextBlockView,BoardHoldMenu,BoardShortcuts}.swift, Sources/Boards/BoardController+{Writing,Drafts,Marks}.swift, NC/{RichWords,WritingLayout,TextLook,BlockFacts,Drafts,Marks,MarkdownEdit,LiveMarkdown,Anchor,Critic,Review,Chem,Cards}.swift, NC/Resources/richcore.js, Resources/RichText/**, Sources/Screens/ShortcutsView.swift, @board
+// covers: Sources/Writing/**, Sources/Boards/{SideBySide,TextBlockView,BoardHoldMenu,BoardShortcuts}.swift, Sources/Boards/BoardController+{Writing,Drafts,Marks}.swift, NC/{RichWords,WritingLayout,TextLook,BlockFacts,Drafts,Marks,MarkdownEdit,LiveMarkdown,Anchor,Critic,Review,Chem,Cards}.swift, NC/Resources/richcore.js, Resources/RichText/**, Sources/Screens/ShortcutsView.swift, @board
 import XCTest
 
 /// Typing in a board block with the laptop's rich-text editor (Sources/Writing/RichEditor.swift): a block opens in the web view,
@@ -235,6 +235,81 @@ final class RichTextTests: XCTestCase {
 
     func outlineRow(_ words: String) -> XCUIElement {
         app.tables["writing-outline"].staticTexts[words].firstMatch
+    }
+
+    /// Side by side › Today, from the board's name. The menu's Today is the one in the menu's own column (the tabs and the sidebar have one).
+    func todayBeside() {
+        app.buttons["Rich words"].firstMatch.tap()
+        let split = app.buttons["Side by side"].firstMatch
+        XCTAssertTrue(split.waitForExistence(timeout: 5), "the board's menu has no Side by side")
+        split.tap()
+        let again = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'This board again'")).firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "Side by side has no choices")
+        let today = app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
+            .first { $0.isHittable && abs($0.frame.minX - again.frame.minX) < 40 }
+        XCTAssertNotNil(today, "Side by side has no Today")
+        today?.tap()
+        XCTAssertTrue(app.buttons["Close this pane"].firstMatch.waitForExistence(timeout: 10), "Today didn't open beside the board")
+        sleep(2)
+    }
+
+    /// With Today beside the board the Writing view keeps to the board's half: Today stays in sight, the outline is shut, floats over
+    /// the page when asked for and closes; without Today the page has the whole window and the outline is beside it again.
+    func testWritingSideBySide() {
+        launch(dark: false)
+        openBoard("Rich split")
+        let text = app.buttons["Text"].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 10), "no Text tool")
+        text.tap()
+        onBoard(0.05, 0.2).tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "the block didn't open in the rich-text editor")
+        let ready = app.buttons["Bold"].firstMatch
+        var taps = 0
+        repeat { app.webViews.firstMatch.tap(); taps += 1 } while !ready.waitForExistence(timeout: 6) && taps < 5
+        app.typeText("# Why chemistry\nBonds are strong and fast to form.\n## Lists\nWhat to revise first.\n## Redox\nLoss and gain.")
+        app.buttons["Done"].firstMatch.tap()
+        sleep(1)
+        todayBeside()
+        step("writing-look-split-board")
+
+        onBoard(0.1, 0.25).tap()
+        let more = app.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the block didn't open again beside Today")
+        more.tap()
+        let item = app.buttons["Writing view"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "no Writing view in More")
+        item.tap()
+        let toggle = app.buttons["writing-outline-toggle"].firstMatch
+        let close = app.buttons["writing-outline-close"].firstMatch
+        let beside = app.buttons["Close this pane"].firstMatch
+        let page = app.webViews.firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "the Writing view didn't open")
+        sleep(2)
+        step("writing-look-split")
+        let wide = app.windows.firstMatch.frame.width
+        XCTAssertTrue(beside.isHittable, "the Writing view covers Today")
+        XCTAssertLessThan(page.frame.maxX, wide * 0.55, "the page isn't in the board's half")
+        XCTAssertFalse(close.exists, "the outline is open in half a window")
+        let alone = page.frame
+        toggle.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the outline didn't open")
+        sleep(1)
+        XCTAssertEqual(page.frame.width, alone.width, accuracy: 1, "the outline took the page's room instead of floating")
+        XCTAssertLessThan(close.frame.maxX, wide * 0.5, "the outline reaches over Today")
+        XCTAssertTrue(outlineRow("Lists").exists, "the outline has no row for the heading Lists")
+        step("writing-look-split-outline")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "the × didn't close the outline")
+
+        beside.tap()
+        XCTAssertTrue(beside.waitForNonExistence(timeout: 5), "Today didn't close")
+        sleep(1)
+        XCTAssertGreaterThan(page.frame.width, alone.width, "without Today the page didn't take the window")
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "wide again, the outline didn't come back as he left it")
+        app.buttons["writing-back"].firstMatch.tap()
+        XCTAssertTrue(toggle.waitForNonExistence(timeout: 5), "back didn't close the Writing view")
+        XCTAssertTrue(app.buttons["Insert"].firstMatch.isHittable, "the board isn't back")
+        step("writing-look-split-back")
     }
 
     func testRichTextLight() {
