@@ -399,6 +399,14 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["rec-silent"].firstMatch.exists, "no No sound warning on the card")
         XCTAssertLessThanOrEqual(stop.frame.maxX, app.windows.firstMatch.frame.maxX - 16, "the card is wider than the screen")
         shot("rec-chip-5-card-hour")
+        // the live help's card shows its words whole: on the iPhone these two take two lines each, and one of them was cut to one
+        if phone {
+            for words in ["A public research university, strong in engineering.", "Blacksburg, Virginia"] {
+                let text = app.staticTexts[words].firstMatch
+                XCTAssertTrue(text.waitForExistence(timeout: 5), "not on the live card: \(words)")
+                XCTAssertGreaterThan(text.frame.height, 30, "cut off on the live card: \(words)")
+            }
+        }
         leave()
         XCTAssertTrue(pillStop.waitForExistence(timeout: 10), "no recording pill")
         pillStop.tap()
