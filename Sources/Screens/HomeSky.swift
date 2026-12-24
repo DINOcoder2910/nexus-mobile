@@ -181,7 +181,8 @@ private struct SkyPicture: View {
     }
 
     private var up: some View {
-        VStack(alignment: .leading, spacing: phone ? 14 : 12) {
+        // where the buttons stand under the words, the sun keeps clear of them
+        VStack(alignment: .leading, spacing: phone ? 14 : width >= 820 ? 12 : 26) {
             SkyTop(look: look, colours: colours, width: width, go: go)
             SkyAir(at: HomeSky.place(look.now, in: look.span), night: hour == .night, colours: colours, reach: phone ? 230 : 400)
                 .frame(height: phone ? 90 : 96)

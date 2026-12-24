@@ -72,7 +72,7 @@ struct ExamRoadView: View {
             heading.padding(.horizontal, 6)
             VStack(spacing: 2) {
                 ForEach(rows) { r in
-                    ExamPickRow(subject: r.subject, paper: r.paper, picked: picked(r), color: store.color(workstream: r.subject.id),
+                    ExamPickRow(subject: r.subject, paper: r.paper, picked: picked(r), color: store.color(workstream: r.subject.id), stacked: shape.stacked,
                                 pick: $look.pick) { openRow(r) }
                 }
             }
@@ -88,7 +88,7 @@ struct ExamRoadView: View {
                 Text(h.count)
                     .font(.nx(size: h.isNumber ? 60 : 32, .bold, display: true, relativeTo: .largeTitle))
                     .monospacedDigit()
-                Text(h.rest).font(.nx(.callout)).foregroundStyle(.white.opacity(0.88))
+                Text(h.rest).font(.nx(.callout)).foregroundStyle(.white.opacity(0.88)).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(.white)
             .accessibilityElement(children: .ignore)
@@ -101,6 +101,7 @@ struct ExamRoadView: View {
                     .font(.nx(size: 30, .bold, display: true, relativeTo: .largeTitle))
                     .accessibilityAddTraits(.isHeader)
                 Text("Pick a subject, then press its day.").font(.nx(.callout)).foregroundStyle(.white.opacity(0.88))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(.white)
         }
@@ -265,6 +266,8 @@ private struct ExamPickRow: View {
     let paper: ExamRoad.Paper?
     let picked: ExamRoad.Pick?
     let color: Color
+    /// a narrow column: the day under the name, the paper's name over its time
+    let stacked: Bool
     @Binding var pick: ExamRoad.Pick?
     let open: () -> Void
 
@@ -289,34 +292,62 @@ private struct ExamPickRow: View {
         HStack(spacing: 10) {
             Circle().fill(color).frame(width: 10, height: 10)
                 .shadow(color: color.opacity(paper != nil ? 0.9 : 0), radius: 6)
-            Text(subject.name).font(.nx(.subheadline, .semibold)).foregroundStyle(.white).lineLimit(1)
-            Spacer(minLength: 6)
-            Text(state).font(.nx(.footnote)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).layoutPriority(1)
+            if stacked {
+                VStack(alignment: .leading, spacing: 1) { title; day }
+                Spacer(minLength: 0)
+            } else {
+                title
+                Spacer(minLength: 6)
+                day.layoutPriority(1)
+            }
         }
         .padding(.horizontal, 10)
-        .frame(minHeight: 44)
+        .frame(minHeight: stacked ? 48 : 44)
         .contentShape(Rectangle())
     }
 
+    private var title: some View {
+        Text(subject.name).font(.nx(.subheadline, .semibold)).foregroundStyle(.white).lineLimit(1)
+    }
+
+    private var day: some View {
+        Text(state).font(.nx(.footnote)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+    }
+
+    @ViewBuilder
     private func fields(_ now: ExamRoad.Pick) -> some View {
-        HStack(spacing: 6) {
-            TextField("Paper", text: Binding(get: { now.paper }, set: { v in change(now) { $0.paper = v } }))
-                .textFieldStyle(.plain)
-                .font(.nx(.subheadline))
-                .foregroundStyle(.white)
-                .submitLabel(.done)
-                .padding(.horizontal, 9)
-                .frame(height: 36)
-                .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .accessibilityIdentifier("road-paper-name")
-            time(now)
-            if paper != nil {
-                chip("Paper", "plus") { pick = ExamRoad.fresh(subject) }
-                    .accessibilityLabel("Another paper of \(subject.name)")
-                    .accessibilityIdentifier("road-add")
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 6) {
+                    paperName(now)
+                    HStack(spacing: 6) { time(now); another }
+                }
+            } else {
+                HStack(spacing: 6) { paperName(now); time(now); another }
             }
         }
         .padding(.leading, 30).padding(.trailing, 10).padding(.bottom, 8)
+    }
+
+    private func paperName(_ now: ExamRoad.Pick) -> some View {
+        TextField("Paper", text: Binding(get: { now.paper }, set: { v in change(now) { $0.paper = v } }))
+            .textFieldStyle(.plain)
+            .font(.nx(.subheadline))
+            .foregroundStyle(.white)
+            .submitLabel(.done)
+            .padding(.horizontal, 9)
+            .frame(height: 36)
+            .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .accessibilityIdentifier("road-paper-name")
+    }
+
+    @ViewBuilder
+    private var another: some View {
+        if paper != nil {
+            chip("Paper", "plus") { pick = ExamRoad.fresh(subject) }
+                .accessibilityLabel("Another paper of \(subject.name)")
+                .accessibilityIdentifier("road-add")
+        }
     }
 
     @ViewBuilder

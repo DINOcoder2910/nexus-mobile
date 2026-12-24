@@ -53,8 +53,13 @@ final class HomeSkyTests: XCTestCase {
         let before = items.count
         guard card.isHittable else { XCTFail("the first card is off the screen"); return }
         let to = line.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
-        card.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)).press(forDuration: 1.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 1)
-        sleep(2)
+        // moved as soon as the card lifts: held longer its menu opens, and the finger then picks from the menu
+        for hold in [0.55, 0.7, 0.85] where items.count == before {
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)).press(forDuration: hold, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 1)
+            sleep(2)
+            let open = app.buttons["Give it a time"].firstMatch
+            if open.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.02)).tap(); _ = open.waitForNonExistence(timeout: 5) }
+        }
         shot("home-sky-dropped")
         XCTAssertEqual(items.count, before + 1, "the card dropped on the line has no time")
     }
@@ -90,10 +95,11 @@ final class HomeSkyTests: XCTestCase {
         home(at: "10:15", ["-NexusTestAway"])
         let block = el("home-away")
         XCTAssertTrue(block.waitForExistence(timeout: 20), "Needs you has no What changed")
-        XCTAssertTrue(el("home-away-shipped").exists, "no New in Nexus")
-        XCTAssertTrue(el("home-away-building").exists, "no Claude is building")
         let got = el("home-away-seen")
         for _ in 0..<6 where !got.isHittable { app.swipeUp(); sleep(1) }
+        // its columns are a lazy grid: in the tree once they are on the screen
+        XCTAssertTrue(el("home-away-shipped").waitForExistence(timeout: 5), "no New in Nexus")
+        XCTAssertTrue(el("home-away-building").waitForExistence(timeout: 5), "no Claude is building")
         shot("home-sky-changed")
         got.tap()
         XCTAssertTrue(block.waitForNonExistence(timeout: 10), "What changed stays after Got it")
