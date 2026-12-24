@@ -670,6 +670,10 @@ struct GoAnywhereSheet: View {
         if lkFirst { out.append(contentsOf: lk) }
         out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
         if !lkFirst { out.append(contentsOf: lk) }
+        // a setting by its words: two or more name it well enough to come before what is yours, one word doesn't
+        let settings: [Item] = settingRows(q)
+        let settingsFirst: Bool = q.contains(" ")
+        if settingsFirst { out.append(contentsOf: settings) }
         let found = NotebookFind.search(q, in: boards, recent: RecentBoards.list(store.folder), limit: 8)
         for (k, e) in found.enumerated() {
             let board = e.kind == .board
@@ -716,6 +720,7 @@ struct GoAnywhereSheet: View {
                             head: k == 0 ? "Flashcards" : nil, act: .screen(.studyPage(c.subjectId))))
         }
         out.append(contentsOf: claudeChats(q))
+        if !settingsFirst { out.append(contentsOf: settings) }
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
             for (k, h) in GoAnywhere.guideHits(q, in: paragraphs).enumerated() {
@@ -742,6 +747,14 @@ struct GoAnywhereSheet: View {
         var kept: [Item] = out.filter { !off.contains(SearchTypes.of(goId: $0.id)) }
         if let k = kept.firstIndex(where: { $0.id.hasPrefix("in:") }) { kept[k].head = "Found inside" }
         return kept
+    }
+
+    /// Settings' sections that have the words typed (NexusCore SettingsFind.named), each opening Settings on them.
+    private func settingRows(_ q: String) -> [Item] {
+        let found: [SettingsFind.Section] = SettingsFind.named(q)
+        return found.enumerated().map { (k, x) in
+            Item(id: "set:" + x.key, title: x.name, sub: "Settings · has “\(q)”", icon: "gearshape", head: k == 0 ? "Settings" : nil, act: .settingsFind(q))
+        }
     }
 
     /// Every class's Learn lessons that LearnMap has read (the box reads them as it opens), classes by name.

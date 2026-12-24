@@ -17,6 +17,16 @@ final class SettingsFindTests: XCTestCase {
         XCTAssertEqual(SettingsFind.shown("hab", sections), [false, false, false], "short words aren't guessed at")
     }
 
+    /// ⌘K's plain search (Dec 24 2026): a section by its words among everything else, nothing guessed at
+    func testNamedAmongTheRest() {
+        XCTAssertEqual(SettingsFind.named("day starts").map(\.key), ["about"])
+        XCTAssertEqual(SettingsFind.named("dynamic isl").map(\.key), ["live"], "the start of a word counts")
+        XCTAssertEqual(SettingsFind.named("claude").count, 3, "three at most")
+        XCTAssertTrue(SettingsFind.named("remindrs").isEmpty, "no typo guessed at here")
+        XCTAssertTrue(SettingsFind.named("ook").isEmpty, "not the middle of a word")
+        XCTAssertTrue(SettingsFind.named("").isEmpty && SettingsFind.named("the").isEmpty, "nothing typed, nothing found")
+    }
+
     /// ⌘K's settings + Tab lists the sections the find field shows (Dec 19 2026)
     func testSectionsForTheBox() {
         XCTAssertEqual(SettingsFind.found("").count, SettingsFind.sections.count, "no words: every section")
