@@ -511,8 +511,7 @@ struct LiveHelpCard: View {
                 Text(a.answer).font(.callout.weight(.semibold)).foregroundStyle(Theme.accent).accessibilityIdentifier("live-card-answer")
             }
             if !card.facts.isEmpty {
-                // plain rows: this card is in a list's row, which is as tall as it says; a lazy grid guesses its height first, and a Grid
-                // counts a figure that wraps as one line, so something else on the card was cut off
+                // plain rows, not a lazy grid: this card is in a list's row, which is as tall as it says, and a lazy grid guesses first
                 let across = sizeClass == .regular ? 4 : 2
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(stride(from: 0, to: card.facts.count, by: across)), id: \.self) { from in

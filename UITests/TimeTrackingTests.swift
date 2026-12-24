@@ -132,7 +132,7 @@ class TimeTrackingTests: XCTestCase {
         // Resume leaves the sessions of what now runs and comes onto Q1–5's
         let resume = app.buttons["Resume Redox worksheet"].firstMatch
         var down = 0
-        while !(resume.exists && resume.isHittable) && down < 5 { app.swipeUp(velocity: .slow); sleep(1); down += 1 }
+        while !(resume.exists && resume.isHittable) && down < 10 { app.swipeUp(velocity: .slow); sleep(1); down += 1 }
         XCTAssertTrue(resume.isHittable, "no Resume on the stopped Redox session")
         shot("time-7-resume")
         if resume.isHittable { resume.tap() }
@@ -141,7 +141,7 @@ class TimeTrackingTests: XCTestCase {
         // Q1–5 is the day's last session: on the iPhone its row can be below the edge, where the List has not made it yet
         let again = app.buttons["Resume Q1–5"].firstMatch
         down = 0
-        while !again.waitForExistence(timeout: 2) && down < 5 { app.swipeUp(velocity: .slow); down += 1 }
+        while !again.waitForExistence(timeout: 2) && down < 10 { app.swipeUp(velocity: .slow); down += 1 }
         XCTAssertTrue(again.exists, "Q1–5 stopped, so it can be resumed")
         shot("time-8-resumed")
     }
@@ -174,7 +174,7 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(waitLabel(studyToggle, "Turn Study off"), "Study didn't come back on: \(studyState.label)")
         let link = app.buttons["focus-setup-link"].firstMatch
         var swipes = 0
-        while !(link.exists && link.isHittable) && swipes < 4 { app.swipeUp(); swipes += 1 }
+        while !(link.exists && link.isHittable) && swipes < 9 { app.swipeUp(); swipes += 1 }
         if link.exists && link.isHittable {
             link.tap()
             XCTAssertTrue(app.switches["focus-shortcuts"].firstMatch.waitForExistence(timeout: 5), "the Focus setup page didn't open")
@@ -195,10 +195,11 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Q1-4 balanced")
         app.alerts.buttons["Keep it"].tap()
-        // the day's sessions sit under Focus setup and Against the plan: a List only builds the rows on screen, so scroll to them
+        // the day's sessions sit under the dial and the week: a List only builds the rows on screen, so scroll to them (beside the dial,
+        // which stands there again: a swipe on its ring turns it)
         let note = app.staticTexts["Q1-4 balanced"].firstMatch
         var down = 0
-        while !note.waitForExistence(timeout: 2) && down < 5 { app.swipeUp(); down += 1 }
+        while !note.waitForExistence(timeout: 2) && down < 8 { app.swipeUpBesideTheDial(); down += 1 }
         XCTAssertTrue(note.exists, "the note isn't on the session")
         shot("time-10-focus-noted")
     }

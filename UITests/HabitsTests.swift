@@ -255,8 +255,9 @@ extension HabitsPadTests {
     /// Start studying on the Time screen: a class chip and a few words start a timer on that class
     func testStartStudyingByWords() {
         go("time", "go-p-time")
+        app.skipFocusQuestion()
         let words = el("time-study-words")
-        XCTAssertTrue(words.waitForExistence(timeout: 10), "no Start studying on the Time screen")
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "nowhere to say what you are working on, on the Time screen")
         let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "time-study-chip-")).firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 5), "no class chips under Start studying")
         chip.tap()

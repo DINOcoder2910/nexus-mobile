@@ -362,12 +362,14 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["rec-silent"].firstMatch.exists, "no No sound warning on the card")
         XCTAssertLessThanOrEqual(stop.frame.maxX, app.windows.firstMatch.frame.maxX - 16, "the card is wider than the screen")
         shot("rec-chip-5-card-hour")
-        // the live help's card shows its words whole: on the iPhone these two take two lines each, and one of them was cut to one
+        // the live help's card shows its words whole: on the iPhone these take two lines each, and one of them was cut to one
         if phone {
-            for words in ["A public research university, strong in engineering.", "Blacksburg, Virginia"] {
-                let text = app.staticTexts[words].firstMatch
-                XCTAssertTrue(text.waitForExistence(timeout: 5), "not on the live card: \(words)")
-                XCTAssertGreaterThan(text.frame.height, 30, "cut off on the live card: \(words)")
+            for words in ["Ayaan, Virginia Tech ka acceptance rate kya hai?", "A public research university, strong in engineering.", "Blacksburg, Virginia"] {
+                XCTAssertTrue(app.staticTexts[words].firstMatch.waitForExistence(timeout: 5), "not on the live card: \(words)")
+                // his name's line is there twice: in the alert, and among the lines said
+                for text in app.staticTexts.matching(NSPredicate(format: "label == %@", words)).allElementsBoundByIndex {
+                    XCTAssertGreaterThan(text.frame.height, 30, "cut off on the live card: \(words)")
+                }
             }
         }
         leave()
@@ -476,11 +478,7 @@ class RecordingsTests: XCTestCase {
 
     /// A new notebook with a blank board, open (as TutorPanelTests does).
     func openNewBoard(_ notebook: String) {
-        let make = app.buttons["New notebook…"]
-        var tries = 0
-        while !make.isHittable && tries < 6 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
-        XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
-        make.tap()
+        tapSidebarRow("New notebook…", in: app)
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         alert.textFields.firstMatch.typeText(notebook)

@@ -172,6 +172,14 @@ public enum DayBrief {
                      text: parts.map(\.text).joined(separator: " "), parts: parts, stats: st)
     }
 
+    /// The plain brief under Home's sky (the laptop's `shownBrief`): only what no other block says. The sky has what is planned and
+    /// due, Needs you what slipped and the Inbox, so this keeps what has gone quiet and the next deadline. May be empty.
+    public static func underSky(_ b: Brief) -> String {
+        b.parts.filter { $0.id == "waits" || $0.id == "next" }
+            .map { $0.id == "next" ? $0.text.replacingOccurrences(of: "Next up:", with: "Next deadline:") : $0.text }
+            .joined(separator: " ")
+    }
+
     // MARK: Claude's written brief (claudebrief.js)
 
     public static let system = "You write the short day brief in Nexus, the user's personal workspace. Plain text only, calm and specific, using only the facts you are given."
