@@ -203,7 +203,7 @@ final class NexusTabsTests: XCTestCase {
         let width = w.frame.maxX - left
         func drag(_ id: String, _ share: CGFloat) {
             let to = w.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: left + width * share, dy: w.frame.height * 0.55))
-            el(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
+            el(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
         }
 
         // the right part: beside the tab you're on
@@ -241,7 +241,7 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("tabs-beside-close").waitForNonExistence(timeout: 5), "the tab beside didn't go")
 
         // onto another tab: it goes before that one
-        el("tab-1").press(forDuration: 1.0, thenDragTo: el("tab-0"), withVelocity: .slow, thenHoldForDuration: 0.8)
+        el("tab-1").press(forDuration: 0.6, thenDragTo: el("tab-0"), withVelocity: .slow, thenHoldForDuration: 0.8)
         XCTAssertTrue(el("tab-0").label.contains("Tasks"), "Tasks didn't move before Today: \(el("tab-0").label)")
 
         // the right edge: docked, not floating
