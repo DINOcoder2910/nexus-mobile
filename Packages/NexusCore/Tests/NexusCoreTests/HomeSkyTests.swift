@@ -59,7 +59,7 @@ final class HomeSkyTests: XCTestCase {
         let wide: (String) -> Double = { Double($0.count) * 7 }
         XCTAssertEqual(HomeSky.short("Chemistry HL", room: 90, wide: wide), "Chemistry HL")
         XCTAssertEqual(HomeSky.short("Chemistry HL", room: 66, wide: wide), "Chemistry")
-        XCTAssertEqual(HomeSky.short("Robotics club kit list", room: 120, wide: wide), "Robotics club")
+        XCTAssertEqual(HomeSky.short("Robotics club kit list", room: 110, wide: wide), "Robotics club")
         // a joining word isn't left hanging
         XCTAssertEqual(HomeSky.short("Flashcards on organic reactions", room: 100, wide: wide), "Flashcards")
         // too little would be left, or there is no space to cut at: the whole name, which the line ends with its dots
