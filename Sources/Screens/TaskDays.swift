@@ -152,8 +152,8 @@ struct TaskDays: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(l.isEmpty && spot != s)
         .modifier(Said(name: s.name(today: today), count: said(l), on: spot == s, id: "days-\(Self.id(s))"))
+        .disabled(l.isEmpty && spot != s)
     }
 
     /// the week ahead and later: a figure over its days, each a button of its own
@@ -164,8 +164,8 @@ struct TaskDays: View {
                 figure(s, l.count).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(l.isEmpty && spot != s)
             .modifier(Said(name: s.name(today: today), count: said(l), on: spot == s, id: "days-\(Self.id(s))"))
+            .disabled(l.isEmpty && spot != s)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(places, id: \.self) { d in day(d, at[d] ?? [], width, size) }
             }
@@ -187,8 +187,8 @@ struct TaskDays: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(l.isEmpty && spot != s)
         .modifier(Said(name: s.name(today: today), count: said(l), on: spot == s, id: "days-\(Self.id(s))"))
+        .disabled(l.isEmpty && spot != s)
     }
 
     /// the pressed one stands on the page's own tone
@@ -297,6 +297,7 @@ struct TaskDays: View {
     }
 
     /// a column as one element: its name, how many and how long, and whether it is pressed
+    /// one element with its words; the `.disabled` stands after it, or an empty day is still said to be a button that works
     private struct Said: ViewModifier {
         let name: String
         let count: String

@@ -302,6 +302,8 @@ struct RecordingPage: View {
     /// whether this device's core takes them (recordingUpdate): the read-again card (ReadAgainCard.swift)
     @State private var update: JSONValue?
     @State private var filedReading: JSONValue?
+    /// counts Accepts here, so the page goes to its top after one
+    @State private var accepted = 0
     @State private var canUpdate = false
     /// whether the tutor learns from it (nexus nolearn.rs, the `recording` detail's `learn`): this one, and each person in it
     @State private var learnState: JSONValue?
@@ -324,7 +326,7 @@ struct RecordingPage: View {
     private func page(_ proxy: ScrollViewProxy) -> some View {
         List {
             if let m = meta {
-                if !pinned { Section { top(m, proxy).bareRow() } }
+                if !pinned { Section { top(m, proxy).bareRow().id("rec-top") } }
                 content(m)
             } else {
                 Text("This recording can't be read.").foregroundStyle(.secondary)
@@ -339,6 +341,11 @@ struct RecordingPage: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if filed == nil, let p = proposal { acceptBar(p).ownFoot() } }
+        // accepted from far down the review: the page starts at what was filed, not somewhere in the transcript
+        .onChange(of: accepted) {
+            // (once the list has its new rows)
+            DispatchQueue.main.async { proxy.scrollTo(pinned ? "rec-filed" : "rec-top", anchor: .top) }
+        }
         .onGeometryChange(for: Bool.self) { $0.size.height >= 640 && $0.size.width >= 560 } action: { roomy = $0 }
     }
 
@@ -614,7 +621,7 @@ struct RecordingPage: View {
             Label("Claude prepared this. Nothing is filed until you accept.", systemImage: "sparkles")
                 .font(.nx(.caption)).foregroundStyle(Theme.claude)
         }
-        .padding(.horizontal, 20).padding(.vertical, 10)
+        .padding(.horizontal, Device.isPhone ? 20 : 64).padding(.vertical, 10) // (the iPad's Ask Claude button floats in the corner)
         .frame(maxWidth: 860).frame(maxWidth: .infinity)
         .background { Kit.page.ignoresSafeArea(edges: .bottom) }
         .overlay(alignment: .top) { Rectangle().fill(Kit.line).frame(height: 1) }
@@ -747,7 +754,7 @@ struct RecordingPage: View {
     @ViewBuilder
     private func filedSection(_ p: Recordings.Proposal, _ f: Recordings.Filed) -> some View {
         Section {
-            Label("Filed under \(store.workstream(f.subject)?.name ?? "the Inbox")", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+            Label("Filed under \(store.workstream(f.subject)?.name ?? "the Inbox")", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent).id("rec-filed")
             if let at = madeAt { MadeAgo(at: at, verb: "Summed up").font(.footnote).foregroundStyle(.secondary) }
             Text(LocalizedStringKey(p.summary)).fixedSize(horizontal: false, vertical: true)
             decisionRows(p.decisions)
@@ -1123,6 +1130,7 @@ struct RecordingPage: View {
         guard let p = proposal else { return }
         RecordingFiler.accept(path: path, proposal: p, store: store)
         load()
+        accepted += 1
     }
 }
 

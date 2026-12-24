@@ -80,7 +80,8 @@ class TaskDaysTests: XCTestCase {
         XCTAssertFalse(el("used-day").exists, "a second press didn't show every day again")
 
         // a day of the week ahead (the Unit test is planned in three days); its chip takes it off
-        let ahead = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND enabled == true", "days-day-")).firstMatch
+        let ahead = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT label ENDSWITH ', 0 tasks'", "days-day-")).firstMatch
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label ENDSWITH ', 0 tasks'", "days-day-")).firstMatch.isEnabled, "a day without tasks says it can be pressed")
         XCTAssertTrue(ahead.waitForExistence(timeout: 4), "no day of the week ahead has a task")
         ahead.tap()
         sleep(1)

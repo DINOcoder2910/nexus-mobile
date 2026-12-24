@@ -71,7 +71,16 @@ class RecordingsTests: XCTestCase {
         var tries = 0
         while !(e.exists && e.isHittable) && tries < n { app.swipeUp(velocity: .slow); tries += 1 }
         tries = 0
-        while !(e.exists && e.isHittable) && tries < n { app.swipeDown(velocity: .slow); tries += 1 }
+        while !(e.exists && e.isHittable) && tries < n { pullDown(); tries += 1 }
+    }
+
+    /// Back up the page. On the iPad the recording's line is pinned over the page's top third, and a drag that starts on it
+    /// moves the playhead instead of the page.
+    func pullDown() {
+        guard !phone else { app.swipeDown(velocity: .slow); return }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.45))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.85))
+        from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0)
     }
 
     /// Brings a row clear of the Accept bar and the line pinned at the top, where it would read as hittable but be covered.
@@ -80,9 +89,9 @@ class RecordingsTests: XCTestCase {
         let h = app.windows.firstMatch.frame.height
         var n = 0
         while e.exists && e.frame.midY > h * 0.8 && n < 4 { app.swipeUp(velocity: .slow); n += 1 }
-        // (under the title bar it still reads as hittable, and the tap lands on the bar)
+        // (under the title bar, on the iPad under the pinned line, it still reads as hittable, and the tap lands on the bar)
         n = 0
-        while e.exists && e.frame.minY < h * 0.13 && n < 4 { app.swipeDown(velocity: .slow); n += 1 }
+        while e.exists && e.frame.minY < h * (phone ? 0.13 : 0.4) && n < 4 { pullDown(); n += 1 }
     }
 
     func press(_ id: String) {
@@ -234,9 +243,9 @@ class RecordingsTests: XCTestCase {
         reveal(accept, 12)
         XCTAssertTrue(accept.exists, "no Accept on the meeting")
         accept.tap()
-        // the filed page replaces the review, and the list may still be scrolled to where Accept was: find its sections
+        // the filed page replaces the review, from its top
         let filed = app.staticTexts["Tasks added"].firstMatch
-        _ = app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15)
+        XCTAssertTrue(app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15), "after Accept the page isn't at its top")
         sleep(1)
         reveal(filed, 10)
         XCTAssertTrue(filed.exists, "accepting didn't file the tasks")
