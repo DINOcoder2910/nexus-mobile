@@ -57,26 +57,12 @@ struct SpeakersSection: View {
     private func ask(_ what: String, _ args: [(String, JSONValue)] = []) async -> Result<Speakers.State, SpeakersError> {
         let body = Speakers.ask(what, args)
         if SmartHomeView.test { return Speakers.state(SpeakersDemo.shared.answer(body)) }
-        let d = UserDefaults.standard
-        let token = (Keychain.get("hub-token") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let hub = HTTPSyncTransport.hubURL(d.string(forKey: "sync.hubAddress") ?? ""), !token.isEmpty else {
-            return .failure(SpeakersError(words: "Set up sync with the hub first (Settings › Sync)."))
-        }
-        var r = URLRequest(url: hub.appendingPathComponent("v2/ask"))
-        r.httpMethod = "POST"
-        r.timeoutInterval = 30
-        r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        r.setValue(d.string(forKey: "sync.deviceName") ?? "iPad", forHTTPHeaderField: "X-Nexus-Device")
-        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = Data(body.text.utf8)
-        do {
-            let (data, resp) = try await URLSession.shared.data(for: r)
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            let text = String(decoding: data, as: UTF8.self)
-            if code != 200 { return .failure(SpeakersError(words: Speakers.unreachable(code, text))) }
-            return Speakers.state(text)
-        } catch {
-            return .failure(SpeakersError(words: error.localizedDescription))
+        switch await LaptopAsk.send(body) {
+        case .success(let a):
+            if a.code != 200 { return .failure(SpeakersError(words: Speakers.unreachable(a.code, a.text))) }
+            return Speakers.state(a.text)
+        case .failure(let e):
+            return .failure(e)
         }
     }
 
