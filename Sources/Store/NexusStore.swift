@@ -106,6 +106,8 @@ final class NexusStore {
         var record = false
         /// Open the board's tutor panel once it has arrived (Learn's "Work it out with the tutor on a board", LearnWeb.swift).
         var tutor = false
+        /// The bank's questions this one is among: Previous and Next question on the board (BoardController+Run.swift).
+        var run: QuestionRun? = nil
     }
 
     struct Toast: Identifiable, Equatable {

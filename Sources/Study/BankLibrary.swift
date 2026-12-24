@@ -201,6 +201,8 @@ final class BankLibrary {
     var filters: [String: BankFilter] = [:]
     /// The question the list was last at (scrolled back to when the list comes back).
     var lastAt: String?
+    /// The question he had gone on to when the board closed (BoardController+Run.swift): the question's page shows that one.
+    var movedTo: QuestionRun.Stop?
     /// Each list's questions as it last showed them, and what it asked for (filters, order, version): a list built again (the iPad,
     /// back from a board) shows them at once instead of reading them again first (Dec 2 2026: Back showed the top of the list, and
     /// the question about 8 s later).
