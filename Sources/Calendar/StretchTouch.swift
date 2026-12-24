@@ -55,7 +55,7 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
     static func owns(_ point: CGPoint) -> Bool {
         if held || Date().timeIntervalSince(letGo) < 0.5 { return true }
         for v in all.allObjects where v.claims && v.window != nil {
-            if v.convert(v.bounds, to: nil).contains(point) { return true }
+            if v.convert(v.bounds, to: v.window).contains(point) { return true }
         }
         return false
     }
@@ -91,6 +91,10 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
 
     // MARK: the gestures
 
+    /// Where a finger is in the window. Its `location(in: nil)` is the screen's held upright: on an iPad on its side a drag to
+    /// another day stayed on the same one, and opened the bar (Dec 24 2026).
+    private func spot(_ g: UIGestureRecognizer) -> CGPoint { g.location(in: window) }
+
     @objc private func tapped() {
         if let row { board?.open(row); return }
         if let d = day(tap.location(in: self).x) { tapDay?(d) }
@@ -98,10 +102,9 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
 
     @objc private func holding() {
         switch hold.state {
-        case .began: start(hold.location(in: self).x, hold.location(in: nil))
-        case .changed: board?.over(hold.location(in: nil))
-        // (a quick drag can end without a .changed for its last way: it counted as not moved, and opened the bar)
-        case .ended: if active { board?.over(hold.location(in: nil)) }; stop(keep: true)
+        case .began: start(hold.location(in: self).x, spot(hold))
+        case .changed: board?.over(spot(hold))
+        case .ended: stop(keep: true)
         case .cancelled, .failed: stop(keep: false)
         default: break
         }
@@ -112,9 +115,9 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
         case .began:
             // where the finger came down: it has moved a little by the time this begins
             let moved: CGPoint = grip.translation(in: self)
-            start(grip.location(in: self).x - moved.x, grip.location(in: nil))
-        case .changed: board?.over(grip.location(in: nil))
-        case .ended: if active { board?.over(grip.location(in: nil)) }; stop(keep: true)
+            start(grip.location(in: self).x - moved.x, spot(grip))
+        case .changed: board?.over(spot(grip))
+        case .ended: stop(keep: true)
         case .cancelled, .failed: stop(keep: false)
         default: break
         }

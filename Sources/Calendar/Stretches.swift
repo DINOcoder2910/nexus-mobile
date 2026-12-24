@@ -78,13 +78,13 @@ final class StretchBoard {
         var best: StretchTouchView?
         var far: CGFloat = .infinity
         for g in grounds.allObjects where g.window != nil && !g.days.isEmpty {
-            let box: CGRect = g.convert(g.bounds, to: nil)
+            let box: CGRect = g.convert(g.bounds, to: g.window)
             var off: CGFloat = 0
             if point.y < box.minY { off = box.minY - point.y } else if point.y > box.maxY { off = point.y - box.maxY }
             if off < far { far = off; best = g }
         }
         guard let best else { return nil }
-        return best.day(best.convert(point, from: nil).x)
+        return best.day(best.convert(point, from: best.window).x)
     }
 
     func begin(_ way: Stretches.Drag, _ row: Stretch?, at day: String) {
