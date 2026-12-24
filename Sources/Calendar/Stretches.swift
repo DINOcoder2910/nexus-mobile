@@ -140,6 +140,8 @@ final class StretchBoard {
 
     private func send(_ cmd: String, _ args: [(String, JSONValue)], _ store: NexusStore) {
         let before = last
+        // the bar moves at once and the write may wait for the backend: an Undo still up is the change before's
+        if store.toast?.action != nil { store.toast = nil }
         last = Task {
             await before?.value
             let done: Bool = await Self.write(cmd, args, store)
