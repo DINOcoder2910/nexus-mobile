@@ -17,7 +17,7 @@ struct TranslateSheet: View {
     private enum Part { case said, reply, words }
     private struct Pick: Identifiable {
         let id: Int
-        var card: Translation.Card
+        var card: PhraseTranslation.Card
         var on = true
     }
     /// The last cards added: what it said, and the deck before and after for Undo.
@@ -31,11 +31,11 @@ struct TranslateSheet: View {
     @AppStorage("translate.lang") private var lang = "en"
     /// the words to translate; nil while the picture is being read
     @State private var text: String?
-    @State private var said: Translation.Said?
+    @State private var said: PhraseTranslation.Said?
     @State private var busy: Part?
     @State private var problem: (at: Part, text: String)?
     @State private var mine = ""
-    @State private var reply: Translation.Said?
+    @State private var reply: PhraseTranslation.Said?
     @State private var picks: [Pick]?
     @State private var added: Added?
     @State private var copied = ""
@@ -60,7 +60,7 @@ struct TranslateSheet: View {
                 if let text, !text.isEmpty {
                     translation(text)
                     if let said {
-                        if let es = Translation.spanish(of: text, said) { cards(es) }
+                        if let es = PhraseTranslation.spanish(of: text, said) { cards(es) }
                         answer(said)
                     }
                 }
@@ -128,26 +128,26 @@ struct TranslateSheet: View {
             }
             wrong(.said)
         } header: {
-            SectionTitle(title: said.map { "From \(Translation.name($0.from))" } ?? "In another language")
+            SectionTitle(title: said.map { "From \(PhraseTranslation.name($0.from))" } ?? "In another language")
         } footer: { Text("The words go to Google Translate.") }
     }
 
-    private func languages(_ said: Translation.Said) -> some View {
+    private func languages(_ said: PhraseTranslation.Said) -> some View {
         Menu {
-            ForEach(Translation.languages.filter { $0 != said.from }, id: \.self) { l in
+            ForEach(PhraseTranslation.languages.filter { $0 != said.from }, id: \.self) { l in
                 Button { into(l) } label: {
-                    if l == said.to { Label(Translation.name(l), systemImage: "checkmark") } else { Text(Translation.name(l)) }
+                    if l == said.to { Label(PhraseTranslation.name(l), systemImage: "checkmark") } else { Text(PhraseTranslation.name(l)) }
                 }
                 .accessibilityIdentifier("tr-to-\(l)")
             }
         } label: {
             HStack(spacing: 4) {
-                Text("To \(Translation.name(said.to))")
+                Text("To \(PhraseTranslation.name(said.to))")
                 Image(systemName: "chevron.down").font(.nx(.caption))
             }
         }
         .softButton()
-        .accessibilityLabel("To \(Translation.name(said.to)), another language")
+        .accessibilityLabel("To \(PhraseTranslation.name(said.to)), another language")
         .accessibilityIdentifier("tr-lang")
     }
 
@@ -155,17 +155,17 @@ struct TranslateSheet: View {
     private func first() {
         guard let text, !text.isEmpty else { return }
         let to = lang
-        run(.said) { fresh(try await Translation.translate(text, to: to, swap: true, ask: GoogleTranslate.ask)) }
+        run(.said) { fresh(try await PhraseTranslation.translate(text, to: to, swap: true, ask: GoogleTranslate.ask)) }
     }
 
     private func into(_ to: String) {
         guard let text else { return }
         lang = to
         let from = said.map(\.from) ?? ""
-        run(.said) { fresh(try await Translation.translate(text, from: from.isEmpty ? "auto" : from, to: to, ask: GoogleTranslate.ask)) }
+        run(.said) { fresh(try await PhraseTranslation.translate(text, from: from.isEmpty ? "auto" : from, to: to, ask: GoogleTranslate.ask)) }
     }
 
-    private func fresh(_ r: Translation.Said) {
+    private func fresh(_ r: PhraseTranslation.Said) {
         guard !Task.isCancelled else { return }
         said = r
         reply = nil
@@ -246,7 +246,7 @@ struct TranslateSheet: View {
     /// One Spanish class: straight into it; else a menu of the classes.
     @ViewBuilder private func addButton(_ n: Int) -> some View {
         let into = classes
-        let title = "Add \(Translation.count(n))"
+        let title = "Add \(PhraseTranslation.count(n))"
         if into.count == 1 {
             Button(title) { add(to: into[0]) }.mainButton().disabled(n == 0).accessibilityIdentifier("tr-words-add")
         } else {
@@ -264,12 +264,12 @@ struct TranslateSheet: View {
     private var classes: [Workstream] {
         let all: [Workstream] = store.snapshot.workstreams.values.filter { !$0.parked && !$0.finished && $0.id != "inbox" }.sorted { $0.name < $1.name }
         let own = all.filter { $0.folder.hasPrefix("classes/") }
-        return Translation.spanishFirst(own.isEmpty ? all : own, name: \.name)
+        return PhraseTranslation.spanishFirst(own.isEmpty ? all : own, name: \.name)
     }
 
     private func pick(_ es: (text: String, to: String)) {
         run(.words) {
-            let r = try await Translation.cards(es.text, to: es.to, ask: GoogleTranslate.ask)
+            let r = try await PhraseTranslation.cards(es.text, to: es.to, ask: GoogleTranslate.ask)
             guard !Task.isCancelled else { return }
             picks = r.enumerated().map { Pick(id: $0.offset, card: $0.element) }
         }
@@ -287,13 +287,13 @@ struct TranslateSheet: View {
         if let r = store.snapshot.readOnlyReason { problem = (at: .words, text: r); return }
         guard store.snapshot.isDataFolder else { problem = (at: .words, text: "Choose your Nexus folder first: the cards go in it."); return }
         let cards = (picks ?? []).filter(\.on).map(\.card)
-        let rel = Translation.deckPath(folder: w.folder)
+        let rel = PhraseTranslation.deckPath(folder: w.folder)
         let file = store.folder.appendingPathComponent(rel)
         do {
             // (a deck that is there but can't be read is never written over)
             let before = FileManager.default.fileExists(atPath: file.path) ? try FolderAccess.read(file) : ""
-            let r = try Translation.add(cards, before: before, day: store.today)
-            var done = Added(text: Translation.addedWords(r, to: w.name))
+            let r = try PhraseTranslation.add(cards, before: before, day: store.today)
+            var done = Added(text: PhraseTranslation.addedWords(r, to: w.name))
             if let after = r.text {
                 try FolderAccess.write(file, after)
                 store.didWrite(touched: [rel])
@@ -318,8 +318,8 @@ struct TranslateSheet: View {
 
     // MARK: a reply
 
-    private func answer(_ said: Translation.Said) -> some View {
-        let theirs = Translation.name(said.from)
+    private func answer(_ said: PhraseTranslation.Said) -> some View {
+        let theirs = PhraseTranslation.name(said.from)
         return Section {
             TextField("In your language: it comes out in \(theirs)", text: $mine, axis: .vertical)
                 .lineLimit(2...6)
@@ -345,7 +345,7 @@ struct TranslateSheet: View {
         typing = false
         let words = mine
         run(.reply) {
-            let r = try await Translation.translate(words, to: to, ask: GoogleTranslate.ask)
+            let r = try await PhraseTranslation.translate(words, to: to, ask: GoogleTranslate.ask)
             if !Task.isCancelled, words == mine { reply = r }
         }
     }

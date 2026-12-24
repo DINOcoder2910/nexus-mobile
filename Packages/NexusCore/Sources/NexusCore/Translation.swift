@@ -5,7 +5,7 @@ import Foundation
 /// no Claude tokens; the app asks it (Sources/Translate/GoogleTranslate.swift), only on a press.
 ///
 /// Text is counted and cut by Unicode scalar, as Rust's `char`, never by Swift's Character, so both apps cut in the same place.
-public enum Translation {
+public enum PhraseTranslation {
     /// Something to tell the person, in the laptop's words.
     public struct Failure: Error, LocalizedError, Equatable {
         public var message: String

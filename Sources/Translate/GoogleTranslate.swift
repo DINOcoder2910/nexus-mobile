@@ -2,13 +2,13 @@ import UIKit
 import Vision
 import NexusCore
 
-/// Translate's two asks outside the app's own code (Dec 24 2026; the rules are NexusCore's Translation): Google Translate's free
+/// Translate's two asks outside the app's own code (Dec 24 2026; the rules are NexusCore's PhraseTranslation): Google Translate's free
 /// endpoint, only on a press, and the words Vision reads off a picture on this device. A UI check gets made-up answers
 /// (`-NexusTestTranslate`, TestHooks+Translate.swift), never Google's.
 enum GoogleTranslate {
-    static let ask: Translation.Ask = { text, from, to in
+    static let ask: PhraseTranslation.Ask = { text, from, to in
         if TestHooks.translateCheck { return try await TestHooks.translateAnswer(text, from: from, to: to) }
-        let post = Translation.request(text, from: from, to: to)
+        let post = PhraseTranslation.request(text, from: from, to: to)
         var r = URLRequest(url: post.url, timeoutInterval: 20)
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -19,9 +19,9 @@ enum GoogleTranslate {
             (data, response) = try await URLSession.shared.data(for: r)
         } catch {
             if Task.isCancelled { throw CancellationError() }
-            throw Translation.unreachable
+            throw PhraseTranslation.unreachable
         }
-        return try Translation.answer(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: String(decoding: data, as: UTF8.self))
+        return try PhraseTranslation.answer(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: String(decoding: data, as: UTF8.self))
     }
 
     /// The words of a picture, a line each. Vision finds the language itself: the app's other readers know only English and Spanish.
