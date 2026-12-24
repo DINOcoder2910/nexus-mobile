@@ -302,9 +302,9 @@ struct TimeGridView: View {
         .frame(width: gutter, alignment: .leading)
         .overlay(alignment: .topLeading) {
             if nowShown {
-                Text(TimeWords.clock(now)).font(.nx(size: narrow ? 10 : 11, .semibold)).foregroundStyle(Theme.late).monospacedDigit()
+                Text(TimeWords.clock(now)).font(.nx(size: narrow ? 10 : 11, .semibold)).foregroundStyle(Theme.late).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                     .lineLimit(1).minimumScaleFactor(0.8)
-                    .frame(width: gutter - 7, height: 14, alignment: .trailing)
+                    .frame(width: gutter - (narrow ? 5 : 7), height: 14, alignment: .trailing)
                     .offset(y: y(now, span) - 7)
                     .accessibilityIdentifier("cal-now")
             }
