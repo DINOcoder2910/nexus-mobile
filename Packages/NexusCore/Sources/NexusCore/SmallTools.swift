@@ -136,6 +136,8 @@ public enum SmallTools {
         guard let a = u.firstIndex(where: { !isSpace($0) }), let b = u.lastIndex(where: { !isSpace($0) }) else { return "" }
         return String(u[a...b])
     }
+    /// `s` without the space around it, as JavaScript's trim
+    public static func trimmed(_ s: String) -> String { trim(s) }
     /// a pattern written with JavaScript's `\s` and `$`
     static func re(_ p: String, i: Bool = false) -> NSRegularExpression {
         var q = "", rest = Substring(p), inClass = false
