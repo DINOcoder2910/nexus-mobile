@@ -1,7 +1,7 @@
 // covers: Sources/Screens/HomeView.swift, Sources/Screens/ProjectQuestions.swift, Sources/Claude/DayBriefCard.swift, Sources/Screens/RadarCard.swift
 import XCTest
 
-/// Home's look on the iPad (Dec 1 2026, "Make the Nexus UI wow"): the day brief lit beside Where things stand, the key dates, the
+/// Home's look on the iPad (Dec 1 2026, "Make the Nexus UI wow"): the sky (HomeSkyTests), the day brief under it, the key dates, the
 /// Inbox. The screenshots ("home-look-…") are printed in the UI check log, light and dark. Skips itself on the iPhone.
 final class HomeLookTests: XCTestCase {
     var app = XCUIApplication()
@@ -31,10 +31,15 @@ final class HomeLookTests: XCTestCase {
         let home = app.buttons["Home"].firstMatch.exists ? app.buttons["Home"].firstMatch : app.staticTexts["Home"].firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 10), "the sidebar has no Home")
         home.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["home-fig-slipped"].waitForExistence(timeout: 15), "Home has no figures")
+        XCTAssertTrue(app.descendants(matching: .any)["home-sky"].firstMatch.waitForExistence(timeout: 15), "Home has no sky")
         sleep(2)
         shot("home-look-\(mode)")
-        XCTAssertTrue(app.descendants(matching: .any)["day-brief"].firstMatch.isHittable, "the day brief is on screen")
+        // the brief is words under the sky and the class card: a drag down the page
+        let brief = app.descendants(matching: .any)["day-brief"].firstMatch
+        XCTAssertTrue(brief.waitForExistence(timeout: 5), "Home has no day brief")
+        for _ in 0..<4 where !brief.isHittable { app.swipeUp(); sleep(1) }
+        XCTAssertTrue(brief.isHittable, "the day brief can't be scrolled to")
+        shot("home-look-brief-\(mode)")
         // the sample's Nexus project asked a question (-NexusTestProject adds an open one each launch, so an earlier test that
         // answered or ticked the sample's own can't hide it): it waits on Home with a field to answer it (projects.rs projAnswer)
         let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'home-question-answer-'")).firstMatch

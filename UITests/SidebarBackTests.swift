@@ -200,7 +200,7 @@ final class SidebarBackTests: XCTestCase {
         shot("nav-back-2-\(mode)")
     }
 
-    /// Dec 9 2026 ("hard to get back"): a link inside a screen to a place (Home's "planned today") opens it on top, with Back to
+    /// Dec 9 2026 ("hard to get back"): a link inside a screen to a place (Home's Open Today) opens it on top, with Back to
     /// Home, as on the iPhone; it used to switch the sidebar's place, so the only way back to Home was its sidebar row.
     func testHomeFigureComesBack() {
         app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestNavTrace"]
@@ -212,12 +212,12 @@ final class SidebarBackTests: XCTestCase {
         if !home.exists { home = sidebar.cells.matching(named).firstMatch }
         reach(home, "Home")
         home.tap()
-        let fig = el("home-fig-planned")
-        XCTAssertTrue(fig.waitForExistence(timeout: 15), "no planned today figure on Home")
+        let fig = el("home-open-today")
+        XCTAssertTrue(fig.waitForExistence(timeout: 15), "no Open Today on Home")
         fig.tap()
         sleep(2)
         trace("after the figure")
-        XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "planned today didn't open Today")
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "Open Today didn't open Today")
         shot("nav-home-figure-today")
         pageBack("no Back on Today opened from Home")
         XCTAssertTrue(fig.waitForExistence(timeout: 10), "Back from Today didn't come back to Home")
