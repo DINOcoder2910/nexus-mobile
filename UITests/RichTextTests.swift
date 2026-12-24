@@ -1,4 +1,4 @@
-// covers: Sources/Writing/**, Sources/Boards/{TextBlockView,BoardHoldMenu,BoardShortcuts}.swift, Sources/Boards/BoardController+{Writing,Drafts,Marks}.swift, NC/{RichWords,TextLook,BlockFacts,Drafts,Marks,MarkdownEdit,LiveMarkdown,Anchor,Critic,Review,Chem,Cards}.swift, NC/Resources/richcore.js, Resources/RichText/**, Sources/Screens/ShortcutsView.swift, @board
+// covers: Sources/Writing/**, Sources/Boards/{TextBlockView,BoardHoldMenu,BoardShortcuts}.swift, Sources/Boards/BoardController+{Writing,Drafts,Marks}.swift, NC/{RichWords,WritingLayout,TextLook,BlockFacts,Drafts,Marks,MarkdownEdit,LiveMarkdown,Anchor,Critic,Review,Chem,Cards}.swift, NC/Resources/richcore.js, Resources/RichText/**, Sources/Screens/ShortcutsView.swift, @board
 import XCTest
 
 /// Typing in a board block with the laptop's rich-text editor (Sources/Writing/RichEditor.swift): a block opens in the web view,
@@ -6,6 +6,7 @@ import XCTest
 /// page. Run in light and in dark (the board's "Always dark"); the screenshots are kept in the result bundle (ui-check.yml).
 final class RichTextTests: XCTestCase {
     var app = XCUIApplication()
+    var look = "light"
 
     override func setUp() {
         continueAfterFailure = false
@@ -14,7 +15,9 @@ final class RichTextTests: XCTestCase {
 
     func launch(dark: Bool) {
         app = XCUIApplication()
-        app.launchArguments = ["-board.dark", dark ? "always" : "never", "-notes.richEditor", "YES", "-debug.blockDump", "YES"]
+        app.launchArguments = ["-board.dark", dark ? "always" : "never", "-notes.richEditor", "YES", "-debug.blockDump", "YES",
+                               "-writing.outline.open", "YES"]
+        look = dark ? "dark" : "light"
         app.launch()
         step("launched")
         let sample = app.buttons["Try with sample data"]
@@ -178,10 +181,60 @@ final class RichTextTests: XCTestCase {
         app.typeText("Uni\tDeadline\tEssays")
         sleep(1)
         step("a table from the slash menu")
+        outline()
         let done = app.buttons["Done"].firstMatch
         done.tap()
         sleep(2)
         step("back on the board")
+    }
+
+    /// The Writing view's outline: beside the page in a wide view, closed by its × (the page takes the room) and back with the sidebar
+    /// button; in portrait closed on its own, floating over the page when asked for, gone after a row or a tap outside.
+    func outline() {
+        let toggle = app.buttons["writing-outline-toggle"].firstMatch
+        let close = app.buttons["writing-outline-close"].firstMatch
+        let page = app.webViews.firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no outline button in the top bar")
+        XCTAssertGreaterThanOrEqual(app.windows.firstMatch.frame.width, 1000, "an iPad on its side is a wide view")
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the outline isn't beside the page")
+        XCTAssertTrue(outlineRow("Lists").exists, "the outline has no row for the heading Lists")
+        let beside = page.frame
+        XCTAssertGreaterThanOrEqual(beside.minX, close.frame.maxX, "the outline covers the page")
+        step("writing-look-\(look)-outline")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "the × didn't close the outline")
+        sleep(1)
+        XCTAssertGreaterThan(page.frame.width, beside.width, "the page didn't take the outline's room")
+        step("writing-look-\(look)-outline-closed")
+        toggle.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the sidebar button didn't bring the outline back")
+
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        // (a 13-inch iPad is wide in portrait too)
+        if app.windows.firstMatch.frame.width < 1000 {
+            XCTAssertTrue(close.waitForNonExistence(timeout: 10), "the outline stayed open in a narrow view")
+            let alone = page.frame
+            step("writing-look-\(look)-narrow")
+            toggle.tap()
+            XCTAssertTrue(close.waitForExistence(timeout: 5), "the outline didn't open in a narrow view")
+            sleep(1)
+            XCTAssertEqual(page.frame.width, alone.width, accuracy: 1, "the outline took the page's room instead of floating")
+            XCTAssertLessThan(alone.minX, close.frame.maxX, "the outline doesn't float over the page")
+            step("writing-look-\(look)-narrow-outline")
+            outlineRow("Lists").tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5), "choosing a row left the outline open")
+            toggle.tap()
+            XCTAssertTrue(close.waitForExistence(timeout: 5))
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.1)).tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5), "a tap outside left the outline open")
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "wide again, the outline didn't come back as he left it")
+    }
+
+    func outlineRow(_ words: String) -> XCUIElement {
+        app.tables["writing-outline"].staticTexts[words].firstMatch
     }
 
     func testRichTextLight() {
