@@ -985,7 +985,7 @@ private struct MailMessageCard: View {
             }
             .buttonStyle(.plain)
             if shown {
-                Text(m.text).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled)
+                SelectableText(m.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("mail-text")
                 if !m.attachments.isEmpty {
