@@ -156,11 +156,11 @@ struct PdfRequestPeople: View {
                     PdfRequestFoot()
                 }
             }
-            .navigationTitle("Send for others to sign")
+            .navigationTitle(Device.isPhone ? "Send to sign" : "Send for others to sign")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("pdf-sign-cancel") }
-                ToolbarItem(placement: .confirmationAction) { Button("Place the boxes") { next() }.disabled(asks.busy != nil).accessibilityIdentifier("pdf-sign-next") }
+                ToolbarItem(placement: .confirmationAction) { Button(Device.isPhone ? "Place boxes" : "Place the boxes") { next() }.disabled(asks.busy != nil).accessibilityIdentifier("pdf-sign-next") }
             }
         }
         .interactiveDismissDisabled(typed)
