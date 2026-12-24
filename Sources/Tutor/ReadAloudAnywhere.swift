@@ -1,0 +1,148 @@
+import UIKit
+import SwiftUI
+import WebKit
+import PDFKit
+
+/// Read aloud on any words selected in Nexus (Dec 24 2026, the laptop's Ctrl+Alt+L): the edit menu's **Read aloud**, in every text
+/// box, page, mail, web page and PDF. A small bar over whatever is open (a sheet too) shows the
+/// words with Pause, Stop, and the voice and speed (Settings › Tutor's until others are picked there). iOS lets no app read another app's words; there the system's own Speak Selection does.
+///
+/// UIKit asks the view with the selection to build its edit menu, then each responder after it; every one of them ends in UIResponder's
+/// own `buildMenu`, so the row is added there. (The app's delegate is never asked: under SwiftUI the last responder is SwiftUI's own
+/// delegate, which doesn't pass this on; the first Mac run, Dec 24 2026.) A board's own text editors have a Read aloud of their own in
+/// that menu, so it is left out there; the same editor outside a board (a task's note, an email) has none and gets this one.
+final class NexusAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        ReadAloudAnywhere.joinEditMenus()
+        return true
+    }
+}
+
+@MainActor
+enum ReadAloudAnywhere {
+    private static var bar: UIHostingController<ReadAloudBar>?
+    private static let rowId = UIMenu.Identifier("nexus.readaloud")
+
+    static func joinEditMenus() {
+        let asked = #selector(UIResponder.buildMenu(with:))
+        guard let method = class_getInstanceMethod(UIResponder.self, asked) else { return }
+        typealias Build = @convention(c) (UIResponder, Selector, any UIMenuBuilder) -> Void
+        let before = unsafeBitCast(method_getImplementation(method), to: Build.self)
+        let build: @convention(block) (UIResponder, any UIMenuBuilder) -> Void = { responder, builder in
+            MainActor.assumeIsolated { addRow(to: builder, for: responder) }
+            before(responder, asked, builder)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(build))
+    }
+
+    /// (asked once for each responder up the chain: the first adds it)
+    private static func addRow(to builder: any UIMenuBuilder, for responder: UIResponder) {
+        guard builder.system == .context, builder.menu(for: rowId) == nil else { return }
+        trace(responder)
+        let from = UIResponder.nxFirst ?? responder
+        guard !hasOwn(from), hasWords(from) else { return }
+        let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in readSelection(from) }
+        builder.insertSibling(UIMenu(identifier: rowId, options: .displayInline, children: [read]), afterMenu: .standardEdit)
+    }
+
+    static func hasOwn(_ r: UIResponder) -> Bool {
+        var at: UIResponder? = r
+        while let x = at {
+            if let block = x as? BlockTextView { return block.session?.board != nil }
+            if let page = x as? RichWebView { return page.session?.board != nil }
+            at = x.next
+        }
+        return false
+    }
+
+    /// Something here has words picked: a web page or a PDF (their menus only come with a selection), or text that isn't just a cursor
+    /// (its menu, Paste and Select, has nothing to read). A board's own menu over the page is none of these.
+    static func hasWords(_ r: UIResponder) -> Bool {
+        var at: UIResponder? = r
+        while let x = at {
+            // (the text editor's page has a cursor too)
+            if x is RichWebView, (r as? any UITextInput)?.selectedTextRange?.isEmpty == true { return false }
+            if x is WKWebView || x is PDFView { return true }
+            at = x.next
+        }
+        guard let input = r as? any UITextInput, let picked = input.selectedTextRange else { return false }
+        return !picked.isEmpty
+    }
+
+    // TEMPORARY (the first Mac runs): who is asked when a menu is built, for the test to print
+    private static func trace(_ asked: UIResponder) {
+        guard ProcessInfo.processInfo.arguments.contains("-NexusTestReadAloud") else { return }
+        func chain(_ r: UIResponder?) -> String {
+            var names: [String] = []
+            var at = r
+            while let x = at, names.count < 5 {
+                names.append(String(String(describing: type(of: x)).prefix(50)) + (x is any UITextInput ? " (input)" : ""))
+                at = x.next
+            }
+            return names.isEmpty ? "nobody" : names.joined(separator: " < ")
+        }
+        let said = "asked: \(chain(asked)); keys: \(chain(UIResponder.nxFirst))"
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for w in scene.windows { w.accessibilityIdentifier = said }
+        }
+    }
+
+    /// The words selected in `from`, read aloud.
+    static func readSelection(_ from: UIResponder) {
+        let window = (from as? UIView)?.window
+        words(from) { text in
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            show(in: window)
+            ReadAloud.shared.read(text)
+        }
+    }
+
+    private static func words(_ from: UIResponder, then: @escaping @MainActor (String) -> Void) {
+        // a web page's or a PDF's own view is above the one with the keys
+        var at: UIResponder? = from
+        while let x = at {
+            if let web = x as? WKWebView {
+                web.evaluateJavaScript("String(getSelection() || '')") { said, _ in
+                    let text = said as? String ?? ""
+                    Task { @MainActor in then(text) }
+                }
+                return
+            }
+            if let pdf = x as? PDFView { then(pdf.currentSelection?.string ?? ""); return }
+            at = x.next
+        }
+        if let input = from as? any UITextInput, let r = input.selectedTextRange { then(input.text(in: r) ?? "") }
+    }
+
+    /// The bar at the foot of the window, over a sheet that is open in it; it takes itself away when the reading ends.
+    private static func show(in window: UIWindow?) {
+        guard let window = window ?? UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
+        hide()
+        let host = UIHostingController(rootView: ReadAloudBar(onEnd: { hide() }))
+        host.view.backgroundColor = .clear
+        host.sizingOptions = .intrinsicContentSize
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        window.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.centerXAnchor.constraint(equalTo: window.centerXAnchor),
+            host.view.leadingAnchor.constraint(greaterThanOrEqualTo: window.leadingAnchor, constant: 12),
+            host.view.bottomAnchor.constraint(equalTo: window.keyboardLayoutGuide.topAnchor, constant: -12),
+        ])
+        bar = host
+    }
+    private static func hide() {
+        bar?.view.removeFromSuperview()
+        bar = nil
+    }
+}
+
+@MainActor private weak var nxFound: UIResponder?
+extension UIResponder {
+    /// The view that has the keys (or the selection) now.
+    @MainActor static var nxFirst: UIResponder? {
+        nxFound = nil
+        UIApplication.shared.sendAction(#selector(nxTellFirst), to: nil, from: nil, for: nil)
+        return nxFound
+    }
+    @objc private func nxTellFirst() { MainActor.assumeIsolated { nxFound = self } }
+}

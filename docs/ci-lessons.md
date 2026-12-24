@@ -6,6 +6,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- A row for every edit menu goes on UIResponder's own `buildMenu(with:)` (ReadAloudAnywhere.swift `joinEditMenus`), never in the app's delegate: under SwiftUI the chain ends at SwiftUI's own delegate, which doesn't pass `buildMenu` on, so the row showed nowhere (Dec 24, PR 232 run 1).
+- An edit menu in a test: the bar's items are `app.menuItems`, and its arrow ("Show more items") opens a list whose rows may be buttons. Never look for a "Forward" arrow: Mail's Forward and the Browser's answer to it (Dec 24, PR 232 run 1).
 - A branch that has never compiled, or changed much: push it first with `[ui-only: CompileTests]` in the head commit (no class has that name), so one Mac builds the app and the tests and nothing more: 17 minutes from when the Mac starts, against three Macs for a run that may stop at a compile error (Dec 22, run 50926364227). From the thread's own second branch it leaves the PR's waiting run alone.
 - `mainButton()` and `softButton()` give the words their own colour, so a `.foregroundStyle` after them does nothing: a button with a tint other than the accent or red (the white one over the filming camera) uses `.buttonStyle(.borderedProminent)` with its own colours (Dec 21: Snap this was white on white).
 - `sh tools/swift-check/check.sh` (Dec 21; `--get` once) checks in seconds, without a Mac, that every Swift file parses and NexusCore type-checks. The app's own types are still checked only by the Mac build.
