@@ -588,6 +588,10 @@
       "label": "Actions"
      },
      {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
+     },
+     {
       "to": "page/TimetableEditor",
       "label": "Timetable Editor"
      },
@@ -3661,6 +3665,24 @@
     ]
    },
    {
+    "id": "page/LaptopRemoteView",
+    "label": "Laptop Remote (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Laptop Remote"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Sync/LaptopRemote.swift"
+    ]
+   },
+   {
     "id": "page/TimetableEditor",
     "label": "Settings › Timetable Editor",
     "group": "Settings",
@@ -5928,6 +5950,10 @@
      {
       "to": "screen/history",
       "label": "Actions"
+     },
+     {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
      },
      {
       "to": "page/TimetableEditor",
@@ -9019,6 +9045,25 @@
     ],
     "files": [
      "Sources/Screens/ShortcutsView.swift"
+    ]
+   },
+   {
+    "id": "page/LaptopRemoteView",
+    "label": "Laptop Remote (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Laptop Remote"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Sync/LaptopRemote.swift"
     ]
    },
    {

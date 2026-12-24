@@ -7,6 +7,8 @@ struct SettingsView: View {
     @Environment(NexusStore.self) private var store
     @State private var picking = false
     @State private var confirmSample = false
+    /// the live Remote, opened from Laptop remote (LaptopSettings)
+    @State private var remoteOpen = false
     @AppStorage(Days.dayStartKey) private var dayStart = 4
     @State private var find = ""
     /// the part of Settings on screen (nil: all of it)
@@ -145,7 +147,7 @@ struct SettingsView: View {
 
             if shows(W.sync) { SyncSettings() }
 
-            if shows(W.laptop) { LaptopSettings() }
+            if shows(W.laptop) { LaptopSettings(remoteOpen: $remoteOpen) }
 
             if shows(W.calendar) { CalendarSettings() }
 
@@ -212,6 +214,7 @@ struct SettingsView: View {
         // ⌘K's settings + Tab: the words it was opened with
         .onAppear { takeFind() }
         .onChange(of: store.settingsFind) { _, _ in takeFind() }
+        .fullScreenCover(isPresented: $remoteOpen) { LaptopRemoteView() }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { store.useFolder(url) }
         }

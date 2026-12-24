@@ -103,6 +103,7 @@ final class LiveHelp {
         named = nil; back = false; awayAt = nil
         clock = now
         running = true
+        LiveCoach.shared.begin()
         pump?.cancel()
         pump = Task {
             while !Task.isCancelled {
@@ -178,6 +179,7 @@ final class LiveHelp {
         pump?.cancel(); pump = nil
         guard running else { return }
         running = false
+        LiveCoach.shared.end(recording: Recordings.dir + "/" + folder.lastPathComponent)
         if lines.isEmpty && cards.isEmpty { return }
         try? FolderAccess.write(folder.appendingPathComponent("live.json"), saved.pretty + "\n")
     }
@@ -231,27 +233,34 @@ final class LiveHelp {
     }
 
     private func ask(_ what: String, _ args: JSONValue) async throws -> JSONValue {
+        let r = await answer(what, args)
+        if let v = r.value { return v }
+        throw HubAsk.Failure(kind: "hub", words: r.said.last ?? "No computer answered: open Nexus on the Duo or the G14.")
+    }
+
+    /// The first computer that answers, in the order Settings gives; without one, what each of them said.
+    func answer(_ what: String, _ args: JSONValue) async -> (value: JSONValue?, said: [String]) {
         if RecordingDemo.on {
             via = "Duo"
-            return LiveHelp.demo(what, args)
+            return (LiveHelp.demo(what, args), [])
         }
         let order: [String] = LiveHelpSettings.machine == "auto" ? ["duo", "g14"] : [LiveHelpSettings.machine]
-        var last = "No computer answered: open Nexus on the Duo or the G14."
+        var said: [String] = []
         for m in order {
             do {
                 let body: JSONValue = .object([("kind", .string("live-" + m)), ("what", .string(what)), ("args", args)])
                 let r = try await HubAsk.call("POST", "/v2/ask", body: body, timeout: 30)
                 if let e = r["error"]?.string {
-                    last = e
+                    said.append(e)
                     continue
                 }
                 via = m == "duo" ? "Duo" : "G14"
-                return r["result"] ?? .null
+                return (r["result"] ?? .null, [])
             } catch {
-                last = error.localizedDescription
+                said.append(error.localizedDescription)
             }
         }
-        throw HubAsk.Failure(kind: "hub", words: last)
+        return (nil, said)
     }
 
     private var notesJSON: [JSONValue] {
@@ -260,8 +269,11 @@ final class LiveHelp {
         return out
     }
 
+    /// one microphone hears everyone in the room
+    static let who = "Room"
+
     private func json(_ l: Line) -> JSONValue {
-        var o: [(String, JSONValue)] = [("i", .number(Double(l.id))), ("at", .number(l.at)), ("who", .string("Room")), ("text", .string(l.text))]
+        var o: [(String, JSONValue)] = [("i", .number(Double(l.id))), ("at", .number(l.at)), ("who", .string(LiveHelp.who)), ("text", .string(l.text))]
         if let en = l.en { o.append(("en", .string(en))) }
         return .object(o)
     }
@@ -335,6 +347,7 @@ final class LiveHelp {
 
     static func demo(_ what: String, _ args: JSONValue) -> JSONValue {
         switch what {
+        case "meetingCoach", "callPlans", "callPlanUsed": return LiveCoach.demo(what, args)
         case "meetingAsk": return .object([("text", .string("Thu 10 Dec: the econ unit test, chapters 8 to 10."))])
         case "meetingCatchup": return .object([("text", .string("- Ms Rivera is writing your counsellor letter\n- She wants your activities list by Friday\n- Virginia Tech came up: about 57% get in"))])
         default: break
@@ -372,6 +385,7 @@ struct LiveHelpView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            LiveCoachView()
             HStack {
                 Label(heading, systemImage: "sparkles")
                     .font(.caption.weight(.semibold)).foregroundStyle(.secondary)

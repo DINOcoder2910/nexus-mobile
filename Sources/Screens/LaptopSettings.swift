@@ -14,6 +14,9 @@ struct LaptopSettings: View {
     @State private var asking: DeviceAsk?
     /// What the remote's last key did, shown under its keys (the Laptop section's note is a screen up by then)
     @State private var remoteNote: String?
+    /// opens the live Remote (LaptopRemote.swift). SettingsView holds the cover, outside its Form: on a Section here the list
+    /// dropped it as soon as it covered the screen, and the Remote closed by itself
+    @Binding var remoteOpen: Bool
 
     var body: some View {
         // read again after a write here and after each sync
@@ -59,6 +62,13 @@ struct LaptopSettings: View {
         }
         // round 3: this phone as the laptop's remote (a page on, play, scroll, a place), whatever is on its screen
         Section {
+            // (Dec 17 2026) the live Remote: a touchpad, typing, keys, windows, straight over Tailscale
+            Button {
+                remoteOpen = true
+            } label: {
+                Label("Open Remote", systemImage: "rectangle.and.hand.point.up.left")
+            }
+            .accessibilityIdentifier("laptop-remote-open")
             Grid(horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
                     remoteKey("Back", "chevron.left", "prev")
@@ -81,7 +91,7 @@ struct LaptopSettings: View {
                 Text(remoteNote).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("laptop-remote-note")
             }
         } header: { Text("Laptop remote") } footer: {
-            Text("Turn the pages of a PDF or a board on the laptop, play or pause what it plays, scroll, or open Today, Home or the Calendar there. Turn it off on the laptop in Settings › Phone and iPad.")
+            Text("Open Remote works the laptop live over Tailscale: a touchpad, typing, keys and shortcuts, play and volume, Nexus's places and its open windows. The keys here turn the pages of a PDF or a board, play or pause, scroll, or open Today, Home or the Calendar there, through the hub. Turn it off on the laptop in Settings › Phone and iPad.")
         }
         .task { link.seedForTest() }
         .sheet(item: $asking) { ask in
