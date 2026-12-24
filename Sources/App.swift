@@ -597,7 +597,7 @@ struct RootView: View {
                         TaskBeside(width: geo.size.width)
                     }
                     .overlay(alignment: .trailing) { dockAndFloat(geo.size) }
-                    .overlay { if tabs.dragging != nil { TabDropZones(tabs: tabs, place: placeTab) } }
+                    .modifier(TabDropPage(tabs: tabs, place: placeTab))
                 }
             }
         }
@@ -651,8 +651,7 @@ struct RootView: View {
             store.openBoard = nil
             if !detailPath.isEmpty { detailPath = [] }
         })
-        .modifier(TabsAround(active: tabs.active, open: { s in openTab(s, front: false) }, openWeb: openWebTab,
-                             tabs: tabs, writing: store.openBoard != nil, openFront: { s in openTab(s, front: true) }))
+        .modifier(TabsAround(active: tabs.active, open: { s in openTab(s, front: false) }, openWeb: openWebTab))
     }
 
     /// The tabs' part of the window, in a modifier of its own (the split view's chain is long enough already).
@@ -660,19 +659,11 @@ struct RootView: View {
         let active: UUID
         let open: (Screen) -> Void
         let openWeb: (Notification) -> Void
-        let tabs: NavTabs
-        let writing: Bool
-        let openFront: (Screen) -> Void
         func body(content: Content) -> some View {
             content
                 .environment(\.openInNewTab, open)
                 .environment(\.browserTab, active)
                 .onReceive(NotificationCenter.default.publisher(for: NavTabs.openWeb), perform: openWeb)
-                // the folded row's handle, in the status bar's strip over the whole window (out of the column, whose top is
-                // under its navigation bar), so folded the row takes no room (Dec 18 2026)
-                .overlay(alignment: .top) {
-                    if !(writing ? tabs.peek : tabs.shown) { TabHandle(tabs: tabs, writing: writing, open: openFront) }
-                }
         }
     }
 
@@ -694,7 +685,7 @@ struct RootView: View {
     @ViewBuilder
     private var mainColumn: some View {
         if let target = store.openBoard, boardShown {
-            BoardPanes(main: target, columns: $columns).id(target.id)
+            BoardPanes(main: target, columns: $columns, onTabs: { withAnimation(.snappy) { tabs.peek.toggle() } }).id(target.id)
         } else {
             detailStack
                 .onAppear { restoreUnderBoard() }
@@ -926,7 +917,7 @@ struct RootView: View {
     private var detailStack: some View {
         NavigationStack(path: $detailPath) {
             detail
-                .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
+                .claudeColumnButton(screen ?? .today, store: store, tabs: tabs, looking: lookingName)
                 // the page's name in the bar on every page: a large one, over the tabs' strip, showed on some pages and was an empty
                 // bar on the rest (Recordings, Habits, Files)
                 .navigationBarTitleDisplayMode(.inline)
@@ -934,7 +925,7 @@ struct RootView: View {
                 .navigationDestination(for: Screen.self) { s in
                     // a page's links go through PagePushes: RootView's state written from this closure later was dropped
                     screenView(s, go: { PagePushes.ask($0) })
-                        .claudeColumnButton(s, store: store, looking: lookingName)
+                        .claudeColumnButton(s, store: store, tabs: tabs, looking: lookingName)
                         .onAppear { DetailTop.shown = s }
                 }
         }
@@ -1481,10 +1472,17 @@ extension EnvironmentValues {
 }
 
 private extension View {
-    /// The laptop's pinned Claude column (Ctrl+Shift+J): the ✦ in the screen's toolbar opens the conversation beside it.
+    /// The laptop's pinned Claude column (Ctrl+Shift+J): the ✦ in the screen's toolbar opens the conversation beside it. Left of
+    /// it, while the tab row is folded, the button that brings the row back.
     @MainActor
-    func claudeColumnButton(_ s: Screen, store: NexusStore, looking: @escaping (Screen) -> String) -> some View {
+    func claudeColumnButton(_ s: Screen, store: NexusStore, tabs: NavTabs, looking: @escaping (Screen) -> String) -> some View {
         toolbar {
+            if !tabs.shown {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { withAnimation(.snappy) { tabs.shown = true } } label: { Label("Show the tabs", systemImage: "square.on.square") }
+                        .accessibilityIdentifier("tabs-unfold")
+                }
+            }
             if s != .claude && store.snapshot.isDataFolder {
                 ToolbarItem(placement: .topBarTrailing) {
                     let claude = ClaudeChatSession.shared
