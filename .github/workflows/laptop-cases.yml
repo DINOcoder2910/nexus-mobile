@@ -100,7 +100,11 @@ jobs:
         run: |
           # (a version from before lists would run every case instead)
           if [ -n "$NEXUS_SHARD_CASES$NEXUS_SHARD_WALKS" ] && ! grep -q NEXUS_SHARD_WALKS desktop/tests/shard.mjs; then echo "FAIL this version can't run a list"; exit 1; fi
-          if [ -n "$NEXUS_SHARD_RUST" ] && ! grep -q NEXUS_SHARD_RUST desktop/tests/shard.mjs; then echo "FAIL this version can't run Rust tests by name"; exit 1; fi
+          if [ -n "$NEXUS_SHARD_RUST" ]; then
+            [ -f tools/cloud-cases/rust.mjs ] || { echo "FAIL this version can't run Rust tests by name"; exit 1; }
+            node tools/cloud-cases/rust.mjs --shard=${{ matrix.shard }}/${{ needs.plan.outputs.of }} 2> /dev/null
+            exit
+          fi
           export NEXUS_BROWSER="$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome 2> /dev/null | tail -1)"
           node desktop/tests/shard.mjs --shard=${{ matrix.shard }}/${{ needs.plan.outputs.of }} "--areas=${{ needs.plan.outputs.areas }}" ${{ needs.plan.outputs.alone }} 2> /dev/null
       - name: Keep only the public crates
