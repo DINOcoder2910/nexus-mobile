@@ -71,6 +71,17 @@ public enum LatexPage {
         case "latexKeepPdf":
             if answer["kept"]?.bool == false { return .nothing }
             return folder.isEmpty ? .something : .paths([folder + ".pdf"])
+        case "latexAddFile", "latexCite", "latexUncite":
+            // the picture, or the project's .bib: the answer names it inside the project (latexUncite's arguments do)
+            guard !folder.isEmpty, let f = answer["file"]?.string ?? args["file"]?.string, !f.isEmpty else { return .something }
+            let p = clean(f)
+            return .paths([p == folder || p.hasPrefix(folder + "/") ? p : folder + "/" + p])
+        case "latexComment":
+            return folder.isEmpty ? .something : .paths([folder + "-comments.json"])
+        case "latexRestore":
+            return folder.isEmpty ? .something : .paths([folder])
+        case "paperAdd", "paperSet":
+            return .paths(["papers"])
         case "latexNew":
             return folder.isEmpty ? .something : .paths([folder, folder + ".yaml"])
         default:
@@ -85,14 +96,14 @@ public enum LatexPage {
     }
 
     /// What of `touched` (files or folders changed by sync or another screen) is the project's: inside it, a folder it is in, its
-    /// settings (`<folder>.yaml`) or its PDF. nil: anything may have changed. Empty: nothing the page shows.
+    /// settings (`<folder>.yaml`), its comments or its PDF. nil: anything may have changed. Empty: nothing the page shows.
     public static func changed(_ touched: [String]?, project: String) -> [String]? {
         guard let touched else { return nil }
         let at = clean(project)
         if at.isEmpty { return touched }
         return touched.filter {
             let p = clean($0)
-            return p.isEmpty || p == at || p.hasPrefix(at + "/") || at.hasPrefix(p + "/") || p == at + ".yaml" || p == at + ".pdf"
+            return p.isEmpty || p == at || p.hasPrefix(at + "/") || at.hasPrefix(p + "/") || p == at + ".yaml" || p == at + ".pdf" || p == at + "-comments.json"
         }
     }
 

@@ -72,4 +72,14 @@ final class LatexPageTests: XCTestCase {
         XCTAssertEqual(LatexPage.freeName("50% #1.png", taken: []), "50- -1.png")
         XCTAssertEqual(LatexPage.freeName("refs", taken: ["refs"]), "refs-2")
     }
+
+    func testWhatTheEditorsToolsWrote() {
+        func args(_ more: [(String, JSONValue)] = []) -> JSONValue { .object([("folder", .string("projects/ia/latex"))] + more) }
+        XCTAssertEqual(LatexPage.wrote("latexAddFile", args(), .object([("file", .string("images/vase.png"))])), .paths(["projects/ia/latex/images/vase.png"]))
+        XCTAssertEqual(LatexPage.wrote("latexCite", args(), .object([("file", .string("projects/ia/latex/refs.bib"))])), .paths(["projects/ia/latex/refs.bib"]))
+        XCTAssertEqual(LatexPage.wrote("latexUncite", args([("file", .string("refs.bib"))]), .null), .paths(["projects/ia/latex/refs.bib"]))
+        XCTAssertEqual(LatexPage.wrote("latexComment", args([("add", .object([]))]), .object([])), .paths(["projects/ia/latex-comments.json"]))
+        XCTAssertEqual(LatexPage.wrote("latexRestore", args(), .object([])), .paths(["projects/ia/latex"]))
+        XCTAssertEqual(LatexPage.wrote("latexKeepVersion", args(), .object([])), .nothing)
+    }
 }
