@@ -79,6 +79,7 @@ enum RecordingDemo {
         seed(store)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestReadAgain") { readAgain(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSameMeeting") { sameMeeting(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestRecSnip") { snipped(store) }
         RecordingService.shared.changed()
         if ProcessInfo.processInfo.arguments.contains("-NexusTestQuick") { WindowRouter.shared.quick = true }
     }
@@ -115,6 +116,13 @@ enum RecordingDemo {
         put(.meeting, ago: 26 * 60, duration: 36, proposal: meetingProposal, pictures: [], t: transcript)
         AppServices.store.didWrite(touched: [Recordings.dir])
         store.reload()
+    }
+
+    /// `-NexusTestRecSnip` (UITests/SnipStudyTests): a snip the laptop put into the class while it recorded, as it leaves one: only a
+    /// file in snips/, named by its moment, nothing in recording.json.
+    static func snipped(_ store: NexusStore) {
+        guard let lesson = Recordings.list(store.folder).first(where: { $0.meta.kind == .lesson }), let data = board("E° cell = E° cathode − E° anode") else { return }
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(lesson.path + "/snips/0012.jpg"), data)
     }
 
     /// `-NexusTestReadAgain` (UITests/RecordingsTests): a meeting filed two days ago, and Claude's new notes on it after its words

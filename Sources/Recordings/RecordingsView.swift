@@ -362,6 +362,10 @@ struct RecordingPage: View {
             covers = await ClassCoversSection.load(path: path, folder: store.folder)
         }
         .onChange(of: rec.version) { _, _ in load() }
+        // a snip the laptop put in while this page is open comes with sync
+        .onChange(of: store.snapshot.loadedAt) { _, _ in
+            if let m = rec.readMeta(path), m.pictures != meta?.pictures { meta = m }
+        }
         .task(id: path) {
             let folder = store.folder
             canUpdate = await Task.detached(priority: .utility) { SharedBackend.shared.knows("recordingUpdate", folder: folder) }.value
@@ -807,10 +811,16 @@ struct RecordingPage: View {
                                 } else {
                                     RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 150, height: 100)
                                 }
-                                Text(Recordings.clock(p.at) + (p.note.map { " · \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
+                                HStack(spacing: 4) {
+                                    if Recordings.isSnip(p.file) { Image(systemName: "scissors") }
+                                    Text(Recordings.clock(p.at) + (p.note.map { " · \($0)" } ?? ""))
+                                }
+                                .font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("\(Recordings.isSnip(p.file) ? "Your snip" : "Picture") at \(Recordings.clock(p.at))")
+                        .accessibilityIdentifier(Recordings.isSnip(p.file) ? "rec-snip" : "rec-picture")
                     }
                 }
                 .padding(.vertical, 4)
@@ -818,9 +828,37 @@ struct RecordingPage: View {
         }
     }
 
+    /// What he snipped at a moment, in the words there (the laptop's "You snipped this"); a tap shows it whole.
+    private func snipsAt(_ i: Int, _ starts: [Double]) -> some View {
+        ForEach(Recordings.snips(meta?.pictures ?? [], before: i, starts: starts), id: \.file) { s in
+            Button { bigPicture = s } label: {
+                HStack(alignment: .center, spacing: 10) {
+                    Text(Recordings.clock(s.at)).font(.caption.monospacedDigit()).foregroundStyle(Theme.accent).frame(minWidth: 40, alignment: .leading)
+                    if let img = UIImage(contentsOfFile: folder.appendingPathComponent(s.file).path) {
+                        Image(uiImage: img).resizable().scaledToFit().frame(maxWidth: 220, maxHeight: 130, alignment: .leading)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    HStack(spacing: 4) {
+                        Image(systemName: "scissors")
+                        Text("You snipped this")
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("You snipped this at \(Recordings.clock(s.at))")
+            .accessibilityIdentifier("rec-snip-at")
+        }
+    }
+
     private func transcriptSection(_ t: Recordings.Transcript) -> some View {
-        Section {
-            ForEach(Array(t.paragraphs().enumerated()), id: \.offset) { _, p in
+        let said = t.paragraphs()
+        let starts: [Double] = said.map(\.start)
+        return Section {
+            ForEach(Array(said.enumerated()), id: \.offset) { i, p in
+                snipsAt(i, starts)
                 Button { seek(p.start) } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(Recordings.clock(p.start)).font(.caption.monospacedDigit()).foregroundStyle(Theme.accent).frame(minWidth: 40, alignment: .leading)
@@ -833,6 +871,7 @@ struct RecordingPage: View {
                 }
                 .buttonStyle(.plain)
             }
+            snipsAt(starts.count, starts)
         } header: { Text("Transcript") } footer: { Text("\(t.words) words. Tap a line to play from there.") }
     }
 
