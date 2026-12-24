@@ -67,7 +67,7 @@ struct TasksView: View {
     private var hideTags: [String] { Self.split(hideTagsRaw) }
     private var hideLenses: [String] { Self.split(hideLensesRaw) }
     /// left out by what he hid: a hidden place hides the tasks that live there, a hidden tag every task carrying it
-    private func shown(_ t: NexusTask) -> Bool { !hideWs.contains(wsKey(t)) && !t.tags.contains { hideTags.contains($0) } }
+    private func shown(_ t: NexusTask) -> Bool { !TaskView.hides(t, ws: hideWs, tags: hideTags) }
     /// a lens's count, of what it shows
     private func count(_ p: Planning, _ l: Planning.Lens) -> Int {
         hideWs.isEmpty && hideTags.isEmpty ? TaskLenses.count(p, l) : TaskLenses.rows(p, l).filter(shown).count
@@ -87,7 +87,7 @@ struct TasksView: View {
         let pool = raw.filter(shown)
         let words = find.lowercased().split(separator: " ").map(String.init)
         let kept = pool.filter { t in
-            (subjects.isEmpty || subjects.contains(wsKey(t)) || t.also.contains { subjects.contains($0) }) && (tags.isEmpty || t.tags.contains { tags.contains($0) })
+            TaskView.picks(t, ws: subjects, tags: tags)
                 && words.allSatisfy { w in
                     [t.text, store.workstreamName(t), t.tags.joined(separator: " "), store.task(t.parent)?.text ?? "", t.waitingOn ?? ""]
                         .joined(separator: " ").lowercased().contains(w)
@@ -110,17 +110,8 @@ struct TasksView: View {
                     ForEach(groups(rows, p), id: \.key) { g in
                         VStack(alignment: .leading, spacing: 10) {
                             if !g.name.isEmpty {
-                                HStack(spacing: 7) {
-                                    if let tone = g.tone {
-                                        Circle().fill(tone).frame(width: 8, height: 8)
-                                    } else {
-                                        SubjectDot(color: store.color(workstream: g.workstream))
-                                    }
-                                    Text(g.name).font(.nx(.subheadline, .semibold)).foregroundStyle(g.tone == Theme.late ? Theme.late : Kit.ink)
-                                        .accessibilityIdentifier(g.key.hasPrefix("when-") ? g.key : "")
-                                    Text("\(g.rows.count)").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
-                                }
-                                .padding(.top, 8)
+                                TaskSectionHead(name: g.name, count: g.rows.count, key: g.key, workstream: g.workstream, tone: g.tone)
+                                    .padding(.top, 8)
                             }
                             items(g.rows, p)
                         }
@@ -487,30 +478,9 @@ struct TasksView: View {
     private struct TaskGroup { var key: String; var name: String; var workstream: String?; var rows: [NexusTask]; var tone: Color? = nil }
 
     private func groups(_ rows: [NexusTask], _ p: Planning) -> [TaskGroup] {
-        if group == "when" {
-            // By day (Dec 20 2026, "organising"; the laptop's whenOf): late first, then today, tomorrow, the next 7 days, later and
-            // no day, each in the list's order
-            let slipped = Set(TodayPlan.slipped(p).map(\.task.id))
-            return TaskWhen.groups(rows, today: p.today, slipped: slipped).map { g in
-                TaskGroup(key: "when-\(g.when.rawValue)", name: g.when.label, workstream: nil, rows: g.rows, tone: tone(g.when))
-            }
-        }
-        guard group == "subject" else { return [TaskGroup(key: "all", name: "", workstream: nil, rows: rows)] }
-        var out: [TaskGroup] = [], at: [String: Int] = [:]
-        for t in rows {
-            let k = wsKey(t)
-            if let i = at[k] { out[i].rows.append(t) } else { at[k] = out.count; out.append(TaskGroup(key: k, name: store.workstreamName(t), workstream: t.workstream, rows: [t])) }
-        }
-        return out
-    }
-
-    /// By day's dot: Late in the late colour, Today in the accent, the rest quiet
-    private func tone(_ w: TaskWhen) -> Color {
-        switch w {
-        case .late: return Theme.late
-        case .today: return Theme.accent
-        case .none: return Kit.line
-        default: return Kit.faint
+        // the sections are NexusCore's (TaskViewRows.swift), the same as the Second screen's for a saved view
+        TaskView.sections(rows, group: group, p, name: { store.workstreamName($0) }).map { s in
+            TaskGroup(key: s.key, name: s.name, workstream: s.workstream, rows: s.rows, tone: s.when.map(TaskSectionHead.tone))
         }
     }
 
@@ -557,7 +527,7 @@ private struct TaskCard: View {
 }
 
 /// A task as a list row: the one task row, its "3/5" opening its subtasks under it.
-private struct TaskListRow: View {
+struct TaskListRow: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
     let lens: Planning.Lens

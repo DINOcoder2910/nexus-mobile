@@ -150,6 +150,9 @@
       "label": "Session"
      }
     ],
+    "from": [
+     "screen/second"
+    ],
     "files": [
      "Sources/Screens/TasksView.swift"
     ],
@@ -2128,15 +2131,16 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/PrinterCameraSetup",
-      "label": "Printer Camera Setup"
-     },
-     {
       "to": "page/TimelapsePlayer",
       "label": "Timelapse Player"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      }
     ],
     "from": [
+     "screen/second",
      "screen/settings"
     ],
     "files": [
@@ -2329,6 +2333,22 @@
     "presses": null,
     "links": [
      {
+      "to": "screen/printer",
+      "label": "s2-print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/tasks",
+      "label": "Make a view in Tasks"
+     },
+     {
+      "to": "screen/tasks",
+      "label": ""
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
@@ -2343,6 +2363,10 @@
      {
       "to": "page/ShutdownSheet",
       "label": "Shutdown"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      },
      {
       "to": "screen/bank",
@@ -4692,25 +4716,6 @@
     ]
    },
    {
-    "id": "page/PrinterCameraSetup",
-    "label": "Printer Camera Setup (over Printer)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar foot",
-     "Settings",
-     "Smart Home",
-     "Printer Camera Setup"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/printer"
-    ],
-    "files": [
-     "Sources/Printer/PrinterScreen.swift"
-    ]
-   },
-   {
     "id": "page/TimelapsePlayer",
     "label": "Timelapse Player (over Printer)",
     "group": "Opened over a page",
@@ -4724,6 +4729,26 @@
     "viaLink": true,
     "from": [
      "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/PrinterCameraSetup",
+    "label": "Printer Camera Setup (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Smart Home",
+     "Printer Camera Setup"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/printer",
+     "screen/second"
     ],
     "files": [
      "Sources/Printer/PrinterScreen.swift"
@@ -5483,6 +5508,9 @@
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/second"
     ],
     "files": [
      "Sources/Screens/TasksView.swift"
@@ -7483,15 +7511,16 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/PrinterCameraSetup",
-      "label": "Printer Camera Setup"
-     },
-     {
       "to": "page/TimelapsePlayer",
       "label": "Timelapse Player"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      }
     ],
     "from": [
+     "screen/second",
      "screen/settings"
     ],
     "files": [
@@ -7687,6 +7716,22 @@
     "presses": null,
     "links": [
      {
+      "to": "screen/printer",
+      "label": "s2-print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/tasks",
+      "label": "Make a view in Tasks"
+     },
+     {
+      "to": "screen/tasks",
+      "label": ""
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
@@ -7701,6 +7746,10 @@
      {
       "to": "page/ShutdownSheet",
       "label": "Shutdown"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      },
      {
       "to": "screen/bank",
@@ -10092,26 +10141,6 @@
     ]
    },
    {
-    "id": "page/PrinterCameraSetup",
-    "label": "Printer Camera Setup (over Printer)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Settings",
-     "Smart Home",
-     "Printer Camera Setup"
-    ],
-    "presses": 4,
-    "viaLink": true,
-    "from": [
-     "screen/printer"
-    ],
-    "files": [
-     "Sources/Printer/PrinterScreen.swift"
-    ]
-   },
-   {
     "id": "page/TimelapsePlayer",
     "label": "Timelapse Player (over Printer)",
     "group": "Opened over a page",
@@ -10126,6 +10155,27 @@
     "viaLink": true,
     "from": [
      "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/PrinterCameraSetup",
+    "label": "Printer Camera Setup (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Smart Home",
+     "Printer Camera Setup"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "screen/printer",
+     "screen/second"
     ],
     "files": [
      "Sources/Printer/PrinterScreen.swift"
