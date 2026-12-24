@@ -192,6 +192,12 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(tasks.waitForExistence(timeout: 10), "no Tasks in the sidebar")
         tasks.press(forDuration: 1.2)
         let item = app.buttons["Open in new tab"].firstMatch
+        // the first hold after a slow launch can arrive as a tap, which opens Tasks
+        if !item.waitForExistence(timeout: 5) {
+            el("sidebar-Today").tap()
+            XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "Today didn't come back")
+            tasks.press(forDuration: 2)
+        }
         XCTAssertTrue(item.waitForExistence(timeout: 5), "no Open in new tab on Tasks' hold menu")
         item.tap()
         XCTAssertTrue(el("tab-1").waitForExistence(timeout: 5), "Open in new tab made no tab")

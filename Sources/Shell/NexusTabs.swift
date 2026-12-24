@@ -1,6 +1,6 @@
 import SwiftUI
 import WebKit
-import UIKit.UIGestureRecognizerSubclass
+import UIKit
 import NexusCore
 
 // Tabs for all of Nexus on the iPad (Dec 15 2026, his pick "F" in "Improve the iPad browser and tabs"): like the laptop's tabs, one
@@ -466,30 +466,19 @@ struct TabDropPage: ViewModifier {
 /// first (a page of its own under the row, a web page, a PDF: SwiftUI's onDrop around the page never heard of a tab, Dec 24 2026).
 /// Fingers go through it. Over the row it goes before the tab under it (a docked one comes back into the row).
 ///
-/// A tab dragged once its hold menu is open: the menu stands over this view, so the windows themselves listen too (nothing else takes
-/// a tab, so its drag comes up to them), and still do when the next touch has taken the view away.
+/// It stays when the tab was only held for its menu: a finger that goes on to drag comes as a new touch once the menu is open, so a
+/// touch says nothing about whether the tab is still held. The first drag of anything else takes it away.
 final class TabCatch: UIView, UIDropInteractionDelegate {
     private weak var tabs: NavTabs?
     private weak var ground: UIWindow?
     private let id: UUID
-    private var over = false
-    private var windows: [(UIWindow, UIInteraction)] = []
-    private var touch: NextTouch?
 
-    /// As a tab is held: it may be for its hold menu, so this one goes with the next touch.
+    /// As a tab is held.
     static func up(_ id: UUID, _ tabs: NavTabs) {
         tabs.catching?.down()
         guard let window = tabs.page?.window else { return }
         let v = TabCatch(id, tabs, window)
         window.addSubview(v)
-        let touch = NextTouch { [weak v] in if v?.over == false { v?.aside() } }
-        window.addGestureRecognizer(touch)
-        v.touch = touch
-        for w in window.windowScene?.windows ?? [window] {
-            let i = UIDropInteraction(delegate: v)
-            w.addInteraction(i)
-            v.windows.append((w, i))
-        }
         tabs.catching = v
     }
 
@@ -507,32 +496,18 @@ final class TabCatch: UIView, UIDropInteractionDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not from a nib") }
 
-    /// Off the window: another drag (a sidebar row's, a task's) finds the page's own places again.
-    private func aside() {
-        TestTrace.note("TABDRAG aside")
-        if let t = touch { t.view?.removeGestureRecognizer(t) }
-        touch = nil
-        removeFromSuperview()
-    }
-
     private func down() {
-        aside()
-        for (w, i) in windows { w.removeInteraction(i) }
-        windows = []
         tabs?.dragging = nil
         tabs?.over = nil
         if tabs?.catching === self { tabs?.catching = nil }
+        removeFromSuperview()
     }
 
+    /// Only a drag's own event lands here (of a kind UIKit doesn't name); fingers, the pointer and the pencil go to what is under this.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let event, spot(point) != nil else { return nil }
         switch event.type {
-        case .hover, .scroll, .transform, .motion, .presses, .remoteControl: return nil
-        case .touches:
-            // a finger coming down goes to what is under this; one that has been down is the drag's
-            let fingers: Set<UITouch> = event.allTouches ?? []
-            return fingers.isEmpty || fingers.contains { $0.phase == .began } ? nil : self
-        // (a drag's own event is of a kind UIKit doesn't name)
+        case .touches, .hover, .scroll, .transform, .motion, .presses, .remoteControl: return nil
         default: return self
         }
     }
@@ -564,11 +539,14 @@ final class TabCatch: UIView, UIDropInteractionDelegate {
     // MARK: the drag
 
     func dropInteraction(_ i: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
-        session.localDragSession != nil && session.items.contains { $0.itemProvider.registeredTypeIdentifiers.contains(NavTabs.dragType) }
+        let ours: Bool = session.items.contains { $0.itemProvider.registeredTypeIdentifiers.contains(NavTabs.dragType) }
+        TestTrace.note("TABDRAG \(ours ? "a tab" : "something else")")
+        // a sidebar row or a task: the page's own places take it, from its next move
+        if !ours { DispatchQueue.main.async { [weak self] in self?.down() } }
+        return ours
     }
     func dropInteraction(_ i: UIDropInteraction, sessionDidEnter session: UIDropSession) {
-        TestTrace.note("TABDRAG in \(i.view === self ? "the view" : "a window")")
-        over = true
+        TestTrace.note("TABDRAG in")
         see(spot(session))
     }
     func dropInteraction(_ i: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
@@ -591,21 +569,6 @@ final class TabCatch: UIView, UIDropInteractionDelegate {
         }
     }
     func dropInteraction(_ i: UIDropInteraction, sessionDidEnd session: UIDropSession) { down() }
-}
-
-/// Says when a finger comes down anywhere in the window (the ones already down aren't told to it), and takes nothing from it.
-fileprivate final class NextTouch: UIGestureRecognizer {
-    private let then: () -> Void
-    init(_ then: @escaping () -> Void) {
-        self.then = then
-        super.init(target: nil, action: nil)
-        cancelsTouchesInView = false
-        delaysTouchesEnded = false
-    }
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        state = .failed
-        DispatchQueue.main.async(execute: then)
-    }
 }
 
 /// While a tab is dragged: the page shows where it can go, under the finger as it moves (left part: beside on the left; middle:
