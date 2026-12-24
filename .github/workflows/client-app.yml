@@ -1,0 +1,88 @@
+name: client-app
+# An app of nexus's (private) built and tried on a Mac and a Windows computer, for the reason laptop-mac.yml gives. nexus's tools/client-ci.mjs does
+# all of it and keeps this public log to step names; what it makes leaves as one file sealed to the key it was given. Start: Nexus on his laptop
+# does it by itself (nexus tools/client-ready.mjs), or change tools/client-app/build.json on a claude/** branch and push.
+# This repository is public: no name, input or line here may tell whose app it is.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/client-app/build.json"]
+  workflow_dispatch:
+    inputs:
+      ref: { description: "nexus branch or commit", required: true, type: string }
+      version: { description: "three numbers", required: true, type: string }
+      to: { description: "public key the result is sealed to", required: true, type: string }
+      link: { description: "sealed to this computer", required: false, default: "", type: string }
+      what: { description: "app, packs, starter, try", required: false, default: "app", type: string }
+      "on": { description: "runners, a JSON list", required: true, type: string }
+      name: { description: "what the result is called, before -macos or -windows; given: a version to send", required: false, default: "", type: string }
+
+# (nexus's tools/client-ready.mjs finds its run by this)
+run-name: client-app ${{ inputs.name }}
+
+permissions:
+  contents: read
+
+jobs:
+  what:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.r.outputs.ref }}
+      version: ${{ steps.r.outputs.version }}
+      to: ${{ steps.r.outputs.to }}
+      link: ${{ steps.r.outputs.link }}
+      on: ${{ steps.r.outputs.on }}
+      what: ${{ steps.r.outputs.what }}
+      name: ${{ steps.r.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/client-app }
+      - id: r
+        env:
+          ASKED: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs) || '' }}
+        # (a dispatch gives the runners as text, build.json as a list)
+        run: |
+          if [ -n "$ASKED" ]; then printf '%s' "$ASKED" > asked.json; else cp tools/client-app/build.json asked.json; fi
+          jq -r '"ref=\(.ref)\nversion=\(.version)\nto=\(.to)\nlink=\(.link // "")\nwhat=\(.what // "app")\nname=\(.name // "")\non=\(.on | if type == "string" then fromjson else . end | tojson)"' asked.json >> "$GITHUB_OUTPUT"
+
+  app:
+    needs: what
+    # (by the result's name, so two apps never stop each other's build and a newer one of the same app takes over)
+    concurrency:
+      group: client-app-${{ needs.what.outputs.name || github.ref }}-${{ matrix.os }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.what.outputs.on) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: DINOcoder2910/nexus
+          ref: ${{ needs.what.outputs.ref }}
+          ssh-key: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin > /dev/null 2>&1
+      - name: Build and try
+        env:
+          CLOUD_SECRET: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          WHAT: ${{ needs.what.outputs.what }}
+          VERSION: ${{ needs.what.outputs.version }}
+          TO: ${{ needs.what.outputs.to }}
+          SEALED_LINK: ${{ needs.what.outputs.link }}
+          READY: ${{ needs.what.outputs.name != '' && '--ready' || '' }}
+        shell: bash
+        # (MSYS_NO_PATHCONV: or Git Bash on Windows reads a key that starts with / as a path)
+        run: MSYS_NO_PATHCONV=1 node tools/client-ci.mjs run --what "$WHAT" --version "$VERSION" --to "$TO" --link "$SEALED_LINK" --out sealed.bin $READY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.what.outputs.name != '' && format('{0}-{1}', needs.what.outputs.name, runner.os == 'macOS' && 'macos' || 'windows') || format('sealed-{0}', matrix.os) }}
+          path: sealed.bin
+          retention-days: ${{ needs.what.outputs.name != '' && 30 || 1 }}
+          if-no-files-found: ignore
