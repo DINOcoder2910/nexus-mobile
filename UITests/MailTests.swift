@@ -44,6 +44,9 @@ class MailTests: XCTestCase {
             let more = app.tabBars.buttons["Go"]
             XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
+        } else {
+            tapSidebarRow("sidebar-mail", in: app)
+            return
         }
         var row = app.buttons["sidebar-mail"].firstMatch
         if !row.waitForExistence(timeout: 15) { row = app.buttons["Mail"].firstMatch }

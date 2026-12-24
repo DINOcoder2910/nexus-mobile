@@ -34,17 +34,39 @@ final class FailureShots: NSObject, XCTestObservation {
     }
 
     /// On iPadOS 26 a drag that starts at a window's top makes the app a small floating window, and it stays one for every test after
-    /// (Dec 22 2026: 9 tests in a row failed in it). A double tap on its top gives it the whole screen back.
+    /// (Dec 22 2026: 9 tests in a row failed in it). A double tap on its top gives it the whole screen back, and makes a window that
+    /// has the whole screen a small one: so only a window that has settled is tapped, and it is looked at again afterwards (Dec 24: a
+    /// slow first launch was measured while its window still grew, the tap shrank it and 13 tests failed).
     @MainActor private static func fillScreen(_ app: XCUIApplication) {
         guard UIDevice.current.userInterfaceIdiom == .pad else { return }
         let window = app.windows.firstMatch
         guard window.exists else { return }
-        let full = max(UIScreen.main.bounds.width, UIScreen.main.bounds.height)
-        let now = max(window.frame.width, window.frame.height)
-        guard now > 0, now < full - 40 else { return }
-        print("UISTEP \(Date().timeIntervalSince1970) small-window \(window.frame)")
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 10)).doubleTap()
-        sleep(1)
+        for _ in 0..<3 {
+            let now = settled(window)
+            guard now > 0, now < wholeScreen - 40 else { return }
+            print("UISTEP \(Date().timeIntervalSince1970) small-window \(now) of \(wholeScreen)")
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 10)).doubleTap()
+            sleep(1)
+        }
+    }
+
+    /// The screen's longer side, off a picture of it: `UIScreen.main` in the tests' own app follows that app's window, which can be small too.
+    @MainActor private static let wholeScreen: CGFloat = {
+        let size = XCUIScreen.main.screenshot().image.size
+        return max(size.width, size.height)
+    }()
+
+    /// The window's longer side once two looks in a row agree; 0 when it never stands still.
+    @MainActor private static func settled(_ window: XCUIElement) -> CGFloat {
+        var last: CGFloat = -1
+        for _ in 0..<20 {
+            let f = window.frame
+            let side = max(f.width, f.height)
+            if side > 0, side.isFinite, side == last { return side }
+            last = side
+            usleep(300_000)
+        }
+        return 0
     }
 
     /// `app.swipeDown()` on the iPad, from well inside the window, so that it scrolls and never takes hold of the window (above).
