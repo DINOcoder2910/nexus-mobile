@@ -30,15 +30,15 @@ struct TaskDays: View {
 
     private var widths: Widths {
         let room: CGFloat = width - Self.edge * 2
-        let all: CGFloat = 682 * unit
+        let all: CGFloat = 683 * unit
         if room >= all {
-            let k: CGFloat = room / 682
-            return Widths(late: 68 * k, today: 76 * k, day: 38 * k, stretch: 48 * k, none: 80 * k, whole: true)
+            let k: CGFloat = room / 683
+            return Widths(late: 68 * k, today: 76 * k, day: 37 * k, stretch: 50 * k, none: 80 * k, whole: true)
         }
         // late, today and the week fill the width, with the edge of Later showing there is more
         let late: CGFloat = 50 * unit, now: CGFloat = 58 * unit
         let day: CGFloat = max(34 * unit, (width - Self.edge - late - now - 22) / 7)
-        return Widths(late: late, today: now, day: day, stretch: 52 * unit, none: 76 * unit, whole: false)
+        return Widths(late: late, today: now, day: day, stretch: 58 * unit, none: 76 * unit, whole: false)
     }
 
     private var high: CGFloat { widths.whole ? 72 : 56 }
