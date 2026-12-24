@@ -301,22 +301,12 @@ final class YouTubeWebHost: NSObject, WKNavigationDelegate, WKUIDelegate {
 
 private struct YouTubeWeb: UIViewRepresentable {
     let web: WKWebView
-    func makeUIView(context: Context) -> UIView {
-        let box = UIView()
+    func makeUIView(context: Context) -> WebBox { // (BrowserView.swift)
+        let box = WebBox(web)
         box.backgroundColor = .black
-        web.removeFromSuperview()
-        web.frame = box.bounds
-        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        box.addSubview(web)
         return box
     }
-    func updateUIView(_ box: UIView, context: Context) {
-        if web.superview !== box {
-            web.removeFromSuperview()
-            web.frame = box.bounds
-            box.addSubview(web)
-        }
-    }
+    func updateUIView(_ box: WebBox, context: Context) { box.show(web) }
 }
 
 struct YouTubeView: View {
