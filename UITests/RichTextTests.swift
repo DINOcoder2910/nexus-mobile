@@ -131,14 +131,15 @@ final class RichTextTests: XCTestCase {
 
     /// Where the closed block draws each line (TextBlockView's debug label), into the log.
     /// A spot on the board, as a share of the window. The iPad's tab row (NexusTabs.swift, Dec 15 2026) sits above the board and
-    /// moves it down by the row's height (its buttons plus 8 pt of padding, or the handle it folds to on a board), so the spot moves down with it.
+    /// moves it down by the row's height (its buttons plus 8 pt of padding; folded, nothing), so the spot moves down with it.
     func onBoard(_ dx: CGFloat, _ dy: CGFloat) -> XCUICoordinate {
         let w = app.windows.firstMatch
-        // over a board the row folds by itself to its handle, a strip of one fixed height (Dec 17 2026)
+        // over a board the row folds by itself to its handle (Dec 17 2026), which takes no room (Dec 18 2026)
         let add = app.buttons["tabs-add"].firstMatch
         let unfold = app.buttons["tabs-unfold"].firstMatch
         var row: CGFloat = 0
-        if add.exists { row = add.frame.height + 8 } else if unfold.exists { row = unfold.frame.height }
+        // (folded, it takes no room: its handle sits in the status bar's strip, Dec 18 2026)
+        if add.exists { row = add.frame.height + 8 } else if unfold.exists { row = 0 }
         let shift = w.frame.height > 0 ? row / w.frame.height : 0
         return w.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: dy + shift))
     }

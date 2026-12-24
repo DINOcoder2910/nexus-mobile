@@ -17,6 +17,10 @@
       "label": "Evening Shutdown"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "screen/habits",
       "label": "Habits"
      },
@@ -33,20 +37,24 @@
       "label": ""
      },
      {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
+      "to": "screen/exams",
+      "label": "Finals"
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "screen/home",
+      "label": "since-more"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/EarlierConversations",
@@ -55,10 +63,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
      },
      {
       "to": "page/SessionSheet",
@@ -124,7 +128,12 @@
      }
     ],
     "from": [
-     "screen/home"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/home",
+     "screen/subject"
     ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
@@ -588,6 +597,10 @@
       "label": "Actions"
      },
      {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
+     },
+     {
       "to": "page/TimetableEditor",
       "label": "Timetable Editor"
      },
@@ -879,6 +892,9 @@
       "label": "Weekly Goals"
      }
     ],
+    "from": [
+     "screen/habits"
+    ],
     "files": [
      "Sources/Time/TimeViews.swift"
     ],
@@ -991,6 +1007,9 @@
       "label": "Laptop Chat"
      }
     ],
+    "from": [
+     "screen/today"
+    ],
     "files": [
      "Sources/Screens/HomeView.swift"
     ],
@@ -1042,6 +1061,10 @@
     ],
     "presses": 1,
     "links": [
+     {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
      {
       "to": "page/ZipView",
       "label": "Zip"
@@ -1158,8 +1181,12 @@
       "label": "Gate"
      },
      {
-      "to": "page/SystemPicksSheet",
-      "label": "System Picks"
+      "to": "screen/school",
+      "label": "results-school-…"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "screen/school",
@@ -1210,6 +1237,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -1450,6 +1481,10 @@
       "label": "Files"
      },
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      },
@@ -1464,6 +1499,10 @@
      {
       "to": "page/NotebookEntrySheet",
       "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
      },
      {
       "to": "page/StudyBlockView",
@@ -1558,6 +1597,22 @@
       "label": "Money"
      },
      {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
@@ -1607,6 +1662,7 @@
      }
     ],
     "from": [
+     "screen/brainHub",
      "screen/home",
      "screen/second",
      "screen/today"
@@ -2094,6 +2150,9 @@
       "label": "forecast-move"
      }
     ],
+    "from": [
+     "screen/today"
+    ],
     "files": [
      "Sources/Study/ExamsView.swift"
     ],
@@ -2108,6 +2167,12 @@
      "Habits"
     ],
     "presses": 1,
+    "links": [
+     {
+      "to": "screen/time",
+      "label": ""
+     }
+    ],
     "from": [
      "screen/today"
     ],
@@ -2237,6 +2302,17 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/mytools",
+    "label": "Mytools",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/MyTools/MyToolsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/learn",
     "label": "A class › Learn",
     "group": "Opened from a page",
@@ -2274,6 +2350,7 @@
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
+     "screen/brainHub",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -2342,8 +2419,8 @@
       "label": ""
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
      },
      {
       "to": "screen/bank",
@@ -2368,6 +2445,79 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/brainHub",
+    "label": "Brain Hub",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Learn this unit"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainTopic",
+    "label": "Brain Topic",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainMap",
+    "label": "Brain Map",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/brainHub"
+    ],
+    "files": [
+     "Sources/Ideas/BrainMap.swift"
+    ]
+   },
+   {
     "id": "page/EveningShutdownSheet",
     "label": "Evening Shutdown (over Today)",
     "group": "Opened over a page",
@@ -2378,12 +2528,66 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/WeeklyReviewSheet",
+      "label": "Weekly Review"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     }
+    ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
-     "Sources/Screens/YourDay.swift"
+     "Sources/Screens/ShutdownSheet.swift"
+    ]
+   },
+   {
+    "id": "page/LessonPlayerView",
+    "label": "Lesson Player (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Lesson Player"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ChemLabView",
+     "page/EconHome",
+     "page/EveningShutdownSheet",
+     "screen/browser",
+     "screen/home",
+     "screen/learn",
+     "screen/second",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Study/LessonVideoViews.swift"
     ]
    },
    {
@@ -2407,57 +2611,6 @@
     ]
    },
    {
-    "id": "page/LessonPlayerView",
-    "label": "Lesson Player (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Lesson Player"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/ChemLabView",
-     "page/EconHome",
-     "screen/browser",
-     "screen/home",
-     "screen/learn",
-     "screen/second",
-     "screen/studyTheme",
-     "screen/studyUnit",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ShutdownSheet",
-    "label": "Shutdown (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Shutdown"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/WeeklyReviewSheet",
-      "label": "Weekly Review"
-     }
-    ],
-    "from": [
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/ShutdownSheet.swift"
-    ]
-   },
-   {
     "id": "page/ClaudeKeyForm",
     "label": "Claude Key Form (over Today)",
     "group": "Opened over a page",
@@ -2469,6 +2622,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/EveningShutdownSheet",
      "page/FileAsSheetView",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -2485,60 +2639,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
-    ]
-   },
-   {
-    "id": "page/EarlierConversations",
-    "label": "Earlier Conversations (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Earlier Conversations"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/LaptopChatReader",
-      "label": "Laptop Chat Reader"
-     }
-    ],
-    "from": [
-     "page/ChemLabView",
-     "screen/claude",
-     "screen/home",
-     "screen/learn",
-     "screen/school",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/LaptopChatSheet",
-    "label": "Laptop Chat (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Laptop Chat"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/ChemLabView",
-     "screen/claude",
-     "screen/home",
-     "screen/learn",
-     "screen/school",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeChatView.swift"
     ]
    },
    {
@@ -2575,6 +2675,62 @@
     ],
     "files": [
      "Sources/Claude/ClaudeMemoryView.swift"
+    ]
+   },
+   {
+    "id": "page/EarlierConversations",
+    "label": "Earlier Conversations (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Earlier Conversations"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/LaptopChatReader",
+      "label": "Laptop Chat Reader"
+     }
+    ],
+    "from": [
+     "page/ChemLabView",
+     "page/EveningShutdownSheet",
+     "screen/claude",
+     "screen/home",
+     "screen/learn",
+     "screen/school",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeChatView.swift"
+    ]
+   },
+   {
+    "id": "page/LaptopChatSheet",
+    "label": "Laptop Chat (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Laptop Chat"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ChemLabView",
+     "page/EveningShutdownSheet",
+     "screen/claude",
+     "screen/home",
+     "screen/learn",
+     "screen/school",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeChatView.swift"
     ]
    },
    {
@@ -2621,12 +2777,18 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     }
+    ],
     "from": [
-     "page/ShutdownSheet",
+     "page/EveningShutdownSheet",
      "screen/planner"
     ],
     "files": [
-     "Sources/Screens/PlanTools.swift"
+     "Sources/Screens/WeeklyReviewSheet.swift"
     ]
    },
    {
@@ -2665,6 +2827,8 @@
      }
     ],
     "from": [
+     "page/EveningShutdownSheet",
+     "page/WeeklyReviewSheet",
      "screen/calendar"
     ],
     "files": [
@@ -3662,6 +3826,24 @@
     ]
    },
    {
+    "id": "page/LaptopRemoteView",
+    "label": "Laptop Remote (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Laptop Remote"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Sync/LaptopRemote.swift"
+    ]
+   },
+   {
     "id": "page/TimetableEditor",
     "label": "Settings › Timetable Editor",
     "group": "Settings",
@@ -3799,8 +3981,32 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
     "from": [
      "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -3822,6 +4028,26 @@
      {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      }
     ],
     "from": [
@@ -3986,6 +4212,25 @@
     ]
    },
    {
+    "id": "page/LinkedSheet",
+    "label": "Linked (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Linked"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
     "id": "page/ZipView",
     "label": "Zip (over Files)",
     "group": "Opened over a page",
@@ -4137,21 +4382,22 @@
     ]
    },
    {
-    "id": "page/SystemPicksSheet",
-    "label": "System Picks (over Applications)",
+    "id": "page/PicksSheet",
+    "label": "Picks (over Applications)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "Applications",
-     "System Picks"
+     "Picks"
     ],
     "presses": 2,
     "viaLink": true,
     "from": [
-     "screen/applications"
+     "screen/applications",
+     "screen/school"
     ],
     "files": [
-     "Sources/Applications/ApplicationsView.swift"
+     "Sources/Applications/YourPicks.swift"
     ]
    },
    {
@@ -4241,9 +4487,14 @@
      }
     ],
     "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
      "screen/recordings",
      "screen/studyTheme",
-     "screen/studyUnit"
+     "screen/studyUnit",
+     "screen/subject"
     ],
     "files": [
      "Sources/Recordings/RecordingsView.swift"
@@ -4267,7 +4518,12 @@
      }
     ],
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -4285,7 +4541,12 @@
     "presses": 2,
     "viaLink": true,
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -4445,6 +4706,49 @@
     ],
     "files": [
      "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/KeptThing",
+    "label": "A class › Kept Thing",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Kept Thing"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "screen/brainTopic",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/PersonOverview.swift"
     ]
    },
    {
@@ -5350,6 +5654,10 @@
       "label": "Evening Shutdown"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "screen/habits",
       "label": "Habits"
      },
@@ -5366,20 +5674,24 @@
       "label": ""
      },
      {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
+      "to": "screen/exams",
+      "label": "Finals"
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "screen/home",
+      "label": "since-more"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/EarlierConversations",
@@ -5388,10 +5700,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
      },
      {
       "to": "page/SessionSheet",
@@ -5458,7 +5766,12 @@
      }
     ],
     "from": [
-     "screen/home"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/home",
+     "screen/subject"
     ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
@@ -5931,6 +6244,10 @@
       "label": "Actions"
      },
      {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
+     },
+     {
       "to": "page/TimetableEditor",
       "label": "Timetable Editor"
      },
@@ -6224,6 +6541,9 @@
       "label": "Weekly Goals"
      }
     ],
+    "from": [
+     "screen/habits"
+    ],
     "files": [
      "Sources/Time/TimeViews.swift"
     ],
@@ -6337,6 +6657,9 @@
       "label": "Laptop Chat"
      }
     ],
+    "from": [
+     "screen/today"
+    ],
     "files": [
      "Sources/Screens/HomeView.swift"
     ],
@@ -6390,6 +6713,10 @@
     ],
     "presses": 2,
     "links": [
+     {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
      {
       "to": "page/ZipView",
       "label": "Zip"
@@ -6507,8 +6834,12 @@
       "label": "Gate"
      },
      {
-      "to": "page/SystemPicksSheet",
-      "label": "System Picks"
+      "to": "screen/school",
+      "label": "results-school-…"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "screen/school",
@@ -6560,6 +6891,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -6807,6 +7142,10 @@
       "label": "Files"
      },
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      },
@@ -6821,6 +7160,10 @@
      {
       "to": "page/NotebookEntrySheet",
       "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
      },
      {
       "to": "page/StudyBlockView",
@@ -6915,6 +7258,22 @@
       "label": "Money"
      },
      {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
@@ -6964,6 +7323,7 @@
      }
     ],
     "from": [
+     "screen/brainHub",
      "screen/home",
      "screen/second",
      "screen/today"
@@ -7432,8 +7792,13 @@
     "id": "screen/exams",
     "label": "Exams",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Today",
+     "Finals"
+    ],
+    "presses": 2,
+    "viaLink": true,
     "links": [
      {
       "to": "page/AllPapersView",
@@ -7447,6 +7812,9 @@
       "to": "screen/studyUnit",
       "label": "forecast-move"
      }
+    ],
+    "from": [
+     "screen/today"
     ],
     "files": [
      "Sources/Study/ExamsView.swift"
@@ -7463,6 +7831,12 @@
      "Habits"
     ],
     "presses": 2,
+    "links": [
+     {
+      "to": "screen/time",
+      "label": ""
+     }
+    ],
     "from": [
      "screen/today"
     ],
@@ -7595,6 +7969,17 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/mytools",
+    "label": "Mytools",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/MyTools/MyToolsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/learn",
     "label": "A class › Learn",
     "group": "Opened from a page",
@@ -7632,6 +8017,7 @@
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
+     "screen/brainHub",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -7701,8 +8087,8 @@
       "label": ""
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
      },
      {
       "to": "screen/bank",
@@ -7727,6 +8113,79 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/brainHub",
+    "label": "Brain Hub",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Learn this unit"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainTopic",
+    "label": "Brain Topic",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainMap",
+    "label": "Brain Map",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/brainHub"
+    ],
+    "files": [
+     "Sources/Ideas/BrainMap.swift"
+    ]
+   },
+   {
     "id": "page/EveningShutdownSheet",
     "label": "Evening Shutdown (over Today)",
     "group": "Opened over a page",
@@ -7737,12 +8196,66 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/WeeklyReviewSheet",
+      "label": "Weekly Review"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     }
+    ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
-     "Sources/Screens/YourDay.swift"
+     "Sources/Screens/ShutdownSheet.swift"
+    ]
+   },
+   {
+    "id": "page/LessonPlayerView",
+    "label": "Lesson Player (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Lesson Player"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ChemLabView",
+     "page/EconHome",
+     "page/EveningShutdownSheet",
+     "screen/browser",
+     "screen/home",
+     "screen/learn",
+     "screen/second",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Study/LessonVideoViews.swift"
     ]
    },
    {
@@ -7766,57 +8279,6 @@
     ]
    },
    {
-    "id": "page/LessonPlayerView",
-    "label": "Lesson Player (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Lesson Player"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/ChemLabView",
-     "page/EconHome",
-     "screen/browser",
-     "screen/home",
-     "screen/learn",
-     "screen/second",
-     "screen/studyTheme",
-     "screen/studyUnit",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ShutdownSheet",
-    "label": "Shutdown (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Shutdown"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/WeeklyReviewSheet",
-      "label": "Weekly Review"
-     }
-    ],
-    "from": [
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/ShutdownSheet.swift"
-    ]
-   },
-   {
     "id": "page/ClaudeKeyForm",
     "label": "Claude Key Form (over Today)",
     "group": "Opened over a page",
@@ -7828,6 +8290,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/EveningShutdownSheet",
      "page/FileAsSheetView",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -7844,60 +8307,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
-    ]
-   },
-   {
-    "id": "page/EarlierConversations",
-    "label": "Earlier Conversations (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Earlier Conversations"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/LaptopChatReader",
-      "label": "Laptop Chat Reader"
-     }
-    ],
-    "from": [
-     "page/ChemLabView",
-     "screen/claude",
-     "screen/home",
-     "screen/learn",
-     "screen/school",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/LaptopChatSheet",
-    "label": "Laptop Chat (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Laptop Chat"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/ChemLabView",
-     "screen/claude",
-     "screen/home",
-     "screen/learn",
-     "screen/school",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeChatView.swift"
     ]
    },
    {
@@ -7934,6 +8343,62 @@
     ],
     "files": [
      "Sources/Claude/ClaudeMemoryView.swift"
+    ]
+   },
+   {
+    "id": "page/EarlierConversations",
+    "label": "Earlier Conversations (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Earlier Conversations"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/LaptopChatReader",
+      "label": "Laptop Chat Reader"
+     }
+    ],
+    "from": [
+     "page/ChemLabView",
+     "page/EveningShutdownSheet",
+     "screen/claude",
+     "screen/home",
+     "screen/learn",
+     "screen/school",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeChatView.swift"
+    ]
+   },
+   {
+    "id": "page/LaptopChatSheet",
+    "label": "Laptop Chat (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Laptop Chat"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ChemLabView",
+     "page/EveningShutdownSheet",
+     "screen/claude",
+     "screen/home",
+     "screen/learn",
+     "screen/school",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeChatView.swift"
     ]
    },
    {
@@ -7981,12 +8446,18 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     }
+    ],
     "from": [
-     "page/ShutdownSheet",
+     "page/EveningShutdownSheet",
      "screen/planner"
     ],
     "files": [
-     "Sources/Screens/PlanTools.swift"
+     "Sources/Screens/WeeklyReviewSheet.swift"
     ]
    },
    {
@@ -8025,6 +8496,8 @@
      }
     ],
     "from": [
+     "page/EveningShutdownSheet",
+     "page/WeeklyReviewSheet",
      "screen/calendar"
     ],
     "files": [
@@ -9024,6 +9497,25 @@
     ]
    },
    {
+    "id": "page/LaptopRemoteView",
+    "label": "Laptop Remote (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Laptop Remote"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Sync/LaptopRemote.swift"
+    ]
+   },
+   {
     "id": "page/TimetableEditor",
     "label": "Settings › Timetable Editor",
     "group": "Settings",
@@ -9166,8 +9658,32 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
     "from": [
      "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -9190,6 +9706,26 @@
      {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      }
     ],
     "from": [
@@ -9362,6 +9898,26 @@
     ]
    },
    {
+    "id": "page/LinkedSheet",
+    "label": "Linked (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Linked"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
     "id": "page/ZipView",
     "label": "Zip (over Files)",
     "group": "Opened over a page",
@@ -9519,22 +10075,23 @@
     ]
    },
    {
-    "id": "page/SystemPicksSheet",
-    "label": "System Picks (over Applications)",
+    "id": "page/PicksSheet",
+    "label": "Picks (over Applications)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
      "Go",
      "Applications",
-     "System Picks"
+     "Picks"
     ],
     "presses": 3,
     "viaLink": true,
     "from": [
-     "screen/applications"
+     "screen/applications",
+     "screen/school"
     ],
     "files": [
-     "Sources/Applications/ApplicationsView.swift"
+     "Sources/Applications/YourPicks.swift"
     ]
    },
    {
@@ -9628,9 +10185,14 @@
      }
     ],
     "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
      "screen/recordings",
      "screen/studyTheme",
-     "screen/studyUnit"
+     "screen/studyUnit",
+     "screen/subject"
     ],
     "files": [
      "Sources/Recordings/RecordingsView.swift"
@@ -9655,7 +10217,12 @@
      }
     ],
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -9674,7 +10241,12 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -9841,6 +10413,50 @@
     ],
     "files": [
      "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/KeptThing",
+    "label": "A class › Kept Thing",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Kept Thing"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "screen/brainTopic",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/PersonOverview.swift"
     ]
    },
    {

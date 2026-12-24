@@ -1,8 +1,8 @@
-// covers: Sources/Screens/SettingsView.swift, NC/SettingsFind.swift, Sources/Time/TimeViews.swift, Sources/Time/TimeTracker.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
+// covers: Sources/Screens/SettingsView.swift, NC/SettingsFind.swift, Sources/Time/TimeViews.swift, Sources/Time/TimeTracker.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Applications/SeasonView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
 import XCTest
 
 /// The Dec 4 2026 improvement rounds on the iPad: Settings has a find field that narrows its sections, the Time screen starts a
-/// timer on one of today's tasks when none runs, and the Applications runway (its right edge fades). The screenshots ("rounds-…")
+/// timer on one of today's tasks when none runs, and the Applications season. The screenshots ("rounds-…")
 /// are printed in the ui-check log for the thread to show. Skips itself on the iPhone.
 final class RoundsPadTests: XCTestCase {
     let app = XCUIApplication()

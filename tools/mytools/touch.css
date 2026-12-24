@@ -1,0 +1,9 @@
+/* What a finger needs over the laptop's sizes: bigger words, and buttons and ticks a thumb hits. Every tool gets it, whoever wrote it. */
+:root { --fs-tiny: 12px; --fs-small: 13px; --fs-meta: 13px; --fs-ui: 14.5px; --fs-control: 15px; --fs-body: 16px; --fs-lead: 17px; --fs-h2: 20px; }
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body { font-size: var(--fs-body); padding: 20px 24px 104px; } /* (the undo bar, and the iPhone's +, float over its foot) */
+@media (max-width: 700px) { body { padding: 16px 16px 104px; } }
+.btn { min-height: 40px; } .btn.sm { min-height: 34px; } .ibtn { min-width: 36px; min-height: 36px; } .seg button { min-height: 34px; }
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select { height: 40px; }
+.tk { position: relative; } .tk::before { content: ''; position: absolute; inset: -12px; }
+button, .trow, [draggable="true"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

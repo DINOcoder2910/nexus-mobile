@@ -17,6 +17,9 @@ final class WhatChangedModel {
 
     var groups: [WhatChanged.Group] { WhatChanged.shown(all, seen: seen) }
 
+    /// Today's rows: what came in and what Claude changed since yesterday, seen on Home or not (he wants it in both places)
+    var sinceYesterday: [WhatChanged.Line] { all.filter { !$0.kind.roadmap }.flatMap(\.lines) }
+
     private static func kept() -> WhatChanged.Seen {
         let d = UserDefaults.standard
         return .start(at: d.object(forKey: seenKey) as? Date, ids: d.stringArray(forKey: idsKey) ?? [], now: Date())
@@ -120,7 +123,7 @@ struct WhatChangedBlock: View {
 
     private func row(_ l: WhatChanged.Line) -> some View {
         let who: Text = Text(l.who).font(.nx(.subheadline, .semibold))
-        return Button { follow(l.to) } label: {
+        return Button { Self.follow(l.to, store, go) } label: {
             (who + Text(l.text))
                 .font(.nx(.subheadline))
                 .foregroundStyle(Kit.ink)
@@ -142,7 +145,8 @@ struct WhatChangedBlock: View {
         }
     }
 
-    private func follow(_ to: WhatChanged.Target) {
+    /// Opens what a line is about.
+    static func follow(_ to: WhatChanged.Target, _ store: NexusStore, _ go: (Screen) -> Void) {
         switch to {
         case .task(let id): if let t = store.task(id) { store.open(t) }
         case .mail(let id): MailLinks.open(id: id)

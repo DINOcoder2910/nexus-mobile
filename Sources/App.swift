@@ -183,10 +183,11 @@ struct WindowRoot: View {
         RootView(start: start)
             .overlay(alignment: .topLeading) { DataInSign() }
             .environment(store)
-            // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
+            // calls (Messages): the ring card and the call panels over every screen, touchable only where they are; under the
+            // status bar, where the ring card's buttons took no tap on an iPhone
             .overlay {
                 if MessagesService.shared.setUp {
-                    CallOverlay().ignoresSafeArea().allowsHitTesting(CallState.shared.active)
+                    CallOverlay().ignoresSafeArea(.all, edges: [.horizontal, .bottom]).allowsHitTesting(CallState.shared.active)
                 }
             }
     }
@@ -246,6 +247,8 @@ enum Screen: Hashable, Codable {
     /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
     /// backend papers.rs, papers/library.json)
     case library
+    /// Your tools: small tools Claude makes for him on his own data (Sources/MyTools; backend mytools.rs, Tools/): "" the place, else one tool
+    case mytools(String)
     /// A class's Learn (Sources/Learn) at a place: "" the course map, "unit:<code>" a unit's lessons, a lesson's id (Go anywhere's lessons)
     case learn(String, String)
     /// Notifications: the focus mode and the modes, Claude's sweep and what Claude did on its own, with Undo (Sources/Notices)
@@ -254,6 +257,9 @@ enum Screen: Hashable, Codable {
     case launcher
     /// The Second screen: the laptop's calm page for a device propped beside it (Sources/Screens/SecondScreenView.swift)
     case second
+    /// The linked Brain (Sources/Ideas/BrainLinked.swift, BrainMap.swift): a hub's page by its key, a person's or topic's page by its
+    /// name, and the map of everything linked, opened on a thing by its key ("" the whole of it)
+    case brainHub(String), brainTopic(String), brainMap(String)
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -534,6 +540,8 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        // Your tools, or one of them (the toast when Claude has made one)
+        case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
         case "reports": screen = .reports
         case "browser": screen = .browser
         case "messages": screen = .messages
@@ -560,6 +568,8 @@ struct RootView: View {
         case .task: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
         case .sayIt: if writable { store.sayIt = true }
         case .search: store.goAnywhere = true
+        case .place(IntroCourse.id) where !store.snapshot.introCourse:
+            store.toast = .init(message: "The \(IntroCourse.name) isn't in this folder.")
         case .place(let id): if let s = PhoneLauncherGrid.screen(id) { screen = s }
         }
     }
@@ -580,14 +590,21 @@ struct RootView: View {
                 tabRow
                 GeometryReader { geo in
                     HStack(spacing: 0) {
+                        // (a tab dragged to the page's left side shows there, Dec 18 2026)
+                        if tabs.besideLeft, let b = tabs.tab(tabs.beside) {
+                            besidePane(b).frame(width: max(280, geo.size.width * tabs.besideShare))
+                            besideDivider(geo.size.width)
+                        }
                         mainColumn
-                        if let b = tabs.tab(tabs.beside) {
+                        if !tabs.besideLeft, let b = tabs.tab(tabs.beside) {
                             besideDivider(geo.size.width)
                             besidePane(b).frame(width: max(280, geo.size.width * tabs.besideShare))
                         }
                         // an opened task beside the screen (Open as: Side panel, the default; TaskOpen.swift)
                         TaskBeside(width: geo.size.width)
                     }
+                    .overlay(alignment: .trailing) { dockAndFloat(geo.size) }
+                    .overlay { if tabs.dragging != nil { TabDropZones(tabs: tabs, place: placeTab) } }
                 }
             }
         }
@@ -640,7 +657,8 @@ struct RootView: View {
             store.openBoard = nil
             if !detailPath.isEmpty { detailPath = [] }
         })
-        .modifier(TabsAround(active: tabs.active, open: { s in openTab(s, front: false) }, openWeb: openWebTab))
+        .modifier(TabsAround(active: tabs.active, open: { s in openTab(s, front: false) }, openWeb: openWebTab,
+                             tabs: tabs, writing: store.openBoard != nil, openFront: { s in openTab(s, front: true) }))
     }
 
     /// The tabs' part of the window, in a modifier of its own (the split view's chain is long enough already).
@@ -648,17 +666,25 @@ struct RootView: View {
         let active: UUID
         let open: (Screen) -> Void
         let openWeb: (Notification) -> Void
+        let tabs: NavTabs
+        let writing: Bool
+        let openFront: (Screen) -> Void
         func body(content: Content) -> some View {
             content
                 .environment(\.openInNewTab, open)
                 .environment(\.browserTab, active)
                 .onReceive(NotificationCenter.default.publisher(for: NavTabs.openWeb), perform: openWeb)
+                // the folded row's handle, in the status bar's strip over the whole window (out of the column, whose top is
+                // under its navigation bar), so folded the row takes no room (Dec 18 2026)
+                .overlay(alignment: .top) {
+                    if !(writing ? tabs.peek : tabs.shown) { TabHandle(tabs: tabs, writing: writing, open: openFront) }
+                }
         }
     }
 
     /// a web page's link that opens a new window (in front), or its hold menu's Open in new tab (behind): a tab of this window's
     private func openWebTab(_ n: Notification) {
-        guard let u = n.userInfo?["url"] as? URL, let from = n.userInfo?["from"] as? UUID, tabs.index(from) != nil else { return }
+        guard let u = n.userInfo?["url"] as? URL, let from = n.userInfo?["from"] as? UUID, tabs.tab(from) != nil else { return }
         keepTab()
         let t = tabs.add(.browser, after: from)
         BrowserModel.page(t.id).open(u)
@@ -687,7 +713,8 @@ struct RootView: View {
                besideIt: { id in withAnimation(.snappy) { tabs.beside = id } },
                window: { t in openTabWindow(t) },
                open: { s in openTab(s, front: true) },
-               writing: store.openBoard != nil)
+               writing: store.openBoard != nil,
+               place: placeTab)
             .onChange(of: store.openBoard?.path) { _, _ in tabs.peek = false }
     }
 
@@ -724,7 +751,8 @@ struct RootView: View {
     /// the tabs kept from the last run (NavTabs.Kept): each web tab's page loads when it shows, the one you were on shows now
     private func bringBackTabs(_ kept: NavTabs.Kept) {
         tabs.list = kept.list
-        for t in kept.list { if let w = t.web, let u = URL(string: w) { BrowserModel.page(t.id).restore(u) } }
+        tabs.docked = kept.docked ?? []
+        for t in kept.list + tabs.docked { if let w = t.web, let u = URL(string: w) { BrowserModel.page(t.id).restore(u) } }
         guard let t = tabs.tab(kept.active) else { return }
         tabs.active = t.id
         if t.screen != screen { pendingTab = t; screen = t.screen } else { applyTab(t) }
@@ -749,8 +777,92 @@ struct RootView: View {
             showTab(next)
         }
         if tabs.beside == id { tabs.beside = nil }
+        if tabs.floating == id { tabs.floating = nil }
         tabs.list.removeAll { $0.id == id }
+        tabs.docked.removeAll { $0.id == id }
         BrowserModel.drop(id)
+    }
+
+    /// (Dec 18 2026, his "dragging tabs to split and dock and overlay doesnt work") a tab dragged onto the page, or its hold menu:
+    /// beside the one you're on (either side), floating over the page, or on the dock at the right edge. The tab you're on, moved
+    /// away, leaves the tab he was on before it showing; a board stays a tab (its pens want the whole column).
+    private func placeTab(_ z: TabPlace, _ id: UUID) {
+        tabs.dragging = nil
+        guard let t = tabs.tab(id) else { return }
+        let live = id == tabs.active ? liveTab : t
+        if live.board != nil { store.toast = .init(message: "A board stays a tab: hold it for Open in a new window"); return }
+        if id == tabs.active {
+            guard let other = tabs.neighbour(id) else { store.toast = .init(message: "Open another tab first"); return }
+            showTab(other)
+        }
+        withAnimation(.snappy) {
+            switch z {
+            case .left, .right:
+                if tabs.docked.contains(where: { $0.id == id }) { tabs.undock(id) }
+                tabs.besideLeft = z == .left
+                tabs.beside = id
+            case .float, .dock:
+                tabs.dock(id, open: z == .float)
+            }
+        }
+    }
+
+    /// the dock's strip at the page's right edge, and the docked tab floating over the page beside it
+    @ViewBuilder
+    private func dockAndFloat(_ size: CGSize) -> some View {
+        let wide: CGFloat = floatWidth(size.width)
+        let high: CGFloat = max(300, size.height - 24)
+        if !tabs.docked.isEmpty {
+            HStack(alignment: .center, spacing: 8) {
+                if let f = tabs.tab(tabs.floating), tabs.docked.contains(where: { $0.id == f.id }) {
+                    floatPane(f)
+                        .frame(width: wide, height: high)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+                DockStrip(tabs: tabs, place: placeTab, close: closeTab)
+            }
+            .padding(.trailing, 8)
+        }
+    }
+
+    private func floatWidth(_ width: CGFloat) -> CGFloat {
+        let share: CGFloat = width * 0.46
+        return min(620, max(320, share))
+    }
+
+    /// a docked tab over the page: its place and pages (links open in it), with Show beside, Back to the tabs and fold
+    private func floatPane(_ t: NavTab) -> some View {
+        let id = t.id
+        let go: (Screen) -> Void = { s in besideGo(id, s) }
+        // (no pushes here either: see besidePane)
+        return NavigationStack {
+            screenView(t.top, go: go)
+            .id(t.top)
+            .toolbar {
+                if !t.path.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { besideBack(id) } label: { Label("Back", systemImage: "chevron.left") }
+                            .accessibilityIdentifier("tabs-float-page-back")
+                    }
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { placeTab(.right, id) } label: { Image(systemName: "rectangle.split.2x1") }
+                        .accessibilityLabel("Show beside").accessibilityIdentifier("tabs-float-beside")
+                    Button { withAnimation(.snappy) { tabs.undock(id) } } label: { Image(systemName: "arrow.up.square") }
+                        .accessibilityLabel("Back to the tabs").accessibilityIdentifier("tabs-float-back")
+                    Button { withAnimation(.snappy) { tabs.floating = nil } } label: { Image(systemName: "chevron.right") }
+                        .accessibilityLabel("Fold into the dock").accessibilityIdentifier("tabs-float-fold")
+                }
+            }
+        }
+        .environment(\.browserTab, id)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Kit.faint.opacity(0.35), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
+        // (contain: the page inside keeps its own ids)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tabs-float")
+        .id(t.id)
     }
 
     /// a tab in a window of its own (iPadOS moves and sizes it): its place, or its web page
@@ -768,7 +880,7 @@ struct RootView: View {
             .overlay(Capsule().fill(Kit.faint).frame(width: 4, height: 44))
             .contentShape(Rectangle())
             .gesture(DragGesture().onChanged { v in
-                let share = tabs.besideShare - v.translation.width / max(width, 1)
+                let share = tabs.besideShare + (tabs.besideLeft ? 1 : -1) * v.translation.width / max(width, 1)
                 tabs.besideShare = min(0.7, max(0.3, share))
             })
             .accessibilityLabel("Share the width").accessibilityIdentifier("tabs-beside-divider")
@@ -802,18 +914,18 @@ struct RootView: View {
         .id(t.id)
     }
 
-    /// Back in the tab beside: the page under the top one
+    /// Back in the tab beside or floating: the page under the top one
     private func besideBack(_ id: UUID) {
-        guard let i = tabs.index(id), !tabs.list[i].path.isEmpty else { return }
-        tabs.list[i].path.removeLast()
+        guard let t = tabs.tab(id), !t.path.isEmpty else { return }
+        tabs.setPath(id, Array(t.path.dropLast()))
     }
 
     /// a link in the tab beside: on top of its pages there (a page already among them goes back to it; its own place, to the start)
     private func besideGo(_ id: UUID, _ s: Screen) {
-        guard let i = tabs.index(id) else { return }
-        var p = tabs.list[i].path
-        if s == tabs.list[i].screen { p = [] } else if let k = p.lastIndex(of: s) { p.removeSubrange((k + 1)...) } else { p.append(s) }
-        tabs.list[i].path = p
+        guard let t = tabs.tab(id) else { return }
+        var p = t.path
+        if s == t.screen { p = [] } else if let k = p.lastIndex(of: s) { p.removeSubrange((k + 1)...) } else { p.append(s) }
+        tabs.setPath(id, p)
     }
 
     /// The screen and the pages opened from it, with Back between them.
@@ -935,7 +1047,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .courses: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .courses, .brainHub, .brainTopic, .brainMap: return false
         case .files(let path): return path.isEmpty
         default: return true
         }
@@ -985,11 +1097,16 @@ struct RootView: View {
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .mytools(let id): return id.isEmpty ? "Your tools (small tools Claude made for him: Tools/)" : "his own tool \(id) (Tools/\(id)/)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
+        case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
+        case .brainHub(let key): return "a hub's page in the Brain (\(key)) and what is linked to it"
+        case .brainTopic(let name): return "\(name)'s page in the Brain (brain/topics/\(name).md)"
+        case .brainMap(let key): return "the Brain's map of everything linked" + (key.isEmpty ? "" : ", at \(key)")
         }
     }
 
@@ -1143,17 +1260,23 @@ struct RootView: View {
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()
-            case .habits: HabitsView()
+            case .habits: HabitsView(go: go)
             case .printer: SmartHomeView(printer: true)
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
             case .reports: ReportsView()
             case .library: LibraryView()
+            case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
             case .learn(let id, let at):
-                if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
+                if let w = store.workstream(id) { LearnView(workstream: w, at: at) }
+                else if id == IntroCourse.id { IntroCoursePage(at: at) }
+                else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
             case .launcher: PhoneLauncher(open: go)
             case .second: SecondScreenView(go: go)
+            case .brainHub(let key): BrainHubPage(key: key, go: go)
+            case .brainTopic(let name): BrainTopicScreen(name: name)
+            case .brainMap(let key): BrainMapPage(focus: key)
             }
         }
     }
@@ -1194,6 +1317,10 @@ struct RootView: View {
             .badge(store.snapshot.isDataFolder ? store.planning.openCount(nil) : 0)
             .tag(PhoneTab.go)
         }
+        // a link in something over the tabs (an open task's Linked rows) opens on the tab that shows, with Back to where you were
+        .onReceive(NotificationCenter.default.publisher(for: PagePushes.name)) { n in
+            if let s = n.userInfo?["screen"] as? Screen { pushOnPhone(s) }
+        }
         // Claude opened from a screen (Today's menu, a task, Plan with Claude's result): a sheet over the tabs
         .sheet(isPresented: Binding(get: { ClaudeChatSession.shared.presented != nil }, set: { if !$0 { ClaudeChatSession.shared.presented = nil } })) {
             NavigationStack {
@@ -1215,6 +1342,16 @@ struct RootView: View {
         case .study where StudyLibrary.shared.hasStudy: tab = .study; studyPath = []
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
         default: morePath.append(s)
+        }
+    }
+
+    private func pushOnPhone(_ s: Screen) {
+        switch tab {
+        case .today: todayPath.append(s)
+        case .calendar: calendarPath.append(s)
+        case .study: studyPath.append(s)
+        case .subjects: subjectsPath.append(s)
+        case .go: morePath.append(s)
         }
     }
 
@@ -1264,7 +1401,8 @@ struct RootView: View {
             // (Go's own first screen shows the timer, with Stop, itself)
             let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
             let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
-            if (recording || timing) && path.wrappedValue.last != .claude && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+            // (nor over the box you write in: Claude's and Messages' are down there)
+            if (recording || timing) && path.wrappedValue.last != .claude && path.wrappedValue.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
                 VStack(alignment: .leading, spacing: 8) {
                     if recording { RecordingPill() }
                     if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -1321,6 +1459,8 @@ private struct PhoneFoot: ViewModifier {
     private var bare: Bool {
         switch top {
         case .claude, .calendar, .messages, .browser, .youtube: return true
+        // (a tool's own page leaves that room itself)
+        case .mytools(let id): return !id.isEmpty
         case nil: return tab == .calendar || tab == .go
         default: return false
         }

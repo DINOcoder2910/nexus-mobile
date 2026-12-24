@@ -75,6 +75,10 @@ struct Sidebar: View {
                     .listStyle(.sidebar)
                     // shorter rows (Dec 1 2026: the places alone took the whole first screen, the subjects below the fold)
                     .environment(\.defaultMinListRowHeight, 36)
+                    // (Dec 18 2026, his "the spacing between Classes, IAs, Projects is too much") the sections sit close: a folded
+                    // group took ~54 pt for one line (a tall header plus the gap between sections)
+                    .environment(\.defaultMinListHeaderHeight, 26)
+                    .listSectionSpacing(.compact)
                     .animation(Kit.spring, value: inside)
                     .animation(Kit.spring, value: inNotebook)
                 }
@@ -252,6 +256,7 @@ struct Sidebar: View {
                         ForEach(list) { w in subject(w) }
                     } header: {
                         Text(g.label).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                            .accessibilityIdentifier("sidebar-group-\(g.id)")
                             .contextMenu {
                                 Button { wsActions.ask(.create(group: g.id)) } label: { Label("New workstream in \(g.label)…", systemImage: "plus") }
                                     .disabled(s.readOnlyReason != nil)
@@ -297,7 +302,7 @@ struct Sidebar: View {
             if s.isDataFolder { NotebooksList(actions: notebookActions, pushes: pushes, tree: notebookTree) }
             row(.boardSearch, "Search boards", "text.magnifyingglass", count: nil)
         } header: {
-            Text("Notebooks").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+            Text("Notebooks").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).accessibilityIdentifier("sidebar-group-notebooks")
         }
 
         // More: the rows he moved out of the way (places, subjects), one tap away, and Edit sidebar
@@ -368,6 +373,9 @@ struct Sidebar: View {
         }
         if s.isDataFolder && StudyLibrary.shared.hasStudy {
             out.append(.init(id: "study", screen: .study, title: "Study", icon: "rectangle.on.rectangle.angled", count: StudyLibrary.shared.dueTotal))
+        }
+        if s.introCourse {
+            out.append(.init(id: IntroCourse.id, screen: .learn(IntroCourse.id, ""), title: IntroCourse.name, icon: "atom", count: nil, ax: "sidebar-physics10"))
         }
         if s.isDataFolder && !pushes {
             // the Claude place (Dec 21 2026, was an icon at the foot): its count is what today's brief says needs you

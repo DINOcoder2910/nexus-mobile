@@ -76,6 +76,16 @@ final class ToolTests: XCTestCase {
         XCTAssertNil(ToolCatalog.message("not json"))
         XCTAssertEqual(ToolCatalog.message("{\"nexus\":\"tool\",\"type\":\"need\",\"src\":\"assets/plot.png\"}"), .need("assets/plot.png"))
         XCTAssertNil(ToolCatalog.message("{\"nexus\":\"tool\",\"type\":\"need\"}"))
+        XCTAssertEqual(ToolCatalog.message("{\"nexus\":\"tool\",\"type\":\"did\",\"id\":\"ipad1\",\"results\":[null,\"no part x\"]}"), .did(id: "ipad1", results: [nil, "no part x"]))
+        XCTAssertEqual(ToolCatalog.message("{\"nexus\":\"tool\",\"type\":\"models\",\"lines\":[\"maths/a: A\"]}"), .models(["maths/a: A"]))
+    }
+
+    /// The tutor's cards: known (so a board shows them, at their own size), never in the Tools list, and told what to do by a message.
+    func testTheTutorsCards() {
+        for t in ToolCatalog.tutorCards { XCTAssertNil(ToolCatalog.tool(named: t.name)); XCTAssertNotNil(ToolCatalog.known(named: t.name)) }
+        XCTAssertEqual(ToolCatalog.item(id: "a", src: "nexus:tool/live", x: 0, y: 0).json["w"]?.number, 720)
+        XCTAssertEqual(ToolCatalog.doScript([.object([("do", .string("reset"))])], id: "ipad1"),
+                       "window.postMessage({\"nexus\":\"tool\",\"type\":\"do\",\"id\":\"ipad1\",\"actions\":[{\"do\":\"reset\"}]}, '*'); true;")
     }
 
     /// A Cells card (Dec 12 2026, the laptop's cells tool): offered on the iPad, and only its board's assets/ plots handed to it

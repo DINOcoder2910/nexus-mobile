@@ -224,9 +224,9 @@ private struct SkyPicture: View {
     }
 }
 
-// MARK: the air
+// MARK: the air (the evening shutdown and the weekly review draw theirs with it too: DoneSky.swift)
 
-private struct SkyBack: View {
+struct SkyBack: View {
     let colours: SkyColours
     let stars: Bool
 
@@ -241,7 +241,7 @@ private struct SkyBack: View {
     }
 }
 
-private struct SkyGround: View {
+struct SkyGround: View {
     let colours: SkyColours
 
     var body: some View {
@@ -281,7 +281,7 @@ private struct SkyStars: View {
 }
 
 /// The day's way over the sky, from the horizon up and down again: `to` 0.4 is what has been of it by then.
-private struct SkyWay: Shape {
+struct SkyWay: Shape {
     var to: Double = 1
 
     func path(in r: CGRect) -> Path {
@@ -296,18 +296,21 @@ private struct SkyWay: Shape {
     }
 
     static func point(_ t: CGFloat, in r: CGRect) -> CGPoint {
-        let d: CGFloat = 2 * t - 1
-        return CGPoint(x: r.minX + r.width * t, y: r.minY + r.height * d * d)
+        let p = DoneStars.onPath(Double(t))
+        return CGPoint(x: r.minX + r.width * CGFloat(p.x), y: r.minY + r.height * CGFloat(p.y))
     }
 }
 
 /// The way and the sun on it (at night the moon). It glides to its place once, when Home opens; not with Reduce Motion.
-private struct SkyAir: View {
+struct SkyAir: View {
     let at: Double
     let night: Bool
     let colours: SkyColours
     /// how far its glow goes
     let reach: CGFloat
+    /// how wide the sun is; nil leaves it out (a day of the week that isn't today)
+    var orb: CGFloat? = 34
+    var line: CGFloat = 2
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var risen = false
 
@@ -315,10 +318,10 @@ private struct SkyAir: View {
         GeometryReader { g in
             let p = SkyWay.point(CGFloat(at), in: CGRect(origin: .zero, size: g.size))
             ZStack {
-                glow.position(p).offset(slide).opacity(risen ? 1 : 0)
-                SkyWay().stroke(colours.words.opacity(0.38), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0.1, 8]))
-                SkyWay(to: at).stroke(colours.words.opacity(0.7), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                sun.position(p).offset(slide).opacity(risen ? 1 : 0)
+                if orb != nil { glow.position(p).offset(slide).opacity(risen ? 1 : 0) }
+                SkyWay().stroke(colours.words.opacity(0.38), style: StrokeStyle(lineWidth: line, lineCap: .round, dash: [0.1, 4 * line]))
+                SkyWay(to: at).stroke(colours.words.opacity(0.7), style: StrokeStyle(lineWidth: line, lineCap: .round))
+                if let orb { sun(orb).position(p).offset(slide).opacity(risen ? 1 : 0) }
             }
         }
         .allowsHitTesting(false)
@@ -343,13 +346,13 @@ private struct SkyAir: View {
             .frame(width: reach * 2, height: reach * 2)
     }
 
-    private var sun: some View {
+    private func sun(_ wide: CGFloat) -> some View {
         let shade: [Color] = night ? [.white, colours.sun, Color(uiColor: Theme.uiColor("#C9CBE0"))] : [.white, colours.sun, colours.sun]
         return Circle()
-            .fill(RadialGradient(colors: shade, center: UnitPoint(x: 0.4, y: 0.36), startRadius: 0, endRadius: 24))
-            .frame(width: 34, height: 34)
-            .background { Circle().fill(colours.glow.opacity(0.35)).padding(-6) }
-            .shadow(color: colours.glow.opacity(0.75), radius: 16)
+            .fill(RadialGradient(colors: shade, center: UnitPoint(x: 0.4, y: 0.36), startRadius: 0, endRadius: wide * 24 / 34))
+            .frame(width: wide, height: wide)
+            .background { Circle().fill(colours.glow.opacity(0.35)).padding(-wide * 6 / 34) }
+            .shadow(color: colours.glow.opacity(0.75), radius: wide * 16 / 34)
     }
 }
 

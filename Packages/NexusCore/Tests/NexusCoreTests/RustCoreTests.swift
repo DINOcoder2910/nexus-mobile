@@ -43,7 +43,7 @@ final class RustCoreTests: XCTestCase {
 
     func testThePromptIsTheCores() {
         XCTAssertEqual(TutorSteps.prompt, RustCore.stepsPrompt)
-        XCTAssertTrue(TutorSteps.prompt.hasPrefix("Drawing steps: each step is one JSON object."))
+        XCTAssertTrue(TutorSteps.prompt.hasPrefix("Drawing steps: each is one JSON object on its own line"))
         XCTAssertFalse(TutorSteps.iPadPrompt.contains("\nOn the screen"))
     }
 

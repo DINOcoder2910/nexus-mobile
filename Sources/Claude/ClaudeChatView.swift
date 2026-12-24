@@ -38,8 +38,7 @@ struct ClaudeChatView: View {
             inputBar(c)
         }
         .background(Kit.page)
-        .navigationTitle(conversation == "apps" ? "Applications · Claude" : "Claude")
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(ScreenTitle(title: inColumn ? nil : conversation == "apps" ? "Applications · Claude" : "Claude"))
         .toolbar { if !inColumn { toolbar(c) } }
         .sheet(isPresented: $showEarlier) { EarlierConversations(conversation: conversation) }
         // a laptop chat found in the one box opens over the Claude screen (not the column or the iPhone's sheet)
@@ -47,6 +46,14 @@ struct ClaudeChatView: View {
         .onAppear { if let context { c.context = context } }
         // the conversation closed: talking stops with it (the microphone never stays on unseen)
         .onDisappear { if TalkSession.shared.phase != .off && TalkSession.shared.key == conversation { TalkSession.shared.stop() } }
+    }
+
+    /// A column has no title of its own: beside a pushed page (a school's), even closed, it took the page's name in the bar.
+    private struct ScreenTitle: ViewModifier {
+        let title: String?
+        func body(content: Content) -> some View {
+            if let title { content.navigationTitle(title).navigationBarTitleDisplayMode(.inline) } else { content }
+        }
     }
 
     private var laptopShown: Binding<Bool> {

@@ -22,9 +22,10 @@ struct LookAlikesCard: View {
     private var by: String { Device.isPhone ? "iphone" : "ipad" }
 
     var body: some View {
-        let pairs = Array(Self.pairs(planning).filter { !skipped.contains($0.id) }.prefix(4))
+        // one at a time, so the tasks still start on the first screen; the next comes once this one is answered
+        let pairs = Self.pairs(planning).filter { !skipped.contains($0.id) }
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(pairs) { p in pair(p) }
+            if let p = pairs.first { pair(p, more: pairs.count - 1).id(p.id) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(pairs.isEmpty ? "" : "look-alikes")
@@ -44,11 +45,11 @@ struct LookAlikesCard: View {
         }
     }
 
-    private func pair(_ p: Pair) -> some View {
+    private func pair(_ p: Pair, more: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { head; Spacer(minLength: 8); buttons(p) }
-                VStack(alignment: .leading, spacing: 8) { head; buttons(p) }
+                HStack(spacing: 8) { head(more); Spacer(minLength: 8); buttons(p) }
+                VStack(alignment: .leading, spacing: 8) { head(more); buttons(p) }
             }
             ForEach([p.a, p.b]) { t in
                 TaskRow(task: t, swipes: .none, testId: "look-alike-task")
@@ -66,10 +67,11 @@ struct LookAlikesCard: View {
         .accessibilityIdentifier("look-alike")
     }
 
-    private var head: some View {
+    private func head(_ more: Int) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "square.on.square").font(.system(size: 13))
             Text("These look like the same task").font(.nx(.subheadline, .semibold))
+            if more > 0 { Text("\(more) more after").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
         }
         .foregroundStyle(Kit.ink)
     }

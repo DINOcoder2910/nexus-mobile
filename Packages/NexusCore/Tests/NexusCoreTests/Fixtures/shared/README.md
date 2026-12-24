@@ -19,6 +19,10 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 
 - `parts/cases.json`: Claude's answers with Nexus parts (`desktop/src/claude/partslang.ts`, NexusCore `ClaudeParts.swift`): a reply cut into
   words and ```ui blocks, a block's small OpenUI Lang read into its root part (`dev/unit-claude-parts.mjs` runs them on the laptop).
+- `clients.json`: a client's files in the data folder (`docs/clients.md`) and what both apps read out of them: unread, the last item, each
+  computer's version and whether it is behind, how many drafts, the requests' counts, who has each update, the badge (`expect`); each person's
+  drafts in order (`drafts`); and what changing a draft leaves in its file (`edits`: `was` under `id`, given `text`, is `gives` under `newId`
+  or the same id). The backend's `clients::tests` runs `clientsList`, `clientPerson` and `clientDraft` on them, NexusCore's `ClientsTests.swift` `Clients.all`.
 - `repeat/`: repeating tasks (`every:`; the core's `repeat.rs`, NexusCore `Repeat` and `Planning`). `cases.json` `falls`: the rule's next
   day from a day, whether it is live and whether it falls that day (the old app's `parseEvery` runs these too); `ticks`: the `ticked:`
   list after a tick or untick of a day. `plan/`: a data folder and `case.json` with Today's plan and the days ahead with repeats on
@@ -46,6 +50,11 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   stretch of speech means (words, send with what came before it, scratch, clear, stop, accept / reject while a change waits, stop
   the reading); `wake`, what came after "Hey Nexus" (laptop only); `echo`, a stretch heard during the reading that is its own voice.
 
+- `mail-needs/cases.json`: the time sums of Mail's Needs you (`desktop/src/mail/needstime.ts`, NexusCore `MailNeeds.swift`): `waited`, how long
+  in words; `due`, the day a mail's words mean; `line`, where a time or a day stands on the line; `clusters`, those that share a place.
+  How long ago is in minutes or days and a mail's time is a wall clock without a zone, so the answers hold in every time zone
+  (`dev/unit-mail-needs.mjs` runs them in four).
+
 - `memory-evidence/cases.json`: where each fact in Claude's memory came from (`docs/sync.md` "Claude's memory and its weekly tidy"; the
   backend's `claudemem.rs`, NexusCore `ClaudeMemory.swift`): `parse`, a topic file read as its facts with the source lines indented
   under each (the first where it came from, each later one a time it was seen again); `source`, the line `remember` writes (Rust only,
@@ -53,6 +62,15 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 
 nexus-mobile's runner also sends every case through the Rust core as the iPad builds it (`core/ffi`, UniFFI), so the iPad's copy of the
 core passes the same answers as its own Swift.
+
+- `season/cases.json`: the Applications Tracker's season (`desktop/src/apps/season.ts`, run by `dev/unit-season.mjs`; NexusCore
+  `Season.swift`): `seasons`, schools as their workstream.yaml has them with their open tasks, and what stands on the line (`points`:
+  kind, day, last day, each mark's id, done and total), the work under each deadline (`gates`), what has no date; `fold` and `tighten`,
+  a narrow line; `place` and `columns`, where each date and each opened deadline goes. Invented school names only.
+
+- `task-when/cases.json`: the day a task falls on, Tasks' By day sections and its line of days (`desktop/src/screens/taskWhen.ts`, run by
+  `dev/unit-task-when.mjs`; NexusCore `TaskWhen.swift`): `when`, late (past its deadline, or its planned day went by with none ahead) or
+  its next day, planned or due, whichever comes first; `missed`, whether a planned day went by. `clocks` are days round a clock change.
 
 ## Adding a case or a rule
 
