@@ -602,11 +602,24 @@ extension Apps {
         let n = appCount(schools.filter(\.applying))
         return CapStatus(n: n, max: maxApplying, over: n > maxApplying, atMax: n >= maxApplying)
     }
-    /// Starting `round` at `schoolId` while another applying school has a binding ED: the warning, else nil.
+    /// The binding round a school still holds him to: none once it deferred, waitlisted or turned him down, or he withdrew.
+    static func boundRound(_ s: School) -> (round: String, admitted: Bool)? {
+        let d = AppsResults.decision(s.raw)
+        guard s.applying, let r = d?.round ?? s.round, binding.contains(r), d == nil || d?.result == "admitted" else { return nil }
+        return (r, d != nil)
+    }
+    /// Starting a binding `round` at `schoolId` while another school holds him: the warning, else nil. A yes in a binding round rules
+    /// out any other; with no answer yet only the same round clashes, since an ED2 beside an ED still open is the plan for a no.
     public static func edConflict(_ schools: [School], schoolId: String, round: String) -> String? {
-        guard round == "ed", let other = schools.first(where: { $0.applying && $0.id != schoolId && $0.round == "ed" }) else { return nil }
-        let me = schools.first { $0.id == schoolId }
-        return "\(other.short) ED is binding. You can only be bound to one school, so applying ED to \(me?.short ?? "this school") as well would break the ED agreement. Choose RD or EA there, or move \(other.short) first."
+        guard binding.contains(round) else { return nil }
+        let me = schools.first { $0.id == schoolId }?.short ?? "this school"
+        let new = roundNames[round] ?? round.uppercased()
+        let held = schools.filter { $0.id != schoolId }.compactMap { s in boundRound(s).map { (s: s, round: $0.round, admitted: $0.admitted) } }
+        if let yes = held.first(where: \.admitted) {
+            return "\(yes.s.short) admitted you in \(roundNames[yes.round] ?? yes.round.uppercased()), which is binding. Applying \(new) to \(me) as well would break that agreement."
+        }
+        guard let other = held.first(where: { $0.round == round }) else { return nil }
+        return "\(other.s.short) \(new) is binding. You can only be bound to one school, so applying \(new) to \(me) as well would break the \(new) agreement. Choose RD or EA there, or move \(other.s.short) first."
     }
 }
 

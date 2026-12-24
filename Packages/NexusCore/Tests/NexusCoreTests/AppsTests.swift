@@ -72,6 +72,28 @@ final class AppsTests: XCTestCase {
         XCTAssertNil(Apps.edConflict(m.schools, schoolId: "northwestern", round: "ed"))
     }
 
+    /// Who holds him to an early decision, by where the other school stands (the laptop's rule, Dec 23 2026).
+    func testWhoStillBinds() {
+        func school(_ id: String, _ round: String, _ result: String? = nil, in was: String? = nil) -> School {
+            var s = School(id: id, path: "", tasksPath: "", folder: "", name: id, short: id)
+            s.applying = true; s.round = round
+            if let result {
+                var d: [(String, JSONValue)] = [("result", .string(result))]
+                if let was { d.append(("round", .string(was))) }
+                s.raw = .object([("decision", .object(d))])
+            }
+            return s
+        }
+        func clash(_ other: School, _ round: String) -> Bool { Apps.edConflict([other, school("Me", "rd")], schoolId: "Me", round: round) != nil }
+        XCTAssertTrue(clash(school("A", "ed"), "ed")); XCTAssertFalse(clash(school("A", "ed"), "ed2"), "an ED2 beside an open ED is a plan")
+        XCTAssertTrue(clash(school("A", "ed2"), "ed2")); XCTAssertFalse(clash(school("A", "ed2"), "ed"))
+        for r in ["deferred", "waitlisted", "denied", "withdrawn"] {
+            XCTAssertFalse(clash(school("A", "ed", r), "ed") || clash(school("A", "ed", r), "ed2"), "\(r) frees him")
+        }
+        XCTAssertTrue(clash(school("A", "ed", "admitted"), "ed2"), "a yes in a binding round holds"); XCTAssertTrue(clash(school("A", "rd", "admitted", in: "ed"), "ed2"))
+        XCTAssertFalse(clash(school("A", "ea", "admitted"), "ed2")); XCTAssertFalse(clash(school("A", "ed", "admitted"), "rd"))
+    }
+
     func testWorkRunwayBoardAndOrder() throws {
         let (_, m) = model()
         func by(_ id: String) -> WorkItem? { m.items.first { $0.id == id } }

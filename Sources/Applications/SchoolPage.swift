@@ -203,7 +203,7 @@ struct SchoolPage: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The day you want it done by, before the real deadline.") }
-        .confirmationDialog("Applying ED to \(s.short)?", isPresented: Binding(get: { confirmStart != nil }, set: { if !$0 { confirmStart = nil } }), titleVisibility: .visible) {
+        .confirmationDialog("Applying \(Apps.roundNames[confirmStart ?? "ed"] ?? "ED") to \(s.short)?", isPresented: Binding(get: { confirmStart != nil }, set: { if !$0 { confirmStart = nil } }), titleVisibility: .visible) {
             Button("Start applying anyway") { if let k = confirmStart { start(s, k) } }
         } message: { Text(confirmStart.flatMap { Apps.edConflict(m.schools, schoolId: s.id, round: $0) } ?? "") }
     }

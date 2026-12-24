@@ -51,7 +51,7 @@ extension AppStorage where V: RawRepresentable, V.RawValue == String { public in
 @propertyWrapper @dynamicMemberLookup public struct Bindable<V: AnyObject & Observable> { public init(wrappedValue: V) { fatalError() }; public init(_ v: V) { fatalError() }; public var wrappedValue: V; public var projectedValue: Bindable<V> { self }; public subscript<S>(dynamicMember k: ReferenceWritableKeyPath<V, S>) -> Binding<S> { fatalError() } }
 @propertyWrapper public struct Namespace: DynamicProperty { public init() {}; public struct ID: Hashable {}; public var wrappedValue: ID { ID() } }
 public protocol EnvironmentKey { associatedtype Value; static var defaultValue: Value { get } }
-public struct EnvironmentValues { public subscript<K: EnvironmentKey>(k: K.Type) -> K.Value { get { fatalError() } set {} }
+public struct EnvironmentValues { public subscript<T: AnyObject & Observable>(objectType: T.Type) -> T? { get { nil } set {} }; public subscript<K: EnvironmentKey>(k: K.Type) -> K.Value { get { fatalError() } set {} }
   public var horizontalSizeClass: UserInterfaceSizeClass?; public var verticalSizeClass: UserInterfaceSizeClass?; public var dynamicTypeSize: DynamicTypeSize; public var colorScheme: ColorScheme; public var dismiss: DismissAction; public var openURL: OpenURLAction; public var accessibilityReduceMotion: Bool { false }; public var accessibilityReduceTransparency: Bool { false }; public var scenePhase: ScenePhase; public var isEnabled: Bool; public var displayScale: CGFloat; public var isPresented: Bool { false }; public var legibilityWeight: LegibilityWeight?; public var accessibilityDifferentiateWithoutColor: Bool { false }; public var colorSchemeContrast: ColorSchemeContrast { .standard }; public var accessibilityVoiceOverEnabled: Bool { false }; public var locale: Locale; public var calendar: Calendar; public var editMode: Binding<EditMode>? }
 public enum EditMode { case active, inactive }
 public enum ColorSchemeContrast { case standard, increased }
@@ -89,7 +89,7 @@ public struct Font: Hashable, Sendable { public enum TextStyle: CaseIterable, Se
   public static let largeTitle = Font(), title = Font(), title2 = Font(), title3 = Font(), headline = Font(), subheadline = Font(), body = Font(), callout = Font(), footnote = Font(), caption = Font(), caption2 = Font()
   public static func system(size: CGFloat, weight: Weight? = nil, design: Design? = nil) -> Font { Font() }; public static func system(_ s: TextStyle, design: Design? = nil, weight: Weight? = nil) -> Font { Font() }; public static func custom(_ n: String, size: CGFloat, relativeTo: TextStyle) -> Font { Font() }; public static func custom(_ n: String, fixedSize: CGFloat) -> Font { Font() }; public func weight(_ w: Weight) -> Font { self }; public func bold() -> Font { self }; public func italic() -> Font { self }; public func monospacedDigit() -> Font { self }; public init(_ f: UIFont) {}; init() {} }
 // shapes
-public struct Path: Shape, Equatable { nonisolated public init() {}; nonisolated public init(_ r: CGRect) {}; nonisolated public init(roundedRect: CGRect, cornerRadius: CGFloat) {}; nonisolated public init(ellipseIn: CGRect) {}; nonisolated public init(_ f: (inout Path) -> Void) {}
+public struct Path: Shape, Equatable { nonisolated public var isEmpty: Bool { true }; nonisolated public init() {}; nonisolated public init(_ r: CGRect) {}; nonisolated public init(roundedRect: CGRect, cornerRadius: CGFloat) {}; nonisolated public init(ellipseIn: CGRect) {}; nonisolated public init(_ f: (inout Path) -> Void) {}
   nonisolated public func path(in r: CGRect) -> Path { self }
   nonisolated public mutating func move(to: CGPoint) {}; nonisolated public mutating func addLine(to: CGPoint) {}; nonisolated public mutating func addLines(_ p: [CGPoint]) {}; nonisolated public mutating func addCurve(to: CGPoint, control1: CGPoint, control2: CGPoint) {}; nonisolated public mutating func addQuadCurve(to: CGPoint, control: CGPoint) {}; nonisolated public mutating func addRect(_ r: CGRect) {}; nonisolated public mutating func addEllipse(in: CGRect) {}; nonisolated public mutating func addArc(center: CGPoint, radius: CGFloat, startAngle: Angle, endAngle: Angle, clockwise: Bool) {}; nonisolated public mutating func closeSubpath() {}; nonisolated public mutating func addPath(_ p: Path) {}; nonisolated public mutating func addRoundedRect(in: CGRect, cornerSize: CGSize) {}
   nonisolated public var boundingRect: CGRect { .zero }; nonisolated public func trimmedPath(from: CGFloat, to: CGFloat) -> Path { self } }
@@ -155,7 +155,7 @@ public struct VStackLayout: Layout { public init(alignment: HorizontalAlignment 
 public struct AnyLayout: Layout { public init<L: Layout>(_ l: L) {}; public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize { .zero }; public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {} }
 public struct Spacer: _P { public init(minLength: CGFloat? = nil) {} }
 public struct Divider: _P { public init() {} }
-public struct GeometryProxy { public var size: CGSize { .zero }; public var safeAreaInsets: EdgeInsets { EdgeInsets() }; public func frame<S: CoordinateSpaceProtocol>(in: S) -> CGRect { .zero } }
+public struct GeometryProxy { public subscript<T>(_ a: Anchor<T>) -> T { fatalError() }; public var size: CGSize { .zero }; public var safeAreaInsets: EdgeInsets { EdgeInsets() }; public func frame<S: CoordinateSpaceProtocol>(in: S) -> CGRect { .zero } }
 public protocol CoordinateSpaceProtocol {}
 public struct NamedCoordinateSpace: CoordinateSpaceProtocol {}
 public struct GlobalCoordinateSpace: CoordinateSpaceProtocol {}
@@ -687,4 +687,19 @@ extension Font { public struct Width: Hashable, Sendable { public var value: CGF
 extension View { nonisolated public func fontWidth(_ w: Font.Width?) -> some View { EmptyView() } }
 extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace { public static var scrollView: Self { Self() }; public static func scrollView(axis: Axis) -> Self { Self() } }
 extension View { nonisolated public func listRowSeparatorTint(_ c: Color?, edges: VerticalEdge.Set = .all) -> some View { EmptyView() }; nonisolated public func listSectionSeparator(_ v: Visibility, edges: VerticalEdge.Set = .all) -> some View { EmptyView() } }
-public enum PopoverAttachmentAnchor { case point(UnitPoint) }
+
+// preferences and anchors
+public protocol PreferenceKey { associatedtype Value; static var defaultValue: Value { get }; static func reduce(value: inout Value, nextValue: () -> Value) }
+extension PreferenceKey where Value: ExpressibleByNilLiteral { public static var defaultValue: Value { nil } }
+public struct Anchor<Value>: @unchecked Sendable { public struct Source: Sendable {} }
+extension Anchor.Source where Value == CGRect { public static var bounds: Anchor<CGRect>.Source { .init() }; public static func rect(_ r: CGRect) -> Anchor<CGRect>.Source { .init() } }
+extension Anchor.Source where Value == CGPoint { public static var topLeading: Anchor<CGPoint>.Source { .init() }; public static var top: Anchor<CGPoint>.Source { .init() }; public static var topTrailing: Anchor<CGPoint>.Source { .init() }; public static var leading: Anchor<CGPoint>.Source { .init() }; public static var center: Anchor<CGPoint>.Source { .init() }; public static var trailing: Anchor<CGPoint>.Source { .init() }; public static var bottomLeading: Anchor<CGPoint>.Source { .init() }; public static var bottom: Anchor<CGPoint>.Source { .init() }; public static var bottomTrailing: Anchor<CGPoint>.Source { .init() } }
+extension View {
+  nonisolated public func preference<K: PreferenceKey>(key: K.Type = K.self, value: K.Value) -> some View { M2() }
+  nonisolated public func anchorPreference<A, K: PreferenceKey>(key _: K.Type = K.self, value: Anchor<A>.Source, transform: @escaping (Anchor<A>) -> K.Value) -> some View { M2() }
+  nonisolated public func onPreferenceChange<K: PreferenceKey>(_ key: K.Type = K.self, perform: @escaping (K.Value) -> Void) -> some View where K.Value: Equatable { M2() }
+  nonisolated public func overlayPreferenceValue<K: PreferenceKey, V: View>(_ key: K.Type = K.self, alignment: Alignment = .center, @ViewBuilder _ transform: @escaping (K.Value) -> V) -> some View { M2() }
+  nonisolated public func backgroundPreferenceValue<K: PreferenceKey, V: View>(_ key: K.Type = K.self, alignment: Alignment = .center, @ViewBuilder _ transform: @escaping (K.Value) -> V) -> some View { M2() }
+}
+extension UIColor { public convenience init(_ color: Color) { self.init(white: 0, alpha: 1) } }
+public enum PopoverAttachmentAnchor { case rect(Anchor<CGRect>.Source), point(UnitPoint) }

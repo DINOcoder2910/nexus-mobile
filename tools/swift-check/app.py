@@ -40,7 +40,8 @@ def swiftc():
     found = shutil.which('swiftc') or os.path.join(home, 'usr/bin/swiftc')
     if not os.path.exists(found):
         sys.exit('no swiftc: run  sh tools/swift-check/check.sh --get  once')
-    return os.path.realpath(found) if shutil.which('swiftc') else found
+    # a link on the PATH leads to the toolchain, whose own swiftc is a link to swift-driver: that one goes by the name it is called with
+    return os.path.join(os.path.dirname(os.path.realpath(found)), 'swiftc')
 
 
 def swift_files(root, *folders):
