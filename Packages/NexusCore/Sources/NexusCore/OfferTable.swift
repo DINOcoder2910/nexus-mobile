@@ -23,9 +23,7 @@ public enum OfferTable {
     public static func isGoing(_ s: School) -> Bool { SchoolStretch.committed(s) != nil }
 
     /// Early decision and the like: an admit he said yes to by applying.
-    public static func isBinding(_ s: School) -> Bool {
-        (AppsResults.decision(s.raw)?.round ?? s.round).map { Apps.binding.contains($0) } ?? false
-    }
+    public static func isBinding(_ s: School) -> Bool { SchoolStretch.binds(s) }
 
     /// The admits: the one he is going to first, then the cheapest, then by name.
     public static func admits(_ schools: [School]) -> [School] {
