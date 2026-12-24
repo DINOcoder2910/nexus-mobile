@@ -111,7 +111,7 @@ struct TaskRow: View {
                     if let below { below }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 13)
-                .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: hours.isEmpty ? 88 : 72, alignment: .topLeading) // Home's are only words and chips
                 .background(Kit.page, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(inline ? color.opacity(0.45) : Kit.line, lineWidth: inline ? 1.5 : 1))
                 .shadow(color: .black.opacity(0.04), radius: 2, y: 1)

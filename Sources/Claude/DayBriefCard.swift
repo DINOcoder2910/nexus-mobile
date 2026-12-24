@@ -76,13 +76,16 @@ struct DayBriefCard: View {
     var body: some View {
         let base = DayBrief.build(store.planning)
         let written = writer.text(today: store.today)
+        let words: String = written ?? (plain ? DayBrief.underSky(base) : base.text)
         VStack(alignment: .leading, spacing: 10) {
             if showsGreeting { Text(base.greeting).font(.nx(.title2, .semibold)) }
             if plain { Text("Day brief").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted) }
-            Text(written ?? base.text)
-                .font(.nx(.body))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("day-brief")
+            if !words.isEmpty {
+                Text(words)
+                    .font(.nx(.body))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("day-brief")
+            }
             HStack(spacing: 10) {
                 if written != nil {
                     Label("Written by Claude", systemImage: "sparkles").font(.nx(.caption)).foregroundStyle(Theme.claude)

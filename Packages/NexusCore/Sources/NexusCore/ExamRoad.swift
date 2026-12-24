@@ -197,6 +197,8 @@ public enum ExamRoad {
         /// the space round everything, round the calendar, and between two months
         public var pad: Double
         public var inset: Double
+        /// the subjects' column is too narrow for a name and its day on one line: the day goes under the name
+        public var stacked: Bool { left < 290 }
         public static let gap: Double = 20
         public static let monthGap: Double = 18
     }
@@ -206,7 +208,7 @@ public enum ExamRoad {
     public static func shape(width: Double, phone: Bool) -> Shape {
         let beside = width >= 620
         let pad: Double = beside ? 20 : 12, inset: Double = beside ? 14 : 8
-        let left: Double = !beside ? width - 2 * pad : width >= 1060 ? 300 : 250
+        let left: Double = !beside ? width - 2 * pad : width >= 1060 ? 300 : width >= 800 ? 276 : 250
         let outer: Double = beside ? width - 2 * pad - left - Shape.gap : width - 2 * pad
         let inside = max(0, outer - 2 * inset)
         let least: Double = phone ? 40 : 28
