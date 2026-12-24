@@ -1136,6 +1136,7 @@ struct TomorrowClasses: View {
 
 /// Home's Needs you: one row per place with something waiting, the most pressing first, each opening where it is dealt with.
 struct NeedsYouCard: View {
+    @Environment(NexusStore.self) private var store
     var go: (Screen) -> Void = { _ in }
 
     struct Need: Identifiable {
@@ -1145,10 +1146,12 @@ struct NeedsYouCard: View {
         let text: String
         let sub: String
         let to: Screen
+        /// the page of Clients it opens
+        var page: ClientPage?
     }
 
     var body: some View {
-        let rows = Self.rows(home: DayLibrary.shared.home, side: DayLibrary.shared.side, replies: MailService.shared.needsReply.count)
+        let rows = Self.rows(home: DayLibrary.shared.home, side: DayLibrary.shared.side, replies: MailService.shared.needsReply.count, clients: ClientsLibrary.shared.clients)
         let confirming: Bool = !DayLibrary.shared.radar.isEmpty
         let note: String? = Self.note(rows.count, confirming: confirming)
         VStack(alignment: .leading, spacing: 8) {
@@ -1159,7 +1162,7 @@ struct NeedsYouCard: View {
             } else if !rows.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(rows) { r in
-                        Button { go(r.to) } label: { line(r) }
+                        Button { open(r) } label: { line(r) }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("needs-you-\(r.id)")
                         if r.id != rows.last?.id { Divider().padding(.leading, 40) }
@@ -1172,6 +1175,13 @@ struct NeedsYouCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("needs-you")
+        .task(id: store.snapshot.loadedAt) { await ClientsLibrary.shared.load(store.folder) }
+    }
+
+    /// A client's row opens that client's requests, or what its co-developers built.
+    private func open(_ r: Need) {
+        if let p = r.page { ClientsLibrary.shared.ask = p }
+        go(r.to)
     }
 
     /// "3 things, the most pressing first"; "all clear" only when To confirm has nothing either.
@@ -1196,8 +1206,8 @@ struct NeedsYouCard: View {
         .contentShape(Rectangle())
     }
 
-    /// The laptop's `needsYou` rows (NeedsYou.tsx), for what the iPad has: the day, people, applications, the Inbox, cards, recordings.
-    static func rows(home v: JSONValue?, side: JSONValue?, replies: Int) -> [Need] {
+    /// The laptop's `needsYou` rows (NeedsYou.tsx), for what the iPad has: the day, people, clients' fixes, applications, the Inbox, cards, recordings.
+    static func rows(home v: JSONValue?, side: JSONValue?, replies: Int, clients: [Client] = []) -> [Need] {
         var out: [Need] = []
         guard let v else { return out }
         let due = v["dueToday"]?.int ?? 0
@@ -1212,6 +1222,20 @@ struct NeedsYouCard: View {
         }
         if replies > 0 {
             out.append(Need(id: "reply", icon: "bubble.left.and.bubble.right", n: replies, text: "waiting on your reply", sub: "in Mail and WhatsApp", to: .mail))
+        }
+        for c in clients {
+            let (ready, stuck) = (c.requests.ready, c.requests.stuck)
+            guard ready + stuck > 0 else { continue }
+            let text: String = stuck == 0 ? (ready == 1 ? "fix to look at" : "fixes to look at") : ready == 0 ? (stuck == 1 ? "fix is stuck" : "fixes are stuck") : "requests to look at"
+            out.append(Need(id: "clients-\(c.id)", icon: "briefcase", n: ready + stuck, text: text, sub: "for \(c.name)", to: .clients, page: .requests(client: c.id, open: nil)))
+        }
+        // what co-developers sent, not looked at yet
+        for c in clients where c.newBuilds > 0 {
+            let from: [ClientPerson] = c.people.filter { $0.builds.new > 0 }
+            let one: ClientBuildCounts.Newest? = c.newBuilds == 1 ? from.first?.builds.newest : nil
+            let sub: String = one.map { "\(from.first?.name ?? "") \($0.text)" } ?? "from \(DayWords.names(from.map(\.name), max: 3))"
+            out.append(Need(id: "clients-builds-\(c.id)", icon: "terminal", n: c.newBuilds, text: c.newBuilds == 1 ? "build to look at" : "builds to look at",
+                            sub: sub, to: .clients, page: .builds(client: c.id, person: nil, open: one?.key)))
         }
         let quiet = v["waits"]?["quiet"]?.array ?? []
         if !quiet.isEmpty {

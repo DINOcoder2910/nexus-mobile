@@ -1333,6 +1333,30 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/clients",
+    "label": "Clients",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Clients"
+    ],
+    "presses": 1,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/subject",
     "label": "A class",
     "group": "A class",
@@ -4372,6 +4396,56 @@
     ]
    },
    {
+    "id": "page/ClientPageView",
+    "label": "Clients › Client Page",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Page"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
+    "from": [
+     "page/ClientFeaturePage",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientFeaturePage",
+    "label": "Clients › Client Feature",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Feature"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     }
+    ],
+    "from": [
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientFeatureView.swift"
+    ]
+   },
+   {
     "id": "page/NotebookEntrySheet",
     "label": "Notebook Entry (over A class)",
     "group": "Opened over a page",
@@ -6627,6 +6701,31 @@
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/clients",
+    "label": "Clients",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients"
+    ],
+    "presses": 2,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
    },
@@ -9706,6 +9805,58 @@
     ],
     "files": [
      "Sources/Messages/StudyFriends.swift"
+    ]
+   },
+   {
+    "id": "page/ClientPageView",
+    "label": "Clients › Client Page",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Page"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
+    "from": [
+     "page/ClientFeaturePage",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientFeaturePage",
+    "label": "Clients › Client Feature",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Feature"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     }
+    ],
+    "from": [
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientFeatureView.swift"
     ]
    },
    {

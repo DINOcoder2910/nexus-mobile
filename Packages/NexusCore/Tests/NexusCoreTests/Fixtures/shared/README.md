@@ -19,6 +19,12 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 
 - `parts/cases.json`: Claude's answers with Nexus parts (`desktop/src/claude/partslang.ts`, NexusCore `ClaudeParts.swift`): a reply cut into
   words and ```ui blocks, a block's small OpenUI Lang read into its root part (`dev/unit-claude-parts.mjs` runs them on the laptop).
+- `desk-link.json`: the link to a client's app (`docs/clients.md`): two computers (a Mac, a Windows one), each one's signed update and `.deskupdate`, a message sealed to both and one to the Mac only, what the app sends, each one's status, and five envelopes
+  that must be refused, with throwaway keys. The app (`clients/wockhardt`), the hub (`hub/tests/clients.rs`) and the laptop check it.
+- `clients.json`: a client's files in the data folder (`docs/clients.md`) and what both apps read out of them: unread, the last item, each
+  computer's version and whether it is behind, how many drafts, the requests' counts, who has each update, the badge (`expect`); each person's
+  drafts in order (`drafts`); and what changing a draft leaves in its file (`edits`: `was` under `id`, given `text`, is `gives` under `newId`
+  or the same id). The backend's `clients::tests` runs `clientsList`, `clientPerson` and `clientDraft` on them, NexusCore's `ClientsTests.swift` `Clients.all`.
 - `repeat/`: repeating tasks (`every:`; the core's `repeat.rs`, NexusCore `Repeat` and `Planning`). `cases.json` `falls`: the rule's next
   day from a day, whether it is live and whether it falls that day (the old app's `parseEvery` runs these too); `ticks`: the `ticked:`
   list after a tick or untick of a day. `plan/`: a data folder and `case.json` with Today's plan and the days ahead with repeats on
@@ -45,6 +51,9 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 - `talk/cases.json`: Talk to Claude (the new app's `desktop/src/voice/talkwords.ts`, NexusCore `TalkWords.swift`): `read`, what one
   stretch of speech means (words, send with what came before it, scratch, clear, stop, accept / reject while a change waits, stop
   the reading); `wake`, what came after "Hey Nexus" (laptop only); `echo`, a stretch heard during the reading that is its own voice.
+
+- `access.json`: who gets which Nexus (`docs/access.md`): what opens, what a grant gives, a check-in, when an invitation may be used, the
+  7-day card. Written by `core/examples/access_cases.rs`, run by `core/tests/access.rs`; the starter, the website and clients' apps run it too.
 
 - `memory-evidence/cases.json`: where each fact in Claude's memory came from (`docs/sync.md` "Claude's memory and its weekly tidy"; the
   backend's `claudemem.rs`, NexusCore `ClaudeMemory.swift`): `parse`, a topic file read as its facts with the source lines indented
