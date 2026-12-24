@@ -232,6 +232,7 @@ final class ClaudeChatTests: XCTestCase {
         XCTAssertEqual(b.parts[1].text, "2 older items passed their dates without a plan; most look stale rather than late, and I can re-date or clear them with you.")
         XCTAssertEqual(b.parts[2].text, "Ms Settle's reply has been quiet for 2w.")
         XCTAssertEqual(b.parts[3].text, "The inbox has 1 thing to file.")
+        XCTAssertEqual(DayBrief.underSky(b), "Ms Settle's reply has been quiet for 2w.", "Home's other blocks say the rest")
         XCTAssertEqual(b.stats.slipped, 2)
         XCTAssertEqual(b.stats.stale, 1)
         XCTAssertEqual(b.stats.oldestWait, 15)
