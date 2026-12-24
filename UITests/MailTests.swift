@@ -534,7 +534,7 @@ class MailTests: XCTestCase {
     /// Dec 23 2026: Needs you, from the lists Mail keeps. On the iPad it is the reading side while nothing is open; on the iPhone one line
     /// over the Inbox opens it. The sentence, the line in time, Reply (the composer, no conversation opened), Make a task, a row opened.
     func needsYou(_ extra: [String], _ name: String) {
-        launch(["-NexusTestMailBusy"] + extra, tab: nil)
+        launch(["-NexusTestMailBusy"] + extra)
         openMail()
         XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 20), "the meeting mail isn't in the Inbox")
         if phone {
@@ -589,7 +589,9 @@ class MailTests: XCTestCase {
         // a row opens its mail; back (the iPhone) stands on Needs you again, and from there on the list
         let office = app.buttons["mail-needs-row-due-t13"].firstMatch
         var swipes = 0
-        while !(office.exists && office.isHittable) && swipes < 6 { element("mail-needs").swipeDown(velocity: .slow); swipes += 1 }
+        // clear of the bar over the page: a row half under it reads as hittable, and the tap lands on the page's title
+        let bar = app.navigationBars.firstMatch
+        while !(office.exists && office.isHittable && office.frame.minY > bar.frame.maxY) && swipes < 6 { element("mail-needs").swipeDown(velocity: .slow); swipes += 1 }
         office.tap()
         XCTAssertTrue(element("mail-subject").waitForExistence(timeout: 15), "the row didn't open the mail")
         if phone {

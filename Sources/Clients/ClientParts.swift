@@ -124,7 +124,8 @@ struct ClientBar: ViewModifier {
     var title: String
     func body(content: Content) -> some View {
         if pushed {
-            content.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            // the bar already stands clear of the list: a grouped list's own room above it left a hand's width of nothing on the iPhone
+            content.contentMargins(.top, 8, for: .scrollContent).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         } else {
             content
         }

@@ -135,12 +135,22 @@ private struct WeekSky: View {
         .padding(.horizontal, 10).padding(.top, 34).padding(.bottom, 10)
     }
 
+    private func name(_ ink: Color) -> some View {
+        Text(day.when == .today ? "Today" : TodayView.weekday(day.date, short: true)).font(.nx(.subheadline, .semibold)).foregroundStyle(ink)
+    }
+
     private func words(_ ink: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(day.when == .today ? "Today" : TodayView.weekday(day.date, short: true)).font(.nx(.subheadline, .semibold)).foregroundStyle(ink)
-                Spacer(minLength: 0)
-                if best { Text("most").font(.nx(.caption2, .medium)).foregroundStyle(Theme.key) }
+            // "most" stands beside the day only where both fit whole: its gold edge and the sentence over the week say it too
+            ViewThatFits(in: .horizontal) {
+                if best {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        name(ink)
+                        Spacer(minLength: 0)
+                        Text("most").font(.nx(.caption2, .medium)).foregroundStyle(Theme.key)
+                    }
+                }
+                name(ink)
             }
             if !ahead {
                 Text(day.stars.isEmpty ? "Nothing done" : "\(day.stars.count) done").font(.nx(.caption)).foregroundStyle(ink)

@@ -171,7 +171,8 @@ class ClientsTests: XCTestCase {
         guard phone else { return }
         // Back is the overview again, then the list
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(button("client-overview-updates").waitForExistence(timeout: 8), "Back didn't bring the overview")
+        XCTAssertTrue(button("client-overview-person-ravi").waitForExistence(timeout: 8), "Back didn't bring the overview")
+        reach(button("client-overview-updates"))
         press("client-overview-updates", "no Updates in the overview")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-version").firstMatch.waitForExistence(timeout: 10), "the updates didn't open")
     }
@@ -180,10 +181,17 @@ class ClientsTests: XCTestCase {
         press("client-name-northgate", "the client's name isn't a button")
         XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
         XCTAssertTrue(button("client-overview-person-ravi").exists, "Ravi isn't in the overview")
-        XCTAssertTrue(button("client-overview-requests").exists, "no Requests in the overview")
-        XCTAssertTrue(button("client-overview-access").exists, "no Invitations in the overview")
-        XCTAssertTrue(button("client-overview-updates").exists, "no Updates in the overview")
         shot("11-overview")
+        // under the people, below the iPhone's screen: a row off it isn't in the tree
+        for (row, what) in [("requests", "Requests"), ("access", "Invitations"), ("updates", "Updates")] {
+            let r = button("client-overview-" + row)
+            reach(r)
+            XCTAssertTrue(r.exists, "no \(what) in the overview")
+        }
+        guard phone else { return }
+        shot("11-overview-lower")
+        let asha = button("client-overview-person-asha")
+        for _ in 0..<4 where !(asha.exists && asha.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeDown() }
     }
 
     /// The Community's board: the asks by votes, the news with Claude's draft changed here, a request that is on it, and who has beta updates.
@@ -327,9 +335,10 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(button("client-access-end").waitForExistence(timeout: 8), "no End access")
         shot("26-person")
         button("client-access-end").tap()
-        let sure = app.buttons.matching(NSPredicate(format: "label == 'End access'"))
+        // the question's own button: the row that asked has the same words, and either can come first in the tree
+        let sure = app.buttons.matching(NSPredicate(format: "label == 'End access' AND identifier != 'client-access-end'")).firstMatch
         XCTAssertTrue(words("At their next check-in").waitForExistence(timeout: 6), "it doesn't say what ending does")
-        sure.element(boundBy: sure.count - 1).tap()
+        sure.tap()
         XCTAssertTrue(app.staticTexts["Tomas's access has ended"].firstMatch.waitForExistence(timeout: 15), "his access didn't end")
         press("client-access-done", "no Done on Tomas")
         let lena = button("client-access-person-p-7d02")
@@ -360,8 +369,11 @@ class ClientsTests: XCTestCase {
         shot("14-came-in")
         tomas.tap()
         XCTAssertTrue(app.staticTexts["client-access-has"].firstMatch.waitForExistence(timeout: 8), "what Tomas has didn't open")
-        XCTAssertTrue(words("Just for Tomas").waitForExistence(timeout: 5) || piece("client-access-feature-stock").exists, "his own change isn't marked")
         shot("15-what-he-gets")
+        let own = piece("client-access-feature-stock")
+        reach(own)
+        XCTAssertTrue(words("Just for Tomas").waitForExistence(timeout: 5) || own.exists, "his own change isn't marked")
+        if phone { shot("15-what-he-gets-lower") }
         press("client-access-done", "no Done")
         let office = button("client-access-version-office")
         reach(office)
