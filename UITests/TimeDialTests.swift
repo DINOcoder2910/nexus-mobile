@@ -132,11 +132,11 @@ class TimeDialTests: XCTestCase {
             while !(weeks.waitForExistence(timeout: 2) && weeks.isHittable) && swipes < 6 { scroll(); swipes += 1 }
             XCTAssertTrue(weeks.exists, "no five weeks of squares")
             XCTAssertTrue(app.descendants(matching: .any)["time-day-line"].firstMatch.exists, "no line of the day's hours")
-            // the iPhone's squares stand under the line: clear of the bar at the foot
-            if phone { scroll() }
             let squares = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time-square-'"))
             XCTAssertGreaterThan(squares.count, 28, "four whole weeks and this one's days so far")
             let yesterday = squares.element(boundBy: squares.count - 2)
+            // the iPhone's squares stand under the line: clear of the bar at the foot, and no further (scrolled past, they are gone)
+            if phone && yesterday.frame.maxY > app.frame.height * 0.8 { scroll() }
             XCTAssertFalse(yesterday.label.hasSuffix("nothing tracked"), "yesterday's sessions aren't on its square: \(yesterday.label)")
             yesterday.tap()
             XCTAssertTrue(yesterday.isSelected, "the tapped day isn't the one shown")

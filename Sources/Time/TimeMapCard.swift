@@ -71,11 +71,10 @@ struct TimeDayLine: View {
         var out: [Subject] = []
         for s in line {
             let w: Workstream? = workstream(s.entry).flatMap { store.workstream($0) }
-            let seconds: TimeInterval = (s.to - s.from) * 24 * 3600
             if let i = out.firstIndex(where: { $0.id == w?.id ?? "" }) {
-                out[i].seconds += seconds
+                out[i].seconds += s.seconds
             } else {
-                out.append(Subject(id: w?.id ?? "", name: w?.name ?? "No subject", color: color(s.entry), seconds: seconds))
+                out.append(Subject(id: w?.id ?? "", name: w?.name ?? "No subject", color: color(s.entry), seconds: s.seconds))
             }
         }
         return Array(out.sorted { $0.seconds > $1.seconds }.prefix(4))
