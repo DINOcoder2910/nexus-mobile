@@ -46,7 +46,8 @@ def main(result, out):
                     f.write(load(child))
 
     ids = [os.path.basename(f)[len("data.0~"):] for f in glob.glob(os.path.join(data, "data.0~*"))]
-    folders = [i for i in ids if load(i)[:8] == b'[{"type"']
+    # (a name and its type come in either order)
+    folders = [i for i in ids if load(i)[:8] in (b'[{"type"', b'[{"name"') and os.path.exists(os.path.join(data, "refs.0~" + i))]
     inside = {c for i in folders for c in children(i)}
     for n, i in enumerate(i for i in folders if i not in inside):
         walk(i, os.path.join(out, str(n)))

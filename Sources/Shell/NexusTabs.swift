@@ -50,7 +50,7 @@ final class NavTabs {
     @ObservationIgnored var row: CGRect = .zero
     @ObservationIgnored var chips: [UUID: CGRect] = [:]
     @ObservationIgnored var place: ((TabPlace, UUID) -> Void)?
-    @ObservationIgnored weak var catching: TabCatch?
+    @ObservationIgnored var catching: TabCatch?
     /// tabs docked at the right edge, out of the row: icons on a strip there (DockStrip), as the laptop's side docks
     var docked: [NavTab] = []
     /// the docked tab floating over the page now (tap its icon again, or fold it, and it goes back to its icon)
@@ -123,14 +123,15 @@ final class NavTabs {
 
     // MARK: dragged tabs (Dec 18 2026): the row's order, the page's sides, the dock
 
-    /// a tab lifted to be dragged: TabCatch knows which one, and the item is of a type nothing else takes (as text, Today's list and
-    /// hours swallowed it)
+    /// what a dragged tab is to the system: a type nothing else takes (as text, Today's list and hours swallowed it)
+    static let dragType = "app.nexus.tab"
+    /// a tab lifted to be dragged: TabCatch knows which one
     func lift(_ id: UUID) -> NSItemProvider {
-        TabTrace.note("held")
+        TestTrace.note("TABDRAG held")
         TabCatch.up(id, self)
         let words = id.uuidString
         let p = NSItemProvider()
-        p.registerDataRepresentation(forTypeIdentifier: "app.nexus.tab", visibility: .ownProcess) { give in
+        p.registerDataRepresentation(forTypeIdentifier: Self.dragType, visibility: .ownProcess) { give in
             give(Data(words.utf8), nil)
             return nil
         }
@@ -464,28 +465,39 @@ struct TabDropPage: ViewModifier {
 /// What a dragged tab is let go on: a clear view laid over the window while a tab is held, so nothing on the page takes the drag
 /// first (a page of its own under the row, a web page, a PDF: SwiftUI's onDrop around the page never heard of a tab, Dec 24 2026).
 /// Fingers go through it. Over the row it goes before the tab under it (a docked one comes back into the row).
+///
+/// A tab dragged once its hold menu is open: the menu stands over this view, so the windows themselves listen too (nothing else takes
+/// a tab, so its drag comes up to them), and still do when the next touch has taken the view away.
 final class TabCatch: UIView, UIDropInteractionDelegate {
     private weak var tabs: NavTabs?
+    private weak var ground: UIWindow?
     private let id: UUID
     private var over = false
-    fileprivate var nextTouch: NextTouch?
+    private var windows: [(UIWindow, UIInteraction)] = []
+    private var touch: NextTouch?
 
     /// As a tab is held: it may be for its hold menu, so this one goes with the next touch.
     static func up(_ id: UUID, _ tabs: NavTabs) {
         tabs.catching?.down()
         guard let window = tabs.page?.window else { return }
-        let v = TabCatch(id, tabs, window.bounds)
+        let v = TabCatch(id, tabs, window)
         window.addSubview(v)
-        let next = NextTouch { [weak v] in if v?.over == false { v?.down() } }
-        window.addGestureRecognizer(next)
-        v.nextTouch = next
+        let touch = NextTouch { [weak v] in if v?.over == false { v?.aside() } }
+        window.addGestureRecognizer(touch)
+        v.touch = touch
+        for w in window.windowScene?.windows ?? [window] {
+            let i = UIDropInteraction(delegate: v)
+            w.addInteraction(i)
+            v.windows.append((w, i))
+        }
         tabs.catching = v
     }
 
-    private init(_ id: UUID, _ tabs: NavTabs, _ frame: CGRect) {
+    private init(_ id: UUID, _ tabs: NavTabs, _ window: UIWindow) {
         self.id = id
         self.tabs = tabs
-        super.init(frame: frame)
+        ground = window
+        super.init(frame: window.bounds)
         backgroundColor = .clear
         isAccessibilityElement = false
         autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -495,17 +507,24 @@ final class TabCatch: UIView, UIDropInteractionDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not from a nib") }
 
-    private func down() {
-        tabs?.dragging = nil
-        tabs?.over = nil
-        if tabs?.catching === self { tabs?.catching = nil }
-        if let n = nextTouch { n.view?.removeGestureRecognizer(n) }
-        nextTouch = nil
+    /// Off the window: another drag (a sidebar row's, a task's) finds the page's own places again.
+    private func aside() {
+        TestTrace.note("TABDRAG aside")
+        if let t = touch { t.view?.removeGestureRecognizer(t) }
+        touch = nil
         removeFromSuperview()
     }
 
+    private func down() {
+        aside()
+        for (w, i) in windows { w.removeInteraction(i) }
+        windows = []
+        tabs?.dragging = nil
+        tabs?.over = nil
+        if tabs?.catching === self { tabs?.catching = nil }
+    }
+
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        TabTrace.note("hit \(event.map { String($0.type.rawValue) } ?? "none") at \(Int(point.x)),\(Int(point.y))")
         guard let event, spot(point) != nil else { return nil }
         switch event.type {
         case .hover, .scroll, .transform, .motion, .presses, .remoteControl: return nil
@@ -520,18 +539,20 @@ final class TabCatch: UIView, UIDropInteractionDelegate {
 
     private enum Spot { case row(UUID?), page(TabPlace) }
 
-    /// The row (and the tab there), or a part of the page; nil elsewhere (the sidebar).
+    /// The row (and the tab there), or a part of the page; nil elsewhere (the sidebar). `p`: in the window.
     private func spot(_ p: CGPoint) -> Spot? {
         guard let tabs else { return nil }
         if tabs.row.contains(p) { return .row(tabs.chips.first { $0.value.contains(p) }?.key) }
         guard let page = tabs.page, page.window != nil else { return nil }
-        let box: CGRect = page.convert(page.bounds, to: self)
+        let box: CGRect = page.convert(page.bounds, to: nil)
         return box.contains(p) ? .page(TabDropZones.zone(p.x - box.minX, box.width)) : nil
     }
 
-    private func see(_ p: CGPoint) {
+    private func spot(_ session: UIDropSession) -> Spot? { ground.flatMap { spot(session.location(in: $0)) } }
+
+    private func see(_ s: Spot?) {
         guard let tabs else { return }
-        if case .page(let z)? = spot(p) {
+        if case .page(let z)? = s {
             if tabs.dragging != id { tabs.dragging = id }
             if tabs.over != z { tabs.over = z }
         } else if tabs.dragging != nil {
@@ -542,25 +563,27 @@ final class TabCatch: UIView, UIDropInteractionDelegate {
 
     // MARK: the drag
 
-    func dropInteraction(_ i: UIDropInteraction, canHandle session: UIDropSession) -> Bool { session.localDragSession != nil }
+    func dropInteraction(_ i: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
+        session.localDragSession != nil && session.items.contains { $0.itemProvider.registeredTypeIdentifiers.contains(NavTabs.dragType) }
+    }
     func dropInteraction(_ i: UIDropInteraction, sessionDidEnter session: UIDropSession) {
-        TabTrace.note("in")
+        TestTrace.note("TABDRAG in \(i.view === self ? "the view" : "a window")")
         over = true
-        see(session.location(in: self))
+        see(spot(session))
     }
     func dropInteraction(_ i: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
-        let p: CGPoint = session.location(in: self)
-        see(p)
-        return UIDropProposal(operation: spot(p) == nil ? .cancel : session.allowsMoveOperation ? .move : .copy)
+        let s: Spot? = spot(session)
+        see(s)
+        return UIDropProposal(operation: s == nil ? .cancel : session.allowsMoveOperation ? .move : .copy)
     }
     func dropInteraction(_ i: UIDropInteraction, sessionDidExit session: UIDropSession) {
-        TabTrace.note("out")
+        TestTrace.note("TABDRAG out")
         tabs?.dragging = nil
         tabs?.over = nil
     }
     func dropInteraction(_ i: UIDropInteraction, performDrop session: UIDropSession) {
-        guard let tabs, let to = spot(session.location(in: self)) else { return }
-        TabTrace.note("let go on \(to)")
+        guard let tabs, let to = spot(session) else { return }
+        TestTrace.note("TABDRAG let go on \(to)")
         switch to {
         case .page(let z): tabs.place?(z, id)
         case .row(let before):
@@ -583,12 +606,6 @@ fileprivate final class NextTouch: UIGestureRecognizer {
         state = .failed
         DispatchQueue.main.async(execute: then)
     }
-}
-
-/// What a tab's drag does, in the app's log of a UI test run (ui-results' StandardOutputAndStandardError-app…).
-enum TabTrace {
-    private static let on = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-NexusTest") }
-    static func note(_ words: String) { if on { print("TABDRAG \(words)") } }
 }
 
 /// While a tab is dragged: the page shows where it can go, under the finger as it moves (left part: beside on the left; middle:

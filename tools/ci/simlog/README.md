@@ -5,7 +5,7 @@ simulator logged, minute by minute: whether a touch arrived, whether a drag bega
 
     pip install zstandard
     python3 -I tools/ci/simlog/tree.py pad.xcresult /tmp/tree
-    find /tmp/tree -name '*StandardOutputAndStandardError-app*'      # the app's prints (TABDRAG … for a dragged tab)
+    find /tmp/tree -name '*StandardOutputAndStandardError-app*'      # the app's prints (TestTrace: TABDRAG … for a dragged tab, UNDO …, STRETCH read …)
     cargo run --release --manifest-path tools/ci/simlog/Cargo.toml -- "$(find /tmp/tree -name system.logarchive)" > /tmp/log.txt
     grep druid /tmp/log.txt                                          # a drag's life; "Synthesizing event" is what the test did, and when
 

@@ -201,9 +201,9 @@ final class NexusTabsTests: XCTestCase {
         // the page under the row: from the row's left edge to the window's right
         let left = el("tabs-row").frame.minX - 10
         let width = w.frame.maxX - left
-        func drag(_ id: String, _ share: CGFloat) {
+        func drag(_ id: String, _ share: CGFloat, hold: TimeInterval = 0.6) {
             let to = w.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: left + width * share, dy: w.frame.height * 0.55))
-            el(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
+            el(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: hold, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
         }
 
         // the right part: beside the tab you're on
@@ -244,8 +244,8 @@ final class NexusTabsTests: XCTestCase {
         el("tab-1").press(forDuration: 0.6, thenDragTo: el("tab-0"), withVelocity: .slow, thenHoldForDuration: 0.8)
         XCTAssertTrue(el("tab-0").label.contains("Tasks"), "Tasks didn't move before Today: \(el("tab-0").label)")
 
-        // the right edge: docked, not floating
-        drag("tab-0", 0.97)
+        // the right edge: docked, not floating; held until its menu is open, then dragged, as a hand does it
+        drag("tab-0", 0.97, hold: 1.6)
         XCTAssertTrue(el("tabs-dock-0").waitForExistence(timeout: 5), "a tab dragged to the right edge didn't dock")
         XCTAssertFalse(el("tabs-float").exists, "docked at the edge, it floats")
         XCTAssertFalse(el("tab-1").exists, "the docked tab is still in the row")
