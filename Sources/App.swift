@@ -612,10 +612,11 @@ struct RootView: View {
                     .modifier(AboveUndoBar(rest: 20, lifted: 84))
             }
         }
-        // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026)
+        // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026); not over
+        // the Second screen, which shows it large with its own Stop
         .overlay(alignment: .bottomLeading) {
             let top = detailPath.last ?? screen
-            if columns == .detailOnly && store.snapshot.isDataFolder && TimeTracker.shared.current != nil && top != .claude {
+            if columns == .detailOnly && store.snapshot.isDataFolder && TimeTracker.shared.current != nil && top != .claude && top != .second {
                 RunningTimerPill()
                     .frame(maxWidth: 360, alignment: .leading)
                     .padding(.leading, 20)
@@ -1393,9 +1394,9 @@ struct RootView: View {
         }
     }
 
-    /// (Go's own first screen shows the timer, with Stop, itself)
     private func showsTimer(_ which: PhoneTab, _ path: [Screen]) -> Bool {
-        let showsOwnTimer: Bool = which == .go && path.isEmpty
+        // (Go's own first screen and the Second screen show the timer, with Stop, themselves)
+        let showsOwnTimer: Bool = (which == .go && path.isEmpty) || path.last == .second
         return store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
     }
 

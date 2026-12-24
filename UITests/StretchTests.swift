@@ -122,6 +122,8 @@ class StretchTests: XCTestCase {
 
     func undo() {
         let b = el("toast-undo-action")
+        // the bars move before the change is written: until then the Undo there is the change before's, or the closing editor's
+        sleep(2)
         XCTAssertTrue(b.waitForExistence(timeout: 8), "no Undo on the bar")
         b.tap()
         sleep(1)
