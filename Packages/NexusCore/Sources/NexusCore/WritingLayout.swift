@@ -58,5 +58,5 @@ public struct WritingLayout: Equatable {
     public var margin: Double { isCompact ? 20 : isWide ? 64 : 40 }
 
     /// The page at its widest, comment cards aside: with the outline closed it takes some of its room.
-    public var pageWidth: Double { outline == .beside ? 780 : 920 }
+    public var pageWidth: Double { outline == .beside ? 780 : 860 }
 }
