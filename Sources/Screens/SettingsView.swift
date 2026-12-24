@@ -14,7 +14,7 @@ struct SettingsView: View {
 
     /// Settings in six parts, so nothing is more than a tap and a short page away (it was one page, twenty screens long)
     private static let parts: [(name: String, icon: String, keys: Set<String>)] = [
-        ("This app", "square.grid.2x2", ["folder", "shortcuts", "notes", "look", "about"]),
+        ("This app", "square.grid.2x2", ["folder", "shortcuts", "homeicons", "notes", "look", "about"]),
         ("Devices", "laptopcomputer.and.iphone", ["sync", "laptop", "share", "smarthome"]),
         ("Calendar", "calendar", ["calendar", "reminders"]),
         ("Claude", "sparkle", ["claude", "duet", "actions", "usage", "chat", "tutor"]),
@@ -28,6 +28,7 @@ struct SettingsView: View {
         // (the words live in NexusCore SettingsFind.sections, so ⌘K's settings + Tab finds what this field finds)
         static let folder = SettingsFind.words(of: "folder")
         static let shortcuts = SettingsFind.words(of: "shortcuts")
+        static let homeicons = SettingsFind.words(of: "homeicons")
         static let notes = SettingsFind.words(of: "notes")
         static let look = SettingsFind.words(of: "look")
         static let sync = SettingsFind.words(of: "sync")
@@ -138,6 +139,8 @@ struct SettingsView: View {
             } footer: {
                 Text("Every key and gesture that does something in Nexus, on the iPad and on the laptop, and changing them.")
             } }
+
+            if shows(W.homeicons) { HomeIconsSettings() } // Sources/HomeIcons
 
             if shows(W.notes) { NotesSettings() }
 

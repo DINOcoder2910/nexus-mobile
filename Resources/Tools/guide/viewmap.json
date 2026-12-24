@@ -558,6 +558,7 @@
      "Smart home",
      "Data folder",
      "Shortcuts",
+     "Homeicons",
      "Notes",
      "Look",
      "Sync",
@@ -586,6 +587,10 @@
      {
       "to": "screen/history",
       "label": "Actions"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
      },
      {
       "to": "page/TimetableEditor",
@@ -3661,6 +3666,24 @@
     ]
    },
    {
+    "id": "page/HomeIconsView",
+    "label": "Settings › Home Icons",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Home Icons"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/HomeIcons/HomeIconsView.swift"
+    ]
+   },
+   {
     "id": "page/TimetableEditor",
     "label": "Settings › Timetable Editor",
     "group": "Settings",
@@ -5900,6 +5923,7 @@
      "Smart home",
      "Data folder",
      "Shortcuts",
+     "Homeicons",
      "Notes",
      "Look",
      "Sync",
@@ -5928,6 +5952,10 @@
      {
       "to": "screen/history",
       "label": "Actions"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
      },
      {
       "to": "page/TimetableEditor",
@@ -9019,6 +9047,25 @@
     ],
     "files": [
      "Sources/Screens/ShortcutsView.swift"
+    ]
+   },
+   {
+    "id": "page/HomeIconsView",
+    "label": "Settings › Home Icons",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Home Icons"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/HomeIcons/HomeIconsView.swift"
     ]
    },
    {
