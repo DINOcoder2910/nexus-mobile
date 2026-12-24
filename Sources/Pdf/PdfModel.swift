@@ -153,6 +153,14 @@ enum PdfTextStyle: String, CaseIterable, Identifiable {
     case highlight, underline, strike, squiggly
     var id: String { rawValue }
     var title: String { self == .highlight ? "Highlight" : (PdfMark.kindName[PdfMark.Kind(rawValue: rawValue) ?? .underline] ?? rawValue) }
+    var icon: String {
+        switch self {
+        case .highlight: return "highlighter"
+        case .underline: return "underline"
+        case .strike: return "strikethrough"
+        case .squiggly: return "scribble"
+        }
+    }
 }
 
 enum PdfLayout: String, CaseIterable, Identifiable {

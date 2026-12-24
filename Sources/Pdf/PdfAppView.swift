@@ -369,13 +369,10 @@ struct PdfTabView: View {
     @ViewBuilder
     private var bars: some View {
         if let sel = picked, tab.tool == .select {
-            HStack(spacing: 4) {
-                ForEach(PdfTextStyle.allCases) { s in
-                    Button(s.title) { tab.mark(sel, as: s); clearPicked() }.accessibilityIdentifier("pdf-words-" + s.rawValue)
-                }
-                Divider().frame(height: 20)
-                Button("Comment") { commentOn(sel) }.accessibilityIdentifier("pdf-words-comment")
-                Button("Copy") { UIPasteboard.general.string = sel.string; clearPicked() }
+            // the names where they fit in one line; the iPhone has the marks as pictures (six names there broke in mid-word)
+            ViewThatFits(in: .horizontal) {
+                wordsBar(sel, icons: false)
+                wordsBar(sel, icons: true)
             }
             .softButton()
             .font(.nx(.subheadline))
@@ -407,6 +404,22 @@ struct PdfTabView: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Kit.menuRadius))
             .accessibilityElement(children: .contain)
         }
+    }
+
+    private func wordsBar(_ sel: PDFSelection, icons: Bool) -> some View {
+        HStack(spacing: 4) {
+            ForEach(PdfTextStyle.allCases) { s in
+                Button { tab.mark(sel, as: s); clearPicked() } label: { barLabel(s.title, s.icon, icons) }.accessibilityIdentifier("pdf-words-" + s.rawValue)
+            }
+            Divider().frame(height: 20)
+            Button { commentOn(sel) } label: { barLabel("Comment", "text.bubble", icons) }.accessibilityIdentifier("pdf-words-comment")
+            Button { UIPasteboard.general.string = sel.string; clearPicked() } label: { barLabel("Copy", "doc.on.doc", icons) }
+                .accessibilityIdentifier("pdf-words-copy")
+        }
+    }
+    @ViewBuilder
+    private func barLabel(_ title: String, _ icon: String, _ icons: Bool) -> some View {
+        if icons { Image(systemName: icon).frame(minWidth: 22, minHeight: 22).accessibilityLabel(title) } else { Text(title).lineLimit(1).fixedSize() }
     }
 
     private var moreMenu: some View {

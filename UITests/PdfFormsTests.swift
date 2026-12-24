@@ -149,6 +149,22 @@ class PdfFormsTests: XCTestCase {
         XCTAssertTrue(el("pdf-form-said").waitForExistence(timeout: 4), "Clear the form said nothing")
         XCTAssertFalse(totalValue.label.contains("12.5"), "Clear the form left the Total")
     }
+
+    /// words picked on the page: the bar's buttons fit on one line on the iPhone too (their names broke in mid-word there)
+    func testTheBarForPickedWords() {
+        XCTAssertTrue(pages.waitForExistence(timeout: 25), "Nexus PDF didn't open the form")
+        sleep(1)
+        onPage(105, 54).press(forDuration: 1.2)
+        let window = app.windows.firstMatch.frame
+        for (id, label) in [("highlight", "Highlight"), ("underline", "Underline"), ("strike", "Strikethrough"), ("comment", "Comment"), ("copy", "Copy")] {
+            let b = app.buttons["pdf-words-" + id].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 6), "no \(label) for the picked words")
+            XCTAssertEqual(b.label, label)
+            XCTAssertLessThan(b.frame.height, 56, "\(label) runs over two lines")
+            XCTAssertTrue(window.contains(b.frame), "\(label) is off the screen")
+        }
+        shot("pdf-words-bar")
+    }
 }
 
 final class PdfFormsPhoneTests: PdfFormsTests {
