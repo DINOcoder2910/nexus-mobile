@@ -103,6 +103,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Compiling
 
+- **Dec 24: `NexusCore tests` stopped at its 30 minutes twice with no log** (f68bfb2 and f1ba2d5, PR 228; other branches took 5 to 10). GitHub keeps no log of a job it stops. The same tests end in under a minute on Linux, so the cause isn't known yet. `tools/ci/core_tests.sh` now stops them at 20 minutes itself and prints the test it stood in and each thread's stack.
 - **Dec 24: `TimeDialPhoneTests` testFiveWeeks "(0) is not greater than (28)", then passed** (ui Mac 2 on f68bfb2, PR 228). It scrolled once more than it had to, so the squares went off the top and the List dropped them. A test scrolls on only while what it wants is too low, checking its frame first.
 - **Dec 24: `HomeSkyPhoneTests` testNothingTimedDark "the ground doesn't say nothing has a time"** (ui Mac 3 on 8e8a00d, PR 228). The helper always gave `-NexusTestSchoolWeek`, so on a weekday the lessons stood on the line and something did have a time. A test of an empty state gives no seed that fills it, and passes on every day of the week.
 - **Dec 24: `HomeSkyTests` testWhatChanged "no New in Nexus" and testMorning "the card dropped on the line has no time"** (run 51496601704 on 8e8a00d, PR #228). Both the test's. (1) A `LazyVGrid`'s cells are in the tree only once on the screen: look for them after scrolling, not before. (2) A row with `.contextMenu` and `.draggable` held 1.2 s opens its menu, and the finger then slides over the menu and opens a submenu. Hold about 0.55 s and move.
