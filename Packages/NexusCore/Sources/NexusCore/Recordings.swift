@@ -73,6 +73,20 @@ public enum Recordings {
         return s
     }
 
+    /// The notes of a notes.md as `notesMarkdown` writes it (a recording the app was ended in has them nowhere else).
+    public static func notes(markdown: String) -> [Note] {
+        markdown.split(whereSeparator: \.isNewline).compactMap { line in
+            guard line.hasPrefix("- ["), let end = line.firstIndex(of: "]") else { return nil }
+            let clock = line[line.index(line.startIndex, offsetBy: 3)..<end].split(separator: ":", omittingEmptySubsequences: false)
+            let parts = clock.compactMap { Double($0) }
+            guard (2...3).contains(parts.count), parts.count == clock.count else { return nil }
+            var text = line[line.index(after: end)...].trimmingCharacters(in: .whitespaces)
+            let task = text.hasPrefix("[task] ")
+            if task { text = String(text.dropFirst(7)) }
+            return text.isEmpty ? nil : Note(at: parts.reduce(0) { $0 * 60 + $1 }, text: text, task: task)
+        }
+    }
+
     /// What Claude reads beside the transcript (as the laptop's meeting.rs `for_claude`): the notes typed, the lines put into English
     /// live, the tasks ticked as they were said, and the words typed on a board while it recorded.
     public static func forClaude(live v: JSONValue?, boardWords: [(board: String, at: Double, text: String)] = []) -> String? {
