@@ -155,7 +155,7 @@ public struct VStackLayout: Layout { public init(alignment: HorizontalAlignment 
 public struct AnyLayout: Layout { public init<L: Layout>(_ l: L) {}; public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize { .zero }; public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {} }
 public struct Spacer: _P { public init(minLength: CGFloat? = nil) {} }
 public struct Divider: _P { public init() {} }
-public struct GeometryProxy { public subscript<T>(_ a: Anchor<T>) -> T { fatalError() }; public var size: CGSize { .zero }; public var safeAreaInsets: EdgeInsets { EdgeInsets() }; public func frame<S: CoordinateSpaceProtocol>(in: S) -> CGRect { .zero } }
+public struct GeometryProxy { public subscript<T>(_ a: Anchor<T>) -> T { fatalError() }; public var size: CGSize { .zero }; public var safeAreaInsets: EdgeInsets { EdgeInsets() }; public func frame<S: CoordinateSpaceProtocol>(in: S) -> CGRect { .zero } ; public func bounds(of: NamedCoordinateSpace) -> CGRect? { nil } }
 public protocol CoordinateSpaceProtocol {}
 public struct NamedCoordinateSpace: CoordinateSpaceProtocol {}
 public struct GlobalCoordinateSpace: CoordinateSpaceProtocol {}

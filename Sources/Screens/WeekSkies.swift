@@ -101,6 +101,7 @@ private struct WeekSky: View {
                 .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
                 .background(ahead ? Color.clear : colours.ground.opacity(colours.groundShare))
         }
+        .coordinateSpace(.named(SkyAir.card))
         .background { back(colours, night: hour == .night) }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay { if picked { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(ink.opacity(0.8), lineWidth: 1.5) } }

@@ -172,6 +172,7 @@ private struct SkyPicture: View {
             up
             ground
         }
+        .coordinateSpace(.named(SkyAir.card))
         .background(colours.air[2])
         .clipShape(RoundedRectangle(cornerRadius: phone ? 20 : 24, style: .continuous))
         // off the line: a task with a time has none again
@@ -313,12 +314,14 @@ struct SkyAir: View {
     var line: CGFloat = 2
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var risen = false
+    /// the coordinate space of the card a sky is on, which its glow ends at
+    static let card = "sky-card"
 
     var body: some View {
         GeometryReader { g in
             let p = SkyWay.point(CGFloat(at), in: CGRect(origin: .zero, size: g.size))
             ZStack {
-                if orb != nil { glow.position(p).offset(slide).opacity(risen ? 1 : 0) }
+                if orb != nil { glow(p, over: g.bounds(of: .named(Self.card))).opacity(risen ? 1 : 0) }
                 SkyWay().stroke(colours.words.opacity(0.38), style: StrokeStyle(lineWidth: line, lineCap: .round, dash: [0.1, 4 * line]))
                 SkyWay(to: at).stroke(colours.words.opacity(0.7), style: StrokeStyle(lineWidth: line, lineCap: .round))
                 if let orb { sun(orb).position(p).offset(slide).opacity(risen ? 1 : 0) }
@@ -334,16 +337,21 @@ struct SkyAir: View {
 
     private var slide: CGSize { risen ? .zero : CGSize(width: -46, height: 26) }
 
-    private var glow: some View {
+    /// The light round the sun, no larger than the card. As a circle of its own size it went on past the card, unseen (the card clips it)
+    /// but in the way: on the iPad what stood under the sky couldn't be found by touch, by VoiceOver or a test.
+    private func glow(_ p: CGPoint, over card: CGRect?) -> some View {
+        let r: CGRect = card ?? CGRect(x: p.x - reach, y: p.y - reach, width: reach * 2, height: reach * 2)
+        let mid = UnitPoint(x: (p.x - r.minX) / max(1, r.width), y: (p.y - r.minY) / max(1, r.height))
         let light: Double = night ? 0.6 : 1
         let stops: [Gradient.Stop] = [
             .init(color: colours.glow.opacity(0.62 * light), location: 0),
             .init(color: colours.glow.opacity(0.2 * light), location: 0.4),
             .init(color: colours.glow.opacity(0), location: 1),
         ]
-        return Circle()
-            .fill(RadialGradient(stops: stops, center: .center, startRadius: 0, endRadius: reach))
-            .frame(width: reach * 2, height: reach * 2)
+        return Rectangle()
+            .fill(RadialGradient(stops: stops, center: mid, startRadius: 0, endRadius: reach))
+            .frame(width: r.width, height: r.height)
+            .position(x: r.midX, y: r.midY)
     }
 
     private func sun(_ wide: CGFloat) -> some View {

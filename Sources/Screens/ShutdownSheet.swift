@@ -295,6 +295,7 @@ struct EveningSky: View {
                 .background(alignment: .top) { SkyGround(colours: colours) }
                 .overlay(alignment: .top) { Rectangle().fill(colours.words.opacity(0.22)).frame(height: 1).allowsHitTesting(false) }
         }
+        .coordinateSpace(.named(SkyAir.card))
         .background(colours.air[2])
         .clipShape(RoundedRectangle(cornerRadius: phone ? 20 : 24, style: .continuous))
         // both skies are dark: what stands on them takes the dark theme's colours, whichever theme Nexus is in
