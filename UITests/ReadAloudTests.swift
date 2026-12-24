@@ -35,7 +35,17 @@ class ReadAloudTests: XCTestCase {
         XCTAssertTrue(all.waitForExistence(timeout: 5), "no Select All")
         all.tap()
         readIt("box")
+        // every voice and the speed, over the bar; another voice goes on reading
+        app.buttons["Voice and speed"].firstMatch.tap()
+        let voices = app.buttons.matching(identifier: "read-voice")
+        XCTAssertTrue(voices.firstMatch.waitForExistence(timeout: 10), "no voices to pick from")
+        XCTAssertTrue(app.sliders["read-speed"].firstMatch.exists, "no speed slider")
+        voices.element(boundBy: min(1, voices.count - 1)).tap()
+        sleep(1)
+        shot("readaloud-\(phone ? "phone" : "ipad")-voices")
         let pause = app.buttons["Pause reading"].firstMatch
+        XCTAssertTrue(pause.exists, "another voice stopped the reading")
+        app.buttons["Voice and speed"].firstMatch.tap()
         pause.tap()
         XCTAssertTrue(app.buttons["Go on reading"].firstMatch.waitForExistence(timeout: 5), "it didn't pause")
         stopIt()

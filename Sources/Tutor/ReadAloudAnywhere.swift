@@ -4,8 +4,8 @@ import WebKit
 import PDFKit
 
 /// Read aloud on any words selected in Nexus (Dec 24 2026, the laptop's Ctrl+Alt+L): the edit menu's **Read aloud**, in every text
-/// box, page, mail, web page and PDF. The words are read in the voice of Settings › Tutor, and a small bar over whatever is open
-/// (a sheet too) shows them with Pause and Stop. iOS lets no app read another app's words; there the system's own Speak Selection does.
+/// box, page, mail, web page and PDF. A small bar over whatever is open (a sheet too) shows the
+/// words with Pause, Stop, and the voice and speed (Settings › Tutor's until others are picked there). iOS lets no app read another app's words; there the system's own Speak Selection does.
 ///
 /// The row is added by the app's delegate, the last one UIKit asks as it builds an edit menu. A board's own text editors have a Read
 /// aloud of their own in that menu, so it is left out there; the same editor outside a board (a task's note, an email) has none and gets this one.
