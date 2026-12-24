@@ -2,20 +2,23 @@ import SwiftUI
 import NexusCore
 
 /// Exams on the iPad and iPhone, as the laptop's Exams panel (nexus `desktop/src/screens/Exams.tsx`, backend exams.rs through
-/// SharedBackend): a section per class subject with a row per paper not sat yet (paper, day, time and the days left) and + Paper
-/// for another (examSet with new, named by the next number), its readiness line (practice due,
-/// the bank's marks, the week's time on it), and the papers already sat with how they went and the score. An exam is a starred
+/// SharedBackend): the road at the top, where each subject's exam is placed by a press on its day (ExamRoadView); under it a section
+/// per subject with a day, with a row per paper not sat yet (paper, day, time and the days left) and + Paper for another (examSet
+/// with new, named by the next number), its readiness line (practice due, the bank's marks, the week's time on it), and the papers
+/// already sat with how they went and the score. An exam is a starred
 /// task tagged exam in its subject's tasks, so it also counts down in Key dates on Home and Today. Opened from Study and Go anywhere.
 struct ExamsView: View {
     @Environment(NexusStore.self) private var store
     @State private var subjects: [Subject] = []
     @State private var loaded = false
     @State private var problem: String?
-    /// The subject whose day is being picked (no exam yet), and the day shown in the picker.
+    /// The subject another paper is being added to (+ Paper), and the day shown in the picker.
     @State private var picking: Subject?
     @State private var pickDay = Date()
-    /// The picked day is for another paper of the subject (+ Paper), not its first exam.
-    @State private var addingPaper = false
+    /// what is picked on the road and the month it shows
+    @State private var road = ExamRoadView.Look()
+    /// a day pressed on the road is being saved: a second press waits for the page to know the first
+    @State private var placing = false
     /// Where each subject is heading (the laptop's gradeForecast; empty on a core without it)
     @State private var forecast: [GradeForecast.Row] = []
     /// every bank's papers (the laptop's allPapers; nil on a core without it, and All papers stays away)
@@ -48,22 +51,38 @@ struct ExamsView: View {
         var exams: [Exam]
         var sat: [Sat]
         var ready: String?
+        /// no exam yet, but his own starred "… exam" task
+        var found: ExamRoad.Found?
+    }
+
+    /// The subjects with something to show under the road: one with nothing set, sat or found has its place on the road.
+    private var listed: [Subject] {
+        subjects.filter { !$0.exams.isEmpty || !$0.sat.isEmpty || $0.found != nil }
+    }
+
+    private var lede: String {
+        let set: Int = subjects.filter { ($0.exam?.days ?? -1) >= 0 }.count
+        let what = "Each exam is a starred task in its subject. It counts down on Home and Today, and shows on its day in the Planner and Calendar."
+        return set > 0 ? "\(set) of \(subjects.count) subjects have their exam set. \(what)" : what
     }
 
     var body: some View {
-        let setCount: Int = subjects.filter { ($0.exam?.days ?? -1) >= 0 }.count
         List {
+            if !subjects.isEmpty {
+                Section {
+                    ExamRoadView(subjects: roadSubjects, look: $road) { p, day in place(p, on: day) }
+                        .bareRow()
+                }
+            }
             Section {
-                Text(setCount > 0 ? "\(setCount) of \(subjects.count) subjects have their exam set. Each one counts down on Home and Today as a key date, with that subject's practice due."
-                             : "No exam set yet. Each one you set counts down on Home and Today as a key date, with that subject's practice due.")
-                    .font(.nx(.callout)).foregroundStyle(Kit.muted)
+                Text(lede).font(.nx(.callout)).foregroundStyle(Kit.muted)
                 if let problem { Text(problem).font(.nx(.callout)).foregroundStyle(Theme.late) }
                 if let papers { allPapersRow(papers) }
             }
             if forecast.contains(where: { $0.grade != nil }) { forecastSection }
-            ForEach(subjects) { s in
+            ForEach(listed) { s in
                 Section {
-                    if s.exams.isEmpty { noExamRow(s) }
+                    if s.exams.isEmpty, let f = s.found { foundRow(s, f) }
                     ForEach(s.exams) { e in examRow(s, e) }
                     if !s.exams.isEmpty { addPaperRow(s) }
                     if let r = s.ready, s.exam != nil {
@@ -201,18 +220,20 @@ struct ExamsView: View {
         .accessibilityIdentifier("exam-row")
     }
 
-    private func noExamRow(_ s: Subject) -> some View {
-        HStack {
-            Text("No exam set").foregroundStyle(Kit.muted)
-            Spacer()
-            Button("Set the day") {
-                pickDay = Days.date(Days.add(store.today, 7)) ?? Date()
-                addingPaper = false
-                picking = s
+    /// His own exam task in a subject with no exam yet: one press makes it the exam (the laptop's FoundRow).
+    private func foundRow(_ s: Subject, _ f: ExamRoad.Found) -> some View {
+        let time: String = f.time.map { " at " + AppsResults.clockAp($0) } ?? ""
+        return HStack(spacing: 10) {
+            Text("Your task \(f.title) is on \(Days.label(f.date))\(time).").font(.nx(.callout)).foregroundStyle(Kit.muted)
+            Spacer(minLength: 8)
+            Button("Make it the exam") {
+                Task { await run("examSet", [("subject", .string(s.id)), ("date", .string(f.date)), ("time", .string(f.time ?? ""))]) }
             }
             .softButton()
-            .accessibilityIdentifier("exam-set")
+            .accessibilityIdentifier("exam-found-use")
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("exam-found")
     }
 
     /// + Paper: another exam of the subject (the laptop's examSet with new), named by the next number.
@@ -220,7 +241,6 @@ struct ExamsView: View {
         Button {
             let last: String = s.exams.last?.date ?? store.today
             pickDay = Days.date(Days.add(last, 2)) ?? Date()
-            addingPaper = true
             picking = s
         } label: { Label("Paper", systemImage: "plus") }
         .font(.nx(.subheadline, .medium))
@@ -262,17 +282,16 @@ struct ExamsView: View {
             DatePicker("Day", selection: $pickDay, in: Date()..., displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .padding()
-                .navigationTitle(addingPaper ? "\(s.name): \(Self.nextPaper(s))" : "\(s.name)'s exam")
+                .navigationTitle("\(s.name): \(Self.nextPaper(s))")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { picking = nil } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Set") {
                             let day = Days.iso(pickDay)
-                            let another: Bool = addingPaper
-                            let paper: String = another ? Self.nextPaper(s) : "Paper 1"
+                            let paper: String = Self.nextPaper(s)
                             picking = nil
-                            Task { await set(s.id, id: nil, date: day, time: nil, paper: paper, new: another) }
+                            Task { await set(s.id, id: nil, date: day, time: nil, paper: paper, new: true) }
                         }
                         .accessibilityIdentifier("exam-set-ok")
                     }
@@ -326,16 +345,73 @@ struct ExamsView: View {
     }
 
     private func set(_ subject: String, id: String?, date: String, time: String?, paper: String, new: Bool = false) async {
+        await run("examSet", Self.setArgs(subject, id: id, date: date, time: time, paper: paper, new: new))
+    }
+
+    private static func setArgs(_ subject: String, id: String?, date: String, time: String?, paper: String, new: Bool) -> [(String, JSONValue)] {
         var args: [(String, JSONValue)] = [("subject", .string(subject)), ("date", .string(date)), ("paper", .string(paper)), ("time", .string(time ?? ""))]
         if let id { args.append(("id", .string(id))) }
         if new { args.append(("new", .bool(true))) }
-        await run("examSet", args)
+        return args
     }
+
+    // MARK: the road
+
+    private var roadSubjects: [ExamRoad.Subject] {
+        subjects.map { s in
+            var papers: [ExamRoad.Paper] = []
+            for e in s.exams where e.date >= store.today {
+                papers.append(ExamRoad.Paper(id: e.id, subject: s.id, subjectName: s.name, paper: e.paper, date: e.date, time: e.time))
+            }
+            return ExamRoad.Subject(id: s.id, name: s.name, papers: papers, found: s.found)
+        }
+    }
+
+    /// A day pressed on the road: the picked paper goes on it, or moves to it, with Undo; then the next subject with no day is picked.
+    private func place(_ p: ExamRoad.Pick, on day: String) {
+        guard !placing, let go = ExamRoad.placing(p, on: day, today: store.today, roadSubjects) else { return }
+        placing = true
+        Task {
+            let args = Self.setArgs(go.subject, id: go.id, date: go.date, time: go.time, paper: go.paper, new: go.new)
+            let answer = await write("examSet", args)
+            if answer != nil {
+                road.pick = go.next
+                await loadExams()
+            }
+            placing = false
+            guard let done = answer else {
+                store.toast = .init(message: problem ?? "Couldn't save that")
+                return
+            }
+            store.toast = .init(message: go.words, action: undoPlacing(go, id: done["id"]?.string, added: done["added"]?.bool == true))
+            await loadRest()
+        }
+    }
+
+    /// Undo of a press on the road, as the laptop decides it: a moved exam goes back to its day, an added one is taken away, and his
+    /// own task that became the exam stays.
+    private func undoPlacing(_ go: ExamRoad.Placing, id: String?, added: Bool) -> NexusStore.ToastAction? {
+        if let was = go.was {
+            let back = Self.setArgs(go.subject, id: was.id, date: was.date, time: was.time, paper: was.paper, new: false)
+            return NexusStore.ToastAction(label: "Undo", testId: "exam-undo", run: { Task { await run("examSet", back) } })
+        }
+        guard added, go.canTakeAway, let id else { return nil }
+        return NexusStore.ToastAction(label: "Undo", testId: "exam-undo", run: { Task { await run("examClear", [("id", .string(id))]) } })
+    }
+
+    // MARK: saving
 
     private func clear(_ s: Subject, _ e: Exam) {
         Task {
-            await run("examClear", [("id", .string(e.id))])
-            store.toast = .init(message: "Took away \(s.name)'s \(e.paper)")
+            guard let answer = await write("examClear", [("id", .string(e.id))]) else { return }
+            await loadExams()
+            // the backend says how it was (its room and all), so its Undo puts back the same paper
+            var undo: NexusStore.ToastAction?
+            if let was = answer["was"]?.object {
+                undo = NexusStore.ToastAction(label: "Undo", testId: "exam-undo", run: { Task { await run("examSet", was) } })
+            }
+            store.toast = .init(message: "Took away \(s.name)'s \(e.paper)", action: undo)
+            await loadRest()
         }
     }
 
@@ -349,20 +425,33 @@ struct ExamsView: View {
     }
 
     private func run(_ cmd: String, _ args: [(String, JSONValue)]) async {
+        _ = await write(cmd, args)
+        await load()
+    }
+
+    /// The backend's answer, or nil with `problem` saying why not.
+    private func write(_ cmd: String, _ args: [(String, JSONValue)]) async -> JSONValue? {
         let folder = store.folder
         do {
-            _ = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call(cmd, args, folder: folder) }.value
+            let v = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call(cmd, args, folder: folder) }.value
             problem = nil
             store.reload()
+            store.didWrite()
+            return v
         } catch {
             problem = "Couldn't save that: \(error.localizedDescription)"
+            return nil
         }
-        await load()
     }
 
     // MARK: reading
 
     private func load() async {
+        await loadExams()
+        await loadRest()
+    }
+
+    private func loadExams() async {
         let folder = store.folder
         let v = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("exams", [], folder: folder) }.value
         var out: [Subject] = []
@@ -386,16 +475,25 @@ struct ExamsView: View {
                 let minutes = Int(r["minutes"]?.number ?? 0)
                 ready = ExamReadinessSection.line(due: due, done: done, hard: hard, minutes: minutes)
             }
-            out.append(Subject(id: id, name: s["name"]?.string ?? id, exam: exam, more: Int(s["more"]?.number ?? 0), exams: exams, sat: sat, ready: ready))
+            out.append(Subject(id: id, name: s["name"]?.string ?? id, exam: exam, more: Int(s["more"]?.number ?? 0), exams: exams, sat: sat, ready: ready, found: foundOf(s["found"])))
         }
         subjects = out
         loaded = true
+    }
+
+    private func loadRest() async {
+        let folder = store.folder
         // the forecast, on a core that has it (an older one answers "unknown command" and the section stays away)
         let fc = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("gradeForecast", [], folder: folder) }.value
         forecast = fc.map { GradeForecast.read($0) } ?? []
         // All papers, on a core that has it
         let ap = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("allPapers", [], folder: folder) }.value
         papers = ap.map { AllPapers.read($0) }
+    }
+
+    private func foundOf(_ f: JSONValue?) -> ExamRoad.Found? {
+        guard let f, let title = f["title"]?.string, let date = f["date"]?.string else { return nil }
+        return ExamRoad.Found(title: title, date: date, time: f["time"]?.string)
     }
 
     private func examOf(_ e: JSONValue) -> Exam? {
