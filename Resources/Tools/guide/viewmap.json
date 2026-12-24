@@ -65,6 +65,9 @@
       "label": "Session"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
      "Sources/Screens/TodayView.swift"
     ],
@@ -88,6 +91,9 @@
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Screens/PlannerView.swift"
@@ -116,6 +122,9 @@
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
@@ -831,6 +840,9 @@
       "label": "Features"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
      "Sources/Ideas/IdeasView.swift"
     ],
@@ -849,6 +861,10 @@
      {
       "to": "page/FocusSetupView",
       "label": "Focus Setup"
+     },
+     {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
      },
      {
       "to": "page/TaskPickSheet",
@@ -887,16 +903,20 @@
       "label": "Open Inbox"
      },
      {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
       "to": "page/EveningShutdownSheet",
       "label": "Evening Shutdown"
      },
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
-     },
-     {
-      "to": "screen/subject",
-      "label": ""
      },
      {
       "to": "page/LessonPlayerView",
@@ -907,12 +927,32 @@
       "label": "home-reply-…"
      },
      {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "screen/ideas",
+      "label": "Open Roadmap"
+     },
+     {
+      "to": "screen/ideas",
+      "label": "home-away-more-…"
+     },
+     {
+      "to": "screen/messages",
+      "label": ""
+     },
+     {
+      "to": "screen/history",
+      "label": ""
+     },
+     {
+      "to": "screen/ideas",
+      "label": ""
      },
      {
       "to": "screen/mail",
@@ -921,6 +961,18 @@
      {
       "to": "screen/recordings",
       "label": ""
+     },
+     {
+      "to": "screen/today",
+      "label": "Open Today"
+     },
+     {
+      "to": "screen/planner",
+      "label": "Plan the week"
+     },
+     {
+      "to": "screen/today",
+      "label": "home-any-more"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -1326,6 +1378,9 @@
       "to": "page/NewStudyGroup",
       "label": "New Study Group"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
@@ -2106,6 +2161,7 @@
     ],
     "from": [
      "page/SpanishHome",
+     "screen/home",
      "screen/settings"
     ],
     "files": [
@@ -3458,6 +3514,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -5340,6 +5397,9 @@
       "label": "Session"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
      "Sources/Screens/TodayView.swift"
     ],
@@ -5364,6 +5424,9 @@
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Screens/PlannerView.swift"
@@ -5392,6 +5455,9 @@
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
@@ -6117,6 +6183,9 @@
       "label": "Features"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
      "Sources/Ideas/IdeasView.swift"
     ],
@@ -6136,6 +6205,10 @@
      {
       "to": "page/FocusSetupView",
       "label": "Focus Setup"
+     },
+     {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
      },
      {
       "to": "page/TaskPickSheet",
@@ -6175,16 +6248,20 @@
       "label": "Open Inbox"
      },
      {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
       "to": "page/EveningShutdownSheet",
       "label": "Evening Shutdown"
      },
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
-     },
-     {
-      "to": "screen/subject",
-      "label": ""
      },
      {
       "to": "page/LessonPlayerView",
@@ -6195,12 +6272,32 @@
       "label": "home-reply-…"
      },
      {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "screen/ideas",
+      "label": "Open Roadmap"
+     },
+     {
+      "to": "screen/ideas",
+      "label": "home-away-more-…"
+     },
+     {
+      "to": "screen/messages",
+      "label": ""
+     },
+     {
+      "to": "screen/history",
+      "label": ""
+     },
+     {
+      "to": "screen/ideas",
+      "label": ""
      },
      {
       "to": "screen/mail",
@@ -6209,6 +6306,18 @@
      {
       "to": "screen/recordings",
       "label": ""
+     },
+     {
+      "to": "screen/today",
+      "label": "Open Today"
+     },
+     {
+      "to": "screen/planner",
+      "label": "Plan the week"
+     },
+     {
+      "to": "screen/today",
+      "label": "home-any-more"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -6624,6 +6733,9 @@
       "to": "page/NewStudyGroup",
       "label": "New Study Group"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
@@ -7405,6 +7517,7 @@
     ],
     "from": [
      "page/SpanishHome",
+     "screen/home",
      "screen/settings"
     ],
     "files": [
@@ -8761,6 +8874,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
