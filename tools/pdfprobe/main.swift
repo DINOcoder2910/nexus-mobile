@@ -1,70 +1,43 @@
-// What PDFKit writes of a PDF with layers (temporary, Dec 24)
+// Does PdfWhole put a PDF with layers together from what PDFKit gives? (temporary, Dec 24)
 import Foundation
 import PDFKit
-
-func layersSample() -> Data {
-        func page(_ title: String) -> String {
-            "BT /F1 24 Tf 60 770 Td (\(title)) Tj ET\n/OC /Rooms BDC 0.1 0.3 0.9 rg 60 640 200 80 re f EMC\n/OC /Wires BDC 0.9 0.05 0.05 rg 60 400 475 220 re f EMC\n"
-        }
-        func stream(_ s: String) -> String { "<< /Length \(s.utf8.count) >>\nstream\n\(s)endstream" }
-        let uses = "/Resources << /Font << /F1 7 0 R >> /Properties << /Rooms 8 0 R /Wires 9 0 R >> >>"
-        let objects = [
-            "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [8 0 R 9 0 R] /D << /Order [8 0 R 9 0 R] /ON [8 0 R] /OFF [9 0 R] >> >> >>",
-            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] \(uses) /Contents 5 0 R >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] \(uses) /Contents 6 0 R >>",
-            stream(page("Floor plan")),
-            stream(page("Upstairs")),
-            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-            "<< /Type /OCG /Name (Rooms) >>",
-            "<< /Type /OCG /Name (Wiring) >>",
-        ]
-        var text = "%PDF-1.5\n", at: [Int] = []
-        for (k, o) in objects.enumerated() {
-            at.append(text.utf8.count)
-            text += "\(k + 1) 0 obj\n\(o)\nendobj\n"
-        }
-        let xref = text.utf8.count
-        text += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
-        for a in at { text += String(format: "%010d 00000 n \n", a) }
-        text += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
-        return Data(text.utf8)
-    }
-
-/// the file without its streams' bytes
-func skeleton(_ d: Data) -> String {
-    var s = String(decoding: d, as: Unicode.ASCII.self)
-    while let a = s.range(of: "stream\n"), let b = s.range(of: "endstream", range: a.upperBound..<s.endIndex) { s.replaceSubrange(a.lowerBound..<b.upperBound, with: "<STREAM>") }
-    return s
+let plan = Data(base64Encoded: "JVBERi0xLjUKJb/3ov4KMSAwIG9iago8PCAvVHlwZSAvT2JqU3RtIC9MZW5ndGggNTIzIC9GaWx0ZXIgL0ZsYXRlRGVjb2RlIC9OIDEyIC9GaXJzdCA3NSA+PgpzdHJlYW0KeJytU02Pm0AMvfdX+BguHYaPBKrVSgkVbdVtE7Hs7mHVwxSmdFRgEEyq9N/XYyAJVY6VEhLbz37m2fbABR88n0MAXsQhBJ97sAY/CGADfhxDBMGGQwxhFAN3YY0gziHyQkBgHKDTR7+7eXN3B2xb9DrVfQPWeL+FFfso698Wmf9ApspBb0bBVLeG/hBgjcEM7u/th6VK1uUAr5bHur+Rd58cet3J3ig5jOXpuU9TRIYTkO37UvboCMgRLvI/DLcDR1OrFotil9bLDqJCyx+N/E8ngSXCiFpXiKfXTPQRu/eAfVbUaETYeG5izBnLTBlfRSNhlWndDM4MwI6W4RfVq7a6Fd+JQZJiJJc0qhDAHo/fDQEtnM9ZBJvSziKn/CIx+0dHamrShWEL6A4v4xjH2rba0ERcipwHg0q0RrYY41OBL7JUYqdPCLbYMA4hCjwLPYgekbOumRz0sS+QbHMttBXtovJcO/zvtbf06o/AnrJP42P105hueMeYPImmq+XbQjcO6bXT01JZUqJLrBRk2pVLJr2QtzAYWbv2IMDDL/cJcp7Ug2p/ze2QqHM/t28lxbGwNMeME7Y/rdkVjaXw7K8XLGheVFlJXJYcVnaznCUle4aVrktnuc3cHl4/GHvPRPMgroxpI+dTWWS62L4cbEvjBWAdczWU+axyZWpc8qduMAKJiP4vF5srjgplbmRzdHJlYW0KZW5kb2JqCjE0IDAgb2JqCjw8IC9MZW5ndGggMTE4IC9GaWx0ZXIgL0ZsYXRlRGVjb2RlID4+CnN0cmVhbQp4nE3LsQrCMBRA0d2vuKMu5jWmjV0b200EeeAs2IpSjcT/ByNBcLh3O51ihgrr0IlG8F7QC8thjjHxms/PFXqn14U5BMwxxsebbheQdZXb5FrS9UsbJ1gRtkIamej3oaDTLY0/1OakLivMZeJ8jbV/7gPVbiNqCmVuZHN0cmVhbQplbmRvYmoKMTUgMCBvYmoKPDwgL0xlbmd0aCAxMTcgL0ZpbHRlciAvRmxhdGVEZWNvZGUgPj4Kc3RyZWFtCnicTcuxCsIwFEDR3a+4oy7mNaaNXRvrJoI8cRZspYJUEv8fI0FwuHc7nWL2FdahI43gvaA3ludXel+nmFbog14X5hgwp3l+JrpdQNZVbpNrifcvbJxgRdgKcWCkP4SCLlMcfqjNSV1WmMvE+Rpr/9wHkU0i+AplbmRzdHJlYW0KZW5kb2JqCjE2IDAgb2JqCjw8IC9UeXBlIC9YUmVmIC9MZW5ndGggMzcgL0ZpbHRlciAvRmxhdGVEZWNvZGUgL0RlY29kZVBhcm1zIDw8IC9Db2x1bW5zIDQgL1ByZWRpY3RvciAxMiA+PiAvVyBbIDEgMiAxIF0gL1Jvb3QgMiAwIFIgL1NpemUgMTcgL0lEIFs8ZjhkYWQ5NTQ1MWFkNmIwMDFjODdjZWZhMDViZGM3MjE+PGY4ZGFkOTU0NTFhZDZiMDAxYzg3Y2VmYTA1YmRjNzIxPl0gPj4Kc3RyZWFtCnicY2IAAiZGBn4Q8YmBCchjJIP4z1T/lYmBcT/IgH0MAHaCBSQKZW5kc3RyZWFtCmVuZG9iagpzdGFydHhyZWYKMTAyMQolJUVPRgo=")!
+func out(_ name: String, _ d: Data?) { print("FILE", name, d?.base64EncodedString() ?? "nil") }
+func home(_ d: PDFDocument, _ from: [PDFDocument]) {
+    for i in 0..<d.pageCount { let r = d.page(at: i)?.pageRef; print("  page", i, "number", r?.pageNumber ?? -1, "of", from.firstIndex { $0.documentRef === r?.document } ?? -1) }
 }
-func contents(_ d: Data) {
-    guard let doc = PDFDocument(data: d) else { print("unreadable"); return }
-    for i in 0..<doc.pageCount {
-        guard let p = doc.page(at: i)?.pageRef, let dict = p.dictionary else { continue }
-        var st: CGPDFStreamRef?
-        var arr: CGPDFArrayRef?
-        if CGPDFDictionaryGetStream(dict, "Contents", &st), let st {
-            var f = CGPDFDataFormat.raw
-            if let c = CGPDFStreamCopyData(st, &f) { print("page \(i):", String(decoding: c as Data, as: UTF8.self)) }
-        } else if CGPDFDictionaryGetArray(dict, "Contents", &arr), let arr {
-            for k in 0..<CGPDFArrayGetCount(arr) where CGPDFArrayGetStream(arr, k, &st) {
-                var f = CGPDFDataFormat.raw
-                if let st, let c = CGPDFStreamCopyData(st, &f) { print("page \(i) part \(k):", String(decoding: c as Data, as: UTF8.self)) }
-            }
-        }
-    }
+func note(_ d: PDFDocument, _ i: Int) {
+    let a = PDFAnnotation(bounds: CGRect(x: 300, y: 300, width: 50, height: 40), forType: .square, withProperties: nil)
+    a.color = .init(red: 0, green: 0.7, blue: 0, alpha: 1)
+    d.page(at: i)!.addAnnotation(a)
 }
-func show(_ title: String, _ d: Data?) {
-    print("=== \(title)")
-    guard let d else { print("nil"); return }
-    print(skeleton(d))
-    contents(d)
-}
-let src = layersSample()
-show("as opened", PDFDocument(data: src)?.dataRepresentation())
-let d = PDFDocument(data: src)!
-let a = PDFAnnotation(bounds: CGRect(x: 100, y: 100, width: 80, height: 40), forType: .square, withProperties: nil)
-d.page(at: 0)!.addAnnotation(a)
-show("with a mark", d.dataRepresentation())
-let once = PDFDocument(data: d.dataRepresentation()!)!
-show("a second time", once.dataRepresentation())
+let d = PDFDocument(data: plan)!, s = PdfSource(d, plan)!
+print("same document each time:", d.documentRef === s.ref)
+home(d, [d])
+note(d, 1)
+d.page(at: 0)!.annotations.first { $0.type == "Widget" }?.widgetStringValue = "new words"
+let one = PdfLayerList.data(d, from: [s])
+out("marks", one)
+out("pdfkit", d.dataRepresentation())
+// turned, moved, copied, a blank one, one taken out
+d.page(at: 0)!.rotation = 90
+let p = d.page(at: 0)!
+d.removePage(at: 0); d.insert(p, at: 1)
+print("moved"); home(d, [d]); print("still the same document:", d.documentRef === s.ref)
+d.insert(d.page(at: 0)!.copy() as! PDFPage, at: 1)
+d.insert(PDFPage(), at: 3)
+print("copied, blank"); home(d, [d]); print("still the same document:", d.documentRef === s.ref)
+out("moved", PdfLayerList.data(d, from: [s]))
+d.removePage(at: 3); d.removePage(at: 2)
+out("less", PdfLayerList.data(d, from: [s]))
+// two put together
+let a = PDFDocument(data: plan)!, b = PDFDocument(data: one ?? plan)!, j = PDFDocument()
+for x in [a, b] { for i in 0..<x.pageCount { j.insert(x.page(at: i)!.copy() as! PDFPage, at: j.pageCount) } }
+print("joined"); home(j, [a, b])
+out("joined", PdfLayerList.data(j, from: [PdfSource(a, plan)!, PdfSource(b, one ?? plan)!], own: false))
+// again from what was written, cleaned
+let c = PDFDocument(data: one ?? plan)!
+note(c, 0)
+c.documentAttributes = [:]
+out("clean", PdfLayerList.data(c, from: [PdfSource(c, one ?? plan)!], own: false, clean: true))
+_ = (a, b)

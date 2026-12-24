@@ -11,11 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: macOS
-        run: swiftc tools/pdfprobe/main.swift -o /tmp/probe-mac && /tmp/probe-mac
+        run: swiftc tools/pdfprobe/*.swift -o /tmp/probe-mac && /tmp/probe-mac
       - name: iOS
         if: always()
         run: |
-          xcrun -sdk iphonesimulator swiftc -target x86_64-apple-ios18.0-simulator tools/pdfprobe/main.swift -o /tmp/probe-ios
+          xcrun -sdk iphonesimulator swiftc -target x86_64-apple-ios18.0-simulator tools/pdfprobe/*.swift -o /tmp/probe-ios
           ID=$(xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" >/dev/null
           xcrun simctl spawn "$ID" /tmp/probe-ios
