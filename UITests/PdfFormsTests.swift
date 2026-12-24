@@ -65,6 +65,9 @@ class PdfFormsTests: XCTestCase {
     func typeKeys(_ text: String) {
         let kb = app.keyboards.firstMatch
         XCTAssertTrue(kb.waitForExistence(timeout: 6), "no keyboard for the box")
+        // a new iPhone's first keyboard is covered by iOS's "Speed up your typing by sliding your finger…"
+        let intro = app.buttons["Continue"].firstMatch
+        if phone, intro.waitForExistence(timeout: 2) { intro.tap(); sleep(1) }
         let numbers = kb.keys.matching(NSPredicate(format: "identifier == 'more' OR label CONTAINS[c] 'numbers' OR label == '123' OR label == '.?123'")).firstMatch
         if !kb.keys["1"].exists, numbers.exists { numbers.tap() }
         for ch in text {
