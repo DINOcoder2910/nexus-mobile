@@ -104,7 +104,9 @@ class StretchTests: XCTestCase {
     func see(_ label: String, _ why: String) {
         if bar(label).waitForExistence(timeout: 12) { return }
         let there: [String] = all("stretch").allElementsBoundByIndex.map(\.label)
-        XCTFail("\(why): no “\(label)” among \(there)")
+        // what the last fingers did, as the app heard it (StretchTouch.swift)
+        let heard: String = el("stretch-days").value as? String ?? ""
+        XCTFail("\(why): no “\(label)” among \(there); heard:\(heard)")
     }
 
     /// A place on the row of days: the column's middle, near its top.

@@ -1,8 +1,67 @@
 import NexusCore
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
-/// The fingers on the "Working on" bars (Stretches.swift): a tap, a hold that is then dragged, and a drag of a bar's end. UIKit's own
+/// A hold that is then dragged, told by when the finger did what, not by when the app came to hear of it. `UILongPressGestureRecognizer`
+/// goes by a timer: an app busy for a second took a hold and a drag for a tap (the Planner on the iPad, Dec 24).
+final class HoldDragRecognizer: UIGestureRecognizer {
+    static let wait: TimeInterval = 0.25
+    static let slack: CGFloat = 10
+    /// Where the finger came down, and where it is, in the window.
+    private(set) var down: CGPoint = .zero
+    private(set) var at: CGPoint = .zero
+    private var finger: UITouch?
+    private var since: TimeInterval = 0
+    private var timer: Timer?
+
+    private func far(_ p: CGPoint) -> Bool { hypot(p.x - down.x, p.y - down.y) > Self.slack }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        for t in touches {
+            if finger != nil { ignore(t, for: event); continue }
+            finger = t
+            since = t.timestamp
+            down = t.location(in: nil)
+            at = down
+            let timer = Timer(timeInterval: Self.wait, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { if let self, self.state == .possible { self.state = .began } }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            self.timer = timer
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        at = finger.location(in: nil)
+        if state != .possible { state = .changed; return }
+        // the first of the places it went through that is away from where it came down: before the wait it is a scroll, after it a drag
+        guard far(at) else { return }
+        let gone: UITouch = event.coalescedTouches(for: finger)?.first { far($0.location(in: nil)) } ?? finger
+        state = gone.timestamp - since >= Self.wait ? .began : .failed
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        at = finger.location(in: nil)
+        if state == .possible { state = finger.timestamp - since >= Self.wait ? .ended : .failed } else { state = .ended }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        state = state == .possible ? .failed : .cancelled
+    }
+
+    override func reset() {
+        super.reset()
+        timer?.invalidate()
+        timer = nil
+        finger = nil
+    }
+}
+
+/// The fingers on the "Working on" bars (Stretches.swift): a tap, a hold that is then dragged, and a drag of a bar's end. UIKit's
 /// recognizers, so a page that scrolls keeps scrolling: a hold that has begun stops the page's scroll, a finger that moves first
 /// scrolls and the hold is off. One view lies over the days (a row of columns) and one over each bar; which day a finger is over is
 /// asked of every row of days on the screen, so a bar moves across a month's weeks.
@@ -29,19 +88,29 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
     private static var held = false
 
     private let tap = UITapGestureRecognizer()
-    private let hold = UILongPressGestureRecognizer()
+    private let hold = HoldDragRecognizer()
     private let grip = UIPanGestureRecognizer()
     private var active = false
-    /// Where the finger came down, along it and in the window: a busy app hears of a hold when the finger has already moved on, and
-    /// the hold then took the day it had got to for the one it began on (a quick move only opened the bar, iPad, Dec 24).
-    private var down: (x: CGFloat, point: CGPoint) = (0, .zero)
+    /// Where the finger came down, in the window: a busy app hears of a drag when the finger has already moved on.
+    private var down: CGPoint = .zero
+    /// What the last finger did, for the UI tests to say when a drag comes to nothing.
+    private static let testing = ProcessInfo.processInfo.arguments.contains("-NexusTestStretches")
+    private static var trace = ""
+    private func note(_ what: String, _ at: CGPoint) {
+        guard Self.testing else { return }
+        Self.trace += " \(what) \(Int(at.x)),\(Int(at.y)) \(board?.day(at: at) ?? "no day");"
+    }
+    override var accessibilityValue: String? {
+        get { Self.testing && !days.isEmpty ? Self.trace : super.accessibilityValue }
+        set { super.accessibilityValue = newValue }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
         tap.addTarget(self, action: #selector(tapped))
         hold.addTarget(self, action: #selector(holding))
-        hold.minimumPressDuration = 0.25
+        tap.require(toFail: hold)
         grip.addTarget(self, action: #selector(gripping))
         grip.maximumNumberOfTouches = 1
         for g in [tap, hold, grip] as [UIGestureRecognizer] {
@@ -95,35 +164,36 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
     // MARK: the gestures
 
     @objc private func tapped() {
+        note("tap", tap.location(in: nil))
         if let row { board?.open(row); return }
         if let d = day(tap.location(in: self).x) { tapDay?(d) }
     }
 
     @objc private func holding() {
-        switch hold.state {
-        case .began: start(down.x, down.point); board?.over(hold.location(in: nil))
-        case .changed: board?.over(hold.location(in: nil))
-        case .ended: board?.over(hold.location(in: nil)); stop(keep: true)   // a quick drag can end with no change said before
-        case .cancelled, .failed: stop(keep: false)
+        follow(hold.state, hold.down, hold.at)
+    }
+
+    @objc private func gripping() { follow(grip.state, down, grip.location(in: nil)) }
+
+    private func follow(_ state: UIGestureRecognizer.State, _ from: CGPoint, _ at: CGPoint) {
+        switch state {
+        case .began: start(from); board?.over(at)
+        case .changed: board?.over(at)
+        case .ended:
+            // a quick one can end with nothing said before
+            if !active { start(from) }
+            board?.over(at)
+            note("up", at)
+            stop(keep: true)
+        case .cancelled, .failed: note("off", at); stop(keep: false)
         default: break
         }
     }
 
-    @objc private func gripping() {
-        switch grip.state {
-        case .began:
-            start(down.x, down.point)
-            board?.over(grip.location(in: nil))
-        case .changed: board?.over(grip.location(in: nil))
-        case .ended: board?.over(grip.location(in: nil)); stop(keep: true)
-        case .cancelled, .failed: stop(keep: false)
-        default: break
-        }
-    }
-
-    private func start(_ x: CGFloat, _ point: CGPoint) {
+    private func start(_ point: CGPoint) {
         guard let board else { return }
-        let way: Stretches.Drag = self.way(x)
+        note("hold", point)
+        let way: Stretches.Drag = self.way(convert(point, from: nil).x)
         let under: String? = board.day(at: point)
         var from: String?
         switch way {
@@ -156,15 +226,15 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        down = (touch.location(in: self).x, touch.location(in: nil))
+        if g === grip { down = touch.location(in: nil) }
         guard g === grip else { return true }
         guard row != nil else { return false }
         return way(touch.location(in: self).x) != .move
     }
 
-    /// The page's scroll, and iOS's swipe back, wait for the end's drag to say it isn't one.
+    /// The page's scroll, and iOS's swipe back, wait for the hold and the end's drag to say they aren't one.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        g === grip && other !== grip && other is UIPanGestureRecognizer
+        (g === grip || g === hold) && other !== grip && other is UIPanGestureRecognizer
     }
 }
 

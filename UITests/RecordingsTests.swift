@@ -508,16 +508,20 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the board's recording isn't listed")
         sleep(2)
         row.tap()
-        let note = app.buttons["recording-note"].firstMatch
-        let board = app.buttons["recording-board"].firstMatch
-        // the list can move under the tap while the new recording files in (train 2 run 3 opened the sample class): no board on the page, go back and tap again
-        if !board.waitForExistence(timeout: 8) { reveal(board) }
+        // the list can move under the tap while the new recording files in (train 2 run 3 opened the sample class): not its page, go
+        // back and tap again
+        let title = app.staticTexts["Hess's law on the board"].firstMatch
         let back = app.buttons["BackButton"].firstMatch
-        if !board.exists && back.exists { back.tap(); sleep(2); if row.waitForExistence(timeout: 10) { row.tap() }; _ = board.waitForExistence(timeout: 10) }
-        // the notes sit further down the page: a list only builds the rows near the screen
+        if !(back.waitForExistence(timeout: 8) && title.exists) && back.exists {
+            back.tap(); sleep(2)
+            if row.waitForExistence(timeout: 10) { row.tap() }
+        }
+        // what was written and the board are the page's Notes
+        press("rec-tab-notes")
+        let note = app.buttons["recording-note"].firstMatch
         if !note.waitForExistence(timeout: 3) { reveal(note) }
-        XCTAssertTrue(note.exists || app.staticTexts["Written while recording"].firstMatch.exists, "the page has no notes")
-        reveal(note)
+        XCTAssertTrue(note.exists, "the page has no notes")
+        reveal(app.buttons["recording-board"].firstMatch)
         XCTAssertTrue(app.buttons["recording-board"].firstMatch.exists, "the page doesn't list the board")
         sleep(1)
         shot("board-rec-4-page")
@@ -596,7 +600,8 @@ class RecordingsTests: XCTestCase {
             return
         }
         promise.tap()
-        XCTAssertEqual(promise.value as? String, "ticked")
+        let ticked = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'rec-update-wait-1' AND value == 'ticked'")).firstMatch
+        XCTAssertTrue(ticked.waitForExistence(timeout: 5), "the promise isn't ticked")
         XCTAssertTrue(use.label.contains("add 2 tasks"), "Use's words: \(use.label)")
         shot("rec-read-again")
         reveal(use, 6)
@@ -639,6 +644,7 @@ class RecordingsTests: XCTestCase {
         let again = app.buttons["rec-row-Essay meeting (laptop)"].firstMatch
         var backs = 0
         while !again.waitForExistence(timeout: 3) && backs < 3 { app.navigationBars.buttons.element(boundBy: 0).tap(); backs += 1 }
+        reveal(again, 10)
         XCTAssertTrue(again.waitForExistence(timeout: 10), "split back: the laptop's is its own again")
     }
 }
