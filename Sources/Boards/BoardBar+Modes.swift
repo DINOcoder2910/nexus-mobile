@@ -81,7 +81,7 @@ extension BoardBar {
         let prev = icon("chevron.left", "Previous page", size: 14) { [weak b] in b?.goToSibling(-1) }
         prev.isEnabled = place.at > 1
         prev.accessibilityIdentifier = "board-page-prev"
-        let mid = UIButton(type: .system)
+        let mid = BarButton(type: .system)
         var c = UIButton.Configuration.plain()
         c.title = "\(place.at) of \(place.of)"
         c.baseForegroundColor = Kit.ui.muted
@@ -327,7 +327,7 @@ extension BoardBar {
         c.background.strokeWidth = 1
         c.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
         c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in var o = a; o.font = UIFont.nx(14, .semibold); return o }
-        let button = UIButton(configuration: c)
+        let button = BarButton(configuration: c)
         let modes = BarMode.allCases.map { m in
             UIAction(title: m.title, state: m == mode ? .on : .off) { [weak self] _ in self?.setMode(m) }
         }
@@ -360,7 +360,7 @@ extension BoardBar {
             c.title = a.title
             c.image = a.image
             // the menu's own action runs as the button's: menus here are built fresh each time, so nothing else holds it
-            let b = UIButton(configuration: c, primaryAction: a)
+            let b = BarButton(configuration: c, primaryAction: a)
             b.accessibilityLabel = a.title
             if a.state == .on { b.configuration?.background.backgroundColor = Kit.ui.accentWash; b.accessibilityTraits.insert(.selected) }
             return b
@@ -370,7 +370,7 @@ extension BoardBar {
             c.title = m.title
             c.image = m.image
             c.indicator = .popup
-            let b = UIButton(configuration: c)
+            let b = BarButton(configuration: c)
             b.menu = m
             b.showsMenuAsPrimaryAction = true
             b.accessibilityLabel = m.title
@@ -481,7 +481,7 @@ final class ModePill: UIView {
             var c = UIButton.Configuration.plain()
             c.title = m.title
             c.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 14)
-            let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.pick(m) })
+            let b = BarButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.pick(m) })
             b.accessibilityLabel = m.title
             b.accessibilityIdentifier = "board-mode-" + m.title.lowercased()
             // keeps its word: the board's name gives way first (Nov 23: beside the markscheme it was squeezed to letters)

@@ -57,9 +57,9 @@ final class BoardBar: UIView {
     let rowScroll = UIScrollView()
     let rowStack = UIStackView()
     let rightStack = UIStackView()
-    let titleButton = UIButton(type: .system)
-    let pagePill = UIButton(type: .system)
-    let zoomPill = UIButton(type: .system)
+    let titleButton = BarButton(type: .system)
+    let pagePill = BarButton(type: .system)
+    let zoomPill = BarButton(type: .system)
     /// The buttons with no room on the bar at this width: in the menu for now (BoardBar+Layout.swift).
     var overflow: [String] = []
     /// The width the top row was last built for.
@@ -182,7 +182,7 @@ final class BoardBar: UIView {
         // the kit: a picked tool rests on a tone, in ink, not on the accent's tint
         if selected { c.background.backgroundColor = Kit.ui.hover }
         c.baseForegroundColor = Kit.ui.ink
-        let b = UIButton(configuration: c, primaryAction: UIAction { _ in action() })
+        let b = BarButton(configuration: c, primaryAction: UIAction { _ in action() })
         b.accessibilityLabel = label
         if selected { b.accessibilityTraits.insert(.selected) } // VoiceOver says which tool is on
         b.toolTip = label
@@ -194,7 +194,7 @@ final class BoardBar: UIView {
         var c = UIButton.Configuration.plain()
         c.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
         c.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 9, bottom: 8, trailing: 9)
-        let b = UIButton(configuration: c)
+        let b = BarButton(configuration: c)
         b.menu = menu
         b.showsMenuAsPrimaryAction = true
         b.accessibilityLabel = label
@@ -220,7 +220,7 @@ final class BoardBar: UIView {
     }
 
     func colorDot(_ hex: String, selected: Bool, action: @escaping () -> Void, edit: @escaping () -> Void) -> UIView {
-        let b = UIButton(type: .custom)
+        let b = BarButton(type: .custom)
         b.translatesAutoresizingMaskIntoConstraints = false
         b.widthAnchor.constraint(equalToConstant: 30).isActive = true
         b.heightAnchor.constraint(equalToConstant: 30).isActive = true
@@ -252,7 +252,7 @@ final class BoardBar: UIView {
     func widthDot(_ size: CGFloat, selected: Bool, name: String = "Width", hold: (() -> Void)? = nil, action: @escaping () -> Void) -> UIView {
         var c = selected ? UIButton.Configuration.tinted() : UIButton.Configuration.plain()
         c.cornerStyle = .capsule
-        let b = UIButton(configuration: c, primaryAction: UIAction { _ in action() })
+        let b = BarButton(configuration: c, primaryAction: UIAction { _ in action() })
         b.translatesAutoresizingMaskIntoConstraints = false
         b.widthAnchor.constraint(equalToConstant: 32).isActive = true
         b.heightAnchor.constraint(equalToConstant: 32).isActive = true
@@ -290,7 +290,7 @@ final class BoardBar: UIView {
         c.imagePadding = 5
         c.cornerStyle = .capsule
         c.buttonSize = .small
-        return UIButton(configuration: c, primaryAction: UIAction { _ in action() })
+        return BarButton(configuration: c, primaryAction: UIAction { _ in action() })
     }
 
     /// A pill that shows an option's choice (`show` words it); its menu, titled with the option, picks another.
@@ -304,7 +304,7 @@ final class BoardBar: UIView {
         c.imagePadding = 4
         c.cornerStyle = .capsule
         c.buttonSize = .small
-        let b = UIButton(configuration: c)
+        let b = BarButton(configuration: c)
         b.menu = UIMenu(title: option, children: choices.map { name, value in
             UIAction(title: name, state: value == current ? .on : .off) { [weak self] _ in
                 set(value)
@@ -378,7 +378,7 @@ final class BoardBar: UIView {
                 c.title = tools.penKind.title
                 c.cornerStyle = .capsule
                 c.buttonSize = .small
-                let k = UIButton(configuration: c)
+                let k = BarButton(configuration: c)
                 k.menu = UIMenu(children: kinds)
                 k.showsMenuAsPrimaryAction = true
                 rowStack.addArrangedSubview(k)

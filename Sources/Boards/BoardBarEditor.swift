@@ -25,6 +25,7 @@ struct BoardBarEditor: View {
                 }
                 if part == .top && !phone { top } else { draw }
             }
+            .accessibilityIdentifier("bar-edit-list")
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Edit toolbar")
             .navigationBarTitleDisplayMode(.inline)

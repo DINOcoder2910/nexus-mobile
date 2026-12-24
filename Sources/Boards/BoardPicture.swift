@@ -61,7 +61,8 @@ actor BoardPictures {
         }
 
         let k = width / widest, gap: CGFloat = 10
-        let total = rects.reduce(0) { $0 + $1.height * k } + gap * CGFloat(max(0, rects.count - 1))
+        // whole points: a last row only part covered is dark in an opaque picture, and trimBottom took it for ink (Dec 24 2026)
+        let total = (rects.reduce(0) { $0 + $1.height * k } + gap * CGFloat(max(0, rects.count - 1))).rounded(.up)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         format.opaque = true

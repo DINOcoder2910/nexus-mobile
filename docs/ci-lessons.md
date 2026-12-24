@@ -245,6 +245,12 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Writing UI tests
 
+- **Dec 24: PR 217 run 51582805477, 16 of 19 green.**
+  - `BankTests.testQuestionBank6` "no Done button": bug of the app. The question's picture kept the whole blank page under the question, so Done was a page further down. An **opaque** image renderer leaves a last row that is only part covered dark, and `trimBottom` took it for ink. Give an opaque picture a whole number of points.
+  - `BoardBarEditTests` "no Syllabus among the menu's": the test swiped the last collection view, which was the sidebar's, and the tap outside closed the popover. The editor's list has an id (`bar-edit-list`).
+  - The iPad's pictures too had the keyboard over an open menu of the bar: `BarButton` takes the canvas's focus while a menu is open.
+  - `NexusCore tests` "exceeded the maximum execution time of 30m0s": a slow Mac (it takes 5 to 10 minutes; two other branches had the same that day).
+
 - **Dec 24: `BoardBarEditPhoneTests` "the board's menu has no Edit toolbar"** (PR 217 run 51540996113, the only failure of its Mac 2). The row was the last of a menu longer than the iPhone's screen, and a menu makes no element for a row below its fold. Bug of the app, not of the test: on the real screen it was out of sight too, so it stands right under the buttons it moves. The picture also showed the system's keyboard over the menu with nothing being typed: the test now fails on that (`app.keyboards.count`).
 - **Dec 22: PR 184 run 2 (51078548885 on 02275a59), one test fault.** `FourViewsPhoneTests` "Failed to tap calendar-view": the tap that wakes the calendar-access monitor (0.35 along the navigation bar, right for the iPad) lands on Lanes on the iPhone and opens the Planner. On the iPhone it goes to 0.93, which is empty. The pictures showed the iPhone's Week still breaking a long word in a block set in over another ("Equilibriu / m"): below the smallest size it now breaks between syllables with a hyphen (`narrowName`). Attempt 1 never got a Mac (GitHub's capacity) and its cancellation sent no PR event: keep a timed check behind a queued run.
 - **Dec 23: iPad train 20's first full run (51303453899 on PR 168's 1dc2b85a), all four Macs.** Fixed on PR 168's branch:

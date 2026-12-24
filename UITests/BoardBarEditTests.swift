@@ -1,4 +1,4 @@
-// covers: @boardbar, Sources/Boards/BoardBar+Layout.swift, Sources/Boards/BoardBarEditor.swift, NC/BarLayout.swift
+// covers: @boardbar, Sources/Boards/BarButton.swift, NC/BarLayout.swift
 import XCTest
 
 /// Edit toolbar (Dec 24 2026): a board's buttons on the bar or in its ⋯ menu, in his order, the drawing row's tools, colours and
@@ -30,6 +30,19 @@ final class BoardBarEditTests: XCTestCase {
         sleep(1)
     }
 
+    /// The sidebar floats over the board in landscape: put away with the bar's Sidebar button (as in NewLookTests).
+    func hideSidebar() {
+        let width = app.windows.firstMatch.frame.width
+        for _ in 0..<4 {
+            let close = app.buttons.matching(NSPredicate(format: "label == 'Close the board'")).allElementsBoundByIndex.first { $0.exists && $0.frame.width > 0 }
+            guard let close, close.frame.minX > width * 0.1 else { return }
+            let sides = app.buttons.matching(identifier: "Sidebar").allElementsBoundByIndex.filter { $0.exists }
+            guard let side = sides.max(by: { $0.frame.minX < $1.frame.minX }) else { return }
+            side.tap()
+            sleep(2)
+        }
+    }
+
     func openEditor() {
         press("board-more", "the board has no ⋯")
         press("board-edit-toolbar", "the board's menu has no Edit toolbar")
@@ -39,7 +52,7 @@ final class BoardBarEditTests: XCTestCase {
     /// A row of the editor's list, scrolled to when it is further down.
     func row(_ id: String) -> XCUIElement {
         let b = button("bar-edit-" + id)
-        for _ in 0..<6 where !(b.exists && b.isHittable) { app.collectionViews.allElementsBoundByIndex.last?.swipeUp(); sleep(1) }
+        for _ in 0..<6 where !(b.exists && b.isHittable) { app.collectionViews["bar-edit-list"].firstMatch.swipeUp(); sleep(1) }
         return b
     }
 
@@ -49,7 +62,7 @@ final class BoardBarEditTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30), "the PDF board didn't open")
         sleep(3)
-        if app.buttons["Today"].firstMatch.isHittable { app.buttons["Sidebar"].firstMatch.tap(); sleep(1) }
+        hideSidebar()
         // the standard one, whatever an earlier run left
         openEditor()
         press("bar-edit-reset", "Edit toolbar has no Reset")
@@ -61,6 +74,7 @@ final class BoardBarEditTests: XCTestCase {
             XCTAssertTrue(button(name).waitForExistence(timeout: 5), "the menu has no \(name)")
         }
         shot("bar-menu-\(mode)")
+        XCTAssertEqual(app.keyboards.count, 0, "the keyboard came up over the board's menu")
         press("board-edit-toolbar", "the board's menu has no Edit toolbar")
         XCTAssertTrue(button("bar-edit-done").waitForExistence(timeout: 10), "Edit toolbar didn't open")
         shot("bar-edit-top-\(mode)")
@@ -108,7 +122,7 @@ final class BoardBarEditTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30), "the PDF board didn't open")
         sleep(3)
-        if app.buttons["Today"].firstMatch.isHittable { app.buttons["Sidebar"].firstMatch.tap(); sleep(1) }
+        hideSidebar()
         openEditor()
         press("bar-edit-reset", "Edit toolbar has no Reset")
         press("bar-edit-done", "Edit toolbar has no Done")
