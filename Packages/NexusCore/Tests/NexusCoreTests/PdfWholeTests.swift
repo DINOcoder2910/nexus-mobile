@@ -34,8 +34,8 @@ final class PdfWholeTests: XCTestCase {
         for k in 0..<pages {
             list.append((10 + k, words("<</Type/Page/Parent 2 0 R/Contents 3 0 R" + (k == noted ? "/Annots[4 0 R 5 0 R]" : "") + ">>")))
         }
-        list += [(3, stream("drawn by PDFKit")), (4, words("<</Type/Annot/Subtype/Link/Rect[10 10 60.2 30]/P \(10 + noted) 0 R>>")),
-                 (5, words("<</Type/Annot/Subtype/Square/Rect[5 5 9 9]/AP<</N 6 0 R>>>>")), (6, stream("the mark"))]
+        list += [(3, stream("drawn by PDFKit")), (4, words("<</Type/Annot/Subtype/Link/Rect[10 10 60.2 30]/OC 7 0 R/P \(10 + noted) 0 R>>")),
+                 (5, words("<</Type/Annot/Subtype/Square/Rect[5 5 9 9]/AP<</N 6 0 R>>>>")), (6, stream("the mark")), (7, words("<</Type/OCG/Name(Wiring)>>"))]
         return pdf(list)
     }
     private func content(_ f: PdfRawFile, _ page: Int) -> String {
@@ -58,7 +58,8 @@ final class PdfWholeTests: XCTestCase {
         XCTAssertEqual(pages.map { $0.dict["Rotate"]?.number }, [nil, 90])
         let notes = (f.resolve(pages[0].dict["Annots"])?.array ?? []).compactMap { f.resolve($0)?.dict }
         XCTAssertEqual(notes.map { $0["Subtype"]?.name }, ["Link", "Square"])
-        XCTAssertEqual(f.resolve(notes[0]["OC"])?.dict?["Name"]?.text, "Wiring", "an annotation on a layer stays on it")
+        let listed = f.resolve(f.resolve(f.resolve(f.trailer["Root"])?.dict?["OCProperties"])?.dict?["OCGs"])?.array
+        XCTAssertEqual(notes[0]["OC"], listed?.last, "an annotation on a layer stays on the one in the list, not on PDFKit's copy of it")
         XCTAssertEqual(notes[0]["P"]?.ref?.0, pages[0].num)
         XCTAssertNotNil(f.body(try XCTUnwrap(f.resolve(notes[1]["AP"])?.dict?["N"]?.ref?.0)))
         let mark = f.resolve(f.resolve(f.resolve(f.trailer["Root"])?.dict?["Outlines"])?.dict?["First"])?.dict

@@ -41,7 +41,7 @@ private struct PdfWholeWriter {
     private var todo: [Key] = []
     /// where a page of one of the files is now; 0 for one that isn't in this PDF
     private var pageAt: [Key: Int] = [:]
-    /// a layer PDFKit left off an annotation of the PDF's own
+    /// the layer of an annotation of the PDF's own
     private var layerOf: [Key: PdfObj] = [:]
     private var next = 3
     private var out = Array("%PDF-1.7\n%".utf8) + [0xE2, 0xE3, 0xCF, 0xD3, 0x0A]
@@ -105,13 +105,13 @@ private struct PdfWholeWriter {
         return d
     }
 
-    /// PDFKit keeps an annotation of the PDF's own but not which layer it is on: found again by its kind and its place
+    /// PDFKit gives an annotation of the PDF's own a copy of its layer, which isn't the one in the list: found again by its kind and place
     private mutating func layers(_ notes: [PdfObj], of page: PdfDict, _ file: Int) {
         let f = files[file], s = files[made]
         for a in f.resolve(page["Annots"])?.array ?? [] {
             guard let d = f.resolve(a)?.dict, let oc = d["OC"], let box = PdfAnnots.rect(f, d["Rect"]) else { continue }
             for n in notes {
-                guard let r = n.ref, let m = s.object(r.0)?.dict, m["OC"] == nil, layerOf[Key(file: made, num: r.0)] == nil,
+                guard let r = n.ref, let m = s.object(r.0)?.dict, layerOf[Key(file: made, num: r.0)] == nil,
                       m["Subtype"] == d["Subtype"], let b = PdfAnnots.rect(s, m["Rect"]), zip(b, box).allSatisfy({ abs($0 - $1) <= 1 }) else { continue }
                 layerOf[Key(file: made, num: r.0)] = copy(oc, file)
                 break
@@ -197,8 +197,11 @@ private struct PdfWholeWriter {
         guard let n = new[key], let o = f.object(key.num) else { return false }
         guard case .dict(let d) = o else { put(n, copy(o, key.file)); return true }
         guard f.packed[key.num] == nil, let body = f.body(key.num) else {
-            var e = copy(d, key.file)
-            if let oc = layerOf[key] { e["OC"] = oc }
+            var bare = d
+            let oc = layerOf[key]
+            if oc != nil { bare["OC"] = nil }
+            var e = copy(bare, key.file)
+            if let oc { e["OC"] = oc }
             put(n, .dict(e))
             return true
         }
