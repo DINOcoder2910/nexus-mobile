@@ -51,6 +51,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestTimeWeeks") { timeWeeks(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOrder") { dayOrder(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaths") { mathsPrep(store); return }
@@ -1038,6 +1039,29 @@ enum TestHooks {
         }
         let folder = store.folder
         Task { @MainActor in await PaperJobsWatch.refresh(folder) }
+        store.reload()
+    }
+
+    /// `-NexusTestTimeWeeks`: sample data with five weeks of tracked time in four subjects, some days more than others and every
+    /// ninth none, for the Time screen's squares. A folder of its own (`-NexusTestFresh`), so no other test meets the sessions.
+    static func timeWeeks(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let kinds: [(task: String, title: String)] = [("smp8", "Redox worksheet"), ("smp3", "Physics HW sheet"), ("study:nexus", "Nexus: study"), ("smap6", "Columbia short answers")]
+        let lengths: [Double] = [95, 40, 130, 60, 25, 150, 75]
+        var files: [String: String] = [:]
+        for back in (1...34).reversed() where back % 9 != 0 {
+            guard let (start, _) = TimeLog.dayRange(Days.add(store.today, -back)) else { continue }
+            // the afternoon, the evening, and on every other day the morning
+            for (i, hour) in [12.0, 15.5, 5.0].enumerated() where i < 2 || back % 2 == 1 {
+                let from: Date = start.addingTimeInterval(hour * 3600)
+                let kind = kinds[(back + i) % kinds.count]
+                let minutes: Double = lengths[(back * 3 + i * 2) % lengths.count]
+                let e = TimeLog.Entry(task: kind.task, title: kind.title, start: TimeLog.stamp(from), end: TimeLog.stamp(from.addingTimeInterval(minutes * 60)))
+                let file: String = TimeLog.file(device: "laptop", start: from)
+                files[file] = TimeLog.append(files[file], device: "laptop", e)
+            }
+        }
+        for (file, text) in files { try? FolderAccess.write(store.folder.appendingPathComponent(file), text) }
         store.reload()
     }
 

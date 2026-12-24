@@ -1,4 +1,4 @@
-// covers: Sources/Time/**, NC/{TimeDial,TimeLog}.swift
+// covers: Sources/Time/**, NC/{TimeDial,TimeLog,TimeMap}.swift
 import XCTest
 import UIKit
 
@@ -42,7 +42,16 @@ class TimeDialTests: XCTestCase {
 
     /// The Time screen with nothing running, through its link.
     private func openResting(dark: Bool = false) {
-        app.launchArguments = ["-NexusTestTime"] + (dark ? ["-NexusTestDark"] : [])
+        openTime(["-NexusTestTime"] + (dark ? ["-NexusTestDark"] : []))
+        let stop = app.buttons["time-stop"].firstMatch
+        if stop.waitForExistence(timeout: 5) { stop.tap(); sleep(1) }
+        app.skipFocusQuestion()
+        XCTAssertTrue(app.buttons["time-dial-start"].firstMatch.waitForExistence(timeout: 8), "no dial to start from")
+    }
+
+    /// The Time screen through its link.
+    private func openTime(_ arguments: [String]) {
+        app.launchArguments = arguments
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 5) { sample.tap() }
@@ -53,10 +62,6 @@ class TimeDialTests: XCTestCase {
         let open = springboard.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 3) { open.tap() }
         XCTAssertTrue(app.staticTexts["time-hero"].firstMatch.waitForExistence(timeout: 10), "the Time screen didn't open")
-        let stop = app.buttons["time-stop"].firstMatch
-        if stop.waitForExistence(timeout: 5) { stop.tap(); sleep(1) }
-        app.skipFocusQuestion()
-        XCTAssertTrue(app.buttons["time-dial-start"].firstMatch.waitForExistence(timeout: 8), "no dial to start from")
     }
 
     private var dial: XCUIElement { app.descendants(matching: .any)["time-dial"].firstMatch }
@@ -116,6 +121,33 @@ class TimeDialTests: XCTestCase {
         }
         shot("time-dial-5-week")
         app.buttons["Stop the timer"].firstMatch.tap()
+    }
+
+    /// The day along its hours and the last five weeks, with five weeks of sessions; a square shows its day.
+    func testFiveWeeks() {
+        for dark in [false, true] {
+            openTime(["-NexusTestFresh", UUID().uuidString, "-NexusTestTimeWeeks"] + (dark ? ["-NexusTestDark"] : []))
+            let weeks = app.descendants(matching: .any)["time-five-weeks"].firstMatch
+            var swipes = 0
+            while !(weeks.waitForExistence(timeout: 2) && weeks.isHittable) && swipes < 6 { scroll(); swipes += 1 }
+            XCTAssertTrue(weeks.exists, "no five weeks of squares")
+            XCTAssertTrue(app.descendants(matching: .any)["time-day-line"].firstMatch.exists, "no line of the day's hours")
+            let squares = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time-square-'"))
+            XCTAssertGreaterThan(squares.count, 28, "four whole weeks and this one's days so far")
+            let yesterday = squares.element(boundBy: squares.count - 2)
+            // the iPhone's squares stand under the line: clear of the bar at the foot, and no further (scrolled past, they are gone)
+            if phone && yesterday.frame.maxY > app.frame.height * 0.8 { scroll() }
+            XCTAssertFalse(yesterday.label.hasSuffix("nothing tracked"), "yesterday's sessions aren't on its square: \(yesterday.label)")
+            yesterday.tap()
+            XCTAssertTrue(yesterday.isSelected, "the tapped day isn't the one shown")
+            sleep(1)
+            shot("time-five-weeks-" + (dark ? "dark" : "light"))
+        }
+    }
+
+    private func scroll() {
+        if phone { app.swipeUpBesideTheDial() } else { app.swipeUp(velocity: .slow) }
+        sleep(1)
     }
 
     func testDark() {

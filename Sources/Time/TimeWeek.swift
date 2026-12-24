@@ -33,12 +33,12 @@ struct TimeWeekCard: View {
 
     private var head: some View {
         HStack(spacing: 8) {
-            Text(thisWeek ? "This week" : "Week of \(Days.label(bars.first?.day ?? today))").font(.nx(.headline)).foregroundStyle(Kit.ink).lineLimit(1)
-            Text(total > 0 ? TimeLog.spentShort(total) : "nothing yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+            Text(thisWeek ? "This week" : "Week of \(Days.label(bars.first?.day ?? today).dropFirst(4))").font(.nx(.headline)).foregroundStyle(Kit.ink).lineLimit(1)
+            Text(total > 0 ? TimeLog.spentShort(total) : thisWeek ? "nothing yet" : "").font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
             Spacer(minLength: 4)
             arrow("chevron.left", "The week before") { move(-1) }
             if !thisWeek {
-                Button("This week") { move(0) }.softButton().controlSize(.small)
+                Button("This week") { move(0) }.font(.nx(.footnote)).softButton().controlSize(.small).lineLimit(1).fixedSize()
             }
             arrow("chevron.right", "The week after") { move(1) }
         }

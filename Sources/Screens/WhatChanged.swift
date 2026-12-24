@@ -69,7 +69,9 @@ struct WhatChangedBlock: View {
     }
 
     private var columns: [GridItem] {
-        Device.isPhone ? [GridItem(.flexible(), alignment: .topLeading)] : [GridItem(.adaptive(minimum: 230), spacing: 18, alignment: .topLeading)]
+        // all four stand in one row on a page as wide as the iPad's, not three and one
+        let least: CGFloat = groups.count > 3 ? 180 : 230
+        return Device.isPhone ? [GridItem(.flexible(), alignment: .topLeading)] : [GridItem(.adaptive(minimum: least), spacing: 18, alignment: .topLeading)]
     }
 
     private var head: some View {

@@ -499,7 +499,7 @@ struct BrainRow: View {
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title).font(.nx(.body, .medium)).lineLimit(2)
-                if !item.excerpt.isEmpty { Text(item.excerpt).font(.nx(.footnote)).foregroundStyle(.secondary).lineLimit(wide ? 1 : 2) }
+                if !item.excerpt.isEmpty { Text(BlockFacts.plainText(item.excerpt)).font(.nx(.footnote)).foregroundStyle(.secondary).lineLimit(wide ? 1 : 2) }
                 if !wide && !item.topics.isEmpty { Text(item.topics.joined(separator: " · ")).font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted) }
             }
             if wide {

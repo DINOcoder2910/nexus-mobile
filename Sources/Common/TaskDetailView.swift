@@ -88,18 +88,8 @@ struct TaskDetailView: View {
                         // (beside the screen the bar is the screen's own, whose title took the switch's place: it stands in the panel there)
                         if place != nil && place != .side { ToolbarItem(placement: .principal) { OpenAsSwitch(taskId: taskId) } }
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { commitTitle(t); commitFields(t); close() } }
-                        // the laptop's "drag a task onto Claude": the conversation, told which task this is
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button {
-                                commitTitle(t); commitFields(t)
-                                let looking = "the task “\(t.text)” (id \(t.id) in \(t.file))"
-                                close()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + (Device.isPhone ? 0.45 : 0.1)) { ClaudeChatSession.open(looking: looking) }
-                            } label: {
-                                Label("Ask Claude", systemImage: "sparkles")
-                            }
-                            .accessibilityIdentifier("task-ask-claude")
-                        }
+                        // beside the screen that bar has the screen's own ✦ already: the task's stands in the panel too, by the switch
+                        if place != .side { ToolbarItem(placement: .topBarLeading) { askClaude(t) } }
                     }
             } else {
                 EmptyNote(title: "This task is gone", detail: "It was removed or moved since.", icon: "questionmark.circle")
@@ -109,6 +99,19 @@ struct TaskDetailView: View {
         // its own Undo bar: the window's sits under this sheet, and a tap there closes the sheet instead (train 3, Dec 6 2026);
         // beside the screen the window's own bar is in view
         .overlay(alignment: .bottom) { if place != .side { UndoBar().animation(.snappy, value: store.toast) } }
+    }
+
+    /// the laptop's "drag a task onto Claude": the conversation, told which task this is
+    private func askClaude(_ t: NexusTask) -> some View {
+        Button {
+            commitTitle(t); commitFields(t)
+            let looking = "the task “\(t.text)” (id \(t.id) in \(t.file))"
+            close()
+            DispatchQueue.main.asyncAfter(deadline: .now() + (Device.isPhone ? 0.45 : 0.1)) { ClaudeChatSession.open(looking: looking) }
+        } label: {
+            Label("Ask Claude", systemImage: "sparkles")
+        }
+        .accessibilityIdentifier("task-ask-claude")
     }
 
     /// the laptop's backend gives every task in that list with no id one (`taskIds`), here
@@ -132,9 +135,13 @@ struct TaskDetailView: View {
                 .scrollDismissesKeyboard(.interactively)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if place == .side {
-                        HStack { OpenAsSwitch(taskId: taskId); Spacer(minLength: 0) }
-                            .padding(.horizontal, 20).padding(.vertical, 8)
-                            .background(Kit.page)
+                        HStack {
+                            OpenAsSwitch(taskId: taskId)
+                            Spacer(minLength: 8)
+                            askClaude(t).font(.nx(.footnote)).softButton()
+                        }
+                        .padding(.horizontal, 20).padding(.vertical, 8)
+                        .background(Kit.page)
                     }
                 }
                 .background(Kit.page)

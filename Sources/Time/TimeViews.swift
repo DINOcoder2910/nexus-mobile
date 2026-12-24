@@ -421,6 +421,7 @@ struct TimeView: View {
             Section { header(days: days, per: per, today: today, now: now, all: all).listRowBackground(Color.clear).listRowSeparator(.hidden) }
             stage(all, now: now)
             numbers(days: days, per: per, shown: shown, today: today, now: now)
+            pictures(all, shown: shown, today: today, now: now)
             sessions(days: days, shown: shown, today: today, now: now)
             Section {
                 NavigationLink { FocusSetupView() } label: {
@@ -499,6 +500,31 @@ struct TimeView: View {
         } else {
             Section { weekCard }
             Section { figures }
+        }
+    }
+
+    /// The shown day along its hours and the last five weeks (TimeMapCard.swift), once anything was tracked in them.
+    @ViewBuilder
+    private func pictures(_ all: [TimeLog.Entry], shown: String, today: String, now: Date) -> some View {
+        let squares: [TimeMap.Square] = TimeMap.fiveWeeks(all, today: today, goal: dayGoal, now: now)
+        if squares.contains(where: { $0.seconds > 0 }) {
+            let line = TimeDayLine(day: shown, today: today, line: TimeMap.line(all, day: shown, now: now), now: TimeMap.place(now, day: shown))
+            let weeks = TimeFiveWeeks(squares: squares, shown: shown, today: today) { d in
+                week = Days.weekStart(d) == Days.weekStart(today) ? nil : Days.weekStart(d)
+                day = d
+            }
+            if wide {
+                Section {
+                    HStack(alignment: .top, spacing: 28) {
+                        line.frame(maxWidth: .infinity)
+                        Rectangle().fill(Kit.line).frame(width: 1).padding(.vertical, 12)
+                        weeks.frame(maxWidth: .infinity)
+                    }
+                }
+            } else {
+                Section { line }
+                Section { weeks }
+            }
         }
     }
 
