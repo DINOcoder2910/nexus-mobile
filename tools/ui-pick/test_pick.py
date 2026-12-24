@@ -9,6 +9,7 @@
   test covering nothing;
 - the rules: full, none, a test file's own classes, iPad and iPhone classes apart."""
 import os
+import pathlib
 import subprocess
 import sys
 import tempfile
@@ -249,9 +250,21 @@ class AskingAgain(unittest.TestCase):
                                        (done, [self.GONE, self.RED], 0, 'again'),
                                        (done, [self.GONE], ask_again.TRIES, 'stop'),
                                        (done, [self.RED], 0, 'stop'),
+                                       (done, [dict(self.GONE, name='NexusCore tests')], 0, 'stop'),
                                        (dict(done, conclusion='success'), [], 0, 'stop'),
                                        (dict(done, conclusion='cancelled'), [self.GONE], 0, 'stop')):
             self.assertEqual(ask_again.decide(run, jobs, asked)[0], want, (run, jobs, asked))
+
+    def test_each_branch_s_newest_check_that_still_moves(self):
+        run = lambda i, branch, made, moved: {'id': i, 'head_branch': branch, 'created_at': f'2026-12-24T{made}:00Z', 'updated_at': f'2026-12-24T{moved}:00Z'}  # noqa: E731
+        runs = [run(4, 'b', '03:00', '04:00'), run(3, 'a', '02:00', '04:30'), run(2, 'a', '01:00', '04:40'), run(1, 'c', '00:10', '00:50')]
+        now = 1798088400  # 2026-12-24 05:00 UTC
+        self.assertEqual(sorted(r['id'] for r in ask_again.newest(runs, now)), [3, 4])
+
+    def test_no_job_waits_beside_a_check(self):
+        flows = pathlib.Path(__file__).resolve().parents[2] / '.github' / 'workflows'
+        self.assertFalse((flows / 'ui-again.yml').exists())
+        self.assertNotIn('time.sleep', (flows.parents[1] / 'tools' / 'ci' / 'ask_again.py').read_text())
 
 
 class TheReport(unittest.TestCase):
