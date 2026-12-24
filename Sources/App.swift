@@ -610,10 +610,11 @@ struct RootView: View {
                     .modifier(AboveUndoBar(rest: 20, lifted: 84))
             }
         }
-        // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026)
+        // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026); not over
+        // the Second screen, which shows it large with its own Stop
         .overlay(alignment: .bottomLeading) {
             let top = detailPath.last ?? screen
-            if columns == .detailOnly && store.snapshot.isDataFolder && TimeTracker.shared.current != nil && top != .claude {
+            if columns == .detailOnly && store.snapshot.isDataFolder && TimeTracker.shared.current != nil && top != .claude && top != .second {
                 RunningTimerPill()
                     .frame(maxWidth: 360, alignment: .leading)
                     .padding(.leading, 20)
@@ -1366,8 +1367,8 @@ struct RootView: View {
         // a recording (not on Recordings, which has its own Stop) and the running timer, over every tab (Snap, Stop; the timer's task opens on a tap)
         .overlay(alignment: .bottomLeading) {
             let recording = RecordingService.shared.active.map { !$0.filming } == true && path.wrappedValue.last != .recordings
-            // (Go's own first screen shows the timer, with Stop, itself)
-            let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
+            // (Go's own first screen and the Second screen show the timer, with Stop, themselves)
+            let showsOwnTimer: Bool = (which == .go && path.wrappedValue.isEmpty) || path.wrappedValue.last == .second
             let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
             // (nor over the box you write in: Claude's and Messages' are down there)
             if (recording || timing) && path.wrappedValue.last != .claude && path.wrappedValue.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
