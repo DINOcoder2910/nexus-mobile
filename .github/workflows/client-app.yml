@@ -36,7 +36,7 @@ jobs:
       matrix:
         os: ${{ fromJSON(needs.what.outputs.on) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 210
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
         with:
