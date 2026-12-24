@@ -14,8 +14,7 @@ struct EveningCheckIn: View {
 
     @State private var step = -1
     @State private var answers: [String] = []
-    @State private var listening = false
-    @State private var listener: Listener?
+    @State private var dictation = Dictation()
     @State private var busy: String?
     @State private var problem: String?
     @State private var had = false
@@ -45,7 +44,7 @@ struct EveningCheckIn: View {
         }
         .accessibilityElement(children: .contain)
         .task(id: day) { await readHad() }
-        .onDisappear { listener?.cancel(); listening = false }
+        .onDisappear { dictation.leave() }
     }
 
     private var startCard: some View {
@@ -77,10 +76,10 @@ struct EveningCheckIn: View {
                 .background(Kit.page, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityIdentifier("checkin-a")
             HStack(spacing: 8) {
-                Button { Task { await toggleMic() } } label: {
-                    Label(listening ? "Done talking" : "Talk", systemImage: listening ? "stop.circle.fill" : "mic.fill")
+                DictationMic(title: dictation.listening ? "Done talking" : "Talk", icon: dictation.listening ? "stop.circle.fill" : "mic.fill") {
+                    Task { await toggleMic() }
                 }
-                .buttonStyle(KitButtonStyle(kind: listening ? .tone : .plain, small: true))
+                .buttonStyle(KitButtonStyle(kind: dictation.listening ? .tone : .plain, small: true))
                 .disabled(busy != nil)
                 .accessibilityIdentifier("checkin-mic")
                 if let busy {
@@ -88,21 +87,22 @@ struct EveningCheckIn: View {
                     Text(busy).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
                 }
                 Spacer(minLength: 6)
-                Button("Not now") { stopMic(); step = -1 }
+                Button("Not now") { dictation.leave(); step = -1 }
                     .buttonStyle(KitButtonStyle(kind: .plain, small: true))
                     .accessibilityIdentifier("checkin-cancel")
                 if last {
-                    Button("Write up my day") { stopMic(); Task { await finish(qs) } }
+                    Button("Write up my day") { dictation.leave(); Task { await finish(qs) } }
                         .buttonStyle(KitButtonStyle(kind: .tone, small: true))
                         .disabled(busy != nil)
                         .accessibilityIdentifier("checkin-finish")
                 } else {
-                    Button(answer.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip" : "Next") { stopMic(); step += 1 }
+                    Button(answer.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip" : "Next") { dictation.leave(); step += 1 }
                         .buttonStyle(KitButtonStyle(kind: .tone, small: true))
                         .disabled(busy != nil)
                         .accessibilityIdentifier("checkin-next")
                 }
             }
+            DictationLine(dictation: dictation, text: answer.wrappedValue)
         }
     }
 
@@ -124,27 +124,10 @@ struct EveningCheckIn: View {
     // MARK: talking
 
     private func toggleMic() async {
-        if listening {
-            guard let l = listener else { return }
-            listening = false
-            let text = await l.stop()
-            if !text.isEmpty, step < answers.count { answers[step] = text }
-            return
-        }
-        if let why = await Listener.ask() { problem = why; return }
-        let l = Listener()
+        // (the question it was asked on: a tidy that ends after Next goes to its own answer or nowhere)
         let at = step
-        let before = step < answers.count ? answers[step].trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        l.onPartial = { t in if at < answers.count { answers[at] = before.isEmpty ? t : before + " " + t } }
-        if let why = l.start() { problem = why; return }
-        listener = l
-        listening = true
-        problem = nil
-    }
-
-    private func stopMic() {
-        if listening { listener?.cancel() }
-        listening = false
+        let answer = Binding<String>(get: { at < answers.count ? answers[at] : "" }, set: { if at < answers.count { answers[at] = $0 } })
+        problem = await dictation.toggle(answer, folder: store.folder)
     }
 
     // MARK: writing up

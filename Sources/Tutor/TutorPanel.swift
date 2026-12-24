@@ -178,7 +178,7 @@ struct TutorPanel: View {
             }
             Spacer(minLength: 4)
             modelMenu
-            ClaudeModeChip(small: true)
+            ClaudeModeChip(small: true, part: "explain")
             Menu { options } label: { HeaderIcon(symbol: "ellipsis") }
                 .accessibilityLabel("Tutor options")
             Button { typing = false; tutor.compact = true } label: { HeaderIcon(symbol: "arrow.down.right.and.arrow.up.left") }
