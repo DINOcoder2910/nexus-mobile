@@ -110,7 +110,13 @@ struct ActionsView: View {
     private func row(_ r: Item) -> some View {
         Group {
             // the time and who over the words on the iPhone: in one line the words had a column a word wide
-            if Device.isPhone {
+            if Device.isPhone && r.update {
+                // (an update's whole row opens What's new: its own button left the name half a row, beside the row's arrow)
+                NavigationLink { WhatsNewView() } label: {
+                    VStack(alignment: .leading, spacing: 3) { who(r); words(r) }
+                }
+                .accessibilityIdentifier("history-update-open")
+            } else if Device.isPhone {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) { if !r.update { time(r) }; who(r) }
