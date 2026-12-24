@@ -125,9 +125,9 @@ final class HomeSkyPhoneTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
-    func home(at time: String, _ more: [String] = []) {
+    func home(at time: String, _ more: [String] = [], school: Bool = true) {
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestHomeDay", "-NexusTestHomeNow", time, "-NexusTestSchoolWeek"] + more
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestHomeDay", "-NexusTestHomeNow", time] + (school ? ["-NexusTestSchoolWeek"] : []) + more
         app.launch()
         let go = app.tabBars.buttons["Go"]
         XCTAssertTrue(go.waitForExistence(timeout: 40), "no Go tab")
@@ -164,7 +164,8 @@ final class HomeSkyPhoneTests: XCTestCase {
     }
 
     func testNothingTimedDark() {
-        home(at: "14:10", ["-NexusTestHomeOpen", "-NexusTestDark"])
+        // without the lessons, which stand on the line on a school day (Dec 24 2026 was one)
+        home(at: "14:10", ["-NexusTestHomeOpen", "-NexusTestDark"], school: false)
         XCTAssertTrue(el("home-sky-none").waitForExistence(timeout: 5), "the ground doesn't say nothing has a time")
         shot("phone-home-sky-open-dark")
     }
