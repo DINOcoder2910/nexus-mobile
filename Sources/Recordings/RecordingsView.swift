@@ -183,8 +183,9 @@ struct RecordButtons: View {
             // the buttons have their words on the iPad and only their pictures on the iPhone, never wrapped
             VStack(alignment: .leading, spacing: 10) {
                 running(a, words: sizeClass == .regular)
-                // the iPhone's top line has no room for these words beside the time and three buttons
-                if sizeClass != .regular && silent { RecLevel() }
+                // the iPhone's top line has no room for the level or "No sound for 1 min" beside the time and three buttons; both are as
+                // tall, so the card keeps its height when one gives way to the other
+                if sizeClass != .regular { RecLevel().frame(height: 16) }
                 LiveButtons(big: big)
                 if a.meta.kind == .meeting && LiveHelp.shared.running {
                     LiveHelpView()
@@ -222,12 +223,8 @@ struct RecordButtons: View {
                 time.fixedSize()
                 RecLevel()
             } else {
-                // never wider than the iPhone: from an hour on ("1:02:36") the level goes, then the words shrink
-                ViewThatFits(in: .horizontal) {
-                    HStack { dot; time.fixedSize(); if !silent { RecLevel() } }
-                    HStack { dot; time.minimumScaleFactor(0.7) }
-                }
-                .layoutPriority(1)
+                // never wider than the iPhone: the words shrink before the buttons are pushed out
+                HStack { dot; time.minimumScaleFactor(0.7) }.layoutPriority(1)
             }
             Spacer(minLength: 8)
             Button { rec.notesOpen = true } label: {

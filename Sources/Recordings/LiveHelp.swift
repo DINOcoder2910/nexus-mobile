@@ -505,7 +505,7 @@ struct LiveHelpCard: View {
                             ForEach(card.facts[from..<min(from + across, card.facts.count)]) { f in
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(f.label).font(.caption2).foregroundStyle(.secondary)
-                                    Text(f.value).font(.callout.weight(.medium))
+                                    Text(f.value).font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
