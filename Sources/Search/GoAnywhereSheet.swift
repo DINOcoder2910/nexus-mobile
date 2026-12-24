@@ -45,8 +45,8 @@ struct GoAnywhereSheet: View {
     /// What holds the words inside it (notes, boards' writing, what was said in recordings, ideas, task notes): the laptop's
     /// `search`, run by the shared backend, a moment after typing stops.
     @State private var inside: [Inside] = []
-    /// the flashcards that say the words (the laptop's Lens and Alt+Space: backend `lens`), for `insideFor`
-    @State private var cards: [LensCard] = []
+    /// the flashcards, Learn lessons and question bank questions that say the words (the laptop's Lens: backend `lens`), for `insideFor`
+    @State private var lens = LensAnswer()
     @State private var insideFor = ""
     /// what is linked to the hub the words name, in the time range they name (the laptop's Ctrl K "Linked to …", Dec 14)
     @State private var linked: Linked?
@@ -493,6 +493,7 @@ struct GoAnywhereSheet: View {
         case .settingsFind: return "go-fx-setting"
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
+            if it.id.hasPrefix("qb:") { return "go-question" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
         case .subjectTab: return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
         }
@@ -706,13 +707,24 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "l:\(w.id):\(l.id)", title: l.title, sub: "\(w.name) › Learn › Unit \(l.unit)", icon: "graduationcap",
                             dot: store.color(workstream: w.id), head: k == 0 ? "Lessons" : nil, act: .screen(.learn(w.id, l.id))))
         }
+        // then the ones that say the words inside, each opening at the section that does (Dec 24 2026)
+        let said: LensAnswer = insideFor == q ? lens : LensAnswer()
+        let byName: Set<String> = Set(foundLessons.map { "\($0.0.id):\($0.1.id)" })
+        for (k, l) in said.lessons.filter({ !byName.contains("\($0.subjectId):\($0.lessonId)") }).enumerated() {
+            out.append(Item(id: "l:\(l.subjectId):\(l.lessonId)", title: l.line, sub: l.sub, icon: "graduationcap", dot: store.color(workstream: l.subjectId),
+                            head: k == 0 && foundLessons.isEmpty ? "Lessons" : nil, act: .screen(.learn(l.subjectId, l.place))))
+        }
+        for (k, x) in said.questions.enumerated() {
+            out.append(Item(id: "qb:\(x.paper)#\(x.q)", title: x.line, sub: x.sub, icon: "list.bullet.rectangle", dot: store.color(workstream: x.subjectId),
+                            head: k == 0 ? "Question bank" : nil, act: .screen(.bankQuestion(x.subjectId, x.paper, x.q))))
+        }
         // found inside: what holds the words, past what was found by its name above
         let shownIds = Set(out.map(\.id))
         let more: [Inside] = (insideFor == q ? inside : []).filter { !shownIds.contains($0.shownId) }
         for (k, f) in more.prefix(6).enumerated() {
             out.append(Item(id: "in:" + f.kind + ":" + f.key, title: f.title, sub: f.sub, icon: f.icon, head: k == 0 ? "Found inside" : nil, act: f.act, pic: f.picture?.file))
         }
-        for (k, c) in (insideFor == q ? cards : []).enumerated() {
+        for (k, c) in said.cards.enumerated() {
             out.append(Item(id: "fc:" + c.id, title: c.front, sub: c.sub, icon: "rectangle.on.rectangle.angled", dot: store.color(workstream: c.subjectId),
                             head: k == 0 ? "Flashcards" : nil, act: .screen(.studyPage(c.subjectId))))
         }
@@ -991,14 +1003,14 @@ struct GoAnywhereSheet: View {
             guard let v = try? SharedBackend.shared.call("search", [("q", .string(q)), ("limit", .number(4)), ("kinds", .array(kinds))], folder: root) else { return [] }
             return Inside.read(v)
         }.value
-        // the flashcards that say them (a backend from before Lens answers nothing, and none show)
-        let said: [LensCard] = await Task.detached(priority: .userInitiated) {
-            guard let v = try? SharedBackend.shared.call("lens", [("q", .string(q))], folder: root) else { return [] }
-            return LensCard.read(v)
+        // the flashcards, lessons and bank questions that say them (a backend from before one answers without it, and none show)
+        let said: LensAnswer = await Task.detached(priority: .userInitiated) {
+            guard let v = try? SharedBackend.shared.call("lens", [("q", .string(q))], folder: root) else { return LensAnswer() }
+            return LensAnswer(TestHooks.lensDemo(q) ?? v)
         }.value
         if Task.isCancelled { return }
         inside = found
-        cards = said
+        lens = said
         insideFor = q
         // then what only its meaning finds, asked of the G14 through the hub (Dec 16 2026, as the laptop's Ctrl K): a question in
         // his own words that no note holds every word of. With no hub or the G14 away nothing more shows: words only.
