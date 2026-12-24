@@ -516,7 +516,8 @@ class MailTests: XCTestCase {
     /// Dec 21 2026 (his "nothing is showing me important mails"): the Inbox opens on Important, the first tab; the GitHub CI notice and
     /// the newsletter sit in their own tabs, out of it
     func testMailImportantFirst() {
-        launch(tab: nil)
+        // no tab chosen yet: the tab of the test before, or of this one's first try, stays chosen in the app otherwise
+        launch(["-NexusTestMailFirstTime"], tab: nil)
         openMail()
         let importantTab = element("mail-tab-important")
         XCTAssertTrue(importantTab.waitForExistence(timeout: 20), "no Important tab")
@@ -533,11 +534,8 @@ class MailTests: XCTestCase {
         XCTAssertFalse(element("mail-row-t1").exists, "GitHub lists the meeting mail")
         sleep(1)
         shot("mail-7-github")
-        // Subscriptions (Dec 22 2026) is the next tab along
-        let subsTab = element("mail-tab-subscriptions")
-        var swipes = 0
-        while !subsTab.isHittable && swipes < 4 { element("mail-tab-github").swipeLeft(); swipes += 1 }
-        subsTab.tap()
+        // Subscriptions (Dec 22 2026): on the row where it fits, under More on the iPhone
+        tapView("mail-tab-subscriptions")
         XCTAssertTrue(element("mail-row-t7").waitForExistence(timeout: 10), "Subscriptions doesn't list the renewal")
         XCTAssertFalse(element("mail-row-t6").exists, "Subscriptions lists the CI notice")
         sleep(1)

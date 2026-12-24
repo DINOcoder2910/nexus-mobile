@@ -368,6 +368,19 @@ class ClientsTests: XCTestCase {
         }
     }
 
+    /// A row to press: dragged slowly until it stands clear of the bars at the top and the foot. A swipe goes on by itself and can stop
+    /// with the row half under the navigation bar, where it reads as hittable and the tap lands on the bar.
+    private func reachClear(_ e: XCUIElement) {
+        let w = app.windows.firstMatch
+        let middle = w.frame.minY + w.frame.height * 0.2 ... w.frame.minY + w.frame.height * 0.8
+        for _ in 0..<10 where !(e.exists && middle.contains(e.frame.midY)) {
+            let down = e.exists && e.frame.midY < middle.lowerBound
+            let from = w.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: down ? 0.4 : 0.65))
+            let to = w.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: down ? 0.6 : 0.4))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+    }
+
     private func invitations() {
         press("client-access-northgate", "no Invitations row")
         XCTAssertTrue(piece("client-access-ask").waitForExistence(timeout: 10), "Meera, who asks to come in, isn't there")
@@ -428,7 +441,7 @@ class ClientsTests: XCTestCase {
         XCTAssertFalse(app.buttons["Ship it"].exists, "nothing ships from here")
         shot("5-request")
         let chat = button("client-open-chat")
-        for _ in 0..<4 where !(chat.exists && chat.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeUp() }
+        reachClear(chat)
         press("client-open-chat", "no Open the chat")
         XCTAssertTrue(app.staticTexts["Could the orders also go out to Excel?"].firstMatch.waitForExistence(timeout: 12), "the chat didn't open")
         // a wide window has the computers beside the talk
