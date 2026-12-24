@@ -4,7 +4,7 @@ import Network
 import NexusCore
 
 /// The iPad and iPhone as a live remote for the laptop (Dec 17 2026; the laptop's docs/sync.md "The live remote", its
-/// src-tauri padlink.rs): a touchpad, typing, keys and shortcuts, play and volume, Nexus's places and the laptop's open windows.
+/// src-tauri padlink.rs and backend padremote.rs): a touchpad, typing, keys and shortcuts, play and volume, Nexus's places and the laptop's open windows.
 /// The laptop says in its device file where it listens on Tailscale and this start's key (NexusCore DevicePad); this connects
 /// there straight, so the pointer follows the finger with no wait. Without Tailscale the Nexus presses still go through the hub
 /// (round 3's Remote, DeviceLinkService.remote), a second or two each. Opened from Settings › Laptop › Open Remote.
@@ -282,7 +282,7 @@ struct LaptopRemoteView: View {
             .navigationTitle("Remote")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }.accessibilityIdentifier("remote-done")
                 }
             }
@@ -336,7 +336,7 @@ struct LaptopRemoteView: View {
                 .lineLimit(3).accessibilityIdentifier("remote-status")
             Spacer(minLength: 8)
             if !link.live {
-                Button("Try again") { connect() }.buttonStyle(.bordered).accessibilityIdentifier("remote-retry")
+                Button("Try again") { connect() }.softButton().accessibilityIdentifier("remote-retry")
             }
         }
     }
@@ -363,8 +363,8 @@ struct LaptopRemoteView: View {
     private var touchpad: some View {
         VStack(spacing: 10) {
             TouchpadSurface { link.send($0) }
-                .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius))
-                .overlay(RoundedRectangle(cornerRadius: Kit.surfaceRadius).stroke(Kit.line))
+                .kitSurface()
+                .overlay(RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous).stroke(Kit.line))
                 .overlay(alignment: .bottom) {
                     Text("Tap to click · two fingers to scroll or right-click · hold, then move, to drag")
                         .font(.nx(.caption)).foregroundStyle(Kit.faint).multilineTextAlignment(.center)
@@ -383,7 +383,7 @@ struct LaptopRemoteView: View {
                 } label: {
                     Image(systemName: "return").frame(width: 44, height: 40)
                 }
-                .buttonStyle(.bordered)
+                .softButton()
                 .accessibilityLabel("Enter")
                 .accessibilityIdentifier("remote-enter")
             }
@@ -396,7 +396,7 @@ struct LaptopRemoteView: View {
         Button(action: run) {
             Text(title).font(.nx(.subheadline, .medium)).frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.bordered)
+        .softButton()
         .accessibilityIdentifier(id)
     }
 
@@ -420,7 +420,7 @@ struct LaptopRemoteView: View {
             } label: {
                 Label("Lock the laptop", systemImage: "lock").frame(maxWidth: .infinity, minHeight: 40)
             }
-            .buttonStyle(.bordered)
+            .softButton()
             .accessibilityIdentifier("remote-lock")
         }
         .disabled(!link.live)
@@ -460,7 +460,7 @@ struct LaptopRemoteView: View {
                 Text(k.title).font(.nx(.caption2)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+            .kitSurface(radius: Kit.controlRadius)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -501,7 +501,7 @@ struct LaptopRemoteView: View {
             Label(name, systemImage: icon)
                 .font(.nx(.subheadline))
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+                .kitSurface(radius: Kit.controlRadius)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -550,7 +550,7 @@ struct LaptopRemoteView: View {
                 Spacer(minLength: 0)
             }
             .padding(10)
-            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+            .kitSurface(radius: Kit.controlRadius)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
