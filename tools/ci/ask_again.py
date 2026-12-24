@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Asks GitHub again for the Macs a UI check was refused (.github/workflows/ui-again.yml, on Linux, beside each check):
+"""Asks GitHub again for the Macs a UI check was refused (.github/workflows/ui-macs.yml, on Linux):
 
-    GH_TOKEN=... python3 tools/ci/ask_again.py --repo owner/name --sha <commit>
+    GH_TOKEN=... python3 tools/ci/ask_again.py --repo owner/name [--dry]
 
 GitHub is short of arm64 Macs: it drops a job that found none after 15 to 70 minutes ("not acquired by Runner"), and the check then
-stood failed until somebody re-ran it (Dec 21 to 23 2026: trains lost most of a day). This looks every 3 minutes, and when the check
-has ended with a dropped job it re-runs what didn't pass, up to 12 times. It stops when the check passed, was cancelled (a newer push,
-or by hand), or failed only for real. A Mac whose tests really failed isn't used again for them: ui-check.yml's first ui step sees
-that this asked, not a person, and ends the job at once."""
+stood failed until somebody re-ran it (Dec 21 to 23 2026: trains lost most of a day). This looks once at every branch's newest check,
+and where one that runs UI tests ended with a dropped job in the last 3 hours it re-runs what didn't pass, up to 12 times. A check that passed, was cancelled (a
+newer push, or by hand) or failed only for real is left alone. A Mac whose tests really failed isn't used again for them: ui-check.yml's
+first ui step sees that this asked, not a person, and ends the job at once. --dry: says what it would do and asks nothing."""
 import argparse
 import json
 import subprocess
 import time
 
-EVERY, TRIES = 180, 12
+TRIES, HOURS = 12, 3
 
 
 def dropped(jobs):
@@ -27,6 +27,8 @@ def decide(run, jobs, asked, tries=TRIES):
         return 'wait', 'still going'
     if run['conclusion'] != 'failure':
         return 'stop', f'the check ended: {run["conclusion"]}'
+    if not any(j['name'].startswith('ui (') for j in jobs):
+        return 'stop', 'it runs no UI tests: not worth a Mac by itself'
     gone = dropped(jobs)
     if not gone:
         return 'stop', 'it failed for real, every job had its Mac'
@@ -44,32 +46,32 @@ def api(*args):
     return json.loads(r.stdout) if r.stdout.strip() else {}
 
 
+def newest(runs, now=None):
+    """Each branch's newest check, if it moved in the last HOURS: an older push's isn't worth a Mac, nor one left lying."""
+    since = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime((now or time.time()) - HOURS * 3600))
+    out = {}
+    for r in sorted(runs, key=lambda r: r['created_at']):
+        out[r['head_branch']] = r
+    return [r for r in out.values() if r['updated_at'] >= since]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--repo', required=True)
-    ap.add_argument('--sha', required=True)
+    ap.add_argument('--dry', action='store_true')
     a = ap.parse_args()
-    base, asked, none = f'repos/{a.repo}/actions', 0, 0
-    while True:
-        got = api(f'{base}/workflows/ui-check.yml/runs?head_sha={a.sha}&event=push&per_page=1')
-        run = (got or {}).get('workflow_runs') or []
-        if not run:
-            none += 1
-            if none > 5:
-                print('no UI check for this commit')
-                return
-        else:
-            run = run[0]
-            jobs = (api(f'{base}/runs/{run["id"]}/jobs?per_page=50') or {}).get('jobs') if run['status'] == 'completed' else []
-            if jobs is not None:
-                what, why = decide(run, jobs, asked)
-                if what != 'wait':
-                    print(time.strftime('%H:%M'), what, '-', why, flush=True)
-                if what == 'stop':
-                    return
-                if what == 'again' and api('-X', 'POST', f'{base}/runs/{run["id"]}/rerun-failed-jobs') is not None:
-                    asked += 1
-        time.sleep(EVERY)
+    base = f'repos/{a.repo}/actions'
+    got = api(f'{base}/workflows/ui-check.yml/runs?event=push&per_page=100')
+    for run in newest((got or {}).get('workflow_runs') or []):
+        if run['status'] != 'completed' or run['conclusion'] != 'failure':
+            continue
+        jobs = (api(f'{base}/runs/{run["id"]}/jobs?per_page=50') or {}).get('jobs')
+        if jobs is None:
+            continue  # (no answer: the next look has it)
+        what, why = decide(run, jobs, run['run_attempt'] - 1)
+        print(run['head_branch'], what, '-', why, flush=True)
+        if what == 'again' and not a.dry:
+            api('-X', 'POST', f'{base}/runs/{run["id"]}/rerun-failed-jobs')
 
 
 if __name__ == '__main__':
