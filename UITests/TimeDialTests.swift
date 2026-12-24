@@ -1,4 +1,4 @@
-// covers: Sources/Time/**, NC/{TimeDial,TimeLog}.swift
+// covers: Sources/Time/**, NC/{TimeDial,TimeLog,TimeMap}.swift
 import XCTest
 import UIKit
 
@@ -115,6 +115,21 @@ class TimeDialTests: XCTestCase {
             sleep(1)
         }
         shot("time-dial-5-week")
+
+        // the day along its hours and the last five weeks; a square shows its day
+        let weeks = app.descendants(matching: .any)["time-five-weeks"].firstMatch
+        var swipes = 0
+        while !(weeks.waitForExistence(timeout: 2) && weeks.isHittable) && swipes < 5 {
+            if phone { app.swipeUpBesideTheDial() } else { app.swipeUp(velocity: .slow) }
+            swipes += 1
+        }
+        XCTAssertTrue(weeks.exists, "no five weeks of squares")
+        XCTAssertTrue(app.descendants(matching: .any)["time-day-line"].firstMatch.exists, "no line of the day's hours")
+        let squares = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time-square-'"))
+        XCTAssertGreaterThan(squares.count, 28, "four whole weeks and this one's days so far")
+        squares.element(boundBy: 7).tap()
+        XCTAssertTrue(squares.element(boundBy: 7).isSelected, "the tapped day isn't the one shown")
+        shot("time-dial-8-five-weeks")
         app.buttons["Stop the timer"].firstMatch.tap()
     }
 
