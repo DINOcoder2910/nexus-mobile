@@ -75,11 +75,10 @@ class ReadAloudTests: XCTestCase {
         XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
         body.tap()
         app.typeText("Reading these words aloud takes a good while to finish, so the bar is still there when it is looked for.")
-        body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 20)).press(forDuration: 1.2)
-        let all = app.menuItems["Select All"].firstMatch
-        if all.waitForExistence(timeout: 3) { all.tap() }
-        readIt("editor")
-        stopIt()
+        // (two taps pick a word and bring its menu)
+        body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 14)).doubleTap()
+        readIt("editor", long: false)
+        if app.buttons["Stop reading"].firstMatch.exists { stopIt() }
     }
 
     func testAWebPage() {
@@ -143,13 +142,12 @@ class ReadAloudTests: XCTestCase {
     /// Read aloud in the menu that is open, then the bar. One word (`long` false) can be over before the bar is looked for.
     private func readIt(_ name: String, long: Bool = true) {
         let base = "readaloud-\(phone ? "phone" : "ipad")-\(name)"
-        // the row can be on the menu's next page on a narrow screen
-        let read = app.menuItems["Read aloud"].firstMatch
-        for _ in 0..<4 where !read.waitForExistence(timeout: 2) {
-            for next in ["Show more items", "Forward"] {
-                if app.buttons[next].firstMatch.exists { app.buttons[next].firstMatch.tap(); break }
-                if app.menuItems[next].firstMatch.exists { app.menuItems[next].firstMatch.tap(); break }
-            }
+        // the row of menu items has the first few; its arrow opens them all as a list, where they are buttons (iOS 26)
+        let row = NSPredicate(format: "label == 'Read aloud'")
+        var read = app.menuItems.matching(row).firstMatch
+        if !read.waitForExistence(timeout: 3) {
+            for more in [app.buttons["Show more items"].firstMatch, app.menuItems["Show more items"].firstMatch] where more.exists && more.isHittable { more.tap(); break }
+            if !read.waitForExistence(timeout: 2) { read = app.buttons.matching(row).firstMatch; _ = read.waitForExistence(timeout: 2) }
         }
         shot(base + "-menu")
         XCTAssertTrue(read.exists, "no Read aloud in the edit menu, which has \(app.menuItems.allElementsBoundByIndex.map(\.label)); \(app.windows.allElementsBoundByIndex.map(\.identifier))")

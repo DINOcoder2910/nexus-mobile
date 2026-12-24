@@ -7,22 +7,43 @@ import PDFKit
 /// box, page, mail, web page and PDF. A small bar over whatever is open (a sheet too) shows the
 /// words with Pause, Stop, and the voice and speed (Settings › Tutor's until others are picked there). iOS lets no app read another app's words; there the system's own Speak Selection does.
 ///
-/// The row is added by the app's delegate, the last one UIKit asks as it builds an edit menu. A board's own text editors have a Read
-/// aloud of their own in that menu, so it is left out there; the same editor outside a board (a task's note, an email) has none and gets this one.
-final class NexusAppDelegate: UIResponder, UIApplicationDelegate {
-    override func buildMenu(with builder: UIMenuBuilder) {
-        super.buildMenu(with: builder)
-        guard builder.system == .context else { return }
-        ReadAloudAnywhere.trace()
-        guard let from = UIResponder.nxFirst, !ReadAloudAnywhere.hasOwn(from), !ReadAloudAnywhere.nothingPicked(from) else { return }
-        let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in ReadAloudAnywhere.readSelection() }
-        builder.insertSibling(UIMenu(options: .displayInline, children: [read]), afterMenu: .standardEdit)
+/// UIKit asks the view with the selection to build its edit menu, then each responder after it; every one of them ends in UIResponder's
+/// own `buildMenu`, so the row is added there. (The app's delegate is never asked: under SwiftUI the last responder is SwiftUI's own
+/// delegate, which doesn't pass this on; the first Mac run, Dec 24 2026.) A board's own text editors have a Read aloud of their own in
+/// that menu, so it is left out there; the same editor outside a board (a task's note, an email) has none and gets this one.
+final class NexusAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        ReadAloudAnywhere.joinEditMenus()
+        return true
     }
 }
 
 @MainActor
 enum ReadAloudAnywhere {
     private static var bar: UIHostingController<ReadAloudBar>?
+    private static let rowId = UIMenu.Identifier("nexus.readaloud")
+
+    static func joinEditMenus() {
+        let asked = #selector(UIResponder.buildMenu(with:))
+        guard let method = class_getInstanceMethod(UIResponder.self, asked) else { return }
+        typealias Build = @convention(c) (UIResponder, Selector, any UIMenuBuilder) -> Void
+        let before = unsafeBitCast(method_getImplementation(method), to: Build.self)
+        let build: @convention(block) (UIResponder, any UIMenuBuilder) -> Void = { responder, builder in
+            MainActor.assumeIsolated { addRow(to: builder, for: responder) }
+            before(responder, asked, builder)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(build))
+    }
+
+    /// (asked once for each responder up the chain: the first adds it)
+    private static func addRow(to builder: any UIMenuBuilder, for responder: UIResponder) {
+        guard builder.system == .context, builder.menu(for: rowId) == nil else { return }
+        trace(responder)
+        let from = UIResponder.nxFirst ?? responder
+        guard !hasOwn(from), hasWords(from) else { return }
+        let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in readSelection(from) }
+        builder.insertSibling(UIMenu(identifier: rowId, options: .displayInline, children: [read]), afterMenu: .standardEdit)
+    }
 
     static func hasOwn(_ r: UIResponder) -> Bool {
         var at: UIResponder? = r
@@ -34,28 +55,40 @@ enum ReadAloudAnywhere {
         return false
     }
 
-    /// Only the cursor is in the text box: its menu (Paste, Select) has nothing to read.
-    static func nothingPicked(_ r: UIResponder) -> Bool {
-        if let box = r as? UITextView { return box.selectedRange.length == 0 }
-        if let box = r as? UITextField { return box.selectedTextRange?.isEmpty ?? true }
-        return false
+    /// Something here has words picked: a web page or a PDF (their menus only come with a selection), or text that isn't just a cursor
+    /// (its menu, Paste and Select, has nothing to read). A board's own menu over the page is none of these.
+    static func hasWords(_ r: UIResponder) -> Bool {
+        var at: UIResponder? = r
+        while let x = at {
+            // (the text editor's page has a cursor too)
+            if x is RichWebView, (r as? any UITextInput)?.selectedTextRange?.isEmpty == true { return false }
+            if x is WKWebView || x is PDFView { return true }
+            at = x.next
+        }
+        guard let input = r as? any UITextInput, let picked = input.selectedTextRange else { return false }
+        return !picked.isEmpty
     }
 
-    // TEMPORARY (first Mac run): what has the keys when a menu is built, for the test to print
-    static func trace() {
+    // TEMPORARY (the first Mac runs): who is asked when a menu is built, for the test to print
+    private static func trace(_ asked: UIResponder) {
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestReadAloud") else { return }
-        var names: [String] = []
-        var at: UIResponder? = UIResponder.nxFirst
-        while let x = at, names.count < 6 { names.append(String(String(describing: type(of: x)).prefix(60)) + (x is any UITextInput ? " (input)" : "")); at = x.next }
-        let said = "menu built; first: " + (names.isEmpty ? "nobody" : names.joined(separator: " < "))
+        func chain(_ r: UIResponder?) -> String {
+            var names: [String] = []
+            var at = r
+            while let x = at, names.count < 5 {
+                names.append(String(String(describing: type(of: x)).prefix(50)) + (x is any UITextInput ? " (input)" : ""))
+                at = x.next
+            }
+            return names.isEmpty ? "nobody" : names.joined(separator: " < ")
+        }
+        let said = "asked: \(chain(asked)); keys: \(chain(UIResponder.nxFirst))"
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for w in scene.windows { w.accessibilityIdentifier = said }
         }
     }
 
-    /// The words selected where the keys are, read aloud.
-    static func readSelection() {
-        guard let from = UIResponder.nxFirst else { return }
+    /// The words selected in `from`, read aloud.
+    static func readSelection(_ from: UIResponder) {
         let window = (from as? UIView)?.window
         words(from) { text in
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
