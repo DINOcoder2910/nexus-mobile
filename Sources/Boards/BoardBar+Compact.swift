@@ -97,6 +97,7 @@ extension BoardController {
         let row = BoardBarLayout.shared.now.top
         let extras = snipBarButtons().compactMap { menuElement(for: $0) } + menuItems(row.on + row.off)
         var view: [UIMenuElement] = []
+        if let t = tabsItem() { view.append(t) }
         if !readOnly { view.append(backgroundMenu()) }
         view.append(UIMenu(title: "Zoom \(Int((canvas.zoomScale * 100).rounded()))%", image: UIImage(systemName: "plus.magnifyingglass"), children: zoomMenu().children))
         if !pdfs.isEmpty {

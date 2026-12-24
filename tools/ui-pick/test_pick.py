@@ -11,6 +11,7 @@
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,6 +20,7 @@ import mode  # noqa: E402
 import pick  # noqa: E402
 import plan  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'ci'))
+import ask_again  # noqa: E402
 import ui_report  # noqa: E402
 
 ROOT = pick.ROOT
@@ -224,6 +226,32 @@ class TheMode(unittest.TestCase):
     def test_by_hand_and_on_sundays(self):
         self.assertEqual(mode.decide('schedule', 'main')['pick'], 'all')
         self.assertEqual(mode.decide('workflow_dispatch', 'claude/x', only='BankTests')['only'], 'BankTests')
+
+    def test_the_intel_core_must_be_the_apps(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertFalse(mode.intel_core(root))
+            for d in ('tools/rust-core/intel/aaa', 'Packages/NexusCore/Rust'):
+                os.makedirs(os.path.join(root, d))
+            for commit, has in (('aaa', True), ('bbb', False), ('', False)):
+                with open(os.path.join(root, 'Packages/NexusCore/Rust/COMMIT'), 'w') as fh:
+                    fh.write(commit + '\n')
+                self.assertEqual(mode.intel_core(root), has)
+
+
+class AskingAgain(unittest.TestCase):
+    """tools/ci/ask_again.py: only what GitHub dropped is asked for again, and not for ever."""
+    GONE = {'name': 'ui (Mac 1)', 'conclusion': 'cancelled', 'runner_id': 0}
+    RED = {'name': 'ui (Mac 2)', 'conclusion': 'failure', 'runner_id': 7}
+
+    def test_what_it_does(self):
+        done = {'status': 'completed', 'conclusion': 'failure'}
+        for run, jobs, asked, want in (({'status': 'queued', 'conclusion': None}, [], 0, 'wait'),
+                                       (done, [self.GONE, self.RED], 0, 'again'),
+                                       (done, [self.GONE], ask_again.TRIES, 'stop'),
+                                       (done, [self.RED], 0, 'stop'),
+                                       (dict(done, conclusion='success'), [], 0, 'stop'),
+                                       (dict(done, conclusion='cancelled'), [self.GONE], 0, 'stop')):
+            self.assertEqual(ask_again.decide(run, jobs, asked)[0], want, (run, jobs, asked))
 
 
 class TheReport(unittest.TestCase):

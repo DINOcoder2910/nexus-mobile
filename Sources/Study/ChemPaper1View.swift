@@ -434,7 +434,7 @@ struct P1RunView: View {
     private func keyButtons(_ set: @escaping (String) -> Void) -> some View {
         HStack(spacing: 8) {
             ForEach(["A", "B", "C", "D"], id: \.self) { l in
-                Button(l) { set(l) }.softButton().accessibilityIdentifier("p1-key-\(l)")
+                P1KeyButton(letter: l) { set(l) }
             }
         }
     }
@@ -551,7 +551,7 @@ struct P1RunView: View {
         let x = q
         answers[x.id, default: P1Answer()].pick = l
         let spent = secs[x.id, default: 0] + Date().timeIntervalSince(since)
-        // the key is asked for only once the paper's own is known not to be there: one given sooner was undone as this answer came in
+        // the key is asked for only once the paper's own is known not to be there
         marking.insert(x.id)
         Task {
             defer { marking.remove(x.id) }
@@ -603,6 +603,22 @@ struct P1RunView: View {
         case .success(let v): result = v
         case .failure(let e): problem = "\(e)"
         }
+    }
+}
+
+/// Which letter the markscheme gives, tapped in where no key could be read: drawn as the answer buttons above it.
+struct P1KeyButton: View {
+    let letter: String
+    let act: () -> Void
+    var body: some View {
+        Button(action: act) {
+            Text(letter).font(.nx(.callout, .semibold)).foregroundStyle(Theme.accent)
+                .frame(width: 44, height: 36)
+                .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("p1-key-\(letter)")
     }
 }
 
@@ -684,7 +700,7 @@ struct P1ResultsView: View {
                             msImage(x)
                             HStack(spacing: 8) {
                                 Text("The markscheme says").font(.nx(.caption)).foregroundStyle(Kit.muted)
-                                ForEach(["A", "B", "C", "D"], id: \.self) { l in Button(l) { setKey(x, l) }.softButton().accessibilityIdentifier("p1-key-\(l)") }
+                                ForEach(["A", "B", "C", "D"], id: \.self) { l in P1KeyButton(letter: l) { setKey(x, l) } }
                             }
                         }
                     }

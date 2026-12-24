@@ -39,6 +39,9 @@ final class BoardBar: UIView {
     /// Wide but not wide enough for everything in one top row (a board beside a second pane, the markscheme or a clean PDF):
     /// the page and zoom pills move to the right of the row under it, and "Draw ▾" stands in for the name and the switch.
     var tight = false { didSet { if tight != oldValue { refresh() } } }
+    /// room for the tabs' button too (the sidebar closed); narrower, it is only in the board's menu
+    var roomy = false { didSet { if roomy != oldValue { refresh() } } }
+    static let roomyWidth: CGFloat = 1000
     static let tightWidth: CGFloat = 780 // under a portrait iPad (820, 834), over a board beside a pane (about 700)
 
     weak var board: BoardController?
@@ -322,6 +325,13 @@ final class BoardBar: UIView {
 
     func clear(_ s: UIStackView) {
         for v in s.arrangedSubviews { s.removeArrangedSubview(v); v.removeFromSuperview() }
+    }
+
+    /// A board just made could come up with Draw, Insert, View stretched over the whole top row, Undo and the rest pushed off it,
+    /// until something built the bar again (seen in the tutor's UI pictures since Dec 22 2026; why is not known).
+    func settle() {
+        guard !compact, modePill.window != nil, modePill.bounds.width > 360 else { return }
+        refresh()
     }
 
     /// Builds the rows again from the board's state (a tool, colour or selection changed).
