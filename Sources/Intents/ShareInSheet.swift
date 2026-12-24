@@ -74,6 +74,12 @@ struct ShareInSheet: View {
         return nil
     }
 
+    /// Shared words that aren't a link, for Translate.
+    private func plain(_ l: [Loaded]) -> String? {
+        for x in l { if case .text(let t) = x.kind { return t } }
+        return nil
+    }
+
     var body: some View {
         let l: [Loaded] = loaded
         let photo: Loaded? = l.first { $0.image != nil }
@@ -107,6 +113,7 @@ struct ShareInSheet: View {
                             }
                             .accessibilityIdentifier("share-capture")
                         }
+                        TranslateShareRow(picture: photo?.image, words: plain(l)) { choice("Translate", "The words in it, in another language", "character.bubble") }
                         NavigationLink(value: "notebook") {
                             choice("Add to a notebook", "a PDF or a photo becomes a board", "rectangle.on.rectangle")
                         }

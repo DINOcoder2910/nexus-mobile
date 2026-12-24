@@ -42,7 +42,21 @@ enum ReadAloudAnywhere {
         let from = UIResponder.nxFirst ?? responder
         guard !hasOwn(from), hasWords(from) else { return }
         let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in readSelection(from) }
-        builder.insertSibling(UIMenu(identifier: rowId, options: .displayInline, children: [read]), afterMenu: .standardEdit)
+        let translate = translateRow { translateSelection(from) }
+        builder.insertSibling(UIMenu(identifier: rowId, options: .displayInline, children: [read, translate]), afterMenu: .standardEdit)
+    }
+
+    /// **Translate in Nexus**, beside Read aloud (TranslateSheet). Named so because iOS puts a Translate of its own in many of these menus.
+    static func translateRow(_ go: @escaping @MainActor () -> Void) -> UIAction {
+        UIAction(title: "Translate in Nexus", image: UIImage(systemName: "character.bubble")) { _ in go() }
+    }
+
+    private static func translateSelection(_ from: UIResponder) {
+        let window = (from as? UIView)?.window
+        words(from) { text in
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            TranslateSheet.show(.words(text), in: window, store: AppServices.store)
+        }
     }
 
     static func hasOwn(_ r: UIResponder) -> Bool {

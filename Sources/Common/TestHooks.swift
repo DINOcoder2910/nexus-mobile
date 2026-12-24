@@ -16,6 +16,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
+        if translateCheck { translateSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
         if meaningDemo { meaningPictures(store) }
@@ -270,7 +271,7 @@ enum TestHooks {
             ("3. Find the pH of 0.010 mol dm⁻³ HCl." as NSString).draw(at: CGPoint(x: 24, y: 60), withAttributes: a)
             ("[2 marks]" as NSString).draw(at: CGPoint(x: 460, y: 240), withAttributes: a)
         }
-        try? FolderAccess.writeData(board.appendingPathComponent("assets/snip.png"), pic)
+        try? FolderAccess.writeData(board.appendingPathComponent("assets/snip.png"), translateCheck ? noticePicture() : pic)
         try? FolderAccess.write(board.appendingPathComponent("board.json"), BoardFormat.boardJSON())
         guard var c = try? BoardFiles.load(board) else { return }
         c.items.append(BoardItem(id: "snip1i", type: "image", x: 0, y: 0, fields: [("src", .string("assets/snip.png")), ("w", .number(400)), ("h", .number(200))]))
