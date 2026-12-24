@@ -55,6 +55,18 @@ final class HomeSkyTests: XCTestCase {
         XCTAssertEqual(HomeSky.words(room: 40, name: 30, time: 40), .name)
     }
 
+    func testANameIsCutAtTheEndOfAWord() {
+        let wide: (String) -> Double = { Double($0.count) * 7 }
+        XCTAssertEqual(HomeSky.short("Chemistry HL", room: 90, wide: wide), "Chemistry HL")
+        XCTAssertEqual(HomeSky.short("Chemistry HL", room: 66, wide: wide), "Chemistry")
+        XCTAssertEqual(HomeSky.short("Robotics club kit list", room: 110, wide: wide), "Robotics club")
+        // a joining word isn't left hanging
+        XCTAssertEqual(HomeSky.short("Flashcards on organic reactions", room: 100, wide: wide), "Flashcards")
+        // too little would be left, or there is no space to cut at: the whole name, which the line ends with its dots
+        XCTAssertEqual(HomeSky.short("Do electrochemistry", room: 70, wide: wide), "Do electrochemistry")
+        XCTAssertEqual(HomeSky.short("Electrochemistry", room: 70, wide: wide), "Electrochemistry")
+    }
+
     func testADropIsAQuarterHour() {
         let span = 420...1380
         XCTAssertEqual(HomeSky.minute(x: 0, width: 960, in: span), 420)

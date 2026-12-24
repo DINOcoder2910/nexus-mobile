@@ -114,6 +114,22 @@ public enum HomeSky {
         return room >= need + 7 + time ? .nameAndTime : .name
     }
 
+    /// A name cut to the room it has at the end of a word: "Chemistry" for "Chemistry HL", not "Chemistr…". A cut that would leave
+    /// more than half the room empty isn't worth it: then the whole name is given and the line ends it with its dots.
+    public static func short(_ name: String, room: Double, wide: (String) -> Double) -> String {
+        if wide(name) <= room { return name }
+        let joins: Set<String> = ["a", "an", "the", "of", "on", "in", "to", "for", "and", "with", "at", "&", "-", "–", "·"]
+        var parts = name.split(separator: " ")
+        while parts.count > 1 {
+            parts.removeLast()
+            while parts.count > 1, let last = parts.last, joins.contains(last.lowercased()) { parts.removeLast() }
+            let cut = parts.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",:;"))
+            let w = wide(cut)
+            if w <= room { return w >= room / 2 ? cut : name }
+        }
+        return name
+    }
+
     /// The quarter hour under a point on the line (`x` of `width`), kept in the day.
     public static func minute(x: Double, width: Double, in span: ClosedRange<Int>) -> Int {
         guard width > 0 else { return span.lowerBound }
