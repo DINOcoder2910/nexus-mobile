@@ -199,7 +199,7 @@ public enum DataFolder {
             let basePath = path.hasPrefix(realBase + "/") ? realBase : plainBase
             guard path.hasPrefix(basePath + "/") else { continue }
             let rel = folder + "/" + path.dropFirst(basePath.count + 1)
-            if rel.hasSuffix("/tasks.yaml") || rel.hasSuffix("/workstream.yaml") { continue }
+            if SyncPaths.isPrivate(rel) || rel.hasSuffix("/tasks.yaml") || rel.hasSuffix("/workstream.yaml") { continue }
             out.append((rel, v?.contentModificationDate ?? .distantPast))
         }
         return out.sorted { $0.1 > $1.1 }

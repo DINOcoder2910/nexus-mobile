@@ -8,7 +8,7 @@ import NexusCore
 @Observable
 final class MailService {
     static let shared = MailService()
-    static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestMail")
+    static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestMail") || QueriesFake.on
 
     private(set) var status = MailBox.Status()
     /// The status has been asked once (so "not set up" isn't shown before the hub has answered).
@@ -46,6 +46,12 @@ final class MailService {
             try? await Task.sleep(for: .seconds(Self.barSeconds(p)))
             guard pending?.id == p.id else { return }
             pending = nil
+            // from a project's mailbox: look at its Sent, so its page can say he followed up (Queries)
+            if !p.box.isEmpty {
+                if !p.later { _ = try? await call("mailSync", [("box", .string(p.box))]) }
+                changed()
+                return
+            }
             if !p.later && !p.thread.isEmpty, let flag = status.flagId {
                 _ = try? await call("mailModify", [("id", .string(p.thread)), ("remove", .array([.string(flag)]))])
             }
@@ -74,6 +80,7 @@ final class MailService {
         let a = JSONValue.object(args)
         if Self.test {
             try? await Task.sleep(for: .milliseconds(150))
+            if QueriesFake.on, let v = try QueriesFake.shared.answer(cmd, a) { return v }
             return try fake.answer(cmd, a)
         }
         let d = UserDefaults.standard
@@ -101,7 +108,15 @@ final class MailService {
 
 struct MailError: Error { let words: String }
 /// what Send left waiting in the G14's outbox: its id there, when it goes (ms), and whether it was Send later
-struct MailPending: Equatable { let id: String; let at: Double; let later: Bool; let thread: String }
+struct MailPending: Equatable {
+    let id: String
+    let at: Double
+    let later: Bool
+    let thread: String
+    /// the project whose own mailbox it goes from (empty: his Gmail)
+    var box: String = ""
+    var boxArgs: [(String, JSONValue)] { box.isEmpty ? [] : [("box", .string(box))] }
+}
 
 /// The pretend mailbox for `-NexusTestMail`: Claude Duet's "Needs reply" mail from Viral Doshi's office with Duet's draft in it, a class
 /// mail with a PDF, a newsletter, and what was sent. It answers the commands the screens use, the laptop's way.

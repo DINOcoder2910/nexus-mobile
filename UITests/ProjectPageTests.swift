@@ -94,7 +94,8 @@ class ProjectPageTests: XCTestCase {
             let dy: CGFloat = target - f.midY
             if abs(dy) < 20 || abs(f.midY - last) < 3 { return }
             last = f.midY
-            dragPage(dy, x: f.midX)
+            // by the page's edge: under the middle can lie the box of words for its Claude, which scrolls by itself (PR 193)
+            dragPage(dy, x: area.maxX)
         }
     }
 

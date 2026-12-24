@@ -24,6 +24,8 @@ final class NexusLinksTests: XCTestCase {
         XCTAssertEqual(NexusLinkTarget.read("nexus://school/northwestern/essays?name=Northwestern"), .school(id: "northwestern", name: "Northwestern"))
         XCTAssertEqual(NexusLinkTarget.read("nexus://whatsapp/Mr%20Rao%20Physics"), .whatsapp(chat: "Mr Rao Physics"))
         XCTAssertEqual(NexusLinkTarget.read("nexus://task/smp3"), .task("smp3"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://project/sorter"), .project("sorter"))
+        XCTAssertNil(NexusLinkTarget.read("nexus://project/"))
         XCTAssertEqual(NexusLinkTarget.read(NexusLinkTarget.subjectLink("chemistry-hl")), .subject("chemistry-hl"))
         XCTAssertEqual(NexusLinkTarget.read("nexus://today"), .place("today"))
         XCTAssertNil(NexusLinkTarget.read("https://example.com/a"))

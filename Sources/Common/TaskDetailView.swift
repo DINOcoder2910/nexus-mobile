@@ -656,7 +656,7 @@ struct TaskDetailView: View {
         case .schoolMail?: return "envelope"
         case .calendar?: return "calendar"
         case .file?: return "doc"
-        case .task?, .subject?, .place?: return "arrow.up.right.square"
+        case .task?, .subject?, .project?, .place?: return "arrow.up.right.square"
         case nil: return "globe"
         }
     }
