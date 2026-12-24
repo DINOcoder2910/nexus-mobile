@@ -41,7 +41,9 @@ struct RecordingsView: View {
             } else {
             Section {
                 // in a stack of its own, so it is one row whatever it shows: bare, the list was laid out again at every tick of the clock
+                // at the height its words ask for: given the row's, a line short on the iPhone, it cut one of them to "…"
                 VStack(alignment: .leading, spacing: 0) { RecordButtons(big: false) }
+                    .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !away { card.seen = $0 } }
                     .frame(height: away && card.seen > 0 ? card.seen : nil, alignment: .top)
                 // a sound from Files (a voice memo, a call recording saved there): made into a recording like one recorded here
