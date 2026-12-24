@@ -8,6 +8,8 @@ public enum TimeMap {
         public var entry: TimeLog.Entry
         public var from: Double
         public var to: Double
+        /// its time inside the day
+        public var seconds: TimeInterval
         public var id: String { entry.start + entry.task }
     }
 
@@ -18,7 +20,7 @@ public enum TimeMap {
         for e in TimeLog.sessions(on: day, all, startHour: startHour, now: now) {
             guard let s = e.startDate else { continue }
             let end: Date = e.running ? now : (e.endDate ?? s)
-            out.append(Stretch(entry: e, from: part(max(s, a), a, b), to: part(min(end, b), a, b)))
+            out.append(Stretch(entry: e, from: part(max(s, a), a, b), to: part(min(end, b), a, b), seconds: TimeLog.overlap(e, a, b, now: now)))
         }
         return out
     }

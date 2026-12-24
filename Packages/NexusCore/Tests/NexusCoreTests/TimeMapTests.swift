@@ -17,6 +17,7 @@ final class TimeMapTests: XCTestCase {
         let line = TimeMap.line(all, day: day, startHour: 4, now: at(day, 22))
         XCTAssertEqual(line.map(\.from), [0, 0.25, 0.5])
         XCTAssertEqual(line.map(\.to), [0.125, 0.375, 0.75])
+        XCTAssertEqual(line.map(\.seconds), [10800.0, 10800.0, 21600.0])
         XCTAssertEqual(line.map { $0.entry.running }, [false, false, true])
         XCTAssertEqual(TimeMap.place(at(day, 10), day: day, startHour: 4), 0.25)
         XCTAssertNil(TimeMap.place(at(day, 3), day: day, startHour: 4))
