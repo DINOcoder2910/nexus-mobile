@@ -188,7 +188,9 @@ class ClientsTests: XCTestCase {
         reach("client-overview-builds")
         reach("client-overview-updates")
         let asha = button("client-overview-person-asha")
-        for _ in 0..<4 where !(asha.exists && asha.isHittable) { page(up: false) }
+        // clear of the bar at the top too, where the tap would land on Back
+        let bar: CGFloat = app.frame.height * 0.25
+        for _ in 0..<4 where !(asha.exists && asha.isHittable && asha.frame.midY > bar) { page(up: false) }
     }
 
     /// Drags the open page, which on the iPad is the right part of the window: a swipe on the window would take the list beside it.
