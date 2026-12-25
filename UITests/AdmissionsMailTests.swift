@@ -44,18 +44,23 @@ final class AdmissionsMailTests: XCTestCase {
         shot("pad-admissions-tracker")
         let add = app.buttons.matching(identifier: "am-add").firstMatch
         XCTAssertTrue(add.exists, "the missing card offers no Add task")
+        // the season and the results stand over the mail (Dec 23)
+        var down = 0
+        while !add.isHittable && down < 4 { app.swipeUp(); sleep(1); down += 1 }
         add.tap()
         XCTAssertTrue(el("am-added").waitForExistence(timeout: 10), "Add didn't make it a task")
         shot("pad-admissions-added")
 
         let nw = el("apps-school-northwestern")
         XCTAssertTrue(nw.waitForExistence(timeout: 10), "the tracker has no Northwestern")
+        var up = 0
+        while !nw.isHittable && up < 5 { app.swipeDown(); sleep(1); up += 1 }
         nw.tap()
         let mail = el("school-mail")
         var n = 0
         while !mail.waitForExistence(timeout: 3) && n < 4 { app.swipeUp(); n += 1 }
         XCTAssertTrue(mail.exists, "Northwestern's page has no Admissions mail")
-        XCTAssertTrue(el("school-decides").exists, "no decision day on the school's page")
+        XCTAssertTrue(el("school-decides").exists || el("school-results-day").exists || el("school-results-set").exists, "no decision day on the school's page")
         if !mail.isHittable { app.swipeUp() }
         sleep(1)
         shot("pad-admissions-school")

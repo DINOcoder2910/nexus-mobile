@@ -543,7 +543,9 @@ struct PhysicsRunView: View {
             Text("\(right) of \(items.count) right").font(.nx(.title2, .bold)).accessibilityIdentifier("physics-drill-end")
             Text(missed.isEmpty ? "None missed." : "The \(missed.count) you missed come back in two days.").foregroundStyle(Kit.muted)
             ForEach(missed) { m in Text("\(m.label) · \(m.title) · \(m.topic)").font(.nx(.subheadline)) }
-            HStack {
+            // (side by side they broke their words on the iPhone)
+            let pair = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+            pair {
                 if !missed.isEmpty {
                     Button("Try the missed ones now (\(missed.count))") { restart(missed) }.buttonStyle(.kitPrimary)
                         .accessibilityIdentifier("physics-drill-missed")
@@ -643,6 +645,14 @@ struct PhysicsRunView: View {
     }
 
     @ViewBuilder
+    private func resultButtons(_ wrong: [Int]) -> some View {
+        if !wrong.isEmpty {
+            Button("Go through the wrong ones") { reviewAt = 0 }.buttonStyle(.kitPrimary).accessibilityIdentifier("physics-review-start")
+        }
+        Button("Back to Paper 1") { dismiss() }.buttonStyle(.kit)
+    }
+
+    @ViewBuilder
     private func mockResult(_ m: PhysicsPaper.Mock, _ r: PhysicsPaper.Result) -> some View {
         let wrong = wrongIndexes
         Text("\(r.right) of \(r.n) · \(PhysicsPaper.pct(r.right, r.n))%").font(.nx(.title, .bold)).accessibilityIdentifier("physics-score")
@@ -686,11 +696,10 @@ struct PhysicsRunView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(wrong.isEmpty ? "None wrong" : "\(wrong.count) wrong").font(.nx(.headline))
                 Text(wrong.isEmpty ? "Every answer right." : "Each comes back to redo in two days (Mistakes on Paper 1).").foregroundStyle(Kit.muted)
-                HStack {
-                    if !wrong.isEmpty {
-                        Button("Go through the wrong ones") { reviewAt = 0 }.buttonStyle(.kitPrimary).accessibilityIdentifier("physics-review-start")
-                    }
-                    Button("Back to Paper 1") { dismiss() }.buttonStyle(.kit)
+                // (one under the other where the two don't fit side by side)
+                ViewThatFits(in: .horizontal) {
+                    HStack { resultButtons(wrong) }.fixedSize()
+                    VStack(alignment: .leading, spacing: 8) { resultButtons(wrong) }
                 }
             }
             .padding(16)

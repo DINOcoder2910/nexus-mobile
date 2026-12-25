@@ -201,7 +201,7 @@ public enum MailBox {
         public var later = false
         /// in Snoozed: Remind me if no reply (it comes back only if nobody answered)
         public var nudge = false
-        /// the Inbox tab the laptop's sorter put it in (mailsort.rs: people, school, tutors, github, receipts, newsletters, updates)
+        /// the Inbox tab the laptop's sorter put it in (mailsort.rs: people, school, tutors, github, subscriptions, receipts, newsletters, updates)
         public var bucket = ""
         /// a person, the school or a tutor wrote it, or it is starred: the Important tab
         public var important = false
@@ -411,6 +411,7 @@ public enum MailBox {
         Tab(id: "school", label: "School", icon: "graduationcap"),
         Tab(id: "tutors", label: "Tutors", icon: "lightbulb"),
         Tab(id: "github", label: "GitHub", icon: "chevron.left.forwardslash.chevron.right"),
+        Tab(id: "subscriptions", label: "Subscriptions", icon: "arrow.triangle.2.circlepath"),
         Tab(id: "receipts", label: "Receipts", icon: "creditcard"),
         Tab(id: "newsletters", label: "Newsletters", icon: "newspaper"),
         Tab(id: "updates", label: "Updates", icon: "bell"),

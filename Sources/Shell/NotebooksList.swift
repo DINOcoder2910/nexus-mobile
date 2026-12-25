@@ -527,7 +527,7 @@ private func deleteMessage(_ shown: Notebook?, root: URL) -> String {
     if b > 0 { what.append(b == 1 ? "its 1 board" : "its \(b) boards") }
     if n > 0 { what.append(n == 1 ? "1 notebook inside it" : "\(n) notebooks inside it") }
     let head = what.isEmpty ? "It is empty." : "This deletes " + what.joined(separator: " and ") + ", with all their ink and text."
-    return head + " They go from this iPad, and from your other devices when they sync."
+    return head + " They go from this \(Device.name), and from your other devices when they sync."
 }
 
 /// Move to… (Nov 24 2026: the list of every notebook, all open, was too long to scroll): a search field over every notebook by name

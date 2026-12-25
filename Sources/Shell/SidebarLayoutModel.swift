@@ -110,7 +110,7 @@ struct SidebarEditSheet: View {
                 } header: {
                     Text("Places")
                 } footer: {
-                    Text("Drag to reorder. Under More, a row is one tap away. The laptop's layout comes first; what you change here is for this iPad, and Reset goes back to the laptop's.")
+                    Text("Drag to reorder. Under More, a row is one tap away. The laptop's layout comes first; what you change here is for this \(Device.name), and Reset goes back to the laptop's.")
                 }
                 if !subjects.isEmpty {
                     Section("Subjects") {
@@ -160,6 +160,7 @@ enum PinTarget {
         case .board(let path): self = .board(path)
         case .pdf, .file: return nil
         case .screen(let s):
+            if s == IntroCourse.id { self = .screen(.learn(s, ""), tab: nil); return }
             guard s == "guide" else { return nil }
             self = .screen(.guide, tab: nil)
         }

@@ -50,9 +50,18 @@ public enum ToolCatalog {
     ]
     public static let pythonSrc = prefix + "python"
 
+    /// The tutor's cards (nexus desktop/src/livecard, scene, chemcard, mechcard): it puts them on a board and moves them as it talks, on
+    /// either device, and he uses them like any card; never in the Tools list, since each needs what the tutor gives it to show.
+    public static let tutorCards: [Tool] = [
+        Tool(name: "live", title: "Live drawing", desc: "A drawing with settings to move", w: 720, h: 540),
+        Tool(name: "scene", title: "Plane", desc: "A plane a matrix moves", w: 600, h: 440),
+        Tool(name: "chem", title: "Molecule", desc: "A molecule or a mechanism to turn", w: 600, h: 440),
+        Tool(name: "mech", title: "Beam", desc: "A beam with loads to drag", w: 600, h: 440),
+    ]
+
     public static func tool(named n: String) -> Tool? { tools.first { $0.name == n } }
-    /// A tool this iPad can show: one it offers, or one only the laptop inserts and runs.
-    public static func known(named n: String) -> Tool? { tool(named: n) ?? laptopOnly.first { $0.name == n } }
+    /// A tool this iPad can show: one it offers, one only the laptop inserts and runs, or one the tutor puts there.
+    public static func known(named n: String) -> Tool? { tool(named: n) ?? (laptopOnly + tutorCards).first { $0.name == n } }
     /// A card that runs only on the laptop (Python).
     public static func runsOnLaptop(_ src: String?) -> Bool {
         if case .builtin(let n) = parseSrc(src) { return laptopOnly.contains { $0.name == n } }
@@ -119,6 +128,9 @@ public enum ToolCatalog {
         case size(Double)
         /// a file the page asks for (a Cells card's plot in its board's assets/), answered with `asset`
         case need(String)
+        /// what each action of a `do` came to (nil: fine), by the `do`'s id; the live page's models, a line each
+        case did(id: String, results: [String?])
+        case models([String])
     }
 
     /// The board file a Cells card may have (nexus desktop/src/board/toolcards.ts cellPlotPath): only a .png in its board's
@@ -151,6 +163,8 @@ public enum ToolCatalog {
         case "need":
             guard let src = d["src"]?.string, !src.isEmpty else { return nil }
             return .need(src)
+        case "did": return .did(id: d["id"]?.string ?? "", results: (d["results"]?.array ?? []).map(\.string))
+        case "models": return .models((d["lines"]?.array ?? []).compactMap(\.string))
         default: return nil
         }
     }
@@ -161,6 +175,17 @@ public enum ToolCatalog {
             ("nexus", .string("tool")), ("type", .string("init")), ("state", state ?? .null),
             ("theme", .object([("dark", .bool(dark)), ("vars", .object([]))])),
         ])
+        return post(msg)
+    }
+
+    /// The script that has a card's page do the tutor's actions (its `act` steps), answered with `did` and the same id.
+    public static func doScript(_ actions: [JSONValue], id: String) -> String {
+        post(.object([("nexus", .string("tool")), ("type", .string("do")), ("id", .string(id)), ("actions", .array(actions))]))
+    }
+    /// The script that asks the live page what it can show, answered with `models`.
+    public static var listScript: String { post(.object([("nexus", .string("tool")), ("type", .string("list"))])) }
+
+    private static func post(_ msg: JSONValue) -> String {
         // JSON is JavaScript, but U+2028 / U+2029 inside a string end a line in older engines
         let js = msg.text.replacingOccurrences(of: "\u{2028}", with: "\\u2028").replacingOccurrences(of: "\u{2029}", with: "\\u2029")
         return "window.postMessage(\(js), '*'); true;"
@@ -170,7 +195,7 @@ public enum ToolCatalog {
     public static func item(id: String, src: String, x: Double, y: Double, w: Double? = nil, h: Double? = nil,
                             image: String? = nil, state: JSONValue? = nil) -> BoardItem {
         var tw: Double = 640, th: Double = 480
-        if case .builtin(let n) = parseSrc(src), let t = tool(named: n) { tw = t.w; th = t.h }
+        if case .builtin(let n) = parseSrc(src), let t = known(named: n) { tw = t.w; th = t.h }
         var fields: [(String, JSONValue)] = [
             ("w", .number((w ?? tw).rounded())), ("h", .number(((h ?? th) + headHeight).rounded())),
             ("src", .string(src)), ("show", .string(image == nil ? "live" : "picture")),

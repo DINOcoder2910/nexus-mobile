@@ -118,8 +118,8 @@ class LessonVideosTests: XCTestCase {
         playerOpens("lesson-video-card-player")
     }
 
-    /// The unit's page has "Learn this unit" (its lessons done and the next one); it opens Learn on R3.2's lessons, the lesson with
-    /// the clip has "Watch the video", which plays it in the same player, and the page behind it can play it again.
+    /// The unit's page has "Learn this unit" (its lessons done and the next one); it opens Learn on R3.2's lessons, the lesson opens
+    /// with its film, which plays on the page.
     func testLearnThisUnitAndItsVideo() {
         launch()
         if phone {
@@ -150,13 +150,14 @@ class LessonVideosTests: XCTestCase {
         sleep(1)
         shot("learn-unit-lessons")
         lesson.tap()
-        let watch = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Watch the video'")).firstMatch
-        XCTAssertTrue(watch.waitForExistence(timeout: 20), "the lesson has no Watch the video")
-        watch.tap()
-        playerOpens("learn-lesson-video-player")
-        let again = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Play the video'")).firstMatch
-        XCTAssertTrue(again.waitForExistence(timeout: 10), "the page behind the player has no Play the video")
-        shot("learn-lesson-video-page")
+        // a lesson with a film of its own has that at its top in place of Watch the video: a press starts it, with its bar under it
+        let film = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Primary and secondary cells'")).firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 20), "the lesson has no film")
+        film.tap()
+        let back = app.webViews.buttons.matching(NSPredicate(format: "label == 'Back a line'")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 15), "the film didn't start")
+        sleep(1)
+        shot("learn-lesson-film")
     }
 
     func testWatchOnTheUnitsPage() {

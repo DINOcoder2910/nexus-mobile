@@ -112,7 +112,9 @@ struct BankFilterBar: View {
                 }
             }
             if added == "custom" {
-                HStack(spacing: 10) {
+                // (one under the other on the iPhone: the two are as wide as its page)
+                let pair = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+                pair {
                     DatePicker("From", selection: day($addedFrom), in: ...Date(), displayedComponents: .date)
                         .accessibilityIdentifier(idPrefix + "-added-from")
                     DatePicker("To", selection: day($addedTo), in: ...Date(), displayedComponents: .date)

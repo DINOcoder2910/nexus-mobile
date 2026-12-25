@@ -72,4 +72,24 @@ final class TokenUseTests: XCTestCase {
         XCTAssertEqual(TokenUse.usd(0.004), "<$0.01")
         XCTAssertEqual(TokenUse.tokens(5_810_000), "5.8M")
     }
+
+    /// live.json as the laptop's tokenlive.js writes it (Fixtures/tokens/live.json was made by it)
+    func testTheLiveView() throws {
+        let l = try XCTUnwrap(TokenUse.live(try fixture("live.json")))
+        XCTAssertEqual(l.pct, 30)
+        XCTAssertEqual(l.from, "G14")
+        XCTAssertEqual(l.lastHour, 2)
+        XCTAssertEqual(l.last6h, 1.33)
+        XCTAssertNotNil(l.runOut)
+        XCTAssertEqual(l.weekStart, TokenUse.date("2026-12-20T16:00:00.000Z"))
+        XCTAssertEqual(l.hours.count, 24)
+        XCTAssertEqual(l.fiveHour, 41)
+        XCTAssertEqual(l.models, ["Fable 1.8%"])
+        XCTAssertEqual(l.whereWent, "Claude Code 91%, Cowork 6%")
+        XCTAssertEqual(l.countedToday?.usd, 3.2)
+        XCTAssertNil(l.problem)
+        XCTAssertEqual(TokenUse.rate(1.33), "1.3%/h")
+        XCTAssertEqual(TokenUse.live(#"{"v":1,"plan":null,"problem":{"from":"G14","reason":"not signed in"}}"#)?.problem, "The G14 couldn't read the meter: not signed in")
+        XCTAssertNil(TokenUse.live("{}"))
+    }
 }

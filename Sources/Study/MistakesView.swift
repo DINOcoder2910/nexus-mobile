@@ -139,6 +139,7 @@ struct MistakesWalk: View {
                     .padding(.vertical, 10)
                     .background(.bar)
                 }
+                .ownFoot()
         } else {
             EmptyNote(title: "No mistakes to go through", icon: "checkmark.circle")
         }

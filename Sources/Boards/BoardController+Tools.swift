@@ -75,6 +75,24 @@ extension BoardController {
         openToolPanel(src: it.src ?? "", state: it.json["state"], card: readOnly ? nil : id)
     }
 
+    /// A card's page: the data folder's (the laptop keeps those current), else the copy built into the app, so a tutor's card on a new
+    /// iPad, or in a replay's own folder, shows before the laptop has sent anything.
+    func toolPageURL(_ src: String?) -> URL? {
+        let u = ToolCatalog.pageURL(src, board: boardURL, root: root)
+        if let u, FileManager.default.fileExists(atPath: u.path) { return u }
+        if case .builtin(let n)? = ToolCatalog.parseSrc(src) { return StudyTools.pageURL(n, root: nil) ?? u }
+        return u
+    }
+
+    /// The page showing a live card now, for the tutor to move: the Tools panel's while he uses the card there, else the card's own,
+    /// whose state is kept on the card from then on.
+    func toolPage(moving id: String) -> ToolPage? {
+        if let p = toolPanel, p.cardId == id, let page = p.page { return page }
+        guard let v = itemViews[id] as? ToolCardView else { return nil }
+        if v.driven == nil { v.driven = { [weak self] s in self?.keepToolState(id, s) } }
+        return v.page
+    }
+
     /// What the panel's tool handed back, kept on its card (no undo step).
     func keepToolState(_ id: String, _ state: JSONValue) {
         guard !readOnly, let s = ToolCatalog.keepState(state), let i = content.items.firstIndex(where: { $0.id == id }) else { return }

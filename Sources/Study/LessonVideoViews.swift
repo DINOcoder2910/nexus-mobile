@@ -21,10 +21,18 @@ struct WatchLessonButton: View {
     @Binding var playing: LessonVideos.Lesson?
     var small = false
     var testId = "lesson-watch"
+    /// Off where there is no room for the word: the picture alone.
+    var named = true
+
+    @ViewBuilder
+    private var words: some View {
+        let l = Label("Watch", systemImage: "play.rectangle").lineLimit(1).fixedSize()
+        if named { l } else { l.labelStyle(.iconOnly) }
+    }
 
     var body: some View {
         if lessons.count == 1, let only = lessons.first {
-            Button { playing = only } label: { Label("Watch", systemImage: "play.rectangle").lineLimit(1).fixedSize() }
+            Button { playing = only } label: { words }
                 .buttonStyle(KitButtonStyle(kind: .tone, small: small))
                 .accessibilityIdentifier(testId)
         } else if !lessons.isEmpty {
@@ -32,7 +40,7 @@ struct WatchLessonButton: View {
                 ForEach(lessons) { l in
                     Button(l.title) { playing = l }
                 }
-            } label: { Label("Watch", systemImage: "play.rectangle").lineLimit(1).fixedSize() }
+            } label: { words }
                 .buttonStyle(KitButtonStyle(kind: .tone, small: small))
                 .accessibilityIdentifier(testId)
         }

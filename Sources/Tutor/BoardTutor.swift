@@ -25,6 +25,8 @@ final class BoardTutor {
     /// What the tutor has said this turn, and the sentence being said now (an index into `said`; -1 before the first starts).
     var said: [String] = []
     var speaking = -1
+    /// The drawing it is writing the code of now (its title); it shows once the code is whole.
+    var drawing: String?
     /// This turn shows as the chat's last turn until it is saved into `chat`.
     var live = false
     var problem: String?
@@ -58,6 +60,8 @@ final class BoardTutor {
     @ObservationIgnored private var demoText: String?
     /// The UI check's view of where the last turn started ("x,y" board units; -NexusTutorDemo only, UITests/TutorPanelTests).
     var turnSpot = ""
+    /// The same check's view of the last turn's live cards: how many answered, and what went wrong.
+    var turnCards = ""
     /// The last question (Try again after a problem).
     @ObservationIgnored private(set) var lastRequest: (words: String, kind: Kind)?
     /// The microphone is being started (asking for permission); a release before it is up stops it as soon as it is.
@@ -176,6 +180,7 @@ final class BoardTutor {
     /// Demos: a recipe from the bank played as a turn without asking Claude ("Show me: …"), said and drawn like an answer and kept in
     /// the session so it replays (the laptop's tutorRecipePlay).
     func playDemo(_ r: RustCore.Recipe) {
+        readRecipes()
         let text = RustCore.playRecipe(r.name, id: "d" + String(Int(Date().timeIntervalSince1970 * 1000) % 100000))
         guard !text.isEmpty else { problem = "There is no demo called " + r.name + "."; return }
         demoText = text
@@ -198,6 +203,7 @@ final class BoardTutor {
         askedKind = kind
         said = []
         speaking = -1
+        drawing = nil
         heard = []
         problem = nil
         yourTurn = nil
@@ -219,6 +225,7 @@ final class BoardTutor {
         listener.cancel()
         listenLocked = false
         if paused { paused = false }
+        drawing = nil
         Speaker.shared.stop()
         drawer.finishNow()
         if phase != .idle { phase = .idle }
@@ -301,9 +308,13 @@ final class BoardTutor {
         }
         let viewBox = TutorBox(vis.x - frame[0], vis.y - frame[1], vis.w, vis.h)
         if let f = focus { asking.selection = rel(f.minX, f.minY, f.width, f.height) }
-        // (the recipes it can use in one step: the board's subject's bank, as the laptop tells a turn)
+        // (the recipes it can use in one step and the models a live card can show: the board's subject's, as the laptop tells a turn)
+        readRecipes()
+        let models = canned != nil || TutorDemo.active ? [] : await LiveModels.lines(root: board.root)
+        let listed = RustCore.liveModels(models, subject: recipeSubject)
+        let shown: String = listed.isEmpty ? "" : "\n\n" + listed
         let text = TutorPrompt.iPadTurn(words: words, board: drawer.summary(), view: image == nil ? nil : viewBox, handwriting: handwriting, typed: typed, asking: asking)
-            + "\n\n" + RustCore.recipeListing(subject: recipeSubject)
+            + "\n\n" + RustCore.recipeListing(subject: recipeSubject) + shown
 
         var messages: [ClaudeMessage] = s.history().map { $0.role == "user" ? .user($0.text) : .assistant($0.text) }
         var content: [ClaudeBlock] = []
@@ -312,7 +323,7 @@ final class BoardTutor {
         messages.append(ClaudeMessage(role: "user", content: content))
         let model = BoardTutor.modelFor(words, check: asking.check != nil, image: image != nil)
         var req = ClaudeRequest(model: model, system: TutorPrompt.iPadSystem(), messages: messages)
-        req.maxTokens = 2048
+        req.maxTokens = 16000 // (a drawing it writes itself is a page of code)
         req.effort = "low"
         req.sessionId = s.planResume
 
@@ -336,7 +347,9 @@ final class BoardTutor {
                     self.drawer.spoken(n)
                 case .step(let st):
                     if st.type == "yourturn" { self.pendingAsk = st.ask }
+                    if st.kind == "live" { self.drawing = nil }
                     await self.drawer.draw(st)
+                case .drawing(let title): self.drawing = title
                 }
             }
         }
@@ -369,6 +382,7 @@ final class BoardTutor {
         sink.finish()
         await player.value
         if turnN == me { await Speaker.shared.untilDone(); drawer.ended() }
+        if TutorDemo.active { turnCards = "\(drawer.answered) answered, \(drawer.problems.count) problems" }
         if !drawer.problems.isEmpty { print("tutor:", drawer.problems.joined(separator: "; ")); drawer.problems = [] }
 
         if let reply, !reply.text.isEmpty {
@@ -381,6 +395,7 @@ final class BoardTutor {
         }
         guard turnN == me else { return } // (stopped, or cut off by a new question: that one owns the panel now)
         if paused { paused = false }
+        drawing = nil // (a drawing cut off part way never comes)
         speaking = said.count
         if let ask = pendingAsk {
             // your turn: the strip waits with Check my work, and the Pencil writes
@@ -502,6 +517,9 @@ final class BoardTutor {
 
     var turnCount: Int { session?.turns.count ?? 0 }
 
+    /// The recipes kept in the data folder (a drawing that came out well, one Claude was asked to save): the core is told of them.
+    func readRecipes() { RustCore.keepRecipes(try? FolderAccess.read(board.root.appendingPathComponent(RustCore.recipesFile))) }
+
     /// Reads the session file again for the chat and `canReplay` (another device may have added turns).
     func checkReplay() {
         let p = TutorSession.parse(try? FolderAccess.read(sessionURL))
@@ -509,6 +527,27 @@ final class BoardTutor {
         chat = p.ok ? p.session.chat() : []
         // a your turn from before (this board opened again): Check my work still checks it
         if !busy, phase != .listening, !live, yourTurn == nil, let last = chat.last?.yourTurn { yourTurn = last; lastAsk = last }
+    }
+}
+
+/// The models a live card can show, as its page tells them (nexus desktop/src/livecard/line.ts): asked of a page nobody sees, once for
+/// each copy of the page, so a lesson's new model is the tutor's too as soon as the laptop sends it.
+@MainActor
+enum LiveModels {
+    private static var known: [String: Task<[String], Never>] = [:]
+
+    static func lines(root: URL?) async -> [String] {
+        guard let url = StudyTools.pageURL("live", root: root) else { return [] }
+        let made = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        let key = url.path + " \(made?.timeIntervalSince1970 ?? 0)"
+        if let t = known[key] { return await t.value }
+        let t = Task { @MainActor () -> [String] in
+            let page = ToolPage(interactive: false)
+            guard page.load(url, state: nil) else { return [] }
+            return await page.models() ?? []
+        }
+        known[key] = t
+        return await t.value
     }
 }
 
@@ -572,6 +611,7 @@ extension BoardController {
         tutor.cancelListening()
         v.isHidden = true
         tutor.open = false
+        view.setNeedsLayout() // the quick ring goes back to the edge
     }
 
     func showTutorPanel() {
@@ -581,6 +621,7 @@ extension BoardController {
             host.view.isHidden = false
             view.bringSubviewToFront(host.view)
             host.place()
+            view.setNeedsLayout()
             return
         }
         let host = TutorPanelHost(board: self)
@@ -594,6 +635,12 @@ extension BoardController {
     /// Keeps the panel under the bar as the board lays out (BoardController.viewDidLayoutSubviews).
     func layOutTutorPanel() {
         (objc_getAssociatedObject(self, &panelKey) as? TutorPanelHost)?.place()
+    }
+
+    /// How much of the right side the open panel covers on an iPad (0 when it is closed, minimised or across the foot of the screen).
+    var tutorCovers: CGFloat {
+        guard tutorPanelView != nil, tutor.open, !tutor.compact, view.bounds.width >= TutorPanelHost.wideFrom else { return 0 }
+        return view.safeAreaInsets.right + 12 + TutorPanelHost.width
     }
 
     /// Where the tutor looks and draws, in the view's points: the board on screen less the bar, and less the panel while it is open

@@ -139,7 +139,7 @@ final class BoardRecorder {
         stopPlaying()
         guard let url = BoardFiles.resolve(r.file, board: board.boardURL, root: board.root),
               FileManager.default.fileExists(atPath: url.path) else {
-            problem = "This recording's sound isn't on this iPad yet."
+            problem = "This recording's sound isn't on this \(Device.name) yet."
             return
         }
         do {

@@ -26,6 +26,11 @@ struct AddToNexusIntent: AppIntent {
         let p = CaptureParse.parseLine(text, in: store.snapshot, today: store.today, plan: nil, commands: false)
         let dated = p.kind == .task && (p.facts.due != nil || !p.facts.planEntries.isEmpty || p.facts.est != nil)
         let k = Ideas.captureKind(text, hasFacts: dated)
+        // "work on math ia next week": days to work on something, as the Capture box plans it (Sources/Calendar/Stretches.swift)
+        if !k.said, let line = await StretchBoard.line(text, store), await StretchBoard.plan(line, store) {
+            await sync.backgroundCycle(store)
+            return .result(dialog: IntentDialog(stringLiteral: "\(line.words)."))
+        }
         if !k.said {
             // the one Capture box's way: Claude sorts it (a short wait: Siri can't hold on for long)
             let r = await SortIt.run(words: text, photo: nil, voice: true, folder: store.folder, wait: 20)

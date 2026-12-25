@@ -259,7 +259,7 @@ struct NotesSettings: View {
             Toggle("Rich-text editor", isOn: $rich)
         } header: { Text("Notes") } footer: {
             Text(rich ? "Blocks open in the laptop's editor: formatting shows as you type, and each block keeps the same file as on the laptop and in Google Docs."
-                 : "Blocks open in the iPad's earlier editor. The files stay the same either way.")
+                 : "Blocks open in the \(Device.name)'s earlier editor. The files stay the same either way.")
         }
     }
 }

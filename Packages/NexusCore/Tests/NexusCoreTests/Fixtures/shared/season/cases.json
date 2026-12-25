@@ -1,0 +1,244 @@
+{
+  "seasons": [
+    {
+      "about": "nothing sent: a school's own deadline, a binding round, and work that joins the deadline it leads up to",
+      "today": "2026-12-20",
+      "schools": [
+        { "id": "aldermoor", "name": "Aldermoor", "details": { "applying": true, "round": "rd", "research": { "rounds": { "rd": { "dl": "2027-01-04" } } },
+          "requirements": [{ "t": "Transcript", "done": true }, { "t": "Portfolio", "na": true }, { "t": "Fee" }],
+          "essays": [{ "title": "Why us", "done": true }, { "title": "Community" }, { "title": "Anything else", "opt": true }] } },
+        { "id": "brindle", "name": "Brindle", "details": { "applying": true, "round": "ed2", "internal": "2026-12-28", "research": { "rounds": { "ed2": { "dl": "2027-01-01" } } } } },
+        { "id": "wexcombe", "name": "Wexcombe", "details": { "applying": false, "round": "rd", "research": { "rounds": { "rd": { "dl": "2027-01-02" } } } } }
+      ],
+      "general": [{ "id": "common-app", "name": "Common App" }],
+      "work": [
+        { "id": "t1", "title": "Aldermoor why essay", "ws": "aldermoor", "min": 120 },
+        { "id": "t2", "title": "Brindle answers", "ws": "brindle", "min": 60 },
+        { "id": "t3", "title": "Activities list", "ws": "common-app", "due": "2027-01-02", "min": 30 }
+      ],
+      "points": [
+        ["today", "2026-12-20", "2026-12-20", []],
+        ["gate", "2026-12-28", "2026-12-28", []],
+        ["gate", "2027-01-01", "2027-01-01", [["brindle", 0, 1]]],
+        ["gate", "2027-01-04", "2027-01-04", [["aldermoor", 2, 5]]],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [
+        { "date": "2026-12-28", "days": 8, "label": "School deadline for Brindle", "soft": true, "binding": false, "hours": 1, "items": ["t2"] },
+        { "date": "2027-01-01", "days": 12, "label": "Brindle ED2", "soft": false, "binding": true, "hours": 0, "items": [] },
+        { "date": "2027-01-04", "days": 15, "label": "Aldermoor RD", "soft": false, "binding": false, "hours": 2.5, "items": ["t3", "t1"] }
+      ],
+      "undated": [], "openHours": 3.5, "next": "2026-12-28"
+    },
+    {
+      "about": "sent, one with an answer day and one with none: their deadlines are over, and no deadline is next",
+      "today": "2026-12-20",
+      "schools": [
+        { "id": "delphin", "name": "Delphin", "details": { "applying": true, "applied": "2026-11-15", "round": "ea", "results_on": "2027-01-29", "research": { "rounds": { "ea": { "dl": "2026-11-15" } } }, "essays": [{ "title": "Why us", "done": true }] } },
+        { "id": "carrow", "name": "Carrow", "details": { "applying": true, "applied": "2026-11-01", "round": "ea", "research": { "rounds": { "ea": { "dl": "2027-01-10" } } } } }
+      ],
+      "points": [
+        ["sent", "2026-11-01", "2026-11-15", [["carrow", 0, 0], ["delphin", 1, 1]]],
+        ["today", "2026-12-20", "2026-12-20", []],
+        ["answer", "2027-01-29", "2027-01-29", [["delphin", 1, 1]]],
+        ["waiting", "2027-05-01", "2027-05-01", [["carrow", 0, 0]]],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [], "undated": [], "openHours": 0, "next": null
+    },
+    {
+      "about": "answered: deferred with a new day waits there, deferred with none waits with no day, denied and admitted don't wait",
+      "today": "2026-12-20",
+      "schools": [
+        { "id": "elmstead", "name": "Elmstead", "details": { "applying": true, "applied": "2026-11-01", "results_on": "2027-03-26", "decision": { "result": "deferred", "at": "2026-12-14" } } },
+        { "id": "fenwright", "name": "Fenwright", "details": { "applying": true, "applied": "2026-11-01", "results_on": "2027-03-26", "decision": { "result": "denied", "at": "2026-12-10" } } },
+        { "id": "gorseley", "name": "Gorseley", "details": { "applying": true, "applied": "2026-11-01", "decision": { "result": "admitted", "at": "2026-12-16" } } },
+        { "id": "hollin", "name": "Hollin", "details": { "applying": true, "applied": "2026-11-01", "results_on": "2026-12-15", "decision": { "result": "deferred", "at": "2026-12-15" } } }
+      ],
+      "points": [
+        ["result", "2026-12-10", "2026-12-16", [["fenwright", 0, 0], ["elmstead", 0, 0], ["hollin", 0, 0], ["gorseley", 0, 0]]],
+        ["today", "2026-12-20", "2026-12-20", []],
+        ["answer", "2027-03-26", "2027-03-26", [["elmstead", 0, 0]]],
+        ["waiting", "2027-05-01", "2027-05-01", [["hollin", 0, 0]]],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [], "undated": [], "openHours": 0, "next": null
+    },
+    {
+      "about": "a system's campuses are one application, with every campus's essays and tasks and the first one's requirements",
+      "today": "2026-11-10",
+      "schools": [
+        { "id": "kelpport", "name": "Kelpport", "details": { "applying": true, "unitid": 110635, "round": "rd", "research": { "rounds": { "rd": { "dl": "2026-11-30" } } }, "requirements": [{ "t": "Activities", "done": true }] } },
+        { "id": "larkmoor", "name": "Larkmoor", "details": { "applying": true, "unitid": 110662, "round": "rd", "research": { "rounds": { "rd": { "dl": "2026-11-30" } } }, "requirements": [{ "t": "Fee" }],
+          "essays": [{ "id": "uc-piq1", "sys": "uc", "title": "Leadership", "done": true }, { "id": "uc-piq2", "sys": "uc", "title": "Creativity" }] } }
+      ],
+      "work": [{ "id": "t1", "title": "Larkmoor form", "ws": "larkmoor", "min": 45 }],
+      "points": [
+        ["today", "2026-11-10", "2026-11-10", []],
+        ["gate", "2026-11-30", "2026-11-30", [["uc", 2, 4]]],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [{ "date": "2026-11-30", "days": 20, "label": "Kelpport RD, Larkmoor RD", "soft": false, "binding": false, "hours": 0.75, "items": ["t1"] }],
+      "undated": [], "openHours": 0.75, "next": "2026-11-30"
+    },
+    {
+      "about": "once a campus has its own result, each campus stands alone",
+      "today": "2027-03-15",
+      "schools": [
+        { "id": "kelpport", "name": "Kelpport", "details": { "applying": true, "unitid": 110635, "applied": "2026-11-30", "decision": { "result": "admitted", "at": "2027-03-10" } } },
+        { "id": "larkmoor", "name": "Larkmoor", "details": { "applying": true, "unitid": 110662, "applied": "2026-11-30", "essays": [{ "id": "uc-piq1", "sys": "uc", "title": "Leadership", "done": true }] } }
+      ],
+      "points": [
+        ["sent", "2026-11-30", "2026-11-30", [["larkmoor", 1, 1]]],
+        ["result", "2027-03-10", "2027-03-10", [["kelpport", 0, 0]]],
+        ["today", "2027-03-15", "2027-03-15", []],
+        ["waiting", "2027-05-01", "2027-05-01", [["larkmoor", 1, 1]]],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [], "undated": [], "openHours": 0, "next": null
+    },
+    {
+      "about": "schools with no deadline stand after the last deadline, and work with no date stays undated",
+      "today": "2026-12-20",
+      "schools": [
+        { "id": "mossgate", "name": "Mossgate", "details": { "applying": true } },
+        { "id": "nettleby", "name": "Nettleby", "details": { "applying": true, "round": "rd" } },
+        { "id": "orrin", "name": "Orrin", "details": { "applying": true, "round": "rd", "research": { "rounds": { "rd": { "dl": "2027-01-05" } } } } }
+      ],
+      "work": [{ "id": "t1", "title": "Mossgate list", "ws": "mossgate", "min": 0 }],
+      "points": [
+        ["today", "2026-12-20", "2026-12-20", []],
+        ["gate", "2027-01-05", "2027-01-05", [["orrin", 0, 0]]],
+        ["open", "2027-01-05", "2027-01-05", [["mossgate", 0, 1], ["nettleby", 0, 0]]],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [{ "date": "2027-01-05", "days": 16, "label": "Orrin RD", "soft": false, "binding": false, "hours": 0, "items": [] }],
+      "undated": ["t1"], "openHours": 0, "next": "2027-01-05"
+    },
+    {
+      "about": "work 10 days or less before a deadline joins it, a sent school's too; further off, or after the last one, it stands alone; a school's next steps are not on the line",
+      "today": "2026-12-20",
+      "schools": [
+        { "id": "pellworth", "name": "Pellworth", "details": { "applying": true, "round": "rd", "research": { "rounds": { "rd": { "dl": "2027-01-10" } } } } },
+        { "id": "quillon", "name": "Quillon", "details": { "applying": true, "applied": "2026-12-01", "round": "ea", "research": { "rounds": { "ea": { "dl": "2026-12-01" } } } } }
+      ],
+      "general": [{ "id": "common-app", "name": "Common App" }, { "id": "overview", "name": "Overview" }],
+      "work": [
+        { "id": "late", "title": "Ask for a transcript", "ws": "overview", "due": "2026-12-18", "min": 15 },
+        { "id": "own", "title": "Check the form", "ws": "common-app", "due": "2026-12-30", "min": 60 },
+        { "id": "essay", "title": "Pellworth essay", "ws": "pellworth", "min": 180 },
+        { "id": "joins", "title": "Proofread", "ws": "overview", "due": "2026-12-31", "min": 30 },
+        { "id": "mid", "title": "Midyear report", "ws": "quillon", "due": "2027-01-08", "min": 0 },
+        { "id": "step", "title": "Letter", "ws": "quillon", "due": "2027-01-02", "min": 60, "step": "letter" },
+        { "id": "after", "title": "Aid form", "ws": "overview", "due": "2027-02-10", "min": 60 }
+      ],
+      "points": [
+        ["sent", "2026-12-01", "2026-12-01", [["quillon", 0, 1]]],
+        ["gate", "2026-12-18", "2026-12-18", []],
+        ["today", "2026-12-20", "2026-12-20", []],
+        ["gate", "2026-12-30", "2026-12-30", []],
+        ["gate", "2027-01-10", "2027-01-10", [["pellworth", 0, 1]]],
+        ["gate", "2027-02-10", "2027-02-10", []],
+        ["waiting", "2027-05-01", "2027-05-01", [["quillon", 0, 1]]],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [
+        { "date": "2026-12-18", "days": -2, "label": "Work due", "soft": false, "binding": false, "hours": 0.25, "items": ["late"] },
+        { "date": "2026-12-30", "days": 10, "label": "Common App work due", "soft": false, "binding": false, "hours": 1, "items": ["own"] },
+        { "date": "2027-01-10", "days": 21, "label": "Pellworth RD", "soft": false, "binding": false, "hours": 3.5, "items": ["joins", "mid", "essay"] },
+        { "date": "2027-02-10", "days": 52, "label": "Work due", "soft": false, "binding": false, "hours": 1, "items": ["after"] }
+      ],
+      "undated": [], "openHours": 5.75, "next": "2026-12-30"
+    },
+    {
+      "about": "overdue work counts from today: it joins a deadline within 10 days",
+      "today": "2026-12-20",
+      "schools": [{ "id": "rookhope", "name": "Rookhope", "details": { "applying": true, "round": "rd", "research": { "rounds": { "rd": { "dl": "2026-12-28" } } } } }],
+      "work": [{ "id": "t1", "title": "Rookhope draft", "ws": "rookhope", "due": "2026-12-10", "min": 60 }],
+      "points": [
+        ["today", "2026-12-20", "2026-12-20", []],
+        ["gate", "2026-12-28", "2026-12-28", [["rookhope", 0, 1]]],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [{ "date": "2026-12-28", "days": 8, "label": "Rookhope RD", "soft": false, "binding": false, "hours": 1, "items": ["t1"] }],
+      "undated": [], "openHours": 1, "next": "2026-12-28"
+    },
+    {
+      "about": "a deadline today is the lit point itself, with no Today beside it; one missed stays, late",
+      "today": "2027-01-01",
+      "schools": [
+        { "id": "saltmere", "name": "Saltmere", "details": { "applying": true, "round": "rd", "research": { "rounds": { "rd": { "dl": "2027-01-01" } } } } },
+        { "id": "thornlea", "name": "Thornlea", "details": { "applying": true, "round": "rd", "research": { "rounds": { "rd": { "dl": "2026-12-30" } } } } }
+      ],
+      "points": [
+        ["gate", "2026-12-30", "2026-12-30", [["thornlea", 0, 0]]],
+        ["gate", "2027-01-01", "2027-01-01", [["saltmere", 0, 0]]],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [
+        { "date": "2026-12-30", "days": -2, "label": "Thornlea RD", "soft": false, "binding": false, "hours": 0, "items": [] },
+        { "date": "2027-01-01", "days": 0, "label": "Saltmere RD", "soft": false, "binding": false, "hours": 0, "items": [] }
+      ],
+      "undated": [], "openHours": 0, "next": "2027-01-01"
+    },
+    {
+      "about": "on 1 May the reply day is today",
+      "today": "2027-05-01",
+      "schools": [{ "id": "umberleigh", "name": "Umberleigh", "details": { "applying": true, "applied": "2026-11-01", "decision": { "result": "admitted", "at": "2027-03-20" } } }],
+      "points": [
+        ["result", "2027-03-20", "2027-03-20", [["umberleigh", 0, 0]]],
+        ["today", "2027-05-01", "2027-05-01", []],
+        ["reply", "2027-05-01", "2027-05-01", []]
+      ],
+      "gates": [], "undated": [], "openHours": 0, "next": null
+    },
+    {
+      "about": "after 1 May the line runs to the next year's",
+      "today": "2027-05-02",
+      "schools": [{ "id": "vexford", "name": "Vexford", "details": { "applying": true, "applied": "2026-11-01", "results_on": "2027-04-01", "decision": { "result": "waitlisted", "at": "2027-04-01" } } }],
+      "points": [
+        ["result", "2027-04-01", "2027-04-01", [["vexford", 0, 0]]],
+        ["today", "2027-05-02", "2027-05-02", []],
+        ["waiting", "2028-05-01", "2028-05-01", [["vexford", 0, 0]]],
+        ["reply", "2028-05-01", "2028-05-01", []]
+      ],
+      "gates": [], "undated": [], "openHours": 0, "next": null
+    }
+  ],
+  "fold": [
+    { "about": "room for all of them: nothing folds", "most": 5,
+      "points": [["today", "2027-02-01", "2027-02-01", []], ["answer", "2027-03-10", "2027-03-10", ["a"]], ["answer", "2027-03-12", "2027-03-12", ["b"]], ["answer", "2027-03-26", "2027-03-26", ["c"]], ["reply", "2027-05-01", "2027-05-01", []]],
+      "expect": [["today", "2027-02-01", "2027-02-01", []], ["answer", "2027-03-10", "2027-03-10", ["a"]], ["answer", "2027-03-12", "2027-03-12", ["b"]], ["answer", "2027-03-26", "2027-03-26", ["c"]], ["reply", "2027-05-01", "2027-05-01", []]] },
+    { "about": "one too many: the two a couple of days apart become one", "most": 4,
+      "points": [["today", "2027-02-01", "2027-02-01", []], ["answer", "2027-03-10", "2027-03-10", ["a"]], ["answer", "2027-03-12", "2027-03-12", ["b"]], ["answer", "2027-03-26", "2027-03-26", ["c"]], ["reply", "2027-05-01", "2027-05-01", []]],
+      "expect": [["today", "2027-02-01", "2027-02-01", []], ["answer", "2027-03-10", "2027-03-12", ["a", "b"]], ["answer", "2027-03-26", "2027-03-26", ["c"]], ["reply", "2027-05-01", "2027-05-01", []]] },
+    { "about": "tighter still: all three; a deadline between answers keeps them apart, however little room there is", "most": 1,
+      "points": [["answer", "2027-03-10", "2027-03-10", ["a"]], ["answer", "2027-03-12", "2027-03-12", ["b"]], ["answer", "2027-03-26", "2027-03-26", ["c"]], ["gate", "2027-03-28", "2027-03-28", ["d"]], ["answer", "2027-03-29", "2027-03-29", ["e"]], ["reply", "2027-05-01", "2027-05-01", []]],
+      "expect": [["answer", "2027-03-10", "2027-03-26", ["a", "b", "c"]], ["gate", "2027-03-28", "2027-03-28", ["d"]], ["answer", "2027-03-29", "2027-03-29", ["e"]], ["reply", "2027-05-01", "2027-05-01", []]] }
+  ],
+  "tighten": [
+    { "about": "sent and answered are one point, and the answers with no day stand at the reply day",
+      "points": [["sent", "2026-11-01", "2026-11-15", ["a"]], ["result", "2026-12-10", "2026-12-16", ["b"]], ["today", "2026-12-20", "2026-12-20", []], ["waiting", "2027-05-01", "2027-05-01", ["a"]], ["reply", "2027-05-01", "2027-05-01", []]],
+      "expect": [["sent", "2026-11-01", "2026-11-15", ["a", "b"]], ["today", "2026-12-20", "2026-12-20", []], ["reply", "2027-05-01", "2027-05-01", ["a"]]] },
+    { "about": "nothing sent: only today and what is ahead",
+      "points": [["today", "2026-12-20", "2026-12-20", []], ["gate", "2027-01-01", "2027-01-01", ["a"]], ["reply", "2027-05-01", "2027-05-01", []]],
+      "expect": [["today", "2026-12-20", "2026-12-20", []], ["gate", "2027-01-01", "2027-01-01", ["a"]], ["reply", "2027-05-01", "2027-05-01", []]] }
+  ],
+  "place": [
+    { "about": "each date gets its room, the rest goes by the days between: 7 days 1.6, 15 days 1.8, 1 day 1.2, the past 0.6", "w": 860, "width": 100, "day": 60,
+      "points": [["sent", "2026-10-01", "2026-10-05", ["a"]], ["today", "2026-12-01", "2026-12-01", []], ["gate", "2026-12-08", "2026-12-08", ["b", "c"]], ["gate", "2026-12-23", "2026-12-23", ["d"]], ["answer", "2026-12-24", "2026-12-24", ["e"]]],
+      "x": [0, 120, 340, 580, 760], "level": [0, 0, 0, 0, 0], "rows": 2, "full": 860 },
+    { "about": "names that would run into a later one stand above it", "w": 800, "width": 300, "day": 60,
+      "points": [["sent", "2026-10-01", "2026-10-05", ["a"]], ["today", "2026-12-01", "2026-12-01", []], ["gate", "2026-12-08", "2026-12-08", ["b", "c"]], ["gate", "2026-12-23", "2026-12-23", ["d"]], ["answer", "2026-12-24", "2026-12-24", ["e"]]],
+      "x": [0, 90, 230, 380, 500], "level": [4, 0, 2, 1, 0], "rows": 5, "full": 800 },
+    { "about": "no room: every date keeps what it needs and the line is wider than the page", "w": 300, "width": 100, "day": 60,
+      "points": [["sent", "2026-10-01", "2026-10-05", ["a"]], ["today", "2026-12-01", "2026-12-01", []], ["gate", "2026-12-08", "2026-12-08", ["b", "c"]], ["gate", "2026-12-23", "2026-12-23", ["d"]], ["answer", "2026-12-24", "2026-12-24", ["e"]]],
+      "x": [0, 60, 120, 180, 240], "level": [0, 0, 2, 1, 0], "rows": 4, "full": 340 },
+    { "about": "nothing to place", "w": 500, "width": 100, "day": 60, "points": [], "x": [], "level": [], "rows": 0, "full": 500 }
+  ],
+  "columns": [
+    { "about": "each under its own date where there is room", "x": [100, 400], "w": 900, "col": 200, "expect": [100, 400] },
+    { "about": "pushed right by the one before it", "x": [100, 150, 160], "w": 900, "col": 200, "expect": [100, 300, 500] },
+    { "about": "pushed back from the right edge", "x": [500, 700], "w": 800, "col": 200, "expect": [400, 600] }
+  ]
+}

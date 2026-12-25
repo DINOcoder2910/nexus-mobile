@@ -32,6 +32,8 @@ struct ClaudeModeChip: View {
             .accessibilityLabel("Claude settings")
             .accessibilityIdentifier("claude-mode-settings")
         }
+        // never squeezed: beside a line of words the iPhone drew it as "…" and "…"
+        .fixedSize()
         .overlay(alignment: .top) {
             if mine, let note = account.notice, !askKey {
                 Text(note)
@@ -49,7 +51,7 @@ struct ClaudeModeChip: View {
         .popover(isPresented: $askKey) {
             ClaudeKeyForm(switchAfter: true) { askKey = false }
                 .padding(20)
-                .frame(width: 380)
+                .frame(width: Device.isPhone ? nil : 380)
         }
         .sheet(isPresented: $settings) {
             NavigationStack {
@@ -98,7 +100,7 @@ struct ClaudeKeyForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add your API key").font(.nx(.headline))
-            Text("Claude then uses your key everywhere in Nexus on this iPad. It stays in the iPad's Keychain; only its last 4 characters are shown again.")
+            Text("Claude then uses your key everywhere in Nexus on this \(Device.name). It stays in the \(Device.name)'s Keychain; only its last 4 characters are shown again.")
                 .font(.nx(.callout)).foregroundStyle(.secondary)
             SecureField("sk-ant-…", text: $key)
                 .textInputAutocapitalization(.never)
