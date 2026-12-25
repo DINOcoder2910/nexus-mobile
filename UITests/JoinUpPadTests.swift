@@ -2,7 +2,7 @@
 import XCTest
 
 /// Round 5 of joining up Nexus's places on the iPad (Dec 4 2026), on sample data with the pretend mailbox: Slipped's Tomorrow,
-/// Close the day from Today, "Ms Settle replied" on a waiting task (Open it, Stop waiting) and on its card, and a task's From
+/// Close the day from Today, "Ms Sutton replied" on a waiting task (Open it, Stop waiting) and on its card, and a task's From
 /// that opens the place it came from (Northwestern's essays → the school's page). Nothing here changes the shared sample folder:
 /// the sheet is left with Not yet, and neither Tomorrow nor Stop waiting is tapped. The screenshots ("join-…") are printed in the
 /// UI check log. Skips itself on the iPhone.
@@ -87,16 +87,16 @@ final class JoinUpPadTests: XCTestCase {
         launch()
         openTasks()
 
-        // the waiting Lab report: its card says Ms Settle replied, its panel too, with Open it and Stop waiting
+        // the waiting Lab report: its card says Ms Sutton replied, its panel too, with Open it and Stop waiting
         let lab = app.staticTexts["Lab report"].firstMatch
         var swipes = 0
         while !(lab.waitForExistence(timeout: 2) && lab.isHittable) && swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
         XCTAssertTrue(lab.exists, "no Lab report card")
-        XCTAssertTrue(app.staticTexts["Ms Settle replied"].waitForExistence(timeout: 10), "the card doesn't say Ms Settle replied")
+        XCTAssertTrue(app.staticTexts["Ms Sutton replied"].waitForExistence(timeout: 10), "the card doesn't say Ms Sutton replied")
         shot("join-replied-card")
         lab.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
-        XCTAssertTrue(el("panel-replied").waitForExistence(timeout: 10), "the panel doesn't say Ms Settle replied")
+        XCTAssertTrue(el("panel-replied").waitForExistence(timeout: 10), "the panel doesn't say Ms Sutton replied")
         XCTAssertTrue(el("panel-replied-open").exists, "no Open it on the reply")
         XCTAssertTrue(el("panel-replied-stop").exists, "no Stop waiting on the reply")
         shot("join-replied-panel")

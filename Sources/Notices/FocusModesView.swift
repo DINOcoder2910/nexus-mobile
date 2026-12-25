@@ -181,7 +181,7 @@ struct FocusModesEditor: View {
                             }))
                             .accessibilityIdentifier("focus-kind-\(m.modeId)-\(k.0)")
                         }
-                        TextField("People who always get through (Ammi, Sumit Sir)", text: $m.people).accessibilityIdentifier("focus-people-\(m.modeId)")
+                        TextField("People who always get through (Mum, Rohan Sir)", text: $m.people).accessibilityIdentifier("focus-people-\(m.modeId)")
                         Toggle("The WhatsApp chats I follow get through", isOn: $m.followed)
                         // Study is the timer's mode (Dec 16, his ask): any timer turns it on, no other mode comes with the timer
                         if m.modeId == "study" {

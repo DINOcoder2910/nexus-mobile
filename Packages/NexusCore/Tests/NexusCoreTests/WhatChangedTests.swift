@@ -9,7 +9,7 @@ final class WhatChangedTests: XCTestCase {
         let since = try JSONValue.parse("""
         {"duet": [{"words": "Planned Redox for today", "t": "2026-12-22"}, {"words": ""}],
          "came": [{"id": "t1", "title": "Trip form"}, {"title": "no id"}],
-         "replied": [{"id": "w1", "title": "the reference", "from": "Ms Kirby", "open": {"place": "mail", "at": "18ab"}},
+         "replied": [{"id": "w1", "title": "the reference", "from": "Ms Hart", "open": {"place": "mail", "at": "18ab"}},
                      {"id": "w2", "title": "the key"}, {"id": "w3", "title": "the lift", "from": "Dad", "open": {"place": "whatsapp", "at": "c1"}}]}
         """)
         let ideas = try JSONValue.parse("""
@@ -24,7 +24,7 @@ final class WhatChangedTests: XCTestCase {
     func testReadsTheFourGroups() throws {
         let all = try groups()
         XCTAssertEqual(all.map(\.kind), [.came, .changed, .shipped, .building])
-        XCTAssertEqual(all[0].lines.map { $0.who + $0.text }, ["Ms Kirby replied about the reference", "A reply about the key", "Dad replied about the lift", "Trip form"])
+        XCTAssertEqual(all[0].lines.map { $0.who + $0.text }, ["Ms Hart replied about the reference", "A reply about the key", "Dad replied about the lift", "Trip form"])
         XCTAssertEqual(all[0].lines.map(\.to), [.mail("18ab"), .task("w2"), .place("whatsapp"), .task("t1")])
         XCTAssertEqual(all[1].lines.map(\.id), ["duet:2026-12-22:Planned Redox for today"])
         XCTAssertEqual(all[2].lines.map(\.text), ["Home as a sky", "Old one"])

@@ -18,6 +18,8 @@ enum TestHooks {
             LiveActivities.paper = .init(key: "test", name: "Chemistry paper 2", end: Date().addingTimeInterval(45 * 60))
             LiveActivities.refresh()
         }
+        // `-NexusTestMailFirstTime`: no tab of Mail's chosen yet (MailTests.testMailImportantFirst)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestMailFirstTime") { UserDefaults.standard.removeObject(forKey: "nexus-mail-tab-2") }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
@@ -33,6 +35,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClients") { clients(store) }
         if meaningDemo { meaningPictures(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         nestedNotebooks(store)
@@ -820,8 +823,8 @@ enum TestHooks {
             let ex = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(store.today)), ("time", .string("23:00")), ("paper", .string("Paper 1")), ("room", .string("Hall B"))], folder: root)
             // the laptop put a school invite on it that waits on his answer (invites.rs): its Answer subtask, tagged rsvp
             if let examId = ex?["id"]?.string {
-                let src: JSONValue = .object([("url", .string("https://outlook.office.com/calendar/view/day/2026/12/14")), ("label", .string("School invite from Diana Soule"))])
-                let args: JSONValue = .object([("title", .string("Answer Diana Soule's invite: Room 207 Exam Accommodations")), ("parent", .string(examId)), ("tags", .array([.string("rsvp")])),
+                let src: JSONValue = .object([("url", .string("https://outlook.office.com/calendar/view/day/2026/12/14")), ("label", .string("School invite from Maya Reed"))])
+                let args: JSONValue = .object([("title", .string("Answer Maya Reed's invite: Room 12 Study Skills")), ("parent", .string(examId)), ("tags", .array([.string("rsvp")])),
                                                ("source", src), ("due", .string(store.today)), ("new", .bool(true))])
                 _ = try? b.call("duetDo", [("action", .string("add")), ("args", args), ("by", .string("school-invites"))], folder: root)
             }
@@ -876,7 +879,7 @@ enum TestHooks {
             + "          - {id: '802', title: Graded quiz, due: '\(before)', score: 8, max: 10}\n"
         try? FolderAccess.write(root.appendingPathComponent("classes/chemistry-hl/grades/grades.yaml"), grades)
         let ask: JSONValue = .object([("id", .string("w1")), ("what", .string("date")), ("title", .string("Titration lab write-up")),
-                                      ("due", .string(later)), ("time", .null), ("why", .string("Ms Settle: hand it in by Friday"))])
+                                      ("due", .string(later)), ("time", .null), ("why", .string("Ms Sutton: hand it in by Friday"))])
         let chat: JSONValue = .object([("kind", .string("whatsapp")), ("key", .string("chemclass")), ("label", .string("WhatsApp · Chem HL class")),
                                        ("link", .string("nexus://whatsapp/Chem%20HL%20class")), ("subject", .string("chemistry-hl")),
                                        ("upto", .number(1)), ("suggestions", .array([ask]))])
@@ -1162,6 +1165,60 @@ enum TestHooks {
     static func noBankCheck(_ store: NexusStore) {
         let nb = store.folder.appendingPathComponent("notebooks/Bank check", isDirectory: true)
         if FileManager.default.fileExists(atPath: nb.path) { try? FileManager.default.removeItem(at: nb); store.reload() }
+    }
+
+    /// `-NexusTestClients` (UITests/ClientsTests): sample data, with an invented client as the laptop writes one (NexusCore ClientsSample):
+    /// Northgate, its two people, their talk, requests and updates, and the marked picture one of them sent.
+    static func clients(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let fm = FileManager.default
+        let now = Date()
+        try? fm.removeItem(at: store.folder.appendingPathComponent(Clients.folder))
+        UserDefaults.standard.removeObject(forKey: "clients-typing")
+        #if targetEnvironment(simulator)
+        ClientPresses.shared.reset()
+        #endif
+        var files: [String: String] = ClientsSample.files(now: now)
+        // `-NexusTestClientsBoard`: Nexus Community too, a client with a board
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsBoard") {
+            files.merge(ClientsSample.boardFiles(now: now)) { a, _ in a }
+        }
+        for (path, text) in files {
+            let url = store.folder.appendingPathComponent(path)
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data(text.utf8).write(to: url)
+        }
+        let size = CGSize(width: 900, height: 520)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let png = UIGraphicsImageRenderer(size: size, format: format).pngData { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            func words(_ s: String, _ x: CGFloat, _ y: CGFloat, _ font: UIFont, _ color: UIColor = .black) {
+                (s as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: [.font: font, .foregroundColor: color])
+            }
+            words("Orders", 40, 30, .boldSystemFont(ofSize: 34))
+            let rows: [(String, String)] = [("Blue Hill Stores", "4,200"), ("Lakeview Chemist", "8,200"), ("Total", "31,950")]
+            for (i, r) in rows.enumerated() {
+                let y: CGFloat = 110 + CGFloat(i) * 90
+                UIColor(white: i == 2 ? 0.88 : 0.95, alpha: 1).setFill()
+                UIBezierPath(roundedRect: CGRect(x: 40, y: y, width: 820, height: 74), cornerRadius: 10).fill()
+                words(r.0, 64, y + 22, .systemFont(ofSize: 24))
+                words(r.1, 730, y + 22, .boldSystemFont(ofSize: 24))
+            }
+            UIColor.systemRed.setStroke()
+            let ring = UIBezierPath(ovalIn: CGRect(x: 700, y: 286, width: 150, height: 82))
+            ring.lineWidth = 5
+            ring.stroke()
+            words("only my branch", 520, 400, .boldSystemFont(ofSize: 28), .systemRed)
+        }
+        for path in ClientsSample.pictures(now: now) {
+            let url = store.folder.appendingPathComponent(path)
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? png.write(to: url)
+        }
+        SharedBackend.shared.changed([Clients.folder])
+        store.reload()
     }
 
     /// `-NexusTestInboxSlip`: sample data, with a mail slip (from Mail, added 24 days ago) open in the Inbox. Earlier classes on the

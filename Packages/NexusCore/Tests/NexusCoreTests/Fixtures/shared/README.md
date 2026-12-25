@@ -71,6 +71,8 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   in words; `due`, the day a mail's words mean; `line`, where a time or a day stands on the line; `clusters`, those that share a place.
   How long ago is in minutes or days and a mail's time is a wall clock without a zone, so the answers hold in every time zone
   (`dev/unit-mail-needs.mjs` runs them in four).
+- `access.json`: who gets which Nexus (`docs/access.md`): what opens, what a grant gives, a check-in, when an invitation may be used, the
+  7-day card. Written by `core/examples/access_cases.rs`, run by `core/tests/access.rs`; the starter, the website and clients' apps run it too.
 
 - `memory-evidence/cases.json`: where each fact in Claude's memory came from (`docs/sync.md` "Claude's memory and its weekly tidy"; the
   backend's `claudemem.rs`, NexusCore `ClaudeMemory.swift`): `parse`, a topic file read as its facts with the source lines indented

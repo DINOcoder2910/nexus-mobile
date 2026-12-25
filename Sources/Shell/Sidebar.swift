@@ -171,6 +171,8 @@ struct Sidebar: View {
         .task(id: store.snapshot.loadedAt) { EnglishLibrary.shared.refreshIfChanged(store) }
         // the Claude row's count: what today's brief says needs you (Sources/Claude/ClaudeNow.swift)
         .task(id: store.snapshot.loadedAt) { await ClaudeNow.shared.ensure(store) }
+        // Clients' row and its count
+        .task(id: store.snapshot.loadedAt) { await ClientsLibrary.shared.load(store.folder) }
         // the sidebar's layout in nexus.yaml (the laptop's Edit sidebar and pins, the iPad's own over them), read with the folder
         .task(id: store.snapshot.loadedAt) { SidebarLayoutModel.shared.refresh(store) }
         .sheet(isPresented: Binding(get: { editing }, set: { SidebarLayoutModel.shared.editing = $0 })) {
@@ -392,6 +394,9 @@ struct Sidebar: View {
             out.append(.init(id: "drop", screen: .drop, title: "Drop", icon: "paperplane", count: DropCount.new(store, version: sync.dropVersion), ax: "sidebar-drop"))
             out.append(.init(id: "mail", screen: .mail, title: "Mail", icon: "envelope", count: MailService.shared.status.unread > 0 ? MailService.shared.status.unread : nil, ax: "sidebar-mail"))
             out.append(.init(id: "messages", screen: .messages, title: "Messages", icon: "bubble.left.and.bubble.right", count: MessagesService.shared.unread > 0 ? MessagesService.shared.unread : nil, ax: "sidebar-messages"))
+            if !ClientsLibrary.shared.clients.isEmpty {
+                out.append(.init(id: "clients", screen: .clients, title: "Clients", icon: "briefcase", count: ClientsLibrary.shared.badge, ax: "sidebar-clients"))
+            }
             out.append(.init(id: "inbox", screen: .inbox, title: "Inbox", icon: "tray", count: p.openCount(nil)))
             out.append(.init(id: "someday", screen: .someday, title: "Someday", icon: "moon.zzz", count: nil))
         }

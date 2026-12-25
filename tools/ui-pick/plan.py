@@ -37,7 +37,8 @@ WEEKLY = re.compile(r'^//\s*weekly\b', re.M)
 def read_list(path):
     if not path or not os.path.exists(path):
         return []
-    return [x.strip() for x in open(path) if x.strip()]
+    # each once: [ui-only: ATests+APhoneTests] names the iPhone's class twice, and the second took a Mac of its own (PR 230)
+    return list(dict.fromkeys(x.strip() for x in open(path) if x.strip()))
 
 
 PARENT = re.compile(r'^\s*(?:final\s+)?class\s+([A-Za-z0-9_]+)\s*:\s*([A-Za-z0-9_]+)', re.M)

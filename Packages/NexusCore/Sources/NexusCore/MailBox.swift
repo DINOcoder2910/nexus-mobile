@@ -557,7 +557,7 @@ public enum MailBox {
 
     /// "Ana <ana@x.com>" -> "Ana"; a bare address stays itself
     public static func name(_ s: String) -> String {
-        // a bare name ("Syanne (Viral Doshi's office)") stays as written; only an address is lowercased
+        // a bare name ("Sonia (Theo Fenwick's office)") stays as written; only an address is lowercased
         guard let l = s.firstIndex(of: "<") else { return s.contains("@") ? address(s) : s.trimmingCharacters(in: CharacterSet(charactersIn: "\"").union(.whitespaces)) }
         let n = s[..<l].trimmingCharacters(in: CharacterSet(charactersIn: "\" ").union(.whitespaces))
         return n.isEmpty ? address(s) : n

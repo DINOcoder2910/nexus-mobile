@@ -12,7 +12,7 @@ final class SharedTests: XCTestCase {
         XCTAssertEqual(Shared.kind(typeId: "public.plain-text", name: "text.txt", data: Data("Buy  milk\nand eggs".utf8)), .text("Buy  milk\nand eggs"))
         // a film or a sound goes to Recordings (Dec 17: a shared Voice Memos recording was "Nothing Nexus can keep")
         XCTAssertEqual(Shared.kind(typeId: "public.mpeg-4", name: "clip.mp4", data: Data([0, 0, 0, 0x18])), .sound)
-        XCTAssertEqual(Shared.kind(typeId: "com.apple.m4a-audio", name: "31, Murli Deora Marg 6.m4a", data: Data([0, 0, 0, 0x1C])), .sound)
+        XCTAssertEqual(Shared.kind(typeId: "com.apple.m4a-audio", name: "12, Station Road 6.m4a", data: Data([0, 0, 0, 0x1C])), .sound)
         XCTAssertEqual(Shared.kind(typeId: "public.audio", name: "Recording", data: Data()), .sound)
         XCTAssertTrue(Shared.isSound(typeId: nil, name: "Phone call with Mum.M4A"))
         XCTAssertFalse(Shared.isSound(typeId: "public.jpeg", name: "IMG_1.jpg"))

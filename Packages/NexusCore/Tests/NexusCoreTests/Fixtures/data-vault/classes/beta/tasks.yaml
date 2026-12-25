@@ -56,7 +56,7 @@ tasks:
             title: Write it up neatly
       - id: lab7
         title: Results table
-        waiting: {on: Ms Settle, since: 2026-10-26}
+        waiting: {on: Ms Sutton, since: 2026-10-26}
       - id: lab8
         title: Extension questions
         someday: true

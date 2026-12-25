@@ -233,6 +233,7 @@ extension Screen {
         case .history: return "History"
         case .money: return "Money"
         case .reports: return "Reports"
+        case .clients: return "Clients"
         case .library: return "Research library"
         case .mytools(let id): return MyTools.shared.list.first { $0.id == id }?.name ?? "Your tools"
         case .browser: return "Browser"

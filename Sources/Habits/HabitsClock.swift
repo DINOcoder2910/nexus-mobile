@@ -126,6 +126,9 @@ struct HabitsClock: View {
             Text(c.only).font(.nx(.caption2)).foregroundStyle(Theme.sent).multilineTextAlignment(.center)
                 .lineLimit(2).minimumScaleFactor(0.6)
                 .frame(width: one - 2, height: tall)
+        } else {
+            // (a frame round no view at all takes no room: the day's study bar and name went up into the nights)
+            Color.clear
         }
     }
 

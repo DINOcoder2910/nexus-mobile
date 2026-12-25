@@ -33,7 +33,7 @@ enum MailCatchUp {
     static func ask(_ c: MailBox.Conversation, folder: URL) async throws -> String {
         if test {
             try await Task.sleep(for: .milliseconds(600))
-            return "- Mr Doshi's office offered Friday 4 Dec at 5:00pm at the Tardeo office\n- Ali's reply accepting it is still a draft\nYou: confirm the meeting by tomorrow"
+            return "- Mr Fenwick's office offered Wednesday 9 Dec at 4:00pm at the Elm Street office\n- Sam's reply accepting it is still a draft\nYou: confirm the meeting by tomorrow"
         }
         BackendClaude.install()
         let p = prompt(c)
