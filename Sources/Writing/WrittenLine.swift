@@ -43,7 +43,7 @@ extension Text {
 /// What a press on a chip or a link in the app's words opens (App.swift's openURL).
 @MainActor
 enum WrittenOpen {
-    nonisolated static func open(_ url: URL, store: NexusStore) -> Bool {
+    static func open(_ url: URL, store: NexusStore) -> Bool {
         if MailLinks.open(url) { return true }
         guard url.scheme == "nexus" else { return false }
         // a task over an open sheet comes over it (the task panel would open behind)

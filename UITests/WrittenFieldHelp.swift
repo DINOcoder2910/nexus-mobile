@@ -3,7 +3,6 @@ import XCTest
 /// Types into a WrittenField (Sources/Writing/WrittenField.swift): at rest it is a button with the id, and a tap makes the editor,
 /// `app.webViews[id]`, with the caret in it.
 extension XCTestCase {
-    @MainActor
     func writeWords(_ words: String, in id: String, _ app: XCUIApplication, tap: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         let web = app.webViews[id].firstMatch
         if !tap {
@@ -21,13 +20,11 @@ extension XCTestCase {
     }
 
     /// Whether the open editor holds `words`: a web view's words are texts inside it, not its value.
-    @MainActor
     func boxHolds(_ words: String, in id: String, _ app: XCUIApplication) -> Bool {
         app.webViews[id].firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)).firstMatch.waitForExistence(timeout: 10)
     }
 
     /// The box, open or at rest.
-    @MainActor
     func wordsBox(_ id: String, _ app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
