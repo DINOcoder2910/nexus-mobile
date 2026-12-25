@@ -103,13 +103,10 @@ struct NoticesScreen: View {
     }
 
     private var acts: NoticeActs {
-        NoticeActs(
-            open: { n in open(n) },
-            done: { n in model.done(n, store) },
-            // one that iOS wouldn't let through again isn't offered
-            snooze: allowed ? { n in later(n) } : nil,
-            dismiss: { n in model.dismiss(n) }
-        )
+        var a = NoticeActs(open: { n in self.open(n) }, done: { n in model.done(n, store) }, snooze: nil, dismiss: { n in model.dismiss(n) })
+        // one that iOS wouldn't let through again isn't offered
+        if allowed { a.snooze = { n in self.later(n) } }
+        return a
     }
 
     private func later(_ n: NoticeEntry) {
