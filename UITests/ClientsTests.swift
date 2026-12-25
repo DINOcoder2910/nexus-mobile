@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift
 import XCTest
 import UIKit
 
@@ -247,6 +247,76 @@ class ClientsTests: XCTestCase {
         shot("26-person")
     }
 
+    /// When someone uses Nexus and how much: the G14 away at first, all of Nexus, a day opened, then the course and a day of it.
+    func testActivity() {
+        launch(dark: false, ["-NexusTestClientsBoard", "-NexusTestHubAway"])
+        activity(away: true)
+    }
+
+    func testActivityDark() {
+        launch(dark: true, ["-NexusTestClientsBoard"])
+        activity(away: false)
+    }
+
+    private func activity(away: Bool) {
+        openClients("mila")
+        press("client-person-mila", "Mila isn't in the list")
+        // a wide window has it beside the talk
+        let computers = button("client-computers")
+        if computers.waitForExistence(timeout: 6) { computers.tap() }
+        XCTAssertTrue(piece("client-activity").waitForExistence(timeout: 10), "no Activity on her page")
+        if away {
+            XCTAssertTrue(piece("client-activity-problem").waitForExistence(timeout: 10), "it doesn't say the G14 is away")
+            shot("30-activity-away")
+            press("client-activity-again", "no Try again")
+        }
+        let last = app.staticTexts["client-activity-last"].firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 10), "it doesn't say when she was here last")
+        XCTAssertTrue(last.label.hasPrefix("Last here yesterday, 4:00 to 4:50 PM"), last.label)
+        shot("31-activity")
+        openDay("1 hour 15 minutes")
+        XCTAssertTrue(did("Planner").waitForExistence(timeout: 5), "the day doesn't say which screens")
+        shot("32-activity-day")
+
+        // the course: beside All of Nexus, or in its menu where the column is narrow
+        let name = "10-hour intro to physics"
+        let choice = piece("client-activity-choice")
+        for _ in 0..<8 where !(choice.exists && choice.isHittable) { drag(up: false) }
+        let segment = app.segmentedControls.buttons[name].firstMatch
+        if segment.exists { segment.tap() } else {
+            choice.tap()
+            let row = app.buttons[name].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "the course isn't in the menu")
+            row.tap()
+        }
+        XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8), "the course's card isn't after its days")
+        XCTAssertTrue(last.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.label)
+        shot("33-activity-course")
+        openDay("21 minutes")
+        XCTAssertTrue(did("Constant acceleration").waitForExistence(timeout: 5), "the day doesn't say which lessons")
+        shot("34-activity-course-day")
+    }
+
+    private func did(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "client-activity-did").matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    private func openDay(_ words: String) {
+        let day = app.buttons.matching(identifier: "client-activity-day").matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "no day of \(words)")
+        let w = app.windows.firstMatch
+        for _ in 0..<8 where !(day.isHittable && day.frame.maxY < w.frame.maxY - 60) { drag(up: true) }
+        day.tap()
+    }
+
+    /// Scrolls what Activity is in: the sheet, or the column at the right of a wide window.
+    private func drag(up: Bool) {
+        let w = app.windows.firstMatch
+        let x = piece("client-activity").exists ? (piece("client-activity").frame.midX - w.frame.minX) / w.frame.width : 0.5
+        w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.75 : 0.5))
+            .press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.5 : 0.75)))
+    }
+
     /// Who asks to come in, the codes and where each stands, who came in and what each has. Nothing changes from here.
     func testInvitations() {
         launch(dark: false)
@@ -452,6 +522,7 @@ class ClientsTests: XCTestCase {
             XCTAssertTrue(done.waitForExistence(timeout: 8), "the computers didn't open")
             XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 5), "her course doesn't show")
             shot("6-computers")
+            reachInSheet(button("client-course-each"))
             press("client-course-each", "no Each lesson")
             XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-course-lesson").firstMatch.waitForExistence(timeout: 5), "the lessons didn't open")
             shot("12-lessons")

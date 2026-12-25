@@ -47,7 +47,7 @@ struct ClientPersonView: View {
                     talk(page)
                     if sideColumn {
                         ScrollView { ClientComputers(page: page).padding(20) }
-                            .frame(width: 280)
+                            .frame(width: width > 900 ? 340 : 280)
                             .background(Kit.page)
                     }
                 }
@@ -70,7 +70,7 @@ struct ClientPersonView: View {
             }
             if pushed, let page {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { computers = true } label: { Label(page.courses.isEmpty ? "Computers" : "Progress and computers", systemImage: "laptopcomputer") }
+                    Button { computers = true } label: { Label(page.hasActivity ? "Activity and computers" : "Computers", systemImage: page.hasActivity ? "chart.bar" : "laptopcomputer") }
                         .accessibilityIdentifier("client-computers")
                 }
             }
@@ -157,7 +157,7 @@ struct ClientPersonView: View {
             Button { access = true } label: { Label("What they get", systemImage: "lock") }.buttonStyle(.kit)
                 .accessibilityIdentifier("client-access-open")
             if !sideColumn {
-                Button { computers = true } label: { Label(page.courses.isEmpty ? "Computers" : "Progress", systemImage: page.courses.isEmpty ? "laptopcomputer" : "chart.bar") }.buttonStyle(.kit)
+                Button { computers = true } label: { Label(page.hasActivity ? "Activity" : "Computers", systemImage: page.hasActivity ? "chart.bar" : "laptopcomputer") }.buttonStyle(.kit)
                     .accessibilityIdentifier("client-computers")
             }
         }
@@ -630,13 +630,13 @@ private struct TalkDay: Identifiable {
 
 // MARK: their computers
 
-/// How they get on with a course he gave them, then a person's computers: the version each has, when it was last seen, how fast the app opens there and what went wrong.
+/// When they use the app and how they get on with a course he gave them (ClientActivityView), then their computers: the version each has, when it was last seen, how fast the app opens there and what went wrong.
 struct ClientComputers: View {
     var page: ClientPersonPage
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(page.courses) { ClientCourseCard(course: $0).padding(.bottom, 8) }
+            if page.hasActivity { ClientActivityView(page: page).id(page.person.id).padding(.bottom, 8) }
             Text("\(page.person.name)'s computers").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
             if page.computers.isEmpty {
                 Text("None has opened \(page.client.appName) yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
@@ -723,7 +723,7 @@ private struct ClientComputersSheet: View {
         NavigationStack {
             ScrollView { ClientComputers(page: page).padding(20) }
                 .background(Kit.page)
-                .navigationTitle(page.courses.isEmpty ? "Computers" : "Progress and computers")
+                .navigationTitle(page.hasActivity ? "Activity and computers" : "Computers")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("client-computers-done") }
