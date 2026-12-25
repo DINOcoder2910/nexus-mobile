@@ -54,8 +54,9 @@ enum ReadAloudAnywhere {
         guard !hasOwn(from), hasWords(from) else { return }
         let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in readSelection(from) }
         var rows: [UIMenuElement] = [read]
+        // (after Read aloud: an iPhone's bar fits one of the two beside Copy, and this long one would push Read aloud behind the arrow)
         if canLookUp(from) {
-            rows.insert(UIAction(title: lookUpTitle(from), image: UIImage(systemName: "text.magnifyingglass")) { _ in lookUp(from) }, at: 0)
+            rows.append(UIAction(title: lookUpTitle(from), image: UIImage(systemName: "text.magnifyingglass")) { _ in lookUp(from) })
         }
         builder.insertSibling(UIMenu(identifier: rowId, options: .displayInline, children: rows), afterMenu: .standardEdit)
     }

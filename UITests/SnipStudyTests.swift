@@ -17,11 +17,17 @@ class SnipStudyTests: XCTestCase {
 
     func testTheScissorsSendToTheQuestionBank() {
         launch(["-NexusTestSnip", "-NexusTestSnipBank", "-NexusTestSlowToast", "-board.dark", "never"])
-        let snip = app.buttons["board-snip"].firstMatch
+        // an iPhone's narrow bar keeps the scissors inside ⋯, as the submenu "Snip"
+        let snip = app.buttons[phone ? "board-more" : "board-snip"].firstMatch
         XCTAssertTrue(snip.waitForExistence(timeout: 30), "the snip didn't open by itself")
         sleep(2)
         hideSidebar()
         snip.tap()
+        if phone {
+            let scissors = app.buttons.matching(NSPredicate(format: "label == 'Snip'")).firstMatch
+            XCTAssertTrue(scissors.waitForExistence(timeout: 10), "no Snip in ⋯")
+            scissors.tap()
+        }
         let bank = menuRow("To the question bank")
         XCTAssertTrue(bank.waitForExistence(timeout: 10), "no To the question bank in the scissors' menu")
         XCTAssertTrue(menuRow("Sort it").exists, "no Sort it")
@@ -42,11 +48,14 @@ class SnipStudyTests: XCTestCase {
         lesson.tap()
         XCTAssertTrue(app.buttons["rec-accept"].firstMatch.waitForExistence(timeout: 15) || app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 5),
                       "the class didn't open")
+        // the class page has tabs: its pictures are under Moments, its words under Transcript
+        openTab("rec-tab-moments")
         let small = app.buttons["rec-snip"].firstMatch
         reveal(small, 14)
         XCTAssertTrue(small.exists, "the snip isn't among the pictures")
         XCTAssertEqual(small.label, "Your snip at 0:12")
         shot("recording-pictures")
+        openTab("rec-tab-said")
         let there = app.buttons["rec-snip-at"].firstMatch
         reveal(there, 14)
         XCTAssertTrue(there.exists, "the snip isn't in the transcript")
@@ -100,7 +109,7 @@ class SnipStudyTests: XCTestCase {
         let named = NSPredicate(format: "label BEGINSWITH 'What Nexus has on'")
         var look = app.menuItems.matching(named).firstMatch
         if !look.waitForExistence(timeout: 3) {
-            for more in [app.buttons["Show more items"].firstMatch, app.menuItems["Show more items"].firstMatch] where more.exists && more.isHittable { more.tap(); break }
+            app.tapEditMenuArrow()
             if !look.waitForExistence(timeout: 2) { look = app.buttons.matching(named).firstMatch; _ = look.waitForExistence(timeout: 2) }
         }
         shot("selected-words")
@@ -147,6 +156,7 @@ class SnipStudyTests: XCTestCase {
         if phone {
             let go = app.tabBars.buttons["Go"]
             XCTAssertTrue(go.waitForExistence(timeout: 20), "no Go tab")
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: go)], timeout: 30), .completed, "the Go tab can't be tapped")
             go.tap()
         }
         let row = el(id)
@@ -158,6 +168,13 @@ class SnipStudyTests: XCTestCase {
         }
         XCTAssertTrue(row.exists, "no \(id)")
         row.tap()
+    }
+
+    private func openTab(_ id: String) {
+        let tab = app.buttons[id].firstMatch
+        reveal(tab, 14)
+        XCTAssertTrue(tab.exists && tab.isHittable, "no \(id)")
+        tab.tap()
     }
 
     /// Scrolls the page until `e` shows (bounded, both ways).

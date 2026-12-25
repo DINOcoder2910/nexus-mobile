@@ -141,6 +141,8 @@ class ReadAloudTests: XCTestCase {
         if phone {
             let go = app.tabBars.buttons["Go"]
             XCTAssertTrue(go.waitForExistence(timeout: 20), "no Go tab")
+            // (on a slow Mac the tab is listed before the window is drawn, and a tap then does nothing)
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: go)], timeout: 30), .completed, "the Go tab can't be tapped")
             go.tap()
         }
         let row = el(id)
@@ -161,7 +163,7 @@ class ReadAloudTests: XCTestCase {
         let row = NSPredicate(format: "label == 'Read aloud'")
         var read = app.menuItems.matching(row).firstMatch
         if !read.waitForExistence(timeout: 3) {
-            for more in [app.buttons["Show more items"].firstMatch, app.menuItems["Show more items"].firstMatch] where more.exists && more.isHittable { more.tap(); break }
+            app.tapEditMenuArrow()
             if !read.waitForExistence(timeout: 2) { read = app.buttons.matching(row).firstMatch; _ = read.waitForExistence(timeout: 2) }
         }
         shot(base + "-menu")
@@ -195,6 +197,17 @@ class ReadAloudTests: XCTestCase {
         a.name = name
         a.lifetime = .keepAlways
         add(a)
+    }
+}
+
+extension XCUIApplication {
+    /// The arrow of the edit menu that is open. On an iPhone XCTest calls it "Forward" (run 51741890882), as Mail's and the
+    /// Browser's own buttons are called, so it is the one in the menu's row, past its last item.
+    func tapEditMenuArrow() {
+        guard let last = menuItems.allElementsBoundByIndex.filter(\.exists).max(by: { $0.frame.maxX < $1.frame.maxX })?.frame else { return }
+        let named = NSPredicate(format: "label == 'Forward' OR label == 'Show more items'")
+        let found = buttons.matching(named).allElementsBoundByIndex + menuItems.matching(named).allElementsBoundByIndex
+        found.first { $0.exists && abs($0.frame.midY - last.midY) < 8 && $0.frame.midX > last.maxX - 8 }?.tap()
     }
 }
 
