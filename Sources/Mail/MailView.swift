@@ -50,7 +50,8 @@ struct MailView: View {
     // three steps, or the compiler gives up on one long chain (Dec 23)
     var body: some View {
         asking
-        .task { readSaved(); await mail.refresh(); await load(); openPending() }
+        // (the compose box's page loads while the list is looked at, so the first new email takes the first tap)
+        .task { readSaved(); await mail.refresh(); await load(); openPending(); RichEditor.prewarm() }
         .onChange(of: mail.openNext) { _, _ in openPending() }
         .onChange(of: mail.searchNext) { _, _ in openPending() }
         .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }

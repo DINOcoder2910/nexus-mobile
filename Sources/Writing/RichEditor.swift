@@ -38,6 +38,8 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var onFocus: ((Bool) -> Void)?
     var onCaret: (() -> Void)?
     var onReloaded: (() -> Void)?
+    /// Runs once, when the page has loaded and has its words: a tap that came before (RichTextField), which the page never saw.
+    var onLoaded: (() -> Void)?
     let web: RichWebView
     private(set) var loaded = false
     private var waiting: [String] = []
@@ -84,7 +86,7 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.accessory = nil
         session = nil
         web.session = nil
-        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil
+        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil; onLoaded = nil
         web.accessibilityIdentifier = nil
         state = State()
         contentHeight = 0
@@ -194,6 +196,8 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             let w = waiting; waiting = []
             for js in w { web.evaluateJavaScript(js, completionHandler: nil) }
             if !first || w.isEmpty { session?.richReloaded(); onReloaded?() }
+            let early = onLoaded; onLoaded = nil
+            early?()
         case "change":
             if let md = m["md"] as? String { session?.richChanged(md); onChange?(md) }
         case "focus":

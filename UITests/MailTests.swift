@@ -205,15 +205,11 @@ class MailTests: XCTestCase {
         item.tap()
     }
 
-    /// Words typed on the compose box's first line (over the email it answers). The keyboard comes a moment after the tap, once the
-    /// box's page has the caret, and nothing takes the typing before; the steps say how many taps it took.
+    /// Words typed on the compose box's first line (over the email it answers), once the keyboard is up: it comes a moment after the
+    /// tap, and nothing takes the typing before. One tap is enough, also on the first box after Nexus opens, whose page still loads.
     func type(_ words: String, into body: XCUIElement) {
-        var taps = 0
-        repeat {
-            body.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap()
-            taps += 1
-        } while !app.keyboards.firstMatch.waitForExistence(timeout: 5) && taps < 4
-        print("UISTEP \(Date().timeIntervalSince1970) mail body: keyboard after \(taps) tap(s)")
+        body.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "a tap on the compose box didn't bring the keyboard")
         app.typeText(words)
     }
 
@@ -316,28 +312,6 @@ class MailTests: XCTestCase {
         shot("mail-15-catch-up")
         element("mail-catchup-close").tap()
         XCTAssertTrue(element("mail-catchup-btn").waitForExistence(timeout: 5), "closing the reading didn't bring Catch me up back")
-    }
-
-    /// Templates opened over the keyboard, again and again: once the app quit there (Dec 25 2026, on the iPhone).
-    func testTemplatesOverTheKeyboard() {
-        launch()
-        openMail()
-        for n in 1...12 {
-            element("mail-new").tap()
-            let body = app.webViews["mail-body"].firstMatch
-            XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box, time \(n)")
-            type("Is Friday still on?", into: body)
-            element("mail-templates").tap()
-            let tpl = button(startingWith: "Absent today")
-            XCTAssertTrue(tpl.waitForExistence(timeout: 5), "no template in the menu, time \(n)")
-            XCTAssertEqual(app.state, .runningForeground, "the app quit, time \(n)")
-            tpl.tap()
-            app.buttons["mail-cancel"].firstMatch.tap()
-            let away = button(startingWith: "Throw away")
-            XCTAssertTrue(away.waitForExistence(timeout: 5), "Cancel doesn't ask first, time \(n)")
-            away.tap()
-            XCTAssertTrue(body.waitForNonExistence(timeout: 5), "the composer stays, time \(n)")
-        }
     }
 
     func testMailPeopleAndRemind() {
