@@ -60,7 +60,7 @@ final class RoadmapTests: XCTestCase {
         XCTAssertEqual(s[4].asks.map(\.id), ["rq5"])
         XCTAssertFalse(Roadmap.isAsk(items[6]), "a plain idea")
         XCTAssertFalse(Roadmap.isAsk(items[7]), "shipped is done")
-        XCTAssertEqual(Roadmap.countLine(items, today: "2026-12-06"), "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
+        XCTAssertEqual(Roadmap.countLine(items, today: "2026-12-06"), "6 open asks: 1 waits on you, 2 with nobody on them, 1 built, shipping by itself")
     }
 
     func testOwnerUnclearComesFirstUntilHePicks() {
@@ -71,7 +71,7 @@ final class RoadmapTests: XCTestCase {
         XCTAssertEqual(s.map(\.key), ["unclear", "waiting", "asked", "building", "built", "later"])
         XCTAssertEqual(s[0].asks.map(\.id), ["rq2"])
         XCTAssertEqual(s[2].asks.map(\.id), ["rq3"], "and only there")
-        XCTAssertEqual(Roadmap.countLine(items, today: "2026-12-06"), "6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 1 ready to ship")
+        XCTAssertEqual(Roadmap.countLine(items, today: "2026-12-06"), "6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 1 built, shipping by itself")
         items = Ideas.setWho(items, "rq2", "claude", now: "T")
         XCTAssertEqual(Roadmap.sections(items, today: "2026-12-06").map(\.key), ["waiting", "asked", "building", "built", "later"])
     }

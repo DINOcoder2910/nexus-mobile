@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 
 /// Roadmap on the iPad and iPhone (ledger-66, the laptop's Roadmap at the top of Ideas): the user's asks by where they stand, most
-/// pressing first (Owner unclear, Waits on you, Nobody on it, Being built, Built and waiting on his ship it, Later, Parked folded). Each says who is
+/// pressing first (Owner unclear, Waits on you, Nobody on it, Being built, Built and shipping by itself, Later, Parked folded). Each says who is
 /// on it, the next step and the branch; one waiting on him has the question and an answer box (the answer stays on the ask, where
 /// the thread on it reads it); the ⋯ menu changes where it stands (Later picks the day it comes back; Shipped ticks it done), with
 /// Undo on the bar. The same keys the laptop, Claude Duet and every thread write (NexusCore Roadmap), so the list is one list.
@@ -142,7 +142,7 @@ struct RoadmapSections: View {
             Section("Where it stands") {
                 Button { model.setAsk(x, ["status": "asked"], message: "Nobody on it: \(x.shownTitle)") } label: { Label("Nobody on it", systemImage: "tray") }
                 Button { model.setAsk(x, ["status": "building"], message: "Being built: \(x.shownTitle)") } label: { Label("Being built", systemImage: "hammer") }
-                Button { model.setAsk(x, ["status": "built"], message: "Built, waits on ship it: \(x.shownTitle)") } label: { Label("Built, waits on ship it", systemImage: "checkmark.seal") }
+                Button { model.setAsk(x, ["status": "built"], message: "Built, ships by itself: \(x.shownTitle)") } label: { Label("Built, ships by itself", systemImage: "checkmark.seal") }
                 Menu {
                     ForEach(laterDays) { d in
                         Button(d.label) { model.setAsk(x, ["status": "later", "due": d.day], message: "Later, back \(Days.label(d.day)): \(x.shownTitle)") }
