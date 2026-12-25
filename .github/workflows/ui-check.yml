@@ -264,6 +264,11 @@ jobs:
           fi
           bash tools/ci/ui_run.sh phone "$UDID" "$PHONE" "$SKIP"
 
+      # why the app quit, also when the test passed on its second try (the result bundle is only kept when one fails twice)
+      - name: Crash reports
+        if: always() && steps.turn.outcome == 'success'
+        run: python3 tools/ci/crashes.py || true
+
       - name: Screenshots (the failures' also in the log, as base64)
         if: always() && steps.turn.outcome == 'success'
         run: python3 tools/ci/ui_report.py shots
@@ -301,6 +306,7 @@ jobs:
             where-time-goes.txt
             pad.log
             phone.log
+            crashes
           retention-days: 14
 
       # the whole result bundles only when a test failed twice (they are large)

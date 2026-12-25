@@ -54,7 +54,8 @@ private struct RichFieldView: UIViewRepresentable {
         e.onCaret = { [weak c] in c?.revealSoon() }
         e.onReloaded = { [weak c] in c?.open() }
         box.attach(e.web)
-        box.onTapBelow = { [weak c] in c?.editor?.focus() }
+        box.onTapBelow = { [weak c] in c?.tapped() }
+        box.loaded = { [weak c] in c?.editor?.loaded ?? true }
         c.open()
         return box
     }
@@ -102,6 +103,19 @@ private struct RichFieldView: UIViewRepresentable {
             editor?.open(md: parent.text, jsonl: nil, look: look(), caret: "end", chem: false, review: false, locked: locked, lang: nil, marked: [], focus: false)
         }
 
+        /// A tap the page doesn't take itself: under its words, or anywhere while it still loads (the first box after Nexus opens).
+        /// That one was lost: nothing had the keyboard until he tapped again. Now it types once the page is there: over the email in
+        /// a reply, which starts with an empty line, else after the words.
+        func tapped() {
+            guard let e = editor else { return }
+            if e.loaded { e.focus(); return }
+            e.onLoaded = { [weak self, weak e] in
+                guard let self, let e else { return }
+                e.focus()
+                if self.parent.text.hasPrefix("\n") { e.select(NSRange(location: 0, length: 0)) }
+            }
+        }
+
         func changed(_ md: String) {
             held = md
             if parent.text != md { parent.text = md }
@@ -139,6 +153,8 @@ private struct RichFieldView: UIViewRepresentable {
 final class RichFieldBox: UIView, UIGestureRecognizerDelegate {
     private weak var web: UIView?
     var onTapBelow: (() -> Void)?
+    /// the page is there to take its own taps
+    var loaded: () -> Bool = { true }
     var contentHeight: CGFloat = 0 { didSet { if oldValue != contentHeight { setNeedsLayout() } } }
 
     func attach(_ w: UIView) {
@@ -174,9 +190,12 @@ final class RichFieldBox: UIView, UIGestureRecognizerDelegate {
 
     @objc private func tapped() { onTapBelow?() }
 
-    /// Only taps under the page's words: the page takes its own.
+    /// Only taps under the page's words, the page takes its own; while it still loads, every tap.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard let web else { return true }
+        guard let web, loaded() else { return true }
         return !web.frame.contains(touch.location(in: self))
     }
+
+    /// Beside WebKit's own recognizers, which take the touch first and do nothing with it until the page is there.
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { !loaded() }
 }
