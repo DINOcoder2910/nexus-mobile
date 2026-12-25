@@ -80,7 +80,7 @@ struct KitButtonStyle: ButtonStyle {
     var small = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        ShortWhole { HStack { configuration.label } }
             .font(.nx(small ? .subheadline : .callout, .medium))
             .foregroundStyle(foreground)
             .padding(.horizontal, small ? 10 : 14)
@@ -106,6 +106,27 @@ struct KitButtonStyle: ButtonStyle {
         case .claude: return Theme.claudeTint
         case .plain: return .clear
         }
+    }
+}
+
+/// A button's words never break inside one: in a tight row on the iPhone "Tomorrow" was drawn as "Tomorro / w". A label up to `cap`
+/// points wide keeps its one line and the row's other words give way; a longer one still wraps between its words.
+struct ShortWhole: Layout {
+    var cap: CGFloat = 100
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let s = subviews.first else { return .zero }
+        return s.sizeThatFits(asked(proposal, s))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+
+    private func asked(_ p: ProposedViewSize, _ s: LayoutSubview) -> ProposedViewSize {
+        guard let w = p.width else { return p }
+        let whole = s.sizeThatFits(.unspecified).width
+        return ProposedViewSize(width: whole <= cap ? max(w, whole) : w, height: p.height)
     }
 }
 
@@ -152,6 +173,7 @@ struct KitSwitch<T: Hashable>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .id(value)
             }
         }
         .padding(3)

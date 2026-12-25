@@ -32,6 +32,18 @@ final class PaperJobsTests: XCTestCase {
         XCTAssertNil(PaperJob.parse(Data("{}".utf8)), "a file with no id isn't a job")
     }
 
+    func testASnippedQuestionIsCalledAQuestion() {
+        func snip(_ rest: String) -> PaperJob { job(#"{"id":"s","kind":"snip","photos":["01.png"],"subject":"chemistry-hl","subjectName":"Chemistry HL","# + rest + "}") }
+        let q = snip(#""status":"queued","papers":[]"#)
+        XCTAssertEqual([q.label, q.detail], ["Snipped question waiting for Claude", "For Chemistry HL's question bank"])
+        let r = snip(#""status":"reading","papers":[{"done":false}]"#)
+        XCTAssertEqual([r.label, r.detail], ["Reading your snipped question", "For Chemistry HL's question bank"])
+        let d = snip(#""status":"done","papers":[{"done":true,"questions":1}]"#)
+        XCTAssertEqual([d.label, d.detail], ["1 question filed", "Chemistry HL's question bank"])
+        let f = snip(#""status":"failed","error":"there is no question in that snip","papers":[]"#)
+        XCTAssertEqual([f.label, f.detail], ["Couldn't file the snipped question", "there is no question in that snip"])
+    }
+
     func testRunningNowShowsWhatIsGoingAndWhatEndedUntilSeen() {
         let now = DropFolder.date("2026-12-11T16:00:00.000Z")!
         let jobs = [

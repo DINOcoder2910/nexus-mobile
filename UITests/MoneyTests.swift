@@ -79,6 +79,37 @@ class MoneyPadTests: XCTestCase {
         XCTAssertTrue(down(to: el("money-weigh-row")), "the captured link isn't under To weigh")
     }
 
+    /// Money in: a sale logged by hand is counted at the top, taken back with Undo, and an entry's x takes it off
+    func testWithStreamsMoneyIn() {
+        openMoney()
+        let amount = app.textFields["income-amount"].firstMatch
+        XCTAssertTrue(down(to: amount), "no place to log what came in")
+        // well inside the screen: at its very edge the tap missed the box
+        if amount.frame.maxY > app.windows.firstMatch.frame.height * 0.7 { page().swipeUp(velocity: .slow) }
+        amount.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 4) { amount.tap() }
+        amount.typeText("24.50")
+        let what = app.textFields["income-what"].firstMatch
+        what.tap()
+        what.typeText("Second pack sale")
+        shot("in-1-typed")
+        let entries = app.descendants(matching: .any).matching(identifier: "income-entry")
+        what.typeText("\n")
+        let new = app.staticTexts["$24.50"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 12), "the sale isn't in the list")
+        XCTAssertEqual(entries.count, 3)
+        shot("in-2-logged")
+        let undo = app.buttons["income-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 4), "no Undo")
+        undo.tap()
+        XCTAssertTrue(new.waitForNonExistence(timeout: 12), "Undo left the sale")
+        app.buttons.matching(identifier: "income-remove").firstMatch.tap()
+        expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: entries)
+        waitForExpectations(timeout: 12)
+        XCTAssertTrue(up(to: el("money-earned")), "what came in isn't at the top")
+        XCTAssertEqual(el("money-earned").label.contains("$12"), true, "the sum doesn't say what is left: \(el("money-earned").label)")
+    }
+
     /// fourteen streams on their verdicts: what to do now, a mark that opens its row, the table narrowed to Claude's, and dark.
     /// Last by name: its streams stay in the sample folder the other tests share.
     func testWithStreams() {

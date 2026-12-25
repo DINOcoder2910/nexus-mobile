@@ -1190,6 +1190,10 @@
      },
      {
       "to": "screen/school",
+      "label": "Add the offer"
+     },
+     {
+      "to": "screen/school",
       "label": "Open the school"
      }
     ],
@@ -2061,7 +2065,8 @@
     ],
     "files": [
      "Sources/Study/BankQuestionView.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/bank",
@@ -6909,6 +6914,10 @@
      },
      {
       "to": "screen/school",
+      "label": "Add the offer"
+     },
+     {
+      "to": "screen/school",
       "label": "Open the school"
      }
     ],
@@ -7789,7 +7798,8 @@
     ],
     "files": [
      "Sources/Study/BankQuestionView.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/bank",

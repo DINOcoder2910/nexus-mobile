@@ -10,6 +10,7 @@ import NexusRust
 ///                          "problem"?, "audio": "audio.m4a", "video"?: "video.mov", "language"?, "subject"?,
 ///                          "pictures": [{"file": "pictures/0012.jpg", "at": 12.3}]}
 ///       audio.m4a         AAC mono (about 14 MB an hour); a filmed class also has video.mov (kept out of the GitHub backup)
+///       snips/            what he snipped off a screen while it recorded, from any device (RecordingSnips.swift); never written here
 ///       pictures/         photos snapped while recording, and the important moments of a video, each pinned to its time
 ///       transcript.json   {"format": "nexus-transcript/1", "language", "engine", "segments": [{"start", "end", "text", "speaker"?}]}
 ///       transcript.md     the same words to read, a paragraph per stretch with its time
@@ -434,7 +435,7 @@ public enum Recordings {
         for name in names where !name.hasPrefix(".") {
             let folder = base.appendingPathComponent(name)
             guard let data = fm.contents(atPath: folder.appendingPathComponent(metaFile).path),
-                  let text = String(data: data, encoding: .utf8), let v = try? JSONValue.parse(text), let m = Meta(json: v) else { continue }
+                  let text = String(data: data, encoding: .utf8), let v = try? JSONValue.parse(text), let m = Meta(json: v)?.withSnips(in: folder) else { continue }
             let has = { (f: String) in fm.fileExists(atPath: folder.appendingPathComponent(f).path) }
             out.append(Entry(path: dir + "/" + name, meta: m,
                              status: status(m, transcript: has(transcriptFile), proposal: has(proposalFile), filed: has(filedFile))))

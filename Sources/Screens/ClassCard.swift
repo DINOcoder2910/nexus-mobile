@@ -228,7 +228,9 @@ struct ClassCard: View {
             Text(l["ws"]?["name"]?.string ?? "").font(.nx(size: 20, .semibold, display: true)).foregroundStyle(Kit.ink)
             facts(l, unit: true)
             if !hw.isEmpty {
-                HStack(spacing: 12) {
+                // a line each on the iPhone: three in one row had room for "Past…", "Revise…" and "Mark…"
+                let row = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+                row {
                     Text(phase == "ended" ? "Added today" : "Due for this class").font(.nx(.caption)).foregroundStyle(.secondary)
                     ForEach(Array(hw.prefix(3).enumerated()), id: \.offset) { _, h in
                         let id = h["id"]?.string ?? ""

@@ -127,7 +127,7 @@ public enum HorizontalEdge { case leading, trailing }
 public enum VerticalEdge { case top, bottom; public struct Set: OptionSet { public let rawValue: Int8; public init(rawValue: Int8) { self.rawValue = rawValue }; public static let all = Set(rawValue: 3), top = Set(rawValue: 1), bottom = Set(rawValue: 2) } }
 public struct Axis { public struct Set: OptionSet, Sendable { public let rawValue: Int8; public init(rawValue: Int8) { self.rawValue = rawValue }; public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2) }; public static let horizontal = Axis(), vertical = Axis() }
 public struct ViewDimensions { public var width: CGFloat { 0 }; public var height: CGFloat { 0 }; public subscript(g: HorizontalAlignment) -> CGFloat { 0 }; public subscript(g: VerticalAlignment) -> CGFloat { 0 } }
-public struct HorizontalAlignment: Equatable, Sendable { public static let leading = Self(), center = Self(), trailing = Self() }
+public struct HorizontalAlignment: Equatable, Sendable { public static let leading = Self(), center = Self(), trailing = Self(), listRowSeparatorLeading = Self(), listRowSeparatorTrailing = Self() }
 public struct VerticalAlignment: Equatable, Sendable { public static let top = Self(), center = Self(), bottom = Self(), firstTextBaseline = Self(), lastTextBaseline = Self() }
 public struct Alignment: Equatable, Sendable { init() {}; public init(horizontal: HorizontalAlignment, vertical: VerticalAlignment) {}; public static let center = Self(), leading = Self(), trailing = Self(), top = Self(), bottom = Self(), topLeading = Self(), topTrailing = Self(), bottomLeading = Self(), bottomTrailing = Self(), leadingFirstTextBaseline = Self() }
 public enum TextAlignment { case leading, center, trailing }

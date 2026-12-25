@@ -39,6 +39,10 @@ extension Screen {
         case "printer": return .printer
         case "reports": return .reports
         case "clients": return .clients
+        case "history": return .history
+        case "notices": return .notices
+        case "money": return .money
+        case "library": return .library
         case "second": return .second
         case "mytools": return .mytools("")
         case "brainMap": return .brainMap("")

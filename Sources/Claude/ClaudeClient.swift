@@ -102,7 +102,7 @@ final class ClaudeClient: @unchecked Sendable {
             let (bytes, resp) = try await session.bytes(for: r)
             let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
             if status == 404 { throw ClaudeError("The hub can't run Claude yet: update Nexus on the G14 (its hub), or tap the Plan chip to use your API key.") }
-            if status == 401 { throw ClaudeError("The hub refused this iPad's token. Check it in Settings › Sync.") }
+            if status == 401 { throw ClaudeError("The hub refused this \(Device.name)'s token. Check it in Settings › Sync.") }
             if status != 200 {
                 let b = try await Self.body(bytes)
                 throw ClaudeError((try? JSONValue.parse(b))?["error"]?.string ?? "The hub answered with an error (\(status)).")
@@ -147,7 +147,7 @@ final class ClaudeClient: @unchecked Sendable {
 
     private static func netMessage(_ e: Error, api: Bool) -> String {
         let code = (e as? URLError)?.code
-        if api { return code == .notConnectedToInternet || code == .networkConnectionLost || code == .timedOut ? "Could not reach the Claude API. Check the iPad's internet connection." : "Could not reach the Claude API (\(e.localizedDescription))." }
+        if api { return code == .notConnectedToInternet || code == .networkConnectionLost || code == .timedOut ? "Could not reach the Claude API. Check the \(Device.name)'s internet connection." : "Could not reach the Claude API (\(e.localizedDescription))." }
         return "Could not reach the hub for your plan. Check Tailscale or the home Wi-Fi, or tap the Plan chip to use your API key."
     }
 }

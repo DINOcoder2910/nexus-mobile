@@ -191,7 +191,7 @@ struct DuoShutSection: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("sync-job-\(j.id)")
                 }
-            } header: { Text("With the Duo shut") } footer: { Text("What keeps this iPad going while the laptop is closed, and who did it last.") }
+            } header: { Text("With the Duo shut") } footer: { Text("What keeps this \(Device.name) going while the laptop is closed, and who did it last.") }
         }
     }
 
