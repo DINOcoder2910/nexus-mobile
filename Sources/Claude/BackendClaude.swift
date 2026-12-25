@@ -49,6 +49,7 @@ enum BackendClaude {
 
     /// The UI check's answers, by the first line of the backend's prompt.
     static func demoReply(_ prompt: String) -> String {
+        if let listening = ListenDemo.reply(prompt) { return listening }
         func crit(_ m: Int, _ next: String) -> String { "{\"mark\": \(m), \"met\": [\"Clear and relevant\"], \"missed\": [\"Needs more on effects\"], \"evidence\": [], \"next\": [\"\(next)\"]}" }
         if let voice = VoiceDemo.reply(prompt) { return voice }
         if prompt.contains("(Nexus English grade)") {

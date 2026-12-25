@@ -144,6 +144,7 @@ private struct StudyToolPage: View {
         case "es-paper": SpanishPaperView(workstreamId: workstreamId)
         case "spanish": SpanishHome(workstreamId: workstreamId)
         case "oral": OralPage(workstreamId: workstreamId)
+        case "listen": ListenPage(workstreamId: workstreamId)
         case "lab": ChemLabView(workstreamId: workstreamId)
         case "bank": BankView(workstreamId: workstreamId)
         case "maths-drill": MathsDrillView(workstreamId: workstreamId)

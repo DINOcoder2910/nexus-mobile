@@ -28,6 +28,7 @@ EconPaper1.swift:text:text) | an exam answer, written and counted as in the exam
 EconPaper1.swift:econ-drill-text | an exam answer, written and counted as in the exam
 EnglishWriteViews.swift:text:showPlan?$plan:$answer) | an exam answer, written and counted as in the exam
 EnglishPaper1Views.swift:english-p1-add-passage | a passage pasted in, its lines numbered as they are
+ListenPaperView.swift:listen-answer-\(i.n) | a listening paper's answer, matched word for word and marked
 SpanishChatView.swift:spanish-answer | Spanish that Claude marks, with the Spanish keyboard
 OralPracticeView.swift:oral-practice-notes | exam cue notes in fixed-width columns
 # ---- searches and names

@@ -125,6 +125,7 @@ enum SpanishDemo {
         // test already set Spanish up
         let orals = root.appendingPathComponent(folder + "/study/spanish/oral/orals", isDirectory: true)
         writePictures(root)
+        ListenDemo.prepare(root)
         if (try? FileManager.default.contentsOfDirectory(atPath: orals.path))?.isEmpty ?? true {
             try? FileManager.default.createDirectory(at: orals, withIntermediateDirectories: true)
             for (id, text) in demoOrals(today) { try? FolderAccess.write(orals.appendingPathComponent(id + "/oral.yaml"), text) }

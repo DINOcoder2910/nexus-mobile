@@ -16,6 +16,11 @@ struct OralLivePage: View {
     @State private var busy = false
     @State private var problem = ""
     @State private var listener = Listener()
+    /// Keep listening: on until its button, leaving, or three minutes of silence; the pieces cut meanwhile wait their turn
+    @State private var keeping: Task<Void, Never>?
+    @State private var waiting: [String] = []
+    @State private var hearing = ""
+    @Environment(\.scenePhase) private var scene
 
     var body: some View {
         List {
@@ -42,7 +47,7 @@ struct OralLivePage: View {
                     Button { speak() } label: { Label(listening ? "Stop and check" : "Speak", systemImage: listening ? "stop.circle.fill" : "mic.fill") }
                         .mainButton()
                         .tint(listening ? Theme.late : Theme.accent)
-                        .disabled(busy)
+                        .disabled(busy || keeping != nil)
                         .accessibilityIdentifier("oral-live-speak")
                     Spacer()
                     Button("Check") { check(draft, spoken: false) }
@@ -50,12 +55,23 @@ struct OralLivePage: View {
                         .disabled(busy || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("oral-live-check")
                 }
+                Button { if keeping == nil { keepListening() } else { stopKeeping(sendRest: true) } } label: {
+                    Label(keeping == nil ? "Keep listening" : "Stop listening", systemImage: keeping == nil ? "waveform.badge.mic" : "stop.circle.fill")
+                }
+                .disabled(listening)
+                .foregroundStyle(keeping == nil ? Theme.accent : Theme.late)
+                .accessibilityIdentifier("oral-live-keep")
+                if keeping != nil {
+                    Text(hearing.isEmpty ? "Listening. Talk, and pause when a thought is finished: each piece is checked by itself." : hearing)
+                        .font(.nx(.callout)).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("oral-live-hearing")
+                }
                 if !path.isEmpty {
                     Button("New session") { path = ""; session = nil; problem = "" }
                         .accessibilityIdentifier("oral-live-new")
                 }
             } footer: {
-                Text("Speak listens in Spanish on this device. The sessions are the laptop's too (Oral › Live).")
+                Text("Speak listens in Spanish on this device, one piece at a time. Keep listening goes on hands free until you stop it, leave, or say nothing for three minutes. The sessions are the laptop's too (Oral › Live).")
             }
             if !past.isEmpty {
                 Section("Past sessions") {
@@ -69,7 +85,8 @@ struct OralLivePage: View {
         .navigationTitle("Speak live")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadPast() }
-        .onDisappear { if listening { listener.cancel(); listening = false } }
+        .onDisappear { stopKeeping(sendRest: false); if listening { listener.cancel(); listening = false } }
+        .onChange(of: scene) { _, now in if now == .background { stopKeeping(sendRest: true) } }
     }
 
     private var pieces: [JSONValue] { session?["pieces"]?.array ?? [] }
@@ -211,6 +228,64 @@ struct OralLivePage: View {
                 if !spoken { draft = text }
             }
             busy = false
+            if !waiting.isEmpty { check(waiting.removeFirst(), spoken: true) }
+        }
+    }
+
+    /// A piece heard while another is being checked waits for it.
+    private func hand(_ words: String) {
+        let t = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        if busy { waiting.append(t) } else { check(t, spoken: true) }
+    }
+
+    private func keepListening() {
+        Task {
+            if let why = await Listener.ask() { problem = why; return }
+            guard keeping == nil, !listening else { return }
+            listener.locale = Locale(identifier: "es-ES")
+            if let why = listener.start() { problem = why; return }
+            problem = ""
+            hearing = ""
+            listener.onPartial = { hearing = $0 }
+            keeping = Task {
+                var rule = KeepListening(now: Date().timeIntervalSince1970)
+                var last = ""
+                var revived: Double = 0
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    if Task.isCancelled { return }
+                    let now = Date().timeIntervalSince1970
+                    if hearing != last { last = hearing; rule.heard(last, now: now) }
+                    switch rule.ask(now: now) {
+                    case .wait:
+                        // a recogniser that gave up in a long silence is started again
+                        if hearing.isEmpty, !listener.hearing, now - revived > 2 { revived = now; _ = listener.cut() }
+                    case .cut:
+                        let words = listener.cut()
+                        hearing = ""
+                        last = ""
+                        hand(words)
+                    case .stop:
+                        stopKeeping(sendRest: false)
+                        problem = "Nothing was said for three minutes, so it stopped listening."
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    private func stopKeeping(sendRest: Bool) {
+        guard let k = keeping else { return }
+        k.cancel()
+        keeping = nil
+        hearing = ""
+        listener.onPartial = nil
+        if sendRest {
+            Task { hand(await listener.stop()) }
+        } else {
+            listener.cancel()
         }
     }
 

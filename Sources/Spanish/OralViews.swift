@@ -5,7 +5,7 @@ import NexusCore
 
 /// Spanish › Oral on the iPhone and iPad (the laptop's Study › Oral practice, desktop/src/screens/study/Oral.tsx): the past orals with
 /// their marks over time, one oral (the marks given and Claude's, what the ears heard, the picture, notes, what was said), Add a
-/// recording (recorded here or chosen from Files) and the listening test. The practice oral with the examiner's voice, the picture
+/// recording (recorded here or chosen from Files) and the hearing check. The practice oral with the examiner's voice, the picture
 /// bank, the questions and the marking run on the laptop; what the phone adds waits there to be heard (OralLibrary).
 struct OralPage: View {
     let workstreamId: String
@@ -63,7 +63,7 @@ struct OralPage: View {
                 .disabled(!lib.canWrite(store))
                 .accessibilityIdentifier("oral-add-row")
                 NavigationLink { OralListeningTest(workstreamId: w.id) } label: {
-                    OralGo(icon: "ear", title: "Listening test", detail: "Read nine lines so the laptop can show how well its ears hear your voice")
+                    OralGo(icon: "ear", title: "Hearing check", detail: "Read nine lines so the laptop can show how well its ears hear your voice")
                 }
                 .accessibilityIdentifier("oral-test-row")
             } footer: {
@@ -493,7 +493,7 @@ struct OralAddSheet: View {
     }
 }
 
-// MARK: the listening test
+// MARK: the hearing check
 
 struct OralListeningTest: View {
     let workstreamId: String
@@ -544,11 +544,11 @@ struct OralListeningTest: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Listening test")
+        .navigationTitle("Hearing check")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { mic.cancel(); recording = nil }
         .task(id: store.snapshot.loadedAt) { if let w = store.workstream(workstreamId) { lib.refreshIfChanged(store, w) } }
-        .alert("Listening test", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+        .alert("Hearing check", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
     }

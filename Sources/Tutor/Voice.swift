@@ -360,6 +360,22 @@ final class Listener {
         }
     }
 
+    /// The words so far, with the microphone kept on: what is said from now on starts a new stretch (Speak live's Keep listening).
+    func cut() -> String {
+        let words = join.text
+        join = SpeechJoin()
+        if TutorDemo.active || !listening { return words }
+        restarts = 0
+        let old = task
+        request?.endAudio()
+        begin()
+        old?.cancel()
+        return words
+    }
+
+    /// Whether a recogniser is at work (one that keeps failing is given up on, and `cut` starts a new one).
+    var hearing: Bool { demo != nil || task != nil }
+
     /// Stops and returns what was heard (waits briefly for the last words).
     func stop() async -> String {
         listening = false

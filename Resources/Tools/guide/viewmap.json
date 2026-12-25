@@ -295,6 +295,10 @@
       "label": "Oral practice"
      },
      {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
       "to": "page/EnglishHome",
       "label": "Your skills"
      },
@@ -527,6 +531,10 @@
      {
       "to": "screen/oralPage",
       "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
      },
      {
       "to": "page/EnglishHome",
@@ -889,6 +897,10 @@
      {
       "to": "screen/oralPage",
       "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
      },
      {
       "to": "page/EnglishHome",
@@ -1810,6 +1822,10 @@
       "label": "Oral practice"
      },
      {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
       "to": "page/EnglishHome",
       "label": "Your skills"
      },
@@ -2054,6 +2070,10 @@
       "label": "Oral practice"
      },
      {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
       "to": "page/EnglishHome",
       "label": "Your skills"
      },
@@ -2228,6 +2248,14 @@
      {
       "to": "page/OralAddSheet",
       "label": "Oral Add"
+     },
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
      },
      {
       "to": "page/ChemToolScreen",
@@ -3437,6 +3465,14 @@
       "label": "Oral Add"
      },
      {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
+     },
+     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      },
@@ -3843,6 +3879,38 @@
     ],
     "files": [
      "Sources/Study/ChemLabView.swift"
+    ]
+   },
+   {
+    "id": "page/ListenPage",
+    "label": "Inbox › Listening",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Listening"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
+     }
+    ],
+    "from": [
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Spanish/ListenViews.swift"
     ]
    },
    {
@@ -5666,6 +5734,7 @@
     "viaLink": true,
     "from": [
      "page/DeckView",
+     "page/ListenPaperPage",
      "page/SpanishChatView",
      "page/SpanishGuideView",
      "page/SpanishHome",
@@ -5807,6 +5876,54 @@
     ],
     "files": [
      "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/ListenPaperPage",
+    "label": "A class › Study › Listen Paper",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Listen Paper"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     }
+    ],
+    "from": [
+     "page/ListenPage",
+     "page/SpanishHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/ListenPaperView.swift"
+    ]
+   },
+   {
+    "id": "page/ListenNewSheet",
+    "label": "Listen New (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Listen New"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ListenPage",
+     "page/SpanishHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/ListenViews.swift"
     ]
    },
    {
@@ -6849,6 +6966,10 @@
       "label": "Oral practice"
      },
      {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
       "to": "page/EnglishHome",
       "label": "Your skills"
      },
@@ -7082,6 +7203,10 @@
      {
       "to": "screen/oralPage",
       "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
      },
      {
       "to": "page/EnglishHome",
@@ -7449,6 +7574,10 @@
      {
       "to": "screen/oralPage",
       "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
      },
      {
       "to": "page/EnglishHome",
@@ -8385,6 +8514,10 @@
       "label": "Oral practice"
      },
      {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
       "to": "page/EnglishHome",
       "label": "Your skills"
      },
@@ -8629,6 +8762,10 @@
       "label": "Oral practice"
      },
      {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
       "to": "page/EnglishHome",
       "label": "Your skills"
      },
@@ -8803,6 +8940,14 @@
      {
       "to": "page/OralAddSheet",
       "label": "Oral Add"
+     },
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
      },
      {
       "to": "page/ChemToolScreen",
@@ -10022,6 +10167,14 @@
       "label": "Oral Add"
      },
      {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
+     },
+     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      },
@@ -10428,6 +10581,38 @@
     ],
     "files": [
      "Sources/Study/ChemLabView.swift"
+    ]
+   },
+   {
+    "id": "page/ListenPage",
+    "label": "Inbox › Listening",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Listening"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
+     }
+    ],
+    "from": [
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Spanish/ListenViews.swift"
     ]
    },
    {
@@ -12298,6 +12483,7 @@
     "viaLink": true,
     "from": [
      "page/DeckView",
+     "page/ListenPaperPage",
      "page/SpanishChatView",
      "page/SpanishGuideView",
      "page/SpanishHome",
@@ -12439,6 +12625,54 @@
     ],
     "files": [
      "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/ListenPaperPage",
+    "label": "A class › Study › Listen Paper",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Listen Paper"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     }
+    ],
+    "from": [
+     "page/ListenPage",
+     "page/SpanishHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/ListenPaperView.swift"
+    ]
+   },
+   {
+    "id": "page/ListenNewSheet",
+    "label": "Listen New (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Listen New"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ListenPage",
+     "page/SpanishHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/ListenViews.swift"
     ]
    },
    {
