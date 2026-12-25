@@ -42,6 +42,8 @@ enum TestHooks {
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrainLinks") { brainLinks(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClaudeAsks") { claudeAsks(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClaudeAsksOff") { claudeAsksOff(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
         // Habits as on the first day (UITests/HabitsTests): what an earlier test or try left goes
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoHabits"), store.snapshot.isDataFolder {
@@ -692,6 +694,49 @@ enum TestHooks {
                 store.setNote(t2, "It fits, but the phone's page gets long. I'd show the last three entries.\n\nAsked by Nexus Claude. Answer in this note, or tell Nexus Claude; tick it when it's settled.")
             }
         }
+        store.toast = nil
+    }
+
+    /// `-NexusTestClaudeAsks`: sample data and a school with two questions the essays' Claude left and a task it added, as the
+    /// laptop's connector writes them (`by:`), written anew each launch; `-NexusTestClaudeAsksOff` takes the school away after
+    /// (UITests/ClaudeAsksTests)
+    static func claudeAsksOff(_ store: NexusStore) {
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("applications/test-duke"))
+        SharedBackend.shared.changed(nil)
+        store.reload()
+    }
+
+    static func claudeAsks(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let p = "applications/test-duke", root = store.folder
+        try? FolderAccess.write(root.appendingPathComponent(p + "/workstream.yaml"), "id: test-duke\nname: Duke\ncolor: blue\nstatus: active\n")
+        let asked = "Asked by college_essays Claude. Answer in this note, or tell college_essays Claude; tick it when it's settled."
+        try? FolderAccess.write(root.appendingPathComponent(p + "/tasks.yaml"), """
+        tasks:
+          - id: tdq1
+            title: How many papers can the feeder hold?
+            tags: [question]
+            note: |-
+              The draft says 30 sheets: https://example.com/draft
+
+              \(asked)
+            by: college_essays Claude
+            added: 2026-01-01
+          - id: tdq2
+            title: Did you build the first version alone?
+            tags: [question]
+            note: |-
+              \(asked)
+            by: college_essays Claude
+            added: 2026-01-01
+          - id: tdt1
+            title: Rewrite the Duke essay in your own words
+            by: college_essays Claude
+            added: 2026-01-01
+
+        """)
+        SharedBackend.shared.changed([p + "/workstream.yaml", p + "/tasks.yaml"])
+        store.reload()
         store.toast = nil
     }
 

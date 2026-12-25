@@ -161,7 +161,7 @@ struct SubjectPage: View {
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) {
                         project(w, .main)
-                        if w.kind == "class" { studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { nextUp(w); studyCard(w); spanishCard(w) }
+                        if w.kind == "class" { asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { asks(w); nextUp(w); studyCard(w); spanishCard(w) }
                     }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                     VStack(alignment: .leading, spacing: 24) {
@@ -177,9 +177,9 @@ struct SubjectPage: View {
                 VStack(alignment: .leading, spacing: 22) {
                     project(w)
                     if w.kind == "class" {
-                        studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w); InDrive(workstream: w); PageSources(name: w.name, go: go); notebooksCard(w)
+                        asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w); InDrive(workstream: w); PageSources(name: w.name, go: go); notebooksCard(w)
                     } else {
-                        nextUp(w); PageSources(name: w.name, go: go); notebooksCard(w); studyCard(w); spanishCard(w)
+                        asks(w); nextUp(w); PageSources(name: w.name, go: go); notebooksCard(w); studyCard(w); spanishCard(w)
                     }
                     DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
                 }
@@ -195,6 +195,12 @@ struct SubjectPage: View {
     @ViewBuilder
     private func project(_ w: Workstream, _ part: ProjectPart.Part = .all) -> some View {
         if w.kind == "project" || keepsLog(w) { ProjectPart(workstream: w, part: part) }
+    }
+
+    /// the questions a Claude left about it (ClaudeAsks); a page with a ProjectPart shows its own there
+    @ViewBuilder
+    private func asks(_ w: Workstream) -> some View {
+        if w.kind != "project" && !keepsLog(w) { ClaudeAsksCard(subject: w.id) }
     }
 
     private func keepsLog(_ w: Workstream) -> Bool {
@@ -230,7 +236,7 @@ struct SubjectPage: View {
 
     /// The subject's next tasks: planned soonest, then due soonest, then the file's order.
     private func next(_ w: Workstream) -> [NexusTask] {
-        let open = store.planning.open.filter { $0.shows(in: w.id) && !(w.kind == "project" && Projects.isQuestion($0)) }
+        let open = store.planning.open.filter { $0.shows(in: w.id) }
         func when(_ t: NexusTask) -> String { ([t.plannedDays.min(), t.due].compactMap { $0 }.min()) ?? "9999" }
         return Array(open.sorted { (when($0), $0.order) < (when($1), $1.order) }.prefix(3))
     }

@@ -46,7 +46,6 @@ struct HomeView: View {
                     await DayLibrary.shared.refreshSchool(store)
                 }
             }
-            .task(id: store.snapshot.loadedAt) { await ProjectQuestionsModel.shared.load(store) }
             // what came in, what Claude changed and what is new since he last looked (WhatChanged.swift)
             .task(id: store.snapshot.loadedAt) { await WhatChangedModel.shared.load(store) }
             // the homework radar's To confirm (RadarCard.swift)
@@ -75,7 +74,7 @@ struct HomeView: View {
         RadarCard()
         // mail Claude Duet flagged and WhatsApp chats waiting (Sources/Mail/MailClaude.swift; hidden without Mail)
         if !MailService.shared.needsReply.isEmpty { MailNeedsReplyCard(go: go) }
-        ProjectQuestionsCard()
+        ClaudeAsksCard()
         if !inbox(p).isEmpty { inboxCard(p) } else if wide { quietInbox }
     }
 
