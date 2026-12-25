@@ -27,9 +27,11 @@ private struct SystemButton: ViewModifier {
 /// A button's icon and word, close together (in a list, iOS gives the icon a column as wide as a row's).
 private struct ButtonLabel: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.icon
-            configuration.title
+        ShortWhole {
+            HStack(spacing: 6) {
+                configuration.icon
+                configuration.title
+            }
         }
     }
 }

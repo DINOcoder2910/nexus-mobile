@@ -167,6 +167,8 @@ struct SpanishChatBody: View {
     /// What he writes, then the board tutor's row: Hints only, Try one, and the blue Ask.
     private var composer: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // (over the box on the iPhone: beside it the box had room for three words a line)
+            if Device.isPhone { ClaudeModeChip(small: true).frame(maxWidth: .infinity, alignment: .trailing) }
             HStack(alignment: .bottom, spacing: 8) {
                 // Spanish underlines as he writes (each paragraph read after a pause, not counted), Return sends
                 SpanishTextBox(text: $chat.draft, placeholder: SpanishChatBody.askWords, wsId: chat.wsId, identifier: "spanish-chat-input") {
@@ -178,7 +180,7 @@ struct SpanishChatBody: View {
                             .padding(.horizontal, 11).padding(.vertical, 8).allowsHitTesting(false)
                     }
                 }
-                ClaudeModeChip(small: true).padding(.bottom, 6)
+                if !Device.isPhone { ClaudeModeChip(small: true).padding(.bottom, 6) }
             }
             HStack(spacing: 8) {
                 TutorChip(title: "Hints only", symbol: chat.hints ? "lightbulb.fill" : "lightbulb", on: chat.hints,

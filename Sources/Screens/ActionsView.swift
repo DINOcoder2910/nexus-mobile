@@ -108,38 +108,76 @@ struct ActionsView: View {
     }
 
     private func row(_ r: Item) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(r.update ? "" : String(DuetChangesSection.when(r.t, today: store.today).suffix(5))).font(.nx(.caption)).foregroundStyle(.secondary).monospacedDigit()
-                .frame(minWidth: 38, alignment: .leading)
-            Label { Text(r.device) } icon: {
-                if r.claude { Image(systemName: "sparkles") } else if r.update { Image(systemName: "paperplane") }
-            }
-                .labelStyle(.titleAndIcon)
-                .font(.nx(.caption)).foregroundStyle(r.claude ? Color.accentColor : .secondary)
-                .frame(minWidth: 70, alignment: .leading)
-                .accessibilityIdentifier("action-who")
-            if !r.task.isEmpty, let t = store.task(r.task) {
-                Button { store.open(t) } label: { Text(r.words).strikethrough(r.undone).multilineTextAlignment(.leading) }
-                    .buttonStyle(.borderless)
+        Group {
+            // the time and who over the words on the iPhone: in one line the words had a column a word wide
+            if Device.isPhone && r.update {
+                // (an update's whole row opens What's new: its own button left the name half a row, beside the row's arrow)
+                NavigationLink { WhatsNewView() } label: {
+                    VStack(alignment: .leading, spacing: 3) { who(r); words(r) }
+                }
+                .accessibilityIdentifier("history-update-open")
+            } else if Device.isPhone {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) { if !r.update { time(r) }; who(r) }
+                        words(r)
+                    }
+                    Spacer(minLength: 6)
+                    act(r)
+                }
             } else {
-                Text(r.words).strikethrough(r.undone).multilineTextAlignment(.leading)
-            }
-            Spacer(minLength: 6)
-            if r.update {
-                NavigationLink { WhatsNewView() } label: { Label("What's new", systemImage: "sparkles") }
-                    .softButton().controlSize(.small)
-                    .accessibilityIdentifier("history-update-open")
-            } else if r.undone {
-                Text("Undone").font(.nx(.caption)).foregroundStyle(.secondary)
-            } else if r.canUndo {
-                Button { Task { await undo(r) } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                    .softButton().controlSize(.small)
-                    .disabled(busy || store.snapshot.readOnlyReason != nil)
-                    .accessibilityIdentifier("action-undo-\(r.id)")
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    time(r).frame(minWidth: 38, alignment: .leading)
+                    who(r).frame(minWidth: 70, alignment: .leading)
+                    words(r)
+                    Spacer(minLength: 6)
+                    act(r)
+                }
             }
         }
         .font(.nx(.callout))
         .foregroundStyle(r.undone ? .secondary : .primary)
+    }
+
+    private func time(_ r: Item) -> some View {
+        Text(r.update ? "" : String(DuetChangesSection.when(r.t, today: store.today).suffix(5)))
+            .font(.nx(.caption)).foregroundStyle(.secondary).monospacedDigit()
+    }
+
+    private func who(_ r: Item) -> some View {
+        Label { Text(r.device) } icon: {
+            if r.claude { Image(systemName: "sparkles") } else if r.update { Image(systemName: "paperplane") }
+        }
+        .labelStyle(.titleAndIcon)
+        .font(.nx(.caption)).foregroundStyle(r.claude ? Color.accentColor : .secondary)
+        .accessibilityIdentifier("action-who")
+    }
+
+    @ViewBuilder
+    private func words(_ r: Item) -> some View {
+        if !r.task.isEmpty, let t = store.task(r.task) {
+            Button { store.open(t) } label: { Text(r.words).strikethrough(r.undone).multilineTextAlignment(.leading) }
+                .buttonStyle(.borderless)
+        } else {
+            Text(r.words).strikethrough(r.undone).multilineTextAlignment(.leading)
+        }
+    }
+
+    /// Undo, or the update's What's new
+    @ViewBuilder
+    private func act(_ r: Item) -> some View {
+        if r.update {
+            NavigationLink { WhatsNewView() } label: { Label("What's new", systemImage: "sparkles") }
+                .softButton().controlSize(.small)
+                .accessibilityIdentifier("history-update-open")
+        } else if r.undone {
+            Text("Undone").font(.nx(.caption)).foregroundStyle(.secondary)
+        } else if r.canUndo {
+            Button { Task { await undo(r) } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                .softButton().controlSize(.small)
+                .disabled(busy || store.snapshot.readOnlyReason != nil)
+                .accessibilityIdentifier("action-undo-\(r.id)")
+        }
     }
 
     private static let devices = ["laptop": "Laptop", "ipad": "iPad", "iphone": "iPhone", "android": "Android"]

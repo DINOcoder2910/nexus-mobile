@@ -267,6 +267,8 @@ struct RootView: View {
     @Environment(ReminderCenter.self) private var reminders
     @Environment(WindowRouter.self) private var router
     /// This window's phase.
+    /// compact: an iPhone on its side (PhoneSideways)
+    @Environment(\.verticalSizeClass) private var tall
     @Environment(\.scenePhase) private var phase
     @State private var screen: Screen? = .today
     /// The iPad: the screens a link inside the screen opened on top of it (a subject's notebook, Today's study card, a school), so
@@ -1300,6 +1302,7 @@ struct RootView: View {
             .badge(store.snapshot.isDataFolder ? store.planning.openCount(nil) : 0)
             .tag(PhoneTab.go)
         }
+        .overlay(alignment: .bottom) { sidewaysFoot }
         // a link in something over the tabs (an open task's Linked rows) opens on the tab that shows, with Back to where you were
         .onReceive(NotificationCenter.default.publisher(for: PagePushes.name)) { n in
             if let s = n.userInfo?["screen"] as? Screen { pushOnPhone(s) }
@@ -1347,58 +1350,94 @@ struct RootView: View {
                     screenView(s, go: { path.wrappedValue.append($0) }).modifier(PhoneFoot(top: s, tab: which))
                 }
         }
-        .overlay(alignment: .bottomTrailing) {
-            // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
-            // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
-            // Go's own first screen has Capture and Photo as big buttons, so no + there either
-            let goRoot = which == .go && path.wrappedValue.isEmpty
-            if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
-                // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
-                // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
-                Button { addFrom(which, path.wrappedValue.last) } label: {
-                    Image(systemName: "plus")
-                        .font(.nx(.title2, .semibold))
-                        .foregroundStyle(Kit.onAccent)
-                        .frame(width: 56, height: 56)
-                        .background(Theme.accent, in: Circle())
-                        .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
-                }
-                .accessibilityLabel("Capture")
-                .accessibilityIdentifier("phone-add")
-                .contextMenu {
-                    Button { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) } label: { Label("Photo", systemImage: "camera") }
-                        .accessibilityIdentifier("phone-sortit")
-                    Button { store.sayIt = true } label: { Label("Say it", systemImage: "mic") }
-                    Button { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which), shot: FeedbackPictures.screen()) } label: {
-                        Label("Feedback on this screen", systemImage: "bubble.left")
-                    }
-                    .accessibilityIdentifier("feedback-button")
-                }
-                .padding(.trailing, 18)
-                .modifier(AboveUndoBar(rest: 18, lifted: 84))
-            }
-        }
-        // a recording (not on Recordings, which has its own Stop) and the running timer, over every tab (Snap, Stop; the timer's task opens on a tap)
-        .overlay(alignment: .bottomLeading) {
-            let recording = RecordingService.shared.active.map { !$0.filming } == true && path.wrappedValue.last != .recordings
-            // (Go's own first screen and the Second screen show the timer, with Stop, themselves)
-            let showsOwnTimer: Bool = (which == .go && path.wrappedValue.isEmpty) || path.wrappedValue.last == .second
-            let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
-            // (nor over the box you write in: Claude's and Messages' are down there)
-            if (recording || timing) && path.wrappedValue.last != .claude && path.wrappedValue.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
-                VStack(alignment: .leading, spacing: 8) {
-                    if recording { RecordingPill() }
-                    if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
-                }
-                .padding(.leading, 16)
-                .padding(.trailing, 92)
-                .padding(.bottom, which == .calendar ? 56 : 0)
-                .modifier(AboveUndoBar(rest: 22, lifted: 88))
-                .animation(.snappy, value: recording)
-            }
-        }
+        // (on its side the iPhone has them on the tab bar's own row, over the whole tab view: PhoneSideways)
+        .overlay(alignment: .bottomTrailing) { if !PhoneSideways.on(tall) { phoneAdd(which, path.wrappedValue).padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84)) } }
+        .overlay(alignment: .bottomLeading) { phonePills(which, path.wrappedValue) }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
         .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); SlidingUndoBar() } }
+    }
+
+    /// The floating +: one button that opens the Capture box, on every screen with nothing of its own at the foot.
+    @ViewBuilder
+    private func phoneAdd(_ which: PhoneTab, _ path: [Screen]) -> some View {
+        // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
+        // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
+        // Go's own first screen has Capture and Photo as big buttons, so no + there either
+        let goRoot = which == .go && path.isEmpty
+        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .settings && path.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
+            // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
+            // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
+            Button { addFrom(which, path.last) } label: {
+                Image(systemName: "plus")
+                    .font(.nx(.title2, .semibold))
+                    .foregroundStyle(Kit.onAccent)
+                    .frame(width: 56, height: 56)
+                    .background(Theme.accent, in: Circle())
+                    .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
+            }
+            .accessibilityLabel("Capture")
+            .accessibilityIdentifier("phone-add")
+            .contextMenu {
+                Button { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) } label: { Label("Photo", systemImage: "camera") }
+                    .accessibilityIdentifier("phone-sortit")
+                Button { store.sayIt = true } label: { Label("Say it", systemImage: "mic") }
+                Button { store.feedback = .init(screen: path.last?.feedbackName(store) ?? phoneRootName(which), shot: FeedbackPictures.screen()) } label: {
+                    Label("Feedback on this screen", systemImage: "bubble.left")
+                }
+                .accessibilityIdentifier("feedback-button")
+            }
+        }
+    }
+
+    /// A recording (not on Recordings, which has its own Stop) and the running timer, over every tab (Snap, Stop; the timer's task opens on a tap).
+    @ViewBuilder
+    private func phonePills(_ which: PhoneTab, _ path: [Screen]) -> some View {
+        let recording = RecordingService.shared.active.map { !$0.filming } == true && path.last != .recordings
+        let timing = showsTimer(which, path) && !PhoneSideways.on(tall)
+        // (nor over the box you write in: Claude's and Messages' are down there)
+        if (recording || timing) && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+            VStack(alignment: .leading, spacing: 8) {
+                if recording { RecordingPill() }
+                if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 92)
+            .padding(.bottom, which == .calendar ? 56 : 0)
+            .modifier(AboveUndoBar(rest: 22, lifted: 88))
+            .animation(.snappy, value: recording)
+        }
+    }
+
+    private func showsTimer(_ which: PhoneTab, _ path: [Screen]) -> Bool {
+        // (Go's own first screen and the Second screen show the timer, with Stop, themselves)
+        let showsOwnTimer: Bool = (which == .go && path.isEmpty) || path.last == .second
+        return store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
+    }
+
+    /// The timer (its clock and Stop) left of the tab bar and the + right of it, with the iPhone on its side.
+    @ViewBuilder
+    private var sidewaysFoot: some View {
+        if PhoneSideways.on(tall) {
+            let path = phonePath(tab)
+            HStack {
+                if showsTimer(tab, path) && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+                    RunningTimerPill(short: true)
+                }
+                Spacer(minLength: 0)
+                phoneAdd(tab, path)
+            }
+            .padding(.horizontal, 12)
+        }
+    }
+
+    private func phonePath(_ which: PhoneTab) -> [Screen] {
+        switch which {
+        case .today: return todayPath
+        case .calendar: return calendarPath
+        case .study: return studyPath
+        case .subjects: return subjectsPath
+        case .go: return morePath
+        }
     }
 
     /// A tab's first screen (for app feedback's screen name).
@@ -1432,12 +1471,25 @@ struct RootView: View {
     }
 }
 
+/// The iPhone on its side: the timer and the + stood in a row of their own over the tab bar and took a third of the height left for the
+/// page. iOS 26's tab bar is a short capsule in the middle with room either side, so they go there. An iPhone too narrow for all three
+/// (under 800 points on its side) and iOS before 26, whose bar runs edge to edge, keep them above it.
+@MainActor
+enum PhoneSideways {
+    static func on(_ height: UserInterfaceSizeClass?) -> Bool {
+        guard #available(iOS 26.0, *), Device.isPhone, height == .compact else { return false }
+        let size = UIScreen.main.bounds.size
+        return max(size.width, size.height) >= 800
+    }
+}
+
 /// Room at a page's foot for the running timer and the + that float there on the iPhone: the page still runs under them, and its last
 /// rows scroll clear of them (they sat on top of whatever ended there). Pages with a bar of their own at the foot, and the web, keep
 /// their whole height.
 private struct PhoneFoot: ViewModifier {
     let top: Screen?
     let tab: RootView.PhoneTab
+    @Environment(\.verticalSizeClass) private var tall
 
     private var bare: Bool {
         switch top {
@@ -1451,7 +1503,9 @@ private struct PhoneFoot: ViewModifier {
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: bare || KeyboardWatch.shared.up || KeyboardWatch.shared.ownFoot ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
+            // (on its side only a recording stands over the page)
+            let low: Bool = PhoneSideways.on(tall) && RecordingService.shared.active == nil
+            Color.clear.frame(height: bare || low || KeyboardWatch.shared.up || KeyboardWatch.shared.ownFoot ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 }

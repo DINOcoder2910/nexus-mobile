@@ -73,7 +73,7 @@ final class ClassMaterialModel {
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         let text = String(decoding: data, as: UTF8.self)
         if code == 404 { throw ClassMaterialError(words: "The hub can't fetch class material yet: update it on the G14.") }
-        if code == 401 { throw ClassMaterialError(words: "The hub refused this iPad's token. Check it in Settings › Sync.") }
+        if code == 401 { throw ClassMaterialError(words: "The hub refused this \(Device.name)'s token. Check it in Settings › Sync.") }
         if code != 200 {
             let msg = (try? JSONValue.parse(text))?["error"]?.string
             throw ClassMaterialError(words: msg ?? "The hub answered with an error (\(code)).")

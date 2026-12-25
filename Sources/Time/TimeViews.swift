@@ -52,6 +52,8 @@ private struct StopRing: View {
 
 /// The running timer as a pill (the iPhone, over every tab): its task (tap opens it), its clock, Stop.
 struct RunningTimerPill: View {
+    /// its clock without the task's name (beside the tab bar of an iPhone on its side)
+    var short = false
     @Environment(NexusStore.self) private var store
     private var tracker: TimeTracker { .shared }
 
@@ -61,11 +63,12 @@ struct RunningTimerPill: View {
                 TimerDot()
                 Button { if store.task(c.task) != nil { store.openTaskId = c.task } } label: {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(tracker.title(c, in: store.snapshot)).font(.nx(.subheadline, .semibold)).lineLimit(1)
+                        if !short { Text(tracker.title(c, in: store.snapshot)).font(.nx(.subheadline, .semibold)).lineLimit(1) }
                         TimerClock(entry: c).font(.nx(.caption)).foregroundStyle(.secondary)
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint(short ? tracker.title(c, in: store.snapshot) : "")
                 Button { tracker.stop(store: store) } label: {
                     StopRing(entry: c, before: before(c), whole: whole(c))
                 }
@@ -378,7 +381,11 @@ struct TimeView: View {
     @State private var width: CGFloat = 0
     private var tracker: TimeTracker { .shared }
     /// the dial beside its words, the week beside the day's figures
-    private var wide: Bool { width > 0 ? width >= 760 : size == .regular }
+    /// (an iPhone on its side is 650 to 830 points wide inside its margins: the dial above its words would fill the screen and leave both sides empty)
+    private var wide: Bool { width > 0 ? width >= (Device.isPhone ? 640 : 760) : size == .regular }
+
+    /// the day's sessions beside the week by workstream, whose rows need more room than the cards above
+    private var roomy: Bool { wide && (width == 0 || width >= 760) }
 
     var body: some View {
         let today = store.today
@@ -544,7 +551,7 @@ struct TimeView: View {
     private func sessions(days: [String], shown: String, today: String, now: Date) -> some View {
         let all = tracker.entries
         let planned: [PlanSpent] = shown == today ? againstPlan() : []
-        if wide {
+        if roomy {
             Section {
                 HStack(alignment: .top, spacing: 28) {
                     VStack(alignment: .leading, spacing: 4) { dayList(shown, all: all, today: today, now: now) }.frame(maxWidth: .infinity, alignment: .leading)
@@ -651,7 +658,7 @@ struct TimeView: View {
     @ViewBuilder
     private func dayList(_ shown: String, all: [TimeLog.Entry], today: String, now: Date) -> some View {
         let list = TimeLog.sessions(on: shown, all, now: now)
-        if wide {
+        if roomy {
             HStack {
                 Text(shown == today ? "Today" : Days.label(shown)).font(.nx(.headline))
                 Spacer()
@@ -678,7 +685,7 @@ struct TimeView: View {
                     .accessibilityIdentifier("session-resume")
                 }
             }
-            .padding(.vertical, wide ? 4 : 0)
+            .padding(.vertical, roomy ? 4 : 0)
             .swipeActions { Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") } }
             .contextMenu {
                 if canResume { Button { tracker.resume(e, store: store) } label: { Label("Resume", systemImage: "play") } }
@@ -695,7 +702,7 @@ struct TimeView: View {
         let groups = TimeLog.grouped(all, days: days, now: now, key: key)
         // the week before, beside each
         let before = Dictionary(TimeLog.grouped(all, days: days.map { Days.add($0, -7) }, now: now, key: key).map { ($0.key, $0.seconds) }, uniquingKeysWith: +)
-        if wide { Text(days.contains(store.today) ? "This week by workstream" : "That week by workstream").font(.nx(.headline)).padding(.bottom, 4) }
+        if roomy { Text(days.contains(store.today) ? "This week by workstream" : "That week by workstream").font(.nx(.headline)).padding(.bottom, 4) }
         if groups.isEmpty {
             Text("Nothing tracked yet. Start a timer from a task: hold it for its menu, or open it.").font(.nx(.callout)).foregroundStyle(.secondary)
         }
@@ -718,7 +725,7 @@ struct TimeView: View {
                                 .frame(width: max(4, geo.size.width * CGFloat(min(1, g.seconds / (goal ?? top)))))
                         }
                 }
-                .frame(width: wide ? 120 : 70, height: 6)
+                .frame(width: roomy ? 120 : 70, height: 6)
                 Text(goal.map { "\(TimeLog.spentOrZero(g.seconds)) / \(TimeLog.spent($0))" } ?? TimeLog.spentOrZero(g.seconds)).font(.nx(.callout)).monospacedDigit()
                     .foregroundStyle(goal.map { g.seconds >= $0 } == true ? Color.primary : Color.secondary).frame(minWidth: 56, alignment: .trailing)
                     .accessibilityIdentifier(goal == nil ? "time-ws-spent" : "time-ws-goal")

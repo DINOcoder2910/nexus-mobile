@@ -111,6 +111,8 @@ struct ProjectPart: View {
                 pulseNumber(String(questions.count), questions.count == 1 ? "question for you" : "questions for you", warn: !questions.isEmpty)
                 pulseNumber(since.map(String.init) ?? "–", since == 1 ? "day since a log" : "days since a log")
             }
+            // one height for the three: words on two lines made theirs taller than the one beside it
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -141,7 +143,7 @@ struct ProjectPart: View {
             Text(n).font(.nx(.title2, .semibold)).foregroundStyle(warn ? Theme.soon : Kit.ink)
             Text(words).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, 10).padding(.vertical, 8)
         .background(Kit.page, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
