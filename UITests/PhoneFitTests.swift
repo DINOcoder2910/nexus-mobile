@@ -76,8 +76,10 @@ final class PhoneFitPhoneTests: XCTestCase {
             sleep(2)
             shot("fit-" + name)
             faults += try found(name)
-            app.swipeUp()
-            usleep(700_000)
+            // (up the page's left margin: from the middle it can take hold of the Time screen's dial instead)
+            let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
+            low.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.25)))
+            sleep(1)
             shot("fit-" + name + "-lower")
             faults += try found(name + " (lower)")
         }
