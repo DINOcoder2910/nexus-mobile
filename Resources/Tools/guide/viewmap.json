@@ -1009,6 +1009,14 @@
       "label": "Tidy"
      },
      {
+      "to": "screen/library",
+      "label": "Library"
+     },
+     {
+      "to": "page/PaperPage",
+      "label": "Paper"
+     },
+     {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
      },
@@ -1923,6 +1931,10 @@
      {
       "to": "page/MistakesWalk",
       "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
@@ -2157,6 +2169,10 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -2203,10 +2219,6 @@
      {
       "to": "page/ChemToolScreen",
       "label": "Chem Tool Screen"
-     },
-     {
-      "to": "page/PhysicsRunView",
-      "label": "Physics Run"
      },
      {
       "to": "page/Physics1BView",
@@ -2474,12 +2486,17 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
      }
     ],
     "from": [
      "page/AllPapersView",
+     "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/browser",
@@ -2719,6 +2736,7 @@
      }
     ],
     "from": [
+     "screen/ideas",
      "screen/study",
      "screen/subject"
     ],
@@ -3907,6 +3925,14 @@
      {
       "to": "page/Physics1BView",
       "label": "Physics1B"
+     },
+     {
+      "to": "page/MistakesView",
+      "label": "Mistakes"
+     },
+     {
+      "to": "page/MasteryView",
+      "label": "Mastery"
      }
     ],
     "from": [
@@ -3965,9 +3991,14 @@
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
+     "page/PhysicsPaper1View",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -4052,8 +4083,16 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
      },
      {
       "to": "page/StudyBlockView",
@@ -4061,6 +4100,7 @@
      }
     ],
     "from": [
+     "page/PhysicsPaper1View",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -4385,6 +4425,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "screen/ideas",
      "screen/library",
      "screen/study"
     ],
@@ -5323,6 +5364,36 @@
     ]
    },
    {
+    "id": "page/PhysicsRunView",
+    "label": "A class › Physics Run",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Physics Run"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BookletPane",
+      "label": "Booklet Pane"
+     }
+    ],
+    "from": [
+     "page/MasteryView",
+     "page/MistakesGo",
+     "page/MistakesView",
+     "page/PhysicsPaper1View",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/PhysicsPaper1.swift"
+    ]
+   },
+   {
     "id": "page/EconWriteView",
     "label": "A class › Study › Econ Write",
     "group": "Opened from a page",
@@ -5580,32 +5651,6 @@
     ]
    },
    {
-    "id": "page/PhysicsRunView",
-    "label": "A class › Study › Physics Run",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "A class › Study",
-     "Physics Run"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/BookletPane",
-      "label": "Booklet Pane"
-     }
-    ],
-    "from": [
-     "page/PhysicsPaper1View",
-     "screen/studyPage"
-    ],
-    "files": [
-     "Sources/Study/PhysicsPaper1.swift"
-    ]
-   },
-   {
     "id": "page/Physics1BView",
     "label": "A class › Study › Physics1B",
     "group": "Opened from a page",
@@ -5651,6 +5696,10 @@
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
@@ -6109,6 +6158,25 @@
     ]
    },
    {
+    "id": "page/BookletPane",
+    "label": "Booklet Pane (over A class › Physics Run)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Physics Run",
+     "Booklet Pane"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/PhysicsRunView"
+    ],
+    "files": [
+     "Sources/Study/BookletPane.swift"
+    ]
+   },
+   {
     "id": "page/SpanishChatView",
     "label": "Spanish Chat (over A class › Study › Spanish Guide)",
     "group": "Opened over a page",
@@ -6144,26 +6212,6 @@
     ],
     "files": [
      "Sources/Spanish/SpanishChatView.swift"
-    ]
-   },
-   {
-    "id": "page/BookletPane",
-    "label": "Booklet Pane (over A class › Study › Physics Run)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "A class › Study",
-     "Physics Run",
-     "Booklet Pane"
-    ],
-    "presses": 4,
-    "viaLink": true,
-    "from": [
-     "page/PhysicsRunView"
-    ],
-    "files": [
-     "Sources/Study/BookletPane.swift"
     ]
    },
    {
@@ -7209,6 +7257,14 @@
       "label": "Tidy"
      },
      {
+      "to": "screen/library",
+      "label": "Library"
+     },
+     {
+      "to": "page/PaperPage",
+      "label": "Paper"
+     },
+     {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
      },
@@ -8137,6 +8193,10 @@
      {
       "to": "page/MistakesWalk",
       "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
@@ -8371,6 +8431,10 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -8417,10 +8481,6 @@
      {
       "to": "page/ChemToolScreen",
       "label": "Chem Tool Screen"
-     },
-     {
-      "to": "page/PhysicsRunView",
-      "label": "Physics Run"
      },
      {
       "to": "page/Physics1BView",
@@ -8688,12 +8748,17 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
      }
     ],
     "from": [
      "page/AllPapersView",
+     "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/browser",
@@ -8939,6 +9004,7 @@
      }
     ],
     "from": [
+     "screen/ideas",
      "screen/study",
      "screen/subject"
     ],
@@ -10130,6 +10196,14 @@
      {
       "to": "page/Physics1BView",
       "label": "Physics1B"
+     },
+     {
+      "to": "page/MistakesView",
+      "label": "Mistakes"
+     },
+     {
+      "to": "page/MasteryView",
+      "label": "Mastery"
      }
     ],
     "from": [
@@ -10188,9 +10262,14 @@
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
+     "page/PhysicsPaper1View",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -10275,8 +10354,16 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
      },
      {
       "to": "page/StudyBlockView",
@@ -10284,6 +10371,7 @@
      }
     ],
     "from": [
+     "page/PhysicsPaper1View",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -10614,6 +10702,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "screen/ideas",
      "screen/library",
      "screen/study"
     ],
@@ -11588,6 +11677,37 @@
     ]
    },
    {
+    "id": "page/PhysicsRunView",
+    "label": "A class › Physics Run",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Physics Run"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BookletPane",
+      "label": "Booklet Pane"
+     }
+    ],
+    "from": [
+     "page/MasteryView",
+     "page/MistakesGo",
+     "page/MistakesView",
+     "page/PhysicsPaper1View",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/PhysicsPaper1.swift"
+    ]
+   },
+   {
     "id": "page/EconWriteView",
     "label": "A class › Study › Econ Write",
     "group": "Opened from a page",
@@ -11845,32 +11965,6 @@
     ]
    },
    {
-    "id": "page/PhysicsRunView",
-    "label": "A class › Study › Physics Run",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Study",
-     "Physics Run"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/BookletPane",
-      "label": "Booklet Pane"
-     }
-    ],
-    "from": [
-     "page/PhysicsPaper1View",
-     "screen/studyPage"
-    ],
-    "files": [
-     "Sources/Study/PhysicsPaper1.swift"
-    ]
-   },
-   {
     "id": "page/Physics1BView",
     "label": "A class › Study › Physics1B",
     "group": "Opened from a page",
@@ -11916,6 +12010,10 @@
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
@@ -12380,6 +12478,26 @@
     ]
    },
    {
+    "id": "page/BookletPane",
+    "label": "Booklet Pane (over A class › Physics Run)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Physics Run",
+     "Booklet Pane"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/PhysicsRunView"
+    ],
+    "files": [
+     "Sources/Study/BookletPane.swift"
+    ]
+   },
+   {
     "id": "page/SpanishChatView",
     "label": "Spanish Chat (over A class › Study › Spanish Guide)",
     "group": "Opened over a page",
@@ -12415,26 +12533,6 @@
     ],
     "files": [
      "Sources/Spanish/SpanishChatView.swift"
-    ]
-   },
-   {
-    "id": "page/BookletPane",
-    "label": "Booklet Pane (over A class › Study › Physics Run)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Study",
-     "Physics Run",
-     "Booklet Pane"
-    ],
-    "presses": 4,
-    "viaLink": true,
-    "from": [
-     "page/PhysicsRunView"
-    ],
-    "files": [
-     "Sources/Study/BookletPane.swift"
     ]
    },
    {

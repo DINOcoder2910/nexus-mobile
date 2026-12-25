@@ -96,7 +96,7 @@ struct StudyShelfSections: View {
         if econ { add("write", "econ-p1", "Paper 1", "(a) and (b), written and marked") }
         if spanish { add("exam", "es-paper", "Paper 1", "two tasks, timed, marked") }
         if maths { add("exam", "maths-papers", "Practice papers", "made from your question bank, timed, marked") }
-        if study.isPhysics { add("exam", "physics", "Paper 1", "drill, timed paper, mistakes, 1B") }
+        if study.isPhysics { add("exam", "physics", "Paper 1", "1A drills and mocks, 1B") }
         if study.isChemistry { add("exam", "paper1", "Paper 1", "1A multiple choice, 1B, timed") }
         if mistakes { add("exam", "mistakes", "Mistakes", "every subject's, in one stack") }
         add("exam", "cram", "Cram", "the last hours before the paper")
@@ -430,7 +430,7 @@ struct StudyShelfSections: View {
                 .accessibilityIdentifier("tool-maths-papers")
         }
         if study.isPhysics {
-            host("physics") { row("Paper 1", "drill, timed paper, mistakes, 1B", "checklist") }
+            host("physics") { row("Paper 1", "1A drills and mocks, 1B", "checklist") }
                 .accessibilityIdentifier("study-physics")
         }
         if study.isChemistry {
