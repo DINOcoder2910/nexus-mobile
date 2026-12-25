@@ -24,6 +24,8 @@ struct SubjectPage: View {
     @State private var wsActions = WorkstreamActions()
     /// a class's mistakes (the Mistakes stack's, mistakeStack), the Study card's Mistakes fact; nil on a core without it
     @State private var mistakes: MistakeStack.Stack?
+    /// a Coursera course's outline (CourseraSection); nil for every other subject, and on a core without it
+    @State private var coursera: CourseraOutline?
 
     enum Tab: String, Hashable { case overview, tasks, notebooks, study, grades, files }
 
@@ -105,6 +107,11 @@ struct SubjectPage: View {
         .spanishAutoSetup(w.id)
         .notebookPrompts(actions, store: store)
         .task(id: "\(w.id)|\(store.notebooksVersion)|\(store.snapshot.loadedAt)") { readNotebooks(w) }
+        // (on the page, which is always there, never on the section it decides)
+        .task(id: "\(w.id)|\(store.snapshot.loadedAt)") {
+            let o = await CourseraCalls.outline(w.id, folder: store.folder)
+            if !Task.isCancelled, coursera != o { coursera = o }
+        }
     }
 
     // MARK: the head
@@ -160,6 +167,7 @@ struct SubjectPage: View {
                 // questions and messages on the right, above the notebooks and decisions (the laptop's project page does the same)
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) {
+                        courseraPart(w)
                         project(w, .main)
                         if w.kind == "class" { asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { asks(w); nextUp(w); studyCard(w); spanishCard(w) }
                     }
@@ -175,6 +183,7 @@ struct SubjectPage: View {
                 .padding(.bottom, 28)
             } else {
                 VStack(alignment: .leading, spacing: 22) {
+                    courseraPart(w)
                     project(w)
                     if w.kind == "class" {
                         asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w); InDrive(workstream: w); PageSources(name: w.name, go: go); notebooksCard(w)
@@ -186,6 +195,14 @@ struct SubjectPage: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 90)
             }
+        }
+    }
+
+    /// Coursera on a course's page: what is next, the outline with his ticks, the bench, the book (CourseraSection)
+    @ViewBuilder
+    private func courseraPart(_ w: Workstream) -> some View {
+        if let o = coursera, o.id == w.id {
+            CourseraSection(outline: o, workstream: w, go: go, study: { withAnimation(Kit.spring) { tab.wrappedValue = .study } })
         }
     }
 
