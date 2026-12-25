@@ -1,7 +1,7 @@
 import SwiftUI
 import NexusCore
 
-/// Applications (the laptop's Applications tab): Tracker (the runway of dates, the essay board, the write order) and Research (every school
+/// Applications (the laptop's Applications tab): Tracker (the season on one line, SeasonView.swift; the results, SeasonResults.swift; the essay board, the write order) and Research (every school
 /// of the universities database and yours). The iPad shows the tracker's parts side by side; the iPhone stacks them, with the less used
 /// actions in menus.
 struct ApplicationsView: View {
@@ -57,22 +57,35 @@ struct TrackerView: View {
     let model: AppsModel
     var go: (Screen) -> Void
 
+    @AppStorage("apps.tab") private var tab = "tracker"
+
     var body: some View {
+        let season = model.season
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                CapLine(model: model, go: go)
+                CapLine(model: model, season: season)
                 if model.applying.isEmpty {
-                    EmptyNote(title: "No school is Applying yet",
-                              detail: "Open a school from Research or the sidebar and choose Start applying. Its essays, checklist and deadline then show here.",
-                              icon: "graduationcap")
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 30)
+                    VStack(spacing: 0) {
+                        EmptyNote(title: "No applications yet",
+                                  detail: "Choose Start applying on a school in Research, and its deadline, essays and answer day show here.",
+                                  icon: "graduationcap")
+                        Button("Find schools in Research") { tab = "research" }
+                            .mainButton()
+                            .accessibilityIdentifier("apps-empty-research")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 30)
                 } else {
+                    SeasonView(season: season, model: model, go: go)
+                    if model.applying.contains(where: { $0.applied != nil || AppsResults.decision($0.raw) != nil }) {
+                        ResultsRow(model: model, go: go)
+                    }
                     // every applying school's admissions mail (AdmissionsMail.swift)
                     AdmissionsMailCard()
-                    RunwayStrip(model: model, go: go)
                     // each school sent in full with the final essays it got (SubmittedEssays.swift)
                     SubmittedEssays(model: model, go: go)
+                    // every set of prompts a school lets him pick from (YourPicks.swift)
+                    YourPicks(model: model, sets: model.picks)
                     if size == .regular {
                         HStack(alignment: .top, spacing: 18) {
                             EssayBoard(model: model, go: go).frame(maxWidth: .infinity, alignment: .topLeading)
@@ -91,14 +104,13 @@ struct TrackerView: View {
     }
 }
 
-/// "3 of 10 applying" and each applying school as a chip that opens its page.
+/// "3 of 10 applying" over the season in a sentence: the work open and the next deadline.
 struct CapLine: View {
-    @Environment(NexusStore.self) private var store
     let model: AppsModel
-    var go: (Screen) -> Void
+    let season: AppsSeason
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(model.cap.text).font(.nx(.headline))
                 if model.cap.over { Chip(text: "over the cap", icon: "exclamationmark.triangle", color: Theme.late, strong: true) }
@@ -106,82 +118,16 @@ struct CapLine: View {
                 Spacer()
                 Text("\(model.considering.count) considering").font(.nx(.subheadline)).foregroundStyle(.secondary)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(model.applying) { s in
-                        Button { go(.school(s.id)) } label: {
-                            HStack(spacing: 6) {
-                                Circle().fill(store.schoolColor(s.id)).frame(width: 8, height: 8)
-                                Text(s.short).font(.nx(.subheadline, .medium))
-                                if let r = s.round { Text(s.roundLabel(r)).font(.nx(.caption)).foregroundStyle(.secondary) }
-                                if s.applied != nil { Image(systemName: "paperplane.fill").font(.nx(.caption2)).foregroundStyle(Theme.planned) }
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(Kit.rests, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("apps-school-\(s.id)")
-                    }
-                }
+            if !model.applying.isEmpty {
+                Text(season.sentence(applications: model.cap.n)).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("apps-sum")
             }
         }
     }
 }
 
-// MARK: the runway
-
-/// The gates: each date where something is due (a school's own date is soft), its days left, the hours of work before it and its schools.
-struct RunwayStrip: View {
-    @Environment(NexusStore.self) private var store
-    let model: AppsModel
-    var go: (Screen) -> Void
-    @State private var open: Gate?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(title: "Runway", count: nil)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(model.runway.gates) { g in gateCard(g) }
-                    if let u = model.runway.undated, !u.items.isEmpty { gateCard(u) }
-                }
-                .padding(.vertical, 2)
-            }
-            // the right edge fades, so more dates past it read as "scroll on" (the laptop's runway does the same); the last card scrolls clear of it
-            .contentMargins(.trailing, 36, for: .scrollContent)
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.93), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
-            Text("\(Apps.dur(model.runway.openHours)) of open work").font(.nx(.caption)).foregroundStyle(.secondary)
-        }
-        .sheet(item: $open) { g in GateSheet(gate: g, model: model, go: go) }
-    }
-
-    private func gateCard(_ g: Gate) -> some View {
-        let late = (g.date ?? "9999") < model.today
-        let tight = g.date != nil && Double(g.days) * 1.5 < g.hours
-        return Button { open = g } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 4) {
-                    Text(g.date.map { Apps.short($0) } ?? "No date yet").font(.nx(.headline))
-                    if g.binding { Image(systemName: "lock.fill").font(.nx(.caption2)).foregroundStyle(Theme.late) }
-                }
-                if g.date != nil {
-                    Text(late ? "passed" : g.days == 0 ? "today" : "\(g.days) day\(g.days == 1 ? "" : "s")")
-                        .font(.nx(.caption)).foregroundStyle(late ? Theme.late : tight ? Theme.soon : .secondary)
-                }
-                Text(g.label.isEmpty ? (g.soft ? "Your own date" : "") : g.label).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
-                HStack(spacing: 4) {
-                    Chip(text: "\(g.items.count) to do", color: .secondary)
-                    if g.hours > 0 { Chip(text: Apps.dur(g.hours), color: tight ? Theme.soon : .secondary) }
-                }
-            }
-            .frame(width: 150, alignment: .leading)
-            .padding(10)
-            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(g.soft ? Color.secondary.opacity(0.35) : .clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-        }
-        .buttonStyle(.plain)
-    }
-}
+// MARK: a deadline's whole list
 
 /// A gate opened: its work, each a task you can tick or open.
 struct GateSheet: View {
@@ -230,20 +176,15 @@ struct EssayBoard: View {
     @Environment(NexusStore.self) private var store
     let model: AppsModel
     var go: (Screen) -> Void
-    @State private var picking: Apps.AppSystem?
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                SectionTitle(title: "Essays", count: model.essays.count)
+                SectionTitle(title: "Essay board", count: model.essays.count)
                 if !model.sentRows.isEmpty {
                     HStack(spacing: 4) { RoundedRectangle(cornerRadius: 2).fill(Theme.sent).frame(width: 10, height: 10); Text("sent") }
                         .font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("apps-board-sent-key")
                 }
                 Spacer()
-                ForEach(Apps.systems.filter { sys in model.applying.contains { $0.system == sys.id } }, id: \.id) { sys in
-                    Button { picking = sys } label: { Label("\(sys.short) questions", systemImage: "checklist") }.font(.nx(.subheadline))
-                }
             }
             if model.board.isEmpty {
                 Text("No essays yet. A school's prompts become essays when it starts applying; add your own on its page.").font(.nx(.subheadline)).foregroundStyle(.secondary)
@@ -254,8 +195,11 @@ struct EssayBoard: View {
                         Text(row.fam.name).font(.nx(.subheadline, .semibold))
                         Text("\(row.count) essay\(row.count == 1 ? "" : "s")").font(.nx(.caption)).foregroundStyle(.secondary)
                         Spacer()
+                        FamilyWritten(row: row)
                     }
-                    EssayLine(essay: row.master, model: model, master: true, cut: "", go: go)
+                    if let master = row.master { EssayLine(essay: master, model: model, master: true, cut: "", go: go) }
+                    ForEach(row.picks) { g in PickCard(group: g, model: model) }
+                    ForEach(row.folds) { f in ShortAnswersLine(fold: f, model: model, go: go) }
                     ForEach(row.ladder, id: \.essay.id) { r in EssayLine(essay: r.essay, model: model, master: false, cut: r.cut, go: go) }
                     if !row.fam.tip.isEmpty { Text(row.fam.tip).font(.nx(.caption)).foregroundStyle(.secondary) }
                 }
@@ -263,7 +207,25 @@ struct EssayBoard: View {
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
             }
         }
-        .sheet(item: $picking) { sys in SystemPicksSheet(system: sys, model: model) }
+    }
+}
+
+/// How many of a kind of essay are written: a short bar and its words.
+private struct FamilyWritten: View {
+    let row: BoardRow
+
+    var body: some View {
+        let essays: [Essay] = [row.master].compactMap { $0 } + row.ladder.map(\.essay)
+        let got = essays.filter(\.done).count
+        let part = Double(got) / Double(max(1, essays.count))
+        HStack(spacing: 6) {
+            Capsule().fill(Kit.selected).frame(width: 44, height: 4)
+                .overlay(alignment: .leading) { Capsule().fill(Theme.accent).frame(width: 44 * part, height: 4) }
+                .accessibilityHidden(true)
+            Text(got == essays.count ? "all written" : "\(got) of \(essays.count) written").font(.nx(.caption)).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("apps-fam-written")
     }
 }
 
@@ -299,7 +261,7 @@ struct EssayLine: View {
                     if sent != nil { Chip(text: "sent", color: Theme.sent) }
                     if master { Chip(text: "master", color: Theme.accent, strong: true) }
                     if !cut.isEmpty { Chip(text: cut, color: .secondary) }
-                    if !essay.limitText.isEmpty { Text(essay.limitText).font(.nx(.caption)).foregroundStyle(.secondary) }
+                    if !essay.limitText.isEmpty { Text(essay.limitText).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1).fixedSize() }
                 }
                 Text(essay.title).font(.nx(.subheadline)).lineLimit(3).foregroundStyle(essay.done ? .secondary : .primary)
             }
@@ -343,55 +305,6 @@ struct EssayLine: View {
 
     private func change(_ message: String, _ f: @escaping (inout Essay) -> Void) {
         AppsData.shared.edit(store) { e, m in try e.editEssay(essay, model: m, message: message, f) }
-    }
-}
-
-/// A system's questions (the UC's Personal Insight Questions): pick the ones you answer.
-struct SystemPicksSheet: View {
-    @Environment(NexusStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let system: Apps.AppSystem
-    let model: AppsModel
-    @State private var picked: Set<String> = []
-
-    var body: some View {
-        let es = Apps.systemEssays[system.id]
-        NavigationStack {
-            List {
-                if let es {
-                    Section {
-                        ForEach(es.list, id: \.id) { q in
-                            Button { if picked.contains(q.id) { picked.remove(q.id) } else { picked.insert(q.id) } } label: {
-                                HStack(alignment: .top) {
-                                    Image(systemName: picked.contains(q.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(picked.contains(q.id) ? Theme.accent : .secondary)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(q.short).font(.nx(.subheadline, .semibold))
-                                        Text(q.title).font(.nx(.caption)).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    } footer: {
-                        Text("Pick \(es.pick) of \(es.list.count), \(es.lim) \(es.unit) each. They are one set for every \(system.short) campus on your list.")
-                    }
-                }
-            }
-            .navigationTitle(es?.name ?? system.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        let order = es?.list.map(\.id).filter { picked.contains($0) } ?? []
-                        AppsData.shared.edit(store) { e, m in try e.setSystemPicks(system.id, order, model: m) }
-                        dismiss()
-                    }
-                    .disabled(picked.count > (es?.pick ?? 99))
-                }
-            }
-            .onAppear { picked = Set(Apps.systemPicked(model.schools, system.id)) }
-        }
     }
 }
 
@@ -439,10 +352,15 @@ struct WriteOrder: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(list.enumerated()), id: \.element.id) { i, it in
                         HStack(alignment: .top, spacing: 10) {
-                            Text("\(i + 1)").font(.nx(.caption).monospacedDigit()).foregroundStyle(.secondary).frame(width: 18, alignment: .trailing)
+                            Group {
+                                if i == 0 { Image(systemName: "pencil").font(.nx(.subheadline)).foregroundStyle(Theme.accent) }
+                                else { Text("\(i + 1)").font(.nx(.caption).monospacedDigit()).foregroundStyle(.secondary) }
+                            }
+                            .frame(width: 18, alignment: .trailing)
                             Circle().fill(store.schoolColor(it.school)).frame(width: 8, height: 8).padding(.top, 5)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(it.title).font(.nx(.subheadline)).lineLimit(2)
+                                if i == 0 { Text("Write next").font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent) }
+                                Text(it.title).font(.nx(.subheadline, i == 0 ? .semibold : .regular)).lineLimit(2)
                                 Text(it.why).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
                             }
                             Spacer(minLength: 0)

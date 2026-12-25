@@ -38,7 +38,7 @@ final class ParityPadTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 15), "the sidebar isn't up")
 
         side("Home")
-        XCTAssertTrue(app.descendants(matching: .any)["home-fig-slipped"].waitForExistence(timeout: 10), "Home has no figures")
+        XCTAssertTrue(app.descendants(matching: .any)["home-sky"].firstMatch.waitForExistence(timeout: 10), "Home has no sky")
         shot("pad-home")
 
         side("Files")

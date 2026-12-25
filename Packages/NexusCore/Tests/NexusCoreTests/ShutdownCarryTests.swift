@@ -27,11 +27,14 @@ final class ShutdownCarryTests: XCTestCase {
         let open = ShutdownCarry.dueFirst(rows, today: today) { $0.due }
         XCTAssertEqual(open.map(\.id), ["b", "d", "a", "c"])
         XCTAssertEqual(ShutdownCarry.carried(open, today: today).map(\.id), ["a", "c"], "the ones due today aren't moved")
-        XCTAssertEqual(ShutdownCarry.stayNote(2), "The 2 due today stay on today.")
-        XCTAssertEqual(ShutdownCarry.stayNote(1), "The one due today stays on today.")
+        XCTAssertEqual(ShutdownCarry.stayNote(2), "Due today, so these stay here: tomorrow would be late.")
+        XCTAssertEqual(ShutdownCarry.stayNote(1), "Due today, so it stays here: tomorrow would be late.")
         XCTAssertNil(ShutdownCarry.stayNote(0))
-        XCTAssertEqual(ShutdownCarry.toggleWords(2, whenShuttingDown: true), "Move the 2 still open to tomorrow when I shut down")
-        XCTAssertEqual(ShutdownCarry.toggleWords(1, whenShuttingDown: false), "Move the one still open to tomorrow")
+        XCTAssertEqual(ShutdownCarry.toggleWords(10, kept: 1), "Move the 10 still open to tomorrow (not the one due today)")
+        XCTAssertEqual(ShutdownCarry.toggleWords(1, kept: 0), "Move the one still open to tomorrow")
+        var weekly = task("w", due: nil)
+        weekly.everyRaw = "week"
+        XCTAssertEqual(ShutdownCarry.carried([weekly, rows[0]], today: today).map(\.id), ["a"], "a repeat comes back on its own")
     }
 
     func testTheClosingWords() {

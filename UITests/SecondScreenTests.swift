@@ -4,7 +4,7 @@ import UIKit
 
 /// The Second screen on the iPad and iPhone (Dec 16 2026): the laptop's calm page for a device propped beside it, made of Today's
 /// own parts. Go anywhere › Second screen opens it; the day shows the time, tasks done of today and Today's list (a row ticks and
-/// opens its task); Next up's Start turns it to the timer (its clock, the task, Stop), and Stop turns it back to the day.
+/// opens its task); Next up's Start turns it to the timer in focus (its clock inside a big ring, the task, Stop), and Stop turns it back to the day.
 /// Screenshots are "second-…" (iPad) and "phone-second-…" (iPhone) in the ui-check log.
 class SecondScreenPadTests: XCTestCase {
     let app = XCUIApplication()
@@ -81,6 +81,11 @@ class SecondScreenPadTests: XCTestCase {
             start.tap()
             XCTAssertTrue(el("s2-clock").waitForExistence(timeout: 10), "the timer's clock")
             XCTAssertTrue(el("s2-timer-task").exists, "the task on the clock")
+            // in focus (Dec 21): the clock sits inside the big ring in the middle of the page
+            let ringBox: CGRect = el("s2-ring").frame
+            let clockBox: CGRect = el("s2-clock").frame
+            XCTAssertTrue(ringBox.height >= 200, "the ring is the biggest thing on the page: \(ringBox)")
+            XCTAssertTrue(ringBox.contains(CGPoint(x: clockBox.midX, y: clockBox.midY)), "the clock is inside the ring: \(ringBox) \(clockBox)")
             shot("timer")
             el("s2-stop").tap()
             XCTAssertTrue(el("s2-tasks").waitForExistence(timeout: 10), "Stop turns it back to the day")

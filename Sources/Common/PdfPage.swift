@@ -52,6 +52,9 @@ struct PdfPage: View {
     @State private var showReading = false
     @State private var shownPage = 0
     @State private var related = Related()
+    /// what else it is linked to (Ideas/BrainLinked.swift), a chip that opens them
+    @State private var links = LinksLoader()
+    @State private var showLinks = false
 
     struct Related {
         var subject: Workstream?
@@ -114,7 +117,8 @@ struct PdfPage: View {
                 }
             }
         }
-        .task(id: path) { shownPage = page ?? 0; load() }
+        .task(id: path) { shownPage = page ?? 0; load(); await links.load([("path", .string(path))], folder: store.folder) }
+        .sheet(isPresented: $showLinks) { LinkedSheet(path: path) { showLinks = false; dismiss() } }
     }
 
     // MARK: pieces
@@ -155,7 +159,8 @@ struct PdfPage: View {
         }
     }
 
-    private var hasRelated: Bool { related.subject != nil || !boards.isEmpty || !related.tasks.isEmpty || !related.decks.isEmpty }
+    private var hasRelated: Bool { related.subject != nil || !boards.isEmpty || !related.tasks.isEmpty || !related.decks.isEmpty || linkCount > 0 }
+    private var linkCount: Int { links.groups(skip: []).reduce(0) { $0 + $1.total } }
 
     private var relatedRow: some View {
         FlowRow(spacing: 6) {
@@ -182,6 +187,11 @@ struct PdfPage: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("pdf-related-cards")
+            }
+            if linkCount > 0 {
+                Button { showLinks = true } label: { Chip(text: "Linked \(linkCount)", icon: "link", color: .secondary) }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("pdf-linked")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

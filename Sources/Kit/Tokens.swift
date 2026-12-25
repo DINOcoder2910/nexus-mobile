@@ -30,6 +30,10 @@ enum Tok {
     static let onAccent = (light: "#FFFFFF", dark: "#08130D")
     /// a done unit's or a chip's background
     static let accentWash = (light: "#EAF4EE", dark: "#15201A")
+    /// the edition's first colour: its mark and name
+    static let brand = (light: "#0F7A49", dark: "#4FD28F")
+    /// the edition's second colour
+    static let brand2 = (light: "#3B5BDB", dark: "#9FB1FF")
     static let claude = (light: "#3B5BDB", dark: "#9FB1FF")
     static let claudeTint = (light: "#E8EDFB", dark: "#1C2040")
     static let late = (light: "#B3261E", dark: "#F2A09A")
@@ -65,4 +69,6 @@ enum Tok {
     static let durStandard: Double = 0.18
     /// a page-sized move; rare
     static let durSlow: Double = 0.28
+    /// the unit of a slow ambient drift (a backdrop's glows): calc(var(--dur-ambient) * 19)
+    static let durAmbient: Double = 1
 }

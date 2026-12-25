@@ -1,4 +1,4 @@
-// covers: Sources/Habits/*.swift, Sources/Common/CaptureSheet.swift, Sources/Screens/PhoneLauncher.swift, Sources/Intents/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/ShutdownSheet.swift, Sources/Screens/PlanTools.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
+// covers: Sources/Habits/*.swift, Sources/Common/CaptureSheet.swift, Sources/Screens/PhoneLauncher.swift, Sources/Intents/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/{ShutdownSheet,WeeklyReviewSheet,PlanTools}.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
 import XCTest
 import UIKit
 
@@ -51,6 +51,16 @@ class HabitsPadTests: XCTestCase {
         sleep(1)
     }
 
+    /// Swipes the page up until `e` can be tapped.
+    func reachDown(_ e: XCUIElement, _ why: String) {
+        var swipes = 0
+        while !(e.waitForExistence(timeout: 2) && e.isHittable) && swipes < 10 {
+            app.swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        XCTAssertTrue(e.exists && e.isHittable, why)
+    }
+
     func waitLabel(_ e: XCUIElement, _ words: String, _ why: String) {
         let has = NSPredicate(format: "label CONTAINS %@", words)
         let x = expectation(for: has, evaluatedWith: e)
@@ -59,10 +69,13 @@ class HabitsPadTests: XCTestCase {
 
     func testHabitsStarterPressesAndSleep() {
         go("habits", "go-p-habits")
-        let starter = app.buttons.matching(identifier: "habit-starter").matching(NSPredicate(format: "label CONTAINS %@", "Drink water")).firstMatch
-        XCTAssertTrue(starter.waitForExistence(timeout: 10), "no Drink water starter on an empty Habits")
+        // the first start: four rings already chosen, Drink water one of them
+        let add = app.buttons["habit-starters-add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "no Start with a few on an empty Habits")
+        XCTAssertEqual(add.label, "Add 4")
+        XCTAssertTrue(app.buttons["habit-starter-1"].firstMatch.isSelected, "Drink water isn't chosen")
         shot("start")
-        starter.tap()
+        add.tap()
         let press = app.buttons["habit-press-drink-water"].firstMatch
         XCTAssertTrue(press.waitForExistence(timeout: 10), "Drink water didn't become a habit")
         press.tap()
@@ -71,13 +84,14 @@ class HabitsPadTests: XCTestCase {
         waitLabel(el("habit-sub-drink-water"), "2 of 8", "two presses are 2 of 8 glasses")
         shot("pressed")
         let log = el("habit-sleep-log")
-        XCTAssertTrue(log.waitForExistence(timeout: 5), "no Log last night")
+        reachDown(log, "no Log last night")
         log.tap()
         let save = app.buttons["habit-sleep-save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 5), "Log last night didn't open")
         save.tap()
-        XCTAssertTrue(el("habit-bars").waitForExistence(timeout: 10), "no sleep bars after logging a night")
-        waitLabel(el("habit-bars"), "8h", "last night is 23:00 to 07:00")
+        let night = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'habit-day-' AND label CONTAINS 'slept 11pm to 7am, 8h'")).firstMatch
+        XCTAssertTrue(night.waitForExistence(timeout: 10), "last night isn't on the clock from 11pm to 7am")
+        waitLabel(log, "Change last night", "the button still says Log")
         shot("sleep")
     }
 
@@ -194,9 +208,17 @@ extension HabitsPadTests {
     /// Drink water still a starter.
     func testCheckInAndReportCard() {
         go("habits", "go-p-habits")
-        let starter = app.buttons.matching(identifier: "habit-starter").matching(NSPredicate(format: "label CONTAINS %@", "Stretch")).firstMatch
-        XCTAssertTrue(starter.waitForExistence(timeout: 10), "no Stretch starter on Habits")
-        starter.tap()
+        // the sample's folder has habits (More to try, under them); an emptied one has the first start's rings
+        let first = app.buttons["habit-starter-7"].firstMatch
+        if first.waitForExistence(timeout: 6) {
+            reachDown(first, "Stretch isn't among the first start's rings")
+            first.tap()
+            app.buttons["habit-starters-add"].firstMatch.tap()
+        } else if !app.buttons["habit-press-stretch"].firstMatch.exists {
+            let starter = app.buttons.matching(identifier: "habit-starter").matching(NSPredicate(format: "label CONTAINS %@", "Stretch")).firstMatch
+            reachDown(starter, "no Stretch under More to try")
+            starter.tap()
+        }
         XCTAssertTrue(app.buttons["habit-press-stretch"].firstMatch.waitForExistence(timeout: 10), "Stretch didn't become a habit")
         go("today", "go-p-today")
         let open = el("shutdown-open")
@@ -255,8 +277,9 @@ extension HabitsPadTests {
     /// Start studying on the Time screen: a class chip and a few words start a timer on that class
     func testStartStudyingByWords() {
         go("time", "go-p-time")
+        app.skipFocusQuestion()
         let words = el("time-study-words")
-        XCTAssertTrue(words.waitForExistence(timeout: 10), "no Start studying on the Time screen")
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "nowhere to say what you are working on, on the Time screen")
         let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "time-study-chip-")).firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 5), "no class chips under Start studying")
         chip.tap()

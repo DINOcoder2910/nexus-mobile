@@ -61,6 +61,7 @@ final class TutorReplayViewController: UIViewController {
         board.showBarsButton.isHidden = true
         board.poll?.invalidate()
         drawer = TutorDrawer(board: board)
+        drawer.mends = false
 
         let title = UILabel()
         title.text = "Replay: " + name
@@ -144,6 +145,7 @@ final class TutorReplayViewController: UIViewController {
                     n += 1
                 case .step(let s):
                     await drawer.draw(s)
+                case .drawing: break
                 }
             }
             if !stopped { await Speaker.shared.untilDone(); drawer.ended() }

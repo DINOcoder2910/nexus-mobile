@@ -52,12 +52,19 @@ struct TaskRow: View {
     var small = false
     /// a task that comes back every day or week, on a day of the Planner: its words in the muted tone
     var quiet = false
+    /// the name at the start of a repeat's line across the Planner's days: two lines of words, a ring as big as the line's others
+    var leads = false
     /// the width a lane's row has, where the days are narrow (nil: room enough): a smaller ring, and words no longer than it
     var column: CGFloat? = nil
     var swipes: Swipes = .drag
     /// a row's own id ("task-card", "task-row"); the subtasks count's ("card-subcount", "row-subcount")
     var testId: String? = nil
     var stepsId: String? = nil
+    /// the hours its menu offers under Give it a time (Home's sky, whose drag this stands in for); none: no such menu
+    var hours: [Int] = []
+    /// Off where a hold is for dragging alone (the Planner's All on the iPhone): there the menu opened first, and a finger that went on
+    /// to a day pressed what the menu had under it ("Done", Dec 24 2026).
+    var menu = true
 
     @State private var asking: Ask?
     @State private var typed = ""
@@ -109,7 +116,7 @@ struct TaskRow: View {
                     if let below { below }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 13)
-                .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: hours.isEmpty ? 88 : 72, alignment: .topLeading) // Home's are only words and chips
                 .background(Kit.page, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(inline ? color.opacity(0.45) : Kit.line, lineWidth: inline ? 1.5 : 1))
                 .shadow(color: .black.opacity(0.04), radius: 2, y: 1)
@@ -117,8 +124,8 @@ struct TaskRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     let tight = small || column != nil
                     HStack(alignment: .top, spacing: tight ? 5 : 7) {
-                        TickRing(task: task, day: day, size: small ? 14 : tight ? 15 : 17, onTick: onTick, testId: tickId)
-                        words(size: small ? 11.5 : laneSize, weight: quiet ? .regular : .medium, lines: small ? 1 : 3)
+                        TickRing(task: task, day: day, size: leads ? 17 : small ? 14 : tight ? 15 : 17, onTick: onTick, testId: tickId)
+                        words(size: leads ? 12.5 : small ? 11.5 : laneSize, weight: quiet ? .regular : .medium, lines: leads ? 2 : small ? 1 : 3)
                         Spacer(minLength: 0)
                         // the words-only card of a task due that day: the Deadlines row leaves it out, so the card flags it
                         if small, let day, task.due == day, !task.isDone(on: day) {
@@ -149,7 +156,7 @@ struct TaskRow: View {
         .contentShape(Rectangle())
         .onTapGesture { tap() }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
-        .contextMenu { TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }) }
+        .modifier(HoldMenu(on: menu) { TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }, hours: hours) })
         .draggable(task.id) {
             HStack(spacing: 7) { SubjectDot(color: color); Text(task.text).font(.nx(.subheadline, .medium)) }
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -540,6 +547,17 @@ struct TaskRow: View {
     }
 }
 
+/// A held row's menu, or none.
+struct HoldMenu<M: View>: ViewModifier {
+    let on: Bool
+    @ViewBuilder let menu: () -> M
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if on { content.contextMenu { menu() } } else { content }
+    }
+}
+
 /// The ring: tap to tick (with its open subtasks) or untick. `day`: the day it is shown on (a Planner card's), which a repeat's
 /// tick is for; today when nil.
 struct TickRing: View {
@@ -551,6 +569,10 @@ struct TickRing: View {
     /// instead of ticking it here (TaskRow's `onTick`)
     var onTick: (() -> Void)? = nil
     var testId: String? = nil
+    /// a ring with no words beside it (a repeat's line in the Planner) says whose and which day's it is
+    var said: String? = nil
+    /// how far past the ring a press still counts
+    var reach: CGFloat = 8
 
     var body: some View {
         let color = store.color(task)
@@ -567,11 +589,11 @@ struct TickRing: View {
             }
             .frame(width: size, height: size)
             .padding(.top, size < 22 ? 0 : 1)
-            .contentShape(Rectangle().inset(by: -8))
+            .contentShape(Rectangle().inset(by: -reach))
         }
         .buttonStyle(.plain)
         .disabled(!store.canEdit(task))
-        .accessibilityLabel(done ? "Mark not done" : "Mark done")
+        .accessibilityLabel((done ? "Mark not done" : "Mark done") + (said.map { ": " + $0 } ?? ""))
         .accessibilityIdentifier(testId ?? "")
     }
 }
@@ -584,6 +606,14 @@ struct TaskMenu: View {
     /// the row's own asks (TaskRow): its words, who it waits on
     var rename: (() -> Void)? = nil
     var waiting: (() -> Void)? = nil
+    /// Give it a time: these hours on `day` (Home's sky)
+    var hours: [Int] = []
+
+    /// The hours still to come of a day that ends at 11 pm.
+    static func hours(from now: Int) -> [Int] {
+        let first = max(7, now / 60 + 1)
+        return first > 22 ? [] : Array(first...22)
+    }
 
     var body: some View {
         let today = store.today
@@ -597,6 +627,7 @@ struct TaskMenu: View {
                 Button { TimeTracker.shared.toggle(task, store: store) } label: { Label(on ? "Stop timer" : "Start timer", systemImage: on ? "stop.circle" : "timer") }
             }
             Divider()
+            if let day, !hours.isEmpty { giveTime(day) }
             if !task.plannedDays.contains(today) {
                 Button { store.plan(task, on: today) } label: { Label("Plan for today", systemImage: "sun.max") }
             }
@@ -620,6 +651,18 @@ struct TaskMenu: View {
             } label: { Label("Move to", systemImage: "arrow.right.square") }
             Divider()
             Button(role: .destructive) { store.delete(task) } label: { Label("Delete", systemImage: "trash") }
+        }
+    }
+
+    @ViewBuilder
+    private func giveTime(_ day: String) -> some View {
+        Menu {
+            ForEach(hours, id: \.self) { h in
+                Button(TimeWords.clockAp(h * 60)) { store.setTime(task, on: day, TimeWords.hm(h * 60)) }
+            }
+        } label: { Label("Give it a time", systemImage: "clock") }
+        if task.time(on: day) != nil {
+            Button { store.setTime(task, on: day, nil) } label: { Label("Any time today", systemImage: "clock.badge.xmark") }
         }
     }
 }

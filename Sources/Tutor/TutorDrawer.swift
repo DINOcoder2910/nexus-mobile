@@ -30,9 +30,17 @@ final class TutorDrawer {
     private var inkPts: [[Double]] = []
     private var labels: [TutorBox] = []
     private var corners: [String: Int] = [:]
+    /// Columns of the grid moved right of a wide picture this turn: the x Claude asked for, and where the column is.
+    private var columns: [Double: Double] = [:]
+    /// Live cards with one part brought forward: all of it back when the explanation is over.
+    private var focused: Set<String> = []
+    /// A drawing Claude wrote that failed is mended, and a good one kept for next time (not in a replay, which only shows the turn again).
+    var mends = true
     /// 1 = as written; higher is faster (a stopped turn finishes at once).
     var pace: Double = 1
     var problems: [String] = []
+    /// How many times a live card did what it was told (the UI check reads it).
+    private(set) var answered = 0
     private let inkLayer = CALayer()
     /// The gestures' layer, the gestures shown while the sentence now being said goes on, and the sentence.
     private let gestureLayer = CALayer()
@@ -73,6 +81,7 @@ final class TutorDrawer {
         frame = f
         flow = f
         pace = 1
+        columns = [:]
         clearBrief(force: true)
     }
 
@@ -123,6 +132,8 @@ final class TutorDrawer {
 
     /// The turn is over: its last gestures stay a moment, then go.
     func ended() {
+        for id in focused { Task { _ = await self.send(id, [.object([("do", .string("focus"))])], "live", quiet: true) } }
+        focused = []
         guard pace < 50 else { return }
         let n = beat
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
@@ -149,6 +160,7 @@ final class TutorDrawer {
         case "graph": res = await graph(s)
         case "chem": res = await chem(s)
         case "widget": res = await widget(s)
+        case "act": await act(s); return
         case "erase": erase(s); return
         case "transform": res = await transform(s)
         case "morph": res = await morph(s)
@@ -212,13 +224,20 @@ final class TutorDrawer {
         let low = flow != nil ? drewAll?.maxY : nil
         // (a block put on a PDF's page goes beside the page, level with where it was put: moved down clear of the pages it would
         // land after the last one)
-        var columns: [[TutorBox]] = []
+        var printed: [[TutorBox]] = []
         for p in board.pdfs.values {
             var pages: [TutorBox] = []
             for f in p.frames { pages.append(TutorBox(f.minX, f.minY, f.width, f.height)) }
-            columns.append(pages)
+            printed.append(pages)
         }
-        let spot = TutorSteps.offPages(TutorSteps.placeBlock(at, size: size, lookup, frame: frame, flow: flow, low: low), size: size, columns: columns)
+        var spot = TutorSteps.offPages(TutorSteps.placeBlock(at, size: size, lookup, frame: frame, flow: flow, low: low), size: size, columns: printed)
+        // a cell beside a picture that came out wider than Claude planned: the column moves right with it, and stays there for the turn
+        if case .point? = at {
+            let col = spot[0]
+            let side = TutorSteps.besideSpot([columns[col] ?? col, spot[1]], size: size, taken: taken)
+            if side[0] != col { columns[col] = side[0] }
+            spot = side
+        }
         return TutorSteps.freeSpot(spot, size: size, taken: taken)
     }
 
@@ -428,6 +447,7 @@ final class TutorDrawer {
     /// drawn (or "w"). A diagram with axes keeps where its own numbers are, so a later step can point at {"in": id, "at": [x, y]}.
     private func widget(_ s: TutorStep) async -> Drawn? {
         guard let raw = s.widget else { return nil }
+        if TutorSteps.liveCards[s.kind ?? ""] != nil { return await liveCard(s, raw) }
         switch await WidgetRender.picture(raw) {
         case .success(let pic):
             let w = s.w ?? pic.w, hh = TutorSteps.jsRound(w * pic.h / pic.w)
@@ -451,6 +471,83 @@ final class TutorDrawer {
             problems.append("widget: " + e.message)
             return nil
         }
+    }
+
+    // MARK: live cards (the laptop's drawer.ts liveCard, liveModel, act)
+
+    /// A card he can take hold of (a drawing with settings, the 3D grapher, a plane, a molecule, a mechanism, a beam), put on the board
+    /// like any tool card and then told what to show.
+    private func liveCard(_ s: TutorStep, _ raw: JSONValue) async -> Drawn? {
+        guard let card = TutorSteps.liveCards[s.kind ?? ""], let start = TutorSteps.liveStart(raw) else { return nil }
+        let size = TutorSteps.estimateSize(s), p = place(s.at, size: size)
+        let id = BoardFormat.newId(taken: board.allIds)
+        let it = ToolCatalog.item(id: id, src: ToolCatalog.builtinSrc(card.tool), x: TutorSteps.jsRound(p[0]), y: TutorSteps.jsRound(p[1]),
+                                  w: size[0], h: size[1] - ToolCatalog.headHeight, state: start.state)
+        board.changeItems("Tutor") { c in
+            c.items.append(it)
+            let meta = c.meta ?? (try? JSONValue.parse(BoardFormat.boardJSON()))
+            if let meta { c.meta = BoardFormat.withFeature(meta, ToolCatalog.feature) }
+        }
+        let b = TutorBox(it.x, it.y, size[0], size[1])
+        show(b)
+        await reveal(id, seconds: 0.5 / pace)
+        if !start.actions.isEmpty {
+            let live = s.kind == "live"
+            let came = await send(id, start.actions, live ? "live" : "widget", quiet: live)
+            if live, mends, let came, let code = raw["code"]?.string {
+                let title = raw["title"]?.string ?? "", bad = came.first ?? nil
+                Task { await self.mend(id, code: code, title: title, bad: bad) }
+            }
+        }
+        return Drawn(box: b, items: [id])
+    }
+
+    /// A drawing Claude wrote: one that fails, or whose words run into each other, is mended once in the background; a good one is kept,
+    /// so it can be used again by its title and Demos lists it.
+    private func mend(_ id: String, code: String, title: String, bad: String?) async {
+        guard !TutorDemo.active else { if let bad { print("tutor: live:", bad) }; return } // (the UI checks never ask Claude)
+        var code = code, left = bad
+        if let bad {
+            let p = RustCore.drawFixPrompt(code: code, problem: bad)
+            let req = ClaudeRequest(model: "sonnet", system: p.system, messages: [.user(p.ask)], maxTokens: 16000, effort: "low")
+            guard let r = try? await ClaudeClient.shared.stream(req, onText: { _ in }), let fixed = RustCore.drawFixed(r.text) else {
+                print("tutor: live: could not be mended:", bad); return
+            }
+            code = fixed
+            guard let came = await send(id, [.object([("do", .string("draw")), ("code", .string(code))])], "live", quiet: true) else { return }
+            left = came.first ?? nil
+        }
+        if let left, left.contains("failed") { print("tutor: live:", left); return }
+        guard !title.isEmpty else { return }
+        let args: [(String, JSONValue)] = [("board", .string(board.path)), ("title", .string(title)), ("code", .string(code))], root = board.root
+        let kept = await Task.detached(priority: .utility) { (try? SharedBackend.shared.call("tutorDrawKeep", args, folder: root)) != nil }.value
+        guard kept else { return }
+        RustCore.keepRecipes(try? FolderAccess.read(root.appendingPathComponent(RustCore.recipesFile)))
+        NotificationCenter.default.post(name: NexusStore.wrote, object: nil, userInfo: ["touched": [RustCore.recipesFile]]) // (sync sends it)
+    }
+
+    /// What to do to a live card, as its sentence is said.
+    private func act(_ s: TutorStep) async {
+        guard case .id(let target)? = s.target, let acts = s.widget?["do"]?.array else { return }
+        let isTool = { (i: String) in self.board.content.items.contains { $0.id == i && $0.type == "tool" } }
+        guard let id = drawn[target]?.items.first(where: isTool) ?? (isTool(target) ? target : nil) else {
+            problems.append("act: " + target + " is not a live card on the board"); return
+        }
+        if let it = board.content.items.first(where: { $0.id == id }) {
+            let r = board.box(of: it)
+            show(TutorBox(r.minX, r.minY, r.width, r.height))
+        }
+        if acts.contains(where: { $0["do"]?.string == "focus" }) { focused.insert(id) }
+        _ = await send(id, acts, "act")
+    }
+
+    /// Actions to a card's page, once it is up; what each came to.
+    private func send(_ id: String, _ actions: [JSONValue], _ what: String, quiet: Bool = false) async -> [String?]? {
+        guard let page = board.toolPage(moving: id) else { problems.append(what + ": the card's page is not here"); return nil }
+        guard let r = await page.send(actions) else { problems.append(what + ": the card did not open in time"); return nil }
+        answered += 1
+        if !quiet { for case let e? in r { problems.append(what + ": " + e) } }
+        return r
     }
 
     /// The formula (with its subscripts) and what the diagram would have been.
