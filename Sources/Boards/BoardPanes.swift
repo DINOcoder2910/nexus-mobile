@@ -9,6 +9,8 @@ struct BoardPanes: View {
     @Environment(SyncService.self) private var sync
     let main: NexusStore.BoardTarget
     @Binding var columns: NavigationSplitViewVisibility
+    /// the tab row, folded over a board, shown or folded again
+    var onTabs: (() -> Void)?
 
     var body: some View {
         BoardHost(target: main, root: store.folder, store: store, onClose: { NavTrace.note("board onClose"); store.openBoard = nil }, onSaved: { path in
@@ -17,7 +19,7 @@ struct BoardPanes: View {
             HandwritingIndex.shared.boardSaved(path, root: store.folder)
         }, onSidebar: {
             withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
-        }, makeScreen: { screen, close in
+        }, onTabs: onTabs, makeScreen: { screen, close in
             let host = UIHostingController(rootView: SidePaneScreen(screen: screen, close: close)
                 .environment(store).environment(calendar).environment(sync).tint(Theme.accent))
             // half the iPad's width: the screens lay out as they do on a narrow screen (the Planner stacks its days, and so on)

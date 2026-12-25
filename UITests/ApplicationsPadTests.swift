@@ -98,6 +98,7 @@ final class ApplicationsPadTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the school's page didn't open")
         sleep(2)
         shot("pad-apps-school")
+        XCTAssertFalse(app.navigationBars["Claude"].exists, "the school's page is called Claude in its bar")
         // the Result card (Dec 7): the portal saved through the laptop's backend; a result where this iPad's core records one
         let portal = app.buttons["school-portal"].firstMatch
         XCTAssertTrue(portal.waitForExistence(timeout: 5), "the school's page has no Result card with its portal")

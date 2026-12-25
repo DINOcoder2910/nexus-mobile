@@ -134,11 +134,11 @@ final class RichTextTests: XCTestCase {
     /// moves it down by the row's height (its buttons plus 8 pt of padding; folded, nothing), so the spot moves down with it.
     func onBoard(_ dx: CGFloat, _ dy: CGFloat) -> XCUICoordinate {
         let w = app.windows.firstMatch
-        // over a board the row folds by itself to its handle (Dec 17 2026), which takes no room (Dec 18 2026)
+        // over a board the row folds by itself (Dec 17 2026) and takes no room (Dec 18 2026)
         let add = app.buttons["tabs-add"].firstMatch
         let unfold = app.buttons["tabs-unfold"].firstMatch
         var row: CGFloat = 0
-        // (folded, it takes no room: its handle sits in the status bar's strip, Dec 18 2026)
+        // (folded, it takes no room: the board's own bar brings it back, Dec 24 2026)
         if add.exists { row = add.frame.height + 8 } else if unfold.exists { row = 0 }
         let shift = w.frame.height > 0 ? row / w.frame.height : 0
         return w.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: dy + shift))

@@ -1,6 +1,12 @@
 import UIKit
 import NexusCore
 
+/// What the app did, in its log of a UI test run (ui-results' StandardOutputAndStandardError-app…, tools/ci/simlog); nothing otherwise.
+enum TestTrace {
+    private static let on = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-NexusTest") }
+    static func note(_ words: @autoclosure () -> String) { if on { print(words()) } }
+}
+
 /// Set-ups only the UI check asks for (UITests/, ui-check.yml), by a launch argument; a normal launch never has one.
 @MainActor
 enum TestHooks {

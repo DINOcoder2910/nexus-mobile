@@ -91,7 +91,8 @@ class PlannerAllTests: XCTestCase {
         shot("planall-scrolled-\(mode)")
         let from = row.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
         let to = days.element(boundBy: 3).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        from.press(forDuration: 1.0, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
+        // (held longer, a slow Mac opens the task's hold menu before the finger moves, and nothing is dragged)
+        from.press(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
         let gone = NSPredicate { _, _ in self.noDay() == before - 1 }
         expectation(for: gone, evaluatedWith: nil)
         waitForExpectations(timeout: 10)

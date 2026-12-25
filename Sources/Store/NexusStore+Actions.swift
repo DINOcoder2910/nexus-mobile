@@ -28,8 +28,10 @@ extension NexusStore {
             reload()
             didWrite(touched: paths + [Self.actionsFile])
             toast = Toast(message: r["words"]?.string ?? "Undone")
+            TestTrace.note("UNDO done, wrote \(paths)")
             return true
         } catch {
+            TestTrace.note("UNDO not done: \(error)")
             toast = Toast(message: "\(error)")
             return false
         }

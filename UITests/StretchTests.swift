@@ -101,8 +101,8 @@ class StretchTests: XCTestCase {
 
     func bar(_ label: String) -> XCUIElement { all("stretch").matching(NSPredicate(format: "label == %@", label)).firstMatch }
 
-    func see(_ label: String, _ why: String) {
-        if bar(label).waitForExistence(timeout: 12) { return }
+    func see(_ label: String, _ why: String, _ wait: TimeInterval = 12) {
+        if bar(label).waitForExistence(timeout: wait) { return }
         let there: [String] = all("stretch").allElementsBoundByIndex.map(\.label)
         // what the last fingers did, as the app heard it (StretchTouch.swift)
         let heard: String = el("stretch-days").value as? String ?? ""
@@ -126,7 +126,10 @@ class StretchTests: XCTestCase {
         // the bar moves at once and is saved after: the message there can still be the change before's
         sleep(2)
         let b = el("toast-undo-action")
-        XCTAssertTrue(b.waitForExistence(timeout: 8), "no Undo on the bar")
+        // (its Undo comes once the change is written, behind whatever the backend is reading: seconds on CI's Macs)
+        XCTAssertTrue(b.waitForExistence(timeout: 30), "no Undo on the bar")
+        // the closing editor has a copy of the bar
+        sleep(1)
         b.tap()
         sleep(1)
     }
@@ -159,15 +162,15 @@ class StretchTests: XCTestCase {
         let math = bar(name("Math IA", -1, 3))
         let middle = math.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
         let each: CGFloat = el("stretch-days").frame.width / 7
-        middle.press(forDuration: 0.7, thenDragTo: middle.withOffset(CGVector(dx: each, dy: 0)))
+        middle.press(forDuration: 0.7, thenDragTo: middle.withOffset(CGVector(dx: each, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.4)
         see(name("Math IA", 0, 4), "a hold and a drag didn't move it a day")
 
         // drag its end a day on: no hold needed
         let end = column(4).withOffset(CGVector(dx: each / 2 - 10, dy: 0))
-        end.press(forDuration: 0.05, thenDragTo: end.withOffset(CGVector(dx: each, dy: 0)))
+        end.press(forDuration: 0.05, thenDragTo: end.withOffset(CGVector(dx: each, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.4)
         see(name("Math IA", 0, 5), "dragging its end didn't make it a day longer")
         undo()
-        see(name("Math IA", 0, 4), "Undo didn't put its end back")
+        see(name("Math IA", 0, 4), "Undo didn't put its end back", 30)
 
         // done, from its editor
         tapBar(name("Math IA", 0, 4))
@@ -176,14 +179,14 @@ class StretchTests: XCTestCase {
         let ticked = all("stretch").matching(NSPredicate(format: "label == %@ AND value == 'done'", name("Math IA", 0, 4))).firstMatch
         XCTAssertTrue(ticked.waitForExistence(timeout: 12), "it isn't marked done")
         undo()
-        XCTAssertTrue(ticked.waitForNonExistence(timeout: 12), "Undo left it done")
+        XCTAssertTrue(ticked.waitForNonExistence(timeout: 30), "Undo left it done")
 
         // taken off, and back with Undo
         tapBar(made)
         el("stretch-remove").tap()
         XCTAssertTrue(bar(made).waitForNonExistence(timeout: 12), "it wasn't taken off")
         undo()
-        see(made, "Undo didn't bring it back")
+        see(made, "Undo didn't bring it back", 30)
 
         span("Month")
         see(name("Math IA", 0, 4), "the Planner's Month has no bar")
