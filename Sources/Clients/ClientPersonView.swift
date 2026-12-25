@@ -729,6 +729,7 @@ private struct ClientComputersSheet: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("client-computers-done") }
                 }
         }
-        .presentationDetents([.medium, .large])
+        // (when they use it is a page to read: half a sheet showed two of its days)
+        .presentationDetents(page.hasActivity ? [.large] : [.medium, .large])
     }
 }
