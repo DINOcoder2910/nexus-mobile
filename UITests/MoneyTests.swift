@@ -185,8 +185,7 @@ class MoneyPadTests: XCTestCase {
         if !el("brand-note").waitForExistence(timeout: 4) && !messagesTab.isSelected { messagesTab.tap() }
         let noteField = el("brand-note")
         XCTAssertTrue(noteField.waitForExistence(timeout: 8), "no box for what they said")
-        noteField.tap()
-        noteField.typeText("Asked for a price for the site\n")
+        writeWords("Asked for a price for the site\n", in: "brand-note", app)
         XCTAssertTrue(app.staticTexts["Asked for a price for the site"].firstMatch.waitForExistence(timeout: 10), "what they said isn't kept")
         shot("brand-4-messages")
     }

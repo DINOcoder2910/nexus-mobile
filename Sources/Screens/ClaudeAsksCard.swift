@@ -88,10 +88,7 @@ struct ClaudeAsksCard: View {
             Text(Self.linked(a.context)).font(.nx(.callout)).foregroundStyle(Kit.muted).tint(Theme.accent)
         }
         if store.snapshot.readOnlyReason == nil {
-            TextField("Your answer", text: text, axis: .vertical)
-                .textFieldStyle(.kit)
-                .lineLimit(2...6)
-                .accessibilityIdentifier("claude-ask-box-\(a.id)")
+            WrittenField(text: text, placeholder: "Your answer", oneLine: false, minHeight: 44, boxed: true, id: "claude-ask-box-\(a.id)")
             HStack(spacing: 8) {
                 Button("Answer") { save(a, said, among: asks) }
                     .mainButton()

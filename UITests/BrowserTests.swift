@@ -153,13 +153,8 @@ class BrowserTests: XCTestCase {
         }
         XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add a note… on a pin's hold menu")
         add.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Add a note… asked for nothing")
-        let field = alert.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "the note box has no field")
-        field.tap()
-        field.typeText("Sign-in issue: use the school account")
-        alert.buttons["Save"].firstMatch.tap()
+        writeWords("Sign-in issue: use the school account", in: "browser-pin-note-words", app)
+        app.buttons["browser-pin-note-ok"].firstMatch.tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Sign-in issue")).firstMatch.waitForExistence(timeout: 5), "the new note isn't under the pin")
         shot("browser-pin-notes")
     }

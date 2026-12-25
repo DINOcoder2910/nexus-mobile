@@ -19,7 +19,7 @@ struct FeedbackSheet: View {
     @State private var picked: [PhotosPickerItem] = []
     @State private var snapping = false
     @State private var took = false
-    @FocusState private var focused: Bool
+    @State private var focused = false
 
     private var words: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSend: Bool { !words.isEmpty || !pictures.isEmpty }
@@ -28,10 +28,7 @@ struct FeedbackSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("An app issue or a wish", text: $text, axis: .vertical)
-                        .lineLimit(3...8)
-                        .focused($focused)
-                        .accessibilityIdentifier("feedback-input")
+                    WrittenField(text: $text, placeholder: "An app issue or a wish", oneLine: false, minHeight: 72, id: "feedback-input", focus: $focused)
                 } footer: {
                     Text("Goes to Ideas › App feedback, from \(start.screen) on this \(Device.name)\(pictures.isEmpty ? "" : pictures.count == 1 ? ", with the picture" : ", with the \(pictures.count) pictures"). Claude works through them when you ask.")
                         .accessibilityIdentifier("feedback-where")
@@ -228,6 +225,7 @@ extension Screen {
         case .mail: return "Mail"
         case .youtube: return "YouTube"
         case .habits: return "Habits"
+        case .stickyNotes: return "Sticky notes"
         case .printer: return "3D printer"
         case .notices: return "Notifications"
         case .history: return "History"

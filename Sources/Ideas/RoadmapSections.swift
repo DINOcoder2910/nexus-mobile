@@ -62,15 +62,15 @@ struct RoadmapSections: View {
                 Image(systemName: icon(stands)).foregroundStyle(stands == "waiting" ? Theme.late : stands == "built" ? Theme.accent : .secondary)
                     .frame(width: 22).padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(x.shownTitle)
+                    Text(written: x.shownTitle, links: false)
                     if stands == "waiting", let q = Roadmap.get(x, "waits") {
-                        Text("Asks you: \(q)").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.late).accessibilityIdentifier("roadmap.waits")
+                        Text(written: "Asks you: \(q)").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.late).accessibilityIdentifier("roadmap.waits")
                     }
                     let facts = factsOf(x, stands)
                     if !facts.isEmpty { Text(facts).font(.nx(.caption)).foregroundStyle(.secondary) }
                     if let a = Roadmap.get(x, "answer") {
                         let on: String = Roadmap.get(x, "answered").map { " " + $0 } ?? ""
-                        Text("You answered\(on): \(a)").font(.nx(.footnote)).foregroundStyle(Theme.claude).accessibilityIdentifier("roadmap.answered")
+                        Text(written: "You answered\(on): \(a)").font(.nx(.footnote)).foregroundStyle(Theme.claude).accessibilityIdentifier("roadmap.answered")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,12 +89,7 @@ struct RoadmapSections: View {
             }
             if stands == "waiting" {
                 HStack(spacing: 8) {
-                    TextField("Your answer", text: Binding(get: { answers[x.id] ?? "" }, set: { answers[x.id] = $0 }), axis: .vertical)
-                        .lineLimit(1...4)
-                        .textFieldStyle(.kit)
-                        .submitLabel(.send)
-                        .onSubmit { send(x) }
-                        .accessibilityIdentifier("roadmap.answer")
+                    WrittenField(text: Binding(get: { answers[x.id] ?? "" }, set: { answers[x.id] = $0 }), placeholder: "Your answer", boxed: true, id: "roadmap.answer", hint: "send") { send(x) }
                     Button("Answer") { send(x) }
                         .mainButton().controlSize(.small)
                         .disabled((answers[x.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.error != nil)

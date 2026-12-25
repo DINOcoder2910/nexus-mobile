@@ -40,6 +40,14 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var onReloaded: (() -> Void)?
     /// Runs once, when the page has loaded and has its words: a tap that came before (RichTextField), which the page never saw.
     var onLoaded: (() -> Void)?
+    /// Return in a one-line field.
+    var onSubmit: (() -> Void)?
+    /// focus() was asked before the page had loaded: done once it has.
+    private var focusWhenLoaded = false
+    /// The app's data, for a text box's /task and task chips (a board block has its board's).
+    weak var fieldStore: NexusStore?
+    /// Tasks made from these words: what he had written, by task id, put back when the task is taken back.
+    var made: [String: String] = [:]
     let web: RichWebView
     private(set) var loaded = false
     private var waiting: [String] = []
@@ -84,9 +92,15 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.removeFromSuperview()
         web.transform = .identity
         web.accessory = nil
+        web.onReturn = nil
+        web.scrollView.isScrollEnabled = false
+        web.scrollView.contentOffset = .zero
         session = nil
         web.session = nil
-        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil; onLoaded = nil
+        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil; onLoaded = nil; onSubmit = nil
+        focusWhenLoaded = false
+        fieldStore = nil
+        made = [:]
         web.accessibilityIdentifier = nil
         state = State()
         contentHeight = 0
@@ -135,10 +149,11 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
 
     /// The block's words into the page. caret: "start" | "end" | "all", or a range (markdown offsets).
-    func open(md: String, jsonl: String?, look: [String: Any], caret: Any, chem: Bool, review: Bool, locked: Bool, lang: String?, marked: [NSRange], spanish: [[String]] = [], focus: Bool = true) {
+    func open(md: String, jsonl: String?, look: [String: Any], caret: Any, chem: Bool, review: Bool, locked: Bool, lang: String?, marked: [NSRange], spanish: [[String]] = [], focus: Bool = true, line: Bool = false, hint: String? = nil, chat: Bool = false) {
         let o: [String: Any] = [
             "md": md, "jsonl": jsonl ?? NSNull(), "look": look, "caret": caret, "chem": chem, "review": review, "locked": locked,
             "lang": lang ?? NSNull(), "marked": marked.map { [$0.location, NSMaxRange($0)] }, "spanish": spanish.map(RichEditor.spanishRow), "focus": focus,
+            "line": line, "hint": hint ?? NSNull(), "chat": chat,
         ]
         call("rich.open(\(RichEditor.lit(o)))")
     }
@@ -157,11 +172,15 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     static func spanishRow(_ r: [String]) -> [Any] { [Int(r[0]) ?? 0, Int(r[1]) ?? 0, r.count > 2 ? r[2] : "error"] }
 
     func focus() {
+        if !loaded { focusWhenLoaded = true }
         RichWebView.focusing = true
         web.becomeFirstResponder()
         call("rich.focus()")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { RichWebView.focusing = false }
     }
+
+    /// Return on an attached keyboard sends (Claude's box), and Shift+Return is the page's new line. Through the page, so the last letters are in.
+    func sendsOnReturn() { web.onReturn = { [weak self] in self?.call("rich.submit()") } }
 
     func blur() { call("rich.blur()"); web.resignFirstResponder() }
 
@@ -198,6 +217,9 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             if !first || w.isEmpty { session?.richReloaded(); onReloaded?() }
             let early = onLoaded; onLoaded = nil
             early?()
+            if focusWhenLoaded { focusWhenLoaded = false; focus() }
+        case "submit":
+            onSubmit?()
         case "change":
             if let md = m["md"] as? String { session?.richChanged(md); onChange?(md) }
         case "focus":
@@ -231,8 +253,14 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             session?.richSized()
             onSize?(contentHeight)
         case "key":
-            if let name = m["name"] as? String { session?.perform(name) }
+            if let name = m["name"] as? String {
+                // (Esc in a text box outside a board: the typing ends)
+                if session == nil, name == "done" { blur() } else { session?.perform(name) }
+            }
+        case "taskAsk":
+            if let id = (m["id"] as? NSNumber)?.intValue { askForTask(id, words: m["words"] as? String ?? "", kind: m["kind"] as? String ?? "task") }
         case "open":
+            if let id = m["task"] as? String { openTask(id); return }
             // a chip or link in the words (a place opens Google Maps, a web link its page): only web addresses leave the app
             if let s = m["url"] as? String, let u = URL(string: s), ["https", "http"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
         default: break
@@ -296,14 +324,23 @@ final class RichWebView: WKWebView {
     weak var session: WritingSession?
     /// The view over the keyboard while this page is being typed in.
     var accessory: UIView?
+    /// Return on an attached keyboard, taken before the page (RichEditor.sendsOnReturn).
+    var onReturn: (() -> Void)?
 
     /// True while the app focuses the page itself (a block just opened): the keyboard comes up although no finger is on the page.
     static var focusing = false
 
     override var keyCommands: [UIKeyCommand]? {
         // a text box outside a board (no session): the page's own keys (⌘B, ⌘I, …) do the work
-        session == nil ? nil : BlockTextView.blockKeys(#selector(richKey(_:)))
+        if session != nil { return BlockTextView.blockKeys(#selector(richKey(_:))) }
+        guard onReturn != nil else { return nil }
+        // (a key command answers an attached keyboard only: the on-screen Return stays the page's)
+        let send = UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(returnKey))
+        send.wantsPriorityOverSystemBehavior = true
+        return [send]
     }
+
+    @objc private func returnKey() { onReturn?() }
 
     @objc func richKey(_ sender: UIKeyCommand) {
         guard let action = sender.propertyList as? String else { return }

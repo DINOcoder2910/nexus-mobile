@@ -348,7 +348,7 @@ final class SpanishPadTests: XCTestCase {
         el("spanish-s-done").tap()
         XCTAssertTrue(el("spanish-s-text").waitForExistence(timeout: 10), "Done didn't lead to the tutor's step")
         type("spanish-s-on-in", "iba a la playa")
-        type("spanish-s-note-in", "Una vez, ya terminado: fui, no iba")
+        writeWords("Una vez, ya terminado: fui, no iba", in: "spanish-s-note-in", app)
         hideKeyboard()
         el("spanish-s-add").tap()
         XCTAssertTrue(el("spanish-s-note").waitForExistence(timeout: 5), "her note wasn't added")

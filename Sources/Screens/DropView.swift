@@ -138,15 +138,9 @@ struct DropView: View {
 
     private var asking: some View {
         list
-        .alert(bankingTitle, isPresented: bankingShown) {
-            TextField("Who they're from, which subject", text: $bankNote)
-                .accessibilityIdentifier("drop-bank-note")
-            Button("Sort them") { if let b = banking { toBank(b, bankNote) } }
-                .accessibilityIdentifier("drop-bank-go")
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Claude puts the pages together into papers and markschemes and files each paper's questions. Running now shows how far it got.")
-        }
+        .writtenAsk(bankingTitle, isPresented: bankingShown, text: $bankNote, placeholder: "Who they're from, which subject", id: "drop-bank-note",
+                    message: "Claude puts the pages together into papers and markschemes and files each paper's questions. Running now shows how far it got.",
+                    save: "Sort them", saveId: "drop-bank-go") { if let b = banking { toBank(b, bankNote) } }
         .alert("Make a task from this file", isPresented: taskShown) {
             TextField("What to do", text: $taskText)
             Button("Make the task") { if let i = makingTask { makeTask(i, taskText) } }

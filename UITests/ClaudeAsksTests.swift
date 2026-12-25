@@ -77,8 +77,7 @@ class ClaudeAsksTests: XCTestCase {
         XCTAssertTrue(box.waitForExistence(timeout: 5), "the question didn't open")
         sleep(1)
         shot("asks-\(mode)")
-        box.tap()
-        box.typeText("50 sheets")
+        writeWords("50 sheets", in: "claude-ask-box-tdq1", app)
         let send = app.buttons["claude-ask-send-tdq1"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 5), "no Answer button")
         send.tap()

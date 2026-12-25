@@ -349,7 +349,7 @@ final class WritingViewController: UIViewController, UITableViewDataSource, UITa
         body.numberOfLines = 6
         body.font = written ? .italicSystemFont(ofSize: 14) : .systemFont(ofSize: 14)
         body.textColor = written ? .secondaryLabel : .label
-        body.text = written ? "Handwritten comment" : (m.string("text") ?? "")
+        body.text = written ? "Handwritten comment" : WrittenLine.plain(m.string("text") ?? "")
         let replies = BoardMarks.replies(m)
         var rows: [UIView] = [head, body]
         if !replies.isEmpty {
@@ -357,7 +357,7 @@ final class WritingViewController: UIViewController, UITableViewDataSource, UITa
             r.font = .systemFont(ofSize: 13)
             r.textColor = .secondaryLabel
             r.numberOfLines = 8
-            r.text = replies.map { "\($0.by): \($0.text ?? "(written)")" }.joined(separator: "\n")
+            r.text = replies.map { "\($0.by): \($0.text.map(WrittenLine.plain) ?? "(written)")" }.joined(separator: "\n")
             rows.append(r)
         }
         let id = m.id

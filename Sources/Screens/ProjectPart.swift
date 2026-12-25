@@ -163,12 +163,12 @@ struct ProjectPart: View {
                 Spacer(minLength: 0)
             }
             if let goal = standing.goal {
-                Text(goal).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+                Text(written: goal).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
             }
             if let next = standing.next {
                 let due = standing.nextDue.flatMap { Days.isIso($0) ? $0 : nil }
                 let late = due.map { Days.between(store.today, $0) < 0 } ?? false
-                (Text("Next: ").foregroundStyle(Kit.muted) + Text(next).bold().foregroundStyle(Kit.ink)
+                (Text("Next: ").foregroundStyle(Kit.muted) + Text(written: next).bold().foregroundStyle(Kit.ink)
                     + Text(due.map { ", due " + Days.label($0) } ?? "").foregroundStyle(late ? Theme.soon : Kit.muted))
                     .font(.nx(.callout))
             } else {
@@ -189,15 +189,12 @@ struct ProjectPart: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(q.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
             if !a.context.isEmpty || a.by != nil {
-                Text([a.context, a.by.map { "from \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text(written: [a.context, a.by.map { "from \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
             if editable {
                 HStack(alignment: .bottom, spacing: 8) {
-                    TextField("Your answer", text: typed, axis: .vertical)
-                        .lineLimit(1...5)
-                        .textFieldStyle(.kit)
-                        .accessibilityIdentifier("project-answer-box")
+                    WrittenField(text: typed, placeholder: "Your answer", oneLine: false, minHeight: 24, boxed: true, id: "project-answer-box")
                     Button("Answer") { answer(q) }
                         .mainButton()
                         .disabled(typed.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -296,9 +293,9 @@ struct ProjectPart: View {
                 if let k = l.kind { kindChip(k) }
                 Spacer(minLength: 0)
             }
-            let gist = Projects.gist(l.text)
+            let gist = Projects.written(l.text)
             if !gist.isEmpty || l.by != nil {
-                Text([gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
+                Text(written: [gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
                     .font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)
             }
         }

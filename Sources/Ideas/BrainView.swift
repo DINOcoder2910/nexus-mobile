@@ -559,7 +559,7 @@ struct BrainItemPage: View {
                 Section { Image(uiImage: img).resizable().scaledToFit().frame(maxHeight: 360).clipShape(RoundedRectangle(cornerRadius: 10)) }
             }
             if !words.isEmpty {
-                Section { Text((try? AttributedString(markdown: words, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(words)).textSelection(.enabled) }
+                Section { Text(written: words).textSelection(.enabled) }
             }
             if let u = item.url, let url = URL(string: u) {
                 Section { Link(destination: url) { Label(u, systemImage: "arrow.up.right.square").lineLimit(1) } }
@@ -646,7 +646,7 @@ struct BrainTopicPage: View {
                 if !p.aliases.isEmpty { Text("Also called " + p.aliases.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(.secondary) }
                 if !p.tags.isEmpty { Label(p.tags.joined(separator: ", "), systemImage: "tag").font(.nx(.footnote)).foregroundStyle(.secondary).accessibilityIdentifier("brain.page.tags") }
                 if !p.updated.isEmpty { asOf(p) }
-                if !p.notes.isEmpty { Text((try? AttributedString(markdown: p.notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(p.notes)).accessibilityIdentifier("brain.page.notes") }
+                if !p.notes.isEmpty { Text(written: p.notes).accessibilityIdentifier("brain.page.notes") }
                 if !p.hasPage { Text("No page yet: Claude makes one the first time it writes about \(p.name).").font(.nx(.footnote)).foregroundStyle(.secondary) }
             }
             if !p.log.isEmpty {
@@ -654,7 +654,7 @@ struct BrainTopicPage: View {
                     ForEach(p.log) { l in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(l.day.isEmpty ? "" : Days.label(l.day)).font(.nx(.caption)).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
-                            Text(l.text)
+                            Text(written: l.text)
                         }
                     }
                 }

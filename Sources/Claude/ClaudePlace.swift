@@ -256,11 +256,7 @@ struct ClaudeAskBox: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "sparkles").foregroundStyle(Theme.claude).accessibilityHidden(true)
-            TextField("Ask or tell Claude anything…", text: $ask)
-                .submitLabel(.send)
-                .onSubmit { if !words.isEmpty { send() } }
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("claude-ask")
+            WrittenField(text: $ask, placeholder: "Ask or tell Claude anything…", id: "claude-ask", hint: "send") { if !words.isEmpty { send() } }
             Button { send() } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 16, weight: .semibold))

@@ -30,7 +30,7 @@ struct SuggestionsSection: View {
                     .font(.nx(.caption)).padding(.horizontal, 7).padding(.vertical, 2)
                     .foregroundStyle(rule == nil ? Color.secondary : Theme.claude)
                     .background(Capsule().fill(Color.secondary.opacity(0.12)))
-                Text(x.shownTitle).font(.nx(.body).weight(.medium))
+                Text(written: x.shownTitle, links: false).font(.nx(.body).weight(.medium))
             }
             if let t = x.title, t != x.text { Text(x.text).font(.nx(.callout)) }
             if let why = Roadmap.get(x, "why") {

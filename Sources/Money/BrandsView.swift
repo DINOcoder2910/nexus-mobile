@@ -160,7 +160,7 @@ struct BrandPage: View {
                 }
                 if !s(i, "value").isEmpty { Text(s(i, "value")).font(.nx(.callout)).foregroundStyle(Kit.ink) }
                 if !s(i, "count").isEmpty { Text(Self.countLine(i)).font(.nx(.caption)).foregroundStyle(Kit.muted) }
-                if !s(i, "note").isEmpty { Text(s(i, "note")).font(.nx(.caption)).foregroundStyle(Kit.muted) }
+                if !s(i, "note").isEmpty { Text(written: s(i, "note")).font(.nx(.caption)).foregroundStyle(Kit.muted) }
                 if !url.isEmpty { Text(Self.host(url)).font(.nx(.caption)).foregroundStyle(Theme.accent) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,7 +195,7 @@ struct BrandPage: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s(st, "title")).font(.nx(.callout, .semibold))
-                        Text(s(st, "next").isEmpty ? "no next step yet" : "next: \(s(st, "next"))").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                        Text(written: s(st, "next").isEmpty ? "no next step yet" : "next: \(s(st, "next"))").font(.nx(.caption)).foregroundStyle(Kit.muted)
                     }
                     Spacer()
                     Button("Unlink") { Task { await run("brandSet", [("brand", .string(slug)), ("unlink", .string(s(st, "id")))]) } }.buttonStyle(.borderless).font(.nx(.caption))
@@ -243,9 +243,7 @@ struct BrandPage: View {
             Picker("Where", selection: $via) {
                 ForEach(["WhatsApp", "Instagram", "Call", "Meeting", "Email"], id: \.self) { Text($0).tag($0) }
             }
-            TextField("What they said, in a line…", text: $note)
-                .onSubmit { Task { await addNote() } }
-                .accessibilityIdentifier("brand-note")
+            WrittenField(text: $note, placeholder: "What they said, in a line…", id: "brand-note") { Task { await addNote() } }
             Button("Add") { Task { await addNote() } }.disabled(note.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("brand-note-go")
         } header: { SectionTitle(title: "What they said") } footer: { Text("Their mail is in Mail; the laptop's brand page lists it and can look through WhatsApp for you, never sending.").font(.nx(.caption)) }
         if !said.isEmpty {
@@ -265,7 +263,7 @@ struct BrandPage: View {
     private func updateRow(_ u: JSONValue) -> some View {
         let kind = s(u, "from") == "them" ? (s(u, "via").isEmpty ? "they said" : "\(s(u, "via")) said") : s(u, "kind")
         return VStack(alignment: .leading, spacing: 2) {
-            Text(s(u, "text")).font(.nx(.callout))
+            Text(written: s(u, "text")).font(.nx(.callout))
             Text("\(s(u, "date")) · \(kind)").font(.nx(.caption)).foregroundStyle(Kit.muted)
         }
         .accessibilityIdentifier("brand-update")

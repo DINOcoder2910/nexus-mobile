@@ -578,6 +578,7 @@ struct GoAnywhereSheet: View {
         if s.introCourse {
             place(IntroCourse.id, IntroCourse.name, "atom", .learn(IntroCourse.id, ""), sub: "motion, forces, momentum and energy, a topic at a time", also: "physics course lessons mechanics learn")
         }
+        if s.isDataFolder { place("stickies", "Sticky notes", "note.text", .stickyNotes, sub: "the notes on your laptop's desktop", also: "stickies post-it") }
         if s.isDataFolder { place("printer", "3D printer", "printer", .printer, sub: "live, its camera, the print archive") }
         if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }

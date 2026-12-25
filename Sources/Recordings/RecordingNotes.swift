@@ -9,7 +9,7 @@ struct RecordingNotesSheet: View {
     @State private var rec = RecordingService.shared
     @State private var text = ""
     @State private var asTask = false
-    @FocusState private var focused: Bool
+    @State private var focused = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -37,7 +37,7 @@ struct RecordingNotesSheet: View {
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(n.task ? "A task: make it a note" : "A note: make it a task")
-                                Text(n.text).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(written: n.text).frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("rec-note")
@@ -53,12 +53,7 @@ struct RecordingNotesSheet: View {
                     }
                     .softButton().tint(asTask ? Theme.accent : .secondary)
                     .accessibilityIdentifier("rec-note-kind")
-                    TextField(asTask ? "Something to do…" : "Write a note…", text: $text)
-                        .textFieldStyle(.kit)
-                        .focused($focused)
-                        .submitLabel(.send)
-                        .onSubmit(add)
-                        .accessibilityIdentifier("rec-note-field")
+                    WrittenField(text: $text, placeholder: asTask ? "Something to do…" : "Write a note…", boxed: true, id: "rec-note-field", hint: "send", staysOpen: true, focus: $focused, onSubmit: add)
                     Button(action: add) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
                         .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || rec.active == nil)
                         .accessibilityLabel("Add the note").accessibilityIdentifier("rec-note-add")

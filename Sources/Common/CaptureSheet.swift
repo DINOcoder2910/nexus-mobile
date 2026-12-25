@@ -11,6 +11,10 @@ struct CaptureSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let start: NexusStore.CaptureStart
+    /// for a place that keeps the task (a sticky note): opens as a task, closes on Add and says which task it made (id, title)
+    var onAdded: ((String, String) -> Void)? = nil
+    /// with `onAdded`: opens as a task. False (/capture in a text box) lets it read the words as Capture does
+    var asTask = true
 
     @State private var title = ""
     /// the line as read, and where it lands (updated as it is typed)
@@ -66,7 +70,7 @@ struct CaptureSheet: View {
     @State private var stretch: StretchLine?
     @State private var stretchFor = ""
     /// the box opens with the caret in it, which also brings it up from under the keyboard and the box at the sheet's foot
-    @FocusState private var fixFocused: Bool
+    @State private var fixFocused = false
     struct ProjChip: Identifiable, Equatable { let id: String; let name: String; let last: String }
     private static let projChips = 6
     /// the last written to first, then by name
@@ -327,6 +331,7 @@ struct CaptureSheet: View {
             .onAppear {
                 if title.isEmpty, let text = start.text { title = text }
                 if photo == nil, let d = start.photo, let img = UIImage(data: d) { photo = img }
+                if onAdded != nil && asTask { kindPick = "task" }
                 reparse()
                 // the Action button's Capture anything, Go's Photo and the +'s Photo open on the camera; else the keyboard is up
                 if start.camera && !opened && UIImagePickerController.isSourceTypeAvailable(.camera) { snapping = true } else { focused = true }
@@ -348,7 +353,7 @@ struct CaptureSheet: View {
             .photosPicker(isPresented: $library, selection: $photoItems, maxSelectionCount: 30, matching: .images)
             .onChange(of: title) {
                 reparse()
-                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = nil; projPicked = false; projPick = nil }
+                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = onAdded != nil && asTask ? "task" : nil; projPicked = false; projPick = nil }
             }
             .onChange(of: photoItems) {
                 let items = photoItems
@@ -930,10 +935,8 @@ struct CaptureSheet: View {
                 Text("Working on it…").font(.nx(.callout)).foregroundStyle(Kit.muted)
             } else if fixing {
                 HStack(spacing: 8) {
-                    TextField("What should it do instead?", text: $fixText)
-                        .textFieldStyle(.kit).submitLabel(.go).focused($fixFocused).onSubmit { sortAgain() }
+                    WrittenField(text: $fixText, placeholder: "What should it do instead?", boxed: true, id: "capture-fix-field", hint: "go", focus: $fixFocused) { sortAgain() }
                         .onAppear { fixFocused = true }
-                        .accessibilityIdentifier("capture-fix-field")
                     Button("Redo") { sortAgain() }.font(.nx(.callout, .semibold)).disabled(fixText.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("capture-fix-go")
                 }
@@ -1060,24 +1063,33 @@ struct CaptureSheet: View {
         let p = parsed
         guard p.kind == .task, p.ok else { return }
         let ws = effWorkstream
-        guard let id = store.add(title: p.title, workstream: ws, parent: parent, due: effDue, plan: effPlan, key: effKey, est: effEst,
-                                 extras: p.facts) else { return }
-        // the `; a; b` subtasks, each with its own facts, under the task just added
-        var subs = 0
-        for s in p.subtasksToAdd {
-            let sid = store.add(title: s.title, workstream: ws, parent: store.task(id), due: s.facts.due, plan: s.facts.planEntries,
-                                key: s.facts.key, est: s.facts.est, extras: s.facts)
-            if sid != nil { subs += 1 }
-        }
+        guard let got = store.addParsed(p, workstream: ws, parent: parent, due: effDue, plan: effPlan, key: effKey, est: effEst) else { return }
+        let id = got.id, subs = got.subs
         added.append(subs == 0 ? p.title : subs == 1 ? "\(p.title) (+1 subtask)" : "\(p.title) (+\(subs) subtasks)")
         // the Claude field with a task added as typed: Claude gets the words and which task it is
         let said: String = (claudeAsk ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !said.isEmpty { claudeAsk = nil; ClaudeChatSession.ask("\(said)\n(“It” and “here” mean what the same capture just made: the task “\(p.title)” (id \(id)).)") }
+        if let onAdded { onAdded(id, p.title); dismiss(); return }
         title = ""
         due = nil; duePicked = false
         key = false; keyPicked = false
         est = nil; estPicked = false
         pickingDue = false
         focused = true
+    }
+}
+
+extension NexusStore {
+    /// A read line added: the task, and its `; a; b` subtasks, each with its own facts, under it. The capture box's add, and a sticky
+    /// note's "/task words".
+    func addParsed(_ p: CaptureParsed, workstream: String?, parent: NexusTask? = nil, due: String?, plan: [PlanEntry], key: Bool, est: String?) -> (id: String, subs: Int)? {
+        guard let id = add(title: p.title, workstream: workstream, parent: parent, due: due, plan: plan, key: key, est: est, extras: p.facts) else { return nil }
+        var subs = 0
+        for s in p.subtasksToAdd {
+            let sid = add(title: s.title, workstream: workstream, parent: task(id), due: s.facts.due, plan: s.facts.planEntries,
+                          key: s.facts.key, est: s.facts.est, extras: s.facts)
+            if sid != nil { subs += 1 }
+        }
+        return (id, subs)
     }
 }

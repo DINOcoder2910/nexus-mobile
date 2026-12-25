@@ -2220,6 +2220,26 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/stickyNotes",
+    "label": "Sticky notes",
+    "group": "Sidebar foot",
+    "how": [
+     "Sidebar foot",
+     "Sticky notes"
+    ],
+    "presses": 1,
+    "links": [
+     {
+      "to": "page/StickyEditor",
+      "label": "Sticky Editor"
+     }
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/printer",
     "label": "Printer",
     "group": "Opened from a page",
@@ -2806,6 +2826,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
      "screen/calendar",
@@ -2887,6 +2908,7 @@
     ],
     "from": [
      "page/EveningShutdownSheet",
+     "page/StickyEditor",
      "page/WeeklyReviewSheet",
      "screen/calendar"
     ],
@@ -5206,6 +5228,38 @@
     ]
    },
    {
+    "id": "page/StickyEditor",
+    "label": "Sticky Editor (over Sticky notes)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Sticky notes",
+     "Sticky Editor"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/CaptureSheet",
+      "label": "Capture"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/stickyNotes"
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
+    ]
+   },
+   {
     "id": "page/PrinterCameraSetup",
     "label": "Printer Camera Setup (over Printer)",
     "group": "Opened over a page",
@@ -5839,6 +5893,25 @@
     ],
     "files": [
      "Sources/Mail/MailPeople.swift"
+    ]
+   },
+   {
+    "id": "page/CaptureSheet",
+    "label": "Capture (over Sticky Editor (over Sticky notes))",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Sticky notes",
+     "Sticky Editor",
+     "Capture"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/StickyEditor"
+    ],
+    "files": [
+     "Sources/Common/CaptureSheet.swift"
     ]
    },
    {
@@ -8151,6 +8224,27 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/stickyNotes",
+    "label": "Sticky notes",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Sticky notes"
+    ],
+    "presses": 2,
+    "links": [
+     {
+      "to": "page/StickyEditor",
+      "label": "Sticky Editor"
+     }
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/printer",
     "label": "Printer",
     "group": "Opened from a page",
@@ -8741,6 +8835,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
      "screen/calendar",
@@ -8823,6 +8918,7 @@
     ],
     "from": [
      "page/EveningShutdownSheet",
+     "page/StickyEditor",
      "page/WeeklyReviewSheet",
      "screen/calendar"
     ],
@@ -11190,6 +11286,39 @@
     ]
    },
    {
+    "id": "page/StickyEditor",
+    "label": "Sticky Editor (over Sticky notes)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Sticky notes",
+     "Sticky Editor"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/CaptureSheet",
+      "label": "Capture"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/stickyNotes"
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
+    ]
+   },
+   {
     "id": "page/PrinterCameraSetup",
     "label": "Printer Camera Setup (over Printer)",
     "group": "Opened over a page",
@@ -11830,6 +11959,26 @@
     ],
     "files": [
      "Sources/Mail/MailPeople.swift"
+    ]
+   },
+   {
+    "id": "page/CaptureSheet",
+    "label": "Capture (over Sticky Editor (over Sticky notes))",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Sticky notes",
+     "Sticky Editor",
+     "Capture"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/StickyEditor"
+    ],
+    "files": [
+     "Sources/Common/CaptureSheet.swift"
     ]
    },
    {

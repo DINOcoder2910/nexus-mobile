@@ -200,7 +200,7 @@ struct SessionLine: View {
                      + (entry.goal.map { " · Focus \($0)m" } ?? ""))
                     .font(showTask ? .caption : .callout).foregroundStyle(.secondary)
                 if let n = entry.note {
-                    Text(n).font(.nx(.caption)).foregroundStyle(.primary.opacity(0.75)).lineLimit(2)
+                    Text(written: n).font(.nx(.caption)).foregroundStyle(.primary.opacity(0.75)).lineLimit(2)
                         .accessibilityIdentifier("session-note")
                 }
             }
@@ -413,10 +413,9 @@ struct TimeView: View {
         .sheet(isPresented: $pickTask) { TaskPickSheet(day: shown) { id in DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { sheet = .add(id, day: shown) } } }
         .sheet(item: $sheet) { m in SessionSheet(mode: m) }
         .sheet(isPresented: $goalsOpen) { WeeklyGoalsSheet() }
-        .alert("What did you get done?", isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } })) {
-            TextField("Q1–5, notes on R3.2…", text: $note)
-            Button("Keep it") { if let e = noting { tracker.setNote(e, note, store: store) }; noting = nil }
-            Button("Cancel", role: .cancel) { noting = nil }
+        .writtenAsk("What did you get done?", isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } }), text: $note,
+                    placeholder: "Q1–5, notes on R3.2…", id: "session-note-words", save: "Keep it", saveId: "session-note-keep") {
+            if let e = noting { tracker.setNote(e, note, store: store) }
         }
         .refreshable { store.reload() }
     }

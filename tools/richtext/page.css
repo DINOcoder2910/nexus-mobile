@@ -1,7 +1,7 @@
 /* The rich-text block editor page on the iPad (tools/richtext/editor.js): the laptop's rich block look (nexus renderer/board.css .bd-text.rt),
    sized and coloured by the app (window.rich.setLook sets the variables and #look's rules from the block's look, BlockLook.swift). */
 html, body { margin: 0; padding: 0; background: transparent; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-html:not(.full), html:not(.full) body { overflow: hidden; }
+html:not(.full):not(.tall), html:not(.full):not(.tall) body { overflow: hidden; }
 body { color: var(--ink); font-family: var(--family); font-size: var(--size); line-height: 1.5; }
 #ed { padding: var(--pad); box-sizing: border-box; min-height: 1em; }
 html.full #ed { max-width: 100%; min-height: 100vh; }

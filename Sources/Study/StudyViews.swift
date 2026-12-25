@@ -368,8 +368,8 @@ private struct CardRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(card.front)
-                Text(card.back).foregroundStyle(.secondary)
+                Text(written: card.front, links: false)
+                Text(written: card.back, links: false).foregroundStyle(.secondary)
                 if !card.covers.isEmpty { Text(card.covers.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.tertiary) }
             }
             Spacer(minLength: 6)

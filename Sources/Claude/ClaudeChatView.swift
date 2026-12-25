@@ -23,7 +23,7 @@ struct ClaudeChatView: View {
     @State private var camera = false
     @State private var photos = false
     @State private var photoItem: PhotosPickerItem?
-    @FocusState private var focused: Bool
+    @State private var focused = false
 
     private var convo: ClaudeConversation { ClaudeChatSession.shared.conversation(conversation) }
     /// The iPad's roomy layout (the side column on an iPad is narrow too, but still an iPad).
@@ -165,7 +165,7 @@ struct ClaudeChatView: View {
         case .user:
             HStack {
                 Spacer(minLength: wide ? 80 : 40)
-                Text(item.text)
+                Text(written: item.text)
                     .padding(.horizontal, 14).padding(.vertical, 9)
                     .background(Theme.claudeTint, in: RoundedRectangle(cornerRadius: 16))
                     .textSelection(.enabled)
@@ -305,14 +305,11 @@ struct ClaudeChatView: View {
                     .accessibilityLabel("Commands")
                     .accessibilityIdentifier("claude-commands")
                 }
-                TextField(placeholder(c), text: $c.draft, axis: .vertical)
-                    .lineLimit(1...6)
-                    .focused($focused)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                // the text editor, its / menu off: / is Claude's own command here, as on the laptop
+                RichTextField(text: $c.draft, placeholder: placeholder(c), minHeight: 24, id: "claude-input", chat: true, maxHeight: 24 * 8,
+                              focus: $focused) { send(c) }
+                    .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Kit.rests, in: RoundedRectangle(cornerRadius: 18))
-                    .submitLabel(.send)
-                    .onSubmit { send(c) }
-                    .accessibilityIdentifier("claude-input")
                 // Talk to Claude (TalkSession): talk freely, say "go" to send
                 Button { TalkSession.shared.toggle(conversation) } label: {
                     Image(systemName: TalkSession.shared.phase == .off ? "mic.circle" : "mic.circle.fill").font(.nx(.title))
@@ -554,7 +551,7 @@ struct EarlierConversations: View {
                         dismiss()
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(f.items.first { $0.kind == .user }?.text ?? "Conversation").lineLimit(2).foregroundStyle(.primary)
+                            Text(written: f.items.first { $0.kind == .user }?.text ?? "Conversation", links: false).lineLimit(2).foregroundStyle(.primary)
                             Text("\(f.updated.formatted(date: .abbreviated, time: .shortened)) · \(f.items.filter { $0.kind == .user }.count) messages")
                                 .font(.nx(.caption)).foregroundStyle(.secondary)
                         }
