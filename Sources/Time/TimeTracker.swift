@@ -15,6 +15,7 @@ final class TimeTracker {
     private(set) var problems: [String] = []
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var stamp = ""
+    private static let months = KeptFiles<[TimeLog.Entry]>()
 
     /// This device's name in the files.
     static var device: String { Device.isPhone ? "iphone" : "ipad" }
@@ -23,18 +24,14 @@ final class TimeTracker {
 
     /// Reads the time files again when any changed (the store calls this on every read of the folder).
     func load(_ root: URL, force: Bool = false) {
-        let fm = FileManager.default
-        let base = root.appendingPathComponent(TimeLog.dir, isDirectory: true)
         var files: [(rel: String, url: URL)] = []
         var key = root.path
-        for d in ((try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            guard (try? d.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
-            for f in ((try? fm.contentsOfDirectory(at: d, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey], options: [.skipsHiddenFiles])) ?? []).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-                let rel = "\(TimeLog.dir)/\(d.lastPathComponent)/\(f.lastPathComponent)"
+        for d in FolderScan.folders(root.path + "/" + TimeLog.dir) {
+            for f in FolderScan.items(root.path + "/" + TimeLog.dir + "/" + d) {
+                let rel = "\(TimeLog.dir)/\(d)/\(f.name)"
                 guard TimeLog.device(ofPath: rel) != nil else { continue }
-                let v = try? f.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-                key += "|\(rel):\(v?.fileSize ?? 0):\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
-                files.append((rel, f))
+                key += "|\(rel):\(FolderScan.stamp(root.path + "/" + rel) ?? "")"
+                files.append((rel, root.appendingPathComponent(rel)))
             }
         }
         guard force || key != stamp || folder != root else { return }
@@ -43,9 +40,11 @@ final class TimeTracker {
         for (rel, url) in files {
             guard let text = try? FolderAccess.read(url) else { continue }
             do {
-                let f = try TimeLog.parse(text)
-                let dev = TimeLog.device(ofPath: rel) ?? ""
-                all += f.entries.map { var e = $0; e.path = rel; e.device = dev; return e }
+                // (a month that is over never changes: only the files that did are parsed again)
+                all += try Self.months.get(url.path, Data(text.utf8)) { text -> [TimeLog.Entry] in
+                    let dev = TimeLog.device(ofPath: rel) ?? ""
+                    return try TimeLog.parse(text).entries.map { var e = $0; e.path = rel; e.device = dev; return e }
+                }
             } catch {
                 bad.append("\(rel) \(error)")
             }

@@ -1,6 +1,8 @@
 import XCTest
+#if canImport(PDFKit)
 import PDFKit
 import CoreText
+#endif
 @testable import NexusCore
 
 /// The question bank's Practise and practice sets: what the screens work out from the backend's answers (the laptop's Practise.tsx and
@@ -121,6 +123,7 @@ final class PracticeSetsTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent(chem + "/" + PracticeSets.file).path))
     }
 
+    #if canImport(PDFKit) // (tools/swift-check/core-tests.py runs the rest on Linux)
     /// Arial sets the two 1s of "11" closer than its other figures, and the laptop's reader gave them as two pieces, so question 11 read
     /// "1 1." and every question after 10 was lost (Dec 22 2026). PDFKit reads whole lines: this keeps it so.
     func testElevenIsElevenInArial() throws {
@@ -142,4 +145,5 @@ final class PracticeSetsTests: XCTestCase {
         let lines = try JSONValue.parse(KitReader().pieces(path: url.path)).array?.first?.array?.compactMap { $0["text"]?.string } ?? []
         for n in ["10.", "11.", "12."] { XCTAssertTrue(lines.contains { $0.hasPrefix(n) }, "\(n) isn't at the start of a line: \(lines)") }
     }
+    #endif
 }

@@ -80,9 +80,40 @@ public enum TimeLog {
     }
 
     /// A stamp -> a date: with an offset or Z, or local time without one ("2026-11-16 10:00" from a hand-written line).
-    public static func date(_ s: String) -> Date? {
+    public static func date(_ s: String) -> Date? { quickDate(s) ?? slowDate(s) }
+
+    /// A stamp as the devices write it (a real day and time with its offset), worked out with whole numbers; nil for any other shape.
+    /// Every session's start and end is read for each sum over a day, thousands of times a redraw of Today, and making a regular
+    /// expression for each was seconds on the main thread (his iPad's freeze reports, Dec 21 2026).
+    static func quickDate(_ s: String) -> Date? {
+        var s = s
+        return s.withUTF8 { b -> Date? in
+            guard b.count == 25 || (b.count == 20 && b[19] == 90) else { return nil } // …+05:30, …Z
+            func two(_ i: Int) -> Int? {
+                let x = Int(b[i]) - 48, y = Int(b[i + 1]) - 48
+                return x >= 0 && x <= 9 && y >= 0 && y <= 9 ? x * 10 + y : nil
+            }
+            guard b[4] == 45, b[7] == 45, b[10] == 84 || b[10] == 32, b[13] == 58, b[16] == 58,
+                  let y1 = two(0), let y2 = two(2), let m = two(5), let d = two(8), let hh = two(11), let mm = two(14), let ss = two(17) else { return nil }
+            let y = y1 * 100 + y2
+            // (from 1583 on every calendar counts the same days)
+            guard y >= 1583, m >= 1, m <= 12, d >= 1, d <= Days.length(y, m), hh < 24, mm < 60, ss < 60 else { return nil }
+            var offset = 0
+            if b.count == 25 {
+                guard b[19] == 43 || b[19] == 45, b[22] == 58, let oh = two(20), let om = two(23), oh < 15, om < 60 else { return nil }
+                offset = (oh * 3600 + om * 60) * (b[19] == 45 ? -1 : 1)
+            }
+            let seconds = Days.number(y, m, d) * 86400 + hh * 3600 + mm * 60 + ss - offset
+            return Date(timeIntervalSince1970: TimeInterval(seconds))
+        }
+    }
+
+    private static let stampPattern = try! NSRegularExpression(pattern: #"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:?\d{2})?$"#)
+
+    /// Any stamp, a hand-written one too.
+    static func slowDate(_ s: String) -> Date? {
         let t = s.trimmingCharacters(in: .whitespaces)
-        let re = try! NSRegularExpression(pattern: #"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:?\d{2})?$"#)
+        let re = stampPattern
         guard let m = re.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) else { return nil }
         func g(_ i: Int) -> String? { let r = m.range(at: i); return r.location == NSNotFound ? nil : String(t[Range(r, in: t)!]) }
         var c = DateComponents()
@@ -105,13 +136,14 @@ public enum TimeLog {
         return "\(dir)/\(device)/\(String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)).yaml"
     }
 
+    private static let monthFile = try! NSRegularExpression(pattern: #"^\d{4}-\d{2}\.yaml$"#)
+
     /// A path in the data folder -> its device when it is a time file.
     public static func device(ofPath p: String) -> String? {
         let parts = p.split(separator: "/", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[0] == "time", !parts[1].isEmpty else { return nil }
         let name = parts[2]
-        let re = try! NSRegularExpression(pattern: #"^\d{4}-\d{2}\.yaml$"#)
-        guard re.firstMatch(in: String(name), range: NSRange(name.startIndex..., in: name)) != nil else { return nil }
+        guard monthFile.firstMatch(in: String(name), range: NSRange(name.startIndex..., in: name)) != nil else { return nil }
         return String(parts[1])
     }
 

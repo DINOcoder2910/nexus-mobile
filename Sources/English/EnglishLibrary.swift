@@ -57,17 +57,7 @@ final class EnglishLibrary {
 
     /// The files under study/english/ (not the copies of the books, which only the laptop reads), by size and time.
     static func fingerprint(_ root: URL, _ w: Workstream) -> String {
-        let dir = root.appendingPathComponent(w.folder + "/" + English.dir)
-        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey]
-        guard let walk = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else { return "" }
-        var parts: [String] = []
-        for case let u as URL in walk {
-            let rel = String(u.path.dropFirst(dir.path.count))
-            if rel.hasPrefix("/texts") || rel.hasPrefix("/readings") { continue }
-            let v = try? u.resourceValues(forKeys: keys)
-            parts.append("\(rel):\(v?.fileSize ?? -1):\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)")
-        }
-        return parts.sorted().joined(separator: "|")
+        FolderScan.stamp(under: root.path + "/" + w.folder + "/" + English.dir) { $0.hasPrefix("texts") || $0.hasPrefix("readings") }
     }
 
     private func read(_ root: URL, _ rel: String) -> String? {

@@ -80,7 +80,7 @@ final class IdeasModel {
         do {
             try FolderAccess.write(file, text)
             items = next; written = text; stamp = Self.modified(file)
-            store.didWrite()
+            store.didWrite(touched: [Ideas.file])
             if let message { store.toast = NexusStore.Toast(message: message, change: Change(file: Ideas.file, before: before, after: text, message: message)) }
             return true
         } catch {

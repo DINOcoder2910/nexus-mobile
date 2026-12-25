@@ -451,7 +451,7 @@ struct RootView: View {
             // and tell the other stores (and sync) what changed.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                if phase == .active, store.reloadIfChanged() {
+                if phase == .active, await store.lookForChanges() {
                     NotificationCenter.default.post(name: NexusStore.readAgain, object: store)
                     sync.wake()
                 }
