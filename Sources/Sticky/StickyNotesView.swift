@@ -194,15 +194,35 @@ private struct StickyWords: View {
     var limit: Int?
     var onTick: ((Int) -> Void)?
     var onOpen: ((NexusTask) -> Void)?
+    /// a tap on a line's words
+    var onWrite: (() -> Void)?
 
     var body: some View {
         let all = StickyNotes.lines(text)
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(limit.map { Array(all.prefix($0)) } ?? all) { l in row(l) }
+            ForEach(limit.map { Array(all.prefix($0)) } ?? all) { l in line(l) }
         }
         .foregroundStyle(StickyPaper.ink(color))
         .tint(StickyPaper.ink(color))
         .multilineTextAlignment(.leading)
+    }
+
+    /// A line of words takes its own taps: left to the note behind them, a tap on the words over a task went to the task's small ring
+    /// and ticked it (Dec 25 2026, StickyNotesPadTests).
+    @ViewBuilder private func line(_ l: StickyNotes.Line) -> some View {
+        if let onWrite, !ticks(l) {
+            row(l).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture(perform: onWrite)
+        } else {
+            row(l)
+        }
+    }
+
+    /// a line with something of its own to press: a tap beside its small box still ticks it
+    private func ticks(_ l: StickyNotes.Line) -> Bool {
+        switch l.kind {
+        case .task, .check: true
+        default: false
+        }
     }
 
     @ViewBuilder private func row(_ l: StickyNotes.Line) -> some View {
@@ -214,7 +234,7 @@ private struct StickyWords: View {
             words(l).font(.nx(n <= 1 ? .title3 : .headline))
         case .task(let id):
             if let t = store.task(id) {
-                TaskRow(task: t, showCrumb: false, compact: true, onTap: { onOpen?(t) }, tickId: "sticky-task-tick", testId: "sticky-task")
+                TaskRow(task: t, showCrumb: false, compact: true, onTap: { onOpen?(t) }, tickId: "sticky-task-tick", tickReach: 2, testId: "sticky-task")
                     .allowsHitTesting(onOpen != nil)
             } else {
                 Text(l.words).font(.nx(.callout)).opacity(0.5).accessibilityIdentifier("sticky-task-gone")
@@ -303,7 +323,7 @@ private struct StickyEditor: View {
                             guard canWrite else { return }
                             text = StickyNotes.ticked(text, line: line)
                             onSave(text, color)
-                        }, onOpen: { opened = $0 })
+                        }, onOpen: { opened = $0 }, onWrite: { write() })
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
