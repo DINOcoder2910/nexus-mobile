@@ -222,7 +222,7 @@ struct PartForm: View {
                 }
                 Section {
                     row("Shop page", $link, "https://", id: "part-f-link").keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Note", text: $note, axis: .vertical).lineLimit(1...5)
+                    WrittenField(text: $note, placeholder: "Note", oneLine: false, id: "part-f-note")
                 }
                 if let part {
                     Section {

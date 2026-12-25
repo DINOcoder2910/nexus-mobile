@@ -35,6 +35,22 @@ EnglishQuoteFinder.swift:english-finder-ask | a search
 PdfSide.swift:Find in comments | a search
 LiveMoments.swift:rec-setting-livename | a name
 # ---- words kept exactly as someone else wrote them, or read as they are typed
+Stretches.swift:stretch-title | the title of a bar on the calendar
+ClientBoardView.swift:client-news-text | news a client reads as it was typed
+ClientPersonView.swift:client-draft-box | a message a client reads as it was typed
+ClientPersonView.swift:client-reply | a message a client reads as it was typed
+HabitForm.swift:habit-form-unit | a unit (pages, minutes)
+MoneyIn.swift:income-what | what a sum was for, one line in the money log
+MoneyStreamRow.swift:What is its next step? No next step | one plain line in money.yaml, in the row's own box
+FocusModesView.swift:focus-brief-\(m.modeId) | read by the small model as typed
+StudioComments.swift:studio-say | a comment on a film, kept as typed
+StudioSetParts.swift:studio-tell-box-\(on) | an ask to Claude
+StudioSets.swift:studio-ask-link | a link
+StudioSets.swift:studio-ask-text | an ask to Claude
+ChangeSheet.swift:change-words | an ask to Claude
+WorkshopView.swift:workshop-new-name | a name
+WorkshopView.swift:What it is for, in a line | the project's goal, one plain line in its file
+MyVoiceView.swift:voice-ask | an ask to Claude
 # (the check doesn't see these as prose, so they are only noted: plain on purpose)
 #   EnglishWriteViews.swift:english-p2-add | an exam question word for word, marked against
 #   AddCardSheet.swift:Example: a short sentence that uses it (optional) | Spanish, with the Spanish keyboard and no autocorrect, read aloud on the card
