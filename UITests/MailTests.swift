@@ -106,8 +106,7 @@ class MailTests: XCTestCase {
         XCTAssertTrue(ccValue.contains("umaima@example.com") && !ccValue.contains("me@example.com"), "Cc isn't everyone but me: \(ccValue)")
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "the compose box isn't the rich text box")
-        body.tap()
-        app.typeText("We will be there at **5**.")
+        type("We will be there at **5**.", into: body)
         shot("mail-3-reply-all")
         app.buttons["mail-send"].firstMatch.tap()
         var waits = 0
@@ -206,6 +205,18 @@ class MailTests: XCTestCase {
         item.tap()
     }
 
+    /// Words typed on the compose box's first line (over the email it answers). The keyboard comes a moment after the tap, once the
+    /// box's page has the caret, and nothing takes the typing before; the steps say how many taps it took.
+    func type(_ words: String, into body: XCUIElement) {
+        var taps = 0
+        repeat {
+            body.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap()
+            taps += 1
+        } while !app.keyboards.firstMatch.waitForExistence(timeout: 5) && taps < 4
+        print("UISTEP \(Date().timeIntervalSince1970) mail body: keyboard after \(taps) tap(s)")
+        app.typeText(words)
+    }
+
     /// A button whose words start so (a confirmation dialog's or a menu's).
     func button(startingWith words: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
@@ -253,7 +264,7 @@ class MailTests: XCTestCase {
             subjectField.tap(); subjectField.typeText(subject)
             let body = app.webViews["mail-body"].firstMatch
             XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
-            body.tap(); app.typeText("See you at the lab.")
+            type("See you at the lab.", into: body)
         }
         write("Notes for Monday")
         app.buttons["mail-send-later"].firstMatch.tap()
@@ -323,7 +334,7 @@ class MailTests: XCTestCase {
         subject.tap(); subject.typeText("Shortlist question")
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
-        body.tap(); app.typeText("Is Friday still on?")
+        type("Is Friday still on?", into: body)
         XCTAssertTrue(element("mail-attach").exists, "no Attach")
         // a template from the laptop goes in at the top, with the first name
         element("mail-templates").tap()
