@@ -24,10 +24,7 @@ struct MailClaudeCard: View {
                 }
                 if !read.subjectName.isEmpty {
                     // the sender is in this class's people (its ⋯ › People on the laptop)
-                    Label(read.subjectName, systemImage: "person.2")
-                        .font(.nx(.caption, .semibold)).foregroundStyle(Theme.claude)
-                        .padding(.horizontal, 9).padding(.vertical, 4)
-                        .background(Theme.claudeTint, in: Capsule())
+                    Chip(text: read.subjectName, icon: "person.2", color: Theme.claude, strong: true)
                         .padding(.leading, 21)
                         .accessibilityIdentifier("mail-subject-chip")
                 }
@@ -129,11 +126,7 @@ struct MailNeedsReplyCard: View {
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 3) {
-                Text(r.isMail ? "Mail" : "WhatsApp")
-                    .font(.nx(.caption2, .semibold))
-                    .foregroundStyle(r.isMail ? Theme.claude : Theme.accent)
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background((r.isMail ? Theme.claude : Theme.accent).opacity(0.13), in: Capsule())
+                Chip(text: r.isMail ? "Mail" : "WhatsApp", color: r.isMail ? Theme.claude : Theme.accent, strong: true)
                 Text(r.isMail ? MailBox.when(r.at, now: Date()) : "On the laptop").font(.nx(.caption2)).foregroundStyle(Kit.faint)
             }
         }

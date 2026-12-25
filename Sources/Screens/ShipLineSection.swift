@@ -150,11 +150,7 @@ struct ShipLineSection: View {
     private func head(_ name: String, icon: String, line l: ShipControl.MachineLine, id: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Label(name, systemImage: icon).font(.nx(.headline))
-            Text(l.state)
-                .font(.nx(.caption)).bold()
-                .padding(.horizontal, 8).padding(.vertical, 2)
-                .background(Capsule().fill(color(l.tone).opacity(0.15)))
-                .foregroundStyle(color(l.tone))
+            Chip(text: l.state, color: color(l.tone), strong: true)
             Spacer(minLength: 0)
         }
         .modifier(Detail(text: l.detail))
@@ -211,9 +207,7 @@ struct ShipLineSection: View {
             // how many times it failed and how long it has been trying (Dec 19; the queue's count)
             if let tw = ShipControl.triesWords(c) {
                 HStack(spacing: 6) {
-                    Text(tw.fails).font(.nx(.caption2)).bold().foregroundStyle(.red)
-                        .padding(.horizontal, 6).padding(.vertical, 1)
-                        .background(Capsule().fill(Color.red.opacity(0.12)))
+                    Chip(text: tw.fails, color: Theme.late, strong: true)
                     if !tw.trying.isEmpty { Text(tw.trying).font(.nx(.caption2)).foregroundStyle(.secondary) }
                 }
                 .accessibilityIdentifier("shipline-tries")

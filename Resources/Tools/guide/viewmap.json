@@ -747,6 +747,10 @@
       "label": "Token Use"
      },
      {
+      "to": "page/PartsGallery",
+      "label": "Parts Gallery"
+     },
+     {
       "to": "page/SyncActivityView",
       "label": "Sync Activity"
      }
@@ -4410,6 +4414,10 @@
       "label": "Token Use"
      },
      {
+      "to": "page/PartsGallery",
+      "label": "Parts Gallery"
+     },
+     {
       "to": "page/SyncActivityView",
       "label": "Sync Activity"
      }
@@ -4502,6 +4510,25 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/PartsGallery",
+    "label": "Settings › Parts Gallery",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Parts Gallery"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/PartsGallery.swift"
     ]
    },
    {
@@ -7249,6 +7276,10 @@
      {
       "to": "page/TokenUseView",
       "label": "Token Use"
+     },
+     {
+      "to": "page/PartsGallery",
+      "label": "Parts Gallery"
      },
      {
       "to": "page/SyncActivityView",
@@ -10941,6 +10972,10 @@
       "label": "Token Use"
      },
      {
+      "to": "page/PartsGallery",
+      "label": "Parts Gallery"
+     },
+     {
       "to": "page/SyncActivityView",
       "label": "Sync Activity"
      }
@@ -11037,6 +11072,26 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/PartsGallery",
+    "label": "Settings › Parts Gallery",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Parts Gallery"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/PartsGallery.swift"
     ]
    },
    {

@@ -71,9 +71,7 @@ struct SpanishPromptRows: View {
                                  mine.isEmpty ? "" : "\(mine.count) \(mine.count == 1 ? "piece" : "pieces")" + (mine.first?.total.map { ", last \($0)/15" } ?? "")].filter { !$0.isEmpty }
                     HStack(spacing: 6) {
                         if p.by == "claude" {
-                            Text("Claude's").font(.nx(.caption, .medium)).foregroundStyle(Theme.claude)
-                                .padding(.horizontal, 6).padding(.vertical, 1)
-                                .background(Theme.claude.opacity(0.12), in: Capsule())
+                            Chip(text: "Claude's", color: Theme.claude)
                         }
                         if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(.secondary) }
                     }

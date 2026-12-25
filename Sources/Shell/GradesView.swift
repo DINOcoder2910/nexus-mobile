@@ -167,8 +167,7 @@ struct GradesView: View {
                 if !(i["notes"]?.string ?? "").isEmpty { Image(systemName: "pencil").font(.caption).foregroundStyle(Kit.muted) }
                 if Grades.hidden(i) { Text("hidden").font(.nx(.caption)).foregroundStyle(Kit.faint) }
                 if fixed {
-                    Text("your fix").font(.nx(.caption, .medium)).foregroundStyle(Theme.accent)
-                        .padding(.horizontal, 6).padding(.vertical, 2).background(Kit.accentWash, in: Capsule())
+                    Chip(text: "your fix", color: Theme.accent)
                         .accessibilityIdentifier("gr-fixed")
                 }
                 if !Grades.ibScale(mine) { Text(Grades.score(mine)).font(.nx(.callout)).foregroundStyle(Kit.muted).monospacedDigit() }

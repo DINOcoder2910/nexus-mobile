@@ -147,8 +147,7 @@ struct RecordingsView: View {
                 if let w = rec.working[e.path] {
                     ProgressView().controlSize(.small).accessibilityLabel(w)
                 } else if e.status == .review {
-                    Text("Review").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Theme.accent.opacity(0.15), in: Capsule()).foregroundStyle(Theme.accent)
+                    Chip(text: "Review", color: Theme.accent, strong: true)
                 }
             }
         }
