@@ -161,7 +161,7 @@ public struct ClientActivity: Equatable, Sendable, Identifiable {
 
     private static let actions: [String: String] = [
         "tick": "Tasks ticked", "taskAdd": "Tasks added", "taskEdit": "Tasks changed", "capture": "Things captured", "parseLine": "Lines typed in a quick add",
-        "newFile": "Files made", "claudeTurn": "Messages to Claude", "tutorTurn": "Messages to the tutor", "recordingBegin": "Recordings started",
+        "newFile": "Files made", "claudeTurn": "Questions to Claude", "tutorTurn": "Questions to the tutor", "recordingBegin": "Recordings started",
     ]
     /// The laptop counts commands by their name: the common ones in words, the rest as they are, spaced ("cardGrade" -> "Card grade").
     static func action(_ key: String) -> String { actions[key] ?? spaced(key) }
