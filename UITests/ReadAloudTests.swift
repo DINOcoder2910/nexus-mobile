@@ -1,4 +1,4 @@
-// covers: Sources/Tutor/ReadAloudAnywhere.swift, Sources/Tutor/ReadAloud.swift
+// covers: Sources/Tutor/ReadAloudAnywhere.swift, Sources/Tutor/ReadAloud.swift, Sources/Common/SelectableText.swift
 import XCTest
 
 /// Read aloud on words selected anywhere in Nexus (Sources/Tutor/ReadAloudAnywhere.swift): the edit menu's row in a plain text box
