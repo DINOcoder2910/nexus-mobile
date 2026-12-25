@@ -249,7 +249,7 @@ enum PartsExample {
 
     static let open = task("open", "Redox worksheet", "chemistry-hl") { $0.plan = [.init(day: today, time: "16:00")]; $0.est = "1h" }
     static let late = task("late", "Lab report", "physics-hl") { $0.due = Days.add(today, -2); $0.key = true }
-    static let waiting = task("waiting", "Reference letter", "physics-hl") { $0.waitingOn = "Ms Settle"; $0.waitingSince = Days.add(today, -3) }
+    static let waiting = task("waiting", "Reference letter", "physics-hl") { $0.waitingOn = "Ms Sutton"; $0.waitingSince = Days.add(today, -3) }
     static let done = task("done", "Flashcards for R3.2", "chemistry-hl") { $0.done = true; $0.doneOn = today }
     static let from = task("from", "Send the trip form back", nil) { $0.sourceLabel = "Mail"; $0.added = Days.add(today, -9) }
     static let steps = task("steps", "Physics problem sheet", "physics-hl") {
