@@ -233,6 +233,13 @@ class BrowserTests: XCTestCase {
         star.tap()
         XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
         shot("browser-page")
+        // a link to an app (a sign-in going back to it) asks first; Cancel leaves the page as it is
+        app.webViews.links["Back to the app"].firstMatch.tap()
+        let ask = app.alerts["Open another app?"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "a link to an app asked nothing")
+        shot("browser-open-app")
+        ask.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 5), "the page went away with the question")
         reader()
         // ⋯ › Translate › Spanish: Google's copy at the page's own address; Show original goes back
         el("browser-menu").tap()

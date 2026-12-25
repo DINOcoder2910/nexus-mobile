@@ -55,8 +55,7 @@ struct MailView: View {
         asking
         // (the compose box's page loads while the list is looked at, so the first new email takes the first tap)
         .task { readSaved(); await mail.refresh(); await load(); openPending(); RichEditor.prewarm() }
-        .onChange(of: mail.openNext) { _, _ in openPending() }
-        .onChange(of: mail.searchNext) { _, _ in openPending() }
+        .onChange(of: mail.asked) { _, _ in openPending() }
         .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
         .onChange(of: view) { _, _ in open = nil; Task { await load() } }
         .task(id: needsKey) {
@@ -71,7 +70,8 @@ struct MailView: View {
     /// the page with what it asks over it: the composer, Snooze, a rule, a search's name
     private var asking: some View {
         page
-        .sheet(item: $compose) { c in MailComposer(draft: c.draft) }
+        // an email link: a new email filled in from it (one being written stays; the link's comes once that is closed)
+        .sheet(item: $compose, onDismiss: openPending) { c in MailComposer(draft: c.draft) }
         .sheet(item: $who) { w in MailPersonSheet(who: w, write: { compose = MailCompose(draft: $0) }) }
         .confirmationDialog("Snooze until…", isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } }), titleVisibility: .visible, presenting: snoozing) { r in
             ForEach(MailTimes.snooze(now: Date())) { c in
@@ -183,6 +183,11 @@ struct MailView: View {
         if let q = mail.searchNext {
             mail.searchNext = nil
             run(q)
+        }
+        // an email link: a new email filled in from it (one being written stays; the link's comes once that is closed)
+        if let u = mail.writeNext, mail.loaded, compose == nil {
+            mail.writeNext = nil
+            if !mail.status.connected { MailLinks.outside(u) } else if let d = EmailLink.draft(u.absoluteString) { compose = MailCompose(draft: d) }
         }
         guard let t = mail.openNext else { return }
         mail.openNext = nil
@@ -1153,7 +1158,7 @@ struct MailComposer: View {
                 }
             }
             .onChange(of: photo) { _, item in Task { await addPhoto(item) } }
-            .task { if let v = try? await mail.call("mailTemplates", []) { templates = MailBox.templates(v) } }
+            .task { if !draft.bcc.isEmpty { showCc = true }; if let v = try? await mail.call("mailTemplates", []) { templates = MailBox.templates(v) } }
             // files dragged in from the Files app (the picker sometimes opens empty on iPadOS 26)
             .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { add($0) } }
             .navigationTitle(title)

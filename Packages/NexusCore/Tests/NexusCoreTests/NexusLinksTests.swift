@@ -104,6 +104,24 @@ final class NexusLinksTests: XCTestCase {
         XCTAssertNil(late.nextClass, "nothing after the day's last event")
     }
 
+    /// An email link fills a new email in, as the laptop's readMailto (Dec 22 2026)
+    func testEmailLinkFillsANewEmail() {
+        let link = "mailto:ada+plc@school.example,grace@school.example?subject=PLC%20course%20%26%20page&cc=viral@school.example&BCC=me2@example.com&body=Hi%20Ada%2C%0D%0A%0D%0AIt%20is%20up%3A%20100%25.&attach=C%3A%5Csecret.txt"
+        let d = EmailLink.draft(link)
+        XCTAssertEqual(d?.kind, .new)
+        XCTAssertEqual(d?.to, "ada+plc@school.example,grace@school.example")
+        XCTAssertEqual(d?.subject, "PLC course & page")
+        XCTAssertEqual(d?.cc, "viral@school.example")
+        XCTAssertEqual(d?.bcc, "me2@example.com")
+        XCTAssertEqual(d?.body, "Hi Ada,\n\nIt is up: 100%.")
+        XCTAssertEqual(d?.files.count, 0, "a link never brings a file")
+        XCTAssertEqual(EmailLink.draft("MailTo:?to=a@b.example&amp;body=50%")?.to, "a@b.example")
+        XCTAssertEqual(EmailLink.draft("MailTo:?to=a@b.example&amp;body=50%")?.body, "50%", "a stray % stays")
+        XCTAssertEqual(EmailLink.draft("mailto:?body=up%20100%%20done%")?.body, "up 100% done%")
+        XCTAssertEqual(EmailLink.draft("mailto:a@b.example")?.subject, "")
+        XCTAssertNil(EmailLink.draft("https://example.com/?a=mailto:b"))
+    }
+
     /// Every email opens in Mail (Dec 21 2026): a Gmail link in any of Gmail's forms names its conversation, nothing else does
     func testGmailLinksNameTheirConversation() {
         XCTAssertEqual(GmailLink.thread("https://mail.google.com/mail/u/0/#all/18c9a1b2c3d4e5f6"), "18c9a1b2c3d4e5f6")

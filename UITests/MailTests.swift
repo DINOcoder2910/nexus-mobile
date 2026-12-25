@@ -635,7 +635,7 @@ class MailTests: XCTestCase {
         app.buttons["mail-needs-reply-act"].firstMatch.tap()
         let to = app.textFields["mail-to"].firstMatch
         XCTAssertTrue(to.waitForExistence(timeout: 10), "Reply didn't open the composer")
-        XCTAssertTrue((to.value as? String ?? "").contains("lopez@school.example"), "the reply isn't to who has waited longest: \(to.value as? String ?? "")")
+        XCTAssertTrue(chip("mail-to", "lopez@school.example").exists, "the reply isn\'t to who has waited longest")
         app.buttons["mail-cancel"].firstMatch.tap()
         let throwAway = button(startingWith: "Throw away")
         if throwAway.waitForExistence(timeout: 5) { throwAway.tap() }

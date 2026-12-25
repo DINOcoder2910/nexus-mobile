@@ -664,13 +664,55 @@ struct DockStrip: View {
     }
 }
 
-/// A web page's links that open a new window, and a link's hold menu (Open in new tab first, then the system's own lines).
-final class WebTabsDelegate: NSObject, WKUIDelegate {
+/// A web page's links that open a new window, and a link's hold menu (Open in new tab first, then the system's own lines). An email
+/// link (mailto:) on a page writes in Mail (MailLinks, Dec 22 2026). A link to an app (a sign-in going back to it) opens it once he
+/// says so.
+final class WebTabsDelegate: NSObject, WKUIDelegate, WKNavigationDelegate {
     let tab: UUID?
     init(tab: UUID?) { self.tab = tab }
 
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        guard let u = action.request.url else { decisionHandler(.allow); return }
+        if WebLists.opensApp(u) {
+            decisionHandler(.cancel)
+            // (a frame inside the page, an ad, asks only when he pressed its link)
+            if action.targetFrame?.isMainFrame != false || action.navigationType == .linkActivated { askApp(u, on: webView) }
+            return
+        }
+        guard EmailLink.isOne(u.absoluteString) else { decisionHandler(.allow); return }
+        decisionHandler(.cancel)
+        MailLinks.follow(u)
+    }
+
+    private static func front(_ c: UIViewController) -> UIViewController { c.presentedViewController.map(front) ?? c }
+
+    /// "This site wants to open another app" (Dec 22 2026, his sign-ins that never got back to the app): iOS itself doesn't ask when
+    /// one app opens another, so a page could do it without a word
+    private func askApp(_ url: URL, on webView: WKWebView) {
+        guard let root = webView.window?.rootViewController else { return }
+        let top = Self.front(root)
+        // (a page that asks again while the question is up)
+        if top is UIAlertController { return }
+        let site = WebLists.site(webView.url?.absoluteString ?? "")
+        let ask = UIAlertController(title: "Open another app?", message: "\(site.isEmpty ? "This page" : site) wants to open an app with a \(url.scheme ?? ""): link.", preferredStyle: .alert)
+        ask.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        let open = UIAlertAction(title: "Open", style: .default) { _ in
+            UIApplication.shared.open(url) { ok in
+                if ok { return }
+                let none = UIAlertController(title: "No app opened", message: "No app on this device opens \(url.scheme ?? ""): links.", preferredStyle: .alert)
+                none.addAction(UIAlertAction(title: "OK", style: .default))
+                top.present(none, animated: true)
+            }
+        }
+        ask.addAction(open)
+        ask.preferredAction = open
+        top.present(ask, animated: true)
+    }
+
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let u = navigationAction.request.url else { return nil }
+        if EmailLink.isOne(u.absoluteString) { MailLinks.follow(u); return nil }
+        if WebLists.opensApp(u) { askApp(u, on: webView); return nil }
         if let tab {
             NotificationCenter.default.post(name: NavTabs.openWeb, object: nil, userInfo: ["url": u, "from": tab, "front": true])
         } else {

@@ -261,6 +261,7 @@ public enum MailBox {
         public var kind: Kind
         public var to = ""
         public var cc = ""
+        /// from an email link that names one (EmailLink)
         public var bcc = ""
         public var subject = ""
         public var body = ""

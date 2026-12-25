@@ -101,6 +101,7 @@ final class BrowserModel {
         let ui = WebTabsDelegate(tab: tab)
         self.ui = ui
         w.uiDelegate = ui
+        w.navigationDelegate = ui
         let key = tab
         obs = [
             w.observe(\.url, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).address = w.url?.absoluteString ?? "" } },
@@ -136,7 +137,7 @@ final class BrowserModel {
             web.loadHTMLString(Self.testQuizlet, baseURL: url)
         } else if Self.test {
             let name = url.host ?? "page"
-            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p>\(Self.testArticle)</body></html>", baseURL: url)
+            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p><p><a href='nexustestapp://signin?code=1'>Back to the app</a></p>\(Self.testArticle)</body></html>", baseURL: url)
         } else {
             web.load(URLRequest(url: url))
         }
