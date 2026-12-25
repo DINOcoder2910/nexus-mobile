@@ -86,7 +86,7 @@ enum Transcriber {
     }
 }
 
-/// Asking Claude to prepare a recording: the transcript, the pictures (at most 8), the subjects and the calendar event at that time.
+/// Asking Claude to prepare a recording: the transcript, the pictures (at most 8, what he snipped first), the subjects and the calendar event at that time.
 @MainActor
 enum RecordingPrep {
     static let model = "sonnet"
@@ -98,16 +98,18 @@ enum RecordingPrep {
         let subjects = store.snapshot.workstreams.values.filter { !$0.parked && !$0.finished }.sorted { $0.name < $1.name }
             .map { Recordings.Subject(id: $0.id, name: $0.name, kind: $0.kind) }
         let event = eventAt(meta)
-        let pics = pick(meta.pictures, 8)
+        // the folder is read again here: a snip from the laptop can come in while the sound is turned into words
+        let pics = Recordings.picturesForClaude(meta.withSnips(in: folder).pictures)
         var blocks: [ClaudeBlock] = []
         for p in pics {
             if let img = UIImage(contentsOfFile: folder.appendingPathComponent(p.file).path), let data = RecordingService.jpeg(img, longest: 1200) {
-                blocks.append(.text("Picture at \(Recordings.clock(p.at)):"))
+                blocks.append(.text("\(Recordings.isSnip(p.file) ? "Snipped by the user" : "Picture") at \(Recordings.clock(p.at)):"))
                 blocks.append(.image(mediaType: "image/jpeg", base64: data.base64EncodedString()))
             }
         }
-        let prompt = Recordings.prompt(meta: meta, transcript: transcript, subjects: subjects, event: event, today: store.today, pictures: pics,
+        var prompt = Recordings.prompt(meta: meta, transcript: transcript, subjects: subjects, event: event, today: store.today, pictures: pics,
                                        extra: forClaude(path: path, meta: meta, root: store.folder))
+        if let s = Recordings.snipped(pics) { prompt += "\n\n" + s }
         let req = ClaudeRequest(model: model, system: Recordings.system, messages: [ClaudeMessage(role: "user", content: blocks + [.text(prompt)])],
                                 maxTokens: 8000, cacheSystem: false)
         let reply = try await ClaudeClient.shared.stream(req) { _ in }
@@ -142,11 +144,5 @@ enum RecordingPrep {
         let day = Recordings.localDay(d)
         let near = cal.events(on: day).filter { !$0.allDay && $0.start.addingTimeInterval(-15 * 60) <= d && $0.end > d }
         return near.first.map { "\($0.title), \($0.timeText)" + ($0.location.map { ", \($0)" } ?? "") }
-    }
-
-    /// At most `n` pictures, spread over the recording.
-    static func pick(_ all: [Recordings.Picture], _ n: Int) -> [Recordings.Picture] {
-        guard all.count > n else { return all }
-        return (0..<n).map { all[$0 * all.count / n] }
     }
 }

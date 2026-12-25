@@ -2041,7 +2041,8 @@
     ],
     "files": [
      "Sources/Study/BankQuestionView.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/bank",
@@ -7705,7 +7706,8 @@
     ],
     "files": [
      "Sources/Study/BankQuestionView.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/bank",

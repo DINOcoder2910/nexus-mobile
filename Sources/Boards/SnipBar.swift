@@ -5,7 +5,7 @@ import NexusCore
 /// Ctrl+Alt+S on the laptop clips part of its screen into a board of its own in `notebooks/Snips`; it opens here by itself
 /// (SnipArrival) and both write on it live. On a snip's board the scissors in the top row hold what to do with it, always with the
 /// writing on the picture: Share (the system's sheet: Copy, Save Image, Messages, WhatsApp, AirDrop), Copy as picture, Move to a
-/// notebook, and Sort it, which hands the picture to the one sorter (SortIt.run, as the Capture box's photos) to file it.
+/// notebook, To the question bank (a subject's: Claude reads the question and files it, Dec 24 2026), and Sort it, which hands the picture to the one sorter (SortIt.run, as the Capture box's photos) to file it.
 extension BoardController {
     static let snipsFolder = "notebooks/Snips/"
     var isSnip: Bool { path.hasPrefix(Self.snipsFolder) && path.lowercased().hasSuffix(".board") }
@@ -20,11 +20,13 @@ extension BoardController {
         let move = UIMenu(title: "Move to", image: UIImage(systemName: "folder"), children: [
             UIDeferredMenuElement.uncached { [weak self] done in done(self?.snipMoveItems() ?? []) },
         ])
+        // (nothing here on a core from before snipped questions)
+        let bank = UIDeferredMenuElement.uncached { [weak self] done in self?.snipBankMenu(done) ?? done([]) }
         let sort = UIAction(title: "Sort it", subtitle: "Nexus's sorter files it where it belongs", image: UIImage(systemName: "sparkles")) { [weak self] _ in self?.sortSnip() }
         sort.accessibilityIdentifier = "snip-sort"
-        let b = extraButton("scissors", "Snip", tinted: true, menu: UIMenu(title: "Snip", children: [share, copy, move, sort]))
+        let b = extraButton("scissors", "Snip", tinted: true, menu: UIMenu(title: "Snip", children: [share, copy, move, bank, sort]))
         b.accessibilityIdentifier = "board-snip"
-        b.toolTip = "Snip: share it, copy it, move it or sort it"
+        b.toolTip = "Snip: share it, copy it, move it, send its question to a question bank or sort it"
         return [b]
     }
 
@@ -93,6 +95,67 @@ extension BoardController {
             store.boardsChanged(listChanged: true)
             store.openBoard = .init(path: to, focus: nil)
             store.toast = .init(message: "Moved to \(name)")
+        }
+    }
+
+    /// To the question bank's submenu: the subjects that have one, the board's own first (backend `paperPhotosPlaces`, asked off
+    /// the main thread each time the menu opens).
+    private func snipBankMenu(_ done: @escaping ([UIMenuElement]) -> Void) {
+        let root = self.root, board = path
+        Task { @MainActor [weak self] in
+            let places: (ids: [String], likely: String?)? = await Task.detached(priority: .userInitiated) {
+                if let demo = TestHooks.snipBankDemo { return (demo, nil) }
+                guard SharedBackend.shared.knows("paperPhotosPlaces", folder: root),
+                      let r = try? SharedBackend.shared.call("paperPhotosPlaces", [("board", .string(board))], folder: root) else { return nil }
+                return ((r["subjects"]?.array ?? []).compactMap(\.string), r["likely"]?.string)
+            }.value
+            guard let self, let store = self.store, let places else { done([]); return }
+            let subjects: [Workstream] = places.ids.compactMap { store.workstream($0) }
+                .sorted { a, b in (a.id == places.likely ? 0 : 1, a.name) < (b.id == places.likely ? 0 : 1, b.name) }
+            var rows: [UIMenuElement] = subjects.map { w in
+                let a = UIAction(title: w.name, image: UIImage(systemName: "circle.fill")?.withTintColor(UIColor(store.color(workstream: w.id)), renderingMode: .alwaysOriginal)) { [weak self] _ in
+                    self?.snipToBank(w.id, w.name)
+                }
+                a.accessibilityIdentifier = "snip-bank-to"
+                return a
+            }
+            if rows.isEmpty { rows = [UIAction(title: "No subject has a question bank yet: set up Study on one first", attributes: .disabled) { _ in }] }
+            done([UIMenu(title: "To the question bank", image: UIImage(systemName: "rectangle.stack.badge.plus"), children: rows)])
+        }
+    }
+
+    /// The snip, with the writing on it, into a subject's question bank: a job as Papers from photos' (Running now shows how far it
+    /// is); Undo until Claude starts on it.
+    func snipToBank(_ subject: String, _ name: String) {
+        guard let store, let img = snipPicture() else { return }
+        guard let data = RecordingService.jpeg(img) else { toast("The snip couldn't be made a picture."); return }
+        let root = self.root, file = snipName + ".jpg"
+        Task { @MainActor [weak self] in
+            do {
+                let r = try await Task.detached(priority: .userInitiated) {
+                    let photo: JSONValue = .object([("name", .string(file)), ("data", .string(data.base64EncodedString()))])
+                    return try SharedBackend.shared.call("paperPhotosAdd", [("kind", .string("snip")), ("photos", .array([photo])), ("subject", .string(subject))], folder: root)
+                }.value
+                AppServices.sync.wake(touched: nil)
+                await PaperJobsWatch.refresh(root)
+                var said = NexusStore.Toast(message: "Sent to \(name)'s question bank: Claude reads it and files it")
+                if let id = r["id"]?.string {
+                    said.action = .init(label: "Undo", testId: "toast-bank-undo") {
+                        Task { @MainActor in
+                            do {
+                                _ = try await Task.detached { try SharedBackend.shared.call("paperPhotosCancel", [("id", .string(id))], folder: root) }.value
+                            } catch { store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription }
+                            AppServices.sync.wake(touched: nil)
+                            await PaperJobsWatch.refresh(root)
+                        }
+                    }
+                }
+                store.toast = said
+                // the iPhone's board covers the window's toast: it is said on the board, and Undo is under it
+                if Device.isPhone { self?.toast(said.message, hold: 3) }
+            } catch {
+                self?.toast((error as? SharedBackend.Failure)?.description ?? error.localizedDescription, hold: 4)
+            }
         }
     }
 
