@@ -380,7 +380,7 @@ struct RootView: View {
             HangWatch.note("window phase: \(now)")
             // the tabs kept while the app is away, dropped as it comes back (NavTabs.Kept)
             if !Device.isPhone {
-                if now == .background { tabs.keep(liveTab) } else if now == .active { NavTabs.forget() }
+                if now == .active { NavTabs.forget() } else { tabs.keep(liveTab) }
             }
             if now == .active {
                 router.front = windowId
@@ -710,6 +710,7 @@ struct RootView: View {
     private var tabRow: some View {
         TabRow(tabs: tabs, current: liveTab, pick: { showTab($0) }, close: { closeTab($0) },
                add: { openTab(.browser, front: true) },
+               duplicate: { duplicateTab($0) },
                besideIt: { id in withAnimation(.snappy) { tabs.beside = id } },
                window: { t in openTabWindow(t) },
                open: { s in openTab(s, front: true) },
@@ -737,6 +738,21 @@ struct RootView: View {
         let t = tabs.add(s)
         if front { showTab(t.id) }
         else { store.toast = .init(message: "Opened in a new tab") }
+    }
+
+    /// a tab again, right after it, in front: the same place and pages, a web tab at the same page (a page of its own)
+    private func duplicateTab(_ id: UUID) {
+        keepTab()
+        guard let t = tabs.tab(id) else { return }
+        let copy = tabs.add(t.screen, after: id)
+        if let i = tabs.index(copy.id) {
+            tabs.list[i].path = t.path
+            tabs.list[i].board = t.board
+        }
+        if t.board == nil, t.top == .browser, let m = BrowserModel.peek(id), !m.showStart, let u = URL(string: m.address) {
+            BrowserModel.page(copy.id).restore(u)
+        }
+        showTab(copy.id)
     }
 
     private func showTab(_ id: UUID) {
