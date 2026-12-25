@@ -528,6 +528,7 @@ struct GoAnywhereSheet: View {
             out.append(cmd("app.shutdown", "Shut down the day", "moon.stars", sub: "what got done, what's left, tomorrow"))
             out.append(cmd("app.newNotebook", "New notebook", "book.closed"))
         }
+        if store.snapshot.isDataFolder { out.append(cmd("app.weekFilm", "Your week as a film", "film", sub: "a week, a month or the year, with music, and a video to save")) }
         out.append(cmd("app.nexusPdf", "Open Nexus PDF", "doc.richtext", sub: "read, mark up, sign and arrange any PDF"))
         out.append(cmd("app.search", "Search tasks", "magnifyingglass"))
         if store.toast?.change != nil { out.append(cmd("app.undo", "Undo the last change", "arrow.uturn.backward", sub: store.toast?.message)) }

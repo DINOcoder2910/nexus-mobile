@@ -106,6 +106,10 @@ struct PlannerView: View {
                     Button { reviewing = true } label: { Label("Weekly review", systemImage: "calendar.badge.checkmark") }
                         .accessibilityIdentifier("weekly-review")
                     StretchAddItem(board: stretches, today: store.today)
+                    if store.snapshot.isDataFolder {
+                        Button { WeekFilmPage.open(store) } label: { Label("Your week as a film", systemImage: "film") }
+                            .accessibilityIdentifier("week-film")
+                    }
                 } label: { Label("Plan tools", systemImage: "wand.and.stars") }
                 .accessibilityIdentifier("plan-tools")
             }

@@ -1179,6 +1179,7 @@ struct RootView: View {
         case "app.goAnywhere": store.goAnywhere = true
         // the box's own commands (no key of their own)
         case "app.shutdown": store.shutDown = true
+        case "app.weekFilm": WeekFilmPage.open(store)
         case "app.nexusPdf": NexusPdf.shared.showStart()
         case "app.editSidebar":
             columns = .all
