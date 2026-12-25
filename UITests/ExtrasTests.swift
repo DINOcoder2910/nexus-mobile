@@ -140,13 +140,7 @@ class ExtrasTests: XCTestCase {
     /// Settings further down. On the iPhone by the rows' left margin: a swipe from the window's middle that starts on the voice's Speed
     /// slider moves nothing, and the page stayed there for every swipe after it (train 19).
     func scrollSettings() {
-        guard Self.forPhone else {
-            // the open section's own list: `app.swipeUp` starts between Settings' two lists on the iPad and moves neither
-            guard let list = app.collectionViews.allElementsBoundByIndex.max(by: { $0.frame.midX < $1.frame.midX }) else { app.swipeUp(velocity: .slow); return }
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.2)
-            return
-        }
+        guard Self.forPhone else { app.slideOpenList(); return }
         let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: 0.72))
         let to = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: 0.32))
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.1)
@@ -310,4 +304,18 @@ final class ExtrasPhoneTests: ExtrasTests {
     override func testGoogleDocsDark() {}
     func testPillLight() { pill(dark: false) }
     func testPillDark() { pill(dark: true) }
+}
+
+extension XCUIApplication {
+    /// Settings on the iPad has two lists side by side, and `swipeUp` starts between them and moves neither: this moves the open
+    /// section's own list, the one on the right (Dec 26, PR 254).
+    func slideOpenList(up: Bool = true) {
+        guard UIDevice.current.userInterfaceIdiom == .pad,
+              let list = collectionViews.allElementsBoundByIndex.max(by: { $0.frame.midX < $1.frame.midX }) else {
+            if up { swipeUp(velocity: .slow) } else { swipeDown(velocity: .slow) }
+            return
+        }
+        list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.35))
+            .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.35 : 0.7)), withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
 }

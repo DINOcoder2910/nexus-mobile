@@ -37,16 +37,7 @@ class LaptopLinkTests: XCTestCase {
 
     func reveal(_ e: XCUIElement) {
         var swipes = 0
-        while !shown(e) && swipes < 16 { slideUp(); swipes += 1 }
-    }
-
-    /// The open section's own list up by a third. On the iPad `app.swipeUp` starts at the app's middle, between Settings' list of
-    /// sections and the open one, and moved neither.
-    func slideUp() {
-        let lists = app.collectionViews.allElementsBoundByIndex
-        guard !Self.forPhone, let list = lists.max(by: { $0.frame.midX < $1.frame.midX }) else { app.swipeUp(velocity: .slow); return }
-        let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-        from.press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        while !shown(e) && swipes < 16 { app.slideOpenList(); swipes += 1 }
     }
 
     func openSettings() {
@@ -119,7 +110,7 @@ class LaptopLinkTests: XCTestCase {
         // bring it up
         sleep(1)
         var lift = 0
-        while !shown(el("laptop-remote-note")) && lift < 4 { slideUp(); lift += 1 }
+        while !shown(el("laptop-remote-note")) && lift < 4 { app.slideOpenList(); lift += 1 }
         waitNote("Sent to Duo", "the remote's Next wasn't sent", id: "laptop-remote-note")
         shot("remote-\(mode)")
         app.terminate()

@@ -37,7 +37,7 @@ class LaptopRemoteTests: XCTestCase {
 
     func reveal(_ e: XCUIElement) {
         var swipes = 0
-        while !shown(e) && swipes < 16 { app.swipeUp(velocity: .slow); swipes += 1 }
+        while !shown(e) && swipes < 16 { app.slideOpenList(); swipes += 1 }
     }
 
     func openSettings() {

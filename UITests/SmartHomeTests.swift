@@ -79,7 +79,7 @@ final class SmartHomeTests: XCTestCase {
 
         // a schedule: the desk lamp off at 22:30; removed, then Undo puts it back
         let addRow = el("smarthome-add")
-        for _ in 0..<6 where !(addRow.exists && addRow.isHittable) { app.swipeUp() }
+        for _ in 0..<6 where !(addRow.exists && addRow.isHittable) { app.slideOpenList() }
         addRow.tap()
         el("smarthome-add-save").tap()
         let sched = app.staticTexts["smarthome-sched-s1x"].firstMatch
@@ -99,19 +99,19 @@ final class SmartHomeTests: XCTestCase {
         XCTAssertTrue(app.textFields["smarthome-key-id"].firstMatch.waitForExistence(timeout: 10), "Smart home didn't open")
 
         let studyRoom = app.buttons["speakers-toggle-a"].firstMatch
-        for _ in 0..<8 where !(studyRoom.exists && studyRoom.isHittable) { app.swipeUp() }
+        for _ in 0..<8 where !(studyRoom.exists && studyRoom.isHittable) { app.slideOpenList() }
         XCTAssertTrue(studyRoom.isHittable, "no Study Room under Speakers")
         // the swipes that bring Study Room into reach can take the section's first row (what plays) off the top, and a List
         // drops rows it scrolled away: back down a little until it is there again
         let now = el("speakers-now")
-        for _ in 0..<3 where !now.exists { app.swipeDown(velocity: .slow) }
+        for _ in 0..<3 where !now.exists { app.slideOpenList(up: false) }
         // run 9: the row was there but its own label didn't carry the words (a List row's id can land on the cell, the text on its
         // child): look for the words on screen too, and say what the row read
         let song = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Khruangbin'")).firstMatch
         XCTAssertTrue(now.waitForExistence(timeout: 5) && (now.label.contains("Khruangbin") || song.exists),
                       "what plays isn't shown (the row reads: \(now.exists ? now.label : "nothing"))")
         shot("smarthome-ipad-speakers-light")
-        for _ in 0..<4 where !studyRoom.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !studyRoom.isHittable { app.slideOpenList() }
 
         studyRoom.tap()
         let stateA = app.staticTexts["speakers-state-a"].firstMatch
