@@ -66,6 +66,8 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
             cfg.userContentController.addUserScript(WKUserScript(source: StudioDesignPage.listening, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
         web = RichWebView(frame: .zero, configuration: cfg)
+        // a comment's box takes the cursor a moment after the tap on the slide: without this it opened with no keyboard on the iPad
+        web.focusesItself = true
         super.init()
         cfg.userContentController.addScriptMessageHandler(WeakStudioMessages(self), contentWorld: .page, name: "studio")
         web.navigationDelegate = self

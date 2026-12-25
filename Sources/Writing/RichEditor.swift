@@ -330,6 +330,16 @@ final class RichWebView: WKWebView {
 
     /// True while the app focuses the page itself (a block just opened): the keyboard comes up although no finger is on the page.
     static var focusing = false
+    /// A page that moves the cursor itself after his tap (a design's comment box: the tap lands on the slide, the box opens a moment later):
+    /// the keyboard comes for it too.
+    var focusesItself = false
+
+    /// The web view that WebKit's own text view belongs to.
+    private static func of(_ content: AnyObject) -> RichWebView? {
+        var v = content as? UIView
+        while let x = v { if let w = x as? RichWebView { return w }; v = x.superview }
+        return nil
+    }
 
     override var keyCommands: [UIKeyCommand]? {
         // a text box outside a board (no session): the page's own keys (⌘B, ⌘I, …) do the work
@@ -370,9 +380,7 @@ final class RichWebView: WKWebView {
         if let cls = NSClassFromString(name) { object_setClass(content, cls); return }
         guard let cls = objc_allocateClassPair(base, name, 0) else { return }
         let accessory: @convention(block) (AnyObject) -> UIView? = { me in
-            var v = me as? UIView
-            while let x = v { if let w = x as? RichWebView { return w.accessory }; v = x.superview }
-            return nil
+            RichWebView.of(me)?.accessory
         }
         class_addMethod(cls, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(accessory), "@@:")
         objc_registerClassPair(cls)
@@ -381,7 +389,7 @@ final class RichWebView: WKWebView {
     }
 
     /// A page focuses its words without a finger on it only with the keyboard staying down; while `focusing` (the app opening a block a
-    /// tap asked for), WebKit is told the user is interacting, so the keyboard comes up. Left alone when WebKit has no such method.
+    /// tap asked for) or on a page that `focusesItself`, WebKit is told the user is interacting, so the keyboard comes up. Left alone when WebKit has no such method.
     private static var swizzled = false
     static func letFocusShowKeyboard(_ content: AnyClass) {
         guard !swizzled else { return }
@@ -393,7 +401,7 @@ final class RichWebView: WKWebView {
             typealias Fn = @convention(c) (AnyObject, Selector, UnsafeRawPointer?, Bool, Bool, UInt64, AnyObject?) -> Void
             let old = unsafeBitCast(method_getImplementation(m), to: Fn.self)
             let block: @convention(block) (AnyObject, UnsafeRawPointer?, Bool, Bool, UInt64, AnyObject?) -> Void = { me, info, user, blur, changes, obj in
-                old(me, sel, info, user || RichWebView.focusing, blur, changes, obj)
+                old(me, sel, info, user || RichWebView.focusing || RichWebView.of(me)?.focusesItself == true, blur, changes, obj)
             }
             method_setImplementation(m, imp_implementationWithBlock(block))
             return
