@@ -25,12 +25,11 @@ class ReadAloudTests: XCTestCase {
         let button = app.buttons["feedback-button"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15), "no App feedback button")
         button.tap()
-        let field = app.textFields["feedback-input"].exists ? app.textFields["feedback-input"] : app.textViews["feedback-input"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "the feedback sheet didn't open")
-        field.tap()
-        // (long enough that it is still being read when Pause is pressed)
-        field.typeText("Reading ".appending(String(repeating: "these words aloud takes a good while to finish and ", count: 4)))
-        field.press(forDuration: 1.0)
+        XCTAssertTrue(wordsBox("feedback-input", app).waitForExistence(timeout: 10), "the feedback sheet didn't open")
+        // (long enough that it is still being read when Pause is pressed; the box is the text editor, a web view)
+        writeWords("Reading ".appending(String(repeating: "these words aloud takes a good while to finish and ", count: 4)) + "stop", in: "feedback-input", app)
+        XCTAssertTrue(boxHolds("stop", in: "feedback-input", app), "the words didn't reach the box")
+        app.webViews["feedback-input"].firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 16)).doubleTap()
         XCTAssertTrue(selectAll(), "no Select All")
         readIt("box")
         // every voice and the speed, over the bar; another voice goes on reading

@@ -123,6 +123,8 @@ extension XCTestCase {
         // the keyboard is up when the caret is in the page
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "no keyboard for \(id)", file: file, line: line)
         app.typeText(words)
+        // the keys are sent faster than a busy Mac's page takes them: wait for the last word, or a button pressed next has half of them
+        if let last = words.split(whereSeparator: \.isWhitespace).last, !words.hasSuffix("\n") { _ = boxHolds(String(last), in: id, app) }
     }
 
     /// Whether the open editor holds `words`: a web view's words are texts inside it, not its value.

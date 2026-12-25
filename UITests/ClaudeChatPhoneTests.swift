@@ -123,8 +123,8 @@ final class ClaudeChatPhoneTests: XCTestCase {
         XCTAssertTrue(input.waitForExistence(timeout: 10), "the conversation didn't open")
         let send = app.buttons["claude-send"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 20), "Claude is still busy")
-        input.tap()
-        input.typeText(words)
+        writeWords(words, in: "claude-input", app)
+        XCTAssertTrue(boxHolds(String(words.split(separator: " ").last ?? ""), in: "claude-input", app), "the question isn't all in the box")
         send.tap()
     }
 

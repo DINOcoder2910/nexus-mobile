@@ -19,6 +19,8 @@ class ClaudePlacePadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+        // a sample of its own: ClaudeDayTests leaves this simulator's folder with no brief, no jobs and no automations
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString]
         app.launch()
         if !Self.warmed {
             // nothing is asked of the app while it starts for the first time; the second launch is a warm one

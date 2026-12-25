@@ -177,8 +177,7 @@ final class ClaudeChatUITests: XCTestCase {
         XCTAssertTrue(input.waitForExistence(timeout: 10), "the conversation didn't open")
         let send = app.buttons["claude-send"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 20), "Claude is still busy")
-        input.tap()
-        input.typeText(words)
+        writeWords(words, in: "claude-input", app)
         send.tap()
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
         if hide.waitForExistence(timeout: 2) { hide.tap() }
