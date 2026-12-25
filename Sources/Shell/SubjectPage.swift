@@ -153,7 +153,9 @@ struct SubjectPage: View {
 
     private func overview(_ w: Workstream) -> some View {
         ScrollView {
-            if size == .regular {
+            if w.kind == "person" {
+                personPage(w)
+            } else if size == .regular {
                 // a project's page fills the width (Dec 11 2026): where it stands and its log on the left, how it's moving, its
                 // questions and messages on the right, above the notebooks and decisions (the laptop's project page does the same)
                 HStack(alignment: .top, spacing: 24) {
@@ -163,7 +165,7 @@ struct SubjectPage: View {
                     }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                     VStack(alignment: .leading, spacing: 24) {
-                        project(w, .side); notebooksCard(w); people(w); PageSources(name: w.name, go: go)
+                        project(w, .side); notebooksCard(w); PageSources(name: w.name, go: go)
                         if w.kind == "class" { InDrive(workstream: w) }
                         DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
                     }
@@ -177,7 +179,7 @@ struct SubjectPage: View {
                     if w.kind == "class" {
                         studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w); InDrive(workstream: w); PageSources(name: w.name, go: go); notebooksCard(w)
                     } else {
-                        nextUp(w); people(w); PageSources(name: w.name, go: go); notebooksCard(w); studyCard(w); spanishCard(w)
+                        nextUp(w); PageSources(name: w.name, go: go); notebooksCard(w); studyCard(w); spanishCard(w)
                     }
                     DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
                 }
@@ -201,14 +203,19 @@ struct SubjectPage: View {
         return s.stage != nil || s.goal != nil
     }
 
-    /// A person's card (where things stand: last contact, what they owe you, your Brain's notes) and their sessions (the laptop's
-    /// subject page shows both for a person).
-    @ViewBuilder
-    private func people(_ w: Workstream) -> some View {
-        if w.kind == "person" {
-            PersonCard(workstream: w)
-            SessionsCard(workstream: w, actions: wsActions)
+    /// A person: where things stand first, then one timeline of all that happened, with the page's other parts beside it (the iPad)
+    /// or under it (PersonOverview; Dec 23 2026, the laptop's Person.tsx).
+    private func personPage(_ w: Workstream) -> some View {
+        PersonOverview(name: w.name, aliases: w.aliases, workstream: w, actions: wsActions, go: go) {
+            nextUp(w)
+            notebooksCard(w)
+            PageSources(name: w.name, go: go)
+            DecisionsCard(workstream: w, actions: wsActions)
+            filesCard(w)
+            sitesCard(w)
         }
+        .padding(.horizontal, size == .regular ? 28 : 16)
+        .padding(.bottom, size == .regular ? 28 : 90)
     }
 
     private func cardHead(_ title: String, link: String?, action: (() -> Void)? = nil) -> some View {

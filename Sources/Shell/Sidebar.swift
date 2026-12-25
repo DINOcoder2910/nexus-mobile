@@ -78,7 +78,7 @@ struct Sidebar: View {
                     // (Dec 18 2026, his "the spacing between Classes, IAs, Projects is too much") the sections sit close: a folded
                     // group took ~54 pt for one line (a tall header plus the gap between sections)
                     .environment(\.defaultMinListHeaderHeight, 26)
-                    .listSectionSpacing(.compact)
+                    .listSectionSpacing(0) // (.compact still left 51 pt from one folded group to the next on iOS 26)
                     .animation(Kit.spring, value: inside)
                     .animation(Kit.spring, value: inNotebook)
                 }
@@ -199,6 +199,11 @@ struct Sidebar: View {
         }
     }
 
+    /// A folding group's name; in the iPad's sidebar it gives back some of the header's own room above and below.
+    private func groupHead(_ words: String) -> some View {
+        Text(words).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).padding(.vertical, pushes ? 0 : -3)
+    }
+
     @ViewBuilder
     private var listSections: some View {
         let s = store.snapshot
@@ -255,7 +260,7 @@ struct Sidebar: View {
                     Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
                         ForEach(list) { w in subject(w) }
                     } header: {
-                        Text(g.label).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                        groupHead(g.label)
                             .accessibilityIdentifier("sidebar-group-\(g.id)")
                             .contextMenu {
                                 Button { wsActions.ask(.create(group: g.id)) } label: { Label("New workstream in \(g.label)…", systemImage: "plus") }
@@ -302,7 +307,7 @@ struct Sidebar: View {
             if s.isDataFolder { NotebooksList(actions: notebookActions, pushes: pushes, tree: notebookTree) }
             row(.boardSearch, "Search boards", "text.magnifyingglass", count: nil)
         } header: {
-            Text("Notebooks").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).accessibilityIdentifier("sidebar-group-notebooks")
+            groupHead("Notebooks").accessibilityIdentifier("sidebar-group-notebooks")
         }
 
         // More: the rows he moved out of the way (places, subjects), one tap away, and Edit sidebar
@@ -315,7 +320,7 @@ struct Sidebar: View {
                 Button { layoutModel.editing = true } label: { Label("Edit sidebar…", systemImage: "slider.horizontal.3").foregroundStyle(.primary) }
                     .accessibilityIdentifier("sidebar-edit")
             } header: {
-                Text(rows.count + subs.count > 0 ? "More \(rows.count + subs.count)" : "More").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                groupHead(rows.count + subs.count > 0 ? "More \(rows.count + subs.count)" : "More")
             }
         }
 

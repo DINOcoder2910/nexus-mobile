@@ -1,6 +1,12 @@
 import UIKit
 import NexusCore
 
+/// What the app did, in its log of a UI test run (ui-results' StandardOutputAndStandardError-app…, tools/ci/simlog); nothing otherwise.
+enum TestTrace {
+    private static let on = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-NexusTest") }
+    static func note(_ words: @autoclosure () -> String) { if on { print(words()) } }
+}
+
 /// Set-ups only the UI check asks for (UITests/, ui-check.yml), by a launch argument; a normal launch never has one.
 @MainActor
 enum TestHooks {
@@ -15,7 +21,14 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestMoney") { money(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestEvening") { evening(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPlanWeek") { planWeek(store, there: true) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
@@ -24,11 +37,15 @@ enum TestHooks {
         nestedNotebooks(store)
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestBrainLinks") { brainLinks(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
         // Habits as on the first day (UITests/HabitsTests): what an earlier test or try left goes
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoHabits"), store.snapshot.isDataFolder {
             try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("habits", isDirectory: true))
             SharedBackend.shared.changed(["habits/"])
+        }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestHabits") {
+            HabitsSeed.run(store, many: ProcessInfo.processInfo.arguments.contains("-NexusTestManyHabits"))
         }
         // the 10-hour intro to physics as sync brings it (its folder), or gone again (UITests/IntroCourseTests)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestIntro") { introCourse(store, there: true) }
@@ -40,10 +57,13 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestTimeWeeks") { timeWeeks(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOrder") { dayOrder(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaths") { mathsPrep(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFelt") { feltHard(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestExams") { exams(store, set: true); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoExams") { exams(store, set: false); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
@@ -430,6 +450,86 @@ enum TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestHomeDay`: sample data, then a day for Home's sky (HomeSky.swift): seven tasks today with no time and, but with
+    /// `-NexusTestHomeOpen`, three at a time, two of them at once. Every other task of today loses its time, so the pictures and the
+    /// first card are the same each run. `-NexusTestHomeNow 21:15` holds the sky's clock (HomeClock).
+    static func homeDay(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let day = store.today
+        let timed = !ProcessInfo.processInfo.arguments.contains("-NexusTestHomeOpen")
+        let rows: [(title: String, est: String, time: String?)] = [
+            ("Redox problem set 6", "1h30m", "10:30"), ("Mark the vectors sheet", "1h", "11:00"), ("Robotics club kit list", "1h", "17:30"),
+            ("Integration worksheet", "1h", nil), ("Titration lab write-up", "2h", nil), ("Flashcards on organic reactions", "30m", nil),
+            ("Read 4.2 of the study guide", "30m", nil), ("Conjugation drill", "25m", nil),
+        ]
+        let editor = TaskEditor(root: store.folder)
+        for t in store.planning.dayPlan(on: day) where t.time(on: day) != nil && store.canEdit(t) {
+            _ = try? editor.setPlan(t, t.plan.map { PlanEntry(day: $0.day, time: $0.day == day ? nil : $0.time) }, in: store.snapshot)
+            store.reload()
+        }
+        for r in rows {
+            let at: String? = timed ? r.time : nil
+            if let t = store.snapshot.tasks.values.first(where: { $0.title == r.title && !$0.done }) {
+                _ = try? editor.setPlan(t, [PlanEntry(day: day, time: at)], in: store.snapshot)
+                store.reload()
+            } else {
+                store.add(title: r.title, workstream: "chemistry-hl", plan: [PlanEntry(day: day, time: at)], est: r.est)
+            }
+        }
+        store.toast = nil
+        SharedBackend.shared.changed(nil)
+    }
+
+    /// `-NexusTestEvening`: sample data, then a day to close (ShutdownSheet.swift), its sheet open: six things done today, two on each
+    /// earlier day of this week, two tasks still open today and one of them due today. With `-NexusTestEveningNone` nothing was done today.
+    static func evening(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
+        let day = store.today
+        let none = ProcessInfo.processInfo.arguments.contains("-NexusTestEveningNone")
+        let editor = TaskEditor(root: store.folder)
+        for t in store.snapshot.tasks.values where t.done && (t.doneOn ?? "").hasPrefix(day) {
+            _ = try? editor.untick(t, in: store.snapshot, today: day)
+            store.reload()
+        }
+        let open: [(title: String, due: String?)] = [("Integration worksheet", day), ("Conjugation drill", nil)]
+        for r in open { store.add(title: r.title, workstream: "chemistry-hl", due: r.due, plan: [PlanEntry(day: day)], est: "1h") }
+        var did: [(title: String, day: String)] = []
+        if !none {
+            for t in ["Water the plants", "Annotate the poem", "Balance the half-equations", "Chemistry flashcards", "Pack the lab coat", "Vectors past paper Q3"] { did.append((t, day)) }
+        }
+        let monday: String = Days.add(day, -((Days.weekday(day) + 6) % 7))
+        for i in 0..<max(0, Days.between(monday, day)) {
+            did.append(("Lab pre-read \(i + 1)", Days.add(monday, i)))
+            did.append(("Vocabulary quiz \(i + 1)", Days.add(monday, i)))
+        }
+        for d in did {
+            guard let id = store.add(title: d.title, workstream: "chemistry-hl", plan: [PlanEntry(day: d.day)]), let t = store.task(id) else { continue }
+            _ = try? editor.tick(t, in: store.snapshot, today: d.day)
+            store.reload()
+        }
+        store.toast = nil
+        SharedBackend.shared.changed(nil)
+        store.shutDown = true
+    }
+
+    /// `-NexusTestAway`: sample data, then something new since he last looked (WhatChanged.swift): a task that came from a mail, an
+    /// ask shipped and one Claude is building; what this device had seen is forgotten.
+    static func away(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: WhatChangedModel.seenKey)
+        UserDefaults.standard.removeObject(forKey: WhatChangedModel.idsKey)
+        gmailTask(store)
+        let b = SharedBackend.shared, root = store.folder
+        for (text, status) in [("Home as a sky", "shipped"), ("The Time page as a journey", "building")] {
+            let made = try? b.call("ideaAdd", [("text", .string(text)), ("title", .string(text))], folder: root)
+            guard let id = made?["id"]?.string else { continue }
+            _ = try? b.call("ideaSet", [("id", .string(id)), ("status", .string(status))], folder: root)
+        }
+        store.reload()
+        store.toast = nil
+    }
+
     /// `-NexusTestFullDays` (with `-NexusTestSchoolWeek`): today and the six days after it with planned work. Every day has a long
     /// evening task at 16:00 and another that starts at 17:30 over it (an hour later today, where the sample has Q1–5 at 16:00); today and the day after tomorrow have more than fits; two
     /// tasks come back every day. For the heads that say how full a day is, and the blocks that lie over each other (UITests/DayLoadTests).
@@ -455,6 +555,72 @@ enum TestHooks {
         }
         store.reload()
         store.toast = nil
+    }
+
+    /// `-NexusTestPlanWeek`: sample data, then a full week for the Planner (UITests/PlannerLookTests): two more subjects with work on
+    /// most days, tomorrow far over its free time, two tasks that come back every day and more deadlines tomorrow than a band holds.
+    /// `-NexusTestNoPlanWeek` takes the two subjects away again.
+    static func planWeek(_ store: NexusStore, there: Bool) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let files = FileManager.default
+        let maths = store.folder.appendingPathComponent("classes/maths-aa-hl", isDirectory: true)
+        let bio = store.folder.appendingPathComponent("classes/biology-sl", isDirectory: true)
+        guard there else {
+            for f in [maths, bio] { try? files.removeItem(at: f) }
+            store.reload()
+            return
+        }
+        for f in [maths, bio] { try? files.createDirectory(at: f, withIntermediateDirectories: true) }
+        let d = { (n: Int) in Days.add(store.today, n) }
+        try? FolderAccess.write(maths.appendingPathComponent("workstream.yaml"), "id: maths-aa-hl\nname: Maths AA HL\ncolor: blue\nstatus: active\n")
+        try? FolderAccess.write(maths.appendingPathComponent("tasks.yaml"), """
+            tasks:
+              - id: pwk1
+                title: Integration worksheet
+                plan: [\(d(0))]
+                est: 1h
+              - id: pwk2
+                title: Past paper 2 (timed)
+                plan: [\(d(1)), \(d(4))]
+                est: 6h
+              - id: pwk3
+                title: Ten minutes of vectors
+                est: 10m
+                every: {freq: day}
+              - id: pwk4
+                title: Hand in the vectors booklet
+                due: \(d(1))
+              - id: pwk5
+                title: Choose an exploration topic
+                due: \(d(1))
+                key: true
+
+            """)
+        try? FolderAccess.write(bio.appendingPathComponent("workstream.yaml"), "id: biology-sl\nname: Biology SL\ncolor: teal\nstatus: active\n")
+        try? FolderAccess.write(bio.appendingPathComponent("tasks.yaml"), """
+            tasks:
+              - id: pwk6
+                title: Enzyme lab write-up
+                plan: [\(d(1)), \(d(2))]
+                est: 5h
+                due: \(d(3))
+              - id: pwk7
+                title: Flashcards on the cell
+                est: 20m
+                every: {freq: day}
+              - id: pwk8
+                title: Return the field trip slip
+                due: \(d(1))
+              - id: pwk9
+                title: Order the lab notebook
+                due: \(d(1))
+              - id: pwka
+                title: Read chapter 9
+                plan: [\(d(5))]
+                est: 45m
+
+            """)
+        store.reload()
     }
 
     /// `-NexusTestStretches`: sample data, then what he is working on over some days (UITests/StretchTests), and only these: Math IA
@@ -882,6 +1048,29 @@ enum TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestTimeWeeks`: sample data with five weeks of tracked time in four subjects, some days more than others and every
+    /// ninth none, for the Time screen's squares. A folder of its own (`-NexusTestFresh`), so no other test meets the sessions.
+    static func timeWeeks(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let kinds: [(task: String, title: String)] = [("smp8", "Redox worksheet"), ("smp3", "Physics HW sheet"), ("study:nexus", "Nexus: study"), ("smap6", "Columbia short answers")]
+        let lengths: [Double] = [95, 40, 130, 60, 25, 150, 75]
+        var files: [String: String] = [:]
+        for back in (1...34).reversed() where back % 9 != 0 {
+            guard let (start, _) = TimeLog.dayRange(Days.add(store.today, -back)) else { continue }
+            // the afternoon, the evening, and on every other day the morning
+            for (i, hour) in [12.0, 15.5, 5.0].enumerated() where i < 2 || back % 2 == 1 {
+                let from: Date = start.addingTimeInterval(hour * 3600)
+                let kind = kinds[(back + i) % kinds.count]
+                let minutes: Double = lengths[(back * 3 + i * 2) % lengths.count]
+                let e = TimeLog.Entry(task: kind.task, title: kind.title, start: TimeLog.stamp(from), end: TimeLog.stamp(from.addingTimeInterval(minutes * 60)))
+                let file: String = TimeLog.file(device: "laptop", start: from)
+                files[file] = TimeLog.append(files[file], device: "laptop", e)
+            }
+        }
+        for (file, text) in files { try? FolderAccess.write(store.folder.appendingPathComponent(file), text) }
+        store.reload()
+    }
+
     static func timeSessions(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         guard TimeTracker.shared.entries.isEmpty else {
@@ -1090,6 +1279,28 @@ enum TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestNoExams`: sample data with no exam set, so Exams asks to place them; `-NexusTestExams`: every subject's paper set, 40
+    /// days on and later, a day or two apart (UITests/ExamRoadTests). An earlier run's exams go first.
+    static func exams(_ store: NexusStore, set: Bool) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let folder = store.folder, b = SharedBackend.shared
+        b.changed(nil)
+        for t in store.snapshot.tasks.values where t.tags.contains("exam") && !t.done {
+            _ = try? b.call("examClear", [("id", .string(t.id))], folder: folder)
+        }
+        if set {
+            let v = try? b.call("exams", [], folder: folder)
+            for (i, s) in (v?["subjects"]?.array ?? []).enumerated() {
+                guard let id = s["id"]?.string else { continue }
+                let day = Days.add(store.today, 40 + i * 5)
+                _ = try? b.call("examSet", [("subject", .string(id)), ("date", .string(day)), ("time", .string("13:00")), ("paper", .string("Paper 1"))], folder: folder)
+                guard i == 0 else { continue }
+                _ = try? b.call("examSet", [("subject", .string(id)), ("date", .string(Days.add(day, 2))), ("time", .string("09:00")), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder)
+            }
+        }
+        store.reload()
+    }
+
     /// `-NexusTestBank`: sample data, then Chemistry HL's question bank as the laptop leaves it (UITests/BankTests, BankPhoneTests): three
     /// sample papers sorted (`study/questions.yaml`, written fresh at each launch; the Energetics test's question 2 a repeat of the
     /// Atomic structure test's, as bank sort's repeats write it), a mark, Review later, a pin and a bookmark
@@ -1265,7 +1476,7 @@ enum TestHooks {
             ("people/ms-lee/workstream.yaml", "id: ms-lee\nname: Ms Lee\nrole: counsellor\ncadence: every two weeks\nstatus: active\n"),
             ("people/ms-lee/\(Days.add(store.today, -9)) College list.md", WorkstreamText.sessionTemplate + "\nTrimmed to twelve schools.\n"),
             ("people/ms-lee/notes.md", "# Ms Lee\n\n## Decisions\n\n- \(Days.add(store.today, -9)) Apply ED to Columbia, not Northwestern: the programme fits.\n"),
-            // her Brain page (PersonCard: From your Brain)
+            // her Brain page (PersonOverview: Remember and the timeline's Log)
             ("brain/topics/Ms Lee.md", "---\nkind: person\naliases: [Counsellor]\n---\n\n# Ms Lee\n\nCollege counsellor. Wants drafts two days early.\n\n## Log\n\n- \(Days.add(store.today, -9)): Went through the college list\n"),
         ]
         for (rel, text) in files {
@@ -1274,7 +1485,7 @@ enum TestHooks {
             try? FolderAccess.write(url, text)
         }
         store.reload()
-        // a task in the inbox waiting on her, named another way (PersonCard: They owe you)
+        // a task in the inbox waiting on her, named another way (PersonOverview: Waiting on Ms Lee)
         if let id = store.add(title: "Recommendation letter", workstream: nil), let t = store.task(id) {
             store.setWaiting(t, on: "Lee", since: Days.add(store.today, -3))
         }

@@ -373,91 +373,27 @@ struct TimeView: View {
     @State private var pickTask = false
     @State private var sheet: SessionSheet.Mode?
     @State private var note = ""
-    @State private var skipped: String?
+    /// the ended focus whose question was skipped (kept, so the card doesn't ask again on the next visit)
+    @AppStorage("time-focus-skipped") private var skipped = ""
     @State private var noting: TimeLog.Entry?
     @State private var goalsOpen = false
-    /// Start studying: what you're on, in your words, and the class it counts toward (the laptop's Time screen)
-    @State private var studyWords = ""
-    @State private var studySubject: String?
+    /// the page's own width: beside a sidebar or in a split view it can be narrow on the iPad too
+    @State private var width: CGFloat = 0
     private var tracker: TimeTracker { .shared }
+    /// the dial beside its words, the week beside the day's figures
+    private var wide: Bool { width > 0 ? width >= 760 : size == .regular }
 
     var body: some View {
         let today = store.today
         let monday = week ?? Days.weekStart(today)
         let days = (0..<7).map { Days.add(monday, $0) }
         let shown = day.flatMap { days.contains($0) ? $0 : nil } ?? (days.contains(today) ? today : days[0])
-        let all = tracker.entries
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
-            let now = ctx.date
-            let per = days.map { TimeLog.daySeconds(all, $0, now: now) }
-            List {
-                Section {
-                    header(days: days, per: per, today: today, now: now, all: all)
-                    if let c = tracker.current { runningCard(c) }
-                    else if let e = tracker.focusToNote(now: now), e.id != skipped { askCard(e) }
-                    weekBars(days: days, per: per, shown: shown, today: today)
-                }
-                if tracker.current == nil { startStudying }
-                // no timer running: today's open tasks, each with Start, so the Time screen starts one itself (Dec 4 2026 rounds, as the laptop)
-                if tracker.current == nil {
-                    let open = Array(store.planning.todayPlan.filter { !$0.done }.prefix(4))
-                    if !open.isEmpty {
-                        Section {
-                            ForEach(open) { t in
-                                HStack {
-                                    // the whole name, over two lines when it needs them (the two buttons left it "Redox works…")
-                                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                        Circle().fill(store.color(t)).frame(width: 7, height: 7)
-                                        Text(t.title).lineLimit(2)
-                                    }
-                                    Spacer(minLength: 8)
-                                    Button { tracker.start(t, store: store) } label: {
-                                        if Device.isPhone { Image(systemName: "play.fill").frame(minHeight: 20) } else { Label("Start", systemImage: "play.fill") }
-                                    }
-                                        .softButton().controlSize(.small)
-                                        .accessibilityLabel("Start")
-                                        .accessibilityIdentifier("time-start")
-                                    // the laptop's Focus 25m: a countdown, notices held (your Focus shortcut, when set up)
-                                    Button { tracker.start(t, goal: 25, store: store) } label: { Text("Focus 25m").lineLimit(1).fixedSize() }
-                                        .softButton().controlSize(.small).tint(Theme.accent)
-                                        .accessibilityIdentifier("time-focus25")
-                                }
-                            }
-                        } header: { Text("Start a timer on") }
-                    }
-                }
-                Section {
-                    NavigationLink { FocusSetupView() } label: {
-                        Label("Focus on this \(Device.isPhone ? "iPhone" : "iPad")", systemImage: "moon.circle")
-                    }
-                    .accessibilityIdentifier("focus-setup-link")
-                } footer: { Text("Your allowed apps while focusing, and back to Nexus when you open another one.") }
-                // today's planned tasks with an estimate: time spent on each against it (as the laptop's Against the plan)
-                let planned = againstPlan()
-                if !planned.isEmpty {
-                    Section {
-                        ForEach(planned, id: \.task.id) { row in planRow(row) }
-                    } header: { Text("Against the plan") } footer: { Text(planTotal(planned)) }
-                }
-                if !tracker.problems.isEmpty {
-                    Section { ForEach(tracker.problems, id: \.self) { Text($0).font(.nx(.caption)).foregroundStyle(Theme.soon) } }
-                }
-                if size == .regular {
-                    Section {
-                        HStack(alignment: .top, spacing: 28) {
-                            VStack(alignment: .leading, spacing: 4) { dayList(shown, all: all, today: today, now: now) }.frame(maxWidth: .infinity)
-                            VStack(alignment: .leading, spacing: 4) { byWorkstream(days: days, all: all, now: now) }.frame(maxWidth: 380)
-                        }
-                        .padding(.vertical, 6)
-                    }
-                } else {
-                    Section { dayList(shown, all: all, today: today, now: now) } header: { Text(shown == today ? "Today" : Days.label(shown)) }
-                    Section { byWorkstream(days: days, all: all, now: now) } header: { Text(days.contains(today) ? "This week by workstream" : "That week by workstream") }
-                }
-            }
-            .listStyle(.insetGrouped)
+            page(days: days, shown: shown, today: today, now: ctx.date)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Time")
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         // the habits (for the Study habit's streak), read again when the folder changes
         .task(id: "time-habits-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await TodayHabitsLibrary.shared.load(store) }
         .toolbar {
@@ -481,6 +417,170 @@ struct TimeView: View {
         .refreshable { store.reload() }
     }
 
+    private func page(days: [String], shown: String, today: String, now: Date) -> some View {
+        let all = tracker.entries
+        let per: [TimeInterval] = days.map { TimeLog.daySeconds(all, $0, now: now) }
+        return List {
+            Section { header(days: days, per: per, today: today, now: now, all: all).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+            stage(all, now: now)
+            numbers(days: days, per: per, shown: shown, today: today, now: now)
+            pictures(all, shown: shown, today: today, now: now)
+            sessions(days: days, shown: shown, today: today, now: now)
+            Section {
+                NavigationLink { FocusSetupView() } label: {
+                    Label("Focus on this \(Device.isPhone ? "iPhone" : "iPad")", systemImage: "moon.circle")
+                }
+                .accessibilityIdentifier("focus-setup-link")
+            } footer: { Text("Your allowed apps while focusing, and back to Nexus when you open another one.") }
+            if !tracker.problems.isEmpty {
+                Section { ForEach(tracker.problems, id: \.self) { Text($0).font(.nx(.caption)).foregroundStyle(Theme.soon) } }
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+
+    /// The one card that starts a timer and then is it (TimeStarter.swift), with Start studying under it: a block filled with what is
+    /// due, at its own length (Sources/Study/StartStudy.swift). Its link stays while its block runs, so the page it opened does too.
+    private func stage(_ all: [TimeLog.Entry], now: Date) -> some View {
+        let idle: Bool = tracker.current == nil
+        let block: Bool = StudyBlockView.running(nil) != nil
+        let studies: Bool = StudyLibrary.shared.hasStudy && store.snapshot.readOnlyReason == nil
+        return Section {
+            card(all, now: now)
+            if studies && (idle || block) {
+                NavigationLink { StudyBlockView(workstreamId: nil, start: !block) } label: {
+                    Label(block ? "Back to your block" : "Start studying", systemImage: "graduationcap")
+                }
+                .accessibilityIdentifier("time-start-studying")
+            }
+        } footer: {
+            if studies && idle {
+                HStack(spacing: 8) {
+                    Text("A focus filled with what is due. Nexus picks the subject.")
+                    Spacer(minLength: 4)
+                    StudyBlockLengthMenu()
+                }
+            }
+        }
+    }
+
+    /// Running, on a break, a focus just ended, or the dial to set.
+    @ViewBuilder
+    private func card(_ all: [TimeLog.Entry], now: Date) -> some View {
+        if let c = tracker.current {
+            TimeRunning(entry: c, wide: wide)
+        } else if let b = tracker.onBreak {
+            TimeOnBreak(rest: b, wide: wide)
+        } else if let e = tracker.focusToNote(now: now), e.id != skipped {
+            TimeFocusDone(entry: e, wide: wide, note: { note = ""; noting = e }, skip: { skipped = e.id })
+        } else {
+            starter(all)
+        }
+    }
+
+    private func starter(_ all: [TimeLog.Entry]) -> some View {
+        let open: [NexusTask] = Array(store.planning.todayPlan.filter { !$0.done && $0.hasId }.prefix(5))
+        let subjects: [Workstream] = TimeLog.sessionSubjects(store.snapshot, entries: all)
+        let last: TimeLog.Entry? = TimeDial.lastStopped(all).flatMap { tracker.canResume($0, store: store) ? $0 : nil }
+        return TimeStarter(wide: wide, tasks: open, subjects: subjects, last: last)
+    }
+
+    /// The week and today in numbers: beside each other, or one under the other.
+    @ViewBuilder
+    private func numbers(days: [String], per: [TimeInterval], shown: String, today: String, now: Date) -> some View {
+        let plan = store.planning
+        let bars: [TimeDial.Bar] = TimeDial.week(days, planned: days.map { TimeDial.planned(plan, on: $0) }, spent: per)
+        let weekCard = TimeWeekCard(bars: bars, shown: shown, today: today, pick: { day = $0 }, move: { go($0, from: days[0]) })
+        let figures = TimeFigures(figures: TimeDial.figures(tracker.entries, day: today, now: now), goal: dayGoal, wide: wide)
+        if wide {
+            Section {
+                HStack(alignment: .center, spacing: 28) {
+                    weekCard.frame(maxWidth: .infinity)
+                    Rectangle().fill(Kit.line).frame(width: 1).padding(.vertical, 12)
+                    figures.frame(maxWidth: .infinity)
+                }
+            }
+        } else {
+            Section { weekCard }
+            Section { figures }
+        }
+    }
+
+    /// The shown day along its hours and the last five weeks (TimeMapCard.swift), once anything was tracked in them.
+    @ViewBuilder
+    private func pictures(_ all: [TimeLog.Entry], shown: String, today: String, now: Date) -> some View {
+        let squares: [TimeMap.Square] = TimeMap.fiveWeeks(all, today: today, goal: dayGoal, now: now)
+        if squares.contains(where: { $0.seconds > 0 }) {
+            let line = TimeDayLine(day: shown, today: today, line: TimeMap.line(all, day: shown, now: now), now: TimeMap.place(now, day: shown))
+            let weeks = TimeFiveWeeks(squares: squares, shown: shown, today: today) { d in
+                week = Days.weekStart(d) == Days.weekStart(today) ? nil : Days.weekStart(d)
+                day = d
+            }
+            if wide {
+                Section {
+                    HStack(alignment: .top, spacing: 28) {
+                        line.frame(maxWidth: .infinity)
+                        Rectangle().fill(Kit.line).frame(width: 1).padding(.vertical, 12)
+                        weeks.frame(maxWidth: .infinity)
+                    }
+                }
+            } else {
+                Section { line }
+                Section { weeks }
+            }
+        }
+    }
+
+    /// The Study habit's goal for a day, in seconds.
+    private var dayGoal: TimeInterval? {
+        guard let h = TodayHabitsLibrary.shared.board.flatMap({ HabitBoard.studyHabit($0) }), h.goal > 0 else { return nil }
+        return h.goal * 60
+    }
+
+    private func go(_ weeks: Int, from monday: String) {
+        week = weeks == 0 ? nil : Days.add(monday, weeks * 7)
+        day = nil
+    }
+
+    /// The day's sessions, today's planned tasks against their estimates (as the laptop's Against the plan), and the week by workstream.
+    @ViewBuilder
+    private func sessions(days: [String], shown: String, today: String, now: Date) -> some View {
+        let all = tracker.entries
+        let planned: [PlanSpent] = shown == today ? againstPlan() : []
+        if wide {
+            Section {
+                HStack(alignment: .top, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 4) { dayList(shown, all: all, today: today, now: now) }.frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !planned.isEmpty { planList(planned) }
+                        byWorkstream(days: days, all: all, now: now)
+                    }
+                    .frame(maxWidth: 380, alignment: .leading)
+                }
+                .padding(.vertical, 6)
+            }
+        } else {
+            Section { dayList(shown, all: all, today: today, now: now) } header: { Text(shown == today ? "Today" : Days.label(shown)) }
+            if !planned.isEmpty {
+                Section {
+                    ForEach(planned, id: \.task.id) { row in planRow(row) }
+                } header: { Text("Against the plan") } footer: { Text(planTotal(planned)) }
+            }
+            Section { byWorkstream(days: days, all: all, now: now) } header: { Text(days.contains(today) ? "This week by workstream" : "That week by workstream") }
+        }
+    }
+
+    private func planList(_ planned: [PlanSpent]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Against the plan").font(.nx(.headline))
+                Text(planTotal(planned)).font(.nx(.footnote)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            ForEach(planned, id: \.task.id) { row in planRow(row) }
+        }
+        .padding(.bottom, 12)
+    }
+
     /// A planned task with its estimate and the time spent on it (seconds).
     struct PlanSpent { let task: NexusTask; let estimate: TimeInterval; let spent: TimeInterval }
 
@@ -499,7 +599,7 @@ struct TimeView: View {
         var est: TimeInterval = 0
         var spent: TimeInterval = 0
         for r in rows { est += r.estimate; spent += r.spent }
-        return "\(TimeLog.spent(spent)) of \(TimeLog.spent(est)) estimated"
+        return "\(TimeLog.spentOrZero(spent)) of \(TimeLog.spent(est)) estimated"
     }
 
     private func planRow(_ r: PlanSpent) -> some View {
@@ -523,10 +623,8 @@ struct TimeView: View {
         let todayS = days.firstIndex(of: today).map { per[$0] } ?? 0
         let thisWeek = days.contains(today)
         return VStack(alignment: .leading, spacing: 4) {
-            Text(thisWeek ? "This week" : "\(Days.label(days[0])) – \(Days.label(days[6]))").font(.nx(.title2, .bold))
-            Text(thisWeek ? "\(TimeLog.spent(todayS).isEmpty ? "0m" : TimeLog.spent(todayS)) today · \(TimeLog.spent(week).isEmpty ? "0m" : TimeLog.spent(week)) this week"
-                          : "\(TimeLog.spent(week).isEmpty ? "0m" : TimeLog.spent(week)) that week")
-                .foregroundStyle(.secondary)
+            Text(thisWeek ? "\(TimeLog.spentOrZero(todayS)) today, \(TimeLog.spentOrZero(week)) this week" : "\(TimeLog.spentOrZero(week)) that week")
+                .font(.nx(.headline)).foregroundStyle(Kit.ink)
                 .accessibilityIdentifier("time-hero")
             // the streak, as the laptop's Time screen: the Study habit's own (weeks for a few-days-a-week habit), else days with 30 minutes
             if thisWeek {
@@ -544,53 +642,6 @@ struct TimeView: View {
         return TimeLog.streakLine(studyHabit: habit, entries: all, today: today, now: now)
     }
 
-    /// Start studying without a task (Dec 2026, the laptop's Time screen): a few words for what you're on and a class chip, so the
-    /// time lands on that class (`study:<class>`, as a study group's session does); words alone count as plain study time.
-    private var startStudying: some View {
-        let classes = store.snapshot.workstreams.values.filter { $0.kind == "class" && !$0.parked && !$0.finished }.sorted { $0.name < $1.name }
-        let words = studyWords.trimmingCharacters(in: .whitespacesAndNewlines)
-        let subject = studySubject.flatMap { id in classes.first { $0.id == id } }
-        let title = words.isEmpty ? (subject?.name ?? "") : words
-        return Section {
-            TextField("What are you studying?", text: $studyWords)
-                .submitLabel(.go)
-                .onSubmit { startStudy(title, subject: subject?.id, goal: nil) }
-                .accessibilityIdentifier("time-study-words")
-            if !classes.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(classes, id: \.id) { w in
-                            let on = studySubject == w.id
-                            Button { studySubject = on ? nil : w.id } label: {
-                                HStack(spacing: 5) {
-                                    Circle().fill(store.color(workstream: w.id)).frame(width: 7, height: 7)
-                                    Text(w.name).lineLimit(1)
-                                }
-                                .font(.nx(.footnote, on ? .semibold : .regular))
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(on ? Theme.accent.opacity(0.18) : Kit.hover, in: Capsule())
-                                .foregroundStyle(on ? Theme.accent : Kit.ink)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("time-study-chip-\(w.id)")
-                        }
-                    }
-                }
-            }
-            HStack {
-                Button { startStudy(title, subject: subject?.id, goal: nil) } label: { Label("Start studying", systemImage: "play.fill") }
-                    .mainButton().controlSize(.small)
-                    .disabled(title.isEmpty)
-                    .accessibilityIdentifier("time-study-start")
-                Button { startStudy(title, subject: subject?.id, goal: 25) } label: { Text("Focus 25m") }
-                    .softButton().controlSize(.small).tint(Theme.accent)
-                    .disabled(title.isEmpty)
-                    .accessibilityIdentifier("time-study-focus25")
-            }
-            .buttonStyle(.borderless)
-        } header: { Text("Start studying") }
-    }
-
     /// Under a running timer: its task's class, or for study time (Start studying, a group's session) the class it counts toward.
     static func placeWords(_ c: TimeLog.Entry, _ store: NexusStore) -> String {
         if let t = store.task(c.task) { return store.workstreamName(t) }
@@ -600,98 +651,10 @@ struct TimeView: View {
         return store.snapshot.workstreams[id]?.name ?? "study time"
     }
 
-    private func startStudy(_ title: String, subject: String?, goal: Int?) {
-        guard !title.isEmpty else { return }
-        tracker.start(title: title, goal: goal, subject: subject, store: store)
-        studyWords = ""
-        studySubject = nil
-    }
-
-    @ViewBuilder
-    private func runningCard(_ c: TimeLog.Entry) -> some View {
-        HStack(spacing: 12) {
-            TimerDot()
-            VStack(alignment: .leading, spacing: 2) {
-                Button { if store.task(c.task) != nil { store.openTaskId = c.task } } label: {
-                    Text(tracker.title(c, in: store.snapshot)).font(.nx(.headline)).lineLimit(1).foregroundStyle(.primary)
-                }
-                .buttonStyle(.plain)
-                Text(Self.placeWords(c, store))
-                    + Text(c.device != TimeTracker.device ? " · started on \(TimeLog.deviceWords(c.device))" : "")
-            }
-            .font(.nx(.caption)).foregroundStyle(.secondary)
-            Spacer()
-            TimerClock(entry: c).font(.nx(.title2, .semibold))
-            Button { tracker.stop(store: store) } label: {
-                HStack(spacing: 6) { Image(systemName: "stop.fill").imageScale(.small); Text("Stop") }.lineLimit(1).fixedSize()
-            }
-                .mainButton()
-                .accessibilityIdentifier("time-stop")
-        }
-        .padding(.vertical, 4)
-        // a focus: its length, or the lengths to make it one
-        HStack(spacing: 8) {
-            if let g = c.goal {
-                Image(systemName: "moon.fill").foregroundStyle(Theme.accent)
-                Text("Focus · \(g) min").font(.nx(.subheadline, .semibold))
-                Spacer()
-                Button("Plain timer") { tracker.setFocus(0, store: store) }.softButton().accessibilityIdentifier("focus-off")
-            } else {
-                Text("Make it a focus").font(.nx(.subheadline)).foregroundStyle(.secondary)
-                Spacer()
-                ForEach([25, 50, 90], id: \.self) { m in
-                    Button("\(m)m") { tracker.setFocus(m, store: store) }.softButton().accessibilityIdentifier("focus-\(m)")
-                }
-            }
-        }
-        // the timer turned the Study focus mode on (its only effect on notices): say so, and turn it off or on for this timer
-        TimerStudyRow(key: c.start)
-    }
-
-    /// A focus just ended: what was done, kept on its line.
-    private func askCard(_ e: TimeLog.Entry) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Theme.accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Focus done · \(TimeLog.spent(e.seconds()))").font(.nx(.headline))
-                Text(tracker.title(e, in: store.snapshot)).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            Button("What did you get done?") { note = ""; noting = e }.mainButton().accessibilityIdentifier("focus-ask")
-            Button { skipped = e.id } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Skip")
-        }
-        .padding(.vertical, 4)
-    }
-
-    private func weekBars(days: [String], per: [TimeInterval], shown: String, today: String) -> some View {
-        let top = max(per.max() ?? 0, 3600)
-        return HStack(alignment: .bottom, spacing: Device.isPhone ? 6 : 14) {
-            ForEach(Array(days.enumerated()), id: \.offset) { i, d in
-                Button { day = d } label: {
-                    VStack(spacing: 5) {
-                        ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(d == shown ? 0.22 : 0.1))
-                            RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(d > today ? 0.4 : 1))
-                                .frame(height: max(0, CGFloat(per[i] / top) * (Device.isPhone ? 72 : 96)))
-                        }
-                        .frame(width: Device.isPhone ? 24 : 30, height: Device.isPhone ? 72 : 96)
-                        Text(String(Days.shortDay(d).prefix(Device.isPhone ? 1 : 3))).font(.nx(.caption2, d == today ? .bold : .regular))
-                            .foregroundStyle(d == today ? Theme.accent : .secondary)
-                        Text(TimeLog.spentShort(per[i]).isEmpty ? "–" : TimeLog.spentShort(per[i])).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(Days.label(d)): \(TimeLog.spent(per[i]).isEmpty ? "nothing" : TimeLog.spent(per[i]))")
-            }
-        }
-        .padding(.vertical, 6)
-    }
-
     @ViewBuilder
     private func dayList(_ shown: String, all: [TimeLog.Entry], today: String, now: Date) -> some View {
         let list = TimeLog.sessions(on: shown, all, now: now)
-        if size == .regular {
+        if wide {
             HStack {
                 Text(shown == today ? "Today" : Days.label(shown)).font(.nx(.headline))
                 Spacer()
@@ -718,7 +681,7 @@ struct TimeView: View {
                     .accessibilityIdentifier("session-resume")
                 }
             }
-            .padding(.vertical, size == .regular ? 4 : 0)
+            .padding(.vertical, wide ? 4 : 0)
             .swipeActions { Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") } }
             .contextMenu {
                 if canResume { Button { tracker.resume(e, store: store) } label: { Label("Resume", systemImage: "play") } }
@@ -735,7 +698,7 @@ struct TimeView: View {
         let groups = TimeLog.grouped(all, days: days, now: now, key: key)
         // the week before, beside each
         let before = Dictionary(TimeLog.grouped(all, days: days.map { Days.add($0, -7) }, now: now, key: key).map { ($0.key, $0.seconds) }, uniquingKeysWith: +)
-        if size == .regular { Text(days.contains(store.today) ? "This week by workstream" : "That week by workstream").font(.nx(.headline)).padding(.bottom, 4) }
+        if wide { Text(days.contains(store.today) ? "This week by workstream" : "That week by workstream").font(.nx(.headline)).padding(.bottom, 4) }
         if groups.isEmpty {
             Text("Nothing tracked yet. Start a timer from a task: hold it for its menu, or open it.").font(.nx(.callout)).foregroundStyle(.secondary)
         }
@@ -758,7 +721,7 @@ struct TimeView: View {
                                 .frame(width: max(4, geo.size.width * CGFloat(min(1, g.seconds / (goal ?? top)))))
                         }
                 }
-                .frame(width: size == .regular ? 120 : 70, height: 6)
+                .frame(width: wide ? 120 : 70, height: 6)
                 Text(goal.map { "\(TimeLog.spentOrZero(g.seconds)) / \(TimeLog.spent($0))" } ?? TimeLog.spentOrZero(g.seconds)).font(.nx(.callout)).monospacedDigit()
                     .foregroundStyle(goal.map { g.seconds >= $0 } == true ? Color.primary : Color.secondary).frame(minWidth: 56, alignment: .trailing)
                     .accessibilityIdentifier(goal == nil ? "time-ws-spent" : "time-ws-goal")

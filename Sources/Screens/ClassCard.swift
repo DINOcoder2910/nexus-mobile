@@ -9,6 +9,10 @@ import NexusCore
 struct ClassCard: View {
     @Environment(NexusStore.self) private var store
     var whereShown = "today"
+    /// a half of Today's band (NowBandView): no surface of its own, its buttons at the right of its name
+    var band = false
+    /// a task stands beside it with Start, the one green button: Record is quiet then
+    var beside = false
     @State private var ticked: Set<String> = []
     /// the lessons of the unit taught with an explainer video here (Learn's clips, synced from the laptop), for Watch
     @State private var videos: [LessonVideos.Lesson] = []
@@ -17,28 +21,151 @@ struct ClassCard: View {
     // (the minute's refresh is on Today's and Home's page, which are always there: an empty card would never run a .task)
     var body: some View { content }
 
+    /// Which class the card is about: the one that is on, else the one just over, else the next; nil when there is none.
+    static func phase(_ s: JSONValue?) -> NowBand.ClassPhase? {
+        if s?["current"]?["ws"]?["id"]?.string != nil { return .now }
+        if s?["ended"]?["ws"]?["id"]?.string != nil { return .ended }
+        return s?["next"]?["ws"]?["id"]?.string != nil ? .next : nil
+    }
+
+    static func lesson(_ s: JSONValue?) -> JSONValue? {
+        guard let p = phase(s) else { return nil }
+        return s?[p == .now ? "current" : p.rawValue]
+    }
+
     @ViewBuilder
     private var content: some View {
         let s = DayLibrary.shared.school
-        let phase = s?["current"]?["ws"]?["id"]?.string != nil ? "now" : s?["ended"]?["ws"]?["id"]?.string != nil ? "ended" : "next"
-        if let s, let l = s[phase == "now" ? "current" : phase], let ws = l["ws"], let wsId = ws["id"]?.string {
+        if let s, let phase = Self.phase(s)?.rawValue, let l = Self.lesson(s), let wsId = l["ws"]?["id"]?.string {
             let color = store.color(workstream: wsId)
             let later = l["day"]?.string != s["today"]?.string
             let unitCode: String? = l["unit"]?["code"]?.string
             let videoKey: String = "\(wsId)|\(unitCode ?? "")"
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 16) { words(s, l, phase, later, color); Spacer(minLength: 8); actions(l, phase, later, wsId) }
-                VStack(alignment: .leading, spacing: 12) { words(s, l, phase, later, color); actions(l, phase, later, wsId) }
+            Group {
+                if band { half(s, l, phase, later, color, wsId) } else { card(s, l, phase, later, color, wsId) }
             }
-            .padding(.horizontal, 20).padding(.vertical, 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(phase == "now" ? color.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(color.opacity(phase == "now" ? 0 : 0.35), lineWidth: 1))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("class-card-\(phase)")
             .task(id: videoKey) { await loadVideos(wsId, unitCode) }
             .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
         }
+    }
+
+    /// on its own surface, where it stands alone (Home, the Browser's start, the Second screen)
+    private func card(_ s: JSONValue, _ l: JSONValue, _ phase: String, _ later: Bool, _ color: Color, _ wsId: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 16) { words(s, l, phase, later, color); Spacer(minLength: 8); actions(l, phase, later, wsId) }
+            VStack(alignment: .leading, spacing: 12) { words(s, l, phase, later, color); actions(l, phase, later, wsId) }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(phase == "now" ? color.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(color.opacity(phase == "now" ? 0 : 0.35), lineWidth: 1))
+    }
+
+    /// Today's band: when and its name with its buttons beside them, then where, what is due and what was taught
+    private func half(_ s: JSONValue, _ l: JSONValue, _ phase: String, _ later: Bool, _ color: Color, _ wsId: String) -> some View {
+        let taught: Bool = phase == "ended" && Self.untaught(l["unit"])
+        return VStack(alignment: .leading, spacing: 4) {
+            BandHead {
+                VStack(alignment: .leading, spacing: 2) {
+                    whenLine(s, l, phase, later, color)
+                    Text(l["ws"]?["name"]?.string ?? "").font(.nx(size: 20, .semibold, display: true)).foregroundStyle(Kit.ink).lineLimit(2)
+                }
+            } full: {
+                bandActions(l, phase, later, wsId, named: true)
+            } short: {
+                bandActions(l, phase, later, wsId, named: false)
+            }
+            // just over, the line below says what was taught: once is enough
+            facts(l, unit: !taught)
+            homework(l, phase, color)
+            if taught { taughtLine(l) }
+            if phase == "ended", let f = ClassStudy.read(l["after"]?["recording"]?["study"], subject: wsId) { ClassGoOverIt(found: f) }
+        }
+        .padding(.horizontal, 18).padding(.top, 13).padding(.bottom, 12)
+    }
+
+    /// the unit taught isn't marked covered yet
+    private static func untaught(_ unit: JSONValue?) -> Bool {
+        guard unit?["code"]?.string != nil, let st = unit?["status"]?.string else { return false }
+        return st != "done"
+    }
+
+    @ViewBuilder
+    private func bandActions(_ l: JSONValue, _ phase: String, _ later: Bool, _ wsId: String, named: Bool) -> some View {
+        HStack(spacing: 8) {
+            Group {
+                Button { open(l, wsId, record: false) } label: { BandLabel(title: phase == "ended" ? "Class page" : "Notes", icon: "pencil.and.scribble", named: named) }
+                    .buttonStyle(.kit)
+                    .accessibilityIdentifier("class-card-page")
+                if phase != "ended" && !later {
+                    Button { open(l, wsId, record: true) } label: { BandLabel(title: "Record", icon: "mic.fill", named: named) }
+                        .buttonStyle(KitButtonStyle(kind: phase == "now" && !beside ? .primary : .tone))
+                        .accessibilityIdentifier("class-card-record")
+                }
+            }
+            .disabled(store.snapshot.readOnlyReason != nil)
+            WatchLessonButton(lessons: videos, playing: $playing, small: Device.isPhone, testId: "class-card-watch",
+                              // three buttons during a class: beside the word, "In class now · until 10am" broke in two
+                              named: named || phase == "ended" || Device.isPhone)
+        }
+    }
+
+    /// what is due for the class (just over: what was added today), each with its tick
+    @ViewBuilder
+    private func homework(_ l: JSONValue, _ phase: String, _ color: Color) -> some View {
+        let all: [JSONValue] = (phase == "ended" ? l["after"]?["added"]?.array : l["homework"]?.array) ?? []
+        let hw: [JSONValue] = Array(all.filter { !ticked.contains($0["id"]?.string ?? "") }.prefix(3))
+        if !hw.isEmpty {
+            HStack(alignment: .top, spacing: 10) {
+                Text(phase == "ended" ? "Added today" : "Due for this class").font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.top, 7)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(hw.enumerated()), id: \.offset) { _, h in homeworkRow(h, color) }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("class-card-homework")
+        }
+    }
+
+    private func homeworkRow(_ h: JSONValue, _ color: Color) -> some View {
+        let id: String = h["id"]?.string ?? ""
+        return HStack(spacing: 6) {
+            Button { tick(id) } label: {
+                Image(systemName: "circle").foregroundStyle(color).frame(width: 24, height: 32)
+                    .contentShape(Rectangle().inset(by: -6))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Tick \(h["title"]?.string ?? "")")
+            .accessibilityIdentifier("class-hw-tick")
+            Text(h["title"]?.string ?? "").font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
+                .contentShape(Rectangle())
+                .onTapGesture { if let t = store.task(id) { store.open(t) } }
+        }
+    }
+
+    /// Taught today, with Mark covered beside it, or under it where the half is narrow
+    private func taughtLine(_ l: JSONValue) -> some View {
+        let code: String = l["unit"]?["code"]?.string ?? "", partly: Bool = l["unit"]?["status"]?.string == "partial"
+        let words = Text("Taught today: \(code), \(partly ? "partly covered" : "not covered yet").").font(.nx(.subheadline)).foregroundColor(Kit.muted)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { words.lineLimit(1); taughtButtons(l, code) }
+            VStack(alignment: .leading, spacing: 6) { words; taughtButtons(l, code) }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func taughtButtons(_ l: JSONValue, _ code: String) -> some View {
+        HStack(spacing: 8) {
+            if l["unit"]?["status"]?.string == "not-yet" {
+                Button("Partly covered") { setUnit(l, code, "partial") }.buttonStyle(.kit)
+                    .accessibilityIdentifier("class-unit-partial")
+            }
+            Button("Mark covered") { setUnit(l, code, "done") }.buttonStyle(.kit)
+                .accessibilityIdentifier("class-unit-done")
+        }
+        .lineLimit(1).fixedSize()
     }
 
     /// the unit's lessons whose clip is in the class's study/learn/clips
@@ -53,7 +180,7 @@ struct ClassCard: View {
         return "\(TimeWords.clockAp(a))–\(TimeWords.clockAp(b))"
     }
 
-    private static func minutes(_ hm: String?) -> Int? {
+    static func minutes(_ hm: String?) -> Int? {
         guard let hm, hm.count >= 5, let h = Int(hm.prefix(2)), let m = Int(hm.dropFirst(3).prefix(2)) else { return nil }
         return h * 60 + m
     }
@@ -74,21 +201,32 @@ struct ClassCard: View {
         }
     }
 
+    private func whenLine(_ s: JSONValue, _ l: JSONValue, _ phase: String, _ later: Bool, _ color: Color) -> some View {
+        HStack(spacing: 6) {
+            if phase == "now" { Circle().fill(Theme.late).frame(width: 7, height: 7) }
+            Text(when(s, l, phase, later)).font(.nx(.footnote, .semibold)).foregroundStyle(color)
+        }
+    }
+
+    /// its hours, its room and the unit
+    private func facts(_ l: JSONValue, unit shown: Bool) -> some View {
+        let unit: JSONValue? = shown ? l["unit"] : nil
+        return HStack(spacing: 12) {
+            if let a = Self.minutes(l["start"]?.string) { Text(Self.span(a, Self.minutes(l["end"]?.string))).layoutPriority(2) }
+            if let w = l["where"]?.string, !w.isEmpty { Label(w, systemImage: "mappin").labelStyle(.titleAndIcon).layoutPriority(1) }
+            if let c = unit?["code"]?.string { Label("\(c) \(unit?["title"]?.string ?? "")", systemImage: "graduationcap").lineLimit(1) }
+        }
+        .lineLimit(1)
+        .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+    }
+
     private func words(_ s: JSONValue, _ l: JSONValue, _ phase: String, _ later: Bool, _ color: Color) -> some View {
         let hw = ((phase == "ended" ? l["after"]?["added"]?.array : l["homework"]?.array) ?? []).filter { !ticked.contains($0["id"]?.string ?? "") }
         let unit = l["unit"]
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                if phase == "now" { Circle().fill(Theme.late).frame(width: 7, height: 7) }
-                Text(when(s, l, phase, later)).font(.nx(.footnote, .semibold)).foregroundStyle(color)
-            }
+            whenLine(s, l, phase, later, color)
             Text(l["ws"]?["name"]?.string ?? "").font(.nx(size: 20, .semibold, display: true)).foregroundStyle(Kit.ink)
-            HStack(spacing: 12) {
-                if let a = Self.minutes(l["start"]?.string) { Text(Self.span(a, Self.minutes(l["end"]?.string))) }
-                if let w = l["where"]?.string, !w.isEmpty { Label(w, systemImage: "mappin").labelStyle(.titleAndIcon) }
-                if let c = unit?["code"]?.string { Label("\(c) \(unit?["title"]?.string ?? "")", systemImage: "graduationcap").lineLimit(1) }
-            }
-            .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            facts(l, unit: true)
             if !hw.isEmpty {
                 // a line each on the iPhone: three in one row had room for "Past…", "Revise…" and "Mark…"
                 let row = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))

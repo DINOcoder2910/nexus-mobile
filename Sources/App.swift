@@ -253,6 +253,9 @@ enum Screen: Hashable, Codable {
     case launcher
     /// The Second screen: the laptop's calm page for a device propped beside it (Sources/Screens/SecondScreenView.swift)
     case second
+    /// The linked Brain (Sources/Ideas/BrainLinked.swift, BrainMap.swift): a hub's page by its key, a person's or topic's page by its
+    /// name, and the map of everything linked, opened on a thing by its key ("" the whole of it)
+    case brainHub(String), brainTopic(String), brainMap(String)
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -1034,7 +1037,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .courses: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .courses, .brainHub, .brainTopic, .brainMap: return false
         case .files(let path): return path.isEmpty
         default: return true
         }
@@ -1091,6 +1094,9 @@ struct RootView: View {
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
+        case .brainHub(let key): return "a hub's page in the Brain (\(key)) and what is linked to it"
+        case .brainTopic(let name): return "\(name)'s page in the Brain (brain/topics/\(name).md)"
+        case .brainMap(let key): return "the Brain's map of everything linked" + (key.isEmpty ? "" : ", at \(key)")
         }
     }
 
@@ -1239,7 +1245,7 @@ struct RootView: View {
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()
-            case .habits: HabitsView()
+            case .habits: HabitsView(go: go)
             case .printer: SmartHomeView(printer: true)
             case .notices: NoticesScreen()
             case .history: ActionsView()
@@ -1253,6 +1259,9 @@ struct RootView: View {
                 else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
             case .launcher: PhoneLauncher(open: go)
             case .second: SecondScreenView(go: go)
+            case .brainHub(let key): BrainHubPage(key: key, go: go)
+            case .brainTopic(let name): BrainTopicScreen(name: name)
+            case .brainMap(let key): BrainMapPage(focus: key)
             }
         }
     }
@@ -1294,6 +1303,10 @@ struct RootView: View {
             .tag(PhoneTab.go)
         }
         .overlay(alignment: .bottom) { sidewaysFoot }
+        // a link in something over the tabs (an open task's Linked rows) opens on the tab that shows, with Back to where you were
+        .onReceive(NotificationCenter.default.publisher(for: PagePushes.name)) { n in
+            if let s = n.userInfo?["screen"] as? Screen { pushOnPhone(s) }
+        }
         // Claude opened from a screen (Today's menu, a task, Plan with Claude's result): a sheet over the tabs
         .sheet(isPresented: Binding(get: { ClaudeChatSession.shared.presented != nil }, set: { if !$0 { ClaudeChatSession.shared.presented = nil } })) {
             NavigationStack {
@@ -1315,6 +1328,16 @@ struct RootView: View {
         case .study where StudyLibrary.shared.hasStudy: tab = .study; studyPath = []
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
         default: morePath.append(s)
+        }
+    }
+
+    private func pushOnPhone(_ s: Screen) {
+        switch tab {
+        case .today: todayPath.append(s)
+        case .calendar: calendarPath.append(s)
+        case .study: studyPath.append(s)
+        case .subjects: subjectsPath.append(s)
+        case .go: morePath.append(s)
         }
     }
 
