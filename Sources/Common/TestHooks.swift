@@ -28,6 +28,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPlanWeek") { planWeek(store, there: true) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestEvenWeek") { evenWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
@@ -620,6 +621,18 @@ enum TestHooks {
                 est: 45m
 
             """)
+        store.reload()
+    }
+
+    /// `-NexusTestEvenWeek` (after `-NexusTestPlanWeek`, whose two subjects it uses): two days far over their free time, and no goals
+    /// for this week or the next (PlannerLookTests.testGoalsAndEvenOut).
+    static func evenWeek(_ store: NexusStore) {
+        let d = { (n: Int) in Days.add(store.today, n) }
+        let file = store.folder.appendingPathComponent("classes/maths-aa-hl/tasks.yaml")
+        guard let text = try? FolderAccess.read(file) else { return }
+        let more = [("Statistics project draft", 3, "8h"), ("Complex numbers problem set", 3, "7h"), ("Proof by induction set", 1, "5h")]
+        try? FolderAccess.write(file, text + more.enumerated().map { "  - {id: evn\($0.offset), title: \($0.element.0), plan: [\(d($0.element.1))], est: \($0.element.2)}\n" }.joined())
+        for n in [0, 7] { try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(WeekGoals.path(Days.weekStart(d(n))))) }
         store.reload()
     }
 

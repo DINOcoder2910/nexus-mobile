@@ -29,9 +29,10 @@ enum AppsOutcome {
 
     /// One write through the laptop's backend, off the main thread; the backend reads the school's files again first (this
     /// app's own edits write them too).
-    static func write(_ cmd: String, _ args: [(String, JSONValue)], _ s: School, _ store: NexusStore, done: @escaping (JSONValue) -> Void) {
+    /// `all`: it writes more than this school's files.
+    static func write(_ cmd: String, _ args: [(String, JSONValue)], _ s: School, _ store: NexusStore, all: Bool = false, done: @escaping (JSONValue) -> Void) {
         let folder = store.folder
-        let touched = [s.path, s.tasksPath]
+        let touched: [String]? = all ? nil : [s.path, s.tasksPath]
         Task {
             do {
                 let v = try await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
@@ -67,6 +68,39 @@ struct ResultChoices: View {
     }
 }
 
+/// A school's result in its colour ("Waiting", "Deferred · EA"), with the menu to record it where this device can.
+struct ResultSaid: View {
+    let school: School
+    let menu: Bool
+
+    var body: some View {
+        if menu {
+            Menu { ResultChoices(school: school) } label: { said }
+                .accessibilityLabel("\(school.short)'s result: \(line)")
+                .accessibilityIdentifier("results-record-\(school.id)")
+        } else {
+            said
+        }
+    }
+
+    private var said: some View {
+        let d = AppsResults.decision(school.raw)
+        return HStack(spacing: 4) {
+            Text(line).font(.nx(.footnote, d == nil ? .regular : .semibold))
+            if menu { Image(systemName: "chevron.down").imageScale(.small).font(.nx(.caption2)) }
+        }
+        .foregroundStyle(d.map { AppsOutcome.color($0.result) } ?? Kit.muted)
+        .lineLimit(1)
+        .frame(minHeight: 40)
+        .contentShape(Rectangle())
+    }
+
+    private var line: String {
+        guard let d = AppsResults.decision(school.raw) else { return "Waiting" }
+        return AppsSeason.resultText(school) + (d.round.map { " · " + (Apps.roundNames[$0] ?? $0.uppercased()) } ?? "")
+    }
+}
+
 /// The Tracker's Results (the laptop's, under the season): each school sent or answered as a card with its result to record, the
 /// admitted first, then the ones still waiting with the day their answer comes, then the closed ones.
 struct ResultsRow: View {
@@ -75,37 +109,54 @@ struct ResultsRow: View {
     var go: (Screen) -> Void
     /// This iPad's core records a result (an older one doesn't).
     @State private var canDecide = false
+    @State private var canCommit = false
+    /// The offers side by side (CompareOffers.swift), asked for when there are two or more.
+    @State private var comparing = false
 
     private func result(_ s: School) -> String { AppsResults.decision(s.raw)?.result ?? "" }
 
     var body: some View {
         let all = model.applying.filter { $0.applied != nil || !result($0).isEmpty }
-        let admits = all.filter { result($0) == "admitted" }
+        let admits = OfferTable.admits(all)
         let waiting = all.filter { AppsResults.waitsForResult(AppsResults.decision($0.raw)) }
         let closed = all.filter { ["denied", "withdrawn"].contains(result($0)) }
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 SectionTitle(title: "Results", count: nil)
-                Text(words(admits.count, waiting.count)).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                Text(words(admits, waiting.count)).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                if admits.count > 1 {
+                    Button(comparing ? "Close" : "Compare offers") { withAnimation(Kit.spring) { comparing.toggle() } }
+                        .buttonStyle(KitButtonStyle(kind: comparing ? .plain : .tone, small: true))
+                        .accessibilityLabel(comparing ? "Close the comparison" : "Compare offers")
+                        .accessibilityIdentifier("results-compare")
+                }
+            }
+            if comparing && admits.count > 1 {
+                CompareOffers(model: model, admits: admits, canDecide: canDecide, canCommit: canCommit, go: go)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 10, alignment: .top)], spacing: 10) {
-                ForEach(admits + waiting + closed) { s in card(s) }
+                ForEach((comparing && admits.count > 1 ? [] : admits) + waiting + closed) { s in card(s, admits) }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("apps-results")
         .task {
             let folder = store.folder
-            canDecide = await Task.detached(priority: .utility) { () -> Bool in SharedBackend.shared.knows("appDecisionSet", folder: folder) }.value
+            let can = await Task.detached(priority: .utility) { () -> (Bool, Bool) in
+                (SharedBackend.shared.knows("appDecisionSet", folder: folder), SharedBackend.shared.knows("appsCommit", folder: folder))
+            }.value
+            canDecide = can.0
+            canCommit = can.1
         }
     }
 
-    private func words(_ admitted: Int, _ waiting: Int) -> String {
-        if admitted == 0 { return waiting == 0 ? "" : "\(waiting) waiting" }
-        return "\(admitted) admitted" + (waiting == 0 ? "" : ", \(waiting) waiting")
+    private func words(_ admits: [School], _ waiting: Int) -> String {
+        if admits.isEmpty { return waiting == 0 ? "" : "\(waiting) waiting" }
+        return "\(admits.count) admitted" + (waiting == 0 ? "" : ", \(waiting) waiting") + (admits.first { OfferTable.isGoing($0) }.map { ", going to \($0.short)" } ?? "")
     }
 
-    private func card(_ s: School) -> some View {
+    private func card(_ s: School, _ admits: [School]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Button { go(.school(s.id)) } label: {
@@ -115,13 +166,7 @@ struct ResultsRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("results-school-\(s.id)")
-                if canDecide && store.snapshot.readOnlyReason == nil {
-                    Menu { ResultChoices(school: s) } label: { said(s, menu: true) }
-                        .accessibilityLabel("\(s.short)'s result: \(line(s))")
-                        .accessibilityIdentifier("results-record-\(s.id)")
-                } else {
-                    said(s, menu: false)
-                }
+                ResultSaid(school: s, menu: canDecide && store.snapshot.readOnlyReason == nil)
             }
             Button { go(.school(s.id)) } label: {
                 Text(next(s).text).font(.nx(.footnote)).foregroundStyle(next(s).ask ? Theme.accent : .secondary)
@@ -130,29 +175,12 @@ struct ResultsRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            if canCommit && store.snapshot.readOnlyReason == nil && result(s) == "admitted" { GoingButton(school: s, admits: admits).padding(.bottom, 6) }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
-    }
-
-    private func said(_ s: School, menu: Bool) -> some View {
-        let d = AppsResults.decision(s.raw)
-        return HStack(spacing: 4) {
-            Text(line(s)).font(.nx(.footnote, d == nil ? .regular : .semibold))
-            if menu { Image(systemName: "chevron.down").imageScale(.small).font(.nx(.caption2)) }
-        }
-        .foregroundStyle(d.map { AppsOutcome.color($0.result) } ?? Kit.muted)
-        .lineLimit(1)
-        .frame(minHeight: 40)
-        .contentShape(Rectangle())
-    }
-
-    /// "Waiting", "Deferred · EA".
-    private func line(_ s: School) -> String {
-        guard let d = AppsResults.decision(s.raw) else { return "Waiting" }
-        return AppsSeason.resultText(s) + (d.round.map { " · " + (Apps.roundNames[$0] ?? $0.uppercased()) } ?? "")
     }
 
     /// What is next for it, and whether that asks him for something (its page has the place to say it).

@@ -1190,6 +1190,10 @@
      },
      {
       "to": "screen/school",
+      "label": "Add the offer"
+     },
+     {
+      "to": "screen/school",
       "label": "Open the school"
      }
     ],
@@ -6839,6 +6843,10 @@
      {
       "to": "page/PicksSheet",
       "label": "Picks"
+     },
+     {
+      "to": "screen/school",
+      "label": "Add the offer"
      },
      {
       "to": "screen/school",
