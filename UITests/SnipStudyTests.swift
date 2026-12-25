@@ -174,7 +174,7 @@ class SnipStudyTests: XCTestCase {
         let tab = app.buttons[id].firstMatch
         // the tabs are near the top: swipe down to them first (reveal goes up first, and comes back only as far as it went)
         var tries = 0
-        while !(tab.exists && tab.isHittable) && tries < 14 { app.swipeDown(velocity: .slow); tries += 1 }
+        while !(tab.exists && tab.isHittable) && tries < 14 { pullDown(); tries += 1 }
         reveal(tab, 14)
         XCTAssertTrue(tab.exists && tab.isHittable, "no \(id)")
         // a tap while the class is still laying out can be lost
@@ -187,7 +187,16 @@ class SnipStudyTests: XCTestCase {
         var tries = 0
         while !(e.exists && e.isHittable) && tries < n { app.swipeUp(velocity: .slow); tries += 1 }
         tries = 0
-        while !(e.exists && e.isHittable) && tries < n { app.swipeDown(velocity: .slow); tries += 1 }
+        while !(e.exists && e.isHittable) && tries < n { pullDown(); tries += 1 }
+    }
+
+    /// Back up the page. On the iPad the class's line is pinned over its top third, and a drag that starts there moves the
+    /// playhead, not the page (as RecordingsTests.pullDown).
+    private func pullDown() {
+        guard !phone else { app.swipeDown(velocity: .slow); return }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.45))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.85))
+        from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0)
     }
 
     /// A row of the search sheet's list: swiped inside the list only (a swipe down on the sheet would close it).

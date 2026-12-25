@@ -6,7 +6,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
-- A UI test that scrolls to something above where it is swipes down first: `reveal` (up n times, then down n) only comes back to where it began. After tapping a tab, check `isSelected`: a tap while the page is still laying out is lost (SnipStudyTests on the iPad, Dec 25, PR 249).
+- On the iPad a class page's pinned line takes a drag that starts on it: go back up with a drag from 0.45 to 0.85 (`pullDown`), never `app.swipeDown`. A UI test that scrolls to something above where it is swipes down first: `reveal` (up n times, then down n) only comes back to where it began. After tapping a tab, check `isSelected`: a tap while the page is still laying out is lost (SnipStudyTests on the iPad, Dec 25, PR 249).
 
 - A page with a wide layout and a narrow one picks by its own width, and an iPhone on its side is 640 to 830 points wide: give `Device.isPhone` a lower bar than the iPad's 760, or it gets the narrow page in the middle with both sides empty (Time's dial, `WidthPhoneTests` "time 0.24", run 51694293601).
 - A fresh `Resources/Tools/learn.html` can change what a Learn page shows: a lesson with a film of its own has no Watch the video (LessonVideos `testLearnThisUnitAndItsVideo`, iPad and iPhone, run 51490380713), so after copying one run LessonVideosTests, LearnPadTests and their iPhone twins.
