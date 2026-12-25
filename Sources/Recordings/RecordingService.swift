@@ -592,9 +592,10 @@ final class RecordingService: NSObject {
 
     // MARK: files
 
+    /// recording.json, with the snips in its folder now among its pictures (NexusCore RecordingSnips.swift).
     func readMeta(_ path: String) -> Recordings.Meta? {
         guard let text = try? FolderAccess.read(root.appendingPathComponent(path + "/" + Recordings.metaFile)), let v = try? JSONValue.parse(text) else { return nil }
-        return Recordings.Meta(json: v)
+        return Recordings.Meta(json: v)?.withSnips(in: root.appendingPathComponent(path))
     }
 
     func writeMeta(_ path: String, _ m: Recordings.Meta) throws {

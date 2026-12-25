@@ -7,6 +7,25 @@ import NexusCore
 /// Both make the hub's answers up (HubAsk.test), so nothing reaches a network.
 extension TestHooks {
     nonisolated static var extras: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestExtras") }
+    /// `-NexusTestSnipBank` (UITests/SnipStudyTests): the subjects with a question bank, for the scissors menu, whatever core is built in
+    nonisolated static var snipBankDemo: [String]? {
+        ProcessInfo.processInfo.arguments.contains("-NexusTestSnipBank") ? ["chemistry-hl", "physics-hl"] : nil
+    }
+
+    /// `-NexusTestLens` (UITests/SnipStudyTests): what the laptop's `lens` answers for "oxidation" (lensstudy.rs), whatever core is built in
+    nonisolated static func lensDemo(_ q: String) -> JSONValue? {
+        guard ProcessInfo.processInfo.arguments.contains("-NexusTestLens"), q.lowercased().hasPrefix("oxid") else { return nil }
+        return try? JSONValue.parse(#"""
+        {"q":"oxidation","cards":[],"lessons":[
+          {"subject":{"id":"chemistry-hl","name":"Chemistry HL"},"id":"sample-redox","title":"Electron transfer reactions","unit":"R3.2","unitTitle":"Electron transfer",
+           "section":"Oxidation states","at":"learn:sample-redox~at:Oxidation%20states","done":true,
+           "pieces":[{"t":"The ","hit":false},{"t":"oxidation","hit":true},{"t":" state goes up when electrons are lost","hit":false}]}],
+         "questions":[
+          {"subject":{"id":"chemistry-hl","name":"Chemistry HL"},"paper":"classes/chemistry-hl/files/Chem Sheets/Redox test.pdf","title":"Redox test","q":"3","label":"Question 3",
+           "marks":2,"mark":null,"done":false,"at":"","pieces":[{"t":"Deduce the ","hit":false},{"t":"oxidation","hit":true},{"t":" state of manganese in MnO4-","hit":false}]}]}
+        """#)
+    }
+
     /// `-NexusTestMeaning`: a made-up hub answers the G14's search by meaning (GoAnywhereUITests), nothing reaches a network
     nonisolated static var meaningDemo: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestMeaning") }
     nonisolated static var extrasTask: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestExtrasTask") }

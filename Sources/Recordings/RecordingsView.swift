@@ -422,6 +422,10 @@ struct RecordingPage: View {
             covers = await ClassCoversSection.load(path: path, folder: store.folder)
         }
         .onChange(of: rec.version) { _, _ in load() }
+        // a snip the laptop put in while this page is open comes with sync
+        .onChange(of: store.snapshot.loadedAt) { _, _ in
+            if let m = rec.readMeta(path), m.pictures != meta?.pictures { meta = m }
+        }
         .task(id: path) {
             let folder = store.folder
             canUpdate = await Task.detached(priority: .utility) { SharedBackend.shared.knows("recordingUpdate", folder: folder) }.value
@@ -1061,10 +1065,16 @@ struct RecordingPage: View {
                         Button { bigPicture = p } label: {
                             VStack(spacing: 4) {
                                 RecThumb(url: folder.appendingPathComponent(p.file), width: 150, height: 100)
-                                Text(Recordings.clock(p.at) + (p.note.map { " · \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
+                                HStack(spacing: 4) {
+                                    if Recordings.isSnip(p.file) { Image(systemName: "scissors") }
+                                    Text(Recordings.clock(p.at) + (p.note.map { " · \($0)" } ?? ""))
+                                }
+                                .font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("\(Recordings.isSnip(p.file) ? "Your snip" : "Picture") at \(Recordings.clock(p.at))")
+                        .accessibilityIdentifier(Recordings.isSnip(p.file) ? "rec-snip" : "rec-picture")
                     }
                 }
                 .padding(.vertical, 4)
@@ -1072,12 +1082,37 @@ struct RecordingPage: View {
         }
     }
 
+    /// What he snipped at a moment, in the words there (the laptop's "You snipped this"); a tap shows it whole.
+    private func snipsAt(_ snipped: [Recordings.Picture], _ i: Int, _ starts: [Double]) -> some View {
+        ForEach(Recordings.snips(snipped, before: i, starts: starts), id: \.file) { s in
+            Button { bigPicture = s } label: {
+                HStack(alignment: .center, spacing: 10) {
+                    Text(Recordings.clock(s.at)).font(.caption.monospacedDigit()).foregroundStyle(Theme.accent).frame(minWidth: 40, alignment: .leading)
+                    RecThumb(url: folder.appendingPathComponent(s.file), width: 200, height: 125)
+                    HStack(spacing: 4) {
+                        Image(systemName: "scissors")
+                        Text("You snipped this")
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("You snipped this at \(Recordings.clock(s.at))")
+            .accessibilityIdentifier("rec-snip-at")
+        }
+    }
+
     /// The words, made a row at a time as they come on screen; the one being said is marked.
     private var transcriptSection: some View {
         Section {
+            let snipped = (meta?.pictures ?? []).filter { Recordings.isSnip($0.file) }
             ForEach(track.lines) { l in
+                if !snipped.isEmpty { snipsAt(snipped, l.i, track.starts) }
                 RecPara(para: track.paras[l.i], i: l.i, who: track.ps[l.i].who, player: player, color: voiceColor(track.ps[l.i].who)) { seek(track.starts[l.i]) }
             }
+            if !snipped.isEmpty { snipsAt(snipped, track.starts.count, track.starts) }
         } header: { Text("Transcript") } footer: { Text("\(track.words) words. Tap a line to play from there.") }
     }
 
