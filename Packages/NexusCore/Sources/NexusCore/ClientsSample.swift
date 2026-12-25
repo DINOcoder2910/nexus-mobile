@@ -92,13 +92,6 @@ public enum ClientsSample {
         }
         func person(_ id: String, _ name: String, _ role: String) -> JSONValue { o(("id", s(id)), ("name", s(name)), ("role", s(role)), ("added", s(at(30 * day))), ("off", .bool(false))) }
         func num(_ i: Int) -> JSONValue { .number(Double(i)) }
-        func lesson(_ title: String, _ topic: Int?, _ done: Bool, _ minutes: Int, _ right: Int, _ tried: Int, _ hints: Int) -> JSONValue {
-            o(("title", s(title)), ("topic", topic.map(num) ?? .null), ("done", .bool(done)), ("seconds", num(minutes * 60)), ("right", num(right)), ("tried", num(tried)), ("hints", num(hints)))
-        }
-        let lessons = [lesson("Describing motion", 1, true, 58, 8, 10, 1), lesson("Motion as graphs", 2, true, 64, 7, 11, 3), lesson("Constant acceleration and falling", 3, false, 21, 3, 4, 0),
-                       lesson("Projectiles", 4, false, 0, 0, 0, 0), lesson("Springs", nil, false, 0, 0, 0, 0)]
-        let course = o(("course", s("physics10")), ("at", s(at(12))), ("topicsDone", num(2)), ("topicsTotal", num(10)), ("seconds", num(143 * 60)), ("right", num(18)), ("tried", num(25)), ("hints", num(4)),
-                       ("videos", num(6)), ("tests", .array([o(("title", s("Test 1: how things move")), ("got", num(9)), ("of", num(12)))])), ("lessons", .array(lessons)))
         let head = o(("id", s(client)), ("name", s("Northgate")), ("app", s("northgate-orders")), ("appName", s("Northgate Orders")), ("look", o(("main", s("#1F5FBF")), ("second", s("#F2A33A")))),
                      ("people", .array([person(asha, "Asha", "Sales"), person(ravi, "Ravi", "Stores"), person(tomas, "Tomas", ""), person(lena, "Lena", "")])),
                      ("signIn", .array([s("microsoft"), s("code")])), ("loop", o(("read", .bool(true)), ("fix", s("ask")))))
@@ -159,7 +152,7 @@ public enum ClientsSample {
             "\(base)/\(asha)/drafts/\(id(10, "d10002")).json": draft(editedText, "She may still be reading the wrong total.", "loop", 10, original: editedOriginal),
             "\(base)/\(asha)/drafts/\(id(5, "d10003")).json": draft(ownText, "", "me", 5),
             "\(base)/\(asha)/status.json": o(("devices", o(("mac-1", computer("macos", "macOS 15.3", "1.2.0", 12, 1100, 0, o(("version", s("1.3.0")), ("state", s("offered")))))))).text + "\n",
-            "\(base)/\(asha)/progress.json": o(("physics10", course)).text + "\n",
+            "\(base)/\(asha)/progress.json": o(("physics10", course(now: now))).text + "\n",
             "\(base)/\(ravi)/talk.jsonl": lines(raviTalk),
             "\(base)/\(ravi)/seen.json": o(("last", s(slow)), ("at", s(at(day + 10)))).text,
             "\(base)/\(ravi)/status.json": o(("devices", o(("win-1", computer("windows", "Windows 11", "1.2.0", 55, 5400, 3, o(("version", s("1.3.0")), ("state", s("failed")), ("why", s("The disk is full."))))))))
@@ -169,7 +162,7 @@ public enum ClientsSample {
 
     // MARK: a client with a board
 
-    public static let community = "community"
+    public static let community = Clients.community
     /// What Claude drafted as news there.
     public static let newsTitle = "Flashcards from a photo are in beta"
     public static let newsText = "Take a picture of a page and Nexus makes flashcards from it. Turn on beta updates in Settings to try it before everyone else."
@@ -226,8 +219,61 @@ public enum ClientsSample {
             "\(base)/board.json": o(("asks", .array(asks)), ("news", .array(news))).text + "\n",
             "\(base)/votes.json": votes.text + "\n",
             "\(base)/news-draft.json": o(("title", s(newsTitle)), ("text", s(newsText)), ("why", s("1.4.0 went out as a beta, and five people asked for it.")), ("by", s("loop")), ("at", at(40))).text + "\n",
+            "\(base)/mila/progress.json": o(("physics10", course(now: now))).text + "\n",
             "\(base)/mila/status.json": status("mac-1", "macos", "macOS 15.3", "1.3.0", beta: false),
             "\(base)/ines/status.json": status("win-1", "windows", "Windows 11", "1.4.0", beta: true),
         ]
+    }
+
+    // MARK: what they do
+
+    private static func num(_ i: Int) -> JSONValue { .number(Double(i)) }
+    private static func texts(_ t: [String]) -> JSONValue { .array(t.map { .string($0) }) }
+    private static func spans(_ t: [(String, String)]) -> JSONValue { .array(t.map { texts([$0.0, $0.1]) }) }
+
+    /// Two topics of a course done, with a test and four days of it: yesterday, three days ago, four days ago (without its times) and nine days ago.
+    static func course(now: Date) -> JSONValue {
+        func at(_ minutes: Double) -> JSONValue { .string(Clients.stamp(now.addingTimeInterval(-minutes * 60), TimeZone(secondsFromGMT: 0) ?? .current)) }
+        func lesson(_ title: String, _ topic: Int?, _ done: Bool, _ minutes: Int, _ right: Int, _ tried: Int, _ hints: Int) -> JSONValue {
+            .object([("title", .string(title)), ("topic", topic.map(num) ?? .null), ("done", .bool(done)), ("seconds", num(minutes * 60)), ("right", num(right)), ("tried", num(tried)), ("hints", num(hints))])
+        }
+        func day(_ back: Int, _ minutes: Int, _ right: Int, _ tried: Int, _ hints: Int, _ videos: Int, _ times: [(String, String)], _ lessons: [String]) -> JSONValue {
+            var d: [(String, JSONValue)] = [("day", .string(ClientsSample.day(now, back))), ("seconds", num(minutes * 60)), ("tried", num(tried)), ("right", num(right)), ("hints", num(hints)), ("videos", num(videos))]
+            if !times.isEmpty { d.append(("times", spans(times))) }
+            d.append(("lessons", texts(lessons)))
+            return .object(d)
+        }
+        let motion = "Describing motion", graphs = "Motion as graphs", falling = "Constant acceleration and falling"
+        let lessons = [lesson(motion, 1, true, 58, 8, 10, 1), lesson(graphs, 2, true, 64, 7, 11, 3), lesson(falling, 3, false, 21, 3, 4, 0),
+                       lesson("Projectiles", 4, false, 0, 0, 0, 0), lesson("Springs", nil, false, 0, 0, 0, 0)]
+        let days = [day(9, 58, 8, 10, 1, 2, [("17:10", "18:08")], [motion]), day(4, 33, 3, 5, 2, 2, [], [graphs]),
+                    day(3, 31, 4, 6, 1, 1, [("16:05", "16:20"), ("20:14", "20:30")], [graphs]), day(1, 21, 3, 4, 0, 1, [("17:00", "17:21")], [falling])]
+        let test: JSONValue = .object([("title", .string("Test 1: how things move")), ("got", num(9)), ("of", num(12)), ("at", at(1440))])
+        return .object([("course", .string("physics10")), ("at", at(12)), ("topicsDone", num(2)), ("topicsTotal", num(10)), ("seconds", num(143 * 60)), ("right", num(18)), ("tried", num(25)), ("hints", num(4)),
+                        ("videos", num(6)), ("tests", .array([test])), ("lessons", .array(lessons)), ("days", .array(days))])
+    }
+
+    private static func day(_ now: Date, _ back: Int) -> String { ClientActivity.iso(now.addingTimeInterval(-Double(back) * 86_400), .current) }
+
+    /// The hub's answers about the Community (`GET /v2/community`, `/v2/community/person`), so no test asks a real one: Mila's days, one of them
+    /// from before their app kept the times, and nobody else's.
+    public static func hub(_ route: String, now: Date) -> JSONValue {
+        func o(_ pairs: (String, JSONValue)...) -> JSONValue { .object(pairs) }
+        func screen(_ opens: Int, _ mins: Double) -> JSONValue { o(("opens", num(opens)), ("mins", .number(mins))) }
+        guard route == "/v2/community/person" else {
+            return o(("people", .array([o(("install", .string("k3j9x2ab")), ("name", .string("Mila")), ("email", .null), ("lastActive", .number(now.timeIntervalSince1970.rounded(.down))))])))
+        }
+        func one(_ mins: Double, _ times: [(String, String)], _ screens: [(String, JSONValue)], _ actions: [(String, JSONValue)]) -> JSONValue {
+            var d: [(String, JSONValue)] = [("mins", .number(mins)), ("screens", .object(screens)), ("actions", .object(actions))]
+            if !times.isEmpty { d.append(("times", spans(times))) }
+            return .object(d)
+        }
+        let old = one(34.4, [], [("planner", screen(4, 20.4)), ("subject/study/learn", screen(1, 14))], [("taskAdd", num(3))])
+        let two = one(66, [("08:40", "09:02"), ("18:30", "19:14")], [("planner", screen(3, 22)), ("calendar", screen(2, 44))], [("tick", num(5))])
+        let board = one(25, [("16:05", "16:30")], [("board", screen(2, 25))], [])
+        let last = one(75, [("09:15", "09:40"), ("16:00", "16:50")], [("planner", screen(3, 12)), ("subject/study/learn", screen(2, 50)), ("settings/look", screen(1, 13))],
+                       [("taskAdd", num(4)), ("tick", num(6)), ("cardGrade", num(18))])
+        let days = o((day(now, 8), old), (day(now, 5), two), (day(now, 2), board), (day(now, 1), last))
+        return o(("profile", o(("tz", .string(TimeZone.current.identifier)))), ("days", days))
     }
 }

@@ -1305,6 +1305,18 @@ enum TestHooks {
         if FileManager.default.fileExists(atPath: nb.path) { try? FileManager.default.removeItem(at: nb); store.reload() }
     }
 
+    /// With the sample clients the hub's answers about the Community are samples too (NexusCore ClientsSample): nothing reaches a network.
+    static var clientsHub: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestClients") }
+    @MainActor private static var clientsHubAsked = false
+    /// `-NexusTestHubAway`: the G14 can't be reached the first time.
+    @MainActor static func clientsHubAnswer(_ route: String) throws -> JSONValue {
+        if !clientsHubAsked, ProcessInfo.processInfo.arguments.contains("-NexusTestHubAway") {
+            clientsHubAsked = true
+            throw HubAsk.Failure(kind: "unreachable", words: "away")
+        }
+        return ClientsSample.hub(route, now: Date())
+    }
+
     /// `-NexusTestClients` (UITests/ClientsTests): sample data, with an invented client as the laptop writes one (NexusCore ClientsSample):
     /// Northgate, its two people, their talk, requests and updates, and the marked picture one of them sent.
     static func clients(_ store: NexusStore) {
