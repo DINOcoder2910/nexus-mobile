@@ -44,6 +44,9 @@ class MailTests: XCTestCase {
             let more = app.tabBars.buttons["Go"]
             XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
+        } else {
+            tapSidebarRow("sidebar-mail", in: app)
+            return
         }
         var row = app.buttons["sidebar-mail"].firstMatch
         if !row.waitForExistence(timeout: 15) { row = app.buttons["Mail"].firstMatch }
@@ -103,8 +106,7 @@ class MailTests: XCTestCase {
         XCTAssertTrue(ccValue.contains("umaima@example.com") && !ccValue.contains("me@example.com"), "Cc isn't everyone but me: \(ccValue)")
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "the compose box isn't the rich text box")
-        body.tap()
-        app.typeText("We will be there at **5**.")
+        type("We will be there at **5**.", into: body)
         shot("mail-3-reply-all")
         app.buttons["mail-send"].firstMatch.tap()
         var waits = 0
@@ -203,6 +205,18 @@ class MailTests: XCTestCase {
         item.tap()
     }
 
+    /// Words typed on the compose box's first line (over the email it answers). The keyboard comes a moment after the tap, once the
+    /// box's page has the caret, and nothing takes the typing before; the steps say how many taps it took.
+    func type(_ words: String, into body: XCUIElement) {
+        var taps = 0
+        repeat {
+            body.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap()
+            taps += 1
+        } while !app.keyboards.firstMatch.waitForExistence(timeout: 5) && taps < 4
+        print("UISTEP \(Date().timeIntervalSince1970) mail body: keyboard after \(taps) tap(s)")
+        app.typeText(words)
+    }
+
     /// A button whose words start so (a confirmation dialog's or a menu's).
     func button(startingWith words: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
@@ -250,7 +264,7 @@ class MailTests: XCTestCase {
             subjectField.tap(); subjectField.typeText(subject)
             let body = app.webViews["mail-body"].firstMatch
             XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
-            body.tap(); app.typeText("See you at the lab.")
+            type("See you at the lab.", into: body)
         }
         write("Notes for Monday")
         app.buttons["mail-send-later"].firstMatch.tap()
@@ -320,7 +334,7 @@ class MailTests: XCTestCase {
         subject.tap(); subject.typeText("Shortlist question")
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
-        body.tap(); app.typeText("Is Friday still on?")
+        type("Is Friday still on?", into: body)
         XCTAssertTrue(element("mail-attach").exists, "no Attach")
         // a template from the laptop goes in at the top, with the first name
         element("mail-templates").tap()
@@ -513,7 +527,8 @@ class MailTests: XCTestCase {
     /// Dec 21 2026 (his "nothing is showing me important mails"): the Inbox opens on Important, the first tab; the GitHub CI notice and
     /// the newsletter sit in their own tabs, out of it
     func testMailImportantFirst() {
-        launch(tab: nil)
+        // no tab chosen yet: the tab of the test before, or of this one's first try, stays chosen in the app otherwise
+        launch(["-NexusTestMailFirstTime"], tab: nil)
         openMail()
         let importantTab = element("mail-tab-important")
         XCTAssertTrue(importantTab.waitForExistence(timeout: 20), "no Important tab")
@@ -530,11 +545,8 @@ class MailTests: XCTestCase {
         XCTAssertFalse(element("mail-row-t1").exists, "GitHub lists the meeting mail")
         sleep(1)
         shot("mail-7-github")
-        // Subscriptions (Dec 22 2026) is the next tab along
-        let subsTab = element("mail-tab-subscriptions")
-        var swipes = 0
-        while !subsTab.isHittable && swipes < 4 { element("mail-tab-github").swipeLeft(); swipes += 1 }
-        subsTab.tap()
+        // Subscriptions (Dec 22 2026): on the row where it fits, under More on the iPhone
+        tapView("mail-tab-subscriptions")
         XCTAssertTrue(element("mail-row-t7").waitForExistence(timeout: 10), "Subscriptions doesn't list the renewal")
         XCTAssertFalse(element("mail-row-t6").exists, "Subscriptions lists the CI notice")
         sleep(1)
@@ -544,7 +556,7 @@ class MailTests: XCTestCase {
     /// Dec 23 2026: Needs you, from the lists Mail keeps. On the iPad it is the reading side while nothing is open; on the iPhone one line
     /// over the Inbox opens it. The sentence, the line in time, Reply (the composer, no conversation opened), Make a task, a row opened.
     func needsYou(_ extra: [String], _ name: String) {
-        launch(["-NexusTestMailBusy"] + extra, tab: nil)
+        launch(["-NexusTestMailBusy"] + extra)
         openMail()
         XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 20), "the meeting mail isn't in the Inbox")
         if phone {
@@ -599,7 +611,9 @@ class MailTests: XCTestCase {
         // a row opens its mail; back (the iPhone) stands on Needs you again, and from there on the list
         let office = app.buttons["mail-needs-row-due-t13"].firstMatch
         var swipes = 0
-        while !(office.exists && office.isHittable) && swipes < 6 { element("mail-needs").swipeDown(velocity: .slow); swipes += 1 }
+        // clear of the bar over the page: a row half under it reads as hittable, and the tap lands on the page's title
+        let bar = app.navigationBars.firstMatch
+        while !(office.exists && office.isHittable && office.frame.minY > bar.frame.maxY) && swipes < 6 { element("mail-needs").swipeDown(velocity: .slow); swipes += 1 }
         office.tap()
         XCTAssertTrue(element("mail-subject").waitForExistence(timeout: 15), "the row didn't open the mail")
         if phone {

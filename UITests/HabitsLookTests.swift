@@ -116,6 +116,10 @@ class HabitsLookTests: XCTestCase {
         XCTAssertTrue(el("habit-ss-sum").label.contains("Usually in bed at"), "no usual bedtime")
         reach(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'habit-day-' AND label CONTAINS 'no sleep logged'")).firstMatch,
               "the night not logged isn't on the clock")
+        // its column is as tall as the others, or its study bar and name stand up among the nights
+        let days = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'habit-day-2'")).allElementsBoundByIndex.map(\.frame.height)
+        XCTAssertTrue(days.count > 7, "no days on the clock")
+        XCTAssertTrue((days.max() ?? 0) - (days.min() ?? 0) < 8, "the days aren't one height: \(days)")
         shot("nights")
     }
 

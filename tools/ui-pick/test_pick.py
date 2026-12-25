@@ -164,6 +164,13 @@ class ThePlan(unittest.TestCase):
         self.assertIn('EconPhoneTests', phone)
         self.assertEqual(len(pad), len(set(pad)))
 
+    def test_a_class_named_twice_runs_once(self):
+        # (Dec 24 2026: [ui-only: ClientsTests+ClientsPhoneTests] listed the iPhone's class twice, and two Macs ran the same tests)
+        two = ['ClientsPhoneTests', 'MailPhoneTests'] * 2
+        p = self.plan(['ClientsTests', 'MailTests'], two, '--max-shards', '4')
+        phone = ' '.join(s['phone'] for s in p['shards']).split()
+        self.assertEqual(sorted(c for c in phone if c != 'NONE'), ['ClientsPhoneTests', 'MailPhoneTests'])
+
     def test_iphone_tests_count_and_spread_over_the_macs(self):
         # (Dec 7 2026: the iPhone tests counted 0 s, so a big run ran them all after the iPad tests on one Mac: 4 h runs)
         p = self.plan(['ALL'], ['ALL'], '--max-shards', '3')

@@ -53,6 +53,7 @@ struct PhoneLauncherGrid: View {
             }
             if !hidden.isEmpty { hiddenFoot }
         }
+        .task(id: store.snapshot.loadedAt) { await ClientsLibrary.shared.load(store.folder) }
     }
 
     private var hidden: Set<String> { Launcher.hidden(hiddenRaw) }
@@ -179,6 +180,9 @@ struct PhoneLauncherGrid: View {
         case "money": return data ? Tile(id: id, title: "Money", icon: "indianrupeesign.circle", ax: "sidebar-money", screen: .money) : nil
         case "mytools": return data ? Tile(id: id, title: "Your tools", icon: "square.grid.2x2", ax: "sidebar-mytools", screen: .mytools("")) : nil
         case "reports": return data ? Tile(id: id, title: "Reports", icon: "chart.bar.xaxis", ax: "sidebar-reports", screen: .reports) : nil
+        case "clients":
+            guard data, !ClientsLibrary.shared.clients.isEmpty else { return nil }
+            return Tile(id: id, title: "Clients", icon: "briefcase", count: ClientsLibrary.shared.badge, ax: "sidebar-clients", screen: .clients)
         case "history": return data ? Tile(id: id, title: "History", icon: "clock.arrow.circlepath", ax: "sidebar-history", screen: .history) : nil
         case "ideas": return Tile(id: id, title: "Ideas", icon: "lightbulb", screen: .ideas)
         case "browser": return data ? Tile(id: id, title: "Browser", icon: "globe", ax: "sidebar-browser", screen: .browser) : nil
@@ -286,6 +290,7 @@ struct PhoneLauncherGrid: View {
         case "drop": return .drop
         case "mail": return .mail
         case "messages": return .messages
+        case "clients": return .clients
         case "claude": return .claude
         case "ideas": return .ideas
         case "browser": return .browser

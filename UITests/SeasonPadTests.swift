@@ -1,4 +1,4 @@
-// covers: Sources/Applications/{SeasonView,SeasonResults,CompareOffers,ApplicationsView}.swift, NC/{Season,Apps,AppsModel,AppsResults,OfferTable}.swift
+// covers: Sources/Common/TestHooks+Season.swift, Sources/Applications/{SeasonView,SeasonResults,CompareOffers,ApplicationsView}.swift, NC/{Season,Apps,AppsModel,AppsResults,OfferTable}.swift
 import XCTest
 
 /// The Tracker's season (Dec 23 2026) on the iPad, on a full one with invented schools (`-NexusTestSeason`): the line across the page
@@ -70,7 +70,13 @@ final class SeasonPadTests: XCTestCase {
         tracker()
         let result = app.buttons["results-record-aldermoor"].firstMatch
         var n = 0
-        while !(result.exists && result.isHittable) && n < 4 { app.swipeUp(); sleep(1); n += 1 }
+        // (a drag on the Tracker itself: a swipe on the whole app moved the sidebar)
+        let page = app.windows.firstMatch
+        while !(result.exists && result.isHittable) && n < 6 {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.75)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.3)))
+            sleep(1)
+            n += 1
+        }
         XCTAssertTrue(result.waitForExistence(timeout: 5), "Results has no Aldermoor to record")
         result.tap()
         let admitted = app.buttons["Admitted"].firstMatch
