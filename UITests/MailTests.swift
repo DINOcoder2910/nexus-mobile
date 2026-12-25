@@ -1,4 +1,4 @@
-// covers: Sources/Mail/**, NC/{MailBox,MailTimes,MailNeeds}.swift
+// covers: Sources/Mail/**, NC/{MailBox,MailPeople,MailTimes,MailNeeds}.swift
 import XCTest
 import UIKit
 
@@ -27,6 +27,11 @@ class MailTests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
         ask.answerIfAsked()
+    }
+
+    /// someone on a To, Cc or Bcc line, by their address
+    func chip(_ line: String, _ addr: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", line + "-chip", ", " + addr)).firstMatch
     }
 
     func shot(_ base: String) {
@@ -99,11 +104,8 @@ class MailTests: XCTestCase {
         all.tap()
         let to = app.textFields["mail-to"].firstMatch
         XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
-        let toValue = to.value as? String ?? ""
-        XCTAssertTrue(toValue.contains("office@fenwick.example"), "To isn't the sender: \(toValue)")
-        let cc = app.textFields["mail-cc"].firstMatch
-        let ccValue = cc.value as? String ?? ""
-        XCTAssertTrue(ccValue.contains("robin@example.com") && !ccValue.contains("me@example.com"), "Cc isn't everyone but me: \(ccValue)")
+        XCTAssertTrue(chip("mail-to", "office@fenwick.example").exists, "To isn't the sender")
+        XCTAssertTrue(chip("mail-cc", "robin@example.com").exists && !chip("mail-cc", "me@example.com").exists, "Cc isn't everyone but me")
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "the compose box isn't the rich text box")
         type("We will be there at **5**.", into: body)
@@ -325,7 +327,7 @@ class MailTests: XCTestCase {
         XCTAssertTrue(hit.waitForExistence(timeout: 10), "no suggestion for fen")
         shot("mail-12-to-suggest")
         hit.tap()
-        XCTAssertTrue((to.value as? String ?? "").contains("office@fenwick.example"), "the pick isn't on the To line: \(to.value as? String ?? "")")
+        XCTAssertTrue(chip("mail-to", "office@fenwick.example").waitForExistence(timeout: 5), "the pick isn't a chip on the To line")
         let subject = app.textFields["mail-subject-field"].firstMatch
         subject.tap(); subject.typeText("Shortlist question")
         let body = app.webViews["mail-body"].firstMatch
@@ -355,6 +357,55 @@ class MailTests: XCTestCase {
         let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'If no reply'")).firstMatch
         XCTAssertTrue(kept.waitForExistence(timeout: 15), "Snoozed doesn't list the reminder")
         shot("mail-14-remind-snoozed")
+    }
+
+    /// People: a chip's card and its role, a typed address, Backspace; Mail's People and a sender's face open the same card.
+    func testMailPeople() {
+        launch()
+        openMail()
+        element("mail-new").tap()
+        let to = app.textFields["mail-to"].firstMatch
+        XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
+        to.tap(); to.typeText("couns")
+        let hit = element("mail-addr-hit")
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "a counsellor isn't found by their role")
+        shot("mail-15-people-suggest")
+        hit.tap()
+        let office = chip("mail-to", "office@fenwick.example")
+        XCTAssertTrue(office.waitForExistence(timeout: 5), "the pick isn't a chip")
+        to.typeText("new.person@else.example ")
+        let new = chip("mail-to", "new.person@else.example")
+        XCTAssertTrue(new.waitForExistence(timeout: 5), "a whole address isn't a chip at the space")
+        shot("mail-16-people-chips")
+        // Backspace in the empty box picks the last chip, then takes it off
+        to.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(new.exists, "one Backspace took the chip off")
+        to.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(new.waitForNonExistence(timeout: 5), "Backspace didn't take the chip off")
+        office.tap()
+        XCTAssertTrue(element("mail-person-name").waitForExistence(timeout: 10), "the chip didn't open their card")
+        XCTAssertTrue(element("mail-person-mail").waitForExistence(timeout: 10), "the card has none of their mail")
+        XCTAssertTrue(element("mail-person-line").label.contains("Counsellor"), "the card doesn't say their role: \(element("mail-person-line").label)")
+        shot("mail-17-people-card")
+        element("mail-person-done").tap()
+        XCTAssertTrue(element("mail-person-name").waitForNonExistence(timeout: 5), "the card stayed")
+        XCTAssertTrue(office.exists, "the mail being written went with the card")
+        // Cc and Bcc open from To's own line, and Send stays in the bar (on the iPhone too)
+        XCTAssertTrue(app.buttons["mail-send"].firstMatch.isHittable, "Send isn't in the bar")
+        element("mail-show-cc").tap()
+        XCTAssertTrue(app.textFields["mail-cc"].firstMatch.waitForExistence(timeout: 5) && app.textFields["mail-bcc"].firstMatch.exists, "no Cc and Bcc lines")
+        app.buttons["mail-cancel"].firstMatch.tap()
+
+        // Mail's People
+        tapView("mail-view-people")
+        let ben = app.buttons.matching(NSPredicate(format: "identifier == 'mail-people-row' AND label CONTAINS 'Ben'")).firstMatch
+        XCTAssertTrue(ben.waitForExistence(timeout: 10), "someone he only wrote to isn't in People")
+        shot("mail-18-people")
+        ben.tap()
+        XCTAssertTrue(element("mail-person-write").waitForExistence(timeout: 10), "no Write on the card")
+        shot("mail-19-people-ben")
+        element("mail-person-write").tap()
+        XCTAssertTrue(chip("mail-to", "ben@example.com").waitForExistence(timeout: 10), "Write isn't to them")
     }
 
     /// Round 2: Claude's line in the row and the reader, the sender's class, the suggestions ticked and added, Dismiss, Suggest; Duet's lists.

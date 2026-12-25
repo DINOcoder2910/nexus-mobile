@@ -74,6 +74,7 @@ public enum MailBox {
         if s.outbox > 0 { v.append(ViewItem(id: "outbox", label: "Scheduled", icon: "calendar.badge.clock", count: s.outbox, duet: false)) }
         v.append(ViewItem(id: "drafts", label: "Drafts", icon: "pencil", count: 0, duet: false))
         v.append(ViewItem(id: "sent", label: "Sent", icon: "paperplane", count: 0, duet: false))
+        v.append(ViewItem(id: "people", label: "People", icon: "person.2", count: 0, duet: false))
         let duetIds = Set(s.duetLabels.map(\.id))
         for l in s.labels {
             let n = l.name.lowercased()
@@ -260,6 +261,7 @@ public enum MailBox {
         public var kind: Kind
         public var to = ""
         public var cc = ""
+        public var bcc = ""
         public var subject = ""
         public var body = ""
         public var threadId = ""
@@ -273,6 +275,7 @@ public enum MailBox {
         public init(kind: Kind) { self.kind = kind }
         public var args: JSONValue {
             var o: [(String, JSONValue)] = [("to", .string(to)), ("cc", .string(cc)), ("subject", .string(subject)), ("body", .string(body))]
+            if !bcc.isEmpty { o.append(("bcc", .string(bcc))) }
             if !threadId.isEmpty { o.append(("threadId", .string(threadId))) }
             if !inReplyTo.isEmpty { o.append(("inReplyTo", .string(inReplyTo))) }
             if !references.isEmpty { o.append(("references", .string(references))) }
@@ -304,24 +307,24 @@ public enum MailBox {
         public var id: String { addr }
         public var name: String
         public var addr: String
+        /// their role on their page in Nexus ("counsellor"), and that page's name ("" for neither)
+        public var role = ""
+        public var page = ""
+        /// the last mail with them: when (ms) and its subject
+        public var at: Double = 0
+        public var subject = ""
+        /// every address they write from (their card and Mail's People)
+        public var addrs: [String] = []
         public init(name: String, addr: String) { self.name = name; self.addr = addr }
     }
     public static func people(_ v: JSONValue) -> [Person] {
-        (v["items"]?.array ?? []).compactMap { p in
-            guard let a = p["addr"]?.string, !a.isEmpty else { return nil }
-            return Person(name: p["name"]?.string ?? "", addr: a)
-        }
+        (v["items"]?.array ?? []).compactMap(onePerson)
     }
     /// what is being typed on a To line: after its last comma
-    public static func typed(_ line: String) -> String {
-        let tail = line.split(separator: ",", omittingEmptySubsequences: false).last.map(String.init) ?? line
-        return tail.trimmingCharacters(in: .whitespaces)
-    }
+    public static func typed(_ line: String) -> String { splitLine(line, typing: true).tail.trimmingCharacters(in: .whitespaces) }
     /// the line with what was being typed replaced by a picked person, ready for the next
     public static func pick(_ line: String, _ p: Person) -> String {
-        let head: String
-        if let i = line.lastIndex(of: ",") { head = String(line[...i]) + " " } else { head = "" }
-        return head + person(p.name, p.addr) + ", "
+        joinLine(splitLine(line, typing: true).chips + [person(p.name, p.addr)], "")
     }
 
     /// Templates (the laptop keeps them and hands them to the G14): words sent again and again
@@ -493,6 +496,7 @@ public enum MailBox {
         var d = Draft(kind: .draft)
         d.to = v["to"]?.string ?? ""
         d.cc = v["cc"]?.string ?? ""
+        d.bcc = v["bcc"]?.string ?? ""
         d.subject = v["subject"]?.string ?? ""
         d.body = v["body"]?.string ?? ""
         d.threadId = v["threadId"]?.string ?? ""

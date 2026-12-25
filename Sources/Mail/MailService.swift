@@ -352,6 +352,24 @@ final class MailFake {
         }
     }
 
+    /// who the pretend mailbox knows: the office is Theo Fenwick's page, a counsellor
+    struct Known { let name: String; let addr: String; let role: String; let page: String }
+    static let known: [Known] = [
+        Known(name: "Ms Rao", addr: "ms.rao@school.example", role: "", page: ""),
+        Known(name: "Sonia (Theo Fenwick's office)", addr: "office@fenwick.example", role: "counsellor", page: "Theo Fenwick"),
+        Known(name: "Ben", addr: "ben@example.com", role: "", page: ""),
+        Known(name: "Ana Lopez", addr: "ana@example.com", role: "", page: ""),
+    ]
+    private func someone(_ p: Known) -> JSONValue {
+        let last = threads.filter { t in t.msgs.contains { $0.addr == p.addr || $0.to.contains(p.addr) } }.max { latest($0) < latest($1) }
+        var o: Fields = [("name", .string(p.name)), ("addr", .string(p.addr)), ("mine", .bool(true)), ("addrs", .array([.string(p.addr)]))]
+        o.append(("at", .number(last.map { latest($0) } ?? 0)))
+        o.append(("subject", .string(last?.subject ?? "")))
+        o.append(("role", p.role.isEmpty ? JSONValue.null : JSONValue.string(p.role)))
+        o.append(("page", p.page.isEmpty ? JSONValue.null : JSONValue.string(p.page)))
+        return .object(o)
+    }
+
     func answer(_ cmd: String, _ a: JSONValue) throws -> JSONValue {
         let arg = { (k: String) in a[k]?.string ?? "" }
         tick()
@@ -461,13 +479,21 @@ final class MailFake {
             return .object([("items", .array([one]))])
         case "mailContacts":
             let q = arg("q").lowercased()
-            let known: [(String, String)] = [("Ms Rao", "ms.rao@school.example"), ("Sonia (Theo Fenwick's office)", "office@fenwick.example"), ("Ana Lopez", "ana@example.com")]
             var hits: [JSONValue] = []
-            for (n, addr) in known where !q.isEmpty {
-                let words: [String] = n.lowercased().components(separatedBy: CharacterSet.letters.inverted)
-                if addr.hasPrefix(q) || words.contains(where: { $0.hasPrefix(q) }) { hits.append(.object([("name", .string(n)), ("addr", .string(addr))])) }
+            for p in Self.known where !q.isEmpty {
+                let words: [String] = (p.name + " " + p.role).lowercased().components(separatedBy: CharacterSet.letters.inverted)
+                if p.addr.hasPrefix(q) || words.contains(where: { $0.hasPrefix(q) }) { hits.append(someone(p)) }
             }
             return .object([("items", .array(hits))])
+        case "mailPeople":
+            let page: JSONValue = .object([("name", .string("Theo Fenwick")), ("ws", .null)])
+            return .object([("items", .array(Self.known.filter { $0.addr != "ana@example.com" }.map { someone($0) })), ("pages", .array([page])), ("looking", .bool(false))])
+        case "mailPerson":
+            let addr = arg("addr").lowercased()
+            let who = Self.known.first { $0.addr == addr } ?? Known(name: arg("name"), addr: addr, role: "", page: "")
+            let theirs = threads.filter { t in t.msgs.contains { $0.addr == addr || $0.to.lowercased().contains(addr) || $0.cc.lowercased().contains(addr) } }
+            let rows: [JSONValue] = theirs.sorted { latest($0) > latest($1) }.map { row($0) }
+            return .object([("person", someone(who)), ("recent", .array(rows)), ("q", .string("from:" + addr)), ("offline", .bool(false))])
         case "mailNudge":
             let at = a["at"]?.number ?? 0
             nudges[arg("id")] = at > 0 ? at : nil
