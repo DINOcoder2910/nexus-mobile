@@ -542,6 +542,8 @@ struct BrainView: View {
             ("brain/topics/Money ideas research.md", "---\nkind: topic\ntags: [Claude research, money]\nupdated: \(today)\n---\n\n# Money ideas research\n\nApify tools first (checked \(today)).\n"),
         ]
         for (rel, text) in files { try? FolderAccess.write(root.appendingPathComponent(rel), text) }
+        // (the backend may have drawn its graph before these files were there: the band had none of their clusters)
+        SharedBackend.shared.changed(files.map { $0.0 })
     }
 }
 

@@ -6,6 +6,8 @@ import NexusCore
 extension TestHooks {
     static func season(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        // (Applications keeps the page it was left on: a test that ended on Research, on the same simulator, hid the season)
+        UserDefaults.standard.removeObject(forKey: "apps.tab")
         func d(_ n: Int) -> String { Days.add(store.today, n) }
         func school(_ id: String, _ round: String?, _ due: Int?, _ more: String, done: Int = 0, of all: Int = 4) -> (String, String) {
             let name = id.prefix(1).uppercased() + id.dropFirst()
