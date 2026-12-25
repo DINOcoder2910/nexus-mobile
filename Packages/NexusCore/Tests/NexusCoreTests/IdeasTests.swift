@@ -170,6 +170,24 @@ final class IdeasTests: XCTestCase {
         XCTAssertEqual(Ideas.sortedLine(2, ["Health"]), "Sorted 2 ideas; new topic: Health.")
     }
 
+    /// Dec 24 2026: a new ask the sorter called a repeat of a shipped one was gone from every list
+    func testAnOpenAskIsNeverFoldedAway() {
+        let list = Ideas.parse("""
+        ideas:
+          - {id: was, text: Money research, topic: Money, organised: 2026-12-20, status: shipped, done: 2026-12-23}
+          - {id: idea, text: a widget, topic: Apps, organised: 2026-12-20}
+          - {id: ask, text: Find new money ideas, status: waiting}
+          - {id: again, text: money research once more}
+          - {id: twin, text: a widget too}
+          - {id: hid, text: Hidden before, topic: Money, organised: 2026-12-24, status: building, same_as: was}
+          - {id: old, text: Finished repeat, topic: Money, organised: 2026-12-24, status: shipped, done: 2026-12-24, same_as: was}
+        """).items
+        XCTAssertEqual(list.filter { $0.sameAs != nil }.map(\.id), ["old"])
+        let reply = [("ask", "was"), ("again", "was"), ("twin", "idea")].map { Ideas.Sorted(id: $0.0, title: "T", topic: "Money", kind: "project", sameAs: $0.1) }
+        let out = Ideas.applyOrganise(list, reply, batch: ["ask", "again", "twin"], today: "2026-12-24", now: nil).items
+        XCTAssertEqual(out.filter { $0.sameAs != nil }.map(\.id), ["twin", "old"])
+    }
+
     func testConflictCopyFold() {
         XCTAssertTrue(Ideas.isConflict("nexus-ideas (conflict iPad 2026-11-13 0815).yaml"))
         XCTAssertFalse(Ideas.isConflict("nexus-ideas.yaml"))
