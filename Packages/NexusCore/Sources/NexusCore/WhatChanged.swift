@@ -30,7 +30,7 @@ public enum WhatChanged {
     public struct Line: Equatable, Identifiable, Sendable {
         /// what "seen" is kept by
         public var id: String
-        /// who, said first and bold ("Ms Kirby"), or nothing
+        /// who, said first and bold ("Ms Hart"), or nothing
         public var who: String
         public var text: String
         public var to: Target

@@ -124,7 +124,7 @@ const texts = ['Querida Ana:\n\nAyer fui a la playa con mi familia y comimos pae
   'Mis vacaciones\n\nLunes, 3 de mayo de 2026\n\nEl verano pasado viajé a España con mis padres. Visitamos Madrid y Barcelona, y comimos mucho. Me gustó mucho el museo del Prado porque hay cuadros muy famosos.\n\nEl año que viene quiero ir a México.\n\nSaludos,\nM.',
   'Hola, ¿qué tal? Estoy bien.', '', 'Estimado señor:\n\nLe escribo para pedir información sobre el curso de verano. ¿Cuánto cuesta? ¿Hay residencia para los estudiantes? Me interesa mucho aprender español en Salamanca.\n\nAtentamente,\nMurtaza Ali\n15/11/2026'];
 out.wordCount = texts.map((t) => [t, GR.wordCount(t)]);
-const pr = [{ id: 'p-1', text: 'Escribe un correo electrónico o un blog sobre tus vacaciones.', unit: 'G12.1', types: ['correo electrónico', 'blog'], source: 'Ms. Panhausen', task: '', added: '2026-11-09' }, { id: 'p-2', text: 'Un diario: "mi día"', unit: '', types: [], source: '', task: 'A', added: '' }];
+const pr = [{ id: 'p-1', text: 'Escribe un correo electrónico o un blog sobre tus vacaciones.', unit: 'G12.1', types: ['correo electrónico', 'blog'], source: 'Ms Rivera', task: '', added: '2026-11-09' }, { id: 'p-2', text: 'Un diario: "mi día"', unit: '', types: [], source: '', task: 'A', added: '' }];
 out.promptsText = GR.serializePrompts(pr);
 out.promptsBack = GR.parsePrompts(out.promptsText);
 out.typesIn = ['Escribe un correo electrónico, un blog o un diario.', 'Un artículo para la revista o una reseña', 'nada'].map((t) => [t, GR.typesIn(t)]);

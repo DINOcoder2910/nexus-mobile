@@ -2,7 +2,7 @@
 import XCTest
 import UIKit
 
-/// One task, several places (Dec 2026, the laptop's panel Also in; his "a task can have a northwestern and a viral doshi tag"):
+/// One task, several places (Dec 2026, the laptop's panel Also in; his ask: a task can have two tags):
 /// the sample "Redox worksheet" (Chemistry HL) gets Physics HL from its panel's + menu, shows the Physics chip, and × takes it
 /// off again. Screenshots "also-…" ("phone-also-…" on the iPhone, `TaskAlsoPhoneTests`) are printed in the UI check log.
 class TaskAlsoTests: XCTestCase {

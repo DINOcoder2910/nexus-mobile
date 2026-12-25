@@ -95,7 +95,7 @@
       }
     },
     {
-      "text": "talked to Sumit sir about a new idea",
+      "text": "talked to Rohan sir about a new idea",
       "expect": {
         "project": null,
         "ask": true

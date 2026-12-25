@@ -100,10 +100,10 @@ class MailTests: XCTestCase {
         let to = app.textFields["mail-to"].firstMatch
         XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
         let toValue = to.value as? String ?? ""
-        XCTAssertTrue(toValue.contains("office@doshi.example"), "To isn't the sender: \(toValue)")
+        XCTAssertTrue(toValue.contains("office@fenwick.example"), "To isn't the sender: \(toValue)")
         let cc = app.textFields["mail-cc"].firstMatch
         let ccValue = cc.value as? String ?? ""
-        XCTAssertTrue(ccValue.contains("umaima@example.com") && !ccValue.contains("me@example.com"), "Cc isn't everyone but me: \(ccValue)")
+        XCTAssertTrue(ccValue.contains("robin@example.com") && !ccValue.contains("me@example.com"), "Cc isn't everyone but me: \(ccValue)")
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "the compose box isn't the rich text box")
         type("We will be there at **5**.", into: body)
@@ -324,12 +324,12 @@ class MailTests: XCTestCase {
         element("mail-new").tap()
         let to = app.textFields["mail-to"].firstMatch
         XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
-        to.tap(); to.typeText("dos")
+        to.tap(); to.typeText("fen")
         let hit = element("mail-addr-hit")
-        XCTAssertTrue(hit.waitForExistence(timeout: 10), "no suggestion for dos")
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "no suggestion for fen")
         shot("mail-12-to-suggest")
         hit.tap()
-        XCTAssertTrue((to.value as? String ?? "").contains("office@doshi.example"), "the pick isn't on the To line: \(to.value as? String ?? "")")
+        XCTAssertTrue((to.value as? String ?? "").contains("office@fenwick.example"), "the pick isn't on the To line: \(to.value as? String ?? "")")
         let subject = app.textFields["mail-subject-field"].firstMatch
         subject.tap(); subject.typeText("Shortlist question")
         let body = app.webViews["mail-body"].firstMatch
@@ -341,7 +341,7 @@ class MailTests: XCTestCase {
         let tpl = button(startingWith: "Absent today")
         XCTAssertTrue(tpl.waitForExistence(timeout: 5), "no template in the menu")
         tpl.tap()
-        let dear = body.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dear Syanne,'")).firstMatch
+        let dear = body.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dear Sonia,'")).firstMatch
         XCTAssertTrue(dear.waitForExistence(timeout: 5), "the template isn't in the box")
         let typed = body.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Is Friday still on?'")).firstMatch
         XCTAssertTrue(typed.exists, "the typed words went")

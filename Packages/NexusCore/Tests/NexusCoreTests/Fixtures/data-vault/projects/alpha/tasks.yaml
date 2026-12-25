@@ -60,7 +60,7 @@ tasks:
     due: 2026-10-13
     key: true
   - id: w2eb
-    title: Journal to say where to access the paper — Example Journal (Murtaza asked)
+    title: Journal to say where to access the paper — Example Journal (Sam asked)
     waiting: {since: 2026-09-28}
     email: gmail/1a0d893993db151a
   - id: wyug

@@ -154,7 +154,7 @@ struct SpanishPromptSheet: View {
                         ForEach(Spanish.units, id: \.code) { u in Text("\(u.code) \(u.title)").tag(u.code) }
                     }
                     TextField("Text types offered: correo electrónico, blog, diario", text: Binding(get: { types }, set: { types = $0; typesTouched = true }))
-                    TextField("Where it came from (Ms. Panhausen, worksheet 3)", text: $source)
+                    TextField("Where it came from (your teacher, worksheet 3)", text: $source)
                 }
             }
             .navigationTitle("Add a prompt")

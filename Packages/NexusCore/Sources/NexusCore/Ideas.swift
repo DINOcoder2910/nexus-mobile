@@ -305,7 +305,7 @@ public enum Ideas {
         return CaptureProject(project: nil, ask: tie || talksAbout(text))
     }
 
-    /// The words are about a talk, a meeting, a conversation or a project ("the convo I had w my friend", "talked to Sumit sir").
+    /// The words are about a talk, a meeting, a conversation or a project ("the convo I had w my friend", "talked to Rohan sir").
     public static func talksAbout(_ text: String) -> Bool {
         let w = words(text, lower: true)
         for (i, x) in w.enumerated() {

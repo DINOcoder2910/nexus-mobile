@@ -178,7 +178,7 @@ final class CaptureParseTests: XCTestCase {
         XCTAssertEqual(q.matchText, "read notes")
         XCTAssertEqual(q.matchTags, ["summative"])
         XCTAssertNil(q.workstreamTag)
-        XCTAssertEqual(P("letter waiting on Ms Settle").matchText, "letter Ms Settle")
+        XCTAssertEqual(P("letter waiting on Ms Sutton").matchText, "letter Ms Sutton")
         let w = P("worksheet #chem #summative", workstreamTag: { $0 == "chem" })
         XCTAssertEqual(w.title, "worksheet")
         XCTAssertEqual(w.facts.tags, ["summative"])

@@ -56,7 +56,7 @@ public enum StudyUnits {
         "S1": "Structure 1 · Models of the particulate nature of matter", "S2": "Structure 2 · Models of bonding and structure",
         "S3": "Structure 3 · Classification of matter", "R1": "Reactivity 1 · What drives chemical reactions?",
         "R2": "Reactivity 2 · How much, how fast and how far?", "R3": "Reactivity 3 · What are the mechanisms of chemical change?",
-        "G11": "Grade 11 · Ms. Barton", "G12": "Grade 12 · Ms. Panhausen (Miss Kathleen, Miss K)",
+        "G11": "Grade 11", "G12": "Grade 12",
     ]
 
     public enum Units: Equatable, Sendable {

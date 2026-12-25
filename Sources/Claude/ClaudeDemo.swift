@@ -57,7 +57,7 @@ enum ClaudeDemo {
     Shall I plan next week around Chemistry?
     """
 
-    static let brief = "Redox worksheet and the physics questions make up your day, with the Physics HW sheet due in two days. Reading 4.2 on waves slipped from two days ago; I can place it this afternoon with you. Ms Settle has had the lab report for three days."
+    static let brief = "Redox worksheet and the physics questions make up your day, with the Physics HW sheet due in two days. Reading 4.2 on waves slipped from two days ago; I can place it this afternoon with you. Ms Sutton has had the lab report for three days."
 
     /// The text of a `<result of="…">` block in a message.
     static func result(_ of: String, in text: String) -> String? {

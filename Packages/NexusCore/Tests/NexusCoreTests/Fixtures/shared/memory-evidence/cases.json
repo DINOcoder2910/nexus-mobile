@@ -31,12 +31,12 @@
     },
     {
       "about": "a title with brackets in it and a link with an escaped bracket; an empty title",
-      "text": "# Work\n\n- Meets Viraloshi weekly (2026-12-05)\n  - message: [Viraloshi (team chat)](https://wa.me/x%28y%29) (2026-12-05)\n  - note: not named (2026-12-07)\n",
+      "text": "# Work\n\n- Meets Theo Fenwick weekly (2026-12-05)\n  - message: [Theo Fenwick (team chat)](https://wa.me/x%28y%29) (2026-12-05)\n  - note: not named (2026-12-07)\n",
       "expect": {
         "title": "Work",
         "facts": [
-          { "at": 2, "upto": 5, "text": "Meets Viraloshi weekly", "day": "2026-12-05", "sources": [
-            { "kind": "message", "title": "Viraloshi (team chat)", "ref": "https://wa.me/x%28y%29", "day": "2026-12-05" },
+          { "at": 2, "upto": 5, "text": "Meets Theo Fenwick weekly", "day": "2026-12-05", "sources": [
+            { "kind": "message", "title": "Theo Fenwick (team chat)", "ref": "https://wa.me/x%28y%29", "day": "2026-12-05" },
             { "kind": "note", "title": "not named", "ref": null, "day": "2026-12-07" } ] }
         ]
       }
@@ -45,8 +45,8 @@
   "source": [
     { "about": "a mail with its link", "kind": "mail", "title": "Re: tutoring times", "ref": "https://mail.google.com/mail/u/0/#all/18c9", "day": "2026-12-09",
       "expect": "  - mail: [Re: tutoring times](https://mail.google.com/mail/u/0/#all/18c9) (2026-12-09)" },
-    { "about": "square brackets in a title become round; spaces and brackets in a link are escaped; spaces squeezed", "kind": "recording", "title": "Chem  class [Sumit Sir]\nDec 9", "ref": "recordings/2026-12-09 chem (1)/summary.md", "day": "2026-12-09",
-      "expect": "  - recording: [Chem class (Sumit Sir) Dec 9](recordings/2026-12-09%20chem%20%281%29/summary.md) (2026-12-09)" },
+    { "about": "square brackets in a title become round; spaces and brackets in a link are escaped; spaces squeezed", "kind": "recording", "title": "Chem  class [Rohan Sir]\nDec 9", "ref": "recordings/2026-12-09 chem (1)/summary.md", "day": "2026-12-09",
+      "expect": "  - recording: [Chem class (Rohan Sir) Dec 9](recordings/2026-12-09%20chem%20%281%29/summary.md) (2026-12-09)" },
     { "about": "no link: the title alone", "kind": "told", "title": "In the Claude panel", "ref": "", "day": "2026-12-14",
       "expect": "  - told: In the Claude panel (2026-12-14)" },
     { "about": "a link with no title: the link is the title", "kind": "chat", "title": "", "ref": "claude/chats/c1.md", "day": "2026-12-14",
