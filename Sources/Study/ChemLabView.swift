@@ -148,7 +148,7 @@ struct ChemLabView: View {
         }
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("lab-list")
-        .navigationTitle("Chemistry lab")
+        .studyTool("Chemistry lab", id: workstreamId, here: "lab")
         .task { await loadLab() }
     }
 

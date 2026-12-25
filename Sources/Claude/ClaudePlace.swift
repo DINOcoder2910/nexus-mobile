@@ -42,7 +42,8 @@ final class ClaudePlaceRoute {
 /// - Chats: the conversation (ClaudeChatView), with its earlier chats and the laptop's.
 /// - What it did: History's Claude rows, each with Undo (ActionsView).
 /// - On its own: every job Claude runs by itself, where, and its Plan · API chip (the synced claude/background.json; the iPad has
-///   no Local: the G14's model first is one switch), the monthly cap, and the cloud's scheduled jobs (claude/cloud-jobs.json).
+///   no Local: the G14's model first is one switch), the monthly cap, the cloud's scheduled jobs (claude/cloud-jobs.json), and first
+///   his automations (automations/), each with its switch and its runs. Every row opens (ClaudeJobPages.swift).
 /// - Memory: what every Claude remembers and Claude's rules (NEXUS.md). Setup: Plan or API key, usage, the chat's models.
 /// Notifications keeps one row that opens it (the sweep and Done by Claude moved here, not copied).
 struct ClaudePlace: View {
@@ -383,25 +384,18 @@ struct ClaudePlace: View {
 }
 
 /// Claude › On its own: the Background switch (Plan · API), G14 first and the monthly cap; every job Claude runs by itself, by where
-/// it runs, with its Plan · API chip; and the cloud's scheduled jobs. The jobs' on and off switches stay on the laptop (its own prefs).
+/// it runs, with its Plan · API chip; the cloud's scheduled jobs; Windows' own tasks. His automations come first. A row opens to what it
+/// is made of (ClaudeJobPages.swift): its times and model, his words for it, the prompt it last sent, its runs with Undo.
 struct ClaudeJobsList: View {
     @Environment(NexusStore.self) private var store
     private var now: ClaudeNow { .shared }
     @State private var note: String?
-
-    private struct Job: Identifiable {
-        var id: String { name }
-        let bg: String?
-        let name: String
-        let what: String
-        let when: String
-        let last: Double?
-        let model: String
-    }
+    @State private var autoNote: String?
 
     var body: some View {
         let s = now.settings
         List {
+            automations
             Section {
                 Picker("Background Claude", selection: Binding(get: { s.mode == .plan ? ClaudeJobs.Mode.plan : .api }, set: { m in save(mode: m, said: m == .api ? "Background jobs run on your API key" : "Background jobs run on your plan") })) {
                     Text("Plan").tag(ClaudeJobs.Mode.plan)
@@ -436,7 +430,7 @@ struct ClaudeJobsList: View {
             } header: {
                 Text("Nexus’s Claude where mail is read")
             } footer: {
-                Text("On the G14 when it’s on, so it works while your laptop is shut. Turn a job on or off on the laptop, Claude › On its own.")
+                Text("On the G14 when it’s on, so it works while your laptop is shut.")
             }
             Section {
                 ForEach(laptopJobs) { j in jobRow(j) }
@@ -456,7 +450,16 @@ struct ClaudeJobsList: View {
             } header: {
                 Text("Claude in the cloud")
             } footer: {
-                Text("This project’s scheduled tasks on claude.ai, always on your plan\(listed).")
+                Text("This project’s scheduled tasks on claude.ai, always on your plan\(listed). A change you make here is applied by the next daily run.")
+            }
+            if !now.windows.isEmpty {
+                Section {
+                    ForEach(now.windows) { w in windowsRow(w) }
+                } header: {
+                    Text("Windows’ scheduled tasks")
+                } footer: {
+                    Text("Only shown: Windows runs them, so change one in Task Scheduler on that computer.")
+                }
             }
         }
         .refreshable { await now.load(store) }
@@ -467,23 +470,34 @@ struct ClaudeJobsList: View {
         return " · listed \(u.prefix(10))"
     }
 
-    private var g14Jobs: [Job] {
+    private var g14Jobs: [ClaudeJob] {
+        let s = now.settings
         let times = now.times.map { ClaudeNow.timeWords($0) }.joined(separator: ", ")
+        let small = ClaudeJobs.modelName(ClaudeJobs.model(s, "mail"))
         return [
-            Job(bg: "sweep", name: "Morning and evening brief", what: "a headline, what needs you, what it did for you", when: times, last: now.sweep?.at, model: "Haiku"),
-            Job(bg: "mail", name: "Read new mail", what: "suggestions beside each mail: a task, a date, a reply", when: "as mail arrives", last: lastDid("mail"), model: "Haiku"),
-            Job(bg: "whatsapp", name: "Followed WhatsApp chats", what: "asks become tasks, drafts wait beside WhatsApp", when: "as they come", last: lastDid("whatsapp"), model: "Haiku"),
-            Job(bg: nil, name: "Act on what mail and WhatsApp ask", what: "adds tasks, dates and ideas, files mail, drafts replies; never sends", when: "as messages come", last: now.did.first?.at, model: "with the two above"),
-            Job(bg: nil, name: "Sort mail into tabs", what: "important first; the G14’s own model, no Claude tokens", when: "as mail arrives", last: nil, model: "G14 model"),
-            Job(bg: nil, name: "Tell me what Claude did", what: "one card on each device, once", when: "after each job", last: nil, model: "No AI"),
+            ClaudeJob(bg: "sweep", key: "claudeSweep", name: "Morning and evening brief", what: "a headline, what needs you, what it did for you", when: times,
+                      last: now.sweep?.at, model: ClaudeJobs.modelName(ClaudeJobs.model(s, "sweep"))),
+            ClaudeJob(bg: "mail", key: "mailSuggest", name: "Read new mail", what: "suggestions beside each mail: a task, a date, a reply", when: "as mail arrives",
+                      last: lastDid("mail"), model: small),
+            ClaudeJob(bg: "whatsapp", key: "waFollowAuto", name: "Followed WhatsApp chats", what: "asks become tasks, drafts wait beside WhatsApp", when: "as they come",
+                      last: lastDid("whatsapp"), model: small),
+            ClaudeJob(key: "claudeActs", name: "Act on what mail and WhatsApp ask", what: "adds tasks, dates and ideas, files mail, drafts replies; never sends",
+                      when: "as messages come", last: now.did.first { !$0.from.hasPrefix("Automation") }?.at, model: "with the two above",
+                      noPrompt: "It does what the two jobs above find, so it has no prompt of its own. Off: they only suggest, beside each mail and chat."),
+            ClaudeJob(key: "mailSort", name: "Sort mail into tabs", what: "important first; the G14’s own model, no Claude tokens", when: "as mail arrives",
+                      model: "G14 model", noPrompt: "No Claude and no prompt: rules, then the G14’s own small model, pick the tab."),
+            ClaudeJob(name: "Tell me what Claude did", what: "one card on each device, once", when: "after each job", model: "No AI",
+                      noPrompt: "No AI: it shows a card when one of these jobs has done something. Turn it on or off on the laptop, Claude › On its own."),
         ]
     }
 
-    private var laptopJobs: [Job] {
-        [
-            Job(bg: "dayBrief", name: "Day brief on Home", what: "written from your tasks and calendar", when: "first open each day", last: nil, model: "Haiku"),
-            Job(bg: "morning", name: "Draft a morning plan by itself", what: "a draft you keep or drop; off: only when you ask", when: "first open each day", last: nil, model: "Haiku"),
-            Job(bg: "links", name: "Brain links", what: "which unit, person or topic a file belongs to: the G14’s model picks, Claude only when it isn’t sure", when: "when you press Find links in Brain", last: nil, model: "Haiku"),
+    private var laptopJobs: [ClaudeJob] {
+        let small = ClaudeJobs.modelName(ClaudeJobs.model(now.settings, "dayBrief"))
+        return [
+            ClaudeJob(bg: "dayBrief", name: "Day brief on Home", what: "written from your tasks and calendar", when: "first open each day", model: small),
+            ClaudeJob(bg: "morning", name: "Draft a morning plan by itself", what: "a draft you keep or drop; off: only when you ask", when: "first open each day", model: small),
+            ClaudeJob(bg: "links", name: "Brain links", what: "which unit, person or topic a file belongs to: the G14’s model picks, Claude only when it isn’t sure",
+                      when: "when you press Find links in Brain", model: "Haiku"),
         ]
     }
 
@@ -493,18 +507,71 @@ struct ClaudeJobsList: View {
         return best
     }
 
-    private func jobRow(_ j: Job) -> some View {
-        let s = now.settings
-        return HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(j.name).font(.nx(.body, .medium))
-                Text(j.what).font(.nx(.caption)).foregroundStyle(Kit.muted)
-                Text(lastWords(j)).font(.nx(.caption)).foregroundStyle(Kit.faint)
+    // MARK: his automations
+
+    private var automations: some View {
+        Section {
+            if now.autos.isEmpty {
+                Text("None yet. Write one on the laptop, Claude › On its own, in your own words: “When my tutor emails a worksheet, file it and make flashcards.”")
+                    .font(.nx(.callout)).foregroundStyle(Kit.muted)
+                    .accessibilityIdentifier("auto-none")
             }
-            Spacer(minLength: 8)
+            ForEach(now.autos) { a in autoRow(a) }
+            if !now.autos.isEmpty {
+                LabeledContent("Their Claude runs on") { ClaudeModeChips(job: "auto") }
+            }
+            if let autoNote { Text(autoNote).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("auto-note") }
+        } header: {
+            Text("Your automations")
+        } footer: {
+            Text("The G14 watches for them when it’s on. They never send, post, buy or delete, and every run has Undo.")
+        }
+    }
+
+    private func autoRow(_ a: Automations.Item) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            NavigationLink {
+                AutomationPage(id: a.id)
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(a.name).font(.nx(.body, .medium)).foregroundStyle(a.on ? Kit.ink : Kit.muted)
+                    Text("\(AutoWords.when(a)): \(a.stepWords.lowercased())").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    Text(AutoWords.state(a, today: store.today)).font(.nx(.caption)).foregroundStyle(a.on && a.last?.error != nil ? .orange : Kit.faint)
+                }
+            }
+            .accessibilityIdentifier("auto-\(a.id)")
+            Toggle("", isOn: Binding(get: { a.on }, set: { v in switchAuto(a, v) }))
+                .labelsHidden()
+                .accessibilityLabel(a.name)
+                .accessibilityIdentifier("auto-on-\(a.id)")
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func switchAuto(_ a: Automations.Item, _ on: Bool) {
+        Task {
+            let problem = await now.switchAuto(store, a, on: on)
+            autoNote = problem ?? "“\(a.name)” is \(on ? "on" : "off")"
+        }
+    }
+
+    private func jobRow(_ j: ClaudeJob) -> some View {
+        let s = now.settings
+        let on = j.key.map { ClaudeJobs.isOn(s, $0) } ?? true
+        return HStack(alignment: .center, spacing: 12) {
+            NavigationLink {
+                ClaudeJobPage(job: j)
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(j.name).font(.nx(.body, .medium)).foregroundStyle(on ? Kit.ink : Kit.muted)
+                    Text(j.what).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    Text(on ? lastWords(j) : "off").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                }
+            }
+            .accessibilityIdentifier("job-open-\(j.bg ?? j.key ?? "tell")")
             VStack(alignment: .trailing, spacing: 4) {
                 if let bg = j.bg {
-                    modeChips(bg)
+                    ClaudeModeChips(job: bg)
                     if bg == "links" && ClaudeJobs.wanted(s, bg) == .local {
                         Text("G14 model first").font(.nx(.caption2)).foregroundStyle(Kit.muted)
                     } else if let why = ClaudeJobs.why(s, bg, spent: now.spent) {
@@ -512,9 +579,7 @@ struct ClaudeJobsList: View {
                             .accessibilityIdentifier("job-why-\(bg)")
                     }
                 } else {
-                    Text(j.model).font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Kit.hover, in: Capsule())
+                    JobTag(words: j.model)
                 }
             }
         }
@@ -523,52 +588,47 @@ struct ClaudeJobsList: View {
         .accessibilityIdentifier("job-\(j.bg ?? j.name)")
     }
 
-    private func lastWords(_ j: Job) -> String {
+    private func lastWords(_ j: ClaudeJob) -> String {
         guard let at = j.last, at > 0 else { return j.when }
         let day = ClaudeNow.dayOf(at)
         return "\(j.when) · last \(day == store.today ? ClaudeNow.hm(at) : day)"
     }
 
-    /// one job's Plan · API chips: the one it asks for lit; a tap on the switch's side clears its own pick
-    private func modeChips(_ job: String) -> some View {
-        let s = now.settings
-        let lit = ClaudeJobs.shown(s, job)
-        return HStack(spacing: 0) {
-            ForEach([ClaudeJobs.Mode.plan, .api], id: \.self) { m in
-                let on = lit == m
-                Button {
-                    guard !on else { return }
-                    save(job: (job, ClaudeJobs.pick(s, job, m)), said: m == .api ? "Your API key for this job" : "Your plan for this job")
-                } label: {
-                    Text(m.word).font(.nx(.caption, on ? .semibold : .regular))
-                        .foregroundStyle(on ? Color.white : Kit.muted)
-                        .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(on ? Theme.claude : .clear, in: Capsule())
+    private func cloudRow(_ x: ClaudeJobs.CloudJob) -> some View {
+        NavigationLink {
+            CloudJobPage(name: x.name)
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(x.name).font(.nx(.body, .medium)).foregroundStyle(x.onNow ? Kit.ink : Kit.muted)
+                    if let w = x.what { Text(w).font(.nx(.caption)).foregroundStyle(Kit.muted) }
+                    Text(cloudWords(x)).font(.nx(.caption)).foregroundStyle(x.ok == false ? .orange : Kit.faint)
+                    if x.edit != nil {
+                        Label("waits for the daily run", systemImage: "clock").font(.nx(.caption, .medium)).foregroundStyle(Theme.accent)
+                            .accessibilityIdentifier("cloud-waits")
+                    }
                 }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("job-mode-\(job)-\(m.rawValue)")
-                .accessibilityAddTraits(on ? .isSelected : [])
+                Spacer(minLength: 8)
+                JobTag(words: x.model)
             }
         }
-        .padding(2)
-        .background(Kit.hover, in: Capsule())
+        .accessibilityIdentifier("cloud-job")
     }
 
-    private func cloudRow(_ x: ClaudeJobs.CloudJob) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(x.name).font(.nx(.body, .medium))
-                if let w = x.what { Text(w).font(.nx(.caption)).foregroundStyle(Kit.muted) }
-                Text(x.last.map { "\(x.when) · last \($0)\(x.ok == false ? " · failed" : "")" } ?? x.when)
-                    .font(.nx(.caption)).foregroundStyle(x.ok == false ? .orange : Kit.faint)
-            }
-            Spacer(minLength: 8)
-            Text(x.model).font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Kit.hover, in: Capsule())
+    private func cloudWords(_ x: ClaudeJobs.CloudJob) -> String {
+        if !x.onNow { return "off" }
+        guard let last = x.last else { return x.whenNow }
+        return "\(x.whenNow) · last \(last)\(x.ok == false ? " · failed" : "")"
+    }
+
+    private func windowsRow(_ w: ClaudeJobs.WindowsTask) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(w.name.replacingOccurrences(of: "\\", with: " › ")).font(.nx(.body, .medium))
+            Text("\(w.device) · \(w.runs) run\(w.runs == 1 ? "" : "s") this month · last \(w.last.prefix(10))").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            if let f = w.failed { Text(f).font(.nx(.caption)).foregroundStyle(.orange) }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("cloud-job")
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("windows-task")
     }
 
     private func save(mode: ClaudeJobs.Mode? = nil, cap: Double? = nil, g14First: Bool? = nil, job: (name: String, pick: ClaudeJobs.Mode?)? = nil, said: String? = nil) {

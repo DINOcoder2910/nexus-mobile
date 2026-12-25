@@ -1,4 +1,4 @@
-// covers: Sources/Study/StudyShelf.swift, Sources/Study/StartStudy.swift, Sources/Shell/SidebarLayoutModel.swift, Sources/Study/StudyPage.swift, Sources/English/EnglishViews.swift, Sources/Study/EconPaper1.swift
+// covers: Sources/Study/{StudyShelf,StudyToolHost}.swift, Sources/Study/StartStudy.swift, Sources/Shell/SidebarLayoutModel.swift, Sources/Study/StudyPage.swift, Sources/English/EnglishViews.swift, Sources/Study/EconPaper1.swift
 import XCTest
 
 /// A subject's Study page opens with its own tools by when you'd use them: Learn, Practise, Write and Exam, in that order, each
@@ -129,6 +129,18 @@ final class StudyShelfPadTests: XCTestCase {
         tap("study-es-types", "no Text types", until: types)
         XCTAssertTrue(types.waitForExistence(timeout: 10), "Text types didn't open")
         shot("pad-shelf-spanish-types")
+        // its name opens Spanish's other tools; one picked there takes its place, and back is still one step to Study
+        let name = types.buttons["Text types"].firstMatch
+        if name.exists && name.isHittable { name.tap() } else { types.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        // by its words: the rows of a bar title's menu don't carry their accessibilityIdentifier (Dec 22 2026)
+        let writing = app.collectionViews.buttons["Writing"].firstMatch
+        XCTAssertTrue(writing.waitForExistence(timeout: 10), "the tool's name doesn't open the other tools")
+        shot("pad-tool-menu-spanish")
+        writing.tap()
+        XCTAssertTrue(types.waitForNonExistence(timeout: 10), "Writing didn't take Text types' place")
+        shot("pad-tool-switched-spanish")
+        app.navigationBars.buttons.matching(NSPredicate(format: "label == 'Back' OR label CONTAINS 'Study'")).firstMatch.tap()
+        XCTAssertTrue(el("study-es-types").waitForExistence(timeout: 10), "back from a switched tool isn't Study")
     }
 
     func testEconomicsToolsByWhenYouUseThem() {

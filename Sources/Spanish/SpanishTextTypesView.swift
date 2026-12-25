@@ -57,8 +57,7 @@ struct SpanishTextTypesList: View {
                 }
             }
         }
-        .navigationTitle("Text types")
-        .navigationBarTitleDisplayMode(.inline)
+        .studyTool("Text types", id: workstreamId, here: "es-types")
     }
 }
 

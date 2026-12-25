@@ -195,7 +195,7 @@ final class NavTabs {
         case .today, .home: return "sun.max"
         case .tasks, .someday, .inbox: return "checklist"
         case .calendar, .planner: return "calendar"
-        case .subject, .workstream, .studyPage, .studyTheme, .studyUnit, .bank, .bankQuestion, .learn: return "book"
+        case .subject, .workstream, .studyPage, .studyTheme, .studyUnit, .bank, .bankQuestion, .bankSet, .learn: return "book"
         case .notebook, .boards, .boardSearch: return "books.vertical"
         case .mail: return "envelope"
         case .files: return "folder"

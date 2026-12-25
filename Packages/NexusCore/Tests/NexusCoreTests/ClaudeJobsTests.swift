@@ -77,6 +77,75 @@ final class ClaudeJobsTests: XCTestCase {
         XCTAssertEqual(c?.jobs.last?.model, "Plan", "a job with no model is on the plan")
     }
 
+    /// Dec 22 2026: what he set for a job on any computer is in background.json, so a device can change it too
+    func testAJobsSwitchTimesModelAndHisWords() throws {
+        let before = #"{"mode":"api","prefs":{"claudeSweep":false,"sweepTimes":["07:30"],"claudeBgModel":"sonnet","odd":1},"notes":{"sweep":"Skip newsletters."},"other":"kept"}"#
+        var s = ClaudeJobs.settings(before)
+        XCTAssertFalse(ClaudeJobs.isOn(s, "claudeSweep"))
+        XCTAssertTrue(ClaudeJobs.isOn(s, "mailSuggest"), "on until he turns it off")
+        XCTAssertEqual(ClaudeJobs.times(s), ["07:30"])
+        XCTAssertNil(ClaudeJobs.times(ClaudeJobs.settings(nil)))
+        XCTAssertEqual(ClaudeJobs.model(s, "sweep"), "sonnet", "the brief follows the others until it has its own")
+        XCTAssertEqual(ClaudeJobs.model(ClaudeJobs.settings(nil), "mail"), "haiku")
+        XCTAssertEqual(s.notes, ["sweep": "Skip newsletters."])
+        var text = ClaudeJobs.setPref(before, "sweepModel", .string("opus"))
+        text = ClaudeJobs.setPref(text, "sweepTimes", .array(ClaudeJobs.cleanTimes(["21:00", "07:15", "21:00", ""]).map { .string($0) }))
+        text = ClaudeJobs.setPref(text, "claudeSweep", .bool(true))
+        text = ClaudeJobs.setNote(text, "mail", "  Always mention chemistry.\n")
+        text = ClaudeJobs.setNote(text, "sweep", "  ")
+        s = ClaudeJobs.settings(text)
+        XCTAssertTrue(ClaudeJobs.isOn(s, "claudeSweep"))
+        XCTAssertEqual(ClaudeJobs.times(s), ["07:15", "21:00"])
+        XCTAssertEqual(ClaudeJobs.model(s, "sweep"), "opus")
+        XCTAssertEqual(ClaudeJobs.model(s, "mail"), "sonnet")
+        XCTAssertEqual(s.notes, ["mail": "Always mention chemistry."])
+        let v = try JSONValue.parse(text)
+        XCTAssertEqual(v["other"]?.string, "kept")
+        XCTAssertEqual(v["prefs"]?["odd"]?.number, 1, "a key a device can't change stays as it was")
+        XCTAssertNil(try JSONValue.parse(ClaudeJobs.setPref(nil, "claudeMode", .string("api")))["prefs"], "only the jobs' own")
+    }
+
+    func testThePromptAJobLastSent() {
+        XCTAssertNil(ClaudeJobs.lastPrompt(nil))
+        XCTAssertNil(ClaudeJobs.lastPrompt("null"), "it hasn't run since prompts are kept")
+        let p = ClaudeJobs.lastPrompt(#"{"at":5,"device":"LostConnection","model":"claude-haiku-5-5","system":"You sort.","prompt":"These came in"}"#)
+        XCTAssertEqual(p?.text, "You sort.\n\nThese came in")
+        XCTAssertEqual(p?.device, "LostConnection")
+    }
+
+    /// a change to a cloud job waits in cloud-edits.json with what it was; wanted as listed, it has no entry
+    func testACloudJobsChangeWaitsForTheDailyRun() throws {
+        let listing = #"{"updated":"2026-12-21T02:00:00Z","jobs":[{"id":"t1","name":"Daily run","when":"7:30 AM","model":"Opus","prompt":"Audit the asks.","enabled":true},{"name":"Old listing","when":"later"}]}"#
+        let job = try XCTUnwrap(ClaudeJobs.cloud(listing)?.jobs.first)
+        XCTAssertEqual(job.id, "t1")
+        XCTAssertNil(job.edit)
+        let now = Date(timeIntervalSince1970: 1000)
+        var edits = try ClaudeJobs.editCloud(nil, job, when: "8:00 AM ", prompt: "Audit the asks.", on: false, now: now)
+        let e = try JSONValue.parse(edits)["edits"]?["t1"]
+        XCTAssertEqual(e?["when"]?.string, "8:00 AM")
+        XCTAssertNil(e?["prompt"], "the prompt is as listed")
+        XCTAssertEqual(e?["on"]?.bool, false)
+        XCTAssertEqual(e?["was"]?["when"]?.string, "7:30 AM")
+        XCTAssertEqual(e?["at"]?.number, 1_000_000)
+        let waiting = try XCTUnwrap(ClaudeJobs.cloud(listing, edits: edits)?.jobs.first)
+        XCTAssertEqual(waiting.whenNow, "8:00 AM")
+        XCTAssertFalse(waiting.onNow)
+        XCTAssertEqual(waiting.promptNow, "Audit the asks.")
+        edits = try ClaudeJobs.editCloud(edits, waiting, when: "7:30 AM", prompt: job.prompt, on: true, now: now)
+        XCTAssertNil(try JSONValue.parse(edits)["edits"]?["t1"], "back as listed: nothing waits")
+        XCTAssertThrowsError(try ClaudeJobs.editCloud(nil, job, when: "", prompt: "  ", on: true, now: now))
+        XCTAssertNil(ClaudeJobs.cloud(listing)?.jobs.last?.key, "a job listed without its id can only be shown")
+    }
+
+    func testWindowsTasksFromEachComputersNewestMonth() {
+        let files = [
+            "duo-2026-12.json": #"{"device":"Duo","runs":{"a":{"task":"\\Nexus\\Backup","start":"2026-12-20T07:00:00Z"},"b":{"task":"\\Nexus\\Backup","start":"2026-12-21T07:00:00Z","failed":"exit 1"}}}"#,
+            "duo-2026-11.json": #"{"device":"Duo","runs":{"a":{"task":"Gone","start":"2026-11-20T07:00:00Z"}}}"#,
+        ]
+        let t = ClaudeJobs.windowsTasks(files)
+        XCTAssertEqual(t, [ClaudeJobs.WindowsTask(name: "Nexus\\Backup", device: "Duo", last: "2026-12-21T07:00:00Z", failed: "exit 1", runs: 2)])
+    }
+
     func testTheBriefsNameAndNextTime() {
         XCTAssertEqual(ClaudeJobs.briefName(day: "2026-12-21", slot: "07:30", today: "2026-12-21"), "This morning’s brief")
         XCTAssertEqual(ClaudeJobs.briefName(day: "2026-12-21", slot: "21:00", today: "2026-12-21"), "Tonight’s brief")

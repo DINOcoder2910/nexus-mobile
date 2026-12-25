@@ -179,7 +179,12 @@ targets:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - UITests
+      - path: UITests
+        excludes: [BankDemo]
+      # made-up papers (nexus desktop/tools/bank-demo.mjs) the app copies into its test folder (TestHooks.bankDemo)
+      - path: UITests/BankDemo
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: NexusMobile
     info:

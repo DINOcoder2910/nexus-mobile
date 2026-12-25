@@ -22,8 +22,7 @@ struct OralPage: View {
                 EmptyNote(title: "This workstream is gone", icon: "questionmark.folder")
             }
         }
-        .navigationTitle("Oral practice")
-        .navigationBarTitleDisplayMode(.inline)
+        .studyTool("Oral practice", id: workstreamId, here: "oral")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink { OralLivePage(workstreamId: workstreamId) } label: { Label("Speak live", systemImage: "waveform") }

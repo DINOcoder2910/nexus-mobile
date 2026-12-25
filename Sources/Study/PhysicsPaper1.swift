@@ -152,10 +152,10 @@ struct PhysicsPaper1View: View {
 
     var body: some View {
         List {
-            if let problem { Text(problem).foregroundStyle(Theme.late) }
-            if let h = home { content(h) }
+            if let problem { ProblemNote(what: problem, action: { Task { await load() } }).bareRow() }
+            if let h = home { content(h) } else if problem == nil { LoadingNote(what: "Counting the questions") }
         }
-        .navigationTitle("Paper 1")
+        .studyTool("Paper 1", id: workstreamId, here: "physics")
         .accessibilityIdentifier("physics-home")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

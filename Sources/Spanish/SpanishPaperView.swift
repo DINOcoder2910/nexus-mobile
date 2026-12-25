@@ -132,8 +132,7 @@ struct SpanishPaperView: View {
                 else if run.sitting.started != nil { writing }
                 else { picking }
             }
-            .navigationTitle("Practice paper")
-            .navigationBarTitleDisplayMode(.inline)
+            .studyTool("Practice paper", id: workstreamId, here: "es-paper")
             .spanishKeyboardDone()
         }
     }

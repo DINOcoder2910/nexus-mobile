@@ -69,6 +69,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExams") { exams(store, set: true); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoExams") { exams(store, set: false); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestBankDemo") { bankDemo(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
@@ -1369,6 +1370,41 @@ enum TestHooks {
                 _ = try? b.call("examSet", [("subject", .string(id)), ("date", .string(Days.add(day, 2))), ("time", .string("09:00")), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder)
             }
         }
+        store.reload()
+    }
+
+    /// `-NexusTestBankDemo`: sample data, then three made-up mock papers in Chemistry HL's bank, sorted, with a few marks from the last
+    /// days (nexus desktop/tools/bank-demo.mjs made them): real pages with graphs, stems, letters and markschemes for the practice
+    /// sets (UITests/PracticeSetTests). They come from the UI tests' own bundle (UITests/BankDemo, its path in NEXUS_TEST_FILES).
+    static func bankDemo(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        guard let from = ProcessInfo.processInfo.environment["NEXUS_TEST_FILES"].map({ URL(fileURLWithPath: $0, isDirectory: true) }) else { return }
+        let chem = "classes/chemistry-hl", sheets = chem + "/files/Sheets/09 Multi-Topic Papers/"
+        let papers: [(file: String, name: String)] = [
+            ("mock-1a", "Mock 1 Paper 1A — HL MCQ, 16 mk, 24 min [2025]/Mock 1 Paper 1A"),
+            ("mock-1b", "Mock 1 Paper 1B — HL data questions, 15 mk, 25 min [2025]/Mock 1 Paper 1B"),
+            ("mock-2", "Mock 1 Paper 2 — HL structured, 35 mk, 50 min [2025]/Mock 1 Paper 2"),
+        ]
+        for p in papers {
+            for (tail, named) in [("", ""), ("-ms", " MS")] {
+                guard let data = try? Data(contentsOf: from.appendingPathComponent(p.file + tail + ".pdf")) else { continue }
+                try? FolderAccess.writeData(store.folder.appendingPathComponent(sheets + p.name + named + ".pdf"), data)
+            }
+        }
+        // the papers were made on Dec 21 2026: their marks move with today, so the last two weeks have them
+        let off = Days.between("2026-12-21", Days.today())
+        for name in ["questions.yaml", "question-marks.yaml"] {
+            guard var text = try? String(contentsOf: from.appendingPathComponent(name), encoding: .utf8) else { continue }
+            text = text.replacingOccurrences(of: "\"classes/chemistry/", with: "\"classes/chemistry-hl/")
+            if name == "question-marks.yaml" {
+                let days: [String] = (0...14).map { Days.add("2026-12-21", -$0) }
+                for d in off > 0 ? days : days.reversed() { text = text.replacingOccurrences(of: "\"at\":\"\(d)\"", with: "\"at\":\"\(Days.add(d, off))\"") }
+            }
+            try? FolderAccess.write(store.folder.appendingPathComponent(chem + "/study/" + name), text)
+        }
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(chem + "/files/IB chemistry data booklet.pdf"), SampleFolder.pdf([
+            "Chemistry data booklet", "1. Equations: PV = nRT", "2. Physical constants: R = 8.31 J K-1 mol-1", "9. Periodic table: H 1.01, Fe 55.85, Mn 54.94",
+        ]))
         store.reload()
     }
 
