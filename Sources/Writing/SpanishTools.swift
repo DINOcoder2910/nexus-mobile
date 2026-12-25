@@ -220,7 +220,7 @@ final class SpanishCheckController: UITableViewController {
             cell.accessoryView = sw
             cell.selectionStyle = .none
         } else if language == nil {
-            c.text = "The Spanish dictionary isn't on this iPad"
+            c.text = "The Spanish dictionary isn't on this \(Device.name)"
             c.secondaryText = "Add a Spanish keyboard in Settings › General › Keyboard to get it."
             cell.selectionStyle = .none
         } else if issues.isEmpty {

@@ -209,10 +209,14 @@ struct BankQuestionView: View {
                         // the same one again takes it back
                         Button { lib.mark(store, workstreamId, paper: paper, q: q, mark == m ? nil : m) } label: {
                             HStack(spacing: 6) {
-                                Text("\(k + 1)").font(.nx(.caption, .semibold)).padding(.horizontal, 5).padding(.vertical, 1)
-                                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
+                                // the key that does it: an iPhone has no keys, and the number pushed "Review later" out of its button
+                                if !Device.isPhone {
+                                    Text("\(k + 1)").font(.nx(.caption, .semibold)).padding(.horizontal, 5).padding(.vertical, 1)
+                                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
+                                }
                                 Text(BankRow.markWord[m] ?? m).font(.nx(.callout, .medium)).lineLimit(1).minimumScaleFactor(0.75)
                             }
+                            .padding(.horizontal, 6)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
                             .foregroundStyle(mark == m ? Color.white : Color.primary)

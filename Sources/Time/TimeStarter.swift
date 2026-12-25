@@ -30,7 +30,8 @@ struct TimeStage<Dial: View, What: View>: View {
 
 /// The dial's width, and the colour a session wears.
 private enum StageLook {
-    static func side(_ wide: Bool) -> CGFloat { wide ? 300 : 240 }
+    /// (an iPhone is wide only on its side, where the page is about 300 points tall)
+    static func side(_ wide: Bool) -> CGFloat { wide ? (Device.isPhone ? 210 : 300) : 240 }
 
     /// the class or project a session counts toward (its task's, or the one its study time is on)
     static func place(_ e: TimeLog.Entry, _ store: NexusStore) -> String? {

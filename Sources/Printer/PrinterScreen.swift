@@ -352,7 +352,7 @@ struct PrinterCameraSetup: View {
                     SecureField(Keychain.get("printer", service: Self.service) == nil ? "Access code" : "Saved (type to change)", text: $code).accessibilityIdentifier("printer-code")
                 } header: { Text("Access code") } footer: { Text("On the printer: Settings › Network › Access code. It stays in this device’s Keychain; Nexus only watches the camera.") }
             }
-            .navigationTitle("Watch the camera here")
+            .navigationTitle(Device.isPhone ? "Camera" : "Watch the camera here")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

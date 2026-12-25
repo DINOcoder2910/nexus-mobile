@@ -88,6 +88,7 @@ class IntroCoursePadTests: XCTestCase {
         XCTAssertTrue(start.isHittable, "no Start button")
         start.tap()
         XCTAssertTrue(webButton("notes").waitForExistence(timeout: 20), "the lesson didn't open")
+        XCTAssertTrue(webText("By the end of this topic").waitForExistence(timeout: 20), "the lesson doesn't open on its words")
         sleep(2)
         shot("lesson")
         page.swipeUp()

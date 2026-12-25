@@ -44,7 +44,7 @@ struct PictureCardImage: View {
                     .accessibilityIdentifier("review-picture")
             } else {
                 RoundedRectangle(cornerRadius: 8).fill(Kit.hover).frame(height: 160)
-                    .overlay(Text("The picture isn't on this iPad yet").font(.nx(.callout)).foregroundStyle(.secondary))
+                    .overlay(Text("The picture isn't on this \(Device.name) yet").font(.nx(.callout)).foregroundStyle(.secondary))
             }
         }
         .frame(maxHeight: 460)
