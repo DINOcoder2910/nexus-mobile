@@ -318,6 +318,28 @@ class MailTests: XCTestCase {
         XCTAssertTrue(element("mail-catchup-btn").waitForExistence(timeout: 5), "closing the reading didn't bring Catch me up back")
     }
 
+    /// Templates opened over the keyboard, again and again: once the app quit there (Dec 25 2026, on the iPhone).
+    func testTemplatesOverTheKeyboard() {
+        launch()
+        openMail()
+        for n in 1...12 {
+            element("mail-new").tap()
+            let body = app.webViews["mail-body"].firstMatch
+            XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box, time \(n)")
+            type("Is Friday still on?", into: body)
+            element("mail-templates").tap()
+            let tpl = button(startingWith: "Absent today")
+            XCTAssertTrue(tpl.waitForExistence(timeout: 5), "no template in the menu, time \(n)")
+            XCTAssertEqual(app.state, .runningForeground, "the app quit, time \(n)")
+            tpl.tap()
+            app.buttons["mail-cancel"].firstMatch.tap()
+            let away = button(startingWith: "Throw away")
+            XCTAssertTrue(away.waitForExistence(timeout: 5), "Cancel doesn't ask first, time \(n)")
+            away.tap()
+            XCTAssertTrue(body.waitForNonExistence(timeout: 5), "the composer stays, time \(n)")
+        }
+    }
+
     func testMailPeopleAndRemind() {
         launch()
         openMail()
