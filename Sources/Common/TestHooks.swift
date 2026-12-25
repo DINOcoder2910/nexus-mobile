@@ -40,6 +40,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         NoticeSeed.run(store)
         nestedNotebooks(store)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStudioDesigns") { StudioDesignTest.start() }
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrainLinks") { brainLinks(store); return }
@@ -82,6 +83,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestWorkshop") { workshopBuild(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPrinter") { printerFiles(store); return }
         if myToolsDemo { myTools(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStudio") { studioFilms(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }

@@ -1036,6 +1036,12 @@ private struct MailMessageCard: View {
                 SelectableText(m.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("mail-text")
+                // (an email's words aren't links here: a shared design in them gets its own way in)
+                if let l = StudioRooms.found(in: m.text) {
+                    Button { StudioDesignBox.open(.link(l)) } label: { Label("Open the design", systemImage: "rectangle.on.rectangle.angled") }
+                        .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                        .accessibilityIdentifier("mail-design")
+                }
                 if !m.attachments.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {

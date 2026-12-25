@@ -185,6 +185,7 @@ struct PhoneLauncherGrid: View {
         case "clients":
             guard data, !ClientsLibrary.shared.clients.isEmpty else { return nil }
             return Tile(id: id, title: "Clients", icon: "briefcase", count: ClientsLibrary.shared.badge, ax: "sidebar-clients", screen: .clients)
+        case "studio": return data ? Tile(id: id, title: "Studio", icon: "film", ax: "sidebar-studio", screen: .studio("")) : nil
         case "history": return data ? Tile(id: id, title: "History", icon: "clock.arrow.circlepath", ax: "sidebar-history", screen: .history) : nil
         case "ideas": return Tile(id: id, title: "Ideas", icon: "lightbulb", screen: .ideas)
         case "browser": return data ? Tile(id: id, title: "Browser", icon: "globe", ax: "sidebar-browser", screen: .browser) : nil
@@ -297,6 +298,7 @@ struct PhoneLauncherGrid: View {
         case "clients": return .clients
         case "claude": return .claude
         case "ideas": return .ideas
+        case "studio": return .studio("")
         case "browser": return .browser
         case "youtube": return .youtube
         case "files": return .files("")

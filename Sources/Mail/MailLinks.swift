@@ -9,9 +9,11 @@ enum MailLinks {
     /// the web link each conversation was opened from, for Mail's fallback to Gmail on the web
     private static var webOf: [String: String] = [:]
 
-    /// a Gmail link's conversation in Mail; false when it isn't one, or Mail isn't set up here (Gmail on the web has it then)
+    /// a Gmail link's conversation in Mail, a shared design in the app (StudioDesignBox); false when it is neither, or Mail isn't set
+    /// up here (Gmail on the web has it then)
     @discardableResult
     static func open(_ url: URL) -> Bool {
+        if StudioDesignBox.open(url) { return true }
         if EmailLink.isOne(url.absoluteString) { return write(url) }
         guard let id = GmailLink.thread(url.absoluteString) else { return false }
         let mail = MailService.shared

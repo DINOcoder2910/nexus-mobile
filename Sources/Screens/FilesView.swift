@@ -369,6 +369,7 @@ struct FileEntry: Identifiable, Equatable {
         case "notebooks": return "scribble"
         case "recordings": return "waveform"
         case "drop": return "paperplane.fill"
+        case "studio": return "film.fill"
         case "study": return "rectangle.on.rectangle.angled.fill"
         case "claude": return "sparkles"
         case "brain": return "bookmark.fill"

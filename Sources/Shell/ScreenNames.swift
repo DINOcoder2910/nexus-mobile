@@ -46,6 +46,7 @@ extension Screen {
         case "money": return .money
         case "library": return .library
         case "voice": return .voice
+        case "studio": return .studio("")
         case "second": return .second
         case "mytools": return .mytools("")
         case "brainMap": return .brainMap("")

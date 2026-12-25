@@ -261,8 +261,9 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             if let id = (m["id"] as? NSNumber)?.intValue { askForTask(id, words: m["words"] as? String ?? "", kind: m["kind"] as? String ?? "task") }
         case "open":
             if let id = m["task"] as? String { openTask(id); return }
-            // a chip or link in the words (a place opens Google Maps, a web link its page): only web addresses leave the app
-            if let s = m["url"] as? String, let u = URL(string: s), ["https", "http"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
+            // a chip or link in the words (a place opens Google Maps, a web link its page): only web addresses leave the app; an email
+            // and a shared design open in it (MailLinks)
+            if let s = m["url"] as? String, let u = URL(string: s), !MailLinks.open(u), ["https", "http"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
         default: break
         }
     }

@@ -271,6 +271,8 @@ enum Screen: Hashable, Codable {
     case voice
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
     case reports
+    /// Studio: the films he keeps on his devices ("" is all of them), and one of them by its id (Sources/Studio).
+    case studio(String)
     /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
     /// backend papers.rs, papers/library.json)
     case library
@@ -544,6 +546,10 @@ struct RootView: View {
             store.calendarDay = day
             screen = .calendar
             return
+        case .design(let link)?:
+            // a shared design or deck, over whatever is showing (Sources/Studio/StudioDesigns.swift)
+            if let l = StudioRooms.pasted(link) { StudioDesignBox.open(.link(l)) }
+            return
         case .file(let path)?:
             // a file it came from (inside the data folder only: NexusLinkTarget.inDataFolder): Files opens it, in its folder
             store.fileOpen = path
@@ -569,6 +575,7 @@ struct RootView: View {
         case "drop": screen = .drop
         case "mail": screen = .mail
         case "youtube": screen = .youtube
+        case "designs": StudioDesignBox.showList()
         case "habits": screen = .habits
         case "sticky", "stickies": screen = .stickyNotes
         case "printer": screen = .printer
@@ -580,6 +587,10 @@ struct RootView: View {
         // Your tools, or one of them (the toast when Claude has made one)
         case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
         case "reports": screen = .reports
+        case "studio":
+            // nexus://studio, and nexus://studio/<id>: that film, on top of where he is
+            let id = url.pathComponents.dropFirst().joined(separator: "/")
+            if id.isEmpty || Device.isPhone { screen = .studio(id) } else { PagePushes.ask(.studio(id)) }
         case "browser": screen = .browser
         case "messages": screen = .messages
         // the laptop's notice about a client's requests (nexus clients/work.rs: nexus://clients/<client>)
@@ -655,7 +666,8 @@ struct RootView: View {
             if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store), shot: FeedbackPictures.screen()) }
                     .padding(.trailing, 20)
-                    .modifier(AboveUndoBar(rest: 20, lifted: 84))
+                    // (above a page's own box at the foot: Studio's comment, whose send button it covered)
+                    .modifier(AboveUndoBar(rest: KeyboardWatch.shared.ownFoot ? 84 : 20, lifted: 84))
             }
         }
         // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026); not over
@@ -1164,6 +1176,7 @@ struct RootView: View {
         switch s {
         case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .courses, .brainHub, .brainTopic, .brainMap: return false
         case .files(let path): return path.isEmpty
+        case .studio(let id): return id.isEmpty
         default: return true
         }
     }
@@ -1220,6 +1233,7 @@ struct RootView: View {
         case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
         case .mytools(let id): return id.isEmpty ? "Your tools (small tools Claude made for him: Tools/)" : "his own tool \(id) (Tools/\(id)/)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
+        case .studio(let id): return id.isEmpty ? "Studio (launch films, ads and films kept on this device: Studio/)" : "a film, launch film or ad set in Studio (Studio/\(id)/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
@@ -1435,6 +1449,7 @@ struct RootView: View {
             case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .clients: ClientsView()
+            case .studio(let id): if id.isEmpty { StudioView() } else { StudioOpen(id: id) }
             case .library: LibraryView()
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
             case .learn(let id, let at):

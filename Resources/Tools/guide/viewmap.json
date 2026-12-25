@@ -2364,6 +2364,27 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/studio",
+    "label": "Studio",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/StudioAskSheet",
+      "label": "Studio Ask"
+     },
+     {
+      "to": "page/MsgSetup",
+      "label": "Msg Setup"
+     }
+    ],
+    "files": [
+     "Sources/Studio/StudioView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/library",
     "label": "Library",
     "group": "Opened from a page",
@@ -5350,6 +5371,32 @@
     ],
     "files": [
      "Sources/Reports/ReportPage.swift"
+    ]
+   },
+   {
+    "id": "page/StudioAskSheet",
+    "label": "Studio Ask (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Studio/StudioSets.swift"
+    ]
+   },
+   {
+    "id": "page/MsgSetup",
+    "label": "Msg Setup (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Messages/MessagesView.swift"
     ]
    },
    {
@@ -8383,6 +8430,27 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/studio",
+    "label": "Studio",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/StudioAskSheet",
+      "label": "Studio Ask"
+     },
+     {
+      "to": "page/MsgSetup",
+      "label": "Msg Setup"
+     }
+    ],
+    "files": [
+     "Sources/Studio/StudioView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/library",
     "label": "Library",
     "group": "Opened from a page",
@@ -11423,6 +11491,32 @@
     ],
     "files": [
      "Sources/Reports/ReportPage.swift"
+    ]
+   },
+   {
+    "id": "page/StudioAskSheet",
+    "label": "Studio Ask (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Studio/StudioSets.swift"
+    ]
+   },
+   {
+    "id": "page/MsgSetup",
+    "label": "Msg Setup (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Messages/MessagesView.swift"
     ]
    },
    {

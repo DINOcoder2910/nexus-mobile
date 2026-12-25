@@ -16,6 +16,8 @@ final class MsgRelayFake {
     private let kyra = Data(repeating: 3, count: 32)
     /// what Kyra opened (the tests' proof she could)
     private(set) var kyraGot: [String] = []
+    /// the deck she shares (MsgRoomsFake.swift)
+    let rooms = MsgRoomsFake(kyra: Data(repeating: 3, count: 32))
 
     init() {
         let pub = (try? MsgCrypto.publicOf(kyra)) ?? ""
@@ -60,7 +62,12 @@ final class MsgRelayFake {
             add([("kind", .string("people"))])
             return json(.object([("account", .string(id)), ("device", .string(dev)), ("token", .string(token)), ("admin", .bool(true))]))
         }
+        if route == "room_open" && token == nil { throw MessagesService.Failure(words: "Sign in first.", status: 401, body: Data(#"{"error":"Sign in first.","need":"account"}"#.utf8)) }
         guard let token, let who = tokens[token] else { throw no("This device isn't signed in to Nexus Messages.") }
+        if route.hasPrefix("room") {
+            let pub: String = people.last?["devices"]?.array?.first?["pub"]?.string ?? ""
+            return try await rooms.handle(method, path, me: who.account, device: who.device, pub: pub, body: body)
+        }
         switch route {
         case "ice":
             return json(.object([("iceServers", .array([.object([("urls", .array([.string("stun:stun.cloudflare.com:3478")]))])]))]))

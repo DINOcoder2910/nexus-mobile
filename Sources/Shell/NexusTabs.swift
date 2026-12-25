@@ -237,6 +237,7 @@ final class NavTabs {
         case .notebook, .boards, .boardSearch: return "books.vertical"
         case .mail: return "envelope"
         case .files: return "folder"
+        case .studio: return "film"
         case .settings: return "gearshape"
         default: return "square.on.square"
         }
