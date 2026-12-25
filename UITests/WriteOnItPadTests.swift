@@ -63,7 +63,8 @@ final class WriteOnItPadTests: XCTestCase {
 
     func testWriteOnASheet() {
         // (BankTests, run before on the same simulator, leaves a board holding the Acids paper: taken away at launch)
-        app.launchArguments = ["-NexusTestNoBankCheck"]
+        // (a folder of its own: any earlier test that opened the paper to write left its board, and the page says Your board then)
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestNoBankCheck"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 20) { sample.tap() }

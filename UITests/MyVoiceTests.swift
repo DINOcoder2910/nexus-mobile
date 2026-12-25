@@ -39,7 +39,9 @@ class MyVoicePadTests: XCTestCase {
         let e = el(id)
         for _ in 0..<14 {
             if e.waitForExistence(timeout: 1), e.isHittable { return e }
-            let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: up ? 0.5 : 0.25))
+            // (with the iPad's keyboard up, half way down the screen is on its keys, and a drag from there scrolls nothing)
+            let low = app.keyboards.firstMatch.exists ? 0.42 : 0.5
+            let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: up ? low : 0.25))
             let b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: up ? 0.2 : 0.55))
             a.press(forDuration: 0.05, thenDragTo: b)
         }
@@ -117,9 +119,10 @@ class MyVoicePadTests: XCTestCase {
         let row = app.buttons["go-p-settings"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "the box doesn't list Settings")
         row.tap()
-        reach("settings-section-voice", "Settings has no My writing voice")
+        // (the wide Settings is two lists: its sections' own is the one to move)
+        XCTAssertTrue(el("settings-section-voice").waitForExistence(timeout: 15), "Settings has no My writing voice")
         shot("settings")
-        el("settings-section-voice").tap()
+        app.openSettingsSection("voice")
         XCTAssertTrue(el("voice-learn-go").waitForExistence(timeout: 15), "the row didn't open My writing voice")
     }
 }

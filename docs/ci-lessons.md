@@ -300,6 +300,15 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Writing UI tests
 
+- **Dec 25: PR 254's first full run 51835173924, the last Mac.** Read from the pictures and the code, not yet seen on a Mac.
+  - BoardRounds "didn't come back" / "the sidebar isn't up" (app bug): the board did come back, but with the sidebar beside it, and the bar had no width left for its name (`board-title`), so nothing found it. The split view keeps its sidebar when `columns` is folded in the moment it first shows: it starts folded now when a board opens with the window (App.swift `init`, `LastBoard.kept`).
+  - StickyNotesPad "a tap on the words doesn't write in them" (app bug): the tap on the line over a task went to the task's ring and ticked it. SwiftUI gives a small button the taps near it, so lines of words beside one take their own tap.
+  - IdeasTests "no Bed alarm cluster" (1 of 2 tries): the seed wrote its files without `SharedBackend.shared.changed(…)`, so the graph from before them was drawn. A hook that writes files tells the backend.
+  - IdeasTests "the bar doesn't say where it went": Add was pressed while the page was still taking the keys; `writeWords` waits for the last word now.
+  - SchoolPad, all 5: ApplicationsPadTests left Applications on Research (`apps.tab` outlives `-NexusTestFresh`, which clears only the data folder). The season hook forgets it.
+  - TodayLook "the list starts low" and WriteOnIt `write-on-it`: another test's morning plan, and another test's board of the same paper (the page says Your board then). Both have `-NexusTestFresh`.
+  - BrainResearch "the book isn't under Research": the band pushed the second day below the screen, where a List has no row. The test slides to it.
+  - MyVoicePad: with the keyboard up, a drag from half way down the iPad's screen starts on the keys and scrolls nothing (start at 0.42). Settings' list of sections is moved with `app.openSettingsSection`, not a drag at the right.
 - **Dec 25: PR 254's first full run 51835173924, Mac 4 (~25 older branches joined).**
   - StudioDesignPad "the comment reaches the others" (app bug): since a comment's box is the text editor, it takes the cursor a moment after the tap on the slide, and WebKit brings no keyboard for a page that focuses itself. The design's page is `focusesItself` now (RichEditor.swift). Read from the picture and the code, not yet seen on a Mac.
   - ClaudePlacePhone, 3 tests (no brief, automations or need on Home): ClaudeDayPhoneTests ran before it and leaves the simulator's folder with none. Every launch has `-NexusTestFresh` now, iPad too.

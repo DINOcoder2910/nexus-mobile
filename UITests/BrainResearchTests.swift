@@ -53,6 +53,12 @@ class BrainResearchTests: XCTestCase {
         brain.tap()
     }
 
+    /// The Brain's list moved by a held drag on it (right of the sidebar), without a fling.
+    func slide(from: CGFloat, to: CGFloat) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: from))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: to)), withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
     func testResearchStandsInTheBrain() {
         openBrain()
         let show = app.segmentedControls["brain.show"].firstMatch
@@ -62,12 +68,19 @@ class BrainResearchTests: XCTestCase {
         research.tap()
         let article = el("brain.source.smith2021rates")
         XCTAssertTrue(article.waitForExistence(timeout: 10), "the article isn't under Research")
-        XCTAssertTrue(el("brain.source.atkins2018physical").exists, "the book isn't under Research")
         XCTAssertTrue(el("brain.library").exists, "no way to the library")
+        // (the band over the list leaves room for one day's sources, and a List has no row below the screen's foot: slid up a little
+        // at a time, so the article stays in sight)
+        let book = el("brain.source.atkins2018physical")
+        var drags = 0
+        while !book.exists && drags < 5 { slide(from: 0.7, to: 0.55); drags += 1 }
+        XCTAssertTrue(book.waitForExistence(timeout: 3), "the book isn't under Research")
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ms Rao: the mock covers redox")).firstMatch.exists, "Research lists a kept note")
         shot("research")
 
         // its page is the library's own
+        drags = 0
+        while !(article.exists && article.isHittable) && drags < 5 { slide(from: 0.55, to: 0.7); drags += 1 }
         article.tap()
         XCTAssertTrue(el("lib-cite-apa").waitForExistence(timeout: 10), "the source didn't open its page")
         shot("source")

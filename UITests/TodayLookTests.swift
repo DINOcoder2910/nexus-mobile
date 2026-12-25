@@ -77,8 +77,9 @@ class TodayLookTests: XCTestCase {
 
     /// Just after a class (the backend's clock at 10:20): the class and the next task are one band, side by side on the iPad and one
     /// under the other on the iPhone, the key dates one line above it, and the list starts high on the page.
+    /// A folder of its own: another test's morning plan (`-NexusTestYourDay`) stands over the band and pushes the list down.
     func band(dark: Bool) {
-        launch(dark: dark, args: ["-NexusTestSchoolDay", "-NexusTestClassEnded"])
+        launch(dark: dark, args: ["-NexusTestFresh", UUID().uuidString, "-NexusTestSchoolDay", "-NexusTestClassEnded"])
         let lesson = el("class-card-ended"), next = el("next-up"), list = el("today-list"), keys = el("today-keys")
         XCTAssertTrue(lesson.waitForExistence(timeout: 20), "no Just ended in the band at 10:20")
         XCTAssertTrue(next.exists, "no next task in the band")
