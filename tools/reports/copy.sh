@@ -6,3 +6,4 @@
 set -e
 NEXUS="${1:-../nexus}"
 node "$NEXUS/desktop/tools/reportspage.mjs" "$(pwd)/Resources/Tools/reports.html"
+node "$(dirname "$0")/plain.mjs" "$(pwd)/Resources/Tools/reports.html"
