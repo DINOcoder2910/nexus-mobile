@@ -299,9 +299,10 @@ struct StudyShelfSections: View {
         }
     }
 
-    private var learn: Bool { spanish || english || econ || study.isChemistry || study.isPhysics || maths }
-    /// a subject with a Learn course (the laptop's learn/registry.ts learnSubjectOf: economics, maths, chemistry, physics)
-    private var learnCourse: Bool { econ || maths || study.isChemistry || study.isPhysics }
+    private var learn: Bool { spanish || english || learnCourse }
+    /// a subject with a Learn course (the laptop's learn/registry.ts learnSubjectOf: economics, maths, chemistry, physics, and the
+    /// university courses Nexus teaches from scratch)
+    private var learnCourse: Bool { econ || maths || study.isChemistry || study.isPhysics || LearnMap.isUniversity(study.workstream) }
     private var practise: Bool { spanish || english || econ || bank }
     private var write: Bool { spanish || english || econ }
 
