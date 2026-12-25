@@ -376,7 +376,12 @@ final class ClientsTests: XCTestCase {
         let good = #""topicsDone":2,"topicsTotal":10,"seconds":15720,"right":8,"tried":10,"hints":1,"videos":3"#
         try put("clients/northgate/asha/progress.json", """
         {"physics10":{"course":"physics10","at":"2026-12-22T10:00:00Z",\(good),
-          "tests":[{"title":"Test 1","got":9,"of":12},{"title":"More than all","got":13,"of":12}],
+          "tests":[{"title":"Test 1","got":9,"of":12,"at":"2026-12-22T09:00:00Z"},{"title":"More than all","got":13,"of":12}],
+          "days":[{"day":"2026-12-21","seconds":1840,"tried":12,"right":9,"hints":2,"videos":1,"times":[["16:05","16:48"]],"lessons":["Motion"]},
+            {"day":"2026-02-30","seconds":60,"tried":1,"right":1,"hints":0,"videos":0},
+            {"day":"2026-12-22","seconds":60,"tried":1,"right":2,"hints":0,"videos":0},
+            {"day":"2026-12-22","seconds":60,"tried":1,"right":1,"hints":0,"videos":0,"times":[["16:48","16:05"]]},
+            {"day":"2026-12-22","seconds":60,"tried":1,"right":1,"hints":0,"videos":0}],
           "lessons":[{"title":"Motion","topic":1,"done":true,"seconds":3480,"right":8,"tried":10,"hints":1},{"title":"Springs","topic":null,"done":false,"seconds":0,"right":0,"tried":0,"hints":0},{"title":"Broken","seconds":-1}]},
          "later":{"course":"later","at":"2026-12-23T10:00:00Z",\(good)},
          "no-day":{"course":"no-day","at":"soon",\(good)},
@@ -391,6 +396,10 @@ final class ClientsTests: XCTestCase {
         XCTAssertEqual(c.facts.map { "\($0.name): \($0.value)" }, ["Time spent: 4h 22m", "Right first time: 8 of 10", "Hints used: 1", "Videos played: 3", "Test 1: 9 of 12"])
         XCTAssertEqual(c.lessons.map(\.words), ["58m, 8 of 10 right first time, 1 hint", ""])
         XCTAssertEqual(c.lessons.map(\.topic), [1, nil])
+        XCTAssertEqual(c.days.map(\.day), ["2026-12-21", "2026-12-22"], "a bad day costs that day only")
+        XCTAssertEqual(c.days.map(\.times), [[ClientActivity.Span(from: 965, to: 1008)], []])
+        XCTAssertEqual(all[0].days, [], "none from an older app")
+        XCTAssertEqual(c.tests.map(\.at), ["2026-12-22T09:00:00Z"])
         XCTAssertEqual([20, 60, 3600, 3660].map(ClientCourse.spent), ["under 1m", "1m", "1h", "1h 1m"])
     }
 }

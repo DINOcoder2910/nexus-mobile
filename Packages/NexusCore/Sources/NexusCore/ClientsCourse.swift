@@ -7,6 +7,19 @@ public struct ClientCourse: Equatable, Sendable, Identifiable {
         public var title: String
         public var got: Int
         public var of: Int
+        /// when it was handed in ("" from an older app)
+        public var at = ""
+    }
+    /// What they did in it on one day, on their clock.
+    public struct Day: Equatable, Sendable {
+        public var day: String
+        public var seconds: Int
+        public var right: Int
+        public var tried: Int
+        public var hints: Int
+        public var videos: Int
+        public var times: [ClientActivity.Span]
+        public var lessons: [String]
     }
     public struct Lesson: Equatable, Sendable {
         public var title: String
@@ -44,6 +57,8 @@ public struct ClientCourse: Equatable, Sendable, Identifiable {
     public var videos: Int
     public var tests: [Test]
     public var lessons: [Lesson]
+    /// oldest first, at most 60; none from an older app
+    public var days: [Day] = []
 
     public var date: Date? { Clients.date(at) }
     public var name: String { id == "physics10" ? "10-hour intro to physics" : id }
@@ -98,14 +113,27 @@ extension Clients {
               let seconds = count(v, "seconds", most: 10_000_000), let hints = count(v, "hints"), let videos = count(v, "videos") else { return nil }
         let tests: [ClientCourse.Test] = (v["tests"]?.array ?? []).prefix(60).compactMap { t in
             guard let mark = part(t, "got", "of") else { return nil }
-            return ClientCourse.Test(title: clip(str(t, "title"), 120), got: mark.0, of: mark.1)
+            return ClientCourse.Test(title: clip(str(t, "title"), 120), got: mark.0, of: mark.1, at: clip(str(t, "at"), 40))
         }
         let lessons: [ClientCourse.Lesson] = (v["lessons"]?.array ?? []).prefix(60).compactMap { l in
             guard let first = part(l, "right", "tried"), let seconds = count(l, "seconds", most: 10_000_000), let hints = count(l, "hints") else { return nil }
             return ClientCourse.Lesson(title: clip(str(l, "title"), 120), topic: count(l, "topic", most: 1000), done: l["done"]?.bool == true,
                                        seconds: seconds, right: first.0, tried: first.1, hints: hints)
         }
+        let days: [ClientCourse.Day] = (v["days"]?.array ?? []).suffix(60).compactMap(day)
         return ClientCourse(id: id, at: at, topicsDone: topics.0, topicsTotal: topics.1, seconds: seconds, right: first.0, tried: first.1,
-                            hints: hints, videos: videos, tests: tests, lessons: lessons)
+                            hints: hints, videos: videos, tests: tests, lessons: lessons, days: days)
+    }
+
+    /// nil: one that makes no sense, which costs that day only
+    private static func day(_ v: JSONValue) -> ClientCourse.Day? {
+        let day = str(v, "day")
+        guard ClientActivity.isDay(day), let first = part(v, "right", "tried"), let seconds = count(v, "seconds", most: 86_400),
+              let hints = count(v, "hints"), let videos = count(v, "videos") else { return nil }
+        let told: [JSONValue] = Array((v["times"]?.array ?? []).prefix(ClientActivity.mostSpans))
+        let times: [ClientActivity.Span] = told.compactMap(ClientActivity.span)
+        guard times.count == told.count else { return nil }
+        let lessons: [String] = (v["lessons"]?.array ?? []).prefix(60).compactMap(\.string).map { clip($0, 120) }.filter { !$0.isEmpty }
+        return ClientCourse.Day(day: day, seconds: seconds, right: first.0, tried: first.1, hints: hints, videos: videos, times: times, lessons: lessons)
     }
 }
