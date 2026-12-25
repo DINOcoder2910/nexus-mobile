@@ -227,6 +227,7 @@ extension Screen {
         case .habits: return "Habits"
         case .stickyNotes: return "Sticky notes"
         case .printer: return "3D printer"
+        case .workshop(let w): return w.isEmpty ? "Workshop" : "Workshop › " + ws(w)
         case .notices: return "Notifications"
         case .history: return "History"
         case .money: return "Money"

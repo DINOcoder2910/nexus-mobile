@@ -2270,6 +2270,17 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/workshop",
+    "label": "Workshop",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/Workshop/WorkshopView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/history",
     "label": "History",
     "group": "Sidebar foot",
@@ -8272,6 +8283,17 @@
     ],
     "files": [
      "Sources/Screens/SmartHomeView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/workshop",
+    "label": "Workshop",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/Workshop/WorkshopView.swift"
     ],
     "goAnywhere": true
    },

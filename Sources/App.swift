@@ -259,6 +259,9 @@ enum Screen: Hashable, Codable {
     /// 3D printer: the printer live as the laptop sees it, its camera live on the home network, the Print archive from its card
     /// (Sources/Printer/PrinterScreen.swift; nexus printer.rs + printercard.rs)
     case printer
+    /// Workshop: a page for each physical thing he builds; "" is its front, else a build's page by its project's id
+    /// (Sources/Workshop; nexus workshop.rs)
+    case workshop(String)
     /// History: every change in one place, what you did on any device, what each Claude did, each Nexus update, with Undo
     /// (Sources/Screens/ActionsView.swift; was Settings › Actions and Duet changes, Dec 10 2026)
     case history
@@ -569,6 +572,7 @@ struct RootView: View {
         case "habits": screen = .habits
         case "sticky", "stickies": screen = .stickyNotes
         case "printer": screen = .printer
+        case "workshop": screen = .workshop(url.pathComponents.dropFirst().joined(separator: "/"))
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
@@ -1206,6 +1210,9 @@ struct RootView: View {
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
         case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
+        case .workshop(let id):
+            if id.isEmpty { return "the Workshop (the things you build: each project's build/build.yaml)" }
+            return store.workstream(id).map { "the Workshop build \($0.name) (\($0.folder)/build: its parts, print files and steps)" } ?? id
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
@@ -1421,6 +1428,7 @@ struct RootView: View {
             case .habits: HabitsView(go: go)
             case .stickyNotes: StickyNotesView()
             case .printer: SmartHomeView(printer: true)
+            case .workshop(let id): if id.isEmpty { WorkshopView(go: go) } else { BuildPage(id: id, go: go) }
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()

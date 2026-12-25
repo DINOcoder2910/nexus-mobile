@@ -79,6 +79,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         if pdfAppCheck { pdfApp(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestWorkshop") { workshopBuild(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPrinter") { printerFiles(store); return }
         if myToolsDemo { myTools(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
@@ -1027,6 +1028,52 @@ enum TestHooks {
 
     /// With `-NexusTestSchoolDay`: a one-second 160×90 H.264 clip (blue), the R3.2 lesson's explainer video for Watch.
     static let schoolDayClip = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM5bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAmN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABaAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHbbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABhm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUZzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAWgBIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAGGdCwArZAo35MBEAAAMAAQAAAwAKDxImSAEABWjLg8sgAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFyAAABcgAAAAGHN0dHMAAAAAAAAAAQAAAAUAAAgAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAUAAAABAAAAKHN0c3oAAAAAAAAAAAAAAAUAAAK6AAAACwAAAAsAAAAKAAAACgAAABRzdGNvAAAAAAAAAAEAAANpAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAAAuxtZGF0AAACcAYF//9s3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDExMSBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTMgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49NSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAEJliIQEfEYoAAkvxwABHWjgACMTJycnJycnJycnXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXgAAAAHQZo4CPg9gAAAAAdBmlQCPg9gAAAABkGaYBDwewAAAAZBmoA/wew="
+
+    /// `-NexusTestWorkshop` (UITests/WorkshopTests): sample data and a made-up build, "Desk crank" (a crank that turns a wheel): its 3D
+    /// model with its joints, six parts in every state, a print file with an older version, and four steps, one done
+    static func workshopBuild(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder
+        let b = SharedBackend.shared
+        // the simulator keeps what other tests wrote: the page starts over each time
+        let name = "Desk crank"
+        let goal = "A small crank for the desk that turns a wheel the other way"
+        let first = try? b.call("workshopStart", [("name", .string(name)), ("goal", .string(goal))], folder: root)
+        guard let made = first ?? (try? b.call("workshopStart", [("id", .string(name))], folder: root)),
+            let folder = made["folder"]?.string else { return }
+        let dir = root.appendingPathComponent(folder + "/build", isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? ModelSample.glb.write(to: dir.appendingPathComponent("Desk crank.glb"))
+        try? ModelSample.joints.write(to: dir.appendingPathComponent("Desk crank.joints.json"))
+        for f in ["Wheel.stl", "Wheel_v2.stl", "Crank.stl"] { try? ModelSample.beam.write(to: dir.appendingPathComponent(f)) }
+        let yaml = """
+        # One thing being built (Nexus writes this file, docs/data-format.md "Workshop"): a part or a step a line.
+        format: nexus-build/1
+        about: {"model": "Desk crank.glb", "currency": "INR"}
+        parts:
+        - {"id": "Wheel", "name": "Wheel", "group": "Drive", "how": "print", "qty": 1, "material": "PETG", "settings": "4 walls, 40% gyroid"}
+        - {"id": "Crank", "name": "Crank arm", "group": "Drive", "how": "print", "qty": 1, "material": "PLA"}
+        - {"id": "bearing", "name": "Bearing 608", "group": "Drive", "how": "buy", "qty": 2, "cost": 45, "state": "ordered"}
+        - {"id": "Base", "name": "Base", "group": "Frame", "how": "print", "qty": 1, "material": "PETG", "settings": "3 walls, 20% gyroid", "have": 1}
+        - {"id": "screws", "name": "M4 x 16 screws", "group": "Frame", "how": "buy", "qty": 8, "cost": 6, "have": 3}
+        steps:
+        - {"id": "s1", "title": "Press the bearings into the base", "group": "Frame", "parts": ["Base", "bearing"], "done": "\(Days.add(store.today, -1))"}
+        - {"id": "s2", "title": "Slide the wheel onto its axle", "text": "The flat side faces out. It should spin freely before you go on.", "group": "Drive", "parts": ["Wheel"]}
+        - {"id": "s3", "title": "Fit the crank arm and its knob", "group": "Drive", "parts": ["Crank", "Knob"]}
+        - {"id": "s4", "title": "Turn it ten times and listen for rubbing", "group": "Drive"}
+        changes:
+        - {"id": "c1", "part": "Crank", "ask": "Make it stiffer, it bends when I turn it", "at": "2026-12-01T10:00", "did": "The arm is 14 mm wide instead of 8 and 10 mm thick instead of 6. The hub is the same.", "set": {"grams": 19}}
+        """
+        let change = dir.appendingPathComponent("changes/c1", isDirectory: true)
+        try? FileManager.default.createDirectory(at: change, withIntermediateDirectories: true)
+        try? ModelSample.arm(stronger: false).write(to: change.appendingPathComponent("before.stl"))
+        try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("after.stl"))
+        try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("Crank.stl"))
+        try? (yaml + "\n").write(to: dir.appendingPathComponent("build.yaml"), atomically: true, encoding: .utf8)
+        b.changed(nil)
+        store.reload()
+    }
 
     /// `-NexusTestPrinter` (UITests/PrinterTests): sample data, the laptop's last report of a print running (with a printer
     /// message and the AMS), and two prints in the Print archive, one with a Motion JPEG timelapse to play (the P1S's AVI)

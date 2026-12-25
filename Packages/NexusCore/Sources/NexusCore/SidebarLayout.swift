@@ -148,6 +148,8 @@ public enum PlacePath: Equatable {
     case subject(String, view: String, at: String?)
     case notebook(String), board(String), pdf(String), file(String)
     case screen(String)
+    /// the Workshop ("") or a build's page in it
+    case workshop(String)
 
     public init?(_ path: String) {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
@@ -164,6 +166,7 @@ public enum PlacePath: Equatable {
         case "pdf": guard !rest.isEmpty else { return nil }; self = .pdf(rest)
         case "file": guard !rest.isEmpty else { return nil }; self = .file(rest)
         case "exams", "grapher", "guide", "update", "physics10": self = .screen(head)
+        case "workshop": self = .workshop(rest)
         default: return nil
         }
     }

@@ -17,6 +17,7 @@ struct DropView: View {
 
     @State private var items: [DropRow] = []
     @State private var preview: URL?
+    @State private var solid: ModelOpen?
     @State private var pickingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var snapping = false
@@ -173,6 +174,7 @@ struct DropView: View {
         // files dragged in from the Files app: the way in when the picker opens empty (FilePicker.swift)
         .onDrop(of: [.item], isTargeted: $over) { FilePicker.dropped($0) { add($0, scoped: false) } }
         .quickLookPreview($preview)
+        .modelPage($solid)
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]), photoLibrary: .shared())
         .onChange(of: photos) { _, picked in
             guard !picked.isEmpty else { return }
@@ -372,7 +374,7 @@ struct DropView: View {
         opened(i)
         if i.isBoard { store.openBoard = .init(path: i.rel, focus: nil); return }
         if i.isFolder { store.toast = .init(message: "Folders in Drop open in the Files app or in Files here"); return }
-        preview = i.url
+        if ModelOpen.opens(i.url) { solid = ModelOpen(url: i.url) } else { preview = i.url }
     }
 
     /// Files into Drop (a free name when one is taken), then a sync soon.
