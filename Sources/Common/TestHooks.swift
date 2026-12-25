@@ -105,7 +105,7 @@ enum TestHooks {
     /// The 10-hour intro to physics with nothing done yet, or not in the folder.
     @MainActor
     private static func introCourse(_ store: NexusStore, there: Bool) {
-        guard store.snapshot.isDataFolder else { return }
+        if !store.snapshot.isDataFolder { store.makeSample() }
         let dir = store.folder.appendingPathComponent(IntroCourse.folder, isDirectory: true)
         try? FileManager.default.removeItem(at: dir)
         if there { try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
