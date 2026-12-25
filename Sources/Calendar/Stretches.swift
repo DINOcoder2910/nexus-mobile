@@ -81,13 +81,13 @@ final class StretchBoard {
         var best: StretchTouchView?
         var far: CGFloat = .infinity
         for g in grounds.allObjects where g.window != nil && !g.days.isEmpty {
-            let box: CGRect = g.convert(g.bounds, to: nil)
+            let box: CGRect = g.convert(g.bounds, to: g.window)
             var off: CGFloat = 0
             if point.y < box.minY { off = box.minY - point.y } else if point.y > box.maxY { off = point.y - box.maxY }
             if off < far { far = off; best = g }
         }
         guard let best else { return nil }
-        return best.day(best.convert(point, from: nil).x)
+        return best.day(best.convert(point, from: best.window).x)
     }
 
     func begin(_ way: Stretches.Drag, _ row: Stretch?, at day: String) {
@@ -153,6 +153,8 @@ final class StretchBoard {
 
     private func send(_ cmd: String, _ args: [(String, JSONValue)], _ store: NexusStore) {
         let before = last
+        // the bar moves at once and the write may wait for the backend: an Undo still up is the change before's
+        if store.toast?.action != nil { store.toast = nil }
         last = Task {
             await before?.value
             let done: Bool = await Self.write(cmd, args, store, undone: { [weak self] in self?.again(store) })
