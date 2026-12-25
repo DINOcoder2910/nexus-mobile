@@ -198,6 +198,9 @@ class ExtrasTests: XCTestCase {
         while !(shown(g14) && el("shipline-duo-state").exists) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(g14.exists, "Settings › Sync has no Shipping section")
         XCTAssertTrue(g14.label.contains("Testing"), "the G14 is testing c8ghjr: \(g14.label)")
+        // the lanes really at work, over both machines and on each
+        let lanesNow = el("shipline-now")
+        XCTAssertTrue(lanesNow.exists && lanesNow.label.contains("5 lanes running now") && lanesNow.label.contains("G14 3 · Duo 2"), "the lanes at work now: \(lanesNow.label)")
         let bat = el("shipline-battery")
         XCTAssertTrue(bat.exists && bat.label.contains("72"), "the G14's battery: \(bat.label)")
         XCTAssertTrue(el("shipline-g14-what").label.contains("Flat out until 20%"), "the cycle's words: \(el("shipline-g14-what").label)")

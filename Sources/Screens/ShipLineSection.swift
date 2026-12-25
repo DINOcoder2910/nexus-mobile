@@ -17,6 +17,7 @@ struct ShipLineSection: View {
 
     var body: some View {
         Section {
+            runningNow
             g14Card
             duoCard
             lanes
@@ -31,6 +32,20 @@ struct ShipLineSection: View {
                 try? await Task.sleep(for: .seconds(30))
             }
         }
+    }
+
+    // MARK: the lanes at work now, in all and on each machine (counted by the runs, not what the settings allow)
+
+    private var runningNow: some View {
+        let r = ShipControl.runningNow(control, g14: g14Word, duo: duoWord, queue: queue)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(r.lead).font(.nx(.headline)).monospacedDigit()
+            Text(r.each).font(.nx(.caption)).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(r.lead). \(r.each)")
+        .accessibilityIdentifier("shipline-now")
     }
 
     // MARK: the G14
