@@ -211,9 +211,10 @@ private struct JustMoved: View {
     @State private var store = PartsExample.store()
 
     var body: some View {
-        UndoBar()
+        // (the clear colour: a bar with nothing to say draws nothing, and a view that draws nothing never appears, so `say` didn't run)
+        ZStack { Color.clear; UndoBar() }
             .frame(maxWidth: .infinity)
-            .frame(minHeight: 80)
+            .frame(height: 80)
             .environment(store)
             .onAppear(perform: say)
             .onChange(of: store.toast == nil) { _, gone in if gone { say() } }
