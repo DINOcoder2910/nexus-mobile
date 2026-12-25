@@ -55,10 +55,8 @@ public struct Planning {
     /// Open tasks whose deadline is `day`.
     public func due(on day: String) -> [NexusTask] { open.filter { $0.due == day } }
 
-    /// Planned for an earlier day, never for today or later, and not done: what slipped.
-    public var slipped: [NexusTask] {
-        open.filter { t in !t.plan.isEmpty && t.plannedDays.allSatisfy { $0 < today } && t.every == nil }
-    }
+    /// What slipped, the one list every place counts (TodayPlan.slipped).
+    public var slipped: [NexusTask] { TodayPlan.slipped(self).map(\.task) }
 
     /// Deadlines today or already passed that are not on today's plan, latest first.
     public var dueNow: [NexusTask] {

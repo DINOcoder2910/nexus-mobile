@@ -1,0 +1,20 @@
+{
+  "about": "What slipped, least late first: a deadline passed with no plan from today on (why late, was the deadline), and every task planned only before today and not done (why carry, was the latest such day). Repeats, waits, Someday and parked subjects are left out. Today, Home's count and Tasks' Slipped are this one list.",
+  "today": "2026-11-20",
+  "files": {
+    "nexus.yaml": "nexus: 2\n",
+    "classes/group.yaml": "label: Classes\norder: 1\nkind: class\n",
+    "classes/chem/workstream.yaml": "id: chem\nname: Chemistry HL\ncolor: green\n",
+    "classes/chem/tasks.yaml": "tasks:\n  - {id: a1, title: Planned yesterday, plan: ['2026-11-19']}\n  - {id: a2, title: Deadline passed, due: 2026-11-18}\n  - {id: a3, title: Missed twice, plan: ['2026-11-12', '2026-11-16 17:00']}\n  - {id: a4, title: Missed and late, due: 2026-11-15, plan: ['2026-11-17']}\n  - {id: a5, title: Planned again, plan: ['2026-11-16', '2026-11-22']}\n  - {id: a6, title: Late but planned today, due: 2026-11-18, plan: ['2026-11-20']}\n  - {id: a7, title: Done, plan: ['2026-11-19'], done: 2026-11-19}\n  - {id: a8, title: Someday now, plan: ['2026-11-19'], someday: true}\n",
+    "classes/old/workstream.yaml": "id: old\nname: Old course\nstatus: parked\n",
+    "classes/old/tasks.yaml": "tasks:\n  - {id: b1, title: In a parked subject, plan: ['2026-11-19']}\n",
+    "inbox.yaml": "tasks:\n  - {id: i1, title: Oldest plan, plan: ['2026-11-09']}\n  - {id: i2, title: A repeat, plan: ['2026-11-18'], every: week}\n  - {id: i3, title: Waiting on someone, plan: ['2026-11-18'], waiting: {on: Mr Lopez, since: 2026-11-15}}\n"
+  },
+  "expect": [
+    { "title": "Planned yesterday", "was": "2026-11-19", "why": "carry" },
+    { "title": "Deadline passed", "was": "2026-11-18", "why": "late" },
+    { "title": "Missed twice", "was": "2026-11-16", "why": "carry" },
+    { "title": "Missed and late", "was": "2026-11-15", "why": "late" },
+    { "title": "Oldest plan", "was": "2026-11-09", "why": "carry" }
+  ]
+}

@@ -393,6 +393,25 @@ final class SharedCasesTests: XCTestCase {
         }
     }
 
+    /// slipped.json: what slipped, least late first, the same list on Today, Home's count and Tasks' Slipped (TodayPlan.slipped; the
+    /// laptop's plan.rs runs the file too).
+    func testSlipped() throws {
+        let c = try JSONValue.parse(String(contentsOf: shared.appendingPathComponent("slipped.json"), encoding: .utf8))
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("nexus-slipped-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for (rel, text) in c["files"]?.object ?? [] {
+            let u = dir.appendingPathComponent(rel)
+            try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try (text.string ?? "").write(to: u, atomically: true, encoding: .utf8)
+        }
+        let p = Planning(DataFolder.load(dir), today: c["today"]?.string ?? "")
+        let want: [[String]] = (c["expect"]?.array ?? []).map { [$0["title"]?.string ?? "", $0["was"]?.string ?? "", $0["why"]?.string ?? ""] }
+        XCTAssertFalse(want.isEmpty, "slipped.json expects something")
+        XCTAssertEqual(TodayPlan.slipped(p).map { [$0.task.title, $0.was, $0.late ? "late" : "carry"] }, want)
+        XCTAssertEqual(TaskLenses.rows(p, .slipped).map(\.title), want.map { $0[0] }, "Tasks' Slipped is the same list")
+        XCTAssertEqual(p.slipped.count, want.count, "and Home counts it")
+    }
+
     func cases(_ rule: String) throws -> JSONValue {
         try JSONValue.parse(String(contentsOf: shared.appendingPathComponent(rule).appendingPathComponent("cases.json"), encoding: .utf8))
     }
