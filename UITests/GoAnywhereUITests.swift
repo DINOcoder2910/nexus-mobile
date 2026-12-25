@@ -480,6 +480,18 @@ extension GoAnywherePadTests {
         XCTAssertFalse(app.buttons["settings-smarthome"].firstMatch.exists, "Settings still shows sections without “widgets”")
         shot("fx-settings-opened")
     }
+
+    /// a setting by its words with no settings + Tab (Dec 24 2026, as the laptop's Ctrl K)
+    func testASettingByItsWords() {
+        open("day starts")
+        let hit = app.buttons.matching(identifier: "go-fx-setting").firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 8) && hit.label.contains("About"), "“day starts” doesn't find About")
+        shot("setting-by-words")
+        pick("go-fx-setting", "About in Settings")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "day starts")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "Settings didn't open on where the day starts")
+        shot("setting-by-words-opened")
+    }
 }
 
 final class GoAnywherePhoneTests: GoAnywherePadTests {

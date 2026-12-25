@@ -44,6 +44,17 @@ public enum SettingsFind {
         let on = shown(q, sections.map(\.words))
         return sections.indices.filter { on[$0] }.map { sections[$0] }
     }
+    /// the few sections ⌘K's plain search shows among everything else (Dec 24 2026, the laptop's Ctrl K `namedSettings`): every word
+    /// typed starts one of the section's words, and no typo is guessed at, so an ordinary word brings no noise
+    public static func named(_ q: String, limit: Int = 3) -> [Section] {
+        let ws = words(q)
+        if q.count < 3 || ws.isEmpty { return [] }
+        let hits = sections.filter { s in
+            let toks = words(s.name) + s.words.split(separator: " ").map(String.init)
+            return ws.allSatisfy { w in toks.contains { $0.hasPrefix(w) } }
+        }
+        return Array(hits.prefix(limit))
+    }
 
     static let stop: Set<String> = ["a", "an", "the", "in", "of", "to", "you", "your", "can", "my", "me", "i", "at", "on", "is", "it", "its",
                                     "and", "or", "for", "when", "with", "what", "after", "by", "as", "this", "that", "while", "from", "new", "be",
