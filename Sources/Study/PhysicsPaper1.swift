@@ -3,8 +3,8 @@ import NexusCore
 
 /// Physics › Paper 1 on the iPad and iPhone (Dec 2026, his finals; Physics's own, not shared with other subjects), as the laptop's
 /// `desktop/src/screens/study/physics/` has it, on the laptop's own backend (nexus `desktop/backend/src/physics.rs`, through
-/// NexusCore's SharedBackend): the units taught with how each goes, a 1A drill marked at once (the units you pick, your weakest, or
-/// the mistakes due again), a 40-question 1A mock on a clock marked when handed in, and 1B practice (the bank's data-based
+/// NexusCore's SharedBackend): the units taught with how each goes, a 1A drill marked at once (the units you pick; your weakest are
+/// drilled from Mastery and the mistakes due again from Mistakes, one of each for every subject since Dec 22 2026), a 40-question 1A mock on a clock marked when handed in, and 1B practice (the bank's data-based
 /// questions, opening on the question's page). The answers and mocks are the laptop's `study/physics-paper1.yaml`.
 enum PhysicsPaper {
     struct Unit: Identifiable {
@@ -152,10 +152,10 @@ struct PhysicsPaper1View: View {
 
     var body: some View {
         List {
-            if let problem { Text(problem).foregroundStyle(Theme.late) }
-            if let h = home { content(h) }
+            if let problem { ProblemNote(what: problem, action: { Task { await load() } }).bareRow() }
+            if let h = home { content(h) } else if problem == nil { LoadingNote(what: "Counting the questions") }
         }
-        .navigationTitle("Paper 1")
+        .studyTool("Paper 1", id: workstreamId, here: "physics")
         .accessibilityIdentifier("physics-home")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -216,31 +216,6 @@ struct PhysicsPaper1View: View {
             .disabled(ready == 0)
             .accessibilityIdentifier("physics-mock")
             NavigationLink {
-                PhysicsRunView(workstreamId: workstreamId, mode: "mistakes", units: [], minutes: 0)
-            } label: {
-                Label {
-                    HStack {
-                        Text("Mistakes")
-                        Spacer()
-                        Text(h.due > 0 ? "\(h.due) due again" : (h.later > 0 ? "\(h.later) later" : "none due")).foregroundStyle(.secondary)
-                    }
-                } icon: { Image(systemName: "arrow.counterclockwise") }
-            }
-            .disabled(h.due == 0)
-            .accessibilityIdentifier("physics-mistakes")
-            NavigationLink {
-                PhysicsRunView(workstreamId: workstreamId, mode: "weak", units: [], minutes: 0)
-            } label: {
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Weakest units: drill 10")
-                        if !h.weak.isEmpty { Text(h.weak.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.secondary) }
-                    }
-                } icon: { Image(systemName: "gauge.with.dots.needle.33percent") }
-            }
-            .disabled(h.weak.isEmpty)
-            .accessibilityIdentifier("physics-weak")
-            NavigationLink {
                 Physics1BView(workstreamId: workstreamId)
             } label: {
                 Label {
@@ -253,9 +228,8 @@ struct PhysicsPaper1View: View {
             }
             .disabled(h.b1 == 0)
             .accessibilityIdentifier("physics-1b")
-        } footer: {
-            Text("A wrong answer comes back two days later, and once more a week after you get it right.")
         }
+        if h.due + h.later > 0 || !h.weak.isEmpty { elsewhere(h) }
         Section {
             ForEach(h.units) { u in unitRow(u) }
         } header: {
@@ -283,6 +257,41 @@ struct PhysicsPaper1View: View {
                 SectionTitle(title: "Your mocks")
             }
         }
+    }
+
+    /// where Paper 1's own lists stand now: the subject's Mistakes and Mastery
+    private func elsewhere(_ h: PhysicsPaper.Home) -> some View {
+        Section {
+            if h.due + h.later > 0 {
+                NavigationLink { MistakesView(workstreamId: workstreamId) } label: {
+                    placeRow("Mistakes", Self.waiting(h), "arrow.uturn.backward.circle")
+                }
+                .accessibilityIdentifier("physics-to-mistakes")
+            }
+            if !h.weak.isEmpty {
+                NavigationLink { MasteryView(workstreamId: workstreamId) } label: {
+                    placeRow("Mastery", "drill your weakest units: \(h.weak.joined(separator: ", "))", "square.grid.3x3.topleft.filled")
+                }
+                .accessibilityIdentifier("physics-to-mastery")
+            }
+        }
+    }
+
+    /// "2 due again, 1 later"
+    private static func waiting(_ h: PhysicsPaper.Home) -> String {
+        var bits: [String] = []
+        if h.due > 0 { bits.append("\(h.due) due again") }
+        if h.later > 0 { bits.append("\(h.later) later") }
+        return bits.joined(separator: ", ")
+    }
+
+    private func placeRow(_ title: String, _ sub: String, _ icon: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(sub).font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+        } icon: { Image(systemName: icon) }
     }
 
     private func unitRow(_ u: PhysicsPaper.Unit) -> some View {
@@ -390,6 +399,8 @@ struct PhysicsRunView: View {
     let mode: String
     let units: [String]
     let minutes: Int
+    /// the page it was opened from, which its Back button names
+    var from = "Paper 1"
 
     @State private var items: [PhysicsPaper.Item] = []
     @State private var loaded = false
@@ -550,7 +561,7 @@ struct PhysicsRunView: View {
                     Button("Try the missed ones now (\(missed.count))") { restart(missed) }.buttonStyle(.kitPrimary)
                         .accessibilityIdentifier("physics-drill-missed")
                 }
-                Button("Back to Paper 1") { dismiss() }.buttonStyle(.kit)
+                Button("Back to \(from)") { dismiss() }.buttonStyle(.kit)
             }
         }
         .padding(16)
@@ -649,7 +660,7 @@ struct PhysicsRunView: View {
         if !wrong.isEmpty {
             Button("Go through the wrong ones") { reviewAt = 0 }.buttonStyle(.kitPrimary).accessibilityIdentifier("physics-review-start")
         }
-        Button("Back to Paper 1") { dismiss() }.buttonStyle(.kit)
+        Button("Back to \(from)") { dismiss() }.buttonStyle(.kit)
     }
 
     @ViewBuilder
@@ -695,7 +706,7 @@ struct PhysicsRunView: View {
             .frame(maxWidth: 820)
             VStack(alignment: .leading, spacing: 10) {
                 Text(wrong.isEmpty ? "None wrong" : "\(wrong.count) wrong").font(.nx(.headline))
-                Text(wrong.isEmpty ? "Every answer right." : "Each comes back to redo in two days (Mistakes on Paper 1).").foregroundStyle(Kit.muted)
+                Text(wrong.isEmpty ? "Every answer right." : "Each comes back to redo in two days (they wait in Mistakes).").foregroundStyle(Kit.muted)
                 // (one under the other where the two don't fit side by side)
                 ViewThatFits(in: .horizontal) {
                     HStack { resultButtons(wrong) }.fixedSize()

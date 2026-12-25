@@ -434,7 +434,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             canvas.zoomScale = z
             updateContentSize()
             scroll(toBoard: CGPoint(x: f.minX - side / z, y: f.minY - (24 + top) / z))
-            if !again { toast("Esc or ‹ goes back to the question · what you write stays on the board", hold: 3) }
+            // (live in a practice set the question is still there: nothing to go back to)
+            if !again, !isSidePane { toast("Esc or ‹ goes back to the question · what you write stays on the board", hold: 3) }
         } else if let f = focus {
             let z = min(2, max(0.5, min(W / max(f.width + 200, 1), H / max(f.height + 200, 1))))
             canvas.zoomScale = z

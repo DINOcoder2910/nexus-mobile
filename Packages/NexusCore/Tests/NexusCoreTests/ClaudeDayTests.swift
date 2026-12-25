@@ -14,7 +14,12 @@ final class ClaudeDayTests: XCTestCase {
     }
 
     private func job(_ name: String, _ when: String, on: Bool = true) -> ClaudeJobs.CloudJob {
-        ClaudeJobs.CloudJob(name: name, what: nil, when: when, last: nil, ok: nil, model: "Plan", on: on)
+        ClaudeJobs.CloudJob(name: name, what: nil, when: when, last: nil, ok: nil, model: "Plan", enabled: on)
+    }
+
+    private func auto(_ id: String, _ name: String, on: Bool = true, next: String?, steps: [String] = []) -> Automations.Item {
+        Automations.Item(id: id, name: name, words: "", on: on, kind: next == nil ? "mail" : "time", whenWords: "",
+                         steps: steps.map { Automations.Step(what: $0, subject: nil, how: "") }, model: nil, next: next, runs: [])
     }
 
     func testClockTimesOnlyFromAClock() {
@@ -29,13 +34,14 @@ final class ClaudeDayTests: XCTestCase {
     }
 
     func testWhatComesNextOverTheDaysEdge() {
-        let autos = [ClaudeDay.Auto(id: "w", name: "The week ahead", on: true, when: "", next: "2026-12-24 18:00", steps: "Tell you"),
-                     ClaudeDay.Auto(id: "off", name: "Off", on: false, when: "", next: "2026-12-24 08:00", steps: ""),
-                     ClaudeDay.Auto(id: "past", name: "Past", on: true, when: "", next: "2026-12-23 19:00", steps: ""),
-                     ClaudeDay.Auto(id: "mail", name: "Tutor mail", on: true, when: "when Mr K mails", next: nil, steps: "")]
+        let autos = [auto("w", "The week ahead", next: "2026-12-24 18:00", steps: ["tell"]),
+                     auto("off", "Off", on: false, next: "2026-12-24 08:00"),
+                     auto("past", "Past", next: "2026-12-23 19:00"),
+                     auto("mail", "Tutor mail", next: nil)]
         let cloud = [job("Daily run", "5:53 AM"), job("Old copy", "6:44 PM", on: false), job("Releases", "15th at 11:23 AM")]
         let next = ClaudeDay.next(briefs: ["07:30", "21:00"], autos: autos, cloud: cloud, now: at(23, 20), calendar: cal)
         XCTAssertEqual(next.map(\.name), ["Evening brief", "Daily run", "Morning brief", "The week ahead"])
+        XCTAssertEqual(next.last?.sub, "Tell you")
         XCTAssertEqual(next.map(\.day), ["2026-12-23", "2026-12-24", "2026-12-24", "2026-12-24"])
         XCTAssertEqual(next.first?.at, at(23, 21))
         let up = ClaudeDay.above(next, today: "2026-12-23", limit: 4)
@@ -64,15 +70,29 @@ final class ClaudeDayTests: XCTestCase {
         XCTAssertEqual(ClaudeDay.below(did: [], brief: nil, today: "2026-12-23", limit: 8), [])
     }
 
-    func testTheAutomationsAsTheBackendListsThem() throws {
-        XCTAssertEqual(ClaudeDay.autos(nil), [])
-        let v = try JSONValue.parse(#"{"items":[{"id":"w","name":"The week ahead","on":true,"whenWords":"Every Sunday at 6:00 PM","next":"2026-12-27 18:00","steps":[{"do":"tell"},{"do":"task"}],"runs":[{"at":5},{"at":9}]},{"id":"x","name":"Tutor mail","on":false,"next":null,"steps":[]},{"id":"nameless"}]}"#)
-        let a = ClaudeDay.autos(v)
+    /// the automations' own files, as On its own lists them, on the thread
+    func testTheAutomationsFromTheirFiles() {
+        XCTAssertEqual(Automations.list(files: [:], runs: [:], undone: [], now: at(23, 8), calendar: cal) { $0 }, [])
+        let files = ["w.json": #"{"id":"w","name":"The week ahead","on":true,"when":{"kind":"time","at":"18:00","days":["sun"]},"steps":[{"do":"tell"},{"do":"task"}]}"#,
+                     "x.json": #"{"id":"x","name":"Tutor mail","on":false,"when":{"kind":"mail"},"steps":[]}"#,
+                     "nameless.json": #"{"id":"nameless"}"#]
+        let runs = ["w-g14.json": #"{"runs":[{"id":"a","at":5,"fits":true},{"id":"b","at":9,"fits":true}]}"#]
+        let a = Automations.list(files: files, runs: runs, undone: [], now: at(23, 8), calendar: cal) { $0 }
         XCTAssertEqual(a.map(\.id), ["w", "x"])
-        XCTAssertEqual(a.first?.steps, "Tell you, a task")
-        XCTAssertEqual(a.first?.last, 9)
+        XCTAssertEqual(a.first?.stepWords, "Tell you, a task")
+        XCTAssertEqual(a.first?.last?.at, 9)
         XCTAssertNil(a.last?.next)
-        XCTAssertEqual(ClaudeJobs.cloud(#"{"jobs":[{"name":"A","enabled":false},{"name":"B"}]}"#)?.jobs.map(\.on), [false, true])
+        let next = ClaudeDay.next(briefs: [], autos: a, cloud: [], now: at(23, 8), calendar: cal)
+        XCTAssertEqual(next.map(\.at), [at(27, 18)])
+        XCTAssertEqual(next.first?.sub, "Tell you, a task")
+    }
+
+    /// a change to a cloud job waits for the daily run: until then the thread has it as claude.ai does
+    func testACloudJobOffAndOneWithAWaitingChange() {
+        let c = ClaudeJobs.cloud(#"{"jobs":[{"name":"A","enabled":false},{"id":"b","name":"B","when":"9:00 PM"}]}"#, edits: #"{"edits":{"b":{"on":false}}}"#)
+        XCTAssertEqual(c?.jobs.map(\.enabled), [false, true])
+        XCTAssertEqual(c?.jobs.map(\.onNow), [false, false])
+        XCTAssertEqual(ClaudeDay.next(briefs: [], autos: [], cloud: c?.jobs ?? [], now: at(23, 8), calendar: cal).map(\.name), ["B"])
     }
 
     func testDayNames() {

@@ -34,16 +34,34 @@ struct LearnView: View {
     @State private var site: Site?
     private struct Site: Identifiable { let url: URL; var id: String { url.absoluteString } }
     private var intro: Bool { workstream.id == IntroCourse.id }
+    /// the open workbench's name and buttons, for the one bar (nexus learn/pad/ToolPage.tsx tells them); nil on the map and in a lesson
+    @State private var bar: LearnBar?
+    @State private var press = LearnPress()
+    /// the workbench the page is on ("physics:bench"), "" on the map and in a lesson
+    @State private var place = ""
 
     var body: some View {
-        LearnWebView(workstream: workstream, at: at, folder: store.folder, dark: scheme == .dark, onReady: { ready = true },
+        LearnWebView(workstream: workstream, at: at, folder: store.folder, dark: scheme == .dark, press: press, onReady: { ready = true },
                      onWrite: { store.didWrite(touched: [workstream.folder + "/study"]) }) { msg in handle(msg) }
             .ignoresSafeArea(.container, edges: .bottom)
             .overlay { if !ready { LoadingNote(what: bench ? "Opening the workbench" : intro ? "Opening the course" : "Opening Learn", page: true) } }
             // a page that asks for nothing (a workbench) is there long before this
             .task { try? await Task.sleep(for: .seconds(5)); ready = true }
-            .navigationTitle(intro ? workstream.name : bench ? "Workbench" : "Learn")
-            .navigationBarTitleDisplayMode(.inline)
+            .studyTool(bar?.title ?? (intro ? workstream.name : bench ? "Workbench" : "Learn"), id: workstream.id, here: here)
+            .navigationBarBackButtonHidden(!(bar?.back ?? "").isEmpty)
+            .toolbar {
+                // opened from a lesson: back is to that lesson, not out of Learn
+                if let to = bar?.back, !to.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { press.run?("back") } label: {
+                            HStack(spacing: 4) { Image(systemName: "chevron.backward").fontWeight(.semibold); Text(to) }
+                        }
+                        .accessibilityIdentifier("tool-up")
+                    }
+                }
+                if let b = bar, !b.claude.isEmpty { claudeItem(b.claude) }
+                if let b = bar, !b.more.isEmpty { moreItem(b.more) }
+            }
             .overlay(alignment: .topLeading) { markers }
             .modifier(LearnClaudeColumn(shown: $beside))
             .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
@@ -54,6 +72,30 @@ struct LearnView: View {
 
     /// a subject's workbench, not a lesson or a unit
     private var bench: Bool { at.hasSuffix(":bench") }
+
+    /// which of the subject's tools this is, for the tools' menu: a workbench by its subject, else Learn
+    private var here: String {
+        guard bar != nil else { return "learn" }
+        return LearnBar.key(at) ?? LearnBar.key(place) ?? "learn"
+    }
+
+    private func claudeItem(_ words: String) -> some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { press.run?("claude") } label: { Label(words, systemImage: "sparkles") }
+                .tint(Theme.claude)
+                .accessibilityIdentifier("tool-claude")
+        }
+    }
+
+    private func moreItem(_ rows: [String]) -> some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in Button(r) { press.run?("more:\(i)") } }
+            } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("tool-more")
+        }
+    }
 
     private var markers: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -66,6 +108,9 @@ struct LearnView: View {
     }
 
     private func handle(_ m: [String: Any]) {
+        // where the page is and its bar are told on every move: not something it asked for
+        if let b = m["bar"] { bar = LearnBar(b); return }
+        if let p = m["at"] as? String { place = p.hasPrefix("@") ? String(p.dropFirst()) : ""; return }
         lastAsk = m.keys.sorted().joined(separator: ",")
         if let web = m["web"] as? String {
             // (Safari's view takes web addresses only and stops the app at any other)
@@ -142,11 +187,41 @@ private struct SitePage: UIViewControllerRepresentable {
     func updateUIViewController(_ c: SFSafariViewController, context: Context) {}
 }
 
+/// A workbench's own bar as its page tells it (nexus desktop/src/learn/pad/host.ts HostBar).
+struct LearnBar: Equatable {
+    var title: String
+    /// where in Learn it was opened from ("Lesson"), "" when it is the first page
+    var back: String
+    /// the words on Claude's button, "" for none
+    var claude: String
+    /// the ⋯ menu's rows
+    var more: [String]
+
+    init?(_ v: Any) {
+        guard let d = v as? [String: Any], let t = d["title"] as? String, !t.isEmpty else { return nil }
+        title = t
+        back = d["back"] as? String ?? ""
+        claude = d["claude"] as? String ?? ""
+        more = d["more"] as? [String] ?? []
+    }
+
+    /// the shelf's key for a workbench's place ("physics:bench:projectile" is "physics-bench")
+    static func key(_ at: String) -> String? {
+        let p = at.split(separator: ":")
+        return p.count > 1 && p[1] == "bench" ? "\(p[0])-bench" : nil
+    }
+}
+
+/// A press in the app's bar, sent to the page (`__learnPress`).
+@MainActor
+final class LearnPress { var run: ((String) -> Void)? }
+
 struct LearnWebView: UIViewRepresentable {
     let workstream: Workstream
     var at = ""
     let folder: URL
     let dark: Bool
+    let press: LearnPress
     var onReady: () -> Void = {}
     /// the page wrote in the 10-hour intro's folder (its record, checks, notes)
     var onWrite: () -> Void = {}
@@ -173,11 +248,15 @@ struct LearnWebView: UIViewRepresentable {
         context.coordinator.onWrite = workstream.id == IntroCourse.id ? onWrite : nil
         web.uiDelegate = context.coordinator
         context.coordinator.dark = dark
+        press.run = { [weak web] what in
+            web?.evaluateJavaScript("window.__learnPress && __learnPress(\(JSONValue.string(what).text))", completionHandler: nil)
+        }
         var q = URLComponents()
         let hex = Theme.workstreamHex(workstream.color, key: workstream.id)
         q.queryItems = [
             URLQueryItem(name: "ws", value: workstream.id), URLQueryItem(name: "name", value: workstream.name),
             URLQueryItem(name: "theme", value: dark ? "dark" : "light"), URLQueryItem(name: "color", value: dark ? hex.dark : hex.light),
+            URLQueryItem(name: "bar", value: "1"), // the app draws a workbench's bar
         ]
         if !at.isEmpty { q.queryItems?.append(URLQueryItem(name: "at", value: at)) }
         if let url = URL(string: "\(LearnBridge.scheme)://app/learn.html?\(q.percentEncodedQuery ?? "")") { web.load(URLRequest(url: url)) }

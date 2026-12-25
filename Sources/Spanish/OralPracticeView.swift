@@ -308,7 +308,7 @@ struct OralPracticePage: View {
     private func content(_ w: Workstream) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             switch run.phase {
-            case .loading: ProgressView().frame(maxWidth: .infinity)
+            case .loading: LoadingNote(what: "Opening your orals")
             case .setup: setup(w)
             case .prep: prep(w)
             case .part(let n): partView(n, w)

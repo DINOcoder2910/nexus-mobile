@@ -1,4 +1,4 @@
-// covers: Sources/Claude/{ClaudeDay,ClaudeDaySeed,ClaudePlace,ClaudeJobsList,ClaudeNow}.swift, NC/{ClaudeDay,ClaudeJobs}.swift
+// covers: Sources/Claude/{ClaudeDay,ClaudeDaySeed,ClaudePlace,ClaudeJobsList,ClaudeJobPages,ClaudeNow}.swift, NC/{Automations,ClaudeDay,ClaudeJobs}.swift
 import XCTest
 
 /// Claude › Today as one thread beside the brief (Dec 23 2026), on a made day (`-NexusTestClaudeDay`) and on the first day, with no
@@ -119,8 +119,9 @@ class ClaudeDayTests: XCTestCase {
             reach(plan, "no Plan on the brief's row")
             XCTAssertGreaterThanOrEqual(plan.frame.height, 43, "a finger's height")
             shot(dark ? "jobs-rows-dark" : "jobs-rows-light")
-            let off = app.staticTexts["Old briefing copy"].firstMatch
+            let off = app.buttons.matching(NSPredicate(format: "identifier == 'cloud-job' AND label CONTAINS 'Old briefing copy'")).firstMatch
             reach(off, "the cloud's job that is off isn't listed")
+            XCTAssertTrue(off.label.contains("Off"), "it says it is off: \(off.label)")
             shot(dark ? "jobs-cloud-dark" : "jobs-cloud-light")
         }
     }

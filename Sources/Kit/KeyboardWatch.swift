@@ -7,7 +7,7 @@ import SwiftUI
 final class KeyboardWatch {
     static let shared = KeyboardWatch()
     private(set) var up = false
-    /// Pages in view with a box of their own at the foot (a tutor's chat): the + and the timer sat on its send button.
+    /// Pages in view with a box of their own at the foot (a tutor's chat, a practice set's letters and green button): the + and the timer sat on them.
     fileprivate(set) var feet = 0
     var ownFoot: Bool { feet > 0 }
 

@@ -42,7 +42,8 @@ final class ClaudePlaceRoute {
 /// - Chats: the conversation (ClaudeChatView), with its earlier chats and the laptop's.
 /// - What it did: History's Claude rows, each with Undo (ActionsView).
 /// - On its own (ClaudeJobsList.swift): every job Claude runs by itself, where, and its Plan · API chip (the synced claude/background.json; the iPad has
-///   no Local: the G14's model first is one switch), the monthly cap, and the cloud's scheduled jobs (claude/cloud-jobs.json).
+///   no Local: the G14's model first is one switch), the monthly cap, his automations (automations/), each with its switch and its runs,
+///   and the cloud's scheduled jobs (claude/cloud-jobs.json). Every row opens (ClaudeJobPages.swift).
 /// - Memory: what every Claude remembers and Claude's rules (NEXUS.md). Setup: Plan or API key, usage, the chat's models.
 /// Notifications keeps one row that opens it (the sweep and Done by Claude moved here, not copied).
 struct ClaudePlace: View {

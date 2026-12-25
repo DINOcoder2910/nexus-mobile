@@ -54,8 +54,9 @@ final class ClaudeNow {
     private(set) var settings = ClaudeJobs.Settings()
     private(set) var spent = 0.0
     private(set) var cloud: (updated: String, jobs: [ClaudeJobs.CloudJob])?
-    /// the user's own automations (automations/<id>.json, set up and run on the laptop or the G14; only read here)
-    private(set) var autos: [ClaudeDay.Auto] = []
+    /// his automations with their runs, and Windows' own tasks on each computer (Automations, ClaudeJobs.windowsTasks)
+    private(set) var autos: [Automations.Item] = []
+    private(set) var windows: [ClaudeJobs.WindowsTask] = []
 
     /// today's brief's needs (an older brief counts none): the sidebar's number beside Claude, Home's card
     func needsToday(_ today: String) -> [Need] { sweep?.day == today ? sweep?.needs ?? [] : [] }
@@ -71,13 +72,19 @@ final class ClaudeNow {
     }
 
     func load(_ store: NexusStore) async {
-        guard store.snapshot.isDataFolder else { did = []; sweep = nil; autos = []; read = true; return }
+        guard store.snapshot.isDataFolder else {
+            did = []
+            sweep = nil
+            autos = []
+            windows = []
+            read = true
+            return
+        }
         let folder = store.folder
         do {
             let both = try await Task.detached(priority: .userInitiated) {
                 (try SharedBackend.shared.call("claudeDid", [("days", .number(3))], folder: folder),
-                 try SharedBackend.shared.call("claudeSweep", [], folder: folder),
-                 try? SharedBackend.shared.call("autoList", [], folder: folder))
+                 try SharedBackend.shared.call("claudeSweep", [], folder: folder))
             }.value
             var out: [Did] = []
             for l in both.0["list"]?.array ?? [] {
@@ -89,7 +96,6 @@ final class ClaudeNow {
             }
             did = out
             sweep = Self.sweep(both.1["latest"])
-            autos = ClaudeDay.autos(both.2)
             if let t = both.1["times"]?.array?.compactMap(\.string), !t.isEmpty { times = t }
             note = nil
         } catch {
@@ -97,13 +103,42 @@ final class ClaudeNow {
             note = "Couldn't read what Claude did: \(error)"
         }
         readJobs(folder)
+        await readAutos(store)
         read = true
+    }
+
+    /// automations/, its runs and the change log's undos, and Windows' tasks, read off the main thread
+    private func readAutos(_ store: NexusStore) async {
+        let folder = store.folder
+        var names: [String: String] = [:]
+        for (id, w) in store.snapshot.workstreams { names[id] = w.name }
+        let both = await Task.detached(priority: .userInitiated) { [names] in
+            let files = Self.texts(folder.appendingPathComponent(Automations.dir))
+            let runs = files.isEmpty ? [:] : Self.texts(folder.appendingPathComponent(Automations.runsDir))
+            let logs = runs.isEmpty ? [:] : Self.texts(folder.appendingPathComponent(Automations.logDir), ".jsonl")
+            let list = Automations.list(files: files, runs: runs, undone: Automations.undone(Array(logs.values)), now: Date()) { names[$0] ?? $0 }
+            return (list, ClaudeJobs.windowsTasks(Self.texts(folder.appendingPathComponent(ClaudeJobs.tasksDir))))
+        }.value
+        autos = both.0
+        windows = both.1
+    }
+
+    /// a folder's files, name → text (not the folders in it)
+    nonisolated private static func texts(_ dir: URL, _ suffix: String = ".json") -> [String: String] {
+        var out: [String: String] = [:]
+        for n in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where n.hasSuffix(suffix) {
+            if let t = try? FolderAccess.read(dir.appendingPathComponent(n)) { out[n] = t }
+        }
+        return out
     }
 
     /// background.json, usage/bg-*.json and cloud-jobs.json, read as files (any built core)
     private func readJobs(_ folder: URL) {
         settings = ClaudeJobs.settings(try? FolderAccess.read(folder.appendingPathComponent(ClaudeJobs.file)))
-        cloud = ClaudeJobs.cloud(try? FolderAccess.read(folder.appendingPathComponent(ClaudeJobs.cloudFile)))
+        cloud = ClaudeJobs.cloud(try? FolderAccess.read(folder.appendingPathComponent(ClaudeJobs.cloudFile)),
+                                 edits: try? FolderAccess.read(folder.appendingPathComponent(ClaudeJobs.editsFile)))
+        // the brief's times he set on any computer, over this device's own
+        if let t = ClaudeJobs.times(settings) { times = t }
         let dir = folder.appendingPathComponent(ClaudeJobs.usageDir)
         var files: [String: String] = [:]
         for n in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where n.hasPrefix("bg-") && n.hasSuffix(".json") {
@@ -115,16 +150,84 @@ final class ClaudeNow {
     /// One change to the background jobs (the switch, the cap, G14 first, one job's pick), written to the synced background.json,
     /// which the G14 and the laptop follow.
     func setJobs(_ store: NexusStore, mode: ClaudeJobs.Mode? = nil, cap: Double? = nil, g14First: Bool? = nil, job: (name: String, pick: ClaudeJobs.Mode?)? = nil) -> String? {
-        let url = store.folder.appendingPathComponent(ClaudeJobs.file)
-        let text = ClaudeJobs.set(try? FolderAccess.read(url), mode: mode, cap: cap, g14First: g14First, job: job)
+        rewrite(store, ClaudeJobs.file) { ClaudeJobs.set($0, mode: mode, cap: cap, g14First: g14First, job: job) }
+    }
+
+    /// one job's switch, times or model, for every computer (background.json `prefs`)
+    func setPref(_ store: NexusStore, _ key: String, _ value: JSONValue) -> String? {
+        rewrite(store, ClaudeJobs.file) { ClaudeJobs.setPref($0, key, value) }
+    }
+
+    /// his words for a job, added to its prompt
+    func setNote(_ store: NexusStore, _ job: String, _ words: String) -> String? {
+        rewrite(store, ClaudeJobs.file) { ClaudeJobs.setNote($0, job, words) }
+    }
+
+    /// a cloud job as he wants it: the difference waits in cloud-edits.json for the daily run
+    func editCloud(_ store: NexusStore, _ job: ClaudeJobs.CloudJob, when: String, prompt: String?, on: Bool) -> String? {
+        rewrite(store, ClaudeJobs.editsFile) { try ClaudeJobs.editCloud($0, job, when: when, prompt: prompt, on: on, now: Date()) }
+    }
+
+    /// a synced file written from what it holds now; the words of what went wrong, or nil
+    private func rewrite(_ store: NexusStore, _ rel: String, _ change: (String?) throws -> String) -> String? {
+        let url = store.folder.appendingPathComponent(rel)
         do {
-            try FolderAccess.write(url, text)
-            store.didWrite(touched: [ClaudeJobs.file])
+            try FolderAccess.write(url, try change(try? FolderAccess.read(url)))
+            store.didWrite(touched: [rel])
             readJobs(store.folder)
             return nil
+        } catch let e as ClaudeJobs.EditProblem {
+            return e.description
         } catch {
             return "Couldn't save it: \(error)"
         }
+    }
+
+    /// the prompt a job last sent, with its rules on top
+    func lastPrompt(_ job: String, _ folder: URL) -> ClaudeJobs.LastPrompt? {
+        ClaudeJobs.lastPrompt(try? FolderAccess.read(folder.appendingPathComponent("\(ClaudeJobs.lastDir)/\(job).json")))
+    }
+
+    // MARK: automations
+
+    /// One automation on or off; the G14 follows its file.
+    func switchAuto(_ store: NexusStore, _ a: Automations.Item, on: Bool) async -> String? {
+        let rel = "\(Automations.dir)/\(a.id).json"
+        let url = store.folder.appendingPathComponent(rel)
+        do {
+            guard let text = Automations.switched(try FolderAccess.read(url), on: on, now: Date()) else { return "Couldn't read “\(a.name)”." }
+            try FolderAccess.write(url, text)
+            store.didWrite(touched: [rel])
+        } catch {
+            return "Couldn't save it: \(error)"
+        }
+        await readAutos(store)
+        return nil
+    }
+
+    /// A whole run taken back, its last change first; what he has changed since stays, and is named. A draft stays: it is his.
+    func undoRun(_ store: NexusStore, _ r: Automations.Run) async -> String {
+        busy = true
+        defer { busy = false }
+        var words = "Undone"
+        do {
+            let kept = try await Task.detached(priority: .userInitiated) { [folder = store.folder, by = Device.isPhone ? "iphone" : "ipad"] in
+                var kept: [String] = []
+                for change in r.standing {
+                    let v = try SharedBackend.shared.call("duetUndo", [("id", .string(change)), ("by", .string(by))], folder: folder)
+                    kept.append(contentsOf: (v["kept"]?.array ?? []).compactMap(\.string))
+                }
+                return kept
+            }.value
+            if !kept.isEmpty { words = "Undone. Kept what you changed since: \(kept.joined(separator: ", "))" }
+        } catch {
+            words = "Couldn't undo all of it: \(error)"
+        }
+        // some of it may have gone back even when a later one failed
+        store.reload()
+        store.didWrite()
+        await load(store)
+        return words
     }
 
     func undo(_ d: Did, store: NexusStore) async {

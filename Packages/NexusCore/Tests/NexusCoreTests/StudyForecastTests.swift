@@ -64,4 +64,29 @@ final class StudyForecastTests: XCTestCase {
         XCTAssertEqual(MistakeStack.line(MistakeStack.read(try JSONValue.parse(#"{"items":[],"groups":[]}"#))),
                        "Nothing to redo: the questions you mark Hard or Review later gather here")
     }
+
+    /// Physics Paper 1's wrong answers in the one Mistakes (nexus mistakes.rs `redos`, Dec 22 2026): the due one is counted once (its
+    /// group has it) and listed one by one, and the later one says the day it comes back.
+    func testPhysicsPaper1AnswersStandInTheOneList() throws {
+        let v = try JSONValue.parse(#"""
+        {"items":[],
+         "groups":[{"ws":{"id":"physics-hl"},"kind":"redo","count":1,"label":"Paper 1 mistakes to redo","sub":"","at":"physics:mistakes"},
+                   {"ws":{"id":"physics-hl"},"kind":"learn","count":2,"label":"Learn checks to try again","sub":"","at":"learn"}],
+         "redos":[{"id":"physics-hl|b.pdf#1","ws":{"id":"physics-hl"},"paper":"b.pdf","title":"Book","q":"1","kind":"redo","why":null,"at":"2026-12-02T10:00","back":"2026-12-04","due":true,"units":["A.1"]},
+                  {"id":"physics-hl|b.pdf#2","ws":{"id":"physics-hl"},"paper":"b.pdf","title":"Book","q":"2","kind":"redo","why":null,"at":"2026-12-07","back":"2026-12-09","due":false,"units":[]}],
+         "total":4,"due":3}
+        """#)
+        let s = MistakeStack.read(v, ws: "physics-hl")
+        XCTAssertEqual(s.redos.map(\.q), ["1", "2"])
+        XCTAssertEqual(s.total, 4, "as the laptop counts them")
+        XCTAssertEqual([s.redosDue, s.redosLater], [1, 1])
+        XCTAssertEqual(s.ownPages.map(\.kind), ["learn"], "the redo group's questions are listed themselves")
+        XCTAssertEqual(MistakeStack.line(s), "1 Paper 1 mistakes to redo · 2 Learn checks to try again · 1 from Paper 1 later")
+        XCTAssertEqual(MistakeStack.detail(s.redos[0]), "Book · A.1 · answered \(Days.label("2026-12-02"))")
+        XCTAssertEqual(s.redos[1].back, "2026-12-09")
+        XCTAssertTrue(MistakeStack.read(v, ws: "chemistry-hl").isEmpty)
+        let later = MistakeStack.Stack(items: [], groups: [], redos: [s.redos[1]])
+        XCTAssertFalse(later.isEmpty)
+        XCTAssertEqual(MistakeStack.line(later), "1 from Paper 1 later")
+    }
 }

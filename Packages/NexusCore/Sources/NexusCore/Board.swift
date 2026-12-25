@@ -715,9 +715,7 @@ public struct Notebook: Identifiable, Hashable {
 
     /// The folders in `rel` (not hidden ones), by name.
     static func folders(_ root: URL, _ rel: String) -> [String] {
-        let url = root.appendingPathComponent(rel)
-        let items = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
-        return items.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }.map(\.lastPathComponent)
+        FolderScan.folders(root.path + "/" + rel)
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 

@@ -241,7 +241,7 @@ extension Screen {
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"
         case .studyTheme(let w, _), .studyUnit(let w, _): return ws(w) + " › Study"
-        case .bankQuestion(let w, _, _), .bank(let w, _): return ws(w) + " › Question bank"
+        case .bankQuestion(let w, _, _), .bank(let w, _), .bankSet(let w, _): return ws(w) + " › Question bank"
         case .learn(IntroCourse.id, _): return IntroCourse.name
         case .learn(let w, _): return ws(w) + " › Learn"
         case .launcher: return "Go"

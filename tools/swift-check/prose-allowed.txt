@@ -7,7 +7,7 @@ GoAnywhereSheet.swift:Go anywhere, capture, or ask Claude | a search and capture
 GoAnywhereSheet.swift:What Claude should do | part of Go's capture box
 DropView.swift:What to do | a task's title
 TaskRow.swift:tl-ask-field | a task's new name or a number of minutes, in an alert
-TimeViews.swift:time-study-words | a timer's title, matched to his tasks
+TimeStarter.swift:time-study-words | a timer's title, matched to his tasks
 # ---- words another program reads as they are typed
 PdfSheets.swift:pdf-comment-text | saved in the PDF, where Acrobat would show the ** and links as typed
 PdfSheets.swift:pdf-reply-field | saved in the PDF, as its comment
@@ -19,6 +19,8 @@ MessagesView.swift:msg-poll-q | a chat's poll, shown as typed on the other perso
 MessagesView.swift:msg-poll-a | a chat's poll, shown as typed on the other person's app
 SmartHomeView.swift:smarthome-say | said aloud by Alexa
 ClaudePlace.swift:claude-rules-text | a raw markdown file of rules, edited as text
+ClaudeJobPages.swift:job-note | added word for word to a job's prompt
+ClaudeJobPages.swift:cloud-prompt | a cloud job's raw prompt, compared with claude.ai's word for word
 # ---- answers that are marked or matched
 ReviewView.swift:Type the answer | matched to the card's answer
 MathsCheck.swift:maths-input | lines of maths

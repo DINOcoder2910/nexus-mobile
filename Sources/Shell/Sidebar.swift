@@ -164,17 +164,17 @@ struct Sidebar: View {
         }
         .refreshable { store.reload(); notebookTree.dropAll() }
         // the study decks: read with the folder (their due count is the Study row's number)
-        .task(id: store.snapshot.loadedAt) { await StudyLibrary.shared.refreshSoon(store) }
+        .task(id: store.filesRead) { await StudyLibrary.shared.refreshSoon(store) }
         // the Spanish workstreams (the Spanish row), read with the folder too
-        .task(id: store.snapshot.loadedAt) { SpanishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { SpanishLibrary.shared.refreshIfChanged(store) }
         // the English workstreams (Study's English link), read with the folder too
-        .task(id: store.snapshot.loadedAt) { EnglishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { EnglishLibrary.shared.refreshIfChanged(store) }
         // the Claude row's count: what today's brief says needs you (Sources/Claude/ClaudeNow.swift)
         .task(id: store.snapshot.loadedAt) { await ClaudeNow.shared.ensure(store) }
         // Clients' row and its count
         .task(id: store.snapshot.loadedAt) { await ClientsLibrary.shared.load(store.folder) }
         // the sidebar's layout in nexus.yaml (the laptop's Edit sidebar and pins, the iPad's own over them), read with the folder
-        .task(id: store.snapshot.loadedAt) { SidebarLayoutModel.shared.refresh(store) }
+        .task(id: store.filesRead) { SidebarLayoutModel.shared.refresh(store) }
         .sheet(isPresented: Binding(get: { editing }, set: { SidebarLayoutModel.shared.editing = $0 })) {
             let s = store.snapshot
             SidebarEditSheet(rows: placeRows, subjects: s.groups.flatMap { s.workstreams(in: $0) }.filter { !$0.finished && $0.kind != "school" })

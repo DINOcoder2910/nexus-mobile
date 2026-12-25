@@ -4,51 +4,6 @@ import Foundation
 /// the clock, and what Claude did with the brief as a knot at the time it ran. Only what the data says is on it: a job without a clock
 /// time ("as mail arrives", "15th at 11:23 AM") is never given one.
 public enum ClaudeDay {
-    /// one of the user's own automations (the backend's `autoList`)
-    public struct Auto: Equatable, Identifiable, Sendable {
-        public let id: String
-        public let name: String
-        public let on: Bool
-        /// "every Sunday at 6:00 PM", in the backend's words
-        public let when: String
-        /// "2026-12-23 18:00" on this device's clock; nil for one that waits for a mail, a chat or a file
-        public let next: String?
-        /// "File it, flashcards, a task"
-        public let steps: String
-        /// when it last ran, in ms
-        public let last: Double?
-        public init(id: String, name: String, on: Bool, when: String, next: String?, steps: String, last: Double? = nil) {
-            self.id = id
-            self.name = name
-            self.on = on
-            self.when = when
-            self.next = next
-            self.steps = steps
-            self.last = last
-        }
-    }
-
-    static let stepWords = ["save": "file it", "flashcards": "flashcards", "task": "a task", "date": "its date", "note": "a note",
-                            "idea": "an idea", "reply": "a draft reply", "tell": "tell you"]
-
-    /// `autoList`'s answer; none when the core has no automations
-    public static func autos(_ v: JSONValue?) -> [Auto] {
-        var out: [Auto] = []
-        for a in v?["items"]?.array ?? [] {
-            guard let id = a["id"]?.string, let name = a["name"]?.string, !name.isEmpty else { continue }
-            var steps: [String] = []
-            for s in a["steps"]?.array ?? [] {
-                guard let what = s["do"]?.string else { continue }
-                steps.append(stepWords[what] ?? what)
-            }
-            let words = steps.joined(separator: ", ")
-            let last = (a["runs"]?.array ?? []).compactMap { $0["at"]?.number }.max()
-            out.append(Auto(id: id, name: name, on: a["on"]?.bool == true, when: a["whenWords"]?.string ?? "", next: a["next"]?.string,
-                            steps: words.prefix(1).uppercased() + words.dropFirst(), last: last))
-        }
-        return out
-    }
-
     /// one thing that comes up by the clock
     public struct Next: Equatable, Identifiable, Sendable {
         public enum Kind: String, Sendable { case brief, auto, cloud }
@@ -104,8 +59,9 @@ public enum ClaudeDay {
     }
 
     /// What runs next by the clock, soonest first: the briefs, the user's timed automations that are on, and the cloud's jobs that are
-    /// on and have a clock time. A time already past today is tomorrow's.
-    public static func next(briefs: [String], autos: [Auto], cloud: [ClaudeJobs.CloudJob], now: Date, calendar: Calendar = .current) -> [Next] {
+    /// on and have a clock time (as claude.ai has them: a change that waits for the daily run isn't true yet). A time already past today
+    /// is tomorrow's.
+    public static func next(briefs: [String], autos: [Automations.Item], cloud: [ClaudeJobs.CloudJob], now: Date, calendar: Calendar = .current) -> [Next] {
         var out: [Next] = []
         func add(_ id: String, _ kind: Next.Kind, _ name: String, _ sub: String, _ at: Date) {
             out.append(Next(id: id, kind: kind, name: name, sub: sub, at: at, day: day(of: at, calendar: calendar)))
@@ -117,9 +73,9 @@ public enum ClaudeDay {
         }
         for a in autos where a.on {
             guard let n = a.next, let at = moment(n, calendar), at > now else { continue }
-            add("auto-\(a.id)", .auto, a.name, a.steps, at)
+            add("auto-\(a.id)", .auto, a.name, a.stepWords, at)
         }
-        for j in cloud where j.on {
+        for j in cloud where j.enabled {
             for t in clockTimes(j.when) {
                 guard let hm = hourMinute(t), let at = nextTime(hm, after: now, calendar) else { continue }
                 add("cloud-\(j.name)-\(t)", .cloud, j.name, "In the cloud, on your plan", at)

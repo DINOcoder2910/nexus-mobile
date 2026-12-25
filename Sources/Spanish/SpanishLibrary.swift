@@ -78,7 +78,7 @@ final class SpanishLibrary {
         guard store.snapshot.isDataFolder else { workstreams = []; return }
         let root = store.folder
         let ws = StudyFolder.workstreams(root, store.snapshot).filter { w in
-            Spanish.studyLanguage(try? FolderAccess.read(root.appendingPathComponent(w.folder + "/study/study.yaml"))) == "spanish"
+            Spanish.studyLanguage(DataFolder.text(root, w.folder + "/study/study.yaml")) == "spanish"
         }
         let ids = ws.map(\.id).joined(separator: "|")
         if ids != listStamp || ws.map(\.name) != workstreams.map(\.name) { workstreams = ws; listStamp = ids }
@@ -93,15 +93,7 @@ final class SpanishLibrary {
     }
 
     static func fingerprint(_ root: URL, _ w: Workstream) -> String {
-        let dir = root.appendingPathComponent(w.folder + "/" + Spanish.dir)
-        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey]
-        guard let walk = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else { return "" }
-        var parts: [String] = []
-        for case let u as URL in walk {
-            let v = try? u.resourceValues(forKeys: keys)
-            parts.append("\(u.path.dropFirst(dir.path.count)):\(v?.fileSize ?? -1):\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)")
-        }
-        return parts.sorted().joined(separator: "|")
+        FolderScan.stamp(under: root.path + "/" + w.folder + "/" + Spanish.dir)
     }
 
     /// Every file under study/spanish/, relative to the data folder.

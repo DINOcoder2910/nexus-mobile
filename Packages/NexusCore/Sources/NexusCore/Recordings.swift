@@ -427,6 +427,9 @@ public enum Recordings {
         public var id: String { path }
     }
 
+    /// Each recording's facts, kept while its file stays the same (the sidebar's number lists them all at each read of the folder).
+    private static let metas = KeptFiles<Meta?>()
+
     /// Every recording under `root/recordings`, newest first.
     public static func list(_ root: URL, fm: FileManager = .default) -> [Entry] {
         let base = root.appendingPathComponent(dir)
@@ -434,8 +437,10 @@ public enum Recordings {
         var out: [Entry] = []
         for name in names where !name.hasPrefix(".") {
             let folder = base.appendingPathComponent(name)
-            guard let data = fm.contents(atPath: folder.appendingPathComponent(metaFile).path),
-                  let text = String(data: data, encoding: .utf8), let v = try? JSONValue.parse(text), let m = Meta(json: v)?.withSnips(in: folder) else { continue }
+            let file = folder.appendingPathComponent(metaFile).path
+            // (its snips are files beside it, so they are looked at each time)
+            guard let data = fm.contents(atPath: file),
+                  let m = metas.get(file, data, make: { text in (try? JSONValue.parse(text)).flatMap { Meta(json: $0) } })?.withSnips(in: folder) else { continue }
             let has = { (f: String) in fm.fileExists(atPath: folder.appendingPathComponent(f).path) }
             out.append(Entry(path: dir + "/" + name, meta: m,
                              status: status(m, transcript: has(transcriptFile), proposal: has(proposalFile), filed: has(filedFile))))

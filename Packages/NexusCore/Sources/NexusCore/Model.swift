@@ -170,6 +170,8 @@ public struct NexusTask: Identifiable, Hashable {
     public func time(on day: String) -> String? { plan.first { $0.day == day }?.time }
     /// Title with `[[links]]` shown as their text.
     public var text: String {
+        // (most titles have none, and every row and list asks)
+        guard title.utf8.contains(91) else { return title }
         var s = title
         while let r = s.range(of: #"\[\[([^\]|]+)\|([^\]]+)\]\]"#, options: .regularExpression) {
             let inner = s[r].dropFirst(2).dropLast(2); s.replaceSubrange(r, with: inner.split(separator: "|").last.map(String.init) ?? "")

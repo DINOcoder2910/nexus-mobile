@@ -168,7 +168,7 @@ struct EconHome: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("econ-tabs")
             }
-            if let problem { Text(problem).foregroundStyle(Theme.late).accessibilityIdentifier("econ-problem") }
+            if let problem { ProblemNote(what: problem, id: "econ-problem", action: { Task { await load() } }).bareRow() }
             if let h = home {
                 ForEach(h.errors, id: \.self) { Text($0).font(.nx(.caption)).foregroundStyle(Theme.late) }
                 switch tab {
@@ -178,13 +178,18 @@ struct EconHome: View {
                 case "evaluation": evaluation(h)
                 default: paper1(h)
                 }
+            } else if problem == nil {
+                LoadingNote(what: "Opening Economics")
             }
         }
-        .navigationTitle("Economics")
+        .studyTool("Economics", id: workstreamId, here: Self.shelfKey(tab))
         .accessibilityIdentifier("econ-home")
         .onAppear { if !started { started = true; if let start { tab = start } } }
         .onAppear { Task { await load() } } // on first showing and on coming back (a new marked piece, a diagram's tries)
     }
+
+    /// the part's key on Study's shelf
+    private static func shelfKey(_ tab: String) -> String { tab == "paper1" ? "econ-p1" : tab == "evaluation" ? "econ-eval" : "econ-" + tab }
 
     private func findExamples() async {
         finding = true; findProblem = nil; kept = []

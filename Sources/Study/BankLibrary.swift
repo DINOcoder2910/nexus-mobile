@@ -128,6 +128,8 @@ final class BankLibrary {
         /// a question in the bank twice has one mark: the "<paper>#<q>" of the copy it was given on, where the working is
         /// (bank.rs `read_marks`); nil when it was given here
         var markVia: String? = nil
+        /// a multiple choice question's letter, read off the markscheme
+        var answer: String? = nil
         var label: String? { row.label }
     }
 
@@ -199,6 +201,14 @@ final class BankLibrary {
     /// Each list's filters while the app runs (by subject, and paper when the list is one paper's), so coming back from a board
     /// finds the list as it was.
     var filters: [String: BankFilter] = [:]
+    /// The tab each subject's bank is on while the app runs (BankTabs.swift); nil until one was picked.
+    var tabs: [String: BankTab] = [:]
+
+    /// A subject's questions with these filters, wherever the bank opens next (Practise now, a class's questions, a unit's Browse).
+    func preset(_ id: String, _ f: BankFilter) {
+        filters[id + "|"] = f
+        tabs[id] = .questions
+    }
     /// The question the list was last at (scrolled back to when the list comes back).
     var lastAt: String?
     /// Each list's questions as it last showed them, and what it asked for (filters, order, version): a list built again (the iPad,
@@ -297,13 +307,15 @@ final class BankLibrary {
         let facts = v["facts"] ?? .object([])
         var row = BankRow(.object([("paper", .string(paper)), ("q", .string(q)), ("facts", facts)]))
         row.sort = sort
+        row.stem = BankStem.Place(sort["stem"])
         let place = Self.place(v["place"], strokes: Int(v["strokes"]?.number ?? 0))
         let ms = v["markscheme"].flatMap { m -> Spot? in
             guard let path = m["path"]?.string else { return nil }
             return Spot(path: path, q: m["q"]?.string, page: Int(m["page"]?.number ?? 0), y: m["y"]?.number ?? 0, to: Self.pageSpot(m["to"]))
         }
         return Question(paper: paper, q: q, row: row, facts: facts, place: place, mark: v["mark"]?.string, markedAt: v["markedAt"]?.string,
-                        why: v["why"]?.string, markscheme: ms, order: v["order"]?.array?.compactMap(\.string) ?? [q], markVia: v["markVia"]?.string)
+                        why: v["why"]?.string, markscheme: ms, order: v["order"]?.array?.compactMap(\.string) ?? [q], markVia: v["markVia"]?.string,
+                        answer: v["answer"]?.string)
     }
 
     // MARK: writing
@@ -338,6 +350,38 @@ final class BankLibrary {
                 done?(nil)
             }
         }
+    }
+
+    /// One change to the practice sets (`bankSetMake`, `bankSetScore`, …), after the changes already asked for; throws what the backend
+    /// says. `quiet`: only the place in the set moved, so nothing is read again and sync hears of it with the next change.
+    @MainActor
+    func practice(_ store: NexusStore, _ id: String, _ cmd: String, _ args: [(String, JSONValue)], quiet: Bool = false) async throws -> JSONValue {
+        guard canWrite(store) else { throw Failed("This folder can't be changed here.") }
+        let folder = store.folder, before = lastChange
+        let all: [(String, JSONValue)] = [("id", .string(id))] + args
+        let run = Task.detached(priority: .userInitiated) { () -> Result<JSONValue, Error> in
+            await before?.value
+            return Result { try SharedBackend.shared.call(cmd, all, folder: folder) }
+        }
+        lastChange = Task { _ = await run.value }
+        let v = try await run.value.get()
+        if !quiet { practised(store, id) }
+        return v
+    }
+
+    /// The sets and the marks changed: sync and the other screens are told.
+    @MainActor
+    func practised(_ store: NexusStore, _ id: String) {
+        if let w = store.snapshot.workstreams[id] {
+            store.didWrite(touched: [w.folder + "/" + PracticeSets.file, w.folder + "/" + Self.marksFile])
+        } else {
+            store.didWrite()
+        }
+    }
+
+    struct Failed: Error, CustomStringConvertible {
+        let description: String
+        init(_ words: String) { description = words }
     }
 
     static let marksFile = "study/question-marks.yaml"
@@ -661,7 +705,7 @@ struct BankRow: Identifiable, Equatable {
         title = v["title"]?.string ?? ""
         isClass = v["class"]?.bool ?? false
         facts = v["facts"] ?? .object([])
-        sort = .object(["topics", "type", "marks", "command", "difficulty", "sure", "by", "fixed", "label"].compactMap { k in v[k].map { (k, $0) } })
+        sort = .object(["topics", "type", "marks", "command", "difficulty", "sure", "by", "fixed", "label", "stem"].compactMap { k in v[k].map { (k, $0) } })
         mark = v["mark"]?.string
         markedAt = v["markedAt"]?.string
         written = v["written"]?.string ?? "none"
@@ -675,7 +719,12 @@ struct BankRow: Identifiable, Equatable {
         to = BankLibrary.pageSpot(v["to"])
         group = v["group"]?.string
         added = v["added"]?.string
+        // a row has it beside its sort, a question's page inside it
+        stem = BankStem.Place(v["stem"] ?? v["sort"]?["stem"])
     }
+
+    /// the words, table or graph a later part shares with the parts before it, where they are in the paper (banktidy.rs)
+    var stem: BankStem.Place?
 
     var topics: [String] { sort["topics"]?.array?.compactMap(\.string) ?? [] }
     var type: String { sort["type"]?.string ?? "short" }
