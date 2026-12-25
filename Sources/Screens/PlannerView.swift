@@ -7,7 +7,7 @@ import NexusCore
 /// subject, where a repeat is one line of ticks across the days. Working on takes a line only when there is some. The Month is a grid
 /// of days with their cards. Show (a button; its row stays while something is hidden) hides planned work, deadlines, events, what he
 /// is working on, a subject or a calendar (each device keeps its own, as the laptop does). The task bank is full width below, shown or hidden
-/// with its button. Drag a card to another day, a bank card onto a day to plan it, a card back to the bank to take its day off. The
+/// with its button. The week's goals (WeekGoalsRow.swift) stand over the days, and Even out by the sum when a day is over. Drag a card to another day, a bank card onto a day to plan it, a card back to the bank to take its day off. The
 /// sums are NexusCore WeekPlan's and the Show row NexusCore PlannerShow, the same as the laptop's. Narrow (the iPhone) the days stack
 /// under a strip of them (tap a day to go to it), and the Month is a small grid: tap a day for its cards under it.
 struct PlannerView: View {
@@ -24,6 +24,9 @@ struct PlannerView: View {
     @AppStorage("plannerShow") private var showText = ""
     /// The Show row is open (it also stands while something is hidden).
     @State private var showing = false
+    /// The week's goals; with none they take no line until the flag is pressed (the work starts high).
+    @State private var goals: [WeekGoals.Goal] = []
+    @State private var goalsOpen = false
     /// The bands opened past their five lines: a day's (the iPhone), or "all" (side by side they open together).
     @State private var bandsOpen: Set<String> = []
     /// The first day shown; nil starts at today.
@@ -56,11 +59,13 @@ struct PlannerView: View {
         let evs = PlanNumbers.events(cal, from: first, through: Days.add(first, days - 1))
         let w = PlanNumbers.week(store, start: first, days: days, events: evs)
         let shown = show.apply(w)
+        let monday: String? = all ? nil : WeekGoals.monday(of: w.days.map(\.date))
         GeometryReader { geo in
             ScrollViewReader { page in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     header(shown)
+                    if let monday, !goals.isEmpty || goalsOpen { WeekGoalsRow(monday: monday, stacked: stacked, goals: $goals, open: $goalsOpen) }
                     if all {
                         PlannerAll(week: w, hot: $hot)
                     } else if showing || show.any {
@@ -90,6 +95,7 @@ struct PlannerView: View {
             }
         }
         .background(Kit.page)
+        .task(id: "\(monday ?? "")|\(store.snapshot.loadedAt.timeIntervalSince1970)") { goals = monday.map { WeekGoalsRow.read(store, $0) } ?? [] }
         .navigationTitle("Planner")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -125,7 +131,7 @@ struct PlannerView: View {
         let first = w.days.first?.date ?? w.today, last = w.days.last?.date ?? w.today
         let over = w.overDays
         let spanWord = days == 7 ? "this week" : days == 35 ? "in these five weeks" : "in these \(days) days"
-        return VStack(alignment: .leading, spacing: stacked ? 6 : 4) {
+        return VStack(alignment: .leading, spacing: 4) {
             if stacked {
                 HStack(spacing: 10) { title(first, last); steps; Spacer(minLength: 4); if !all { bankButton(w, words: false) } }
                 spanSwitch.padding(.vertical, 2)
@@ -143,8 +149,14 @@ struct PlannerView: View {
             if !all {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     sum(w, over, spanWord)
+                    if !stacked { EvenOutButton(days: over.map(\.date)) }
                     Spacer(minLength: 0)
-                    if stacked { showButton(words: false) } else if show.shows(.st) { workingOn(w.today) }
+                    if stacked {
+                        if over.isEmpty { goalsButton(words: false); showButton(words: false) }
+                    } else if show.shows(.st) { workingOn(w.today) }
+                }
+                if stacked && !over.isEmpty {
+                    HStack(spacing: 8) { EvenOutButton(days: over.map(\.date)); goalsButton(words: true); Spacer(minLength: 0); showButton(words: false) }
                 }
             }
         }
@@ -174,7 +186,24 @@ struct PlannerView: View {
     @ViewBuilder
     private func headButtons(_ w: WeekPlan.Week, words: Bool) -> some View {
         if !all {
-            HStack(spacing: 6) { showButton(words: words); bankButton(w, words: words) }
+            HStack(spacing: 6) { goalsButton(words: words); showButton(words: words); bankButton(w, words: words) }
+        }
+    }
+
+    /// A week without goals: opens the box to type one.
+    @ViewBuilder
+    private func goalsButton(words: Bool) -> some View {
+        if goals.isEmpty && !goalsOpen && store.snapshot.readOnlyReason == nil {
+            Button { withAnimation(Kit.snap) { goalsOpen = true } } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "flag")
+                    if words { Text("Goals") }
+                }
+                .lineLimit(1).fixedSize()
+            }
+            .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+            .accessibilityLabel("Goals for the week")
+            .accessibilityIdentifier("week-goals-button")
         }
     }
 

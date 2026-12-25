@@ -4,7 +4,7 @@ import NexusCore
 /// Money on the iPad and iPhone, as the laptop's (nexus `desktop/src/income/Money.tsx`, backend `money.rs` through SharedBackend,
 /// docs/data-format.md "Money streams"): the one step to do now, every stream in a picture placed by its verdict and sized by what it
 /// could bring (MoneyHero), every stream in one table with its next step typed in place (MoneyStreamRow), what he threw into Money
-/// ideas waiting for Claude to weigh, and the brands. Done logs the step in Money ideas. The morning money run (the laptop's daily run
+/// ideas waiting for Claude to weigh, what came in (MoneyIn.swift), and the brands. Done logs the step in Money ideas. The morning money run (the laptop's daily run
 /// through the connector) weighs, fills next steps and marks Reviewed.
 struct MoneyView: View {
     @Environment(NexusStore.self) private var store
@@ -21,11 +21,12 @@ struct MoneyView: View {
     @State private var goneOpen = false
     @State private var weighOpen = false
     @State private var brands: JSONValue?
-    @State private var earned: String?
+    @State private var income: JSONValue?
     @State private var width: CGFloat = 0
 
     private func lines(_ k: String) -> [JSONValue] { v?[k]?.array ?? [] }
     private func s(_ x: JSONValue, _ k: String) -> String { x[k]?.string ?? "" }
+    private var earned: String? { MoneyMap.sums((income?["total"]?.object ?? []).compactMap { cur, n in n.number.map { (cur, $0) } }) }
     private var wide: Bool { width >= 720 && !type.isAccessibilitySize }
 
     var body: some View {
@@ -77,6 +78,7 @@ struct MoneyView: View {
             .bareRow()
         }
         table
+        if let income { MoneyInSection(income: income, wide: wide) }
         weigh
         if let list = brands?["brands"]?.array, !list.isEmpty { BrandsSection(brands: list) }
     }
@@ -222,9 +224,8 @@ struct MoneyView: View {
         } catch { problem = "Couldn't read the money streams: \(error.localizedDescription)" }
         // a core built before brands.rs has no `brands`: the section stays away
         brands = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("brands", [], folder: folder) }.value
-        // what came in so far is the ventures' own log, kept on the laptop's Money
-        let income = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("income", [], folder: folder) }.value
-        earned = MoneyMap.sums((income?["total"]?.object ?? []).compactMap { cur, n in n.number.map { (cur, $0) } })
+        // what came in so far is the ventures' own log (MoneyIn.swift)
+        income = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("income", [], folder: folder) }.value
         loaded = true
     }
 

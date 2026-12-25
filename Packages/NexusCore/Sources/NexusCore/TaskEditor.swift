@@ -229,29 +229,9 @@ public struct TaskEditor {
     /// Several moves as one step (the Inbox's "File N where they point"): each as `moveTask`, and one Change holding each file's
     /// text from before the first move and after the last, so one Undo puts every file back. A move that fails stops the rest.
     public func moveTasks(_ moves: [(task: NexusTask, to: String?)], in s: Snapshot, message: String) throws -> Change {
-        var order: [String] = []
-        var first: [String: Change] = [:]
-        var last: [String: String] = [:]
-        for m in moves {
-            let c = try moveTask(m.task, to: m.to, in: s)
-            var head = c
-            head.also = []
-            for x in [head] + c.also where x.before != x.after {
-                if first[x.file] == nil { first[x.file] = x; order.append(x.file) }
-                last[x.file] = x.after
-            }
-        }
-        var parts: [Change] = []
-        for f in order {
-            guard let x = first[f] else { continue }
-            var y = Change(file: f, before: x.before, after: last[f] ?? x.after, message: "")
-            y.created = x.created
-            parts.append(y)
-        }
-        guard var c = parts.first else { return Change(file: "inbox.yaml", before: "", after: "", message: message) }
-        c.message = message
-        c.also = Array(parts.dropFirst())
-        return c
+        var done: [Change] = []
+        for m in moves { done.append(try moveTask(m.task, to: m.to, in: s)) }
+        return Self.joined(done, message: message)
     }
 
     /// Puts a task, with everything under it, under `parent` (nil: the top of its file) before `before` (nil: last), in the same
