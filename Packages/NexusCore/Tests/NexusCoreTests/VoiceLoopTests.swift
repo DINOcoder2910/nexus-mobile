@@ -78,9 +78,12 @@ final class VoiceLoopTests: XCTestCase {
         if let t = w.still() { v.hear(t) }
         if let t = w.end() { v.hear(t) }
     }
-    func until(_ what: String, _ ok: () -> Bool) async {
-        for _ in 0..<2000 where !ok() { try? await Task.sleep(nanoseconds: 1_000_000) }
-        XCTAssertTrue(ok(), what)
+    func until(_ what: String, _ ok: @escaping () -> Bool) async {
+        for _ in 0..<2000 {
+            if ok() { return }
+            try? await Task.sleep(nanoseconds: 1_000_000)
+        }
+        XCTFail(what)
     }
 
     // MARK: the words that stand

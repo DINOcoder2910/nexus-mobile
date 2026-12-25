@@ -107,9 +107,13 @@ struct NoticesScreen: View {
             open: { n in open(n) },
             done: { n in model.done(n, store) },
             // one that iOS wouldn't let through again isn't offered
-            snooze: allowed ? { n in Task { await model.snooze(n, store) } } : nil,
+            snooze: allowed ? { n in later(n) } : nil,
             dismiss: { n in model.dismiss(n) }
         )
+    }
+
+    private func later(_ n: NoticeEntry) {
+        Task { await model.snooze(n, store) }
     }
 
     /// Its row, opened if it was folded away.

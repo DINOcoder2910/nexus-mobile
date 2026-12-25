@@ -9,7 +9,7 @@ import SwiftUI
 ///     WrittenField(text: $note, placeholder: "One line on it", id: "exam-note") { save() }
 ///
 /// `oneLine: false` for longer words (Return is a new line). `focus` is the caret as a Bool the screen can read and set. In UI tests the
-/// box at rest is a button with `id`, and open it is `app.webViews[id]`: `writeWords(_:in:)` (UITests/WrittenFieldHelp.swift) does both.
+/// box at rest is a button with `id`, and open it is `app.webViews[id]`: `writeWords(_:in:)` (UITests/WrittenWordsUITests.swift) does both.
 struct WrittenField: View {
     @Binding var text: String
     var placeholder: String = ""

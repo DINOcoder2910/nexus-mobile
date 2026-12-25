@@ -6,6 +6,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- What the first Mac compile of PR 254's twenty joined branches found, and Linux had passed (Dec 25, run 51829757062): `cond ? { n in Task { … } } : nil` for an optional closure is an "ambiguous use of init(name:priority:operation:)", so give the closure a method to call; and a test's `async` helper that takes `() -> Bool` and hands it to `XCTAssertTrue(ok(), …)` is "escaping local function captures non-escaping value", so mark it `@escaping` and use `XCTFail`.
 - On the iPad a class page's pinned line takes a drag that starts on it: go back up with a drag from 0.45 to 0.85 (`pullDown`), never `app.swipeDown`. A UI test that scrolls to something above where it is swipes down first: `reveal` (up n times, then down n) only comes back to where it began. After tapping a tab, check `isSelected`: a tap while the page is still laying out is lost (SnipStudyTests on the iPad, Dec 25, PR 249).
 
 - A page with a wide layout and a narrow one picks by its own width, and an iPhone on its side is 640 to 830 points wide: give `Device.isPhone` a lower bar than the iPad's 760, or it gets the narrow page in the middle with both sides empty (Time's dial, `WidthPhoneTests` "time 0.24", run 51694293601).
