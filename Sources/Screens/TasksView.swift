@@ -43,7 +43,7 @@ struct TasksView: View {
         case .deadlines: return "Deadlines, key ones first"
         case .waiting: return "Waiting on someone, the longest wait first"
         case .noDate: return "No deadline, not waiting, not repeating"
-        case .slipped: return "Past their deadline with no day planned"
+        case .slipped: return "Past their deadline or planned day, with no day ahead"
         case .quiet: return "Added 3 weeks ago or more, nothing planned and no deadline close: do it, plan it, or let it go"
         case .done: return "Ticked in the last 14 days, newest first"
         case .sometime: return "Planned for a week or a month, no day yet: the soonest first"
