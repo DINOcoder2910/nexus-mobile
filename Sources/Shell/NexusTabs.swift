@@ -28,7 +28,37 @@ struct NavTab: Identifiable, Equatable, Codable {
 final class NavTabs {
     var list: [NavTab]
     var active: UUID {
-        didSet { used.removeAll { $0 == active }; used.insert(active, at: 0) }
+        didSet { used.removeAll { $0 == active }; used.insert(active, at: 0); if hands != nil { Self.front = self } }
+    }
+    /// (Dec 23 2026) what the Claude conversation may do with a window's tabs (ClaudeHands), the same as a tap on them; set by the
+    /// window as it shows. `front`: the window whose tabs were used last.
+    struct Hands {
+        /// a page in a new tab: in front, or behind when the conversation itself is the tab he is on
+        let open: (URL) -> UUID
+        let show: (UUID) -> Void
+        let close: (UUID) -> Void
+        /// a closed page back, behind
+        let reopen: (URL) -> Void
+        /// the tab he is on as it is now
+        let live: () -> NavTab
+    }
+    @ObservationIgnored var hands: Hands?
+    static weak var front: NavTabs?
+    private static var numbers: [UUID: Int] = [:]
+    /// a tab's number for Claude: it stays the tab's own while others open and close
+    static func number(_ id: UUID) -> Int {
+        if let n = numbers[id] { return n }
+        let n = numbers.count + 1
+        numbers[id] = n
+        return n
+    }
+    /// the tabs that show a web page (not a start page), in the row's order
+    func webPages() -> [(id: UUID, page: BrowserModel)] {
+        list.compactMap { t in
+            let now = t.id == active ? hands?.live() ?? t : t
+            guard now.board == nil, now.top == .browser, let m = BrowserModel.peek(t.id), !m.showStart, !m.address.isEmpty else { return nil }
+            return (id: t.id, page: m)
+        }
     }
     /// (Dec 17 2026, his "closing a tab doesnt take me to the last open one") the tabs in the order he last looked at them
     @ObservationIgnored var used: [UUID] = []
@@ -62,6 +92,8 @@ final class NavTabs {
     static let shownKey = "nexusTabs.shown"
     /// a link on a web page that opens a new window, or its hold menu's Open in new tab (WebTabsDelegate)
     static let openWeb = Notification.Name("NexusOpenWebTab")
+    /// the Browser's voice (WebVoice) changes tabs: `show` or `close` one, or `new`, a new tab in the window that has the tab given
+    static let steer = Notification.Name("NexusSteerTabs")
     /// (Dec 17 2026, his "close folder and all of the tabs inside the folder close") a pin folder's hold menu: the web tabs on its
     /// sites (userInfo "sites": Set<String>) close
     static let closeSites = Notification.Name("NexusCloseWebSites")
@@ -71,7 +103,12 @@ final class NavTabs {
         list = [t]
         active = t.id
         shown = UserDefaults.standard.object(forKey: Self.shownKey) as? Bool ?? true
+        Self.windows.add(self)
     }
+
+    private static let windows = NSHashTable<NavTabs>.weakObjects()
+    /// the tabs of the window a tab is in
+    static func holding(_ id: UUID) -> NavTabs? { windows.allObjects.first { $0.index(id) != nil } }
 
     // MARK: kept while iPadOS has the app away (Dec 17 2026)
     // Written as the window goes away (already as it goes inactive: a slow iPad may be closed before the background), taken back
@@ -272,6 +309,7 @@ struct TabRow: View {
         }
         .background { keys }
         .onReceive(NotificationCenter.default.publisher(for: NavTabs.closeSites)) { n in closeSites(n) }
+        .onReceive(NotificationCenter.default.publisher(for: NavTabs.steer)) { n in steer(n) }
     }
 
     /// a pin folder's web tabs (its hold menu's Close its open tabs), closed at once; one tab always stays
@@ -284,6 +322,13 @@ struct TabRow: View {
         }
         for id in ids where tabs.list.count > 1 { close(id) }
         if !ids.isEmpty { store.toast = .init(message: "Closed \(ids.count) tab\(ids.count == 1 ? "" : "s")") }
+    }
+
+    /// the Browser's voice shows, closes or opens a tab (NavTabs.steer)
+    private func steer(_ n: Notification) {
+        if let id = n.userInfo?["show"] as? UUID, tabs.index(id) != nil { pick(id) }
+        if let id = n.userInfo?["close"] as? UUID, tabs.index(id) != nil, tabs.list.count > 1 { close(id) }
+        if let from = n.userInfo?["new"] as? UUID, tabs.index(from) != nil { add() }
     }
 
     /// ⌘T a new tab, ⌘⇧] and ⌘⇧[ the next and the one before (as in Safari); ⌘D on a web tab the same page in a new tab beside it
@@ -323,6 +368,7 @@ struct TabRow: View {
                 Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }
                     .buttonStyle(.plain).foregroundStyle(Theme.accent)
                     .accessibilityLabel("New tab").accessibilityIdentifier("tabs-add")
+                LiveButton()
                 Button { withAnimation(.snappy) { if writing { tabs.peek = false } else { tabs.shown = false } } } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
                     .buttonStyle(.plain).foregroundStyle(Kit.muted)
                     .accessibilityLabel("Hide the tabs").accessibilityIdentifier("tabs-fold")
@@ -683,7 +729,17 @@ final class WebTabsDelegate: NSObject, WKUIDelegate, WKNavigationDelegate {
     init(tab: UUID?) { self.tab = tab }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-        guard let u = action.request.url else { decisionHandler(.allow); return }
+        guard let u = action.request.url, let scheme = u.scheme?.lowercased() else { decisionHandler(.allow); return }
+        // Cmd+click on a link: a new tab behind the page, as in Safari and the laptop's Browser (Dec 22 2026), where there are tabs
+        if action.navigationType == .linkActivated, scheme == "http" || scheme == "https", let tab {
+            var held = CmdClickWatch.take()
+            if #available(iOS 18.4, *), action.modifierFlags.contains(.command) { held = true }
+            if held {
+                decisionHandler(.cancel)
+                NotificationCenter.default.post(name: NavTabs.openWeb, object: nil, userInfo: ["url": u, "from": tab, "front": false])
+                return
+            }
+        }
         if WebLists.opensApp(u) {
             decisionHandler(.cancel)
             // (a frame inside the page, an ad, asks only when he pressed its link)

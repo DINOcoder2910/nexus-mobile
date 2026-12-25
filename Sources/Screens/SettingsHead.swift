@@ -236,6 +236,7 @@ struct SettingsList: View {
         switch key {
         case "smarthome": NavigationLink { SmartHomeView() } label: { label(key, leaves: true) }
         case "shortcuts": NavigationLink { ShortcutsView() } label: { label(key, leaves: true) }
+        case "voice": VoiceSettingsLink { label(key, leaves: true) }
         case "duet": NavigationLink { ActionsView(start: .claude) } label: { label(key, leaves: true) }
         default:
             if let pick {
@@ -255,9 +256,23 @@ struct SettingsList: View {
         "calendar": "calendar", "reminders": "bell", "live": "timer", "widgets": "square.grid.2x2",
         "sync": "arrow.triangle.2.circlepath", "laptop": "laptopcomputer", "share": "square.and.arrow.up", "smarthome": "lightbulb",
         "claude": "sparkle", "chat": "bubble.left", "tutor": "graduationcap", "recordings": "waveform", "usage": "chart.bar",
-        "duet": "clock.arrow.circlepath", "look": "circle.lefthalf.filled", "notes": "note.text", "shortcuts": "keyboard",
+        "voice": "text.quote", "duet": "clock.arrow.circlepath", "look": "circle.lefthalf.filled", "notes": "note.text", "shortcuts": "keyboard",
         "folder": "folder", "about": "info.circle",
     ]
+}
+
+/// To My writing voice. On the iPad a page of the stack's path, so Cmd+click opens it in a new tab (as StudyPageRow's link).
+struct VoiceSettingsLink<L: View>: View {
+    @Environment(\.pushPage) private var pushPage
+    @ViewBuilder let label: () -> L
+
+    var body: some View {
+        if pushPage != nil, !Device.isPhone {
+            NavigationLink(value: Screen.voice, label: label)
+        } else {
+            NavigationLink(destination: { MyVoiceView() }, label: label)
+        }
+    }
 }
 
 /// A section's row: its name, a word when one is known, and an arrow when it opens a page.

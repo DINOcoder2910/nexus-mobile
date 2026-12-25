@@ -204,9 +204,11 @@ final class BrowserModel {
             web.loadHTMLString(page, baseURL: url)
         } else if Self.test && Quizlet.isSet(url.absoluteString) {
             web.loadHTMLString(Self.testQuizlet, baseURL: url)
+        } else if Self.test && WebVoiceDemo.active {
+            web.loadHTMLString(WebVoiceDemo.html, baseURL: url)
         } else if Self.test {
             let name = url.host ?? "page"
-            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p><p><a href='nexustestapp://signin?code=1'>Back to the app</a></p>\(Self.testArticle)</body></html>", baseURL: url)
+            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p><p><a href='nexustestapp://signin?code=1'>Back to the app</a></p>\(Self.testArticle)<p style='position:absolute;top:0;right:24px'><a href='https://example.org/next'>Another page</a></p></body></html>", baseURL: url)
         } else {
             web.load(URLRequest(url: url))
         }
@@ -394,9 +396,12 @@ struct BrowserPage: View {
                 }
                 if let page = library { libraryPage(page) }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { WebVoiceStrip(model: model) }
         }
         .modifier(RecordsVisits(model: model))
         .onChange(of: model.showStart) { _, start in if !start { library = nil } }
+        .onAppear { WebVoice.shared.shown(model) }
+        .onDisappear { WebVoice.shared.hidden(model) }
         .navigationTitle("Browser")
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
@@ -531,8 +536,10 @@ struct BrowserPage: View {
                     Button { model.startWatching(store) } label: { Image(systemName: "play.tv") }
                         .accessibilityLabel("Watching mode").accessibilityIdentifier("browser-watch")
                 }
-                pageMenu
             }
+            // (on the iPhone with a page open it is the first thing in ⋯: the address needs the room)
+            if size == .regular || model.showStart { voiceButton }
+            if !model.showStart && !model.address.isEmpty { pageMenu }
         }
         // the bar's signs are ink; colour is for what is on (the star)
         .tint(Kit.ink)
@@ -631,8 +638,22 @@ struct BrowserPage: View {
         }
     }
 
+    /// (Dec 23 2026) voice that acts while he is still speaking (WebVoice)
+    private var voiceButton: some View {
+        let on = WebVoice.shared.on
+        return Button { WebVoice.shared.toggle(model) } label: { Image(systemName: on ? "mic.fill" : "mic") }
+            .tint(on ? Color.red : Color.accentColor)
+            .accessibilityLabel(on ? "Stop listening" : "Use the Browser by voice").accessibilityIdentifier("browser-voice")
+    }
+
     private var pageMenu: some View {
         Menu {
+            if size != .regular {
+                Button { WebVoice.shared.toggle(model) } label: {
+                    Label(WebVoice.shared.on ? "Stop listening" : "Use by voice", systemImage: WebVoice.shared.on ? "mic.slash" : "mic")
+                }
+                .accessibilityIdentifier("browser-voice-menu")
+            }
             Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
             Button { model.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: { Label("Find on page", systemImage: "text.magnifyingglass") }
                 .accessibilityIdentifier("browser-find")

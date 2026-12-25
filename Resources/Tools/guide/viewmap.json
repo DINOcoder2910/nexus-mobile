@@ -577,6 +577,7 @@
      "Tutor",
      "Recordings",
      "Usage",
+     "My writing voice",
      "What Claude did",
      "Look",
      "Notes",
@@ -2294,6 +2295,23 @@
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/voice",
+    "label": "Voice",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/ToneSheet",
+      "label": "Tone"
+     }
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
     ],
     "goAnywhere": true
    },
@@ -5244,6 +5262,19 @@
     ]
    },
    {
+    "id": "page/ToneSheet",
+    "label": "Tone (over Voice)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/voice"
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
+    ]
+   },
+   {
     "id": "page/ReportPage",
     "label": "Reports › Report",
     "group": "Opened from a page",
@@ -6459,6 +6490,7 @@
      "Tutor",
      "Recordings",
      "Usage",
+     "My writing voice",
      "What Claude did",
      "Look",
      "Notes",
@@ -8197,6 +8229,23 @@
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/voice",
+    "label": "Voice",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/ToneSheet",
+      "label": "Tone"
+     }
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
     ],
     "goAnywhere": true
    },
@@ -11197,6 +11246,19 @@
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
+    ]
+   },
+   {
+    "id": "page/ToneSheet",
+    "label": "Tone (over Voice)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/voice"
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
     ]
    },
    {

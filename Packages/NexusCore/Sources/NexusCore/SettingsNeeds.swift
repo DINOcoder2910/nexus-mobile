@@ -213,7 +213,7 @@ public enum SettingsGroups {
     public static let all: [Group] = [
         Group(name: "You and your day", keys: ["calendar", "reminders", "live", "widgets"]),
         Group(name: "Connected", keys: ["sync", "laptop", "share", "smarthome"]),
-        Group(name: "Claude and voice", keys: ["claude", "chat", "tutor", "recordings", "usage", "duet"]),
+        Group(name: "Claude and voice", keys: ["claude", "chat", "tutor", "recordings", "usage", "voice", "duet"]),
         Group(name: "This app", keys: ["look", "notes", "shortcuts", "folder", "about"]),
     ]
     /// "Your actions" and "What Claude did" are one row to History.

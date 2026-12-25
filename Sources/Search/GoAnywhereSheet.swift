@@ -505,13 +505,15 @@ struct GoAnywhereSheet: View {
 
     /// The places, subjects and schools, their tabs and the commands, before ranking.
     private var everything: [Item] {
-        var out: [Item] = places
-        out.append(contentsOf: subjects)
+        var out: [Item] = Self.places(store)
+        out.append(contentsOf: Self.subjects(store))
         let newTask = Item(id: "c:new-task", title: "Capture", sub: "a task, an idea, a photo; Claude sorts it", icon: "plus.bubble",
-                           key: keyText("app.newTask"), act: .newTask)
+                           key: Self.keyText("app.newTask"), act: .newTask)
         out.append(newTask)
         if store.snapshot.isDataFolder {
             out.append(Item(id: "c:say-it", title: "Say it", sub: "talk a few things at once; Claude files the tasks and ideas", icon: "mic", act: .sayIt))
+            out.append(Item(id: "c:live", title: LiveSession.shared.on ? "Stop Nexus Live" : "Nexus Live", sub: "talk while you work: it opens places as you say them, Claude does the rest", icon: "waveform",
+                            key: Self.keyText("app.live"), act: .command("app.live"), also: "voice talk speak microphone hands free"))
             out.append(Item(id: "c:photo", title: "Capture a photo", sub: "the Capture box on the camera", icon: "camera", act: .photo))
         }
         out.append(contentsOf: commands)
@@ -521,7 +523,7 @@ struct GoAnywhereSheet: View {
     /// The laptop's commands that mean something here (its commands.ts names), and the keyboard's, with their keys.
     private var commands: [Item] {
         func cmd(_ id: String, _ title: String, _ icon: String, sub: String? = nil) -> Item {
-            Item(id: "c:" + id, title: title, sub: sub, icon: icon, key: keyText(id), act: .command(id))
+            Item(id: "c:" + id, title: title, sub: sub, icon: icon, key: Self.keyText(id), act: .command(id))
         }
         let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
         var out: [Item] = []
@@ -542,7 +544,8 @@ struct GoAnywhereSheet: View {
         return out
     }
 
-    private var places: [Item] {
+    /// (Nexus Live opens a place by its name from these too: LiveSession)
+    static func places(_ store: NexusStore) -> [Item] {
         let s = store.snapshot
         var out: [Item] = []
         func place(_ id: String, _ title: String, _ icon: String, _ screen: Screen, key: String? = nil, sub: String? = nil, also: String? = nil) {
@@ -590,13 +593,14 @@ struct GoAnywhereSheet: View {
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
         place("files", "Files", "folder", .files(""), sub: "the data folder")
         place("settings", "Settings", "gearshape", .settings, key: "app.settings")
+        if s.isDataFolder { place("voice", "My writing voice", "text.quote", .voice, sub: "Settings › writing that sounds like you, not AI") }
         place("guide", "How Nexus works", "questionmark.circle", .guide)
         place("whats-new", "What's new", "sparkles", .guide, sub: "what the last updates brought to this \(WhatsNew.deviceName)")
         return out
     }
 
     /// Each subject (with its tabs, shown once a word is typed) and each school, which opens its own page.
-    private var subjects: [Item] {
+    static func subjects(_ store: NexusStore) -> [Item] {
         let s = store.snapshot
         guard s.isDataFolder else { return [] }
         var out: [Item] = []
@@ -629,12 +633,12 @@ struct GoAnywhereSheet: View {
         return out
     }
 
-    private func tab(_ w: Workstream, _ t: SubjectPage.Tab, _ name: String, _ icon: String, _ dot: Color) -> Item {
+    private static func tab(_ w: Workstream, _ t: SubjectPage.Tab, _ name: String, _ icon: String, _ dot: Color) -> Item {
         Item(id: "t:\(w.id):\(t.rawValue)", title: "\(w.name) › \(name)", icon: icon, dot: dot, act: .subjectTab(w.id, t))
     }
 
     /// "⌘1": the key a place has now (Settings › Shortcuts), on the iPad.
-    private func keyText(_ id: String) -> String? {
+    private static func keyText(_ id: String) -> String? {
         guard !Device.isPhone, let k = ShortcutCenter.shared.keys(id).first else { return nil }
         return ShortcutKeys.display(k, device: "ipad")
     }

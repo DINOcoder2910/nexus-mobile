@@ -138,6 +138,7 @@ final class BoardTutor {
             live = true
             open = true
             listener.onPartial = { [weak self] t in self?.asked = t }
+            listener.onTaken = { [weak self] in self?.cancelListening() }
             if let why = listener.start() { problem = why; phase = .idle; live = false; listenLocked = false; return }
             phase = .listening
             UIImpactFeedbackGenerator(style: .light).impactOccurred()

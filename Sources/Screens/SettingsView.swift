@@ -19,7 +19,7 @@ struct SettingsView: View {
     @State private var clashes: Int?
 
     /// the sections that open a screen of their own
-    static let apart: Set<String> = ["smarthome", "shortcuts", "duet"]
+    static let apart: Set<String> = ["smarthome", "shortcuts", "voice", "duet"]
 
     /// room for the list and a section side by side; never on the iPhone, nor in a narrow window or beside the sidebar held upright
     private var wide: Bool { !Device.isPhone && size == .regular && (width ?? 1000) >= 680 }
@@ -136,7 +136,7 @@ struct SettingsSections: View {
         static let folder = "folder", shortcuts = "shortcuts", notes = "notes", look = "look", about = "about"
         static let sync = "sync", laptop = "laptop", share = "share", smarthome = "smarthome"
         static let calendar = "calendar", reminders = "reminders", live = "live", widgets = "widgets"
-        static let claude = "claude", duet = "duet", actions = "actions", usage = "usage", chat = "chat", tutor = "tutor", recordings = "recordings"
+        static let claude = "claude", voice = "voice", duet = "duet", actions = "actions", usage = "usage", chat = "chat", tutor = "tutor", recordings = "recordings"
     }
     private func shows(_ key: String) -> Bool { keys.contains(key) }
 
@@ -175,6 +175,11 @@ struct SettingsSections: View {
         if shows(W.tutor) { TutorSettings() }
         if shows(W.recordings) { RecordingSettings() }
         if shows(W.usage) { UsageSettings() }
+        if shows(W.voice) { Section {
+            VoiceSettingsLink { Label("My writing voice", systemImage: "text.quote") }.accessibilityIdentifier("settings-voice")
+        } footer: {
+            Text("What you send reads like you, not like AI: your tones, the words you never use, and Claude writing and checking drafts in your voice.")
+        } }
         // What Claude did and your Actions moved out of Settings into History (Dec 10 2026): one line here opens it on Claude
         if shows(W.duet) || shows(W.actions) { Section {
             NavigationLink { ActionsView(start: .claude) } label: { Label("What Claude did", systemImage: "clock.arrow.circlepath") }

@@ -178,7 +178,7 @@ struct ClaudeChatView: View {
                 .font(.nx(.caption))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-        case .change:
+        case .change, .did:
             ChangeCard(item: item, conversation: c, wide: wide)
         case .note:
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -212,7 +212,7 @@ struct ClaudeChatView: View {
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Label("Claude", systemImage: "sparkles").font(.nx(.title3, .semibold)).foregroundStyle(Theme.claude)
-                Text("Ask about \(about). Claude reads your data folder and shows each change as a card for you to accept or reject.")
+                Text("Ask about \(about). Claude changes your tasks when you ask, each with Undo; a change to a file or your calendar waits for your Accept.")
                     .font(.nx(.callout)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -383,7 +383,8 @@ struct ClaudeChatView: View {
     }
 }
 
-/// A proposed change: the file, its changed lines, and Accept / Reject (then Saved with Undo, Rejected, or why it can't be saved).
+/// A proposed change: the file, its changed lines, and Accept / Reject (then Saved with Undo, Rejected, or why it can't be saved). Also
+/// something Claude did in Nexus (a task, the second brain, a web tab, a calendar event): where, what, and Done with Undo.
 struct ChangeCard: View {
     let item: ChatItem
     let conversation: ClaudeConversation
@@ -391,35 +392,77 @@ struct ChangeCard: View {
     @State private var expanded = false
 
     var body: some View {
-        let lines = ClaudeChat.diff(item.before ?? "", item.after ?? "")
-        let long = lines.count > 14
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: item.isNew ? "doc.badge.plus" : "pencil.line").foregroundStyle(Theme.claude)
-                Text(item.path ?? "").font(.caption.monospaced().weight(.semibold)).lineLimit(1).truncationMode(.head)
-                if item.isNew { Text("New file").font(.nx(.caption2, .semibold)).padding(.horizontal, 6).padding(.vertical, 2).background(Theme.claudeTint, in: Capsule()) }
-                Spacer(minLength: 0)
-                if item.auto { Text("Placed").font(.nx(.caption2, .semibold)).foregroundStyle(Theme.planned) }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 9)
-            if item.before != nil || item.after != nil {
-                Divider()
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array((long && !expanded ? Array(lines.prefix(12)) : lines).enumerated()), id: \.offset) { _, l in line(l) }
-                    if long {
-                        Button(expanded ? "Show less" : "Show all \(lines.count) lines") { expanded.toggle() }
-                            .font(.nx(.caption)).buttonStyle(.borderless).padding(.horizontal, 12).padding(.vertical, 6)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
+            if item.kind == .did { didHead } else { fileHead }
             Divider()
             footer.padding(.horizontal, 12).padding(.vertical, 8)
         }
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(item.state == .pending ? Theme.claude.opacity(0.45) : Color.secondary.opacity(0.2)))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("change-card")
+        .accessibilityIdentifier(item.kind == .did ? "did-card" : "change-card")
+    }
+
+    /// The file a change is to, and its changed lines.
+    @ViewBuilder
+    private var fileHead: some View {
+        let lines = ClaudeChat.diff(item.before ?? "", item.after ?? "")
+        let long = lines.count > 14
+        HStack(spacing: 8) {
+            Image(systemName: item.isNew ? "doc.badge.plus" : "pencil.line").foregroundStyle(Theme.claude)
+            Text(item.path ?? "").font(.caption.monospaced().weight(.semibold)).lineLimit(1).truncationMode(.head)
+            if item.isNew { Text("New file").font(.nx(.caption2, .semibold)).padding(.horizontal, 6).padding(.vertical, 2).background(Theme.claudeTint, in: Capsule()) }
+            Spacer(minLength: 0)
+            if item.auto { Text("Placed").font(.nx(.caption2, .semibold)).foregroundStyle(Theme.planned) }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        if item.before != nil || item.after != nil {
+            Divider()
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array((long && !expanded ? Array(lines.prefix(12)) : lines).enumerated()), id: \.offset) { _, l in line(l) }
+                if long {
+                    Button(expanded ? "Show less" : "Show all \(lines.count) lines") { expanded.toggle() }
+                        .font(.nx(.caption)).buttonStyle(.borderless).padding(.horizontal, 12).padding(.vertical, 6)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    /// Where it did something and what, with a calendar change's events.
+    private var didHead: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: areaIcon).foregroundStyle(Theme.claude)
+                Text(item.area ?? "Nexus").font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted)
+                Spacer(minLength: 0)
+            }
+            Text(item.text)
+                .font(.nx(.callout)).foregroundStyle(Kit.ink)
+                .strikethrough(item.state == .undone || item.state == .rejected, color: Kit.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("did-words")
+            let rows = item.rows ?? []
+            ForEach(Array((expanded ? rows : Array(rows.prefix(8))).enumerated()), id: \.offset) { _, r in
+                Text(r).font(.nx(.callout)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            if rows.count > 8 {
+                Button(expanded ? "Show less" : "Show all \(rows.count) events") { expanded.toggle() }
+                    .font(.nx(.caption)).buttonStyle(.borderless)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12).padding(.vertical, 9)
+    }
+
+    private var areaIcon: String {
+        switch item.area {
+        case "Tasks": return "checklist"
+        case "Calendar": return "calendar"
+        case "Second brain": return "brain"
+        case "Web tabs": return "globe"
+        default: return "sparkles"
+        }
     }
 
     @ViewBuilder
@@ -458,22 +501,36 @@ struct ChangeCard: View {
             .font(.nx(.callout, .medium))
             .controlSize(.small)
         case .accepted:
-            HStack(spacing: 10) {
-                Label("Saved", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.planned)
-                Spacer(minLength: 0)
-                Button("Undo") { conversation.undo(item.id) }.buttonStyle(.borderless).accessibilityIdentifier("change-undo")
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Label(item.kind == .did ? "Done" : "Saved", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.planned)
+                    Spacer(minLength: 0)
+                    if item.kind == .change || item.undo != nil {
+                        Button("Undo") { conversation.undo(item.id) }.buttonStyle(.borderless).accessibilityIdentifier("change-undo")
+                    }
+                }
+                .font(.nx(.callout, .medium))
+                if item.kind == .did, let why = item.problem { didNote(why, Theme.late) }
             }
-            .font(.nx(.callout, .medium))
         case .rejected:
             Label("Rejected", systemImage: "xmark.circle").font(.nx(.callout)).foregroundStyle(.secondary)
         case .undone:
-            Label("Put back as it was", systemImage: "arrow.uturn.backward.circle").font(.nx(.callout)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Label(item.kind == .did ? "Undone" : "Put back as it was", systemImage: "arrow.uturn.backward.circle").font(.nx(.callout)).foregroundStyle(.secondary)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(item.kind == .did ? "Undone" : "Put back as it was")
+                    .accessibilityIdentifier("change-undone")
+                if item.kind == .did, let kept = item.problem { didNote(kept, Kit.muted) }
+            }
         case .failed, .stale:
             Label(item.problem ?? "Couldn't use this change.", systemImage: "exclamationmark.triangle")
                 .font(.nx(.callout)).foregroundStyle(Theme.late)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
+}
+
+private func didNote(_ words: String, _ color: Color) -> some View {
+    Text(words).font(.nx(.caption)).foregroundStyle(color).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("did-note")
 }
 
 /// Earlier conversations of a kind (the last 15), to read again or take back up, and the laptop's Claude panel chats of that kind
