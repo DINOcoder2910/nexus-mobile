@@ -320,7 +320,9 @@ struct RootView: View {
     @State private var pathUnderBoard: [Screen] = []
     /// The board takes the column (a moment after it opens, once the pages under it are taken back).
     @State private var boardShown = false
-    @State private var columns = NavigationSplitViewVisibility.all
+    /// Folded from the start when a board opens with the window: the split view kept its sidebar when it was folded in the same moment
+    /// it first showed, over the board's name (Dec 25 2026, BoardRoundsTests)
+    @State private var columns: NavigationSplitViewVisibility
     /// On the iPhone the sidebar and the screen are one stack: it opens on the screen (Today), with the sidebar one step back.
     @State private var compactColumn = NavigationSplitViewColumn.detail
     /// This window, for the asks that only one window should answer.
@@ -339,6 +341,13 @@ struct RootView: View {
     /// the board that was open before this one (a Cmd+click leaves it in its tab)
     @State private var shownBoard: String?
     @Environment(\.openWindow) private var openWindow
+
+    init(start: WindowStart? = nil) {
+        self.start = start
+        var board = false
+        if case .board? = start { board = true } else if start == nil { board = LastBoard.kept() != nil }
+        _columns = State(initialValue: board ? .detailOnly : .all)
+    }
 
     var body: some View {
         @Bindable var store = store
@@ -475,6 +484,8 @@ struct RootView: View {
             // the iPad's tabs as they were when iPadOS closed the app (Dec 17 2026), the one you were on with its pages and board
             else if start == nil, !Device.isPhone, let kept = NavTabs.claimKept() { bringBackTabs(kept) }
             else if start == nil, store.openBoard == nil, let path = LastBoard.toReopen(store.folder) { store.openBoard = .init(path: path) }
+            // the board is gone (renamed or deleted on another device), or another tab came back: the sidebar as always
+            if store.openBoard == nil, columns == .detailOnly { columns = .all }
             answerRouter()
             InkBoardMove.runIfNeeded(store)
             TestHooks.run(store)
