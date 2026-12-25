@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 
 /// A school invite still waiting on his answer (the laptop's invites.rs, Dec 10 2026): the exam it updated carries an open subtask
-/// tagged `rsvp` ("Answer Diana Soule's invite: …") whose link is that day in Outlook on the web. The paper-day card and the
+/// tagged `rsvp` ("Answer Maya Reed's invite: …") whose link is that day in Outlook on the web. The paper-day card and the
 /// finals cards say so, and Open in Outlook takes him there to press Accept himself (Nexus can't answer for him). The subtask
 /// ticks itself on the laptop once the calendar shows it answered, and the line goes.
 enum InviteWait {

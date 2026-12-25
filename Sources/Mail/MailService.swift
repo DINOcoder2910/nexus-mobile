@@ -103,7 +103,7 @@ struct MailError: Error { let words: String }
 /// what Send left waiting in the G14's outbox: its id there, when it goes (ms), and whether it was Send later
 struct MailPending: Equatable { let id: String; let at: Double; let later: Bool; let thread: String }
 
-/// The pretend mailbox for `-NexusTestMail`: Claude Duet's "Needs reply" mail from Viral Doshi's office with Duet's draft in it, a class
+/// The pretend mailbox for `-NexusTestMail`: Claude Duet's "Needs reply" mail from a mentor's office (every name here is invented) with Duet's draft in it, a class
 /// mail with a PDF, a newsletter, and what was sent. It answers the commands the screens use, the laptop's way.
 @MainActor
 final class MailFake {
@@ -127,13 +127,13 @@ final class MailFake {
             Thread(id: "t3", subject: "Redox practice set", labels: ["INBOX", "UNREAD", "Label_2"], msgs: [
                 Msg(id: "m3", from: "Ms Rao", addr: "ms.rao@school.example", mine: false, to: "me@example.com", cc: "",
                     text: "Hi all,\n\nThe redox set is attached. Due Thursday.\n\nMs Rao", at: now - 50 * min, draft: false, att: true)]),
-            Thread(id: "t1", subject: "Third meeting: Friday, 4th December at 5:00pm", labels: ["INBOX", "Label_1", "STARRED"], msgs: [
-                Msg(id: "m1", from: "Syanne (Viral Doshi's office)", addr: "office@doshi.example", mine: false, to: "Ali <ali@example.com>",
-                    cc: "Umaima <umaima@example.com>, Me <me@example.com>",
-                    text: "Dear Ali,\n\nMr. Doshi can meet the final 10 universities shortlist on Friday, 4th December at 5:00pm, at our Tardeo office.\nPlease confirm by tomorrow.\n\nRegards,\nSyanne",
+            Thread(id: "t1", subject: "Project review: Wednesday, 9th December at 4:00pm", labels: ["INBOX", "Label_1", "STARRED"], msgs: [
+                Msg(id: "m1", from: "Sonia (Theo Fenwick's office)", addr: "office@fenwick.example", mine: false, to: "Sam <sam@example.com>",
+                    cc: "Robin <robin@example.com>, Me <me@example.com>",
+                    text: "Dear Sam,\n\nMr. Fenwick can go through your project plan on Wednesday, 9th December at 4:00pm, at our Elm Street office.\nPlease confirm by tomorrow.\n\nRegards,\nSonia",
                     at: now - 26 * 60 * min, draft: false, att: false),
-                Msg(id: "m5", from: "Me", addr: "me@example.com", mine: true, to: "office@doshi.example", cc: "umaima@example.com",
-                    text: "Hi,\n\nThank you for the appointment on such short notice. We can come to meet Mr. Doshi on Friday, 4th December at 5:00pm.\n\nThank you,\nAli",
+                Msg(id: "m5", from: "Me", addr: "me@example.com", mine: true, to: "office@fenwick.example", cc: "robin@example.com",
+                    text: "Hi,\n\nThat time works for me. I will bring the project plan to Mr. Fenwick on Wednesday, 9th December at 4:00pm.\n\nThank you,\nSam",
                     at: now - 20 * min, draft: true, att: false)]),
             Thread(id: "t2", subject: "This week in revision", labels: ["INBOX", "UNREAD"], msgs: [
                 Msg(id: "m2", from: "Study Weekly", addr: "news@study.example", mine: false, to: "me@example.com", cc: "",
@@ -156,11 +156,11 @@ final class MailFake {
                             ("due", .string(Days.iso(Date().addingTimeInterval(2 * 86_400)))), ("time", .null), ("why", .string("Due Thursday"))]
         let save: Fields = [("id", .string("s2")), ("what", .string("save")), ("title", .string("Keep the email in Chemistry HL")),
                             ("due", .null), ("time", .null), ("why", .string("Class material")), ("subject", .string("chemistry-hl"))]
-        let meet: Fields = [("id", .string("s3")), ("what", .string("event")), ("title", .string("Meet Mr Doshi at the Tardeo office")),
-                            ("due", .string("2026-12-04")), ("time", .string("17:00")), ("why", .string("Confirm by tomorrow"))]
+        let meet: Fields = [("id", .string("s3")), ("what", .string("event")), ("title", .string("Meet Mr Fenwick at the Elm Street office")),
+                            ("due", .string("2026-12-09")), ("time", .string("16:00")), ("why", .string("Confirm by tomorrow"))]
         reads = [
             "t3": (summary: "Ms Rao sent the redox practice set, due Thursday.", subjectName: "Chemistry HL", suggestions: [.object(task), .object(save)]),
-            "t1": (summary: "Mr Doshi can meet on Friday 4 Dec at 5pm; confirm by tomorrow.", subjectName: "", suggestions: [.object(meet)]),
+            "t1": (summary: "Mr Fenwick can meet on Wednesday 9 Dec at 4pm; confirm by tomorrow.", subjectName: "", suggestions: [.object(meet)]),
         ]
     }
 
@@ -461,7 +461,7 @@ final class MailFake {
             return .object([("items", .array([one]))])
         case "mailContacts":
             let q = arg("q").lowercased()
-            let known: [(String, String)] = [("Ms Rao", "ms.rao@school.example"), ("Syanne (Viral Doshi's office)", "office@doshi.example"), ("Ana Lopez", "ana@example.com")]
+            let known: [(String, String)] = [("Ms Rao", "ms.rao@school.example"), ("Sonia (Theo Fenwick's office)", "office@fenwick.example"), ("Ana Lopez", "ana@example.com")]
             var hits: [JSONValue] = []
             for (n, addr) in known where !q.isEmpty {
                 let words: [String] = n.lowercased().components(separatedBy: CharacterSet.letters.inverted)
@@ -514,11 +514,11 @@ final class MailFake {
             accepted += ids
             let changes: [JSONValue] = ids.map { JSONValue.object([("change", .string("c-" + $0))]) }
             return .object([("added", .number(Double(before - r.suggestions.count))), ("changes", .array(changes))])
-        // the sample folder's Lab report waits on Ms Settle: her answer came by mail (the laptop's waitReplies)
+        // the sample folder's Lab report waits on Ms Sutton: her answer came by mail (the laptop's waitReplies)
         case "waitReplies":
             let open: Fields = [("place", .string("mail")), ("at", .string("t3"))]
-            let o: Fields = [("id", .string("smp7")), ("title", .string("Lab report")), ("on", .string("Ms Settle")), ("kind", .string("mail")),
-                             ("from", .string("Ms Settle")), ("line", .string("Marked: see my comments on the method")),
+            let o: Fields = [("id", .string("smp7")), ("title", .string("Lab report")), ("on", .string("Ms Sutton")), ("kind", .string("mail")),
+                             ("from", .string("Ms Sutton")), ("line", .string("Marked: see my comments on the method")),
                              ("at", .number(Date().timeIntervalSince1970 * 1000 - 3_600_000)), ("open", .object(open))]
             return .object([("items", .array([.object(o)]))])
         case "needsReply":
@@ -548,7 +548,7 @@ final class MailFake {
             let rows: [Fields] = [
                 [("kind", .string("gmail")), ("id", .string("t3")), ("from", .string("Ms Rao")), ("title", .string("Redox practice set")),
                  ("text", .string("The redox set is attached. Due Thursday.")), ("at", .number(now - 50 * 60_000)), ("unread", .bool(true))],
-                [("kind", .string("whatsapp")), ("id", .string("Chem class:1")), ("from", .string("Sumit Sir")), ("title", .string("Chem class")),
+                [("kind", .string("whatsapp")), ("id", .string("Chem class:1")), ("from", .string("Rohan Sir")), ("title", .string("Chem class")),
                  ("text", .string("Bring the titration readings tomorrow")), ("at", .number(now - 5 * 3_600_000))],
                 [("kind", .string("school")), ("id", .string("s1")), ("from", .string("Chemistry HL")), ("title", .string("Unit test on R3.1")),
                  ("text", .string("The unit test is on Monday, period 3.")), ("when", .string("Dec 10")), ("unread", .bool(false))],

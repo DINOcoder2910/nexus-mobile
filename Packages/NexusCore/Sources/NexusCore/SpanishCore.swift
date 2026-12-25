@@ -166,7 +166,7 @@ public enum Spanish {
     // MARK: the units (study/units.yaml), grade 11 then grade 12
 
     public struct Unit: Equatable, Sendable { public let code, title, status, notes: String }
-    public static let themes: [String: String] = ["G11": "Grade 11 · Ms. Barton", "G12": "Grade 12 · Ms. Panhausen (Miss Kathleen, Miss K)"]
+    public static let themes: [String: String] = ["G11": "Grade 11", "G12": "Grade 12"]
     public static let units: [Unit] = [
         Unit(code: "G11.1", title: "Atributos personales", status: "done", notes: "Aug–Sept: present tense, ser/estar, tener, gustar, adjectives."),
         Unit(code: "G11.2", title: "Viajes en el mundo hispano · Rutina y ocio", status: "done", notes: "Sept–Dec: reflexives, stem-changing verbs, a first future."),
@@ -236,7 +236,7 @@ public enum Spanish {
         func by(_ st: String) -> [String] { skills.filter { courseStatus[$0.id] == st }.map(\.name) }
         var lines = ["# Spanish ab initio: the course so far", "",
                      "Read from Schoology on 2026-11-09 (the grade 12 course and the archived grade 11 course). The tutor reads this file; correct it here when it is wrong.", "",
-                     "## Teachers", "", "- Grade 11: Ms. Barton.", "- Grade 12: Ms. Panhausen (also Miss Kathleen, Miss K). Grade 12 re-covers some of grade 11.", "",
+                     "## Teachers", "", "- Write the teachers here (the app never names them: course.md in the data folder keeps them). Grade 12 re-covers some of grade 11.", "",
                      "## Units", ""]
         lines += units.map { u in "- \(u.code.hasPrefix("G11") ? "Grade 11" : "Grade 12"), \(u.title) (\(u.status == "done" ? "done" : u.status == "partial" ? "now" : "next")): \(u.notes)" }
         lines += ["", "## Grammar", "", "- Taught: \(by("taught").joined(separator: ", ")).",

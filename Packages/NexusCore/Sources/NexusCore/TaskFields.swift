@@ -1,7 +1,7 @@
 import Foundation
 
 // The fields the iPad and iPhone could only show until now: waiting on, repeats, tags and the note. Written as the laptop
-// writes them (docs/data-format.md "Fields"): `waiting: {on: Ms Settle, since: 2026-10-01}`, `every: {freq: week, on: fri}`,
+// writes them (docs/data-format.md "Fields"): `waiting: {on: Ms Sutton, since: 2026-10-01}`, `every: {freq: week, on: fri}`,
 // `tags: [summative, lab]`, `note: |` with the text indented under it.
 
 extension YamlEdit {
@@ -14,7 +14,7 @@ extension YamlEdit {
         return scalar(t)
     }
 
-    /// `{on: Ms Settle, since: 2026-10-01}` from (key, value already written as YAML) pairs.
+    /// `{on: Ms Sutton, since: 2026-10-01}` from (key, value already written as YAML) pairs.
     public static func flowMap(_ pairs: [(String, String)]) -> String {
         "{" + pairs.map { "\($0.0): \($0.1)" }.joined(separator: ", ") + "}"
     }

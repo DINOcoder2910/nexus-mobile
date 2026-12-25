@@ -51,10 +51,10 @@ final class RemindersTests: XCTestCase {
     }
 
     func testATasksOwnReminderComesAtItsTime() throws {
-        let id = try add("Email Ms Settle", due: Days.add(today, 1))
+        let id = try add("Email Ms Sutton", due: Days.add(today, 1))
         let file = dir.appendingPathComponent("inbox.yaml")
         var text = try String(contentsOf: file, encoding: .utf8)
-        text = text.replacingOccurrences(of: "title: Email Ms Settle", with: "title: Email Ms Settle\n    remind: ['\(today) 18:00', 'not a time']")
+        text = text.replacingOccurrences(of: "title: Email Ms Sutton", with: "title: Email Ms Sutton\n    remind: ['\(today) 18:00', 'not a time']")
         try text.write(to: file, atomically: true, encoding: .utf8)
         let s = DataFolder.load(dir)
         XCTAssertEqual(s.tasks[id]?.remind, ["\(today) 18:00"])

@@ -820,8 +820,8 @@ enum TestHooks {
             let ex = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(store.today)), ("time", .string("23:00")), ("paper", .string("Paper 1")), ("room", .string("Hall B"))], folder: root)
             // the laptop put a school invite on it that waits on his answer (invites.rs): its Answer subtask, tagged rsvp
             if let examId = ex?["id"]?.string {
-                let src: JSONValue = .object([("url", .string("https://outlook.office.com/calendar/view/day/2026/12/14")), ("label", .string("School invite from Diana Soule"))])
-                let args: JSONValue = .object([("title", .string("Answer Diana Soule's invite: Room 207 Exam Accommodations")), ("parent", .string(examId)), ("tags", .array([.string("rsvp")])),
+                let src: JSONValue = .object([("url", .string("https://outlook.office.com/calendar/view/day/2026/12/14")), ("label", .string("School invite from Maya Reed"))])
+                let args: JSONValue = .object([("title", .string("Answer Maya Reed's invite: Room 12 Study Skills")), ("parent", .string(examId)), ("tags", .array([.string("rsvp")])),
                                                ("source", src), ("due", .string(store.today)), ("new", .bool(true))])
                 _ = try? b.call("duetDo", [("action", .string("add")), ("args", args), ("by", .string("school-invites"))], folder: root)
             }
@@ -876,7 +876,7 @@ enum TestHooks {
             + "          - {id: '802', title: Graded quiz, due: '\(before)', score: 8, max: 10}\n"
         try? FolderAccess.write(root.appendingPathComponent("classes/chemistry-hl/grades/grades.yaml"), grades)
         let ask: JSONValue = .object([("id", .string("w1")), ("what", .string("date")), ("title", .string("Titration lab write-up")),
-                                      ("due", .string(later)), ("time", .null), ("why", .string("Ms Settle: hand it in by Friday"))])
+                                      ("due", .string(later)), ("time", .null), ("why", .string("Ms Sutton: hand it in by Friday"))])
         let chat: JSONValue = .object([("kind", .string("whatsapp")), ("key", .string("chemclass")), ("label", .string("WhatsApp · Chem HL class")),
                                        ("link", .string("nexus://whatsapp/Chem%20HL%20class")), ("subject", .string("chemistry-hl")),
                                        ("upto", .number(1)), ("suggestions", .array([ask]))])

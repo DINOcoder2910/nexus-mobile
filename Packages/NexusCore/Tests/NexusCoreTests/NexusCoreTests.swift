@@ -32,7 +32,7 @@ final class FolderTests: XCTestCase {
         XCTAssertEqual(lab4.note, "Goggles and gloves.\nAsk the technician about the acid.\n")
         XCTAssertEqual(lab4.workstream, "beta")
         XCTAssertEqual(s.tasks["lab3"]?.plan, [PlanEntry(day: "2026-11-02", time: "15:00")])
-        XCTAssertEqual(s.tasks["lab7"]?.waitingOn, "Ms Settle")
+        XCTAssertEqual(s.tasks["lab7"]?.waitingOn, "Ms Sutton")
         XCTAssertEqual(s.tasks["lab7"]?.waitingSince, "2026-10-26")
         XCTAssertEqual(s.tasks["lab5"]?.doneOn, "2026-10-27")
         XCTAssertEqual(s.tasks["pz53"]?.done, true)

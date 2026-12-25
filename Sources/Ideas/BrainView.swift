@@ -480,7 +480,7 @@ struct BrainView: View {
             // Claude's memory (claude/memory/, claudemem.rs): one topic, as Brain › What Claude knows lists it
             ("claude/memory/MEMORY.md", "# What Claude remembers\n\n- [School](school.md): School\n"),
             // with where each fact came from (Dec 14 2026): the first seen three times, the second from a Claude chat
-            ("claude/memory/school.md", "# School\n\n- Takes Chemistry HL and Physics HL (\(Days.add(today, -3)))\n  - mail: [Your IB subjects confirmed](https://mail.google.com/mail/u/0/#all/18c9) (\(Days.add(today, -3)))\n  - recording: Chem class with Sumit Sir (\(Days.add(today, -2)))\n  - told: In the Claude panel (\(today))\n- Likes answers short, with the working shown (\(today))\n  - chat: [Plan my finals week](nexus://claude/c1765100000000) (\(today))\n"),
+            ("claude/memory/school.md", "# School\n\n- Takes Chemistry HL and Physics HL (\(Days.add(today, -3)))\n  - mail: [Your IB subjects confirmed](https://mail.google.com/mail/u/0/#all/18c9) (\(Days.add(today, -3)))\n  - recording: Chem class with Rohan Sir (\(Days.add(today, -2)))\n  - told: In the Claude panel (\(today))\n- Likes answers short, with the working shown (\(today))\n  - chat: [Plan my finals week](nexus://claude/c1765100000000) (\(today))\n"),
             ("brain/topics/Money ideas research.md", "---\nkind: topic\ntags: [Claude research, money]\nupdated: \(today)\n---\n\n# Money ideas research\n\nApify tools first (checked \(today)).\n"),
         ]
         for (rel, text) in files { try? FolderAccess.write(root.appendingPathComponent(rel), text) }

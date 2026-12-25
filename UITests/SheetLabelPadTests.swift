@@ -69,7 +69,7 @@ final class SheetLabelPadTests: XCTestCase {
         let name = el("label-title")
         XCTAssertTrue(name.waitForExistence(timeout: 8), "the label didn't open")
         name.tap()
-        name.typeText("Sumit Sir acids test\n")
+        name.typeText("Rohan Sir acids test\n")
         sleep(1)
         // the From section sits below Units: on a slow or short form it is not built until it is scrolled to (train 13 run 2)
         let someone = el("label-from-new")
@@ -80,9 +80,9 @@ final class SheetLabelPadTests: XCTestCase {
         }
         XCTAssertTrue(someone.waitForExistence(timeout: 5), "no Someone else… box under From")
         someone.tap()
-        someone.typeText("Sumit Sir\n")
+        someone.typeText("Rohan Sir\n")
         sleep(2)
-        XCTAssertTrue(el("label-from-Sumit Sir").waitForExistence(timeout: 8), "who it's from joins the list, ticked")
+        XCTAssertTrue(el("label-from-Rohan Sir").waitForExistence(timeout: 8), "who it's from joins the list, ticked")
         let kind = el("label-kind")
         if kind.waitForExistence(timeout: 5) {
             kind.tap()
@@ -95,7 +95,7 @@ final class SheetLabelPadTests: XCTestCase {
         tap("label-done", "no Done")
         sleep(2)
         hideKeyboard()
-        XCTAssertTrue(labelled("Sumit Sir acids test").waitForExistence(timeout: 10), "the sheet shows its new name")
+        XCTAssertTrue(labelled("Rohan Sir acids test").waitForExistence(timeout: 10), "the sheet shows its new name")
         shot("sheet-label-row")
     }
 }

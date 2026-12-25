@@ -248,7 +248,7 @@ final class SpanishTests: XCTestCase {
             XCTAssertEqual([got?.A.mark, got?.B.mark, got?.C.mark, got?.total], [n(obj(w["A"])["mark"]), n(obj(w["B"])["mark"]), n(obj(w["C"])["mark"]), n(w["total"])], "grade \(i)")
             XCTAssertEqual(got?.applied, strs(w["applied"]), "grade \(i)")
         }
-        let p0 = SpanishGrade.Prompt(id: "p-1", text: "Escribe un correo electrónico o un blog sobre tus vacaciones.", unit: "G12.1", types: ["correo electrónico", "blog"], source: "Ms. Panhausen", added: "2026-11-09")
+        let p0 = SpanishGrade.Prompt(id: "p-1", text: "Escribe un correo electrónico o un blog sobre tus vacaciones.", unit: "G12.1", types: ["correo electrónico", "blog"], source: "Ms Rivera", added: "2026-11-09")
         let text0 = s(list(list(g["wordCount"])[0])[0])
         let gp = SpanishGrade.gradePrompt(prompt: p0, text: "y", count: SpanishGrade.wordCount(text0), samples: [.init(A: 4, B: 5, C: 2, comment: "good", prompt: "", text: "Hola amigo.")])
         XCTAssertTrue(gp.hasPrefix(s(g["gradePrompt"]) + "\n"))
@@ -292,7 +292,7 @@ final class SpanishTests: XCTestCase {
         XCTAssertEqual([Spanish.courseStatus["verb.imperativo"], Spanish.courseStatus["verb.imperativo-neg"]], ["reteach", "reteach"])
         XCTAssertEqual([Spanish.courseStatus["verb.imperfecto"], Spanish.courseStatus["verb.subjuntivo"]], ["not-yet", "not-yet"])
         XCTAssertTrue(Spanish.skills.allSatisfy { s in Spanish.groups.contains { $0.id == s.group } && Spanish.statusWords[Spanish.courseStatus[s.id] ?? ""] != nil })
-        XCTAssertTrue(Spanish.course().contains("Ms. Panhausen") && !Spanish.course().contains("Miss P "))
+        XCTAssertTrue(Spanish.course().contains("the app never names them"), "this repo is public: the course names no teacher")
         XCTAssertEqual(Spanish.parseSkills("skills:\n  - { id: nope, status: taught }\n  - { id: gustar, status: weird }")["gustar"], "taught")
         for f in Spanish.setupFiles() where f.path.hasPrefix("study/decks/") {
             let p = StudyDeck.parse(f.text)

@@ -136,7 +136,7 @@ public struct TaskEditor {
         return try field(t, "sometime", value, in: s, message: words)
     }
 
-    /// its other places (`also: [northwestern, viral-doshi]`, one task several places): workstream ids, never its own home, each
+    /// its other places (`also: [robotics, theo-fenwick]`, one task several places): workstream ids, never its own home, each
     /// once; empty takes the key off
     public func setAlso(_ t: NexusTask, _ ids: [String], in s: Snapshot) throws -> Change {
         var keep: [String] = []
