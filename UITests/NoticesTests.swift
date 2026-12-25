@@ -103,6 +103,17 @@ class NoticesPadTests: XCTestCase {
         XCTAssertEqual(mail.value as? String, "0", "Study holds mail at first")
         mail.tap()
         shot("4-editor")
+        // the small model (Dec 23): off, never offered on Do not disturb; on, it takes his own words. (A Form's switch flips at its right end.)
+        XCTAssertFalse(app.switches["focus-model-dnd"].exists, "nothing gets through Do not disturb")
+        let model = app.switches["focus-model-study"].firstMatch
+        n = 0
+        while !(model.exists && model.isHittable) && n < 10 { form.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(model.exists, "the model's switch in Study")
+        XCTAssertEqual(model.value as? String, "0", "off until he turns it on")
+        model.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let brief = app.descendants(matching: .any).matching(identifier: "focus-brief-study").firstMatch
+        XCTAssertTrue(brief.waitForExistence(timeout: 10), "his own words, once it is on")
+        shot("5-editor-model")
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 10), "the editor closed after Save")
         let off = app.buttons["focus-off"].firstMatch
