@@ -172,9 +172,14 @@ class SnipStudyTests: XCTestCase {
 
     private func openTab(_ id: String) {
         let tab = app.buttons[id].firstMatch
+        // the tabs are near the top: swipe down to them first (reveal goes up first, and comes back only as far as it went)
+        var tries = 0
+        while !(tab.exists && tab.isHittable) && tries < 14 { app.swipeDown(velocity: .slow); tries += 1 }
         reveal(tab, 14)
         XCTAssertTrue(tab.exists && tab.isHittable, "no \(id)")
-        tab.tap()
+        // a tap while the class is still laying out can be lost
+        for _ in 0..<3 where !tab.isSelected { tab.tap(); sleep(1) }
+        XCTAssertTrue(tab.isSelected, "\(id) didn't open")
     }
 
     /// Scrolls the page until `e` shows (bounded, both ways).

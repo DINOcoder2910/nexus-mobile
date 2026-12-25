@@ -6,6 +6,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- A UI test that scrolls to something above where it is swipes down first: `reveal` (up n times, then down n) only comes back to where it began. After tapping a tab, check `isSelected`: a tap while the page is still laying out is lost (SnipStudyTests on the iPad, Dec 25, PR 249).
+
 - A page with a wide layout and a narrow one picks by its own width, and an iPhone on its side is 640 to 830 points wide: give `Device.isPhone` a lower bar than the iPad's 760, or it gets the narrow page in the middle with both sides empty (Time's dial, `WidthPhoneTests` "time 0.24", run 51694293601).
 - A fresh `Resources/Tools/learn.html` can change what a Learn page shows: a lesson with a film of its own has no Watch the video (LessonVideos `testLearnThisUnitAndItsVideo`, iPad and iPhone, run 51490380713), so after copying one run LessonVideosTests, LearnPadTests and their iPhone twins.
 - A new row over the Planner's days fails `testTheWeeksShape` (the first card must start high, and that is his wish, not only the test's): something that is often empty gets a small button in the head and takes its row once it holds something (the week's goals, PR 242, Dec 25). `down(to:)` stops as soon as a box is hittable, which can be at the very foot of the screen, where a tap gives it no keyboard: scroll on a little before typing (MoneyPadTests).
