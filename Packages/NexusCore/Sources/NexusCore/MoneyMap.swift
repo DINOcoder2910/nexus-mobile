@@ -184,6 +184,19 @@ public enum MoneyMap {
         return parts.isEmpty ? nil : parts.joined(separator: " + ")
     }
 
+    /// An amount as typed ("4.50", "$1,200", "4,50" on a keyboard with a decimal comma), above 0; nil when it isn't one.
+    public static func typedAmount(_ text: String) -> Double? {
+        var t = text.trimmingCharacters(in: .whitespaces)
+        for c in ["$", "₹", "€", "£", " "] { t = t.replacingOccurrences(of: c, with: "") }
+        if let i = t.lastIndex(of: ","), !t.contains("."), t.filter({ $0 == "," }).count == 1, t.distance(from: i, to: t.endIndex) <= 3 { t = t.replacingOccurrences(of: ",", with: ".") }
+        t = t.replacingOccurrences(of: ",", with: "")
+        guard !t.isEmpty, t.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }), let n = Double(t), n > 0 else { return nil }
+        return (n * 100).rounded() / 100
+    }
+
+    /// An entry's amount, a number or one written by hand ("$4.50").
+    public static func number(_ v: JSONValue?) -> Double? { v?.number ?? v?.string.flatMap(typedAmount) }
+
     private static func grouped(_ n: Int, indian: Bool) -> String {
         var rest = String(abs(n)), out = ""
         var take = 3
