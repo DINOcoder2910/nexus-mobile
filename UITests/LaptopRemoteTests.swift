@@ -80,6 +80,7 @@ class LaptopRemoteTests: XCTestCase {
         if sample.waitForExistence(timeout: 15) { sample.tap() }
         _ = app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 15)
         openSettings()
+        app.openSettingsSection("laptop")
 
         let open = el("laptop-remote-open")
         reveal(open)

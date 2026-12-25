@@ -5,7 +5,7 @@
 //   node tools/viewmap/gen.mjs --check          list what can't be placed (exit 1 when anything), changes nothing
 //   node tools/viewmap/gen.mjs --stale          exit 1 when the written file isn't what the code says now
 // What is read: the `Screen` enum and RootView.screenBody (App.swift), the sidebar's rows and foot icons and the iPhone's tabs and
-// More (Sidebar.swift, App.swift), Settings' sections (SettingsView.swift), and in every View: NavigationLink { SomeView(…) } (a
+// More (Sidebar.swift, App.swift), Settings' sections (SettingsView.swift, SettingsSections), and in every View: NavigationLink { SomeView(…) } (a
 // page pushed on top), .sheet/.fullScreenCover { SomeView(…) } (a page over it), go(.screen) / screen = .screen (a screen), and the
 // views it draws inside itself. A link built from a variable shows as the screen it sits in, not where it goes.
 import fs from 'fs';
@@ -104,12 +104,13 @@ export function mobileMap() {
   const LABEL = { workstream: 'A workstream', subject: 'A class', studyPage: 'A class › Study', oralPage: 'Spanish › Oral practice', studyTheme: 'Study › A theme', studyUnit: 'Study › A unit', bankQuestion: 'Question bank › A question', bank: 'Question bank', notebook: 'A notebook', school: 'A school’s page', learn: 'A class › Learn', boardSearch: 'Search boards', boards: 'Notebooks', files: 'Files', courses: 'Courses', exams: 'Exams', guide: 'How Nexus works' };
   const labelOf = (c) => title.get(c) ?? LABEL[c] ?? human(c);
 
-  // Settings: its sections (Section("…") or a header's Text, else its find words' name)
-  const settingsSrc = views.get('SettingsView')?.text ?? '';
+  // Settings: its sections, by the names their rows have (SettingsFind)
+  const settingsSrc = views.get('SettingsSections')?.text ?? '';
   const cards = [];
-  for (const m of settingsSrc.matchAll(/if shows\(W\.(\w+)\) \{/g)) {
-    const b = blockAt(settingsSrc, m.index + m[0].length - 1).text;
-    const h = /Section\("([^"]+)"\)/.exec(b)?.[1] ?? /header: \{ Text\("([^"]+)"\)/.exec(b)?.[1] ?? /Label\("([^"]+)"/.exec(b)?.[1] ?? human(m[1]);
+  const finds = fs.readFileSync(path.join(root, 'Packages/NexusCore/Sources/NexusCore/SettingsFind.swift'), 'utf8');
+  const names = new Map([...finds.matchAll(/\.init\(key: "(\w+)", name: "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+  for (const m of settingsSrc.matchAll(/if shows\(W\.(\w+)\)/g)) {
+    const h = names.get(m[1]) ?? human(m[1]);
     cards.push(h);
   }
 

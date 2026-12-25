@@ -62,6 +62,7 @@ final class IdeasTests: XCTestCase {
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10) && settings.isHittable, "no Settings icon at the sidebar's foot")
         settings.tap()
+        app.openSettingsSection("usage")
         let credits = app.staticTexts["Anthropic API credits"].firstMatch
         _ = credits.waitForExistence(timeout: 10)
         for _ in 0..<12 where !(credits.exists && credits.isHittable) { app.swipeUp() }

@@ -38,6 +38,7 @@ final class TokenUseTests: XCTestCase {
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 15), "no Settings icon at the sidebar's foot")
         settings.tap()
+        app.openSettingsSection("usage")
         let link = app.buttons["usage.tokens"].firstMatch
         _ = link.waitForExistence(timeout: 10)
         for _ in 0..<14 where !(link.exists && link.isHittable) { app.swipeUp() }

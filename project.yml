@@ -42,6 +42,9 @@ targets:
       # the laptop's study tools (tools/study-tools/copy.mjs): the VSEPR chart, Enthalpies, Molecules, until the laptop sends its own
       - path: Resources/Tools
         type: folder
+      # the Browser's Watching mode in the page (tools/shared-cases/copy.sh): the laptop's watch.js, run by Sources/Web/Watching.swift
+      - path: Resources/Watch
+        type: folder
       # what his own tools run in (tools/mytools/build.mjs): the laptop's frames, runtime and the Nexus css a tool uses
       - path: Resources/MyTools
         type: folder

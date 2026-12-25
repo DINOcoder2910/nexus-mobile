@@ -34,6 +34,8 @@ public enum SettingsFind {
         .init(key: "widgets", name: "Widgets", words: "widgets home screen"),
         .init(key: "about", name: "About", words: "about version day starts midnight hour install expires reinstall sideloadly"),
     ]
+    /// a section's name by its key
+    public static func name(of key: String) -> String { sections.first { $0.key == key }?.name ?? "Settings" }
     /// a section's words by its key
     public static func words(of key: String) -> String { sections.first { $0.key == key }?.words ?? "" }
     /// the sections a query finds, the way the find field shows them (all of them for no words)

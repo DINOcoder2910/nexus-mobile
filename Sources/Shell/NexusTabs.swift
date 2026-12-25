@@ -721,6 +721,11 @@ final class WebTabsDelegate: NSObject, WKUIDelegate, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        // (Dec 24 2026) Watching mode: the show's own page opens in this tab, an advert is stopped, and no window opens
+        if let w = BrowserModel.page(tab).watching {
+            w.window(navigationAction.request.url?.absoluteString ?? "")
+            return nil
+        }
         guard let u = navigationAction.request.url else { return nil }
         if EmailLink.isOne(u.absoluteString) { MailLinks.follow(u); return nil }
         if WebLists.opensApp(u) { askApp(u, on: webView); return nil }

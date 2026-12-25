@@ -54,6 +54,8 @@ final class ClaudeNow {
     private(set) var settings = ClaudeJobs.Settings()
     private(set) var spent = 0.0
     private(set) var cloud: (updated: String, jobs: [ClaudeJobs.CloudJob])?
+    /// the user's own automations (automations/<id>.json, set up and run on the laptop or the G14; only read here)
+    private(set) var autos: [ClaudeDay.Auto] = []
 
     /// today's brief's needs (an older brief counts none): the sidebar's number beside Claude, Home's card
     func needsToday(_ today: String) -> [Need] { sweep?.day == today ? sweep?.needs ?? [] : [] }
@@ -69,12 +71,13 @@ final class ClaudeNow {
     }
 
     func load(_ store: NexusStore) async {
-        guard store.snapshot.isDataFolder else { did = []; sweep = nil; read = true; return }
+        guard store.snapshot.isDataFolder else { did = []; sweep = nil; autos = []; read = true; return }
         let folder = store.folder
         do {
             let both = try await Task.detached(priority: .userInitiated) {
                 (try SharedBackend.shared.call("claudeDid", [("days", .number(3))], folder: folder),
-                 try SharedBackend.shared.call("claudeSweep", [], folder: folder))
+                 try SharedBackend.shared.call("claudeSweep", [], folder: folder),
+                 try? SharedBackend.shared.call("autoList", [], folder: folder))
             }.value
             var out: [Did] = []
             for l in both.0["list"]?.array ?? [] {
@@ -86,6 +89,7 @@ final class ClaudeNow {
             }
             did = out
             sweep = Self.sweep(both.1["latest"])
+            autos = ClaudeDay.autos(both.2)
             if let t = both.1["times"]?.array?.compactMap(\.string), !t.isEmpty { times = t }
             note = nil
         } catch {
@@ -126,17 +130,19 @@ final class ClaudeNow {
     func undo(_ d: Did, store: NexusStore) async {
         busy = true
         defer { busy = false }
+        var failed: String?
         do {
-            let r = try await Task.detached(priority: .userInitiated) { [folder = store.folder, by = Device.isPhone ? "iphone" : "ipad", change = d.change] in
+            _ = try await Task.detached(priority: .userInitiated) { [folder = store.folder, by = Device.isPhone ? "iphone" : "ipad", change = d.change] in
                 try SharedBackend.shared.call("duetUndo", [("id", .string(change)), ("by", .string(by))], folder: folder)
             }.value
-            note = r["words"]?.string ?? "Undone"
             store.reload()
             store.didWrite()
         } catch {
-            note = "\(error)"
+            failed = "Couldn't undo it: \(error)"
         }
+        // (the row itself says Undone; only what went wrong needs words, and reading again would clear them)
         await load(store)
+        if let failed { note = failed }
     }
 
     static func sweep(_ s: JSONValue?) -> Sweep? {

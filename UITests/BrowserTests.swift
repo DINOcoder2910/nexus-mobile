@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, NC/TabNotes.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift, NC/Quizlet.swift
+// covers: Sources/Web/**, NC/WebLists.swift, NC/TabNotes.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift, NC/Quizlet.swift, NC/WebCarry.swift, NC/WebHistory.swift
 import XCTest
 import UIKit
 
@@ -260,8 +260,13 @@ class BrowserTests: XCTestCase {
         XCTAssertFalse((address.value as? String ?? "").contains("translate.goog"), "Show original didn't go back to the page")
         el("browser-start").tap()
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 5), "the start page didn't come back")
-        XCTAssertTrue(el("browser-folder-Bookmarks").exists, "the Bookmarks folder isn't listed")
+        // (Dec 23 2026) the bookmarks by folder are in the library, behind the start page's door
+        let door = el("browser-door-bookmarks")
+        XCTAssertTrue(door.waitForExistence(timeout: 5), "no Bookmarks door on the start page")
+        door.tap()
+        XCTAssertTrue(el("browser-folder-Bookmarks").waitForExistence(timeout: 5), "the Bookmarks folder isn't listed")
         shot("browser-bookmarks")
+        el("browser-library-close").tap()
         // the class's page lists the sites pinned to it (the iPad's sidebar has the class)
         if phone { return }
         let chem = app.staticTexts["Chemistry HL"].firstMatch

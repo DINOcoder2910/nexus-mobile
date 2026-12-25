@@ -38,6 +38,7 @@ final class TokenUsePhoneTests: XCTestCase {
         }
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings on Go")
         settings.tap()
+        app.openSettingsSection("usage")
         let link = app.buttons["usage.tokens"].firstMatch
         _ = link.waitForExistence(timeout: 10)
         for _ in 0..<18 where !(link.exists && link.isHittable) { app.swipeUp() }

@@ -2,222 +2,271 @@ import SwiftUI
 import UniformTypeIdentifiers
 import NexusCore
 
-/// Settings: which data folder the app reads, and what it found there.
+/// Settings (Dec 23 2026, the laptop's "calmest screen"): it opens on what needs him, each with the one press that fixes it, or one
+/// line when all is well. Under it the sections in a few named groups: on a wide iPad a list with the chosen section beside it, on the
+/// iPhone and in a narrow window rows that each open a page. The rules are NexusCore's SettingsNeeds and SettingsGroups.
 struct SettingsView: View {
     @Environment(NexusStore.self) private var store
-    @State private var picking = false
-    @State private var confirmSample = false
-    @AppStorage(Days.dayStartKey) private var dayStart = 4
+    @Environment(SyncService.self) private var sync
+    @Environment(CalendarStore.self) private var cal
+    @Environment(ReminderCenter.self) private var reminders
+    @Environment(\.horizontalSizeClass) private var size
     @State private var find = ""
-    /// the part of Settings on screen (nil: all of it)
-    @State private var part: String?
+    /// the section beside the list (wide only; nil: the first that needs him)
+    @State private var chosen: String?
+    @State private var width: CGFloat?
+    /// counted once the screen is up: comparing every key with every other takes a moment
+    @State private var clashes: Int?
 
-    /// Settings in six parts, so nothing is more than a tap and a short page away (it was one page, twenty screens long)
-    private static let parts: [(name: String, icon: String, keys: Set<String>)] = [
-        ("This app", "square.grid.2x2", ["folder", "shortcuts", "notes", "look", "about"]),
-        ("Devices", "laptopcomputer.and.iphone", ["sync", "laptop", "share", "smarthome"]),
-        ("Calendar", "calendar", ["calendar", "reminders"]),
-        ("Claude", "sparkle", ["claude", "duet", "actions", "usage", "chat", "tutor"]),
-        ("Recordings", "waveform", ["recordings"]),
-        ("Widgets", "square.stack", ["live", "widgets"]),
-    ]
+    /// the sections that open a screen of their own
+    static let apart: Set<String> = ["smarthome", "shortcuts", "duet"]
 
-    /// the words each section answers to, for the find field (as the laptop's Settings find): every word typed must be among them.
-    /// Each section's words differ, so a section is found by its words in `all`
-    private enum W {
-        // (the words live in NexusCore SettingsFind.sections, so ⌘K's settings + Tab finds what this field finds)
-        static let folder = SettingsFind.words(of: "folder")
-        static let shortcuts = SettingsFind.words(of: "shortcuts")
-        static let notes = SettingsFind.words(of: "notes")
-        static let look = SettingsFind.words(of: "look")
-        static let sync = SettingsFind.words(of: "sync")
-        static let laptop = SettingsFind.words(of: "laptop")
-        static let calendar = SettingsFind.words(of: "calendar")
-        static let reminders = SettingsFind.words(of: "reminders")
-        static let share = SettingsFind.words(of: "share")
-        static let claude = SettingsFind.words(of: "claude")
-        static let duet = SettingsFind.words(of: "duet")
-        static let actions = SettingsFind.words(of: "actions")
-        static let usage = SettingsFind.words(of: "usage")
-        static let chat = SettingsFind.words(of: "chat")
-        static let tutor = SettingsFind.words(of: "tutor")
-        static let recordings = SettingsFind.words(of: "recordings")
-        static let live = SettingsFind.words(of: "live")
-        static let widgets = SettingsFind.words(of: "widgets")
-        static let about = SettingsFind.words(of: "about")
-        static let smarthome = SettingsFind.words(of: "smarthome")
-        static let all = SettingsFind.sections.map(\.words)
-    }
-    /// a section shows when every word typed is among its words; with none matching as written, one typo off (SettingsFind)
-    private func shows(_ words: String) -> Bool {
-        guard let i = W.all.firstIndex(of: words) else { return true }
-        if find.isEmpty, let part, let p = Self.parts.first(where: { $0.name == part }) { return p.keys.contains(SettingsFind.sections[i].key) }
-        return SettingsFind.shown(find, W.all)[i]
+    /// room for the list and a section side by side; never on the iPhone, nor in a narrow window or beside the sidebar held upright
+    private var wide: Bool { !Device.isPhone && size == .regular && (width ?? 1000) >= 680 }
+
+    var body: some View {
+        let facts = SettingsFacts.now(store: store, sync: sync, calendar: cal, reminders: reminders, clashes: clashes)
+        let needs = SettingsNeeds.needs(facts, now: Date())
+        let marks = SettingsNeeds.marks(facts, needs: needs)
+        let line = SettingsNeeds.line(facts, needs: needs)
+        Group {
+            if wide {
+                beside(needs, marks, line)
+            } else if find.isEmpty {
+                pages(needs, marks, line)
+            } else {
+                SettingsForm(keys: foundKeys)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Kit.page)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $find, placement: Device.isPhone ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Find a setting")
+        // ⌘K's settings + Tab: the words it was opened with
+        .onAppear { takeFind() }
+        .onChange(of: store.settingsFind) { _, _ in takeFind() }
+        .task {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            clashes = ShortcutConflicts.errorCount(ShortcutConflicts.compute(ShortcutCenter.shared.ipad))
+        }
     }
 
     private func takeFind() {
         guard let q = store.settingsFind else { return }
-        part = nil
         store.settingsFind = nil
         find = q
     }
 
-    private var partsBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                partChip(nil, "All", nil)
-                ForEach(Self.parts, id: \.name) { p in partChip(p.name, p.name, p.icon) }
+    /// every section the words find, together
+    private var foundKeys: Set<String> { Set(SettingsFind.found(find).map(\.key)) }
+
+    /// the iPad: what needs him across the top, the list, and the section beside it
+    private func beside(_ needs: [SettingsNeeds.Need], _ marks: [String: SettingsNeeds.Mark], _ line: String) -> some View {
+        let open: String = chosen ?? SettingsGroups.start(needs, apart: Self.apart)
+        return VStack(spacing: 0) {
+            if find.isEmpty {
+                SettingsHead(needs: needs, line: line, most: 3, wide: true) { chosen = $0 }
+                    .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 8)
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            HStack(spacing: 0) {
+                ScrollView {
+                    SettingsList(groups: SettingsGroups.found(find), marks: marks, open: find.isEmpty ? open : nil) { key in
+                        // (a section picked while finding: that one alone)
+                        find = ""
+                        chosen = key
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                }
+                .accessibilityIdentifier("settings-parts")
+                .frame(width: 272)
+                SettingsForm(keys: find.isEmpty ? [open] : foundKeys)
+                    .id(find.isEmpty ? open : "found")
+            }
         }
-        .background(Kit.page)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("settings-parts")
+        // (the section stays put when its need is met)
+        .onAppear { if chosen == nil { chosen = open } }
     }
 
-    private func partChip(_ id: String?, _ name: String, _ icon: String?) -> some View {
-        let on = part == id
-        return Button { withAnimation(Kit.snap) { part = id } } label: {
-            HStack(spacing: 6) {
-                if let icon { Image(systemName: icon).font(.system(size: 13, weight: .medium)) }
-                Text(name).font(.nx(.subheadline, .medium)).lineLimit(1)
+    /// the iPhone and a narrow window: what needs him, then the groups' rows
+    private func pages(_ needs: [SettingsNeeds.Need], _ marks: [String: SettingsNeeds.Mark], _ line: String) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SettingsHead(needs: needs, line: line, most: 4, wide: false) { _ in }
+                SettingsList(groups: SettingsGroups.all, marks: marks, open: nil, pick: nil)
             }
-            .foregroundStyle(on ? Theme.accent : Kit.ink)
-            .padding(.horizontal, 12).frame(height: 34)
-            .background(on ? Kit.accentWash : Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 24)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("settings-part-" + (id ?? "all"))
+        .accessibilityIdentifier("settings-parts")
     }
+}
+
+/// One section on a page of its own.
+struct SettingsPage: View {
+    let key: String
+
+    var body: some View {
+        SettingsForm(keys: [key])
+            .navigationTitle(SettingsFind.name(of: key))
+            .navigationBarTitleDisplayMode(.inline)
+            .titleOnScroll(SettingsFind.name(of: key), on: !Self.otherHead.contains(key))
+    }
+
+    /// pages whose first heading isn't the page's own name, so the bar says it from the start
+    private static let otherHead: Set<String> = ["live", "share", "folder"]
+}
+
+/// Sections' settings on the page itself: words left, control right, a line between.
+struct SettingsForm: View {
+    let keys: Set<String>
+
+    var body: some View {
+        Form { SettingsSections(keys: keys).listRowBackground(Kit.page) }
+    }
+}
+
+/// Settings' sections, those in `keys`, in one order.
+struct SettingsSections: View {
+    let keys: Set<String>
+
+    /// (tools/viewmap/gen.mjs reads each `if shows(W.…)`; the words that find them live in NexusCore SettingsFind.sections)
+    private enum W {
+        static let folder = "folder", shortcuts = "shortcuts", notes = "notes", look = "look", about = "about"
+        static let sync = "sync", laptop = "laptop", share = "share", smarthome = "smarthome"
+        static let calendar = "calendar", reminders = "reminders", live = "live", widgets = "widgets"
+        static let claude = "claude", duet = "duet", actions = "actions", usage = "usage", chat = "chat", tutor = "tutor", recordings = "recordings"
+    }
+    private func shows(_ key: String) -> Bool { keys.contains(key) }
+
+    var body: some View {
+        day
+        connected
+        claude
+        app
+        if keys.isEmpty {
+            Section { Text("No setting has that.").foregroundStyle(.secondary).accessibilityIdentifier("settings-none") }
+        }
+    }
+
+    @ViewBuilder private var day: some View {
+        if shows(W.calendar) { CalendarSettings() }
+        if shows(W.reminders) { ReminderSettingsView() }
+        if shows(W.live) { LiveActivitySettings() }
+        if shows(W.widgets) { WidgetSettings() } // the Home Screen widgets (WidgetShare.swift)
+    }
+
+    @ViewBuilder private var connected: some View {
+        if shows(W.sync) { SyncSettings() }
+        if shows(W.laptop) { LaptopSettings() }
+        if shows(W.share) { ShareSettings() }
+        if shows(W.smarthome) { Section {
+            NavigationLink { SmartHomeView() } label: { Label("Smart home", systemImage: "lightbulb") }
+                .accessibilityIdentifier("settings-smarthome")
+        } footer: {
+            Text("Your lights on your home Wi-Fi, schedules and the wake-up light, through the G14.")
+        } }
+    }
+
+    @ViewBuilder private var claude: some View {
+        if shows(W.claude) { ClaudeSettings() }
+        if shows(W.chat) { ClaudeChatSettings() }
+        if shows(W.tutor) { TutorSettings() }
+        if shows(W.recordings) { RecordingSettings() }
+        if shows(W.usage) { UsageSettings() }
+        // What Claude did and your Actions moved out of Settings into History (Dec 10 2026): one line here opens it on Claude
+        if shows(W.duet) || shows(W.actions) { Section {
+            NavigationLink { ActionsView(start: .claude) } label: { Label("What Claude did", systemImage: "clock.arrow.circlepath") }
+                .accessibilityIdentifier("settings-history")
+        } footer: {
+            Text("Every change a Claude made, beside yours and each Nexus update, is in History (the sidebar; More on the iPhone), each with Undo.")
+        } }
+    }
+
+    @ViewBuilder private var app: some View {
+        if shows(W.look) { GlassSettings() }
+        if shows(W.notes) { NotesSettings() }
+        if shows(W.shortcuts) { Section {
+            NavigationLink { ShortcutsView() } label: { Label("Shortcuts", systemImage: "keyboard") }
+        } footer: {
+            Text("Every key and gesture that does something in Nexus, on the iPad and on the laptop, and changing them.")
+        } }
+        if shows(W.folder) { FolderSettings() }
+        if shows(W.about) { AboutSettings() }
+    }
+}
+
+/// Settings › Data folder: which folder the app reads, and what it found there.
+struct FolderSettings: View {
+    @Environment(NexusStore.self) private var store
+    @State private var picking = false
+    @State private var confirmSample = false
 
     var body: some View {
         let s = store.snapshot
-        Form {
-            if shows(W.smarthome) { Section {
-                NavigationLink { SmartHomeView() } label: { Label("Smart home", systemImage: "lightbulb") }
-                    .accessibilityIdentifier("settings-smarthome")
-            } footer: {
-                Text("Your lights on your home Wi-Fi, schedules and the wake-up light, through the G14.")
-            } }
-
-            if shows(W.folder) { Section {
-                LabeledContent("Folder", value: store.folderName)
-                if s.isDataFolder {
-                    LabeledContent("Workstreams", value: "\(s.workstreams.count) in \(s.groups.count) groups")
-                    LabeledContent("Tasks", value: "\(store.planning.open.count) open")
-                    LabeledContent("Read", value: s.loadedAt.formatted(date: .omitted, time: .standard))
-                } else {
-                    Text("No Nexus data folder here yet (it needs a nexus.yaml).").foregroundStyle(.secondary)
-                }
-                if let why = s.readOnlyReason { Label(why, systemImage: "lock").foregroundStyle(.secondary) }
-                Button("Read the folder again") { store.reload() }
-            } header: { Text("Data folder") } footer: {
-                Text("Nexus on the \(Device.name) works on the same plain files as on the laptop. Every change is a small edit to one tasks.yaml, so the laptop sees exactly what changed.")
-            }
-
-            Section {
-                Button("Use a folder from Files…") { picking = true }
-                if store.pickedFolder { Button("Go back to \(Device.defaultFolder)") { store.useDefaultFolder() } }
-                if !s.isDataFolder && !store.pickedFolder { Button("Fill it with sample data to try the app") { confirmSample = true } }
-            } footer: {
-                Text("Sync (below) keeps this folder the same as the laptop's through the hub on the G14. You can also copy a data folder into \(Device.defaultFolder) with the Files app, or pick a folder another app keeps in sync.")
-            } }
-
-            if shows(W.shortcuts) { Section {
-                NavigationLink {
-                    ShortcutsView()
-                } label: {
-                    LabeledContent {
-                        let n = ShortcutConflicts.errorCount(ShortcutConflicts.compute(ShortcutCenter.shared.ipad))
-                        if n > 0 { Text(n == 1 ? "1 conflict" : "\(n) conflicts").foregroundStyle(.red) }
-                    } label: {
-                        Label("Shortcuts", systemImage: "keyboard")
-                    }
-                }
-            } footer: {
-                Text("Every key and gesture that does something in Nexus, on the iPad and on the laptop, and changing them.")
-            } }
-
-            if shows(W.notes) { NotesSettings() }
-
-            if shows(W.look) { GlassSettings() }
-
-            if shows(W.sync) { SyncSettings() }
-
-            if shows(W.laptop) { LaptopSettings() }
-
-            if shows(W.calendar) { CalendarSettings() }
-
-            if shows(W.reminders) { ReminderSettingsView() }
-
-            if shows(W.share) { ShareSettings() }
-
-            if shows(W.claude) { ClaudeSettings() }
-
-            // What Claude did and your Actions moved out of Settings into History (Dec 10 2026): one line here opens it on Claude
-            if shows(W.duet) || shows(W.actions) { Section {
-                NavigationLink { ActionsView(start: .claude) } label: { Label("What Claude did", systemImage: "clock.arrow.circlepath") }
-                    .accessibilityIdentifier("settings-history")
-            } footer: {
-                Text("Every change a Claude made, beside yours and each Nexus update, is in History (the sidebar; More on the iPhone), each with Undo.")
-            } }
-
-            if shows(W.usage) { UsageSettings() }
-
-            if shows(W.chat) { ClaudeChatSettings() }
-
-            if shows(W.tutor) { TutorSettings() }
-
-            if shows(W.recordings) { RecordingSettings() }
-
-            if shows(W.live) { LiveActivitySettings() }
-            if shows(W.widgets) { WidgetSettings() } // the Home Screen widgets (WidgetShare.swift)
-
-            if !W.all.contains(where: { shows($0) }) {
-                Section { Text("No setting has that.").foregroundStyle(.secondary).accessibilityIdentifier("settings-none") }
-            }
-
-            if !s.problems.isEmpty && part == nil {
-                Section("Things to check") {
-                    ForEach(s.problems) { p in
-                        VStack(alignment: .leading) {
-                            Text(p.file).font(.callout.monospaced())
-                            Text(p.message).font(.nx(.caption)).foregroundStyle(.secondary)
-                        }
+        if !s.problems.isEmpty {
+            Section("Things to check") {
+                ForEach(s.problems) { p in
+                    VStack(alignment: .leading) {
+                        Text(p.file).font(.callout.monospaced())
+                        Text(p.message).font(.nx(.caption)).foregroundStyle(.secondary)
                     }
                 }
             }
-
-            if shows(W.about) { Section("About") {
-                LabeledContent("Version", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?")
-                // the sideloaded install's last day (Sources/Common/ThisInstall.swift)
-                InstallUntilRow()
-                // until this hour it is still the day before (a task ticked at 1 am lands on the evening's day), as on the laptop
-                Picker("Day starts at", selection: Binding(get: { dayStart }, set: { h in
-                    dayStart = h
-                    Days.dayStartHour = h
-                    store.reload()
-                })) {
-                    ForEach(Days.dayStartHours, id: \.self) { h in Text(h == 0 ? "Midnight" : "\(h):00").tag(h) }
+        }
+        Section {
+            LabeledContent("Folder", value: store.folderName)
+            if s.isDataFolder {
+                LabeledContent("Workstreams", value: "\(s.workstreams.count) in \(s.groups.count) groups")
+                LabeledContent("Tasks", value: "\(store.planning.open.count) open")
+                LabeledContent("Read", value: s.loadedAt.formatted(date: .omitted, time: .standard))
+            } else {
+                Text("No Nexus data folder here yet (it needs a nexus.yaml).").foregroundStyle(.secondary)
+            }
+            if let why = s.readOnlyReason { Label(why, systemImage: "lock").foregroundStyle(.secondary) }
+            Button("Read the folder again") { store.reload() }
+        } header: { Text("Data folder") } footer: {
+            Text("Nexus on the \(Device.name) works on the same plain files as on the laptop. Every change is a small edit to one tasks.yaml, so the laptop sees exactly what changed.")
+        }
+        Section {
+            Button("Use a folder from Files…") { picking = true }
+                .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
+                    if case .success(let url) = result { store.useFolder(url) }
                 }
-                .accessibilityIdentifier("settings-day-start")
-            } }
+            if store.pickedFolder { Button("Go back to \(Device.defaultFolder)") { store.useDefaultFolder() } }
+            if !s.isDataFolder && !store.pickedFolder {
+                Button("Fill it with sample data to try the app") { confirmSample = true }
+                    .confirmationDialog("Make a sample data folder here?", isPresented: $confirmSample) {
+                        Button("Make sample data") { store.makeSample() }
+                    } message: { Text("It writes a few example workstreams and tasks into \(store.folderName). It never overwrites a file.") }
+            }
+        } footer: {
+            Text("Sync keeps this folder the same as the laptop's through the hub on the G14. You can also copy a data folder into \(Device.defaultFolder) with the Files app, or pick a folder another app keeps in sync.")
         }
-        .navigationTitle("Settings")
-        // in the bar: the parts' bar under it left a large title's room empty, with no title in it
-        .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .top, spacing: 0) { if find.isEmpty { partsBar } }
-        .searchable(text: $find, prompt: "Find a setting")
-        // ⌘K's settings + Tab: the words it was opened with
-        .onAppear { takeFind() }
-        .onChange(of: store.settingsFind) { _, _ in takeFind() }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result { store.useFolder(url) }
+    }
+}
+
+/// Settings › About: the version, how long this install works, and when a day starts.
+struct AboutSettings: View {
+    @Environment(NexusStore.self) private var store
+    @AppStorage(Days.dayStartKey) private var dayStart = 4
+
+    var body: some View {
+        Section("About") {
+            LabeledContent("Version", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?")
+            // the sideloaded install's last day (Sources/Common/ThisInstall.swift)
+            InstallUntilRow()
+            // until this hour it is still the day before (a task ticked at 1 am lands on the evening's day), as on the laptop
+            Picker("Day starts at", selection: Binding(get: { dayStart }, set: { h in
+                dayStart = h
+                Days.dayStartHour = h
+                store.reload()
+            })) {
+                ForEach(Days.dayStartHours, id: \.self) { h in Text(h == 0 ? "Midnight" : "\(h):00").tag(h) }
+            }
+            .accessibilityIdentifier("settings-day-start")
         }
-        .confirmationDialog("Make a sample data folder here?", isPresented: $confirmSample) {
-            Button("Make sample data") { store.makeSample() }
-        } message: { Text("It writes a few example workstreams and tasks into \(store.folderName). It never overwrites a file.") }
     }
 }
 
