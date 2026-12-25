@@ -85,7 +85,7 @@ final class VoiceLoopTests: XCTestCase {
 
     // MARK: the words that stand
 
-    func testWordsStandWhenTwoTextsAgree() {
+    func testWordsStandWhenTwoTextsAgree() async {
         var w = HearingWords()
         XCTAssertEqual(w.heard("Open"), .init(""))
         XCTAssertEqual(w.heard("Open tribe"), .init("Open"))
@@ -97,7 +97,7 @@ final class VoiceLoopTests: XCTestCase {
         XCTAssertEqual(w.loose, "")
     }
 
-    func testAPauseEndsTheStretch() {
+    func testAPauseEndsTheStretch() async {
         var w = HearingWords()
         XCTAssertNil(w.end())
         _ = w.heard("scroll down")
@@ -113,7 +113,7 @@ final class VoiceLoopTests: XCTestCase {
         XCTAssertEqual(w.end(), .init("Yes", still: true, end: true))
     }
 
-    func testClaudesWordsComeOutInLines() {
+    func testClaudesWordsComeOutInLines() async {
         var l = VoiceLoop.Lines()
         XCTAssertEqual(l.add("cli"), [])
         XCTAssertEqual(l.add("ck 3\n\ntype"), ["click 3"])

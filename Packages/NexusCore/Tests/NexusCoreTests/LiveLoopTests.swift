@@ -44,7 +44,7 @@ final class LiveLoopTests: XCTestCase {
         if let t = w.end() { l.hear(t) }
     }
 
-    func testPlacesOpenAtOnceAndTheRestGoesToClaudeAtThePause() throws {
+    func testPlacesOpenAtOnceAndTheRestGoesToClaudeAtThePause() async throws {
         let l = try make()
         var w = HearingWords()
         for t in ["Open", "Open planner", "Open planner and", "Open planner and add", "Open planner and add milk", "Open planner and add milk to"] { if let x = w.heard(t) { l.hear(x) } }
@@ -59,7 +59,7 @@ final class LiveLoopTests: XCTestCase {
         XCTAssertEqual(app.log.last, "back")
     }
 
-    func testAPlaceNexusDoesntHaveAndPlainWordsKeepHisCommas() throws {
+    func testAPlaceNexusDoesntHaveAndPlainWordsKeepHisCommas() async throws {
         let l = try make()
         say(l, "Open the lab report")
         XCTAssertEqual(app.log, ["send Open the lab report"])
@@ -68,7 +68,7 @@ final class LiveLoopTests: XCTestCase {
         XCTAssertEqual(app.log.last, "send Add milk, eggs and bread")
     }
 
-    func testWhatHeSaysWhileClaudeAnswersGoesNext() throws {
+    func testWhatHeSaysWhileClaudeAnswersGoesNext() async throws {
         let l = try make()
         app.busy = true
         say(l, "What is due on Friday?")
@@ -81,7 +81,7 @@ final class LiveLoopTests: XCTestCase {
         XCTAssertEqual(app.log.count, 1)
     }
 
-    func testWaitUntilISayGo() throws {
+    func testWaitUntilISayGo() async throws {
         let l = try make()
         l.waitForGo = true
         say(l, "Plan my evening")
@@ -95,7 +95,7 @@ final class LiveLoopTests: XCTestCase {
         XCTAssertEqual(l.held, [])
     }
 
-    func testAnswersStopUndoAndFillers() throws {
+    func testAnswersStopUndoAndFillers() async throws {
         let l = try make()
         say(l, "Accept")
         XCTAssertEqual(app.log, ["send Accept"], "nothing waits: just words")
@@ -119,7 +119,7 @@ final class LiveLoopTests: XCTestCase {
         XCTAssertEqual(app.log.last, "halt", "what waited was dropped too")
     }
 
-    func testOnlyASurePlaceOpens() {
+    func testOnlyASurePlaceOpens() async {
         let t = ["Home", "Planner", "Tasks", "Search boards", "Ideas", "Mail", "Chemistry HL", "Chemistry HL › Tasks", "Chemistry HL › Question bank",
                  "Physics HL", "Physics HL › Tasks", "Physics HL › Question bank", "3D printer", "Economics", "Economics › Tasks"]
         func name(_ s: String) -> String? { LivePlace.pick(s, among: t).map { t[$0] } }

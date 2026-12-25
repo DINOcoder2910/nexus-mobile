@@ -106,12 +106,12 @@ final class NexusLinksTests: XCTestCase {
 
     /// An email link fills a new email in, as the laptop's readMailto (Dec 22 2026)
     func testEmailLinkFillsANewEmail() {
-        let link = "mailto:ada+plc@school.example,grace@school.example?subject=PLC%20course%20%26%20page&cc=viral@school.example&BCC=me2@example.com&body=Hi%20Ada%2C%0D%0A%0D%0AIt%20is%20up%3A%20100%25.&attach=C%3A%5Csecret.txt"
+        let link = "mailto:ada+plc@school.example,grace@school.example?subject=PLC%20course%20%26%20page&cc=theo@school.example&BCC=me2@example.com&body=Hi%20Ada%2C%0D%0A%0D%0AIt%20is%20up%3A%20100%25.&attach=C%3A%5Csecret.txt"
         let d = EmailLink.draft(link)
         XCTAssertEqual(d?.kind, .new)
         XCTAssertEqual(d?.to, "ada+plc@school.example,grace@school.example")
         XCTAssertEqual(d?.subject, "PLC course & page")
-        XCTAssertEqual(d?.cc, "viral@school.example")
+        XCTAssertEqual(d?.cc, "theo@school.example")
         XCTAssertEqual(d?.bcc, "me2@example.com")
         XCTAssertEqual(d?.body, "Hi Ada,\n\nIt is up: 100%.")
         XCTAssertEqual(d?.files.count, 0, "a link never brings a file")
