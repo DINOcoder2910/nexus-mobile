@@ -164,7 +164,7 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
     // MARK: the gestures
 
     @objc private func tapped() {
-        note("tap", tap.location(in: nil))
+        note("tap", tap.location(in: window))
         if let row { board?.open(row); return }
         if let d = day(tap.location(in: self).x) { tapDay?(d) }
     }
@@ -173,7 +173,7 @@ final class StretchTouchView: UIView, UIGestureRecognizerDelegate {
         follow(hold.state, hold.down, hold.at)
     }
 
-    @objc private func gripping() { follow(grip.state, down, grip.location(in: nil)) }
+    @objc private func gripping() { follow(grip.state, down, grip.location(in: window)) }
 
     private func follow(_ state: UIGestureRecognizer.State, _ from: CGPoint, _ at: CGPoint) {
         switch state {

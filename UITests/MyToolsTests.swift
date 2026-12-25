@@ -15,7 +15,7 @@ class MyToolsPadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = false
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestMyTools", "-NexusTestSlowToast"]
+        app.launchArguments = ["-NexusTestMyTools", "-NexusTestSlowToast", "-NexusTestFresh", "mytools-\(name)-\(UUID().uuidString)"]
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
@@ -82,6 +82,8 @@ class MyToolsPadTests: XCTestCase {
         el("mytool-ask-send").tap()
         XCTAssertTrue(el("mytool-version-2").waitForExistence(timeout: 40), "the next version")
         shot("change")
+        // (the new version shows before the page has been tried on his data, and until then nothing here can be pressed)
+        XCTAssertTrue(enabled(el("mytool-back-to-1")), "Go back to this stays off")
         el("mytool-back-to-1").tap()
         XCTAssertTrue(el("mytool-version-3").waitForExistence(timeout: 15), "going back is a version too, nothing is lost")
     }
@@ -105,8 +107,8 @@ class MyToolsPadTests: XCTestCase {
 
     func testATaskDraggedToToday() {
         go("week board", "go-p-mytool-week-board")
-        // (not the first one: the test before this one ticks it, and the simulator keeps that)
-        let card = said("Finalise the personal statement"), day = said("Redox worksheet")
+        // (the first due, at the top: a lower one is under the iPhone's tab bar)
+        let card = said("Physics HW sheet"), day = said("Redox worksheet")
         XCTAssertTrue(card.waitForExistence(timeout: 40), "his tasks are on it")
         XCTAssertTrue(day.waitForExistence(timeout: 10), "today's too")
         card.press(forDuration: 1, thenDragTo: day, withVelocity: .slow, thenHoldForDuration: 0.6)

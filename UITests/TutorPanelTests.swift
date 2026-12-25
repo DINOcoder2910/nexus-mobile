@@ -59,6 +59,12 @@ final class TutorPanelTests: XCTestCase {
         name.textFields.firstMatch.typeText("Algebra")
         name.buttons["Make"].tap()
         XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 15), "the board didn't open")
+        // a new board's bar came up with Draw stretched over Undo, the tutor and ⋯ (Dec 24 2026)
+        if app.windows.firstMatch.frame.width > 700 {
+            sleep(1)
+            let draw = app.descendants(matching: .any)["board-mode-draw"].firstMatch
+            if draw.exists { XCTAssertLessThan(draw.frame.width, 160, "Draw, Insert, View are stretched over the bar") }
+        }
     }
 
     func openTutor() {

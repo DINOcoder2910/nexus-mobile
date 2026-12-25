@@ -68,6 +68,8 @@ struct LaptopSettings: View {
                 Label("Open Remote", systemImage: "rectangle.and.hand.point.up.left")
             }
             .accessibilityIdentifier("laptop-remote-open")
+            // (on the row, not on the section: a section hands its modifiers to each of its rows, and every one tried to open it at once)
+            .fullScreenCover(isPresented: $remoteOpen) { LaptopRemoteView() }
             Grid(horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
                     remoteKey("Back", "chevron.left", "prev")
@@ -92,7 +94,6 @@ struct LaptopSettings: View {
         } header: { Text("Laptop remote") } footer: {
             Text("Open Remote works the laptop live over Tailscale: a touchpad, typing, keys and shortcuts, play and volume, Nexus's places and its open windows. The keys here turn the pages of a PDF or a board, play or pause, scroll, or open Today, Home or the Calendar there, through the hub. Turn it off on the laptop in Settings › Phone and iPad.")
         }
-        .fullScreenCover(isPresented: $remoteOpen) { LaptopRemoteView() }
         .task { link.seedForTest() }
         .sheet(item: $asking) { ask in
             PhotoTaker { image in
