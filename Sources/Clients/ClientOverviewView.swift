@@ -83,16 +83,20 @@ struct ClientOverviewView: View {
                 Text(w.parked ? "\(w.name), parked" : w.name).foregroundStyle(Kit.muted)
             }
         }
-        part { SubjectNextUp(workstream: w, most: 6, adds: true) { openProject(w, .tasks) } }
-        part { ProjectPart(workstream: w) }
-        part { ProjectBriefCard(workstream: w) }
-        part { DecisionsCard(workstream: w, actions: actions) }
-        part { SubjectFilesCard(workstream: w) { pushPage?(.files(w.folder)) } }
+        .listSectionSpacing(0)
+        // (one section: the list rounds each section's corners, and cut the first and last letters of every part's heading)
+        Section {
+            part { SubjectNextUp(workstream: w, most: 6, adds: true) { openProject(w, .tasks) } }
+            part { ProjectPart(workstream: w) }
+            part { ProjectBriefCard(workstream: w) }
+            part { DecisionsCard(workstream: w, actions: actions) }
+            part { SubjectFilesCard(workstream: w) { pushPage?(.files(w.folder)) } }
+        }
     }
 
-    /// One part in a row of its own. A list row with a plain Button in it is pressed as a whole: borderless keeps each button to itself.
+    /// One part in a row of its own, its heading below the section's round corner. A list row with a plain Button in it is pressed as a whole: borderless keeps each button to itself.
     private func part<P: View>(@ViewBuilder _ p: () -> P) -> some View {
-        Section { p().buttonStyle(.borderless).padding(.vertical, 4).bareRow() }
+        p().buttonStyle(.borderless).padding(.top, 28).bareRow()
     }
 
     private func openProject(_ w: Workstream, _ tab: SubjectPage.Tab) {
