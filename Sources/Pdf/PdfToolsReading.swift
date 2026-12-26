@@ -123,7 +123,8 @@ struct PdfTAskView: View {
 
 struct PdfTTranslate: View {
     let tab: PdfTab
-    @State private var language = "English"
+    let close: () -> Void
+    @AppStorage("pdfTranslateInto") private var language = "English"
     @State private var text = ""
     @State private var busy = false
     @State private var problem: String?
@@ -132,8 +133,25 @@ struct PdfTTranslate: View {
     var body: some View {
         Form {
             Section {
-                TextField("Into", text: $language).accessibilityIdentifier("pdf-translate-language")
-                Button("Translate") { run() }.disabled(busy || language.isEmpty).accessibilityIdentifier("pdf-translate-go")
+                HStack {
+                    TextField("Into", text: $language).accessibilityIdentifier("pdf-translate-language")
+                    Menu {
+                        ForEach(PdfTranslation.languages, id: \.self) { l in Button(l) { language = l } }
+                    } label: { Image(systemName: "chevron.up.chevron.down").frame(width: 36, height: 32) }
+                        .accessibilityLabel("Languages")
+                        .accessibilityIdentifier("pdf-translate-languages")
+                }
+                Button(Device.isPhone ? "Translate it in its layout" : "Translate beside the original") {
+                    tab.reading = .translation(language.trimmingCharacters(in: .whitespaces))
+                    close()
+                }
+                .disabled(busy || language.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityIdentifier("pdf-translate-beside")
+            } footer: {
+                Text("The same pages in the other language, pictures and tables where they were. A PDF over 30 pages starts with ten.")
+            }
+            Section {
+                Button("Just the text") { run() }.disabled(busy || language.isEmpty).accessibilityIdentifier("pdf-translate-go")
             } footer: {
                 Text("Claude translates the text page by page; long PDFs take a while.")
             }
