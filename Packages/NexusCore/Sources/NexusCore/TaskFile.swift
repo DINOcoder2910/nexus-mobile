@@ -46,6 +46,7 @@ public enum TaskFile {
                 missing += hasId ? 0 : 1
                 let id = hasId ? rawId! : "?\(file)#\(missing)"
                 var t = NexusTask(id: id, hasId: hasId, title: word(c["title"]) ?? "", file: file, workstream: workstream)
+                t.line = c["line"]?.number.map { Int($0) }
                 t.depth = depth
                 t.parent = parent?.id
                 t.done = c["done"]?.bool == true

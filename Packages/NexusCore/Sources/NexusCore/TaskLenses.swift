@@ -1,88 +1,25 @@
 import Foundation
 
-/// The Tasks screen's lenses as the new laptop app works them out (nexus `desktop/backend/src/tasks.rs` `tasks_view`), so both apps'
-/// Tasks agree: All, No date and Someday list top-level tasks (their subtasks show under them), the others every matching task.
+/// The Tasks screen's lenses: the laptop's own (nexus core planview.rs `Lenses`, asked through PlanCore), so both apps' Tasks agree.
+/// All, No date and Someday list top-level tasks (their subtasks show under them), the others every matching task.
 public enum TaskLenses {
-    /// Days the Done lens looks back.
-    public static let doneDays = 14
-    /// Days since it was added before an open task with nothing planned counts as untouched (tasks.rs `QUIET_DAYS`).
-    public static let quietDays = 21
+    /// The core's name of each lens.
+    static func name(_ lens: Planning.Lens) -> String {
+        switch lens {
+        case .all: return "all"
+        case .deadlines: return "deadlines"
+        case .waiting: return "waiting"
+        case .noDate: return "nodate"
+        case .slipped: return "slipped"
+        case .quiet: return "quiet"
+        case .done: return "done"
+        case .sometime: return "sometime"
+        case .someday: return "someday"
+        }
+    }
 
     public static func rows(_ p: Planning, _ lens: Planning.Lens) -> [NexusTask] {
-        // the one list Today and Home have, least late first
-        if lens == .slipped { return p.slipped }
-        let s = p.s, today = p.today
-        let every = s.order.compactMap { s.tasks[$0] }
-        func parkedWs(_ t: NexusTask) -> Bool { s.workstream(of: t).map { $0.status != "active" } ?? false }
-        func open(_ t: NexusTask) -> Bool { !t.done && !parkedWs(t) && !t.someday && !t.isQuestion }
-        func top(_ t: NexusTask) -> Bool { t.parent == nil }
-        func hard(_ t: NexusTask) -> String? { t.due.flatMap { Days.isIso($0) ? $0 : nil } }
-        func future(_ t: NexusTask) -> Bool { t.plannedDays.contains { Days.isIso($0) && $0 >= today } }
-        func title(_ a: NexusTask, _ b: NexusTask) -> Bool { a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending }
-        func sameTitle(_ a: NexusTask, _ b: NexusTask) -> Bool { a.title.localizedCaseInsensitiveCompare(b.title) == .orderedSame }
-
-        let rows = every.filter { t in
-            switch lens {
-            case .all: return open(t) && top(t)
-            case .deadlines: return open(t) && hard(t) != nil
-            case .waiting: return open(t) && t.waitingOn != nil
-            case .noDate: return open(t) && top(t) && hard(t) == nil && t.waitingOn == nil && t.every == nil && t.everyRaw == nil && t.sometime == nil
-            // planned for a week or a month, not a day (Sometime.swift)
-            case .sometime: return open(t) && t.sometime != nil
-            case .slipped: return false // answered above
-            case .done:
-                guard t.done, !parkedWs(t), !t.someday, let d = t.doneOn.map({ String($0.prefix(10)) }), Days.isIso(d) else { return false }
-                let n = Days.between(d, today)
-                return n >= 0 && n < doneDays
-            case .someday: return !t.done && t.someday && (t.ownSomeday || top(t))
-            case .quiet:
-                guard open(t), top(t), t.waitingOn == nil, t.every == nil, t.everyRaw == nil, t.sometime == nil, !future(t) else { return false }
-                guard let a = t.added.map({ String($0.prefix(10)) }), Days.isIso(a), Days.between(a, today) >= quietDays else { return false }
-                guard let d = hard(t) else { return true }
-                let away: Int = Days.between(today, d)
-                return away > 14
-            }
-        }
-        // a stable sort: the comparison, then file order
-        let indexed = rows.enumerated().map { ($0.offset, $0.element) }
-        func less(_ a: NexusTask, _ b: NexusTask) -> Bool? {
-            switch lens {
-            case .all:
-                switch (hard(a), hard(b)) {
-                case let (x?, y?) where x != y: return x < y
-                case (.some, nil): return true
-                case (nil, .some): return false
-                default: return sameTitle(a, b) ? nil : title(a, b)
-                }
-            case .deadlines:
-                if a.key != b.key { return a.key }
-                if hard(a) != hard(b) { return (hard(a) ?? "") < (hard(b) ?? "") }
-                return sameTitle(a, b) ? nil : title(a, b)
-            case .waiting:
-                if (a.waitingSince ?? "") != (b.waitingSince ?? "") { return (a.waitingSince ?? "") < (b.waitingSince ?? "") }
-                return sameTitle(a, b) ? nil : title(a, b)
-            case .slipped: return nil
-            case .done:
-                if a.doneOn != b.doneOn { return (a.doneOn ?? "") > (b.doneOn ?? "") }
-                return sameTitle(a, b) ? nil : title(a, b)
-            case .someday:
-                let wa = s.workstreams[a.workstream ?? ""]?.name ?? "~", wb = s.workstreams[b.workstream ?? ""]?.name ?? "~"
-                if wa != wb { return wa.localizedCaseInsensitiveCompare(wb) == .orderedAscending }
-                return nil
-            case .noDate:
-                return nil
-            case .sometime:
-                // the soonest week or month first (a week before the month it starts in), then by name
-                let x = a.sometime.flatMap(Sometime.read), y = b.sometime.flatMap(Sometime.read)
-                if x?.from != y?.from { return (x?.from ?? "~") < (y?.from ?? "~") }
-                if x?.week != y?.week { return x?.week == true }
-                return sameTitle(a, b) ? nil : title(a, b)
-            case .quiet:
-                if (a.added ?? "") != (b.added ?? "") { return (a.added ?? "") < (b.added ?? "") }
-                return sameTitle(a, b) ? nil : title(a, b)
-            }
-        }
-        return indexed.sorted { x, y in less(x.1, y.1) ?? (x.0 < y.0) }.map(\.1)
+        p.once(\.lenses[at: name(lens)]) { p.core.tasks(p.core.index.lens(lens: name(lens), today: p.today), in: p.s) }
     }
 
     /// How many each lens holds (Someday counts only what was itself sent there).

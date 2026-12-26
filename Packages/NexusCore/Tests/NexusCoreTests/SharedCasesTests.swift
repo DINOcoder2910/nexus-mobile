@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "ias", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "ias", "mail-needs", "memory-evidence", "order", "parts", "planning", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
     }
 
     /// deadline-hint/cases.json: the day a message names after "by" or "due" (MailBox.deadlineHint), null for none.
@@ -459,7 +459,14 @@ final class SharedCasesTests: XCTestCase {
             XCTAssertEqual(got.map { [$0.value, $0.kind, $0.from, $0.to, $0.label, $0.state] }, ["value", "kind", "from", "to", "label", "state"].map { e?[$0]?.string ?? "" }, "info: \(x["value"]?.string ?? "")")
         }
         for x in c["due"]?.array ?? [] {
-            XCTAssertEqual(Sometime.due(x["value"]?.string ?? "", today: today, plan: (x["plan"]?.array ?? []).compactMap(\.string)), x["expect"]?.bool, x["about"]?.string ?? "")
+            // (as Today's This week fold has it: a task with that value and those planned days)
+            var t = NexusTask(id: "s1", title: "One", file: "inbox.yaml", workstream: nil), s = Snapshot(root: URL(fileURLWithPath: "/tmp"))
+            t.sometime = x["value"]?.string
+            t.plan = (x["plan"]?.array ?? []).compactMap(\.string).compactMap(PlanEntry.init)
+            s.tasks["s1"] = t
+            s.order = ["s1"]
+            let shown = TodayPlan.day(Planning(s, today: today), now: 600) { _ in [] }.sometime
+            XCTAssertEqual(!shown.isEmpty, x["expect"]?.bool, x["about"]?.string ?? "")
         }
     }
 

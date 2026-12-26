@@ -1487,6 +1487,321 @@ public func FfiConverterTypePdfKit_lower(_ value: PdfKit) -> UInt64 {
 
 
 
+public protocol PlanIndexProtocol: AnyObject, Sendable {
+    
+    /**
+     * The same folder with these files changed or gone. A file it didn't have goes to the end of the file order, where a folder read
+     * afresh has it in its place: make a new one for that.
+     */
+    func changed(files: [PlanFile])  -> PlanIndex
+    
+    /**
+     * A day's list as Today has it: planned, due and not planned, the repeats that fall, in the one order.
+     */
+    func dayPlan(day: String, order: [String: [String]], dayStart: UInt32)  -> [String]
+    
+    /**
+     * Promises due `day` that someone else owes him.
+     */
+    func dueFromOthers(day: String)  -> [String]
+    
+    /**
+     * Free stretches of at least `minutes` in the days from `start` (`events` as for `week`); none on a day in `off`.
+     */
+    func findTime(clock: PlanClock, start: String, events: [[PlanSpan]], off: [String], minutes: UInt32)  -> [PlanSlot]
+    
+    /**
+     * Key dates and the days to each, late first, then soonest.
+     */
+    func keyDates(today: String)  -> [PlanKeyDate]
+    
+    /**
+     * One of the Tasks screen's lists (`planview::LENSES`), in its order.
+     */
+    func lens(lens: String, today: String)  -> [String]
+    
+    /**
+     * What is planned on `day` (any day), in the one order; `repeats`: and the repeats that fall that day.
+     */
+    func plannedOn(day: String, repeats: Bool, order: [String: [String]], dayStart: UInt32)  -> [String]
+    
+    /**
+     * What slipped, least late first.
+     */
+    func slipped(today: String)  -> [PlanSlip]
+    
+    /**
+     * Everything Today shows. `events`, `events_tomorrow`: the stretches of the calendars' timed events.
+     */
+    func today(clock: PlanClock, events: [PlanSpan], eventsTomorrow: [PlanSpan])  -> PlanToday
+    
+    /**
+     * The Planner's days from `start`: `events` has each day's busy stretches, one entry a day. `most`: the minutes he can work in a day.
+     */
+    func week(clock: PlanClock, start: String, events: [[PlanSpan]], most: UInt32?)  -> PlanWeek
+    
+}
+open class PlanIndex: PlanIndexProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nexus_core_ffi_fn_clone_planindex(self.handle, $0) }
+    }
+    /**
+     * A folder's files: nexus.yaml, each group.yaml and workstream.yaml, each tasks.yaml and inbox.yaml.
+     */
+public convenience init(files: [PlanFile]) {
+    let handle =
+        try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_constructor_planindex_new(
+        FfiConverterSequenceTypePlanFile.lower(files),uniffiCallStatus
+    )
+}
+    self.init(unsafeFromHandle: handle)
+}
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nexus_core_ffi_fn_free_planindex(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * The same folder with these files changed or gone. A file it didn't have goes to the end of the file order, where a folder read
+     * afresh has it in its place: make a new one for that.
+     */
+open func changed(files: [PlanFile]) -> PlanIndex  {
+    return try!  FfiConverterTypePlanIndex_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_changed(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceTypePlanFile.lower(files),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * A day's list as Today has it: planned, due and not planned, the repeats that fall, in the one order.
+     */
+open func dayPlan(day: String, order: [String: [String]], dayStart: UInt32) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_day_plan(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(day),
+        FfiConverterDictionaryStringSequenceString.lower(order),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Promises due `day` that someone else owes him.
+     */
+open func dueFromOthers(day: String) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_due_from_others(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(day),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Free stretches of at least `minutes` in the days from `start` (`events` as for `week`); none on a day in `off`.
+     */
+open func findTime(clock: PlanClock, start: String, events: [[PlanSpan]], off: [String], minutes: UInt32) -> [PlanSlot]  {
+    return try!  FfiConverterSequenceTypePlanSlot.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_find_time(
+            self.uniffiCloneHandle(),
+        FfiConverterTypePlanClock_lower(clock),
+        FfiConverterString.lower(start),
+        FfiConverterSequenceSequenceTypePlanSpan.lower(events),
+        FfiConverterSequenceString.lower(off),
+        FfiConverterUInt32.lower(minutes),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Key dates and the days to each, late first, then soonest.
+     */
+open func keyDates(today: String) -> [PlanKeyDate]  {
+    return try!  FfiConverterSequenceTypePlanKeyDate.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_key_dates(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * One of the Tasks screen's lists (`planview::LENSES`), in its order.
+     */
+open func lens(lens: String, today: String) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_lens(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(lens),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * What is planned on `day` (any day), in the one order; `repeats`: and the repeats that fall that day.
+     */
+open func plannedOn(day: String, repeats: Bool, order: [String: [String]], dayStart: UInt32) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_planned_on(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(day),
+        FfiConverterBool.lower(repeats),
+        FfiConverterDictionaryStringSequenceString.lower(order),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * What slipped, least late first.
+     */
+open func slipped(today: String) -> [PlanSlip]  {
+    return try!  FfiConverterSequenceTypePlanSlip.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_slipped(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Everything Today shows. `events`, `events_tomorrow`: the stretches of the calendars' timed events.
+     */
+open func today(clock: PlanClock, events: [PlanSpan], eventsTomorrow: [PlanSpan]) -> PlanToday  {
+    return try!  FfiConverterTypePlanToday_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_today(
+            self.uniffiCloneHandle(),
+        FfiConverterTypePlanClock_lower(clock),
+        FfiConverterSequenceTypePlanSpan.lower(events),
+        FfiConverterSequenceTypePlanSpan.lower(eventsTomorrow),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The Planner's days from `start`: `events` has each day's busy stretches, one entry a day. `most`: the minutes he can work in a day.
+     */
+open func week(clock: PlanClock, start: String, events: [[PlanSpan]], most: UInt32?) -> PlanWeek  {
+    return try!  FfiConverterTypePlanWeek_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_week(
+            self.uniffiCloneHandle(),
+        FfiConverterTypePlanClock_lower(clock),
+        FfiConverterString.lower(start),
+        FfiConverterSequenceSequenceTypePlanSpan.lower(events),
+        FfiConverterOptionUInt32.lower(most),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanIndex: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = PlanIndex
+
+    public static func lift(_ handle: UInt64) throws -> PlanIndex {
+        return PlanIndex(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: PlanIndex) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanIndex {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: PlanIndex, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanIndex_lift(_ handle: UInt64) throws -> PlanIndex {
+    return try FfiConverterTypePlanIndex.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanIndex_lower(_ value: PlanIndex) -> UInt64 {
+    return FfiConverterTypePlanIndex.lower(value)
+}
+
+
+
+
+
+
 /**
  * The tutor's reply read as it streams in (`reply.rs`): each piece in, the events it completes out, in order, as a JSON array of
  * `{"say": "…", "n": 0}` (a sentence to speak) and `{"step": {…}}` (a checked drawing step). Safe from any thread.
@@ -1795,6 +2110,766 @@ public func FfiConverterTypeMathsLine_lower(_ value: MathsLine) -> RustBuffer {
 
 
 /**
+ * What the rules need to know of now: the planning day, the minute on the clock, his own order of the days, the hour a day starts,
+ * and the minutes of a day free time counts in.
+ */
+public struct PlanClock: Equatable, Hashable {
+    public var today: String
+    public var now: UInt32
+    public var order: [String: [String]]
+    public var dayStart: UInt32
+    public var from: UInt32
+    public var to: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(today: String, now: UInt32, order: [String: [String]], dayStart: UInt32, from: UInt32, to: UInt32) {
+        self.today = today
+        self.now = now
+        self.order = order
+        self.dayStart = dayStart
+        self.from = from
+        self.to = to
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanClock: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanClock: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanClock {
+        return
+            try PlanClock(
+                today: FfiConverterString.read(from: &buf), 
+                now: FfiConverterUInt32.read(from: &buf), 
+                order: FfiConverterDictionaryStringSequenceString.read(from: &buf), 
+                dayStart: FfiConverterUInt32.read(from: &buf), 
+                from: FfiConverterUInt32.read(from: &buf), 
+                to: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanClock, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.today, into: &buf)
+        FfiConverterUInt32.write(value.now, into: &buf)
+        FfiConverterDictionaryStringSequenceString.write(value.order, into: &buf)
+        FfiConverterUInt32.write(value.dayStart, into: &buf)
+        FfiConverterUInt32.write(value.from, into: &buf)
+        FfiConverterUInt32.write(value.to, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanClock_lift(_ buf: RustBuffer) throws -> PlanClock {
+    return try FfiConverterTypePlanClock.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanClock_lower(_ value: PlanClock) -> RustBuffer {
+    return FfiConverterTypePlanClock.lower(value)
+}
+
+
+/**
+ * One file of the data folder, its path from the folder; no text: it is gone (or doesn't parse, so nothing is read from it).
+ */
+public struct PlanFile: Equatable, Hashable {
+    public var path: String
+    public var text: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(path: String, text: String?) {
+        self.path = path
+        self.text = text
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanFile: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanFile: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanFile {
+        return
+            try PlanFile(
+                path: FfiConverterString.read(from: &buf), 
+                text: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanFile, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.path, into: &buf)
+        FfiConverterOptionString.write(value.text, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanFile_lift(_ buf: RustBuffer) throws -> PlanFile {
+    return try FfiConverterTypePlanFile.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanFile_lower(_ value: PlanFile) -> RustBuffer {
+    return FfiConverterTypePlanFile.lower(value)
+}
+
+
+public struct PlanKeyDate: Equatable, Hashable {
+    public var at: String
+    public var days: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(at: String, days: Int64) {
+        self.at = at
+        self.days = days
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanKeyDate: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanKeyDate: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanKeyDate {
+        return
+            try PlanKeyDate(
+                at: FfiConverterString.read(from: &buf), 
+                days: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanKeyDate, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.at, into: &buf)
+        FfiConverterInt64.write(value.days, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanKeyDate_lift(_ buf: RustBuffer) throws -> PlanKeyDate {
+    return try FfiConverterTypePlanKeyDate.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanKeyDate_lower(_ value: PlanKeyDate) -> RustBuffer {
+    return FfiConverterTypePlanKeyDate.lower(value)
+}
+
+
+/**
+ * One subject's row across the days (no workstream: the Inbox).
+ */
+public struct PlanLane: Equatable, Hashable {
+    public var workstream: String?
+    public var days: [[String]]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(workstream: String?, days: [[String]]) {
+        self.workstream = workstream
+        self.days = days
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanLane: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanLane: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanLane {
+        return
+            try PlanLane(
+                workstream: FfiConverterOptionString.read(from: &buf), 
+                days: FfiConverterSequenceSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanLane, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.workstream, into: &buf)
+        FfiConverterSequenceSequenceString.write(value.days, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanLane_lift(_ buf: RustBuffer) throws -> PlanLane {
+    return try FfiConverterTypePlanLane.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanLane_lower(_ value: PlanLane) -> RustBuffer {
+    return FfiConverterTypePlanLane.lower(value)
+}
+
+
+public struct PlanSlip: Equatable, Hashable {
+    public var at: String
+    public var was: String
+    public var late: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(at: String, was: String, late: Bool) {
+        self.at = at
+        self.was = was
+        self.late = late
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanSlip: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanSlip: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanSlip {
+        return
+            try PlanSlip(
+                at: FfiConverterString.read(from: &buf), 
+                was: FfiConverterString.read(from: &buf), 
+                late: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanSlip, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.at, into: &buf)
+        FfiConverterString.write(value.was, into: &buf)
+        FfiConverterBool.write(value.late, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanSlip_lift(_ buf: RustBuffer) throws -> PlanSlip {
+    return try FfiConverterTypePlanSlip.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanSlip_lower(_ value: PlanSlip) -> RustBuffer {
+    return FfiConverterTypePlanSlip.lower(value)
+}
+
+
+public struct PlanSlot: Equatable, Hashable {
+    public var day: String
+    public var span: PlanSpan
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(day: String, span: PlanSpan) {
+        self.day = day
+        self.span = span
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanSlot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanSlot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanSlot {
+        return
+            try PlanSlot(
+                day: FfiConverterString.read(from: &buf), 
+                span: FfiConverterTypePlanSpan.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanSlot, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.day, into: &buf)
+        FfiConverterTypePlanSpan.write(value.span, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanSlot_lift(_ buf: RustBuffer) throws -> PlanSlot {
+    return try FfiConverterTypePlanSlot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanSlot_lower(_ value: PlanSlot) -> RustBuffer {
+    return FfiConverterTypePlanSlot.lower(value)
+}
+
+
+/**
+ * A stretch of a day in minutes from midnight, [start, end).
+ */
+public struct PlanSpan: Equatable, Hashable {
+    public var start: UInt32
+    public var end: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(start: UInt32, end: UInt32) {
+        self.start = start
+        self.end = end
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanSpan: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanSpan: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanSpan {
+        return
+            try PlanSpan(
+                start: FfiConverterUInt32.read(from: &buf), 
+                end: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanSpan, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.start, into: &buf)
+        FfiConverterUInt32.write(value.end, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanSpan_lift(_ buf: RustBuffer) throws -> PlanSpan {
+    return try FfiConverterTypePlanSpan.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanSpan_lower(_ value: PlanSpan) -> RustBuffer {
+    return FfiConverterTypePlanSpan.lower(value)
+}
+
+
+public struct PlanSuggestion: Equatable, Hashable {
+    public var at: String
+    public var span: PlanSpan
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(at: String, span: PlanSpan) {
+        self.at = at
+        self.span = span
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanSuggestion: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanSuggestion: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanSuggestion {
+        return
+            try PlanSuggestion(
+                at: FfiConverterString.read(from: &buf), 
+                span: FfiConverterTypePlanSpan.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanSuggestion, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.at, into: &buf)
+        FfiConverterTypePlanSpan.write(value.span, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanSuggestion_lift(_ buf: RustBuffer) throws -> PlanSuggestion {
+    return try FfiConverterTypePlanSuggestion.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanSuggestion_lower(_ value: PlanSuggestion) -> RustBuffer {
+    return FfiConverterTypePlanSuggestion.lower(value)
+}
+
+
+public struct PlanToday: Equatable, Hashable {
+    public var list: [String]
+    public var done: [String]
+    public var estLeft: UInt32
+    public var freeLeft: UInt32
+    public var gaps: [PlanSpan]
+    public var next: String?
+    public var suggestions: [PlanSuggestion]
+    public var keyDates: [PlanKeyDate]
+    public var slipped: [PlanSlip]
+    public var sometime: [String]
+    public var dueFromOthers: [String]
+    public var tomorrow: PlanTomorrow
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(list: [String], done: [String], estLeft: UInt32, freeLeft: UInt32, gaps: [PlanSpan], next: String?, suggestions: [PlanSuggestion], keyDates: [PlanKeyDate], slipped: [PlanSlip], sometime: [String], dueFromOthers: [String], tomorrow: PlanTomorrow) {
+        self.list = list
+        self.done = done
+        self.estLeft = estLeft
+        self.freeLeft = freeLeft
+        self.gaps = gaps
+        self.next = next
+        self.suggestions = suggestions
+        self.keyDates = keyDates
+        self.slipped = slipped
+        self.sometime = sometime
+        self.dueFromOthers = dueFromOthers
+        self.tomorrow = tomorrow
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanToday: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanToday: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanToday {
+        return
+            try PlanToday(
+                list: FfiConverterSequenceString.read(from: &buf), 
+                done: FfiConverterSequenceString.read(from: &buf), 
+                estLeft: FfiConverterUInt32.read(from: &buf), 
+                freeLeft: FfiConverterUInt32.read(from: &buf), 
+                gaps: FfiConverterSequenceTypePlanSpan.read(from: &buf), 
+                next: FfiConverterOptionString.read(from: &buf), 
+                suggestions: FfiConverterSequenceTypePlanSuggestion.read(from: &buf), 
+                keyDates: FfiConverterSequenceTypePlanKeyDate.read(from: &buf), 
+                slipped: FfiConverterSequenceTypePlanSlip.read(from: &buf), 
+                sometime: FfiConverterSequenceString.read(from: &buf), 
+                dueFromOthers: FfiConverterSequenceString.read(from: &buf), 
+                tomorrow: FfiConverterTypePlanTomorrow.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanToday, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.list, into: &buf)
+        FfiConverterSequenceString.write(value.done, into: &buf)
+        FfiConverterUInt32.write(value.estLeft, into: &buf)
+        FfiConverterUInt32.write(value.freeLeft, into: &buf)
+        FfiConverterSequenceTypePlanSpan.write(value.gaps, into: &buf)
+        FfiConverterOptionString.write(value.next, into: &buf)
+        FfiConverterSequenceTypePlanSuggestion.write(value.suggestions, into: &buf)
+        FfiConverterSequenceTypePlanKeyDate.write(value.keyDates, into: &buf)
+        FfiConverterSequenceTypePlanSlip.write(value.slipped, into: &buf)
+        FfiConverterSequenceString.write(value.sometime, into: &buf)
+        FfiConverterSequenceString.write(value.dueFromOthers, into: &buf)
+        FfiConverterTypePlanTomorrow.write(value.tomorrow, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanToday_lift(_ buf: RustBuffer) throws -> PlanToday {
+    return try FfiConverterTypePlanToday.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanToday_lower(_ value: PlanToday) -> RustBuffer {
+    return FfiConverterTypePlanToday.lower(value)
+}
+
+
+public struct PlanTomorrow: Equatable, Hashable {
+    public var date: String
+    public var list: [String]
+    public var planned: UInt32
+    public var free: UInt32
+    public var longest: PlanSpan?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(date: String, list: [String], planned: UInt32, free: UInt32, longest: PlanSpan?) {
+        self.date = date
+        self.list = list
+        self.planned = planned
+        self.free = free
+        self.longest = longest
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanTomorrow: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanTomorrow: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanTomorrow {
+        return
+            try PlanTomorrow(
+                date: FfiConverterString.read(from: &buf), 
+                list: FfiConverterSequenceString.read(from: &buf), 
+                planned: FfiConverterUInt32.read(from: &buf), 
+                free: FfiConverterUInt32.read(from: &buf), 
+                longest: FfiConverterOptionTypePlanSpan.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanTomorrow, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.date, into: &buf)
+        FfiConverterSequenceString.write(value.list, into: &buf)
+        FfiConverterUInt32.write(value.planned, into: &buf)
+        FfiConverterUInt32.write(value.free, into: &buf)
+        FfiConverterOptionTypePlanSpan.write(value.longest, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanTomorrow_lift(_ buf: RustBuffer) throws -> PlanTomorrow {
+    return try FfiConverterTypePlanTomorrow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanTomorrow_lower(_ value: PlanTomorrow) -> RustBuffer {
+    return FfiConverterTypePlanTomorrow.lower(value)
+}
+
+
+/**
+ * `slipped`: the bank's tasks that slipped.
+ */
+public struct PlanWeek: Equatable, Hashable {
+    public var days: [PlanWeekDay]
+    public var lanes: [PlanLane]
+    public var bank: [String]
+    public var slipped: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(days: [PlanWeekDay], lanes: [PlanLane], bank: [String], slipped: [String]) {
+        self.days = days
+        self.lanes = lanes
+        self.bank = bank
+        self.slipped = slipped
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanWeek: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanWeek: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanWeek {
+        return
+            try PlanWeek(
+                days: FfiConverterSequenceTypePlanWeekDay.read(from: &buf), 
+                lanes: FfiConverterSequenceTypePlanLane.read(from: &buf), 
+                bank: FfiConverterSequenceString.read(from: &buf), 
+                slipped: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanWeek, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypePlanWeekDay.write(value.days, into: &buf)
+        FfiConverterSequenceTypePlanLane.write(value.lanes, into: &buf)
+        FfiConverterSequenceString.write(value.bank, into: &buf)
+        FfiConverterSequenceString.write(value.slipped, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanWeek_lift(_ buf: RustBuffer) throws -> PlanWeek {
+    return try FfiConverterTypePlanWeek.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanWeek_lower(_ value: PlanWeek) -> RustBuffer {
+    return FfiConverterTypePlanWeek.lower(value)
+}
+
+
+public struct PlanWeekDay: Equatable, Hashable {
+    public var date: String
+    public var planned: [String]
+    public var deadlines: [String]
+    public var load: UInt32
+    public var free: UInt32
+    public var past: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(date: String, planned: [String], deadlines: [String], load: UInt32, free: UInt32, past: Bool) {
+        self.date = date
+        self.planned = planned
+        self.deadlines = deadlines
+        self.load = load
+        self.free = free
+        self.past = past
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlanWeekDay: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanWeekDay: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanWeekDay {
+        return
+            try PlanWeekDay(
+                date: FfiConverterString.read(from: &buf), 
+                planned: FfiConverterSequenceString.read(from: &buf), 
+                deadlines: FfiConverterSequenceString.read(from: &buf), 
+                load: FfiConverterUInt32.read(from: &buf), 
+                free: FfiConverterUInt32.read(from: &buf), 
+                past: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlanWeekDay, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.date, into: &buf)
+        FfiConverterSequenceString.write(value.planned, into: &buf)
+        FfiConverterSequenceString.write(value.deadlines, into: &buf)
+        FfiConverterUInt32.write(value.load, into: &buf)
+        FfiConverterUInt32.write(value.free, into: &buf)
+        FfiConverterBool.write(value.past, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanWeekDay_lift(_ buf: RustBuffer) throws -> PlanWeekDay {
+    return try FfiConverterTypePlanWeekDay.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanWeekDay_lower(_ value: PlanWeekDay) -> RustBuffer {
+    return FfiConverterTypePlanWeekDay.lower(value)
+}
+
+
+/**
  * One drawing step checked as Claude wrote it: the clean step (JSON) or why it was left out.
  */
 public struct StepCheck: Equatable, Hashable {
@@ -2072,6 +3147,30 @@ fileprivate struct FfiConverterOptionTypeMathsLine: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypePlanSpan: FfiConverterRustBuffer {
+    typealias SwiftType = PlanSpan?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePlanSpan.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePlanSpan.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceUInt32: FfiConverterRustBuffer {
     typealias SwiftType = [UInt32]
 
@@ -2122,6 +3221,206 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypePlanFile: FfiConverterRustBuffer {
+    typealias SwiftType = [PlanFile]
+
+    public static func write(_ value: [PlanFile], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePlanFile.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PlanFile] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PlanFile]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePlanFile.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePlanKeyDate: FfiConverterRustBuffer {
+    typealias SwiftType = [PlanKeyDate]
+
+    public static func write(_ value: [PlanKeyDate], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePlanKeyDate.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PlanKeyDate] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PlanKeyDate]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePlanKeyDate.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePlanLane: FfiConverterRustBuffer {
+    typealias SwiftType = [PlanLane]
+
+    public static func write(_ value: [PlanLane], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePlanLane.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PlanLane] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PlanLane]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePlanLane.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePlanSlip: FfiConverterRustBuffer {
+    typealias SwiftType = [PlanSlip]
+
+    public static func write(_ value: [PlanSlip], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePlanSlip.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PlanSlip] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PlanSlip]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePlanSlip.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePlanSlot: FfiConverterRustBuffer {
+    typealias SwiftType = [PlanSlot]
+
+    public static func write(_ value: [PlanSlot], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePlanSlot.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PlanSlot] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PlanSlot]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePlanSlot.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePlanSpan: FfiConverterRustBuffer {
+    typealias SwiftType = [PlanSpan]
+
+    public static func write(_ value: [PlanSpan], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePlanSpan.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PlanSpan] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PlanSpan]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePlanSpan.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePlanSuggestion: FfiConverterRustBuffer {
+    typealias SwiftType = [PlanSuggestion]
+
+    public static func write(_ value: [PlanSuggestion], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePlanSuggestion.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PlanSuggestion] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PlanSuggestion]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePlanSuggestion.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePlanWeekDay: FfiConverterRustBuffer {
+    typealias SwiftType = [PlanWeekDay]
+
+    public static func write(_ value: [PlanWeekDay], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePlanWeekDay.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PlanWeekDay] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PlanWeekDay]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePlanWeekDay.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceOptionTypeMathsLine: FfiConverterRustBuffer {
     typealias SwiftType = [MathsLine?]
 
@@ -2141,6 +3440,82 @@ fileprivate struct FfiConverterSequenceOptionTypeMathsLine: FfiConverterRustBuff
             seq.append(try FfiConverterOptionTypeMathsLine.read(from: &buf))
         }
         return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceSequenceString: FfiConverterRustBuffer {
+    typealias SwiftType = [[String]]
+
+    public static func write(_ value: [[String]], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterSequenceString.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [[String]] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [[String]]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterSequenceString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceSequenceTypePlanSpan: FfiConverterRustBuffer {
+    typealias SwiftType = [[PlanSpan]]
+
+    public static func write(_ value: [[PlanSpan]], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterSequenceTypePlanSpan.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [[PlanSpan]] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [[PlanSpan]]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterSequenceTypePlanSpan.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterDictionaryStringSequenceString: FfiConverterRustBuffer {
+    public static func write(_ value: [String: [String]], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for (key, value) in value {
+            FfiConverterString.write(key, into: &buf)
+            FfiConverterSequenceString.write(value, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String: [String]] {
+        let len: Int32 = try readInt(&buf)
+        var dict = [String: [String]]()
+        dict.reserveCapacity(Int(len))
+        for _ in 0..<len {
+            let key = try FfiConverterString.read(from: &buf)
+            let value = try FfiConverterSequenceString.read(from: &buf)
+            dict[key] = value
+        }
+        return dict
     }
 }
 /**
@@ -2722,6 +4097,30 @@ public func tutorSystemPrompt(name: String, stepsGuide: String?) -> String  {
     )
 })
 }
+/**
+ * An estimate as written, in minutes (0: none, or not one).
+ */
+public func planEstMin(est: String?) -> UInt32  {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_plan_est_min(
+        FfiConverterOptionString.lower(est),uniffiCallStatus
+    )
+})
+}
+/**
+ * The free gaps in [from, to) between busy stretches.
+ */
+public func planGaps(busy: [PlanSpan], from: UInt32, to: UInt32) -> [PlanSpan]  {
+    return try!  FfiConverterSequenceTypePlanSpan.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_plan_gaps(
+        FfiConverterSequenceTypePlanSpan.lower(busy),
+        FfiConverterUInt32.lower(from),
+        FfiConverterUInt32.lower(to),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -2882,6 +4281,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_tutor_system_prompt() != 51894) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_plan_est_min() != 41436) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_plan_gaps() != 33544) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_method_backend_call() != 23116) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2912,10 +4317,43 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_method_replyreader_sentences() != 28382) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_changed() != 13022) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_day_plan() != 43551) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_due_from_others() != 17864) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_find_time() != 63575) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_key_dates() != 9910) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_lens() != 9681) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_planned_on() != 13157) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_slipped() != 45098) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_today() != 9261) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_week() != 38589) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_constructor_backend_open() != 35324) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_constructor_replyreader_new() != 29446) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_constructor_planindex_new() != 38650) {
         return InitializationResult.apiChecksumMismatch
     }
 

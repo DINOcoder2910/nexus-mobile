@@ -15,38 +15,9 @@ public enum DayOrder {
     public static let keepDays = 14
     public static let header = "# Your own order of each day's tasks with no time, as you dragged them in Today: the task ids, one line a day.\n# Nexus writes this file on every device and drops a day older than two weeks.\n"
 
-    /// What the order needs to know of one task on one day.
-    public struct Facts {
-        public var id: String
-        /// The time it is planned at that day ("HH:MM"), or nil.
-        public var time: String?
-        public var due: String?
-        /// The task file, relative to the data folder.
-        public var file: String
-        /// Its place in that file (any number that grows down the file).
-        public var pos: Int
-        public init(id: String, time: String?, due: String?, file: String, pos: Int) {
-            self.id = id; self.time = time; self.due = due; self.file = file; self.pos = pos
-        }
-    }
-
     /// "HH:MM" as minutes from midnight; a time before `dayStart` o'clock is that night's (24 h later). nil when it isn't a time.
     public static func minutes(_ hm: String?, dayStart: Int = 0) -> Int? {
         dayOrderMinutes(hm: hm, dayStart: UInt32(max(0, dayStart))).map { Int($0) }
-    }
-
-    /// `items` in the day's order; `keys` is the day's dragged order (ids), `facts` what the order needs of each item.
-    public static func sorted<T>(_ items: [T], keys: [String], dayStart: Int, facts: (T) -> Facts) -> [T] {
-        if items.count < 2 { return items }
-        let rows: [JSONValue] = items.map(facts).map { (f: Facts) -> JSONValue in
-            var o: [(String, JSONValue)] = [("key", .string(f.id)), ("path", .string(f.file)), ("pos", .number(Double(f.pos)))]
-            if let t = f.time { o.append(("time", .string(t))) }
-            if let d = f.due { o.append(("due", .string(d))) }
-            return .object(o)
-        }
-        let order = dayOrderSort(facts: JSONValue.array(rows).text, keys: keys, dayStart: UInt32(max(0, dayStart)))
-        guard order.count == items.count else { return items }
-        return order.map { items[Int($0)] }
     }
 
     static func days(_ v: JSONValue?) -> [String: [String]] {

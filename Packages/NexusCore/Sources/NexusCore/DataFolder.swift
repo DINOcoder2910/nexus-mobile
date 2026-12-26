@@ -3,12 +3,12 @@ import Foundation
 /// Everything the planner screens read from a data folder, built fresh from the files (the files are the truth).
 public struct Snapshot {
     public var root: URL
-    public var groups: [WorkGroup] = []
-    public var workstreams: [String: Workstream] = [:]
+    public var groups: [WorkGroup] = [] { didSet { plan = nil } }
+    public var workstreams: [String: Workstream] = [:] { didSet { plan = nil } }
     /// Every task by id, at every depth.
-    public var tasks: [String: NexusTask] = [:]
+    public var tasks: [String: NexusTask] = [:] { didSet { plan = nil } }
     /// Every task id in reading order (groups in order, then the Inbox), depth first.
-    public var order: [String] = []
+    public var order: [String] = [] { didSet { plan = nil } }
     /// The top-level task ids of each task file.
     public var top: [String: [String]] = [:]
     public var problems: [Problem] = []
@@ -24,6 +24,10 @@ public struct Snapshot {
     public var dayOrder: [String: [String]] = [:]
     /// The days he took off (nexus.yaml `days_off`, the laptop's moon): Even out leaves them free.
     public var daysOff: Set<String> = []
+
+    /// The planning rules over the files this was read from (PlanCore.swift); nil once its tasks or places are set by hand, and Planning
+    /// then makes one of the tasks as they are.
+    var plan: PlanCore?
 
     public init(root: URL) { self.root = root }
 
@@ -65,6 +69,7 @@ public enum DataFolder {
     private static let groupFiles = KeptFiles<GroupFile>()
     private static let workstreamFiles = KeptFiles<Workstream>()
     private static let taskFiles = KeptFiles<TaskFile.Parsed>()
+    private static let plans = PlanKeeper()
 
     /// Reads the folder. Missing files are fine; a file that does not parse is listed in `problems` and left out. Every file is read,
     /// but only one whose words changed since the last read is parsed again.
@@ -75,6 +80,8 @@ public enum DataFolder {
         guard let nexus = bytes("nexus.yaml") else { return s }
         s.isDataFolder = true
         s.introCourse = IntroCourse.inUse(root)
+        // what the core plans from: each file that was read and parses, as it is
+        var planned: [String: Data] = [:]
         s.dayOrder = DayOrder.parse(text(root, DayOrder.file))
         if let kept = try? nexusFiles.get(base, nexus, make: { text -> NexusFile in
             let cfg = try TaskFile.settings(text)
@@ -85,6 +92,7 @@ public enum DataFolder {
             }
             return f
         }) {
+            planned["nexus.yaml"] = nexus
             s.daysOff = kept.daysOff
             let v = kept.version
             if v < 2 { s.readOnlyReason = "This folder is in the old layout; open it in Nexus on the laptop first." }
@@ -109,6 +117,7 @@ public enum DataFolder {
                                      defaultWorkstream: TaskFile.string(c["default"]), order: TaskFile.string(c["order"]).flatMap(Double.init))
                 }
             }
+            if groupYaml != nil { planned[g + "/group.yaml"] = bytes(g + "/group.yaml") }
             var wsIds: [String] = []
             for w in dirs(g) {
                 let folder = g + "/" + w
@@ -129,6 +138,7 @@ public enum DataFolder {
                 let id = ws.id
                 if s.workstreams[id] != nil { s.problems.append(Problem(file: folder + "/workstream.yaml", message: "id \(id) is used twice")); continue }
                 s.workstreams[id] = ws
+                planned[folder + "/workstream.yaml"] = text
                 wsIds.append(id)
             }
             guard groupYaml != nil || !wsIds.isEmpty else { continue }
@@ -154,6 +164,7 @@ public enum DataFolder {
                     s.order.append(t.id)
                 }
                 s.top[rel] = p.top
+                planned[rel] = text
             } catch {
                 s.problems.append(Problem(file: rel, message: "\(error)"))
                 s.brokenFiles.insert(rel)
@@ -163,6 +174,7 @@ public enum DataFolder {
         addFile("inbox.yaml", workstream: nil)
         taskFiles.keep(only: read, under: base)
         s.loadedAt = Date()
+        s.plan = PlanCore(plans.index(base, planned))
         return s
     }
 

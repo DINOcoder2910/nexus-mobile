@@ -19,6 +19,9 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 
 - `ias/cases.json`: an IA's page from its two files (`docs/data-format.md` "IAs"): which place each piece of feedback is in, the counts and
   the to-do list's groups. The laptop's `ias.rs` and NexusCore `IAs.swift` run it.
+- `planning/cases.json`: Today, five days of the Planner, Find time and every Tasks lens over one small folder, by task title. The core's
+  `planview.rs` runs it (`PLANNING_WRITE=1 cargo test planview` in `core/` writes what the rules answer now into it: read the change over)
+  and so does NexusCore, which asks the same code through `core/ffi/src/plan.rs`: there the test is of the bridge.
 - `parts/cases.json`: Claude's answers with Nexus parts (`desktop/src/claude/partslang.ts`, NexusCore `ClaudeParts.swift`): a reply cut into
   words and ```ui blocks, a block's small OpenUI Lang read into its root part (`dev/unit-claude-parts.mjs` runs them on the laptop).
 - `codev-build.json`: what a co-developer's Nexus and Ali's say about a build (`docs/co-developers.md` section 5): a start, a round of three changes and
