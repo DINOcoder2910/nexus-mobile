@@ -189,7 +189,8 @@ struct BrowserLibrary: View {
                                                open: { open($0.visit.url) }, ownHead: true)
         let rows = kept.of(history.visits, query)
         return DataTable(spec, rows: rows) {
-            SwiftUI.Section { tableHead(rows.isEmpty).bareRow() }
+            // (a row's own corners are round and cut what stands in them: the space keeps the head clear of them)
+            SwiftUI.Section { tableHead(rows.isEmpty).padding(.vertical, 18).bareRow() }
         } lead: {
             tableHead(rows.isEmpty)
         } menu: { r in

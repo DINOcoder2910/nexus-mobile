@@ -64,6 +64,7 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: Vie
                     foot()
                 }
                 .listStyle(.insetGrouped)
+                .listSectionSpacing(slim ? 12 : 16)
             }
         }
         .modifier(TableFind(on: !spec.ownHead && !spec.ownFind, q: Binding(get: { state.q }, set: { state.q = $0 }), prompt: spec.findPrompt))
