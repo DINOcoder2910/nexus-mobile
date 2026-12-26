@@ -1,4 +1,4 @@
-// covers: Sources/English/**, NC/English.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift, Sources/Claude/BackendClaude.swift
+// covers: Sources/English/**, NC/{English,EnglishTable}.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift, Sources/Claude/BackendClaude.swift
 import XCTest
 
 /// English on the iPhone with the demo (-NexusEnglishDemo: an English workstream in the sample data with quotes, feedback, a focus and a
@@ -85,6 +85,14 @@ final class EnglishPhoneTests: XCTestCase {
         shot("phone-english-found")
         app.buttons["Clear"].firstMatch.tap()
         sleep(1)
+
+        // the one table's views: each theme with its quotes, then the books' order again
+        let theme = app.buttons["table-view-theme"].firstMatch
+        XCTAssertTrue(theme.waitForExistence(timeout: 5), "the quote bank has no views")
+        theme.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'table-group-themes='")).firstMatch.waitForExistence(timeout: 5), "By theme has no headings")
+        shot("phone-english-by-theme")
+        app.buttons["table-view-all"].firstMatch.tap()
 
         // the map: a square opens its quotes
         tab("Map")

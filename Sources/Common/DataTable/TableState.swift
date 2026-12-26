@@ -20,6 +20,8 @@ struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
     /// whose list it is (a project's, a subject's): each has its own Find and place, the saved views are the page's
     var of: String?
     var findPrompt = "Find"
+    /// the page draws its own Find box over the list (bound to TableState.q), so none goes in the bar at the top
+    var ownFind = false
     /// Find by more than the columns on screen say
     var find: ((Row, String) -> Bool)?
     /// a row of the table look tapped (the screen's own row opens by itself)

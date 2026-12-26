@@ -10,7 +10,6 @@ struct StudyPage: View {
     @Environment(\.horizontalSizeClass) private var size
     let workstreamId: String
 
-    @State private var filter = StudySheets.Filter()
     @State private var uploading = false
     /// Update what's covered (UnitsUpdate.swift): its sheet sits on the page, not on the list's header (a lazy row's sheet can vanish)
     @State private var updatingUnits = false
@@ -48,7 +47,7 @@ struct StudyPage: View {
                         overview(s, wide: true)
                             .frame(minWidth: 340, idealWidth: 460, maxWidth: 560)
                         Divider().ignoresSafeArea()
-                        SheetsBrowser(workstreamId: workstreamId, filter: $filter, embedded: true)
+                        SheetsBrowser(workstreamId: workstreamId, embedded: true)
                     }
                 } else {
                     overview(s, wide: false)
@@ -141,7 +140,7 @@ struct StudyPage: View {
             if !wide {
                 Section {
                     NavigationLink {
-                        SheetsBrowser(workstreamId: workstreamId, filter: $filter, embedded: false)
+                        SheetsBrowser(workstreamId: workstreamId)
                     } label: {
                         Label {
                             HStack {
@@ -526,7 +525,6 @@ struct UnitDetailView: View {
     }
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
-    @State private var filter = StudySheets.Filter()
     @State private var browsing = false
     @State private var bankOpen = false
     @State private var classes: [UnitClass] = []
@@ -621,7 +619,7 @@ struct UnitDetailView: View {
                 SectionTitle(title: "Sheets", count: list.count)
             } footer: {
                 if !list.isEmpty {
-                    Button("Show them in Practice sheets") { filter = .init(unit: code); browsing = true }
+                    Button("Show them in Practice sheets") { browsing = true }
                         .font(.nx(.callout))
                 }
             }
@@ -640,7 +638,7 @@ struct UnitDetailView: View {
         .quickLookPreview($preview)
         .pdfPage($pdf)
         .navigationDestination(isPresented: $browsing) {
-            SheetsBrowser(workstreamId: workstreamId, filter: $filter, embedded: false)
+            SheetsBrowser(workstreamId: workstreamId, unit: code)
         }
         .navigationDestination(isPresented: $bankOpen) { BankView(workstreamId: workstreamId) }
         .readsStand(workstreamId, store: store)
