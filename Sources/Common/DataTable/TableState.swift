@@ -17,6 +17,8 @@ struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
     let one: String, many: String
     let columns: [DataColumn<Row>]
     let views: [TablePageView]
+    /// whose list it is (a project's, a subject's): each has its own Find and place, the saved views are the page's
+    var of: String?
     var findPrompt = "Find"
     /// Find by more than the columns on screen say
     var find: ((Row, String) -> Bool)?
@@ -43,10 +45,11 @@ final class TableState {
     var problem: String?
 
     private static var all: [String: TableState] = [:]
-    static func of(_ page: String) -> TableState {
-        if let s = all[page] { return s }
+    static func of(_ page: String, _ whose: String? = nil) -> TableState {
+        let key = whose.map { "\(page)/\($0)" } ?? page
+        if let s = all[key] { return s }
         let s = TableState(page)
-        all[page] = s
+        all[key] = s
         return s
     }
 

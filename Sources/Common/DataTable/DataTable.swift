@@ -33,7 +33,7 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
     }
 
     var body: some View {
-        let state = TableState.of(spec.page)
+        let state = TableState.of(spec.page, spec.of)
         let look = state.look(spec)
         let got = memo.answer(spec, rows, look, state.q)
         let slim = Device.isPhone || across == .compact
