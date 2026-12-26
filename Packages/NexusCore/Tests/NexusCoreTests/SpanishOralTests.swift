@@ -137,7 +137,7 @@ final class SpanishOralTests: XCTestCase {
 
     func testWhatTheEarsHeardAsTheLaptopShowsIt() throws {
         let y = "listening:\n  talk:\n    mine: 0.64\n    me: 185\n  diffs:\n    - part: 2\n      said: fue\n      meant: fui\n      kind: ending\n  sounds:\n    r:\n      - pero\n      - caro\n    h:\n      - hablo\n  soundCounts:\n    r: 3\n    h: 1\n  delivery:\n    - part: 1\n      wpm: 92\n      pauses: 3\n      longPauses: 1\n      english:\n        - okay\n    - part: all\n      wpm: 88\n      pauses: 1\n  ears:\n    said: true\n    sounds: true\n"
-        let h = try XCTUnwrap(SpanishOral.heard(try YValue.parse(y)["listening"]))
+        let h = try XCTUnwrap(SpanishOral.heard(try SpanishRules.yaml(y)["listening"]))
         XCTAssertEqual(h.talkLine, "You spoke 64% of the time (3 min).")
         XCTAssertEqual(h.diffs, [.init(said: "fue", meant: "fui", kind: "ending", part: "part 2")])
         XCTAssertEqual(h.sounds.map(\.say), ["an English r", "the h sounded (it is silent)"])
@@ -145,7 +145,7 @@ final class SpanishOralTests: XCTestCase {
         XCTAssertEqual(h.sounds[0].words, ["pero", "caro"])
         XCTAssertEqual(h.delivery, ["Part 1: 92/min, 3 pauses (1 long), English: okay", "Overall: 88/min, 1 pause"])
         XCTAssertTrue(h.saidEar); XCTAssertTrue(h.soundsEar)
-        XCTAssertNil(SpanishOral.heard(try YValue.parse("x: 1")))
+        XCTAssertNil(SpanishOral.heard(try SpanishRules.yaml("x: 1")))
         XCTAssertEqual(SpanishOral.partLabel(.string("3:10")), "At 3:10")
     }
 }

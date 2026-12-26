@@ -13,7 +13,7 @@ final class StudyLibrary {
         var workstream: Workstream
         var decks: [StudyFolder.DeckFile]
         var book: ReviewBook
-        /// review.yaml does not parse: it is kept aside before the next save (as the laptop does).
+        /// review.yaml does not parse: no grade is written until it does (as on the laptop).
         var reviewBroken = false
         /// The review file as this app last read or wrote it.
         var lastWritten: String?
@@ -302,9 +302,10 @@ final class StudyLibrary {
         let root = store.folder, w = studies[i].workstream
         let url = root.appendingPathComponent(StudyFolder.reviewPath(w))
         let disk = FileManager.default.fileExists(atPath: url.path) ? (try? FolderAccess.read(url)) : nil
-        let r = ReviewBook.reconcile(mine: studies[i].book, disk: disk, lastWritten: studies[i].lastWritten)
+        let r = ReviewBook.reconcile(mine: studies[i].book, disk: disk, lastWritten: studies[i].lastWritten, neverRead: studies[i].reviewBroken)
+        if let why = r.refused { problem = why; return false }
         do {
-            if r.keepBrokenAside || (studies[i].reviewBroken && disk != nil && disk == studies[i].lastWritten) {
+            if r.keepBrokenAside {
                 // never written over: kept beside it first (review.broken-<day>-<n>.yaml), once
                 let name = "review.broken-\(Days.today())-\(String(Self.now).suffix(6)).yaml"
                 try FolderAccess.write(url.deletingLastPathComponent().appendingPathComponent(name), disk ?? "")
@@ -347,7 +348,11 @@ extension StudyLibrary {
 
     private func readIndex(_ store: NexusStore, _ w: Workstream) -> [String: SheetIndex.Entry]? {
         let url = indexURL(store, w)
-        let text = FileManager.default.fileExists(atPath: url.path) ? try? FolderAccess.read(url) : nil
+        let text: String?
+        do { text = FileManager.default.fileExists(atPath: url.path) ? try FolderAccess.read(url) : nil } catch {
+            problem = "study/sheets.yaml could not be read (\(error.localizedDescription)), so the notes were not saved."
+            return nil
+        }
         if let idx = SheetIndex.parseStrict(text) { return idx }
         let name = "sheets.broken-\(Days.today())-\(String(Self.now).suffix(6)).yaml"
         do { try FolderAccess.write(url.deletingLastPathComponent().appendingPathComponent(name), text ?? "") } catch {

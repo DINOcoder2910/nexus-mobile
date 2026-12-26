@@ -56,9 +56,12 @@ final class TaskFileCoreTests: XCTestCase {
         XCTAssertFalse(p.tasks[2].hasId)
         XCTAssertEqual(p.tasks[2].title, "Q2 without an id")
         let b1 = p.tasks[3]
-        XCTAssertEqual(b1.every?.freq, "week")
-        XCTAssertEqual(b1.every?.on, ["mon", "thu"])
-        XCTAssertEqual(b1.every?.until, "2027-01-31")
+        // its days on one line are no rule to the core, so none to a tick either; the words are shown as written
+        XCTAssertEqual(b1.every?.freq, "week on mon, thu until 2027-01-31")
+        XCTAssertEqual(b1.every?.on, [])
+        XCTAssertNil(b1.every?.until)
+        XCTAssertNil(b1.every?.days(anchor: "2026-12-01"))
+        XCTAssertEqual(b1.everyRaw, "week on mon, thu until 2027-01-31")
         XCTAssertEqual(b1.tickedDays, ["2026-12-01"])
         XCTAssertTrue(b1.someday && b1.ownSomeday)
         XCTAssertTrue(p.tasks[4].someday, "a subtask of a Someday task is Someday too")
@@ -66,6 +69,13 @@ final class TaskFileCoreTests: XCTestCase {
         XCTAssertEqual(p.tasks[5].waitingOn, "Office")
         XCTAssertEqual(p.tasks[5].waitingSince, "2026-12-02")
         XCTAssertEqual(p.tasks.map(\.order), [0, 1, 2, 3, 4, 5])
+    }
+
+    /// A repeat as the apps write it, and one of the core's own one-line shapes.
+    func testRepeats() throws {
+        let p = try TaskFile.parse("tasks:\n  - title: A\n    every: {freq: Week, on: [mon, thu], until: 2027-01-31}\n  - title: B\n    every: week until 2027-01-31\n  - title: C\n    every: {freq: week, on: \"tue, fri\"}\n  - title: D\n", file: "inbox.yaml", workstream: nil)
+        XCTAssertEqual(p.tasks.map(\.every), [Repeat(freq: "week", on: ["mon", "thu"], until: "2027-01-31"), Repeat(freq: "week", until: "2027-01-31"), Repeat(freq: "week", on: ["tue", "fri"]), nil])
+        XCTAssertEqual(p.tasks.map(\.everyRaw), ["Week on mon, thu until 2027-01-31", "week until 2027-01-31", "week on tue, fri", nil])
     }
 
     func testWhatDoesNotReadSaysWhy() {

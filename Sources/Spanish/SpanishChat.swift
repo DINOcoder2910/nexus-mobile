@@ -210,7 +210,7 @@ final class SpanishChat: Identifiable {
                 let text = try await SpanishClaude.once(model: model, system: SpanishMemory.memorySystem, prompt: prompt, maxTokens: 6000, demo: { SpanishDemo.memory(feedback: feedback) })
                 guard let mem = SpanishMemory.readMemory(SpanishCheck.jsonFrom(text)) else { throw ClaudeError("the answer had no profile in it") }
                 var after = d.profile
-                for (k, v) in mem.profile { after[k] = SpanishMemory.capBlock(k, v).text }
+                for (k, v) in mem.profile { after[k] = SpanishMemory.capBlock(k, v) }
                 let changes = SpanishMemory.profileChanges(d.profile, after)
                 review = Review(phase: .review, memory: mem, after: after, changes: changes, keep: Set(changes.map(\.block)))
             } catch {

@@ -110,6 +110,41 @@ final class LiveBoardTests: XCTestCase {
         XCTAssertTrue(r.mergedTiles.isEmpty && r.mergedTexts.isEmpty && r.drafts.isEmpty)
     }
 
+    /// The iPad's save away from the Pencil: ink alone is written, anything more is left to the whole save, with nothing written.
+    func testSaveInk() throws {
+        var c = BoardContent()
+        c.meta = try JSONValue.parse(BoardFormat.boardJSON()); c.metaOnDisk = c.meta
+        let base = Self.tile(["bbbbb"], items: ["t5n7c"]), mine = Self.tile(["bbbbb", "ipad1"], items: ["t5n7c"])
+        c.items = [BoardItem(id: "t5n7c", type: "text", x: 100, y: 100)]
+        c.texts["t5n7c"] = "One"; c.textsOnDisk["t5n7c"] = "One"
+        c.tilesOnDisk["0_0"] = base
+        c.strokes = (try BoardFiles.parseTile(Self.tile(["bbbbb", "ipad1"]))).strokes
+        var disk = ["tiles/0_0.json": base], wrote: [String] = []
+        func save(_ c: BoardContent) throws -> BoardContent? { try LiveBoard.saveInk(c, read: { disk[$0] }, write: { disk[$0] = $1; wrote.append($0) }) }
+        let saved = try XCTUnwrap(try save(c))
+        XCTAssertEqual(wrote, ["tiles/0_0.json"])
+        XCTAssertEqual(disk["tiles/0_0.json"], mine, "the same text as the whole save writes")
+        XCTAssertTrue(BoardFiles.changes(saved).tiles.isEmpty, "nothing left to save")
+        wrote = []
+        XCTAssertNotNil(try save(saved))
+        XCTAssertEqual(wrote, [], "nothing new, nothing written")
+
+        // the laptop wrote the tile meanwhile: its stroke isn't written over
+        let theirs = Self.tile(["bbbbb", "lap01"], items: ["t5n7c"])
+        disk["tiles/0_0.json"] = theirs
+        XCTAssertNil(try save(c))
+        XCTAssertEqual(disk["tiles/0_0.json"], theirs)
+        // words changed too, board.json changed too, or a board of a newer Nexus: not ink alone
+        disk["tiles/0_0.json"] = base
+        var words = c; words.texts["t5n7c"] = "One, two"
+        XCTAssertNil(try save(words))
+        var meta = c; meta.meta = BoardFormat.withFeature(c.meta!, "drafts")
+        XCTAssertNil(try save(meta))
+        var newer = c; newer.readOnly = "newer"
+        XCTAssertNil(try save(newer))
+        XCTAssertEqual(wrote, [])
+    }
+
     func testPresenceOnABoard() {
         let list = [HubPresence(device: "Zephyrus Duo 16", board: "n/a.board", block: "t1", what: "typing"),
                     HubPresence(device: "Zephyrus Duo 16", board: "n/b.board", block: "t2", what: "typing")]

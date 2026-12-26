@@ -72,6 +72,7 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
     private let preview = CAShapeLayer()
     private let picker = CAShapeLayer()
     private let darkCover = UIView()
+    private let shield = PdfSealShield()
     private let formLayer = PdfFormOverlay()
     /// Edit's frames over the pages (PdfEdit.swift)
     let editOverlay = PdfEditOverlay()
@@ -116,11 +117,18 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         pdf.accessibilityIdentifier = "pdf-pages"
         // night reading: the pages' colours turned round (white paper dark, black words light)
         darkCover.backgroundColor = .white
+        // a signed PDF's form: asked before the first letter (PdfSeal.swift)
+        shield.frame = bounds
+        shield.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        shield.isField = { [weak self] p in self?.sealedField(p) ?? false }
+        shield.pressed = { [weak self] in _ = self?.tab?.held { _ in } }
+        shield.scroll = { [weak self] in self?.scroll }
         darkCover.isUserInteractionEnabled = false
         darkCover.layer.compositingFilter = "differenceBlendMode"
         darkCover.isHidden = true
         darkCover.frame = bounds
         darkCover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(shield)
         addSubview(darkCover)
         formLayer.frame = bounds
         formLayer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -160,6 +168,9 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         for n in [UITextField.textDidEndEditingNotification, UITextView.textDidEndEditingNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(fieldEdited), name: n, object: nil)
         }
+        for n in [UITextField.textDidChangeNotification, UITextView.textDidChangeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(fieldTyped(_:)), name: n, object: nil)
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(pageChanged), name: .PDFViewPageChanged, object: pdf)
         NotificationCenter.default.addObserver(self, selector: #selector(viewMoved), name: .PDFViewScaleChanged, object: pdf)
         NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: .PDFViewSelectionChanged, object: pdf)
@@ -182,7 +193,7 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
     }
 
     private var scroll: UIScrollView? { Self.firstScroll(in: pdf) }
-    private static func firstScroll(in v: UIView) -> UIScrollView? {
+    static func firstScroll(in v: UIView) -> UIScrollView? {
         for s in v.subviews {
             if let sv = s as? UIScrollView { return sv }
             if let found = firstScroll(in: s) { return found }
@@ -285,6 +296,21 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         if !editOverlay.isHidden { editOverlay.setNeedsDisplay() }
     }
 
+    /// a letter typed in one of the form's own boxes: a signed PDF isn't as it was signed any more
+    @objc private func fieldTyped(_ n: Notification) {
+        guard let v = n.object as? UIView, v.isDescendant(of: pdf) else { return }
+        tab?.filled()
+    }
+
+    /// a field to fill in, on a PDF whose signature a letter in it would break
+    private func sealedField(_ v: CGPoint) -> Bool {
+        guard let t = tab, t.guarded, t.form == nil, t.tool == .select, let p = pdf.page(for: v, nearest: false) else { return false }
+        let at = pdf.convert(v, to: p)
+        return p.annotations.contains { a in
+            PdfTab.isWidget(a) && a.widgetFieldType != .signature && a.widgetControlType != .pushButtonControl && !a.isReadOnly && a.bounds.contains(at)
+        }
+    }
+
     @objc private func fieldEdited() {
         guard let t = tab, t.form == nil, t.formScripts.values.contains(where: { $0.C != nil }) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { t.recalc() }
@@ -303,12 +329,15 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         if a.type == "FreeText" { ask?(.textBox(page: index(p), at: a.bounds.origin, existing: a)); return }
         guard PdfTab.isWidget(a), !a.isReadOnly else { return }
         if a.widgetFieldType == .signature {
+            // (one signed already has nothing to put in it: what it says is in the bar's Details)
+            if t.sealed, a.value(forAnnotationKey: .widgetValue) != nil { return }
             ask?(.signField(page: index(p), rect: a.bounds))
         } else if let fmt = t.dateFormat(a) {
             // the date picked rather than typed
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.endEditing(true) }
             ask?(.date(a, fmt: fmt))
         } else if a.widgetFieldType == .button || a.widgetFieldType == .choice {
+            if a.widgetControlType != .pushButtonControl { t.filled() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.fieldEdited() }
         }
     }
@@ -416,6 +445,8 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard let t = tab, let hit = pageAt(g.location(in: pdf)) else { return }
+        // (asked before a sheet to write in opens, not after)
+        if t.guarded, ![.select, .sign, .edit].contains(t.tool) { _ = t.held { _ in }; return }
         let (page, pt) = hit
         let i = index(page)
         let x = Double(pt.x), y = Double(pt.y)

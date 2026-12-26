@@ -77,39 +77,75 @@ final class SpanishLibrary {
     func refreshIfChanged(_ store: NexusStore) {
         guard store.snapshot.isDataFolder else { workstreams = []; return }
         let root = store.folder
-        let ws = StudyFolder.workstreams(root, store.snapshot).filter { w in
-            Spanish.studyLanguage(DataFolder.text(root, w.folder + "/study/study.yaml")) == "spanish"
-        }
-        let ids = ws.map(\.id).joined(separator: "|")
-        if ids != listStamp || ws.map(\.name) != workstreams.map(\.name) { workstreams = ws; listStamp = ids }
+        let ws = Self.found(root, store.snapshot)
+        keepList(ws)
         for w in ws {
             let fp = Self.fingerprint(root, w)
             if fp != stamps[w.id] { load(store, w) }
         }
     }
 
+    @ObservationIgnored private var looking = false
+    @ObservationIgnored private var lookAgain = false
+
+    /// `refreshIfChanged` with the files looked at and read off the main thread, for the sidebar and Go, which ask as the app opens:
+    /// the log, the chats and the pieces held the start for 3 s on his iPad (freeze reports, Dec 26 2026). One look at a time; an ask
+    /// meanwhile looks once more after it.
+    func refreshSoon(_ store: NexusStore) async {
+        if looking { lookAgain = true; return }
+        looking = true
+        defer { looking = false }
+        repeat {
+            lookAgain = false
+            guard store.snapshot.isDataFolder else { workstreams = []; return }
+            let root = store.folder, snapshot = store.snapshot, was = stamps
+            let got = await Task.detached(priority: .userInitiated) { () -> (all: [Workstream], new: [(w: Workstream, stamp: String, data: Data, copies: Bool)]) in
+                let ws = Self.found(root, snapshot)
+                var new: [(w: Workstream, stamp: String, data: Data, copies: Bool)] = []
+                for w in ws {
+                    let fp = Self.fingerprint(root, w)
+                    if fp != was[w.id] { new.append((w, fp, Self.readAll(root, w), !Self.logCopies(root, w).isEmpty)) }
+                }
+                return (ws, new)
+            }.value
+            guard store.folder == root else { lookAgain = true; continue }
+            keepList(got.all)
+            for n in got.new {
+                // (a save here, or a read on the main thread, came first: what is kept is newer)
+                guard stamps[n.w.id] == was[n.w.id] else { continue }
+                if n.copies, canWrite(store) { load(store, n.w); continue }
+                data[n.w.id] = n.data
+                stamps[n.w.id] = n.stamp
+            }
+        } while lookAgain
+    }
+
+    nonisolated private static func found(_ root: URL, _ snapshot: Snapshot) -> [Workstream] {
+        StudyFolder.workstreams(root, snapshot).filter { w in
+            Spanish.studyLanguage(DataFolder.text(root, w.folder + "/study/study.yaml")) == "spanish"
+        }
+    }
+
+    private func keepList(_ ws: [Workstream]) {
+        let ids = ws.map(\.id).joined(separator: "|")
+        if ids != listStamp || ws.map(\.name) != workstreams.map(\.name) { workstreams = ws; listStamp = ids }
+    }
+
     func reload(_ store: NexusStore, _ id: String) {
         if let w = workstream(id) ?? store.workstream(id) { load(store, w) }
     }
 
-    static func fingerprint(_ root: URL, _ w: Workstream) -> String {
+    nonisolated static func fingerprint(_ root: URL, _ w: Workstream) -> String {
         FolderScan.stamp(under: root.path + "/" + w.folder + "/" + Spanish.dir)
     }
 
     /// Every file under study/spanish/, relative to the data folder.
-    private func files(_ root: URL, _ w: Workstream) -> [String] {
+    nonisolated private static func files(_ root: URL, _ w: Workstream) -> [String] {
         let base = w.folder + "/" + Spanish.dir
-        let dir = root.appendingPathComponent(base)
-        guard let walk = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return [] }
-        let prefix = dir.standardizedFileURL.path
-        var out: [String] = []
-        for case let u as URL in walk where (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true {
-            out.append(base + "/" + String(u.standardizedFileURL.path.dropFirst(prefix.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/")))
-        }
-        return out.sorted()
+        return FolderScan.paths(root.path + "/" + base).map { base + "/" + $0 }.sorted()
     }
 
-    private func read(_ root: URL, _ rel: String) -> String? {
+    nonisolated private static func read(_ root: URL, _ rel: String) -> String? {
         let u = root.appendingPathComponent(rel)
         guard FileManager.default.fileExists(atPath: u.path) else { return nil }
         return try? FolderAccess.read(u)
@@ -118,6 +154,12 @@ final class SpanishLibrary {
     func load(_ store: NexusStore, _ w: Workstream) {
         let root = store.folder
         if canWrite(store) { foldLogCopies(store, w) }
+        data[w.id] = Self.readAll(root, w)
+        stamps[w.id] = Self.fingerprint(root, w)
+    }
+
+    /// One workstream's files (no state of the library: safe off the main thread).
+    nonisolated private static func readAll(_ root: URL, _ w: Workstream) -> Data {
         let all = files(root, w)
         let base = w.folder + "/"
         let logs = all.filter { $0.hasPrefix(base + Spanish.P.logDir + "/") && ($0 as NSString).lastPathComponent.range(of: #"^\d{4}-\d{2}\.ya?ml$"#, options: .regularExpression) != nil }
@@ -154,8 +196,12 @@ final class SpanishLibrary {
             g.path = p
             return g
         })
-        data[w.id] = d
-        stamps[w.id] = Self.fingerprint(root, w)
+        return d
+    }
+
+    /// The hub's conflict copies of the log's months.
+    nonisolated private static func logCopies(_ root: URL, _ w: Workstream) -> [String] {
+        FolderScan.items(root.path + "/" + w.folder + "/" + Spanish.P.logDir).map(\.name).filter { SyncPaths.isConflictCopy($0) }
     }
 
     /// The hub's conflict copies of a month's log ("2026-11 (conflict iPad 2026-11-16 1030).yaml"): their checks are added to the month's
@@ -163,19 +209,16 @@ final class SpanishLibrary {
     private func foldLogCopies(_ store: NexusStore, _ w: Workstream) {
         let root = store.folder
         let dir = w.folder + "/" + Spanish.P.logDir
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(dir).path)) ?? []
-        for name in names where SyncPaths.isConflictCopy(name) {
+        for name in Self.logCopies(root, w) {
             guard let m = name.range(of: #"^\d{4}-\d{2}"#, options: .regularExpression) else { continue }
             let main = dir + "/" + String(name[m]) + ".yaml"
-            let copy = SpanishCheck.parseLog(read(root, dir + "/" + name)), mine = SpanishCheck.parseLog(read(root, main))
-            guard copy.ok, mine.ok else { continue }
-            var seen = Set(mine.entries.map { $0.at + "\u{1}" + $0.text })
-            let extra = copy.entries.filter { seen.insert($0.at + "\u{1}" + $0.text).inserted }
+            // (either file not readable: both stay as they are)
+            let there = FileManager.default.fileExists(atPath: root.appendingPathComponent(main).path)
+            guard let copy = Self.read(root, dir + "/" + name), let mine = Self.read(root, main) ?? (there ? nil : "") else { continue }
+            let merged = SpanishCheck.mergeLog(mine, copy: copy)
+            guard merged.ok else { continue }
             do {
-                if !extra.isEmpty {
-                    let all = (mine.entries + extra).enumerated().sorted { $0.element.at != $1.element.at ? $0.element.at < $1.element.at : $0.offset < $1.offset }.map(\.element)
-                    try FolderAccess.write(root.appendingPathComponent(main), SpanishCheck.serializeLog(all))
-                }
+                if let text = merged.text { try FolderAccess.write(root.appendingPathComponent(main), text) }
                 try FileManager.default.removeItem(at: root.appendingPathComponent(dir + "/" + name))
                 store.didWrite(touched: [main, dir + "/" + name])
             } catch {
@@ -197,6 +240,8 @@ final class SpanishLibrary {
 
     private func write(_ store: NexusStore, _ rel: String, _ text: String) throws {
         guard canWrite(store) else { throw ClaudeError(store.snapshot.readOnlyReason ?? "The data folder is read-only.") }
+        // (a file that is there but cannot be read is never written over)
+        if FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(rel).path), Self.read(store.folder, rel) == nil { throw ClaudeError("\(rel) could not be read, so it was left as it is.") }
         try FolderAccess.write(store.folder.appendingPathComponent(rel), text)
     }
 
@@ -219,7 +264,7 @@ final class SpanishLibrary {
         let path = w.folder + "/" + Spanish.P.log(SpanishCheck.monthOf(entry.at))
         let stats = w.folder + "/" + Spanish.P.stats
         do {
-            guard let text = SpanishCheck.appendToLog(read(store.folder, path), entry) else {
+            guard let text = SpanishCheck.appendToLog(Self.read(store.folder, path), entry) else {
                 problem = "The Spanish log for this month does not parse, so this check was not saved: \(path)"
                 return
             }
@@ -236,7 +281,7 @@ final class SpanishLibrary {
     func addPrompt(_ store: NexusStore, _ wsId: String, text: String, unit: String, types: [String], source: String) -> Bool {
         guard let w = workstream(wsId) else { return false }
         let path = w.folder + "/" + Spanish.P.prompts
-        let parsed = SpanishGrade.parsePrompts(read(store.folder, path))
+        let parsed = SpanishGrade.parsePrompts(Self.read(store.folder, path))
         guard parsed.ok else { problem = (parsed.error ?? "prompts.yaml does not parse") + ": the prompt was not added."; return false }
         let p = SpanishGrade.Prompt(id: SpanishGrade.newPromptId(parsed.prompts, day: Days.today()), text: text, unit: unit, types: types, source: source, added: Days.today())
         do {
@@ -251,7 +296,7 @@ final class SpanishLibrary {
     func addClaudePrompts(_ store: NexusStore, _ wsId: String, answer: JSONValue?) -> Int {
         guard let w = workstream(wsId) else { return 0 }
         let path = w.folder + "/" + Spanish.P.prompts
-        let parsed = SpanishGrade.parsePrompts(read(store.folder, path))
+        let parsed = SpanishGrade.parsePrompts(Self.read(store.folder, path))
         guard parsed.ok else { problem = (parsed.error ?? "prompts.yaml does not parse") + ": Claude's prompts were not added."; return 0 }
         let new = SpanishPaper.claudePrompts(answer, existing: parsed.prompts, day: Days.today())
         guard !new.isEmpty else { return 0 }
@@ -265,7 +310,7 @@ final class SpanishLibrary {
 
     /// A marked piece, saved as writing/<day> <words>.md; returns its path.
     func savePiece(_ store: NexusStore, _ wsId: String, prompt: SpanishGrade.Prompt, text: String, count: SpanishGrade.Count, grade: SpanishGrade.Grade,
-                   paper: (id: String, task: String, minutes: Int?)? = nil) -> String? {
+                   guide: String = "", paper: (id: String, task: String, minutes: Int?)? = nil) -> String? {
         guard let w = workstream(wsId) else { return nil }
         let day = Days.today()
         let words = prompt.text.split(whereSeparator: { $0.isWhitespace }).prefix(6).joined(separator: " ")
@@ -273,7 +318,7 @@ final class SpanishLibrary {
         var path = base + ".md", n = 2
         while FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(path).path) { path = "\(base) \(n).md"; n += 1 }
         do {
-            try write(store, path, SpanishGrade.pieceFile(prompt: prompt, text: text, count: count, grade: grade, day: day, paper: paper))
+            try write(store, path, SpanishGrade.pieceFile(prompt: prompt, text: text, count: count, grade: grade, day: day, guide: guide, paper: paper))
             data[wsId]?.pieces.insert(.init(path: path, prompt: prompt.id, written: day, words: count.counted, total: grade.total,
                                             paper: paper?.id ?? "", task: paper?.task ?? "", minutes: paper?.minutes), at: 0)
             store.didWrite(touched: [path])
@@ -307,7 +352,7 @@ final class SpanishLibrary {
 
     /// The marked piece's file gets her notes at its end (after savePiece).
     func addNotesToPiece(_ store: NexusStore, _ path: String, _ s: SpanishSession.Session) {
-        guard let t = read(store.folder, path) else { return }
+        guard let t = Self.read(store.folder, path) else { return }
         var body = t
         while body.hasSuffix("\n") { body.removeLast() }
         try? write(store, path, body + "\n" + SpanishSession.notesForPiece(s))
@@ -330,7 +375,7 @@ final class SpanishLibrary {
     }
 
     func readChat(_ store: NexusStore, _ path: String) -> SpanishMemory.Chat? {
-        read(store.folder, path).map { SpanishMemory.parseChat($0, path: path) }
+        Self.read(store.folder, path).map { SpanishMemory.parseChat($0, path: path) }
     }
 
     /// After the review: the profile (the blocks kept), the chat renamed after its title, and each skill's note with its new lines.
@@ -366,7 +411,7 @@ final class SpanishLibrary {
         for t in m.taught { add(t.skill, ["Taught: " + t.what]) }
         for (skill, ls) in lines {
             let p = w.folder + "/" + Spanish.P.note(skill)
-            let cur = read(store.folder, p) ?? ""
+            let cur = Self.read(store.folder, p) ?? ""
             try write(store, p, SpanishMemory.addToNote(cur, id: skill, status: d.status[skill] ?? "taught", lines: ls, day: Days.today(), link: SpanishMemory.linkName(c.path)))
             data[wsId]?.noteFiles.insert(p)
             touched.append(p)
@@ -380,7 +425,10 @@ final class SpanishLibrary {
     func setStatus(_ store: NexusStore, _ wsId: String, skill: String, status: String) {
         guard let w = workstream(wsId) else { return }
         let path = w.folder + "/" + Spanish.P.skills
-        let text = Spanish.setSkillStatus(read(store.folder, path), id: skill, status: status)
+        guard let text = Spanish.setSkillStatus(Self.read(store.folder, path), id: skill, status: status) else {
+            problem = "skills.yaml does not parse, so the skill was not changed: \(path)"
+            return
+        }
         do {
             try write(store, path, text)
             data[wsId]?.status = Spanish.parseSkills(text)
@@ -406,7 +454,7 @@ final class SpanishLibrary {
     /// Writes one card at the end of the deck's cards; returns its id.
     func addCard(_ store: NexusStore, _ wsId: String, deckPath: String, _ card: SpanishCards.Draft) -> String? {
         do {
-            let cur = read(store.folder, deckPath) ?? ""
+            let cur = Self.read(store.folder, deckPath) ?? ""
             let r = try SpanishCards.addCardText(cur, front: card.front, back: card.back, tags: card.tags, example: card.example, day: Days.today())
             try write(store, deckPath, r.text)
             store.didWrite(touched: [deckPath])

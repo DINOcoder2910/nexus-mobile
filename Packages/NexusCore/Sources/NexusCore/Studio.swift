@@ -164,6 +164,12 @@ public struct StudioFilm: Equatable, Sendable, Identifiable {
     public var markers: [Marker]
     /// where the parts of earlier versions went, by their rev, as the laptop worked it out
     public var was: [String: [Stretch]] = [:]
+    /// its languages (StudioTongues.swift): what it is heard in itself, each one there is, whether the first voices are faint under a
+    /// dubbed one, and whether the laptop has the voice that dubs
+    public var speaks: String = StudioTongues.first
+    public var tongues: [StudioTongue] = []
+    public var faint = false
+    public var voice = false
 
     public init(id: String, project: String = "", name: String, device: String = "", rev: String, at: String = "", width: Int, height: Int,
                 fps: Double, frames: Int, clips: [Clip], markers: [Marker] = []) {
@@ -200,6 +206,10 @@ public struct StudioFilm: Equatable, Sendable, Identifiable {
             }
             film.was[old] = parts
         }
+        film.tongues = StudioTongue.list(v["tongues"])
+        if let speaks = v["speaks"]?.string, Studio.isPlain(speaks) { film.speaks = speaks }
+        film.faint = v["faint"]?.bool == true
+        film.voice = v["voice"]?.bool == true
         return film
     }
 
@@ -573,6 +583,10 @@ public struct StudioNotes: Equatable, Sendable {
     /// what the laptop has cut out of the project, by version
     public private(set) var took: [String: [StudioRange]] = [:]
 
+    /// what he asked about its languages, oldest first, and whether he was told of the voice that has to be fetched (StudioTongues.swift)
+    public private(set) var asks: [StudioTongueAsk] = []
+    public private(set) var told = false
+
     public var open: Int { notes.filter { !$0.done }.count }
 
     public init() {}
@@ -628,6 +642,7 @@ public struct StudioNotes: Equatable, Sendable {
             default: continue
             }
         }
+        (asks, told) = Self.asks(lines, gone: gone)
         // an answer to an answer is one more answer under the comment both are about
         var under: [String: [StudioNote]] = [:]
         var top: [String] = []
@@ -727,6 +742,8 @@ public struct StudioEntry: Equatable, Sendable, Identifiable {
     /// its picture, nil while it is still on its way
     public var picture: URL?
     public var under: URL?
+    /// the sound of its other languages, by language, as far as it is here
+    public var tongueFiles: [String: StudioFiles] = [:]
     public var notes: StudioNotes
     public var id: String { film.id }
     public var edit: StudioEdit { StudioEdit(film: film, notes: notes) }
@@ -751,7 +768,11 @@ public enum StudioShelf {
             let u = root.appendingPathComponent(rel)
             return fm.fileExists(atPath: u.path) ? u : nil
         }
-        return StudioEntry(film: film, picture: there(film.picturePath), under: there(film.underPath), notes: notes(id, root))
+        var others: [String: StudioFiles] = [:]
+        for t in film.tongues where t.lang != film.speaks {
+            others[t.lang] = StudioFiles(cut: t.cut ? there(film.cutPath(t.lang)) : nil, under: t.under ? there(film.underPath(t.lang)) : nil)
+        }
+        return StudioEntry(film: film, picture: there(film.picturePath), under: there(film.underPath), tongueFiles: others, notes: notes(id, root))
     }
 
     /// Whether a notes file ends in the middle of a line (the app was stopped while it wrote): the next line starts on one of its own.

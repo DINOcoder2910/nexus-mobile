@@ -114,10 +114,4 @@ public enum Sometime {
             return (v, label(s, today: today))
         }
     }
-
-    /// shown under its span today: on or passed, and no day planned from today on (a planned day takes over)
-    public static func due(_ v: String, today: String, plan: [String]) -> Bool {
-        guard let s = read(v), state(s, today: today) != "ahead" else { return false }
-        return !plan.contains { String($0.prefix(10)) >= today }
-    }
 }

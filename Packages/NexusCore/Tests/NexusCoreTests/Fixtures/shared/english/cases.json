@@ -1,0 +1,1611 @@
+{
+  "about": "The laptop's English rules by name (desktop/backend/src/shared_english.rs), with made-up works, quotes and essays; the iPad asks the same (NexusCore English.swift, EnglishPaper1.swift).",
+  "cases": [
+    {
+      "ask": "facts",
+      "args": {},
+      "expect": {
+        "deckId": "english-quotes",
+        "focusMax": 3,
+        "typeGroups": [
+          [
+            "method",
+            "The approach"
+          ],
+          [
+            "persuade",
+            "Texts that persuade"
+          ],
+          [
+            "inform",
+            "Texts that inform"
+          ],
+          [
+            "personal",
+            "Personal texts"
+          ],
+          [
+            "visual",
+            "Visual texts"
+          ],
+          [
+            "literary",
+            "Literary texts"
+          ]
+        ],
+        "typeOrder": [
+          "approach",
+          "advertisement",
+          "opinion-column",
+          "speech",
+          "appeal",
+          "news-article",
+          "interview",
+          "review",
+          "guide",
+          "blog",
+          "letter",
+          "travel-writing",
+          "memoir",
+          "social-media",
+          "infographic",
+          "cartoon",
+          "photograph",
+          "website",
+          "leaflet",
+          "poem",
+          "prose-fiction",
+          "drama"
+        ],
+        "skills": [
+          {
+            "id": "question",
+            "name": "Answering the question",
+            "criterion": "A",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Every paragraph answers the question (or the guiding question) asked, using its key words, rather than writing about the book or text in general.",
+            "how": [
+              "Underline the question's key words and define what they mean for these works before you plan.",
+              "End each paragraph with a sentence that links its point back to the question's words."
+            ]
+          },
+          {
+            "id": "argument",
+            "name": "A clear line of argument",
+            "criterion": "C",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "A thesis in the introduction that the essay develops step by step, so the reader always knows where it is going.",
+            "how": [
+              "Write your thesis as one arguable sentence before you start, and check each paragraph serves it.",
+              "Order paragraphs so each builds on the last (from the obvious to the subtle), not as a list of features."
+            ]
+          },
+          {
+            "id": "summary",
+            "name": "Analysis, not retelling",
+            "criterion": "A",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Saying what the writing means and does, not what happens in it: no plot summary or paraphrase standing in for analysis.",
+            "how": [
+              "Allow yourself one clause of context before a quotation, never a sentence of story.",
+              "After each quotation ask 'so what?' and write the answer, not what happens next."
+            ]
+          },
+          {
+            "id": "evidence",
+            "name": "Choosing and embedding quotations",
+            "criterion": "A",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Short, precise quotations (a word or a phrase) woven into your own sentences, chosen because they carry the point.",
+            "how": [
+              "Quote the fewest words that prove the point, and build your sentence around them.",
+              "Use two or three short quotations from different places rather than one long one."
+            ]
+          },
+          {
+            "id": "effects",
+            "name": "Analysing effects",
+            "criterion": "B",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Saying what a writer's choice does: to the reader, to the meaning, to how a character or idea is seen; not only naming the technique.",
+            "how": [
+              "For each technique you name, write what it makes the reader feel, think or notice, and why that matters for the question.",
+              "Zoom in on single words: their connotations and why this word and not another."
+            ]
+          },
+          {
+            "id": "terms",
+            "name": "Terms of analysis",
+            "criterion": "B",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Naming techniques accurately (narrative voice, irony, juxtaposition, register…) and only when the name helps the point.",
+            "how": [
+              "Keep a short list of terms you use well; check one new one per essay against a definition.",
+              "Never let a term stand alone: term, example, effect."
+            ]
+          },
+          {
+            "id": "evaluation",
+            "name": "Evaluating the writer's choices",
+            "criterion": "B",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Judging why the writer made a choice and how well it works, and weighing other readings, not only describing it.",
+            "how": [
+              "Add a sentence that asks why the writer chose this rather than something else.",
+              "Offer a second reading where the words allow it, and say which you find stronger and why."
+            ]
+          },
+          {
+            "id": "purpose",
+            "name": "Audience, purpose and context",
+            "criterion": "A",
+            "papers": [
+              1
+            ],
+            "what": "Reading a text for who it is for, what it wants, and the context it was made in, and tying the features to that.",
+            "how": [
+              "Open your plan with the text type, its audience and its purpose, and test each feature against them.",
+              "Say how the context (time, place, publication) shapes what the text can do."
+            ]
+          },
+          {
+            "id": "visual",
+            "name": "Visual and layout features",
+            "criterion": "B",
+            "papers": [
+              1
+            ],
+            "what": "Analysing images, layout, typography and colour in a non-literary text as choices with effects, together with the words.",
+            "how": [
+              "Describe where the eye goes first and why, then link the image to the words beside it.",
+              "Treat a picture as you would a quotation: a detail, its effect, why it matters."
+            ]
+          },
+          {
+            "id": "comparison",
+            "name": "Comparing the two works",
+            "criterion": "B",
+            "papers": [
+              2
+            ],
+            "what": "Comparison and contrast woven through the essay: how both writers handle the question, alike and differently, and why.",
+            "how": [
+              "Plan paragraphs by idea, each discussing both works, rather than one work and then the other.",
+              "Use comparative connectives that make a point (whereas, similarly, unlike…) and explain the difference they show."
+            ]
+          },
+          {
+            "id": "balance",
+            "name": "Balance between the works",
+            "criterion": "C",
+            "papers": [
+              2
+            ],
+            "what": "Giving both works fair weight and depth, so neither becomes an afterthought.",
+            "how": [
+              "Count your quotations from each work in the plan; aim for about the same.",
+              "Check each paragraph's analysis goes as deep on the second work as the first."
+            ]
+          },
+          {
+            "id": "structure",
+            "name": "Paragraphs and structure",
+            "criterion": "C",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Topic sentences that make a point, paragraphs that develop one idea, links between them, and a conclusion that adds rather than repeats.",
+            "how": [
+              "Start each paragraph with a claim about the question, not a quotation or a fact.",
+              "Make the conclusion answer 'so what?' for the whole essay, not list the points again."
+            ]
+          },
+          {
+            "id": "register",
+            "name": "Academic register and clarity",
+            "criterion": "D",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Clear, precise, formal sentences: accurate grammar, varied vocabulary, no vague or casual words.",
+            "how": [
+              "Swap vague verbs (shows, uses) for precise ones (implies, exposes, undercuts).",
+              "Read your answer once only for sentences that could be shorter or clearer."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "ask": "works",
+      "args": {
+        "text": "# my works\ncourse: language and literature\nworks:\n  - id: tiger\n    title: The Paper Tiger\n    author: A. Writer\n    parts: Night\n    themes: [power, light]\n    characters: [Balu]\n  - id: road\n  - title: no id\n"
+      },
+      "expect": {
+        "course": "language and literature",
+        "level": "SL",
+        "works": [
+          {
+            "id": "tiger",
+            "title": "The Paper Tiger",
+            "author": "A. Writer",
+            "parts": "Night",
+            "themes": [
+              "power",
+              "light"
+            ],
+            "characters": [
+              "Balu"
+            ]
+          },
+          {
+            "id": "road",
+            "title": "road",
+            "author": "",
+            "parts": "Part",
+            "themes": [],
+            "characters": []
+          }
+        ]
+      }
+    },
+    {
+      "ask": "works",
+      "args": {
+        "text": ""
+      },
+      "expect": {
+        "course": "",
+        "level": "SL",
+        "works": []
+      }
+    },
+    {
+      "ask": "works",
+      "args": {
+        "text": "works: [a"
+      },
+      "expect": {
+        "error": "works.yaml does not parse: Flow sequence in block collection must be sufficiently indented and end with a ] at line 1, column 10:"
+      }
+    },
+    {
+      "ask": "list",
+      "args": {
+        "text": "quotes:\n  - id: q1\n    work: tiger\n    text: ' The coop keeps every hen watching. '\n    where: Night 2\n    page: 15\n    speaker: Balu\n    themes: [power]\n  - id: q2\n    work: road\n    text: I was only a reluctant one.\n    cue: what he says he is\n  - id: q3\n    work: tiger\n    text: The lights never go out.\n    learn: false\n  - just words\n",
+        "key": "quotes",
+        "file": "quotes.yaml"
+      },
+      "expect": [
+        {
+          "id": "q1",
+          "work": "tiger",
+          "text": " The coop keeps every hen watching. ",
+          "where": "Night 2",
+          "page": 15,
+          "speaker": "Balu",
+          "themes": [
+            "power"
+          ]
+        },
+        {
+          "id": "q2",
+          "work": "road",
+          "text": "I was only a reluctant one.",
+          "cue": "what he says he is"
+        },
+        {
+          "id": "q3",
+          "work": "tiger",
+          "text": "The lights never go out.",
+          "learn": false
+        }
+      ]
+    },
+    {
+      "ask": "list",
+      "args": {
+        "text": "# practice\ntasks:\n  - id: t-1\n    paper: 1\n    title: \"A mayor's *speech*: rebuilt\"\n    kind: speech\n    passage: \"Friends, we rebuild.\\nTogether.\\n\\nNow.\"\n    guiding: How does the *speaker* unite?\n    added: 2026-12-01\n  - id: t-2\n    paper: 2\n    text: How do works show power?\n",
+        "key": "tasks",
+        "file": "practice.yaml"
+      },
+      "expect": [
+        {
+          "id": "t-1",
+          "paper": 1,
+          "title": "A mayor's *speech*: rebuilt",
+          "kind": "speech",
+          "passage": "Friends, we rebuild.\nTogether.\n\nNow.",
+          "guiding": "How does the *speaker* unite?",
+          "added": "2026-12-01"
+        },
+        {
+          "id": "t-2",
+          "paper": 2,
+          "text": "How do works show power?"
+        }
+      ]
+    },
+    {
+      "ask": "list",
+      "args": {
+        "text": "",
+        "key": "items",
+        "file": "feedback.yaml"
+      },
+      "expect": []
+    },
+    {
+      "ask": "list",
+      "args": {
+        "text": "items: [a, b",
+        "key": "items",
+        "file": "feedback.yaml"
+      },
+      "expect": {
+        "error": "feedback.yaml does not parse: Flow sequence in block collection must be sufficiently indented and end with a ] at line 1, column 13:"
+      }
+    },
+    {
+      "ask": "quoteDeck",
+      "args": {
+        "quotes": [
+          {
+            "id": "q1",
+            "work": "tiger",
+            "text": "The coop keeps every hen watching.",
+            "where": "Night 2",
+            "speaker": "Balu",
+            "themes": [
+              "power",
+              "light"
+            ],
+            "note": "a trap",
+            "learn": true
+          },
+          {
+            "id": "q2",
+            "work": "road",
+            "text": "I was only a reluctant one.",
+            "cue": "what he says he is"
+          },
+          {
+            "id": "q3",
+            "work": "tiger",
+            "text": "The lights never go out.",
+            "learn": false
+          },
+          {
+            "id": "",
+            "work": "tiger",
+            "text": "no id"
+          },
+          {
+            "id": "q4",
+            "work": "gone",
+            "text": "Bare."
+          }
+        ],
+        "works": [
+          {
+            "id": "tiger",
+            "title": "The Paper Tiger"
+          },
+          {
+            "id": "road",
+            "title": "road"
+          }
+        ]
+      },
+      "expect": "id: english-quotes\ntitle: Quotes\ndescription: \"Your quote bank (Study › English): say the quote, then check it.\"\nlanguage: english\ngroups:\n  - id: tiger\n    title: The Paper Tiger\n  - id: road\n    title: road\ncards:\n  - id: q1\n    front: The Paper Tiger · Night 2 · Balu on power, light\n    back: The coop keeps every hen watching.\n    note: a trap\n    tags:\n      - power\n      - light\n    group: tiger\n  - id: q2\n    front: road · what he says he is\n    back: I was only a reluctant one.\n    note: \"\"\n    tags: []\n    group: road\n  - id: q4\n    front: gone · …\n    back: Bare.\n    note: \"\"\n    tags: []\n    group: gone\n"
+    },
+    {
+      "ask": "quoteDeck",
+      "args": {
+        "quotes": [],
+        "works": [
+          {
+            "id": "tiger",
+            "title": "The Paper Tiger"
+          },
+          {
+            "id": "road",
+            "title": "road"
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "ask": "essay",
+      "args": {
+        "text": "---\ntask: t-1\npaper: 2\nwritten: 2026-11-25\nwords: 812\nminutes: 98\nmarks:\n  A: 7\n  total: 20\n  max: 30\n---\n\n# Paper 2\n\n**20/30**\n"
+      },
+      "expect": {
+        "task": "t-1",
+        "paper": 2,
+        "written": "2026-11-25",
+        "words": 812,
+        "minutes": 98,
+        "total": 20,
+        "max": 30,
+        "body": "# Paper 2\n\n**20/30**"
+      }
+    },
+    {
+      "ask": "essay",
+      "args": {
+        "text": "---\r\ntask: t-1\r\npaper: 2\r\nwritten: 2026-11-25\r\nwords: 812\r\nminutes: 98\r\nmarks:\r\n  A: 7\r\n  total: 20\r\n  max: 30\r\n---\r\n\r\n# Paper 2\r\n\r\n**20/30**\r\n"
+      },
+      "expect": {
+        "task": "t-1",
+        "paper": 2,
+        "written": "2026-11-25",
+        "words": 812,
+        "minutes": 98,
+        "total": 20,
+        "max": 30,
+        "body": "# Paper 2\n\n**20/30**"
+      }
+    },
+    {
+      "ask": "essay",
+      "args": {
+        "text": "no front matter"
+      },
+      "expect": null
+    },
+    {
+      "ask": "standing",
+      "args": {
+        "evidence": []
+      },
+      "expect": "none"
+    },
+    {
+      "ask": "standing",
+      "args": {
+        "evidence": [
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          }
+        ]
+      },
+      "expect": "mixed"
+    },
+    {
+      "ask": "standing",
+      "args": {
+        "evidence": [
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          }
+        ]
+      },
+      "expect": "strength"
+    },
+    {
+      "ask": "standing",
+      "args": {
+        "evidence": [
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "teacher",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          }
+        ]
+      },
+      "expect": "strength"
+    },
+    {
+      "ask": "standing",
+      "args": {
+        "evidence": [
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          }
+        ]
+      },
+      "expect": "work"
+    },
+    {
+      "ask": "standing",
+      "args": {
+        "evidence": [
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          }
+        ]
+      },
+      "expect": "work"
+    },
+    {
+      "ask": "standing",
+      "args": {
+        "evidence": [
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          }
+        ]
+      },
+      "expect": "mixed"
+    },
+    {
+      "ask": "standing",
+      "args": {
+        "evidence": [
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          }
+        ]
+      },
+      "expect": "strength"
+    },
+    {
+      "ask": "skills",
+      "args": {
+        "evidence": [
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "say what it does",
+            "piece": "a.md",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "teacher",
+            "note": "go further",
+            "piece": "b.md",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "effects",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "go further",
+            "piece": "b.md",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "question",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "a.md",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "question",
+            "kind": "strength",
+            "source": "claude",
+            "note": "",
+            "piece": "b.md",
+            "quote": "power is",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "structure",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "",
+            "piece": "c.md",
+            "quote": "",
+            "date": "2026-12-01"
+          },
+          {
+            "skill": "nothing",
+            "kind": "weakness",
+            "source": "claude",
+            "note": "",
+            "piece": "",
+            "quote": "",
+            "date": "2026-12-01"
+          }
+        ],
+        "focus": [
+          "structure"
+        ]
+      },
+      "expect": {
+        "skills": [
+          {
+            "id": "question",
+            "name": "Answering the question",
+            "criterion": "A",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Every paragraph answers the question (or the guiding question) asked, using its key words, rather than writing about the book or text in general.",
+            "how": [
+              "Underline the question's key words and define what they mean for these works before you plan.",
+              "End each paragraph with a sentence that links its point back to the question's words."
+            ],
+            "status": "strength",
+            "strengths": 2,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [
+              {
+                "date": "2026-12-01",
+                "source": "claude",
+                "piece": "b.md",
+                "kind": "strength",
+                "quote": "power is",
+                "note": ""
+              },
+              {
+                "date": "2026-12-01",
+                "source": "claude",
+                "piece": "a.md",
+                "kind": "strength",
+                "quote": "",
+                "note": ""
+              }
+            ],
+            "focus": false
+          },
+          {
+            "id": "argument",
+            "name": "A clear line of argument",
+            "criterion": "C",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "A thesis in the introduction that the essay develops step by step, so the reader always knows where it is going.",
+            "how": [
+              "Write your thesis as one arguable sentence before you start, and check each paragraph serves it.",
+              "Order paragraphs so each builds on the last (from the obvious to the subtle), not as a list of features."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          },
+          {
+            "id": "summary",
+            "name": "Analysis, not retelling",
+            "criterion": "A",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Saying what the writing means and does, not what happens in it: no plot summary or paraphrase standing in for analysis.",
+            "how": [
+              "Allow yourself one clause of context before a quotation, never a sentence of story.",
+              "After each quotation ask 'so what?' and write the answer, not what happens next."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          },
+          {
+            "id": "evidence",
+            "name": "Choosing and embedding quotations",
+            "criterion": "A",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Short, precise quotations (a word or a phrase) woven into your own sentences, chosen because they carry the point.",
+            "how": [
+              "Quote the fewest words that prove the point, and build your sentence around them.",
+              "Use two or three short quotations from different places rather than one long one."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          },
+          {
+            "id": "effects",
+            "name": "Analysing effects",
+            "criterion": "B",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Saying what a writer's choice does: to the reader, to the meaning, to how a character or idea is seen; not only naming the technique.",
+            "how": [
+              "For each technique you name, write what it makes the reader feel, think or notice, and why that matters for the question.",
+              "Zoom in on single words: their connotations and why this word and not another."
+            ],
+            "status": "work",
+            "strengths": 0,
+            "weaknesses": 3,
+            "teacher": 1,
+            "latest": [
+              "go further",
+              "say what it does"
+            ],
+            "evidence": [
+              {
+                "date": "2026-12-01",
+                "source": "claude",
+                "piece": "b.md",
+                "kind": "weakness",
+                "quote": "",
+                "note": "go further"
+              },
+              {
+                "date": "2026-12-01",
+                "source": "teacher",
+                "piece": "b.md",
+                "kind": "weakness",
+                "quote": "",
+                "note": "go further"
+              },
+              {
+                "date": "2026-12-01",
+                "source": "claude",
+                "piece": "a.md",
+                "kind": "weakness",
+                "quote": "",
+                "note": "say what it does"
+              }
+            ],
+            "focus": false
+          },
+          {
+            "id": "terms",
+            "name": "Terms of analysis",
+            "criterion": "B",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Naming techniques accurately (narrative voice, irony, juxtaposition, register…) and only when the name helps the point.",
+            "how": [
+              "Keep a short list of terms you use well; check one new one per essay against a definition.",
+              "Never let a term stand alone: term, example, effect."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          },
+          {
+            "id": "evaluation",
+            "name": "Evaluating the writer's choices",
+            "criterion": "B",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Judging why the writer made a choice and how well it works, and weighing other readings, not only describing it.",
+            "how": [
+              "Add a sentence that asks why the writer chose this rather than something else.",
+              "Offer a second reading where the words allow it, and say which you find stronger and why."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          },
+          {
+            "id": "purpose",
+            "name": "Audience, purpose and context",
+            "criterion": "A",
+            "papers": [
+              1
+            ],
+            "what": "Reading a text for who it is for, what it wants, and the context it was made in, and tying the features to that.",
+            "how": [
+              "Open your plan with the text type, its audience and its purpose, and test each feature against them.",
+              "Say how the context (time, place, publication) shapes what the text can do."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          },
+          {
+            "id": "visual",
+            "name": "Visual and layout features",
+            "criterion": "B",
+            "papers": [
+              1
+            ],
+            "what": "Analysing images, layout, typography and colour in a non-literary text as choices with effects, together with the words.",
+            "how": [
+              "Describe where the eye goes first and why, then link the image to the words beside it.",
+              "Treat a picture as you would a quotation: a detail, its effect, why it matters."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          },
+          {
+            "id": "comparison",
+            "name": "Comparing the two works",
+            "criterion": "B",
+            "papers": [
+              2
+            ],
+            "what": "Comparison and contrast woven through the essay: how both writers handle the question, alike and differently, and why.",
+            "how": [
+              "Plan paragraphs by idea, each discussing both works, rather than one work and then the other.",
+              "Use comparative connectives that make a point (whereas, similarly, unlike…) and explain the difference they show."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          },
+          {
+            "id": "balance",
+            "name": "Balance between the works",
+            "criterion": "C",
+            "papers": [
+              2
+            ],
+            "what": "Giving both works fair weight and depth, so neither becomes an afterthought.",
+            "how": [
+              "Count your quotations from each work in the plan; aim for about the same.",
+              "Check each paragraph's analysis goes as deep on the second work as the first."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          },
+          {
+            "id": "structure",
+            "name": "Paragraphs and structure",
+            "criterion": "C",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Topic sentences that make a point, paragraphs that develop one idea, links between them, and a conclusion that adds rather than repeats.",
+            "how": [
+              "Start each paragraph with a claim about the question, not a quotation or a fact.",
+              "Make the conclusion answer 'so what?' for the whole essay, not list the points again."
+            ],
+            "status": "work",
+            "strengths": 0,
+            "weaknesses": 1,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [
+              {
+                "date": "2026-12-01",
+                "source": "claude",
+                "piece": "c.md",
+                "kind": "weakness",
+                "quote": "",
+                "note": ""
+              }
+            ],
+            "focus": true
+          },
+          {
+            "id": "register",
+            "name": "Academic register and clarity",
+            "criterion": "D",
+            "papers": [
+              1,
+              2
+            ],
+            "what": "Clear, precise, formal sentences: accurate grammar, varied vocabulary, no vague or casual words.",
+            "how": [
+              "Swap vague verbs (shows, uses) for precise ones (implies, exposes, undercuts).",
+              "Read your answer once only for sentences that could be shorter or clearer."
+            ],
+            "status": "none",
+            "strengths": 0,
+            "weaknesses": 0,
+            "teacher": 0,
+            "latest": [],
+            "evidence": [],
+            "focus": false
+          }
+        ],
+        "next": [
+          "structure",
+          "effects"
+        ],
+        "pieces": 3
+      }
+    },
+    {
+      "ask": "focus",
+      "args": {
+        "text": "focus: [effects, nonsense, terms]\n"
+      },
+      "expect": [
+        "effects",
+        "terms"
+      ]
+    },
+    {
+      "ask": "focus",
+      "args": {
+        "text": ""
+      },
+      "expect": []
+    },
+    {
+      "ask": "focus",
+      "args": {
+        "text": "focus: ["
+      },
+      "expect": []
+    },
+    {
+      "ask": "focusText",
+      "args": {
+        "text": "",
+        "focus": [
+          "effects",
+          "nonsense"
+        ]
+      },
+      "expect": "# English skills you are working on (at most three): shown while you write, and looked at closely in the marking.\nfocus:\n  - effects\n"
+    },
+    {
+      "ask": "focusText",
+      "args": {
+        "text": "focus: [",
+        "focus": [
+          "effects"
+        ]
+      },
+      "expect": {
+        "error": "skills.yaml does not parse (Flow sequence in block collection must be sufficiently indented and end with a ] at line 1, column 9): the focus was not saved"
+      }
+    },
+    {
+      "ask": "focusText",
+      "args": {
+        "text": "focus: [terms]\n",
+        "focus": []
+      },
+      "expect": "# English skills you are working on (at most three): shown while you write, and looked at closely in the marking.\nfocus: []\n"
+    },
+    {
+      "ask": "focusText",
+      "args": {
+        "text": "",
+        "focus": [
+          "effects",
+          "terms",
+          "summary",
+          "balance"
+        ]
+      },
+      "expect": {
+        "error": "at most 3 skills at once"
+      }
+    },
+    {
+      "ask": "guide",
+      "args": {
+        "slug": "speech",
+        "text": "---\ntitle: \"Speech: the spoken word\"\ngroup: persuade\nmatches: [speech, address]\n---\n## In short\nWritten to be heard. Often read.\n\n## Look for\n### Voice\n- The inclusive \"we\"\n* Direct address\n### Empty\n\n## Questions to ask\n- Who is in the room?\n\n## Terms\n- anaphora · a phrase repeated · builds momentum · lifts\n- tricolon\n"
+      },
+      "expect": {
+        "slug": "speech",
+        "title": "Speech: the spoken word",
+        "group": "persuade",
+        "matches": [
+          "speech",
+          "address"
+        ],
+        "look": [
+          {
+            "title": "Voice",
+            "items": [
+              "The inclusive \"we\"",
+              "Direct address"
+            ]
+          }
+        ],
+        "questions": [
+          "Who is in the room?"
+        ],
+        "terms": [
+          {
+            "term": "anaphora",
+            "what": "a phrase repeated",
+            "effect": "builds momentum · lifts"
+          },
+          {
+            "term": "tricolon",
+            "what": "",
+            "effect": ""
+          }
+        ],
+        "sections": [
+          {
+            "title": "In short",
+            "text": "Written to be heard. Often read."
+          }
+        ]
+      }
+    },
+    {
+      "ask": "guide",
+      "args": {
+        "slug": "my-zine",
+        "text": "﻿## In short\r\nMine.\r\n"
+      },
+      "expect": {
+        "slug": "my-zine",
+        "title": "my zine",
+        "group": "other",
+        "matches": [],
+        "look": [],
+        "questions": [],
+        "terms": [],
+        "sections": [
+          {
+            "title": "In short",
+            "text": "Mine."
+          }
+        ]
+      }
+    },
+    {
+      "ask": "guideFor",
+      "args": {
+        "kind": "Speech",
+        "guides": [
+          {
+            "slug": "speech",
+            "title": "Speech: the spoken word",
+            "matches": [
+              "speech",
+              "address"
+            ]
+          },
+          {
+            "slug": "letter",
+            "title": "Letter",
+            "matches": [
+              "open letter",
+              "letter"
+            ]
+          },
+          {
+            "slug": "news",
+            "title": "News article",
+            "matches": [
+              "news story"
+            ]
+          }
+        ]
+      },
+      "expect": "speech"
+    },
+    {
+      "ask": "guideFor",
+      "args": {
+        "kind": "An open letter to the council",
+        "guides": [
+          {
+            "slug": "speech",
+            "title": "Speech: the spoken word",
+            "matches": [
+              "speech",
+              "address"
+            ]
+          },
+          {
+            "slug": "letter",
+            "title": "Letter",
+            "matches": [
+              "open letter",
+              "letter"
+            ]
+          },
+          {
+            "slug": "news",
+            "title": "News article",
+            "matches": [
+              "news story"
+            ]
+          }
+        ]
+      },
+      "expect": "letter"
+    },
+    {
+      "ask": "guideFor",
+      "args": {
+        "kind": "a news story",
+        "guides": [
+          {
+            "slug": "speech",
+            "title": "Speech: the spoken word",
+            "matches": [
+              "speech",
+              "address"
+            ]
+          },
+          {
+            "slug": "letter",
+            "title": "Letter",
+            "matches": [
+              "open letter",
+              "letter"
+            ]
+          },
+          {
+            "slug": "news",
+            "title": "News article",
+            "matches": [
+              "news story"
+            ]
+          }
+        ]
+      },
+      "expect": "news"
+    },
+    {
+      "ask": "guideFor",
+      "args": {
+        "kind": "speeches",
+        "guides": [
+          {
+            "slug": "speech",
+            "title": "Speech: the spoken word",
+            "matches": [
+              "speech",
+              "address"
+            ]
+          },
+          {
+            "slug": "letter",
+            "title": "Letter",
+            "matches": [
+              "open letter",
+              "letter"
+            ]
+          },
+          {
+            "slug": "news",
+            "title": "News article",
+            "matches": [
+              "news story"
+            ]
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "ask": "guideFor",
+      "args": {
+        "kind": "",
+        "guides": [
+          {
+            "slug": "speech",
+            "title": "Speech: the spoken word",
+            "matches": [
+              "speech",
+              "address"
+            ]
+          },
+          {
+            "slug": "letter",
+            "title": "Letter",
+            "matches": [
+              "open letter",
+              "letter"
+            ]
+          },
+          {
+            "slug": "news",
+            "title": "News article",
+            "matches": [
+              "news story"
+            ]
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "ask": "terms",
+      "args": {
+        "guides": [
+          {
+            "slug": "speech",
+            "title": "Speech",
+            "group": "persuade",
+            "terms": [
+              {
+                "term": "anaphora",
+                "what": "repeated",
+                "effect": "momentum"
+              }
+            ]
+          },
+          {
+            "slug": "x",
+            "title": "X",
+            "group": "other",
+            "terms": [
+              {
+                "term": "Anaphora",
+                "what": "again",
+                "effect": ""
+              },
+              {
+                "term": "tricolon",
+                "what": "three",
+                "effect": ""
+              }
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "term": "anaphora",
+          "what": "repeated",
+          "effect": "momentum",
+          "in": [
+            "Speech",
+            "X"
+          ],
+          "group": "persuade",
+          "slug": "speech"
+        },
+        {
+          "term": "tricolon",
+          "what": "three",
+          "effect": "",
+          "in": [
+            "X"
+          ],
+          "group": "other",
+          "slug": "x"
+        }
+      ]
+    },
+    {
+      "ask": "plan",
+      "args": {
+        "text": "---\ntask: t-1\npaper: 1\nwritten: 2026-12-02\nminutes: 14\nverdict: strong\n---\n\n# A plan\n\n## Plan\nLine.\n"
+      },
+      "expect": {
+        "task": "t-1",
+        "written": "2026-12-02",
+        "minutes": 14,
+        "verdict": "strong",
+        "body": "# A plan\n\n## Plan\nLine."
+      }
+    },
+    {
+      "ask": "nameOfBoard",
+      "args": {
+        "task": {
+          "id": "t-1",
+          "title": "A mayor's *speech*: rebuilt",
+          "kind": "speech",
+          "passage": "Friends, we rebuild.\n Together.\n\nNow.",
+          "guiding": "How does the *speaker* unite?"
+        }
+      },
+      "expect": "t-1 A mayor's speech rebuilt.board"
+    },
+    {
+      "ask": "nameOfBoard",
+      "args": {
+        "task": {
+          "id": "t-3",
+          "title": "",
+          "passage": "One two three four five six seven"
+        }
+      },
+      "expect": "t-3 One two three four five six.board"
+    },
+    {
+      "ask": "textOfBoard",
+      "args": {
+        "task": {
+          "id": "t-1",
+          "title": "A mayor's *speech*: rebuilt",
+          "kind": "speech",
+          "passage": "Friends, we rebuild.\n Together.\n\nNow.",
+          "guiding": "How does the *speaker* unite?"
+        }
+      },
+      "expect": "**A mayor's speech: rebuilt** (speech)\n\n*How does the speaker unite?*\n\nFriends, we rebuild.  \nTogether.\n\nNow."
+    },
+    {
+      "ask": "textOfBoard",
+      "args": {
+        "task": {
+          "id": "t-3",
+          "title": "Plain",
+          "passage": "A\n\nB"
+        }
+      },
+      "expect": "**Plain**\n\nA\n\nB"
+    }
+  ]
+}

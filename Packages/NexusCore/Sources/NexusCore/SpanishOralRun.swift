@@ -114,8 +114,8 @@ public enum OralRun {
 
     /// The first JSON object in a reply.
     public static func jsonIn(_ reply: String) -> JSONValue? {
-        guard let a = reply.firstIndex(of: "{"), let b = reply.lastIndex(of: "}"), a < b else { return nil }
-        return try? JSONValue.parse(String(reply[a...b]))
+        let v = SpanishRules.ask("jsonIn", ["text": .string(reply)])
+        return v.object == nil ? nil : v
     }
 
     /// Haiku's answer as a question: made a question in Spanish punctuation; its teacher's question kept only when it is one.
@@ -156,25 +156,25 @@ public enum OralRun {
     /// oral.yaml for a practice oral done here, as the laptop writes one (marks come later, from oralMark).
     public static func oralYAML(id: String, kind: String, preset: String, mode: String, started: String, image: String, theme: String, otherTheme: String,
                                 offered: [String], notes: String, source: String, segments: [Seg], device: String) -> String {
-        var pairs: [YValue.YPair] = [.init("id", .string(id)), .init("kind", .string(kind)), .init("preset", .string(preset)), .init("mode", .string(mode)), .init("started", .string(started))]
-        if !image.isEmpty { pairs.append(.init("image", .string(image))) }
-        if !theme.isEmpty { pairs.append(.init("theme", .string(theme))) }
-        if !otherTheme.isEmpty { pairs.append(.init("otherTheme", .string(otherTheme))) }
-        if !offered.isEmpty { pairs.append(.init("offered", .list(offered.map { .string($0) }))) }
-        if !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { pairs.append(.init("notes", .string(notes))) }
-        pairs.append(.init("source", .string(source)))
+        var pairs: [(String, JSONValue)] = [("id", .string(id)), ("kind", .string(kind)), ("preset", .string(preset)), ("mode", .string(mode)), ("started", .string(started))]
+        if !image.isEmpty { pairs.append(("image", .string(image))) }
+        if !theme.isEmpty { pairs.append(("theme", .string(theme))) }
+        if !otherTheme.isEmpty { pairs.append(("otherTheme", .string(otherTheme))) }
+        if !offered.isEmpty { pairs.append(("offered", .array(offered.map { .string($0) }))) }
+        if !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { pairs.append(("notes", .string(notes))) }
+        pairs.append(("source", .string(source)))
         if !segments.isEmpty {
-            pairs.append(.init("segments", .list(segments.map { s in
-                var p: [YValue.YPair] = [.init("part", .int(s.part)), .init("file", .string(s.file)), .init("ms", .int(s.ms))]
-                if !s.q.isEmpty { p.append(.init("q", .string(s.q))) }
-                if !s.by.isEmpty { p.append(.init("by", .string(s.by))) }
-                if !s.heard.isEmpty { p.append(.init("heard", .string(s.heard))) }
-                return .map(p)
+            pairs.append(("segments", .array(segments.map { s in
+                var p: [(String, JSONValue)] = [("part", .int(s.part)), ("file", .string(s.file)), ("ms", .int(s.ms))]
+                if !s.q.isEmpty { p.append(("q", .string(s.q))) }
+                if !s.by.isEmpty { p.append(("by", .string(s.by))) }
+                if !s.heard.isEmpty { p.append(("heard", .string(s.heard))) }
+                return .object(p)
             })))
         }
-        pairs.append(.init("from", .string(device)))
+        pairs.append(("from", .string(device)))
         return "# A practice oral (Spanish › Oral), done on the \(device). segments: what you said in each part (heard: what you meant, as the\n"
             + "# \(device)'s own speech recognition wrote it); marks and the feedback come from the marking (feedback.md beside this file).\n"
-            + YValue.map(pairs).yaml
+            + SpanishRules.yamlText(.object(pairs))
     }
 }

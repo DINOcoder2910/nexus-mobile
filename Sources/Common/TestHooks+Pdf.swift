@@ -14,6 +14,7 @@ extension TestHooks {
         let url = store.folder.appendingPathComponent(pdfAppFile)
         try? FileManager.default.removeItem(at: PdfVersions.folder(for: url))
         UserDefaults.standard.removeObject(forKey: PdfRecents.key)
+        UserDefaults.standard.removeObject(forKey: "pdfMindMaps") // (PdfKeptMaps: a map kept by an earlier test starts with its own folds)
         let lines = [
             ["Kinetics worksheet", "1. Define the rate constant k and give its units for a second-order reaction.",
              "2. Sketch a Maxwell-Boltzmann distribution at two temperatures.", "3. Explain why a catalyst increases the rate.",
@@ -62,10 +63,57 @@ extension TestHooks {
             try? FolderAccess.writeData(edit, editSample())
             open = pdfEditFile
         }
-        store.didWrite(listChanged: true, touched: [pdfAppFile, pdfFormFile, pdfEditFile])
+        if pdfScanCheck {
+            let scan = store.folder.appendingPathComponent(pdfScanFile)
+            try? FileManager.default.removeItem(at: PdfVersions.folder(for: scan))
+            try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("Drop/Scanned notes archive.pdf"))
+            try? FolderAccess.writeData(scan, scanSample())
+            open = pdfScanFile
+        }
+        if pdfLayersCheck {
+            let plan = store.folder.appendingPathComponent(pdfLayersFile)
+            try? FileManager.default.removeItem(at: PdfVersions.folder(for: plan))
+            try? FolderAccess.writeData(plan, layersSample())
+            open = pdfLayersFile
+        }
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("Drop/Kinetics worksheet copy.pdf"))
+        if pdfRequestCheck { pdfRequest(store) }
+        store.didWrite(listChanged: true, touched: [pdfAppFile, pdfFormFile, pdfEditFile, pdfScanFile, pdfLayersFile])
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
             NexusPdf.shared.open(path: open, root: store.folder)
+        }
+    }
+
+    /// `-NexusTestPdfScan` with it (UITests/PdfSignedTests): two crooked scans on greyish paper, then a page with real words
+    nonisolated static var pdfScanCheck: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestPdfScan") }
+    nonisolated static let pdfScanFile = "Drop/Scanned notes.pdf"
+
+    static func scanSample() -> Data {
+        let page = CGRect(x: 0, y: 0, width: 595, height: 842), fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        fmt.opaque = true
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 1240, height: 1754), format: fmt).jpegData(withCompressionQuality: 0.8) { c in
+            let cg = c.cgContext
+            cg.setFillColor(UIColor(red: 0.85, green: 0.82, blue: 0.74, alpha: 1).cgColor)
+            cg.fill(CGRect(x: 0, y: 0, width: 1240, height: 1754))
+            cg.translateBy(x: 620, y: 877)
+            cg.rotate(by: 3 * .pi / 180)
+            cg.translateBy(x: -620, y: -877)
+            for k in 0..<22 {
+                ("The rate constant depends on temperature, line \(k + 1)" as NSString)
+                    .draw(at: CGPoint(x: 150, y: 170 + 62 * CGFloat(k)), withAttributes: [.font: UIFont.systemFont(ofSize: 32), .foregroundColor: UIColor.darkGray])
+            }
+        }
+        let scan = UIImage(data: photo)
+        return UIGraphicsPDFRenderer(bounds: page).pdfData { c in
+            for _ in 0..<2 {
+                c.beginPage()
+                scan?.draw(in: page)
+            }
+            c.beginPage()
+            ("An ordinary page with real words on it, which is no scan and stays as it is." as NSString)
+                .draw(in: CGRect(x: 56, y: 60, width: 483, height: 80), withAttributes: [.font: UIFont.systemFont(ofSize: 14), .foregroundColor: UIColor.black])
         }
     }
 
@@ -96,6 +144,40 @@ extension TestHooks {
             cx.stroke(CGRect(x: 56, y: 304, width: 12, height: 12))
             ("I have permission" as NSString).draw(at: CGPoint(x: 76, y: 301), withAttributes: body)
         }
+    }
+
+    /// `-NexusTestPdfLayers` with it (UITests/PdfSheetsTests): two pages with the layers Rooms (blue, shown) and Wiring (a big red
+    /// block, hidden to start with) opened instead
+    nonisolated static var pdfLayersCheck: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestPdfLayers") }
+    nonisolated static let pdfLayersFile = "Drop/Floor plan.pdf"
+
+    static func layersSample() -> Data {
+        func page(_ title: String) -> String {
+            "BT /F1 24 Tf 60 770 Td (\(title)) Tj ET\n/OC /Rooms BDC 0.1 0.3 0.9 rg 60 640 200 80 re f EMC\n/OC /Wires BDC 0.9 0.05 0.05 rg 60 400 475 220 re f EMC\n"
+        }
+        func stream(_ s: String) -> String { "<< /Length \(s.utf8.count) >>\nstream\n\(s)endstream" }
+        let uses = "/Resources << /Font << /F1 7 0 R >> /Properties << /Rooms 8 0 R /Wires 9 0 R >> >>"
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [8 0 R 9 0 R] /D << /Order [8 0 R 9 0 R] /ON [8 0 R] /OFF [9 0 R] >> >> >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] \(uses) /Contents 5 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] \(uses) /Contents 6 0 R >>",
+            stream(page("Floor plan")),
+            stream(page("Upstairs")),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            "<< /Type /OCG /Name (Rooms) >>",
+            "<< /Type /OCG /Name (Wiring) >>",
+        ]
+        var text = "%PDF-1.5\n", at: [Int] = []
+        for (k, o) in objects.enumerated() {
+            at.append(text.utf8.count)
+            text += "\(k + 1) 0 obj\n\(o)\nendobj\n"
+        }
+        let xref = text.utf8.count
+        text += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+        for a in at { text += String(format: "%010d 00000 n \n", a) }
+        text += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+        return Data(text.utf8)
     }
 
     /// `-NexusTestPdfEdit` with it (UITests/PdfEditTests): a page with lines of words, a picture and a link opened instead, for Edit

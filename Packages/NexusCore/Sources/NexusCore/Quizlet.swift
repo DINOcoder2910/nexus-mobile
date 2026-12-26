@@ -117,7 +117,7 @@ public enum Quizlet {
         do {
             let r = try SpanishCards.addPlainCards(text, fresh, tags: ["quizlet"], from: link, day: day)
             return Copy(text: r.text, path: rel, deck: name, added: fresh.count, skipped: skipped)
-        } catch let e as SpanishYAML.Failure {
+        } catch let e as SpanishRules.Failure {
             throw Failure(message: e.message)
         }
     }

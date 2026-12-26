@@ -8,9 +8,8 @@ import Foundation
 public enum SpanishTextTypes {
     public static let dir = Spanish.dir + "/text-types"
     /// the laptop's order of its own guides
-    public static let order = ["correo-informal", "carta-informal", "blog", "diario", "postal", "redes-sociales", "invitacion",
-                               "correo-formal", "carta-formal", "instrucciones", "articulo", "folleto", "anuncio", "entrevista", "resena", "discurso"]
-    public static let groups: [(id: String, title: String)] = [("personal", "Personal texts"), ("professional", "Professional texts"), ("mass media", "Mass media texts"), ("other", "Your own")]
+    public static let order = SpanishRules.facts.saidAll("typeOrder")
+    public static let groups: [(id: String, title: String)] = SpanishRules.pairs("typeGroups").map { (id: $0.0, title: $0.1) } + [(id: "other", title: "Your own")]
 
     public struct Item: Equatable, Sendable, Hashable {
         public var es: String, en: String, skill: String
@@ -28,81 +27,16 @@ public enum SpanishTextTypes {
         public var more: [Section] = []
     }
 
-    static func bullet(_ l: String) -> String? {
-        let t = l.drop { $0 == " " || $0 == "\t" }
-        for p in ["- ", "* "] where t.hasPrefix(p) { return String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces) }
-        return nil
-    }
-    static func numbered(_ l: String) -> String? {
-        let t = l.drop { $0 == " " || $0 == "\t" }
-        let digits = t.prefix { $0.isASCII && $0.isNumber }
-        guard !digits.isEmpty else { return nil }
-        let rest = t.dropFirst(digits.count)
-        for p in [". ", ") "] where rest.hasPrefix(p) { return String(rest.dropFirst(2)).trimmingCharacters(in: .whitespaces) }
-        return nil
-    }
     /// `Spanish · English [skill.id]`: the tag only when it names a skill
-    public static func item(_ line: String) -> Item {
-        var t = line.trimmingCharacters(in: .whitespaces)
-        var sk = ""
-        if t.hasSuffix("]"), let open = t.lastIndex(of: "[") {
-            let tag = t[t.index(after: open)..<t.index(before: t.endIndex)].trimmingCharacters(in: .whitespaces)
-            if Spanish.isSkill(tag) { sk = tag; t = String(t[..<open]).trimmingCharacters(in: .whitespaces) }
-        }
-        if let r = t.range(of: " · ") { return Item(es: String(t[..<r.lowerBound]).trimmingCharacters(in: .whitespaces), en: String(t[r.upperBound...]).trimmingCharacters(in: .whitespaces), skill: sk) }
-        return Item(es: t, en: "", skill: sk)
-    }
-    static func groups(_ body: [String]) -> [Group] {
-        var out: [Group] = []
-        for l in body {
-            let t = l.trimmingCharacters(in: .whitespaces)
-            if t.hasPrefix("### ") { out.append(Group(title: String(t.dropFirst(4)).trimmingCharacters(in: .whitespaces), items: [])) }
-            else if let b = bullet(l) { if out.isEmpty { out.append(Group(title: "", items: [])) }; out[out.count - 1].items.append(item(b)) }
-        }
-        return out.filter { !$0.items.isEmpty }
-    }
+    public static func item(_ line: String) -> Item { Item(SpanishRules.ask("guideItem", ["line": .string(line)])) }
 
     /// one guide file read into its parts
-    public static func parse(slug: String, text raw: String) -> Guide {
-        var g = Guide()
-        g.slug = slug
-        var text = raw.replacingOccurrences(of: "\r\n", with: "\n")
-        if text.hasPrefix("\u{feff}") { text.removeFirst() }
-        var body = text
-        if text.hasPrefix("---\n"), let end = text.range(of: "\n---", range: text.index(text.startIndex, offsetBy: 4)..<text.endIndex) {
-            let fm = (try? YValue.parse(String(text[text.index(text.startIndex, offsetBy: 4)..<end.lowerBound]))) ?? .null
-            g.title = fm["title"]?.str.trimmingCharacters(in: .whitespaces) ?? ""
-            g.english = fm["english"]?.str.trimmingCharacters(in: .whitespaces) ?? ""
-            g.register = fm["register"]?.str.trimmingCharacters(in: .whitespaces) ?? ""
-            g.matches = (fm["matches"]?.strings ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            let grp = (fm["group"]?.str ?? "").lowercased().trimmingCharacters(in: .whitespaces)
-            g.group = ["personal", "professional", "mass media"].contains(grp) ? grp : "other"
-            let after = text[end.upperBound...]
-            body = after.firstIndex(of: "\n").map { String(after[after.index(after: $0)...]) } ?? ""
-        }
-        if g.title.isEmpty { g.title = slug.replacingOccurrences(of: "-", with: " ") }
-        let parts = ("\n" + body).components(separatedBy: "\n## ").dropFirst()
-        for part in parts {
-            var lines = part.components(separatedBy: "\n")
-            let head = lines.removeFirst().trimmingCharacters(in: .whitespaces)
-            switch head.lowercased() {
-            case "structure": g.structure = lines.compactMap { numbered($0) ?? bullet($0) }
-            case "rules": g.rules = lines.compactMap(bullet)
-            case "vocabulary": g.vocab = groups(lines)
-            case "sentence stems": g.stems = groups(lines)
-            case "exemplar":
-                let cut = lines.firstIndex { $0.hasPrefix("### ") }
-                let main = Array(lines[..<(cut ?? lines.count)])
-                let notes = cut.map { Array(lines[($0 + 1)...]) } ?? []
-                var k = 0
-                while k < main.count, main[k].trimmingCharacters(in: .whitespaces).isEmpty || main[k].trimmingCharacters(in: .whitespaces).hasPrefix(">") { k += 1 }
-                g.task = main[..<k].compactMap { l -> String? in let t = l.trimmingCharacters(in: .whitespaces); return t.hasPrefix(">") ? String(t.dropFirst()).trimmingCharacters(in: .whitespaces) : nil }.joined(separator: " ")
-                g.exemplar = main[k...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-                g.notes = notes.compactMap(bullet)
-            default: g.more.append(Section(title: head, text: lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)))
-            }
-        }
-        return g
+    public static func parse(slug: String, text: String) -> Guide {
+        let v = SpanishRules.ask("parseGuide", ["slug": .string(slug), "text": .string(text)]), e = v["exemplar"] ?? .null
+        func groups(_ k: String) -> [Group] { v.rows(k).map { Group(title: $0.said("title"), items: $0.rows("items").map(Item.init)) } }
+        return Guide(slug: slug, title: v.said("title"), english: v.said("english"), group: v.said("group"), register: v.said("register"), matches: v.saidAll("matches"),
+                     structure: v.saidAll("structure"), rules: v.saidAll("rules"), vocab: groups("vocab"), stems: groups("stems"),
+                     task: e.said("prompt"), exemplar: e.said("text"), notes: e.saidAll("notes"), more: v.rows("more").map { Section(title: $0.said("title"), text: $0.said("text")) })
     }
 
     /// the guides in the order the laptop lists them: its own first, then the user's by name
@@ -120,11 +54,7 @@ public enum SpanishTextTypes {
     }
     /// a guide's conventions for the examiner, as the laptop gives them (texttypes.rs conventions)
     public static func conventions(_ g: Guide) -> String {
-        var l = ["\(g.title) (\(g.english)), register: \(g.register)", "Structure:"]
-        l += g.structure.map { "- " + $0.replacingOccurrences(of: "**", with: "") }
-        l.append("Rules:")
-        l += g.rules.map { "- " + $0.replacingOccurrences(of: "*", with: "") }
-        return l.joined(separator: "\n")
+        SpanishRules.text("conventions", ["guide": .object([("title", .string(g.title)), ("english", .string(g.english)), ("register", .string(g.register)), ("structure", .texts(g.structure)), ("rules", .texts(g.rules))])])
     }
     /// the whole guide as text, for the tutor on the iPhone and iPad (it cannot open files): the exemplar left out unless asked for
     public static func forTutor(_ g: Guide, exemplar: Bool = false) -> String {
@@ -152,4 +82,8 @@ public enum SpanishTextTypes {
         return guides.first { g in g.matches.contains { m in let f = plain(m); return !f.isEmpty && said.contains(" " + f + " ") } }
     }
     static func plain(_ s: String) -> String { fold(String(s.map { $0.isLetter || $0.isNumber ? $0 : " " })) }
+}
+
+extension SpanishTextTypes.Item {
+    init(_ v: JSONValue) { self.init(es: v.said("es"), en: v.said("en"), skill: v.said("skill")) }
 }

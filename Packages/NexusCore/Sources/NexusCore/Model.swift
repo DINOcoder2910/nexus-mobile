@@ -135,6 +135,9 @@ public struct NexusTask: Identifiable, Hashable {
     /// Place in the folder's reading order, to keep file order wherever the screens list tasks.
     public var order = 0
 
+    /// The line it is written on in `file` (from 1); nil for a task made in code. The core names a task by it (PlanCore.swift).
+    var line: Int?
+
     public init(id: String, hasId: Bool = true, title: String, file: String, workstream: String?) {
         self.id = id; self.hasId = hasId; self.title = title; self.file = file; self.workstream = workstream
     }
@@ -149,8 +152,6 @@ public struct NexusTask: Identifiable, Hashable {
         if let a = added, a.count >= 10, Days.isIso(String(a.prefix(10))) { return String(a.prefix(10)) }
         return plannedDays.first(where: Days.isIso)
     }
-    /// An open repeat that falls on `day`.
-    public func repeats(on day: String) -> Bool { !done && (every?.falls(on: day, anchor: repeatAnchor) ?? false) }
     /// A repeat whose `day` is ticked.
     public func ticked(on day: String) -> Bool { every != nil && tickedDays.contains(day) }
     /// The day a tick on `day` records in `ticked:`: the repeat's next day from `day` (`day` itself when it falls then) while it is

@@ -316,7 +316,7 @@ final class FolderTests: XCTestCase {
         let p = Planning(s, today: "2026-11-11")
         XCTAssertEqual(p.planned(on: "2026-11-11").map(\.id), ["smp4", "smp8", "smpb"])
         XCTAssertEqual(p.slipped.map(\.id), ["smp6"])
-        XCTAssertEqual(p.repeatsToday.map(\.id), ["smp9"])
+        XCTAssertEqual(p.todayPlan.filter(\.isRepeat).map(\.id), ["smp9"])
         XCTAssertEqual(p.keyDates.map(\.id), ["smp3", "smpa"])
         let print1 = DataFolder.fingerprint(root)
         XCTAssertEqual(print1, DataFolder.fingerprint(root))

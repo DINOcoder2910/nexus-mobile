@@ -27,7 +27,8 @@ final class SpanishGradeRun {
         g.busy = true
         g.text = text
         lib.grades[k] = g
-        let guide = lib.guide(wsId, prompt: prompt).map(SpanishTextTypes.conventions) ?? ""
+        let picked = lib.guide(wsId, prompt: prompt)
+        let guide = picked.map(SpanishTextTypes.conventions) ?? ""
         let ask = SpanishGrade.gradePrompt(prompt: prompt, text: text, count: count, samples: lib.data(wsId).samples, guide: guide,
                                            course: SpanishPaper.courseLine(lib.data(wsId).status))
         Task {
@@ -35,7 +36,7 @@ final class SpanishGradeRun {
                 let reply = try await SpanishClaude.once(model: SpanishModel.current, system: SpanishGrade.system, prompt: ask, maxTokens: 6000, demo: { SpanishDemo.grade() })
                 guard let grade = SpanishGrade.readGrade(SpanishCheck.jsonFrom(reply), count: count) else { throw ClaudeError("the answer had no marks") }
                 g.grade = grade
-                g.path = lib.savePiece(store, wsId, prompt: prompt, text: text, count: count, grade: grade) ?? ""
+                g.path = lib.savePiece(store, wsId, prompt: prompt, text: text, count: count, grade: grade, guide: picked?.slug ?? "") ?? ""
             } catch {
                 g.error = "Could not mark it: " + error.localizedDescription
             }

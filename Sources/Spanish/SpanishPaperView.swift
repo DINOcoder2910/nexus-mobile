@@ -101,7 +101,7 @@ final class SpanishPaperRun {
                 for j in jobs { grades.append(try await j.value) }
                 var out: [Marked] = []
                 for (t, g) in zip(tasks, grades) {
-                    let path = lib.savePiece(store, wsId, prompt: t.1, text: t.2, count: SpanishGrade.wordCount(t.2), grade: g, paper: (id: paperId, task: t.0, minutes: Optional(minutes))) ?? ""
+                    let path = lib.savePiece(store, wsId, prompt: t.1, text: t.2, count: SpanishGrade.wordCount(t.2), grade: g, guide: sitting.help ? (lib.guide(wsId, prompt: t.1)?.slug ?? "") : "", paper: (id: paperId, task: t.0, minutes: Optional(minutes))) ?? ""
                     lib.addToLog(store, wsId, SpanishCheck.Entry(at: at + t.0, source: "paper", text: t.2, question: t.1.text, mistakes: g.mistakes))
                     out.append(Marked(task: t.0, prompt: t.1, grade: g, path: path, text: t.2))
                 }

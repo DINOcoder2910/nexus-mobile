@@ -38,7 +38,10 @@ final class PhysicsPhoneTests: XCTestCase {
             let p = CGPoint(x: e.frame.midX, y: e.frame.midY)
             if let i = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(p) }) { page = app.collectionViews.element(boundBy: i) }
         }
-        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
+        // (20 short drags: every tool sits under the pinned ones now)
+        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 20 {
+            // a row not in the tree yet is on the page in front, the last list, not the one left behind it
+            if !e.exists && app.collectionViews.count > 0 { page = app.collectionViews.element(boundBy: app.collectionViews.count - 1) }
             // above the middle and not hittable: under the navigation bar, so back down (train 4 run 8: one slow swipe took Paper 1
             // from the foot to under the bar, its foot at 103, below the old 100 line, and the next swipes took it off the top)
             let high = e.exists && (e.frame.maxY < page.frame.minY + 100 || (!e.isHittable && e.frame.midY < app.frame.height * 0.5))

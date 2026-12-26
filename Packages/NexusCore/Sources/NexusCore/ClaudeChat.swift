@@ -185,6 +185,7 @@ public enum ClaudeChat {
         if parts.contains("..") { return "That path goes outside the data folder." }
         if parts.contains(where: { $0.lowercased() == "the-thing" }) { return "That folder is off limits." }
         if let f = parts.first, f == ".git" || f == ".nexus" { return write ? "Nexus keeps \(f)/ for itself; it is never changed." : "Nexus keeps \(f)/ for itself." }
+        if SyncPaths.isPrivate(parts.joined(separator: "/")) { return "People's details, kept out of reach." }
         if write && path.isEmpty { return "A change needs a file's path." }
         return nil
     }

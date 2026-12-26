@@ -45,9 +45,7 @@ final class EnglishLibrary {
     func refreshIfChanged(_ store: NexusStore) {
         guard store.snapshot.isDataFolder else { workstreams = []; return }
         let root = store.folder
-        let ws = StudyFolder.workstreams(root, store.snapshot).filter {
-            FileManager.default.fileExists(atPath: root.appendingPathComponent($0.folder + "/" + English.works).path)
-        }
+        let ws = Self.found(root, store.snapshot)
         if ws.map(\.id) != workstreams.map(\.id) || ws.map(\.name) != workstreams.map(\.name) { workstreams = ws }
         for w in ws {
             let fp = Self.fingerprint(root, w)
@@ -55,26 +53,69 @@ final class EnglishLibrary {
         }
     }
 
+    @ObservationIgnored private var looking = false
+    @ObservationIgnored private var lookAgain = false
+
+    /// `refreshIfChanged` with the files looked at and read off the main thread, for the sidebar and Go, which ask as the app opens
+    /// (3 s of the start on his iPad, freeze report of Dec 26 2026). One look at a time; an ask meanwhile looks once more after it.
+    func refreshSoon(_ store: NexusStore) async {
+        if looking { lookAgain = true; return }
+        looking = true
+        defer { looking = false }
+        repeat {
+            lookAgain = false
+            guard store.snapshot.isDataFolder else { workstreams = []; return }
+            let root = store.folder, snapshot = store.snapshot, was = stamps
+            let got = await Task.detached(priority: .userInitiated) { () -> (all: [Workstream], new: [(id: String, stamp: String, data: Data)]) in
+                let ws = Self.found(root, snapshot)
+                var new: [(id: String, stamp: String, data: Data)] = []
+                for w in ws {
+                    let fp = Self.fingerprint(root, w)
+                    if fp != was[w.id] { new.append((w.id, fp, Self.readAll(root, w))) }
+                }
+                return (ws, new)
+            }.value
+            guard store.folder == root else { lookAgain = true; continue }
+            if got.all.map(\.id) != workstreams.map(\.id) || got.all.map(\.name) != workstreams.map(\.name) { workstreams = got.all }
+            // (a save here, or a read on the main thread, came first: what is kept is newer)
+            for n in got.new where stamps[n.id] == was[n.id] {
+                byId[n.id] = n.data
+                stamps[n.id] = n.stamp
+            }
+        } while lookAgain
+    }
+
+    nonisolated private static func found(_ root: URL, _ snapshot: Snapshot) -> [Workstream] {
+        StudyFolder.workstreams(root, snapshot).filter {
+            FileManager.default.fileExists(atPath: root.appendingPathComponent($0.folder + "/" + English.works).path)
+        }
+    }
+
     /// The files under study/english/ (not the copies of the books, which only the laptop reads), by size and time.
-    static func fingerprint(_ root: URL, _ w: Workstream) -> String {
+    nonisolated static func fingerprint(_ root: URL, _ w: Workstream) -> String {
         FolderScan.stamp(under: root.path + "/" + w.folder + "/" + English.dir) { $0.hasPrefix("texts") || $0.hasPrefix("readings") }
     }
 
-    private func read(_ root: URL, _ rel: String) -> String? {
+    nonisolated private static func read(_ root: URL, _ rel: String) -> String? {
         let u = root.appendingPathComponent(rel)
         guard FileManager.default.fileExists(atPath: u.path) else { return nil }
         return try? FolderAccess.read(u)
     }
 
     func load(_ store: NexusStore, _ w: Workstream) {
-        let root = store.folder, base = w.folder + "/"
+        byId[w.id] = Self.readAll(store.folder, w)
+    }
+
+    /// One workstream's files (no state of the library: safe off the main thread).
+    nonisolated private static func readAll(_ root: URL, _ w: Workstream) -> Data {
+        let base = w.folder + "/"
         var d = Data()
         if let h = English.parseWorks(read(root, base + English.works) ?? "") { d.home = h } else { d.worksError = "works.yaml doesn't read as YAML" }
         if let t = read(root, base + English.quotes) {
-            do { d.quotes = try English.parseQuotes(t) } catch { d.quotesError = "quotes.yaml: \(error)" }
+            do { d.quotes = try English.parseQuotes(t) } catch { d.quotesError = "\(error)" }
         }
         if let t = read(root, base + English.feedback) {
-            do { d.evidence = try English.parseFeedback(t) } catch { d.feedbackError = "feedback.yaml: \(error)" }
+            do { d.evidence = try English.parseFeedback(t) } catch { d.feedbackError = "\(error)" }
         }
         d.focus = English.parseFocus(read(root, base + English.skillsFile) ?? "")
         let dir = root.appendingPathComponent(base + English.essays)
@@ -92,7 +133,7 @@ final class EnglishLibrary {
             return g
         })
         if let t = read(root, base + EnglishP1.practice) {
-            do { d.texts = try EnglishP1.parseTexts(t) } catch { d.textsError = "practice.yaml: \(error)" }
+            do { d.texts = try EnglishP1.parseTexts(t) } catch { d.textsError = "\(error)" }
             d.questions = EnglishP1.parseQuestions(t)
         }
         d.plans = listed(EnglishP1.plans).filter { $0.lowercased().hasSuffix(".md") }.sorted(by: >).compactMap { n in
@@ -100,7 +141,7 @@ final class EnglishLibrary {
             return read(root, rel).flatMap { EnglishP1.parsePlan($0, path: rel) }
         }
         d.boards = listed(EnglishP1.annotations).filter { $0.lowercased().hasSuffix(".board") }
-        byId[w.id] = d
+        return d
     }
 
     /// The board a Paper 1 text is annotated on: the one the laptop or this device made, else a new one in annotations/ with the
@@ -121,12 +162,12 @@ final class EnglishLibrary {
                 let ext = (p as NSString).pathExtension.isEmpty ? "png" : (p as NSString).pathExtension.lowercased()
                 let file = "files/text-\(i + 1).\(ext)"
                 try FolderAccess.writeData(board.appendingPathComponent(file), bytes)
-                let h = (Double(img.size.height) * 760 / max(1, Double(img.size.width))).rounded()
+                let h = (Double(img.size.height) * 760 / max(1, Double(img.size.width)) * 100).rounded() / 100
                 c.items.append(BoardItem(id: "text\(i + 1)", type: "image", x: 40, y: y, fields: [("src", .string(file)), ("w", .number(760)), ("h", .number(h))]))
-                y += h + 40
+                y += h + 30
             }
             if c.items.isEmpty {
-                c.items = [BoardItem(id: "textp", type: "text", x: 40, y: 40, fields: [("w", .number(760))])]
+                c.items = [BoardItem(id: "textp", type: "text", x: 40, y: 40, fields: [("w", .number(680)), ("size", .number(17))])]
                 c.texts["textp"] = EnglishP1.boardText(t)
             }
             _ = try BoardFiles.save(c, to: board, write: { u, text in try FolderAccess.write(u, text) })
@@ -151,11 +192,14 @@ final class EnglishLibrary {
         }
         let rel = w.folder + "/" + English.skillsFile
         do {
-            try FolderAccess.write(store.folder.appendingPathComponent(rel), English.focusText(next))
+            // (over a file that doesn't read nothing is written, as on the laptop)
+            let u = store.folder.appendingPathComponent(rel)
+            let old = FileManager.default.fileExists(atPath: u.path) ? try FolderAccess.read(u) : ""
+            try FolderAccess.write(u, English.focusText(next, over: old))
             byId[id, default: Data()].focus = next
             stamps[id] = Self.fingerprint(store.folder, w)
             store.didWrite(touched: [rel])
-        } catch {
+        } catch let e as SharedRules.Failure { problem = e.message } catch {
             problem = "Could not save the focus: \(error.localizedDescription)"
         }
     }

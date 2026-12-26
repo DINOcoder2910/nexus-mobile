@@ -7,6 +7,8 @@ import Foundation
 /// needs the laptop's voice models (Whisper and the two ears, on its graphics card), so what the phone adds waits there: an added
 /// oral's oral.yaml says `waiting: hear`, a listening test take sits in `listening-test/phone/<stamp>/`, and the laptop hears them on
 /// its Oral page, writing the oral and the result back as it does its own.
+/// The themes, settings.yaml, images.yaml, an oral.yaml and its mark are read by the laptop's own rules (SpanishRules). Swift's own: what
+/// the phone adds, the listening test (its lines and what the ears heard are the laptop's screens' JS), and the list's titles.
 /// No UIKit; golden cases from the laptop's JS in SpanishOralGolden.swift (tools/spanish-golden/oral.mjs).
 public enum SpanishOral {
     public static let dir = "study/spanish/oral"
@@ -24,30 +26,12 @@ public enum SpanishOral {
     // MARK: themes
 
     public struct Theme: Equatable, Sendable { public let id, es, en: String; public let topics: [String] }
-    public static let themes: [Theme] = [
-        Theme(id: "identidades", es: "Identidades", en: "Identities", topics: ["Atributos personales", "Relaciones personales", "Comer y beber", "Bienestar físico"]),
-        Theme(id: "experiencias", es: "Experiencias", en: "Experiences", topics: ["Rutina diaria", "Ocio", "Vacaciones", "Festivales y celebraciones"]),
-        Theme(id: "ingenio", es: "Ingenio humano", en: "Human ingenuity", topics: ["Transporte", "Entretenimiento", "Medios de comunicación", "Tecnología"]),
-        Theme(id: "organizacion", es: "Organización social", en: "Social organization", topics: ["Problemas sociales", "Educación", "El mundo laboral", "El barrio"]),
-        Theme(id: "planeta", es: "Compartir el planeta", en: "Sharing the planet", topics: ["El clima", "La geografía física", "El medio ambiente", "Problemas globales"]),
-    ]
+    static let facts = SpanishRules.ask("oralFacts")
+    public static let themes: [Theme] = facts.rows("themes").map { Theme(id: $0.said("id"), es: $0.said("es"), en: $0.said("en"), topics: $0.saidAll("topics")) }
     public static func themeName(_ id: String) -> String { themes.first { $0.id == id }?.es ?? id }
 
-    static func fold(_ s: String) -> String {
-        s.lowercased().folding(options: .diacriticInsensitive, locale: nil).trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
     /// The closest theme id for whatever was written ("Ingenio humano", "human ingenuity", "tecnologia"), or "".
-    public static func toTheme(_ raw: String) -> String {
-        let s = fold(raw)
-        if s.isEmpty { return "" }
-        for t in themes where s == t.id || s == fold(t.es) || s == fold(t.en) { return t.id }
-        for t in themes where t.topics.contains(where: { fold($0) == s }) { return t.id }
-        let words = [("identidad", "identidades"), ("identit", "identidades"), ("experien", "experiencias"), ("ingenio", "ingenio"), ("ingenuity", "ingenio"),
-                     ("organiza", "organizacion"), ("social", "organizacion"), ("planet", "planeta"), ("compartir", "planeta")]
-        for (w, id) in words where s.contains(w) { return id }
-        return ""
-    }
+    public static func toTheme(_ raw: String) -> String { SpanishRules.text("toTheme", ["raw": .string(raw)]) }
 
     // MARK: settings (only what the phone shows: who marks and who you practise with)
 
@@ -58,17 +42,15 @@ public enum SpanishOral {
     }
 
     public static func parseSettings(_ text: String?) -> Settings {
+        let v = SpanishRules.ask("oralSettings", ["text": .string(text ?? "")])
         var s = Settings()
-        guard let text, let o = try? YValue.parse(text) else { return s }
-        if case .string(let t)? = o["teacher"], !t.trimmed.isEmpty { s.teacher = t.trimmed }
-        if case .string(let t)? = o["tutor"], !t.trimmed.isEmpty { s.tutor = t.trimmed }
+        s.teacher = v.said("teacher"); s.tutor = v.said("tutor")
         return s
     }
 
     // MARK: one oral (orals/<id>/oral.yaml)
 
-    public static let critMax: [(key: String, max: Int)] = [("A", 12), ("B1", 6), ("B2", 6), ("C", 6)]
-    public static let critNames = ["A": "Language", "B1": "Message: the picture", "B2": "Message: conversation", "C": "Interactive skills"]
+    public static let critMax: [(key: String, max: Int)] = facts.rows("critMax").compactMap { p in p.array.flatMap { $0.count == 2 ? (key: $0[0].asText, max: Int($0[1].number ?? 0)) : nil } }
 
     public struct Given: Equatable, Sendable {
         public var crit: [String: Double] = [:]
@@ -102,7 +84,7 @@ public enum SpanishOral {
         public var segments: [Segment] = []
         public var turns: [Turn] = []
         /// What the laptop's ears found, as written (talk, diffs, sounds, delivery, ears).
-        public var listening: YValue?
+        public var listening: JSONValue?
         /// "hear" while a recording added on a phone waits for the laptop; "" once heard.
         public var waiting = ""
         /// The device that added it ("iPhone", "iPad"), when not the laptop.
@@ -110,64 +92,51 @@ public enum SpanishOral {
         public init() {}
     }
 
-    static func num(_ v: YValue?) -> Double? {
-        guard let v else { return nil }
-        if case .string(let s) = v, s.trimmed.isEmpty { return nil }
-        guard let n = v.number, n.isFinite else { return nil }
-        return n
-    }
-
-    static func readGiven(_ g: YValue?) -> Given? {
-        guard let g, g.map != nil else { return nil }
-        var out = Given()
-        var tot = 0.0, max = 0, any = false
-        for (k, m) in critMax { if let x = num(g[k]) { out.crit[k] = x; tot += x; max += m; any = true } }
-        out.total = num(g["total"]) ?? (any ? tot : nil)
-        out.max = num(g["max"]) ?? (any ? Double(max) : nil)
-        out.comments = (g["comments"]?.str ?? "").trimmed
-        out.points = (g["points"]?.list ?? []).map(\.str).filter { !$0.isEmpty }
-        return out
+    static func num(_ v: JSONValue?) -> Double? {
+        switch v {
+        case .number(let n)?: return n
+        case .string(let s)?: return Double(s.trimmed).flatMap { $0.isFinite ? $0 : nil }
+        default: return nil
+        }
     }
 
     public static func parseOral(_ text: String, id: String = "") -> Oral? {
-        guard let o = try? YValue.parse(text), o.map != nil else { return nil }
-        func s(_ k: String) -> String { o[k]?.str ?? "" }
+        let o = SpanishRules.ask("parseOral", ["text": .string(text), "id": .string(id)])
+        guard o.object != nil else { return nil }
         var r = Oral()
-        r.id = s("id").isEmpty ? id : s("id")
-        r.kind = ["full", "conversation", "session"].contains(s("kind")) ? s("kind") : "full"
-        r.by = ["teacher", "tutor"].contains(s("by")) ? s("by") : "practice"
-        r.title = s("title"); r.recording = s("recording"); r.started = s("started"); r.image = s("image")
-        r.theme = toTheme(s("theme")); r.otherTheme = toTheme(s("otherTheme")); r.notes = s("notes"); r.summary = s("summary")
-        r.given = readGiven(o["given"])
-        if let m = o["marks"], m.map != nil {
+        r.id = o.said("id"); r.kind = o.said("kind"); r.by = o.said("by")
+        r.title = o.said("title"); r.recording = o.said("recording"); r.started = o.said("started"); r.image = o.said("image")
+        r.theme = o.said("theme"); r.otherTheme = o.said("otherTheme"); r.notes = o.said("notes"); r.summary = o.said("summary")
+        if let g = o["given"], g.object != nil {
+            var x = Given()
+            for (k, _) in critMax { x.crit[k] = g[k]?.number }
+            x.total = g["total"]?.number; x.max = g["max"]?.number
+            x.comments = g.said("comments"); x.points = g.saidAll("points")
+            r.given = x
+        }
+        if let m = o["marks"], m.object != nil {
             var x: [String: Double] = [:]
-            for k in ["A", "B1", "B2", "C", "total"] { if let v = num(m[k]) { x[k] = v } }
+            for k in critMax.map(\.key) + ["total"] { x[k] = m[k]?.number }
             r.marks = x
         }
-        r.segments = (o["segments"]?.list ?? []).compactMap { x in
-            let file = x["file"]?.str ?? ""
-            guard !file.isEmpty else { return nil }
-            return Segment(part: Int(num(x["part"]) ?? 1), file: file, ms: num(x["ms"]) ?? 0, q: x["q"]?.str ?? "", heard: x["heard"]?.str ?? "", said: x["said"]?.str ?? "")
+        r.segments = o.rows("segments").map { x in
+            Segment(part: x.int("part") ?? 1, file: x.said("file"), ms: x["ms"]?.number ?? 0, q: x.said("q"), heard: x.said("heard"), said: x.said("said"))
         }
-        r.turns = (o["turns"]?.list ?? []).compactMap { x in
-            let t = x["text"]?.str ?? ""
-            guard !t.isEmpty else { return nil }
-            let who = x["who"]?.str ?? ""
-            return Turn(start: num(x["start"]) ?? 0, end: num(x["end"]) ?? 0, who: who == "examiner" || who == "feedback" ? who : "me", text: t)
-        }
-        if let l = o["listening"], l.map != nil { r.listening = l }
-        r.waiting = s("waiting"); r.from = s("from")
+        r.turns = o.rows("turns").map { x in Turn(start: x["start"]?.number ?? 0, end: x["end"]?.number ?? 0, who: x.said("who"), text: x.said("text")) }
+        if let l = o["listening"], l.object != nil { r.listening = l }
+        r.waiting = o.said("waiting"); r.from = o.said("from")
         return r
     }
 
     /// The most a kind of oral is marked out of (a conversation has no picture: no B1).
-    public static func maxOf(_ kind: String) -> Int { kind == "conversation" ? 24 : 30 }
+    public static func maxOf(_ kind: String) -> Int { facts.int(kind == "conversation" ? "maxConversation" : "max") ?? 30 }
 
     /// The mark shown for an oral: the teacher's or tutor's for theirs, else Claude's.
     public static func markOf(_ o: Oral) -> (total: Double?, max: Double?) {
-        if o.by != "practice", let t = o.given?.total { return (t, o.given?.max) }
-        guard let t = o.marks?["total"] else { return (nil, nil) }
-        return (t, Double(maxOf(o.kind)))
+        func n(_ d: Double?) -> JSONValue { d.map { .number($0) } ?? .null }
+        let m = SpanishRules.ask("oralMark", ["oral": .object([("by", .string(o.by)), ("kind", .string(o.kind)),
+            ("given", .object([("total", n(o.given?.total)), ("max", n(o.given?.max))])), ("marks", .object([("total", n(o.marks?["total"]))]))])])
+        return (m["total"]?.number, m["max"]?.number)
     }
 
     // MARK: what the laptop's ears heard (an oral's listening:, as OralAdd.tsx ListeningBox shows it)
@@ -180,10 +149,10 @@ public enum SpanishOral {
     ]
 
     /// "Part 2", "Overall", "At 3:10" (partLabel).
-    public static func partLabel(_ part: YValue?, lower: Bool = false) -> String {
-        let raw = part?.str ?? ""
+    public static func partLabel(_ part: JSONValue?, lower: Bool = false) -> String {
+        let raw = part?.asText ?? ""
         let t: String
-        if case .int = part { t = "Part \(raw)" } else if case .double = part { t = "Part \(raw)" }
+        if case .number = part { t = "Part \(raw)" }
         else if raw.range(of: #"^\d+$"#, options: .regularExpression) != nil { t = "Part \(raw)" }
         else if raw == "all" { t = "Overall" }
         else if raw.range(of: #"^\d+:\d\d$"#, options: .regularExpression) != nil { t = "At \(raw)" }
@@ -213,27 +182,27 @@ public enum SpanishOral {
         }
     }
 
-    public static func heard(_ L: YValue?) -> Heard? {
-        guard let L, L.map != nil, L["ears"] != nil || L["talk"] != nil else { return nil }
+    public static func heard(_ L: JSONValue?) -> Heard? {
+        guard let L, L.object != nil, L["ears"] != nil || L["talk"] != nil else { return nil }
         var h = Heard()
-        if let t = L["talk"], t.map != nil { h.mine = num(t["mine"]); h.me = num(t["me"]) }
-        h.diffs = (L["diffs"]?.list ?? []).map { d in
-            Heard.Diff(said: d["said"]?.str ?? "", meant: d["meant"]?.str ?? "", kind: d["kind"]?.str ?? "", part: d["part"].map { partLabel($0, lower: true) } ?? "")
+        if let t = L["talk"], t.object != nil { h.mine = num(t["mine"]); h.me = num(t["me"]) }
+        h.diffs = L.rows("diffs").map { d in
+            Heard.Diff(said: d.said("said"), meant: d.said("meant"), kind: d.said("kind"), part: d["part"].map { partLabel($0, lower: true) } ?? "")
         }
-        if let s = L["sounds"]?.map {
-            h.sounds = s.map { p in
-                Heard.Sound(kind: p.key, say: phoneIssue[p.key] ?? p.key, count: L["soundCounts"]?[p.key].flatMap { num($0) }.map { Int($0) },
-                            words: (p.value.list ?? []).map(\.str))
+        if let s = L["sounds"]?.object {
+            h.sounds = s.map { key, words in
+                Heard.Sound(kind: key, say: phoneIssue[key] ?? key, count: L["soundCounts"]?[key].flatMap { num($0) }.map { Int($0) },
+                            words: (words.array ?? []).map(\.asText))
             }
         }
-        h.delivery = (L["delivery"]?.list ?? []).map { x in
+        h.delivery = L.rows("delivery").map { x in
             let pauses = Int(num(x["pauses"]) ?? 0), long = Int(num(x["longPauses"]) ?? 0)
-            let eng = (x["english"]?.list ?? []).map(\.str)
+            let eng = x.saidAll("english")
             return "\(partLabel(x["part"])): \(Int(num(x["wpm"]) ?? 0))/min, \(pauses) \(pauses == 1 ? "pause" : "pauses")" + (long > 0 ? " (\(long) long)" : "") + (eng.isEmpty ? "" : ", English: " + eng.joined(separator: ", "))
         }
-        h.saidEar = L["ears"]?["said"]?.str == "true"
-        h.soundsEar = L["ears"]?["sounds"]?.str == "true"
-        h.earError = L["earError"]?.str ?? ""
+        h.saidEar = L["ears"]?["said"]?.asText == "true"
+        h.soundsEar = L["ears"]?["sounds"]?.asText == "true"
+        h.earError = L.said("earError")
         return h
     }
 
@@ -242,17 +211,14 @@ public enum SpanishOral {
     public struct Image: Equatable, Sendable { public var file, theme, topic, label, about: String }
 
     public static func parseImages(_ text: String?) -> [Image] {
-        guard let text, let o = try? YValue.parse(text) else { return [] }
-        return (o["images"]?.list ?? []).compactMap { x in
-            let f = x["file"]?.str ?? ""
-            guard !f.isEmpty else { return nil }
-            return Image(file: f, theme: toTheme(x["theme"]?.str ?? ""), topic: x["topic"]?.str ?? "", label: x["label"]?.str ?? "", about: (x["about"]?.str ?? "").trimmed)
+        (SpanishRules.ask("oralImages", ["text": .string(text ?? "")]).array ?? []).map { x in
+            Image(file: x.said("file"), theme: x.said("theme"), topic: x.said("topic"), label: x.said("label"), about: x.said("about"))
         }
     }
 
     /// The label the IB puts on a picture: "Experiencias: Festivales y celebraciones".
     public static func labelFor(_ img: Image) -> String {
-        img.label.isEmpty ? [themeName(img.theme), img.topic].filter { !$0.isEmpty }.joined(separator: ": ") : img.label
+        SpanishRules.text("oralLabel", ["image": .words(["theme": img.theme, "topic": img.topic, "label": img.label])])
     }
 
     // MARK: the list of past orals
@@ -319,29 +285,27 @@ public enum SpanishOral {
 
     /// oral.yaml for a recording added on a phone: what is known now, `waiting: hear` until the laptop hears it.
     public static func newOral(_ r: NewRecording, id: String, started: String, recording: String, device: String) -> String {
-        var pairs: [YValue.YPair] = [.init("id", .string(id)), .init("kind", .string(r.kind)), .init("by", .string(r.by))]
-        if !r.title.trimmed.isEmpty { pairs.append(.init("title", .string(r.title.trimmed))) }
-        pairs.append(.init("recording", .string(recording)))
-        pairs.append(.init("started", .string(started)))
-        var g: [YValue.YPair] = []
-        for (k, _) in critMax { if let v = r.crit[k] { g.append(.init(k, number(v))) } }
+        var pairs: [(String, JSONValue)] = [("id", .string(id)), ("kind", .string(r.kind)), ("by", .string(r.by))]
+        if !r.title.trimmed.isEmpty { pairs.append(("title", .string(r.title.trimmed))) }
+        pairs.append(("recording", .string(recording)))
+        pairs.append(("started", .string(started)))
+        var g: [(String, JSONValue)] = []
+        for (k, _) in critMax { if let v = r.crit[k] { g.append((k, .number(v))) } }
         var total = r.total, max = r.max
         if total == nil, !r.crit.isEmpty {
             total = critMax.compactMap { r.crit[$0.key] }.reduce(0, +)
             max = max ?? Double(critMax.filter { r.crit[$0.key] != nil }.map(\.max).reduce(0, +))
         }
-        if let total { g.append(.init("total", number(total))) }
-        if let max { g.append(.init("max", number(max))) }
-        if !r.comments.trimmed.isEmpty { g.append(.init("comments", .string(r.comments.trimmed))) }
-        if !g.isEmpty { pairs.append(.init("given", .map(g))) }
-        pairs.append(.init("waiting", .string("hear")))
-        pairs.append(.init("from", .string(device)))
+        if let total { g.append(("total", .number(total))) }
+        if let max { g.append(("max", .number(max))) }
+        if !r.comments.trimmed.isEmpty { g.append(("comments", .string(r.comments.trimmed))) }
+        if !g.isEmpty { pairs.append(("given", .object(g))) }
+        pairs.append(("waiting", .string("hear")))
+        pairs.append(("from", .string(device)))
         return "# An oral recording added on the \(device) (Spanish › Oral). waiting: hear until the laptop's ears hear it: it writes down what was\n"
             + "# said, tells your answers from the questions and feedback, and fills this file in, as with a recording added there.\n"
-            + YValue.map(pairs).yaml
+            + SpanishRules.yamlText(.object(pairs))
     }
-
-    static func number(_ d: Double) -> YValue { d == d.rounded() && abs(d) < 1e9 ? .int(Int(d)) : .double(d) }
 
     // MARK: the listening test
 
@@ -367,11 +331,11 @@ public enum SpanishOral {
     }
 
     public static func parseTest(_ text: String, file: String) -> TestResult? {
-        guard let o = try? YValue.parse(text), o.map != nil, let r = o["result"], r.map != nil else { return nil }
-        func n(_ v: YValue?) -> Int { Int(num(v) ?? 0) }
-        return TestResult(file: file, at: o["at"]?.str ?? "", advice: r["advice"]?.str ?? "", from: o["from"]?.str ?? "",
+        guard let o = try? SpanishRules.yaml(text), o.object != nil, let r = o["result"], r.object != nil else { return nil }
+        func n(_ v: JSONValue?) -> Int { Int(num(v) ?? 0) }
+        return TestResult(file: file, at: o.said("at"), advice: r.said("advice"), from: o.said("from"),
                           grammarSaid: n(r["grammar"]?["said"]), grammarMeant: n(r["grammar"]?["meant"]), grammarTotal: n(r["grammar"]?["total"]),
-                          soundsFlagged: n(r["sounds"]?["flagged"]), soundsTotal: n(r["sounds"]?["total"]), falseFlags: r["falseFlags"]?.list?.count ?? 0)
+                          soundsFlagged: n(r["sounds"]?["flagged"]), soundsTotal: n(r["sounds"]?["total"]), falseFlags: r.rows("falseFlags").count)
     }
 
     /// A take recorded on a phone: listening-test/phone/<stamp>/take.yaml beside one recording a line (<line id>.m4a).
@@ -384,12 +348,12 @@ public enum SpanishOral {
 
     public static func takeYaml(at: String, device: String, lines: [String]) -> String {
         "# A listening test read on the \(device) (Spanish › Oral). The laptop's ears hear it on its Oral page and keep the result in listening-test/.\n"
-            + YValue.map([.init("at", .string(at)), .init("device", .string(device)), .init("lines", .list(lines.map { .string($0) }))]).yaml
+            + SpanishRules.yamlText(.object([("at", .string(at)), ("device", .string(device)), ("lines", .array(lines.map { .string($0) }))]))
     }
 
     public static func parseTake(_ text: String, stamp: String) -> Take? {
-        guard let o = try? YValue.parse(text), o.map != nil else { return nil }
-        return Take(stamp: stamp, at: o["at"]?.str ?? "", device: o["device"]?.str ?? "", lines: (o["lines"]?.list ?? []).map(\.str).filter { !$0.isEmpty },
-                    heard: o["heard"]?.str ?? "")
+        guard let o = try? SpanishRules.yaml(text), o.object != nil else { return nil }
+        return Take(stamp: stamp, at: o.said("at"), device: o.said("device"), lines: o.saidAll("lines").filter { !$0.isEmpty },
+                    heard: o.said("heard"))
     }
 }

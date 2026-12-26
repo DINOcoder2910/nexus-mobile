@@ -13,17 +13,27 @@ struct PdfAllTools: View {
     @Environment(\.dismiss) private var dismiss
 
     enum Kind: String, Hashable, CaseIterable {
-        case ocr, export, compress, protect, unlock, redact, scrub, signatures, ask, translate, cards, aloud, reflow, compare, access
+        case ocr, export, compress, clean, archive, protect, unlock, redact, scrub, digital, signatures, ask, translate, cards, aloud, reflow, compare, access
+        // reading (PdfMindMapView.swift): opens over the PDF, so its row has no page of its own here
+        case map
+        // many PDFs at once (PdfSteps.swift)
+        case steps
+        // Send for others to sign (PdfRequests.swift): its own sheet, once this one is closed
+        case others
 
         var title: String {
             switch self {
             case .ocr: return "Recognise text"
             case .export: return "Export"
             case .compress: return "Make smaller"
+            case .clean: return "Straighten and clean scans"
+            case .archive: return "Archive copy (PDF/A)"
             case .protect: return "Password"
             case .unlock: return "Take the password off"
             case .redact: return "Redact"
             case .scrub: return "Remove hidden information"
+            case .digital: return "Sign with a digital ID"
+            case .others: return "Send for others to sign"
             case .signatures: return "Digital signatures"
             case .ask: return "Ask Claude"
             case .translate: return "Translate"
@@ -32,6 +42,8 @@ struct PdfAllTools: View {
             case .reflow: return "Reading view"
             case .compare: return "Compare"
             case .access: return "Accessibility check"
+            case .map: return "Mind map"
+            case .steps: return "Same steps on many PDFs"
             }
         }
         var line: String {
@@ -39,18 +51,24 @@ struct PdfAllTools: View {
             case .ocr: return "Scanned pages searchable and selectable (OCR)"
             case .export: return "Word, Excel, text, Markdown, web page, pictures"
             case .compress: return "Lighter pictures, smaller file"
+            case .clean: return "Level pages, white paper, no specks"
+            case .archive: return "A copy that looks the same in many years"
             case .protect: return "A copy that needs a password to open"
             case .unlock: return "You know it; save it without one"
             case .redact: return "Black out words for good: found words, emails, phone numbers"
-            case .scrub: return "Author and app details, attached files"
+            case .scrub: return "Hidden layers, author and app details, attached files"
+            case .digital: return "Shows who signed, and any change after"
+            case .others: return "Boxes for each person, sent from your own email"
             case .signatures: return "Who signed it, and fields still to sign"
             case .ask: return "Summary, questions answered with the page"
-            case .translate: return "Into any language, saved as Word"
+            case .translate: return "Beside the original in its own layout, or just the text"
             case .cards: return "Questions and answers to learn it"
             case .aloud: return "Each word marked as it is read"
             case .reflow: return "Just the text, as big as you like"
             case .compare: return "What changed from the saved file or another PDF"
             case .access: return "Tags, language, title, text, form names"
+            case .map: return "Its points as branches, each with its page"
+            case .steps: return "A list of tools, set once, run on each; originals kept"
             }
         }
         var icon: String {
@@ -58,11 +76,15 @@ struct PdfAllTools: View {
             case .ocr: return "text.viewfinder"
             case .export: return "square.and.arrow.down"
             case .compress: return "archivebox"
+            case .clean: return "wand.and.rays"
+            case .archive: return "building.columns"
             case .protect: return "lock"
             case .unlock: return "lock.open"
             case .redact: return "rectangle.fill"
             case .scrub: return "eye.slash"
-            case .signatures: return "signature"
+            case .digital: return "key"
+            case .others: return "paperplane"
+            case .signatures: return "checkmark.seal"
             case .ask: return "sparkles"
             case .translate: return "character.bubble"
             case .cards: return "rectangle.on.rectangle"
@@ -70,6 +92,8 @@ struct PdfAllTools: View {
             case .reflow: return "text.justify.left"
             case .compare: return "arrow.left.arrow.right"
             case .access: return "accessibility"
+            case .map: return "point.3.connected.trianglepath.dotted"
+            case .steps: return "list.bullet.rectangle"
             }
         }
     }
@@ -77,9 +101,9 @@ struct PdfAllTools: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Convert") { ForEach([Kind.ocr, .export, .compress], id: \.self, content: row) }
-                Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .signatures], id: \.self, content: row) }
-                Section("Claude and reading") { ForEach([Kind.ask, .translate, .cards, .aloud, .reflow, .compare, .access], id: \.self, content: row) }
+                Section("Convert") { ForEach([Kind.ocr, .export, .compress, .clean, .archive, .steps], id: \.self, content: row) }
+                Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .digital, .others, .signatures], id: \.self, content: row) }
+                Section("Claude and reading") { ForEach([Kind.ask, .map, .translate, .cards, .aloud, .reflow, .compare, .access], id: \.self, content: row) }
             }
             .navigationTitle("All tools")
             .navigationBarTitleDisplayMode(.inline)
@@ -94,21 +118,33 @@ struct PdfAllTools: View {
         }
     }
 
-    private func row(_ k: Kind) -> some View {
-        NavigationLink(value: k) {
-            HStack(spacing: 12) {
-                Image(systemName: k.icon)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 34, height: 34)
-                    .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.chipRadius))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(k.title).font(.nx(.body, .medium))
-                    Text(k.line).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                }
-            }
-            .padding(.vertical, 2)
+    @ViewBuilder private func row(_ k: Kind) -> some View {
+        if k == .map {
+            Button { tab.reading = .mindMap; dismiss() } label: { rowLabel(k).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pdf-all-map")
+        } else if k == .others {
+            Button { PdfRequests.shared.start(tab); dismiss() } label: { rowLabel(k).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pdf-all-others")
+        } else {
+            NavigationLink(value: k) { rowLabel(k) }.accessibilityIdentifier("pdf-all-" + k.rawValue)
         }
-        .accessibilityIdentifier("pdf-all-" + k.rawValue)
+    }
+
+    private func rowLabel(_ k: Kind) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: k.icon)
+                .foregroundStyle(Theme.accent)
+                .frame(width: 34, height: 34)
+                .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.chipRadius))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(k.title).font(.nx(.body, .medium))
+                Text(k.line).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
     }
 
     @ViewBuilder private func tool(_ k: Kind) -> some View {
@@ -117,18 +153,23 @@ struct PdfAllTools: View {
         case .ocr: PdfTOcr(tab: tab)
         case .export: PdfTExportView(tab: tab)
         case .compress: PdfTCompress(tab: tab)
+        case .clean: PdfTClean(tab: tab)
+        case .archive: PdfTArchive(tab: tab, close: close)
         case .protect: PdfTProtect(tab: tab, close: close)
         case .unlock: PdfTUnlock(tab: tab)
         case .redact: PdfTRedact(tab: tab)
         case .scrub: PdfTScrub(tab: tab)
+        case .digital: PdfTDigital(tab: tab, ask: PdfSignAsk(), close: close)
         case .signatures: PdfTSignatures(tab: tab, close: close)
         case .ask: PdfTAskView(tab: tab, close: close)
-        case .translate: PdfTTranslate(tab: tab)
+        case .translate: PdfTTranslate(tab: tab, close: close)
         case .cards: PdfTCards(tab: tab)
         case .aloud: PdfTAloud(tab: tab)
         case .reflow: PdfTReflow(tab: tab)
         case .compare: PdfTCompare(tab: tab)
         case .access: PdfTAccess(tab: tab)
+        case .map, .others: EmptyView()
+        case .steps: PdfStepsView(tab: tab, close: close)
         }
     }
 }
@@ -181,8 +222,7 @@ enum PdfTMarks {
     static func apply(_ tab: PdfTab, _ out: Data, _ marks: [PdfAnnots.Mark], name: String) -> Bool {
         let data = marks.isEmpty ? out : PdfAnnots.stamp([UInt8](out), marks: marks).map { Data($0) } ?? out
         guard let d = PDFDocument(data: data) else { return false }
-        PdfTab.take(d, data)
-        tab.replace(with: d, name: name)
+        tab.replace(with: d, from: data, name: name)
         return true
     }
 }
@@ -240,6 +280,8 @@ struct PdfTOcr: View {
     let tab: PdfTab
     @State private var busy = false
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
 
     var body: some View {
         Form {
@@ -251,13 +293,13 @@ struct PdfTOcr: View {
                 if busy { PdfTBusy(text: "Reading the pages…") } else {
                     Button("Recognise text") { run() }.accessibilityIdentifier("pdf-all-run")
                 }
-                if let result { PdfTResult(text: result) }
+                if let result { PdfTResult(text: result, bad: result == failed) }
             }
         }
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
         let marks = PdfTMarks.list(tab)
         busy = true
         Task {
@@ -267,7 +309,7 @@ struct PdfTOcr: View {
                 if n == 0 { result = "Every page already has text: nothing to recognise."; return }
                 guard PdfTMarks.apply(tab, out, marks, name: "Recognise text") else { return }
                 result = "Recognised the text on \(n) page\(n == 1 ? "" : "s"). Save keeps it."
-            } catch { result = error.localizedDescription }
+            } catch { failed = error.localizedDescription; result = failed }
         }
     }
 }
@@ -301,14 +343,7 @@ struct PdfTExportView: View {
             defer { busy = nil }
             let files: [(String, Data)] = await Task.detached {
                 guard let d = PDFDocument(data: data) else { return [] }
-                switch f {
-                case .word: return [(name + ".docx", PdfTExport.word(d))]
-                case .excel: return [(name + ".xlsx", PdfTExport.excel(d))]
-                case .text: return [(name + ".txt", PdfTExport.text(d))]
-                case .markdown: return [(name + ".md", PdfTExport.markdown(d))]
-                case .web: return [(name + ".html", PdfTExport.web(d, title: name))]
-                case .pictures: return PdfTExport.pictures(d)
-                }
+                return f.files(d, name: name)
             }.value
             guard !files.isEmpty else { result = "Nexus couldn't read this PDF."; return }
             result = PdfTOut.deliver(files, tab: tab, folder: f == .pictures ? name + " pages" : nil).words
@@ -320,6 +355,8 @@ struct PdfTCompress: View {
     let tab: PdfTab
     @State private var busy = false
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
 
     var body: some View {
         Form {
@@ -331,13 +368,13 @@ struct PdfTCompress: View {
                 if busy { PdfTBusy(text: "Making it smaller…") } else {
                     Button("Make smaller") { run() }.accessibilityIdentifier("pdf-all-run")
                 }
-                if let result { PdfTResult(text: result) }
+                if let result { PdfTResult(text: result, bad: result == failed) }
             }
         }
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
         let marks = PdfTMarks.list(tab)
         busy = true
         Task {
@@ -347,7 +384,7 @@ struct PdfTCompress: View {
                 if out.count >= data.count { result = "It is already as small as Nexus can make it (\(PdfTOut.mb(data.count)))."; return }
                 guard PdfTMarks.apply(tab, out, marks, name: "Make smaller") else { return }
                 result = "\(PdfTOut.mb(data.count)) → \(PdfTOut.mb(out.count)). Save keeps it."
-            } catch { result = error.localizedDescription }
+            } catch { failed = error.localizedDescription; result = failed }
         }
     }
 }
@@ -361,6 +398,8 @@ struct PdfTProtect: View {
     @State private var again = ""
     @State private var owner = ""
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
     @State private var made: URL?
 
     var body: some View {
@@ -381,7 +420,7 @@ struct PdfTProtect: View {
                 if !password.isEmpty && !again.isEmpty && password != again {
                     PdfTResult(text: "The two passwords aren't the same.", bad: true)
                 }
-                if let result { PdfTResult(text: result) }
+                if let result { PdfTResult(text: result, bad: result == failed) }
                 if let made, made.pathExtension == "pdf", tab.dataPath != nil {
                     Button("Open the locked copy") {
                         close()
@@ -398,9 +437,9 @@ struct PdfTProtect: View {
         do {
             let out = try PdfTWork.protect(data, open: password, owner: owner)
             let r = PdfTOut.deliver([(tab.name + " (locked).pdf", out)], tab: tab)
-            result = r.words
+            result = r.words + (PdfLayerList.has(tab.doc) ? " In that copy its layers are part of the pages." : "")
             made = r.url
-        } catch { result = error.localizedDescription }
+        } catch { failed = error.localizedDescription; result = failed }
     }
 }
 
@@ -408,6 +447,8 @@ struct PdfTUnlock: View {
     let tab: PdfTab
     @State private var password = ""
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
 
     var body: some View {
         Form {
@@ -419,7 +460,7 @@ struct PdfTUnlock: View {
                 }
                 Section {
                     Button("Take the password off") { run() }.disabled(password.isEmpty).accessibilityIdentifier("pdf-all-run")
-                    if let result { PdfTResult(text: result) }
+                    if let result { PdfTResult(text: result, bad: result == failed) }
                 }
             } else {
                 Section { PdfTResult(text: result ?? "This PDF has no password.") }
@@ -428,14 +469,15 @@ struct PdfTUnlock: View {
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
         let marks = PdfTMarks.list(tab)
         do {
             let out = try PdfTWork.unlock(data, password: password)
             if PDFDocument(data: out)?.isLocked != false { result = "Nexus couldn't take the password off."; return }
+            let layered = PdfLayerList.has(tab.doc)
             guard PdfTMarks.apply(tab, out, marks, name: "Take the password off") else { return }
-            result = "The password is off. Save keeps it that way."
-        } catch { result = error.localizedDescription }
+            result = "The password is off. Save keeps it that way." + (layered ? " Its layers are part of the pages now." : "")
+        } catch { failed = error.localizedDescription; result = failed }
     }
 }
 
@@ -447,6 +489,8 @@ struct PdfTRedact: View {
     @State private var looked = false
     @State private var busy = false
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
     @FocusState private var typing: Bool
 
     private var count: Int { found.values.reduce(0) { $0 + $1.count } }
@@ -479,9 +523,9 @@ struct PdfTRedact: View {
                 if busy { PdfTBusy(text: "Blacking out and reading the pages again…") } else if looked && count > 0 {
                     Button("Redact \(count) place\(count == 1 ? "" : "s")", role: .destructive) { run() }.accessibilityIdentifier("pdf-all-run")
                 }
-                if let result { PdfTResult(text: result) }
+                if let result { PdfTResult(text: result, bad: result == failed) }
             } footer: {
-                Text("Redacting is for good: those pages become pictures with the words blacked out (their other words recognised again, so the page can still be searched), and the hidden words are nowhere in the file. Undo puts them back until you save.")
+                Text("Redacting is for good: those pages become pictures with the words blacked out (their other words recognised again, so the page can still be searched), and the hidden words are nowhere in the file.\(tab.layers?.hidden.isEmpty == false ? " The layers hidden now are taken out of the PDF too." : "") Undo puts them back until you save.")
             }
             Section("Also find") {
                 ForEach(PdfTWork.patterns) { p in
@@ -506,7 +550,7 @@ struct PdfTRedact: View {
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }) else { return }
         let boxes = found, n = count
         // marks under a black box go with what they marked
         let marks = PdfTMarks.list(tab).filter { m in
@@ -517,12 +561,13 @@ struct PdfTRedact: View {
         Task {
             defer { busy = false }
             do {
+                let data = try await tab.redactable()
                 let out = try await Task.detached { try PdfTWork.redact(data, boxes: boxes) }.value
                 guard PdfTMarks.apply(tab, out, marks, name: "Redact") else { return }
                 found = [:]
                 looked = false
                 result = "Blacked out \(n) place\(n == 1 ? "" : "s") for good. Save keeps it."
-            } catch { result = error.localizedDescription }
+            } catch { failed = error.localizedDescription; result = failed }
         }
     }
 }
@@ -530,62 +575,38 @@ struct PdfTRedact: View {
 struct PdfTScrub: View {
     let tab: PdfTab
     @State private var result: String?
+    /// what went wrong, when that is what `result` says (no tick beside it)
+    @State private var failed: String?
+    @State private var busy = false
 
     var body: some View {
         Form {
             Section {
-                Text("Takes out what a PDF carries that you don't see: the author, the app that made it, its dates and keywords, and files attached to it. What the pages show stays.")
+                Text("Takes out what a PDF carries that you don't see: the author, the app that made it, its dates and keywords, files attached to it, and layers that are hidden. What the pages show stays.")
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
             Section {
-                Button("Remove hidden information") { run() }.accessibilityIdentifier("pdf-all-run")
-                if let result { PdfTResult(text: result) }
+                if busy { PdfTBusy(text: "Taking it out…") } else {
+                    Button("Remove hidden information") { run() }.accessibilityIdentifier("pdf-all-run")
+                }
+                if let result { PdfTResult(text: result, bad: result == failed) }
             }
         }
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }) else { return }
         let marks = PdfTMarks.list(tab)
-        do {
-            let (out, n) = try PdfTWork.scrub(data)
-            guard PdfTMarks.apply(tab, out, marks, name: "Remove hidden information") else { return }
-            result = n == 0 ? "There was nothing hidden to take out." : "Took out \(n) hidden detail\(n == 1 ? "" : "s"). Save keeps it."
-        } catch { result = error.localizedDescription }
-    }
-}
-
-struct PdfTSignatures: View {
-    let tab: PdfTab
-    let close: () -> Void
-
-    var body: some View {
-        let list = tab.doc.map(PdfTWork.signatures) ?? []
-        Form {
-            if list.isEmpty {
-                Section {
-                    PdfTResult(text: "No digital signatures or signature fields in this PDF.")
-                } footer: {
-                    Text("Sign (in the bar) puts your own signature on a page.")
-                }
-            } else {
-                Section {
-                    ForEach(list) { s in
-                        Button {
-                            tab.go(page: s.page)
-                            close()
-                        } label: {
-                            HStack {
-                                Label(s.signed ? "Signed" : "Waiting for a signature", systemImage: s.signed ? "checkmark.seal" : "signature")
-                                Spacer()
-                                Text("Page \(s.page + 1)").foregroundStyle(Kit.muted)
-                            }
-                        }
-                    }
-                } footer: {
-                    Text("Nexus shows which fields are signed; checking a signer's certificate needs Acrobat for now.")
-                }
-            }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let less = try await tab.unhidden()
+                let (out, n) = try PdfTWork.scrub(less.data)
+                guard PdfTMarks.apply(tab, out, marks, name: "Remove hidden information") else { return }
+                let took = PdfTWork.scrubbed(n, layers: less.took)
+                result = took.isEmpty ? "There was nothing hidden to take out." : "Took out \(took). Save keeps it."
+            } catch { failed = error.localizedDescription; result = failed }
         }
     }
 }

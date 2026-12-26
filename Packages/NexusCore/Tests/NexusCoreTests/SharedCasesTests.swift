@@ -27,7 +27,40 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "english", "fsrs", "ias", "ideas", "mail-needs", "memory-evidence", "order", "parts", "planning", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "spanish", "status", "study", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
+    }
+
+    /// spanish/cases.json: every Spanish rule by name (SpanishRules; the laptop's backend shared_spanish.rs).
+    func testSpanish() throws {
+        let all = try cases("spanish")["cases"]?.array ?? []
+        XCTAssertGreaterThan(all.count, 40)
+        for x in all {
+            let what = x["ask"]?.string ?? "", args = x["args"] ?? .null
+            do { let got = try SpanishRules.attempt(what, args); XCTAssertEqual(got, x["expect"], "\(what) \(args.text.prefix(200))") }
+            catch { XCTAssertEqual("\(error)", x["expect"]?["error"]?.string, what) }
+        }
+    }
+
+    /// english/cases.json: every English rule by name (SharedRules.english; the laptop's backend shared_english.rs).
+    func testEnglish() throws {
+        let all = try cases("english")["cases"]?.array ?? []
+        XCTAssertGreaterThan(all.count, 20)
+        for x in all {
+            let what = x["ask"]?.string ?? "", args = x["args"] ?? .null
+            do { let got = try SharedRules.english.attempt(what, args); XCTAssertEqual(got, x["expect"], "\(what) \(args.text.prefix(200))") }
+            catch { XCTAssertEqual("\(error)", x["expect"]?["error"]?.string, what) }
+        }
+    }
+
+    /// study/upload.json: a sheet uploaded and a sheet's label, every rule by name (SharedRules.upload; the laptop's shared_upload.rs).
+    func testUploads() throws {
+        let all = try JSONValue.parse(String(contentsOf: shared.appendingPathComponent("study/upload.json"), encoding: .utf8))["cases"]?.array ?? []
+        XCTAssertGreaterThan(all.count, 20)
+        for x in all {
+            let what = x["ask"]?.string ?? "", args = x["args"] ?? .null
+            do { let got = try SharedRules.upload.attempt(what, args); XCTAssertEqual(got, x["expect"], "\(what) \(args.text.prefix(200))") }
+            catch { XCTAssertEqual("\(error)", x["expect"]?["error"]?.string, what) }
+        }
     }
 
     /// deadline-hint/cases.json: the day a message names after "by" or "due" (MailBox.deadlineHint), null for none.
@@ -37,6 +70,38 @@ final class SharedCasesTests: XCTestCase {
         for x in all {
             let text = x["text"]?.string ?? ""
             XCTAssertEqual(MailBox.deadlineHint(text), x["expect"]?.string, text)
+        }
+    }
+
+
+    /// ias/cases.json: which projects are IAs, and how one IA's two files become its page: each piece's place, what is counted and
+    /// the To do list's groups (IA; the laptop's backend ias.rs).
+    func testIAs() throws {
+        let c = try cases("ias")
+        let kinds = c["kinds"]?.array ?? [], views = c["views"]?.array ?? []
+        XCTAssertFalse(kinds.isEmpty || views.isEmpty)
+        for k in kinds {
+            let name = k["name"]?.string ?? ""
+            XCTAssertEqual(IA.kind(name)?.rawValue, k["kind"]?.string, name)
+        }
+        for v in views {
+            let about = v["name"]?.string ?? ""
+            let docs: JSONValue? = v["docs"]?.object == nil ? nil : v["docs"]
+            let ia = IA(kind: .science, ia: v["ia"] ?? .null, docs: docs)
+            let want = v["expect"]
+            let wantPlaces: [(String, JSONValue)] = want?["places"]?.object ?? []
+            XCTAssertEqual(ia.items.count, wantPlaces.count, about)
+            for (id, place) in wantPlaces {
+                XCTAssertEqual(ia.items.first { $0.itemId == id }?.place.rawValue, place.string, "\(about): \(id)")
+            }
+            let n = want?["counts"]
+            func count(_ k: String) -> Int { Int(n?[k]?.number ?? -1) }
+            XCTAssertEqual(ia.counts, IA.Counts(todo: count("todo"), answered: count("answered"), settled: count("settled"), notes: count("notes")), about)
+            let got: [String] = ia.groups().map { g in g.part + ": " + g.items.map(\.itemId).joined(separator: ",") }
+            let groups: [String] = (want?["groups"]?.array ?? []).map { g in
+                (g["part"]?.string ?? "") + ": " + (g["ids"]?.array ?? []).compactMap(\.string).joined(separator: ",")
+            }
+            XCTAssertEqual(got, groups, about)
         }
     }
 
@@ -174,6 +239,164 @@ final class SharedCasesTests: XCTestCase {
         for x in c["url"]?.array ?? [] {
             XCTAssertEqual(Projects.claudeProjectURL(x["id"]?.string ?? ""), x["expect"]?.string)
         }
+    }
+
+    /// study/cases.json: a deck read and asked, typed answers, review.yaml, units and the practice sheets (Study*.swift over the shared
+    /// core; the laptop's studydeck.js and studysheets.js).
+    func testStudy() throws {
+        let c = try cases("study")
+        func all(_ v: JSONValue?) -> [JSONValue] { let l = v?.array ?? []; XCTAssertFalse(l.isEmpty); return l }
+        func s(_ v: JSONValue?) -> String { v?.string ?? "" }
+        func strs(_ v: JSONValue?) -> [String] { (v?.array ?? []).map { $0.string ?? "" } }
+        func at(_ x: JSONValue, _ i: Int) -> JSONValue? { let a = x.array ?? []; return i < a.count ? a[i] : nil }
+        func n(_ v: JSONValue?) -> Int { Int(v?.number ?? -99) }
+
+        for x in all(c["decks"]) {
+            let about = s(x["fileId"]), p = StudyDeck.parse(s(x["text"]), fileId: s(x["fileId"]))
+            XCTAssertEqual(p.deck != nil, x["ok"]?.bool, about)
+            guard let k = p.deck else { XCTAssertNotNil(p.error); continue }
+            XCTAssertEqual(p.problems, strs(x["problems"]), about)
+            XCTAssertEqual([k.id, k.title], [s(x["id"]), s(x["title"])])
+            XCTAssertEqual([k.reversible, k.flip], [x["reversible"]?.bool, x["flip"]?.bool], about)
+            XCTAssertEqual(k.cards.map { [$0.id, $0.front, $0.back, $0.level] }, all(x["cards"]).map(strs), about)
+            XCTAssertEqual(k.columns.map(\.label), strs(x["columns"]), about)
+            XCTAssertEqual(k.tags().map { "\($0.tag) \($0.n)" }, (x["tags"]?.array ?? []).map { "\(s(at($0, 0))) \(n(at($0, 1)))" }, about)
+            XCTAssertEqual(k.sections().map { [$0.title] + $0.cards.map(\.id) }, all(x["sections"]).map(strs), about)
+            func card(_ v: JSONValue?) throws -> StudyDeck.Card { try XCTUnwrap(k.cards.first { $0.id == s(v) }) }
+            for m in all(x["choices"]) {
+                let g = k.choices(try card(at(m, 0)), StudyDeck.Direction(rawValue: s(at(m, 1)))!, seed: "42")
+                XCTAssertEqual(g.options, strs(at(m, 2)), m.text); XCTAssertEqual(g.correct, n(at(m, 3)), m.text)
+            }
+            for m in all(x["reverse"]) {
+                let g = StudyDeck.side(try card(at(m, 0)), .reverse)
+                XCTAssertEqual([g.prompt, g.answer] + g.accept, [s(at(m, 1)), s(at(m, 2))] + strs(at(m, 3)), m.text)
+            }
+            for m in all(x["mix"]) { XCTAssertEqual(StudyDeck.flipSide(try card(at(m, 0)), .mix, seed: "42").prompt, s(at(m, 1)), m.text) }
+            XCTAssertEqual([StudyUnits.practiceOptions(k), StudyUnits.practiceRound(k, seed: "42")], (x["practice"]?.array ?? []).map(strs), about)
+        }
+        for x in all(c["check"]) { XCTAssertEqual(StudyDeck.check(s(at(x, 0)), s(at(x, 1)), accept: strs(at(x, 2))).rawValue, s(at(x, 3)), x.text) }
+        for x in all(c["review"]) {
+            let about = s(x["about"])
+            switch ReviewBook.parse(s(x["text"])) {
+            case .success(let b): XCTAssertEqual(b.serialize(), x["written"]?.string, about)
+            case .failure: XCTAssertNil(x["written"], about)
+            }
+        }
+        for x in all(c["config"]) {
+            XCTAssertEqual(StudyUnits.parseConfig(s(at(x, 0))), StudyUnits.Config(sheets: s(at(x, 1)?["sheets"]), language: s(at(x, 1)?["language"])), x.text)
+        }
+        for x in all(c["units"]) {
+            guard case .ok(let u) = StudyUnits.parseUnits(s(x["text"])) else { XCTFail("units"); continue }
+            XCTAssertEqual(u.map { [$0.code, $0.title, $0.status] + $0.sheets }, all(x["units"]).map { [s(at($0, 0)), s(at($0, 1)), s(at($0, 2))] + strs(at($0, 3)) })
+            XCTAssertEqual(StudyUnits.themesOf(u).map { "\($0.code)|\($0.title)|\($0.units.count)" }, all(x["themes"]).map { "\(s(at($0, 0)))|\(s(at($0, 1)))|\(n(at($0, 2)))" })
+        }
+        let sh = c["sheets"], m = StudySheets.build(strs(sh?["files"]), root: s(sh?["root"]))
+        XCTAssertEqual(m.sheets.map(\.path), all(sh?["expect"]).map { s($0["path"]) })
+        for (g, w) in zip(m.sheets, all(sh?["expect"])) {
+            XCTAssertEqual([g.title, g.kind, g.ms, g.era ?? "", g.level ?? "", StudySheets.factsLine(g)], ["title", "kind", "ms", "era", "level", "facts"].map { s(w[$0]) }, g.path)
+            XCTAssertEqual(g.codes, strs(w["codes"]), g.path); XCTAssertEqual(g.files.map(\.role), strs(w["files"]), g.path)
+        }
+        XCTAssertEqual(m.groups.map { [$0.path, $0.label, $0.code ?? ""] }, all(sh?["groups"]).map(strs))
+        for x in all(sh?["find"]) {
+            let f = at(x, 0), v = { (k: String) in s(f?[k]) }
+            let got = StudySheets.filter(m.sheets, .init(q: v("q"), unit: v("unit"), kind: v("kind"), era: v("era"), ms: v("ms"), level: v("level")))
+            XCTAssertEqual(got.map(\.path), strs(at(x, 1)), x.text)
+        }
+        for x in all(sh?["sort"]) { XCTAssertEqual(StudySheets.sort(m.sheets, by: s(at(x, 0))).map(\.path), strs(at(x, 1)), x.text) }
+        for x in all(c["names"]?["safe"]) { XCTAssertEqual(StudySheets.safeName(s(at(x, 0))), s(at(x, 1))) }
+        for x in all(c["names"]?["folder"]) { XCTAssertEqual(StudySheets.sheetFolderName(title: s(at(x, 0)), details: s(at(x, 1)), ms: s(at(x, 2)), era: s(at(x, 3))), s(at(x, 4))) }
+        for x in all(c["names"]?["file"]) { XCTAssertEqual(StudySheets.fileNameFor(s(at(x, 0)), role: s(at(x, 1))), s(at(x, 2))) }
+    }
+
+    /// ideas/cases.json: nexus-ideas.yaml read, written, changed, grouped, sorted by Claude and folded (Ideas.swift over the shared core;
+    /// the laptop's ideas.js).
+    func testIdeas() throws {
+        let c = try cases("ideas")
+        func text(_ v: JSONValue?) -> String {
+            let t: String = v?.string ?? ""
+            return t.hasPrefix("@") ? c["lists"]?[String(t.dropFirst())]?.string ?? t : t
+        }
+        func list(_ v: JSONValue?) -> [Idea] { Ideas.parse(text(v)).items }
+        func all(_ k: String) -> [JSONValue] { let l = c[k]?.array ?? []; XCTAssertFalse(l.isEmpty, k); return l }
+        func ids(_ v: JSONValue?) -> [String] { (v?.array ?? []).compactMap(\.string) }
+        // the file after, or the list as it was where a case has none
+        func same(_ about: String, _ was: [Idea], _ got: [Idea], _ x: JSONValue) {
+            if let w = x["written"]?.string { XCTAssertEqual(Ideas.serialize(got), w, about) } else { XCTAssertEqual(got, was, about) }
+        }
+        func about(_ x: JSONValue) -> String { x["about"]?.string ?? x.text }
+
+        let w = c["words"]
+        XCTAssertEqual(Ideas.file, w?["file"]?.string)
+        XCTAssertEqual(Ideas.kinds, ids(w?["kinds"]))
+        for k in Ideas.kinds { XCTAssertEqual(Ideas.kindLabel[k], w?["kindLabel"]?[k]?.string) }
+        XCTAssertEqual(Ideas.quiet, 600)
+        XCTAssertEqual([Ideas.feedbackTopic, Ideas.sortModel, Ideas.workModel, Ideas.organiseSystem, Ideas.workSystem].map(Optional.some),
+                       ["feedbackTopic", "sortModel", "workModel", "organiseSystem", "workSystem"].map { w?[$0]?.string })
+        for x in all("wordsId") { XCTAssertEqual(Ideas.wordsId(x.array?[0].string ?? "", prefix: "t"), x.array?[2].string) }
+
+        for x in all("read") {
+            let p = Ideas.parse(text(x["text"]))
+            XCTAssertEqual(p.error == nil, x["expect"]?["error"] == nil, about(x))
+            if p.error == nil { same("read: " + about(x), [], p.items, x) }
+        }
+        for x in all("todo") { same("to-do: " + x.text, [], Ideas.parse(nil, todo: x["todo"]?.string).items, x) }
+        for x in all("edit") {
+            let l = list(x["text"]), d = x["do"]
+            let id: String = d?["id"]?.string ?? "", today: String = d?["today"]?.string ?? "", now: String? = d?["now"]?.string
+            let got: [Idea]
+            switch d?["op"]?.string ?? "" {
+            case "rename": got = Ideas.rename(l, id, d?["title"]?.string ?? "", now: now)
+            case "who": got = Ideas.setWho(l, id, d?["who"]?.string, now: now)
+            case "sent": got = Ideas.markSent(l, id, today: today, reply: d?["reply"]?.string, now: now)
+            case "tick": got = Ideas.tick(l, id, today: today, now: now)
+            case "unmerge": got = Ideas.unmerge(l, id, now: now)
+            default: got = Ideas.remove(l, id)
+            }
+            same("edit: " + about(x), l, got, x)
+        }
+        for x in all("add") {
+            var got = Ideas.add([], x["text"]?.string ?? "", today: x["today"]?.string, now: x["now"]?.string, from: x["from"]?.string, file: x["file"]?.string, screen: x["screen"]?.string)
+            for i in got.indices { got[i].id = "new1" }
+            same("add: " + about(x), [], got, x)
+        }
+        let iso = ISO8601DateFormatter()
+        for x in all("show") {
+            let l = list(x["text"]), e = x["expect"], g = Ideas.group(l), today: String = x["today"]?.string ?? ""
+            func rows(_ r: [Ideas.Row]) -> JSONValue { .array(r.map { .array([.string($0.id), .array($0.repeats.map { .string($0.id) })]) }) }
+            XCTAssertEqual(g.waiting.map(\.id), ids(e?["waiting"]), about(x))
+            XCTAssertEqual(JSONValue.array(g.topics.map { .array([.string($0.name), rows($0.rows)]) }), e?["topics"], about(x))
+            XCTAssertEqual(rows(g.done), e?["done"], about(x))
+            XCTAssertEqual(Ideas.countLine(l), e?["countLine"]?.string, about(x))
+            XCTAssertEqual(Ideas.openFeedback(l).map(\.id), ids(e?["feedback"]), about(x))
+            XCTAssertEqual(l.filter(\.originalShown).map(\.id), ids(e?["original"]), about(x))
+            XCTAssertEqual(Ideas.due(l, today: today), e?["due"]?.bool, about(x))
+            for n in e?["dueAt"]?.array ?? [] { XCTAssertEqual(Ideas.due(l, today: today, now: iso.date(from: n.array?[0].string ?? "")), n.array?[1].bool, about(x)) }
+        }
+        for x in all("prompt") {
+            let p = Ideas.organisePrompt(list(x["text"]))
+            XCTAssertEqual(p.prompt, x["expect"]?["prompt"]?.string, about(x))
+            XCTAssertEqual(p.batch, ids(x["expect"]?["batch"]), about(x))
+        }
+        for x in all("work") {
+            let l = list(x["text"])
+            let y = try XCTUnwrap(l.first { $0.id == x["id"]?.string })
+            XCTAssertEqual(Ideas.workPrompt(y, repeats: ids(x["repeats"]).compactMap { id in l.first { $0.id == id } }), x["expect"]?.string)
+            XCTAssertEqual(Ideas.goesToDoor(y), x["door"]?.bool)
+        }
+        for x in all("reply") {
+            let l = list(x["text"])
+            guard let r = Ideas.readReply(x["reply"]?.string ?? "") else { XCTAssertEqual(x["none"]?.bool, true, about(x)); continue }
+            let a = Ideas.applyOrganise(l, r, batch: ids(x["batch"]), today: x["today"]?.string ?? "", now: x["now"]?.string)
+            XCTAssertEqual(Double(a.sorted), x["sorted"]?.number, about(x))
+            XCTAssertEqual(a.topics, ids(x["topics"]), about(x))
+            same("reply: " + about(x), l, a.items, x)
+        }
+        for x in all("fold") {
+            let l = list(x["text"]), r = Ideas.fold(l, list(x["other"]))
+            XCTAssertEqual(r.changed, x["written"] != nil, about(x))
+            same("fold: " + about(x), l, r.items, x)
+        }
+        for x in all("conflict") { XCTAssertEqual(Ideas.isConflict(x.array?[0].string ?? ""), x.array?[1].bool, x.text) }
     }
 
     /// capture-kind/cases.json: a captured line as a task or an idea (Ideas.captureKind; the laptop's ideas.js captureKind).
@@ -427,7 +650,14 @@ final class SharedCasesTests: XCTestCase {
             XCTAssertEqual(got.map { [$0.value, $0.kind, $0.from, $0.to, $0.label, $0.state] }, ["value", "kind", "from", "to", "label", "state"].map { e?[$0]?.string ?? "" }, "info: \(x["value"]?.string ?? "")")
         }
         for x in c["due"]?.array ?? [] {
-            XCTAssertEqual(Sometime.due(x["value"]?.string ?? "", today: today, plan: (x["plan"]?.array ?? []).compactMap(\.string)), x["expect"]?.bool, x["about"]?.string ?? "")
+            // (as Today's This week fold has it: a task with that value and those planned days)
+            var t = NexusTask(id: "s1", title: "One", file: "inbox.yaml", workstream: nil), s = Snapshot(root: URL(fileURLWithPath: "/tmp"))
+            t.sometime = x["value"]?.string
+            t.plan = (x["plan"]?.array ?? []).compactMap(\.string).compactMap(PlanEntry.init)
+            s.tasks["s1"] = t
+            s.order = ["s1"]
+            let shown = TodayPlan.day(Planning(s, today: today), now: 600) { _ in [] }.sometime
+            XCTAssertEqual(!shown.isEmpty, x["expect"]?.bool, x["about"]?.string ?? "")
         }
     }
 

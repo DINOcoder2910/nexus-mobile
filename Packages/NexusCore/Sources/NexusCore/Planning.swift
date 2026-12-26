@@ -1,6 +1,8 @@
 import Foundation
+import NexusRust
 
-/// What Today, the Planner and the Tasks lenses show, worked out from a snapshot (the iPad's half of the laptop's `planner.js`).
+/// What Today, the Planner and the Tasks lenses show of a snapshot. The rules are the laptop's own, in the shared Rust core
+/// (PlanCore.swift); here are the plain filters and the counts beside them.
 public struct Planning {
     public let s: Snapshot
     public let today: String
@@ -28,7 +30,11 @@ public struct Planning {
         var plans: [String: [NexusTask]] = [:]
         var rows: [String: [NexusTask]] = [:]
         var slips: [TodayPlan.Slip]?
-        var done: [NexusTask]?
+        var planned: [String: [NexusTask]] = [:]
+        var lenses: [String: [NexusTask]] = [:]
+        var keys: [NexusTask]?
+        var bank: [NexusTask]?
+        var core: PlanCore?
     }
 
     /// Worked out once for this Planning, like `open`: a day's list is asked for by Today, the sidebar's number, the Live Activity and
@@ -44,69 +50,55 @@ public struct Planning {
         return made
     }
 
-    /// Every task ticked for good that has the day it was done, in file order.
-    var doneTasks: [NexusTask] { once(\.done) { s.order.compactMap { s.tasks[$0] }.filter { $0.done && $0.doneOn != nil } } }
+    // MARK: the core's answers (PlanCore.swift): which tasks and in what order is worked out there, each once for this Planning
 
-    func sorted(_ ts: [NexusTask]) -> [NexusTask] { ts.sorted { $0.order < $1.order } }
+    /// The snapshot's index, or one made of its tasks when it was made in code.
+    var core: PlanCore { s.plan ?? once(\.core) { PlanCore(madeFrom: s) } }
+
+    /// What the core needs to know of now. `now`: minutes since midnight.
+    func clock(_ now: Int) -> PlanClock {
+        PlanClock(today: today, now: UInt32(clamping: now), order: s.dayOrder, dayStart: UInt32(clamping: dayStart),
+                  from: UInt32(TodayPlan.dayFrom), to: UInt32(TodayPlan.dayTo))
+    }
 
     // MARK: days
 
-    /// What the one order (DayOrder.swift) needs of a task on `day`.
-    func facts(_ t: NexusTask, on day: String) -> DayOrder.Facts {
-        DayOrder.Facts(id: t.id, time: t.time(on: day), due: t.due, file: t.file, pos: t.order)
-    }
-
     /// Open tasks planned on `day`, in the one order: with a time by time, then your order of that day (`nexus-day-order.yaml`),
     /// then deadline, then file order. Never by name.
-    public func planned(on day: String) -> [NexusTask] {
-        DayOrder.sorted(open.filter { $0.plannedDays.contains(day) && !$0.ticked(on: day) }, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
-    }
+    public func planned(on day: String) -> [NexusTask] { planned(on: day, repeats: false) }
 
     /// A day's tasks as the Planner's days have them (the laptop's `planned_days`): planned that day, and from today on the repeats
     /// that fall that day; a repeat ticked that day is left out. In the one order.
-    public func dayRows(on day: String) -> [NexusTask] {
-        once(\.rows[at: day]) { workRows(on: day) }
+    public func dayRows(on day: String) -> [NexusTask] { planned(on: day, repeats: day >= today) }
+
+    private func planned(on day: String, repeats: Bool) -> [NexusTask] {
+        once(repeats ? \.rows[at: day] : \.planned[at: day]) {
+            core.tasks(core.index.plannedOn(day: day, repeats: repeats, order: s.dayOrder, dayStart: UInt32(clamping: dayStart)), in: s)
+        }
     }
 
-    private func workRows(on day: String) -> [NexusTask] {
-        let rows = open.filter { t in !t.ticked(on: day) && (t.plannedDays.contains(day) || (day >= today && t.repeats(on: day))) }
-        return DayOrder.sorted(rows, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
+    /// A day's list as Today has it: planned that day, due that day without being planned for it (not a repeat, not a promise someone
+    /// else owes him: a task waiting on someone stays theirs), and the repeats that fall that day; open, a repeat ticked that day left
+    /// out; in the one order.
+    public func dayPlan(on day: String) -> [NexusTask] {
+        once(\.plans[at: day]) { core.tasks(core.index.dayPlan(day: day, order: s.dayOrder, dayStart: UInt32(clamping: dayStart)), in: s) }
     }
 
-    /// Today's plan, as the laptop's: what is planned for today, what is due today without being planned for it (not a repeat) and
-    /// the repeats that fall today (not ticked today), in the one order.
+    /// Today's plan, as the laptop's.
     public var todayPlan: [NexusTask] { dayPlan(on: today) }
 
     /// Open tasks whose deadline is `day`.
     public func due(on day: String) -> [NexusTask] { open.filter { $0.due == day } }
 
+    /// Promises due `day` that someone else owes him (an open task waiting on them, not a repeat): theirs, not his to-do, so Today
+    /// shows them as one quiet "Due from others" line.
+    public func dueFromOthers(on day: String) -> [NexusTask] { core.tasks(core.index.dueFromOthers(day: day), in: s) }
+
     /// What slipped, the one list every place counts (TodayPlan.slipped).
     public var slipped: [NexusTask] { TodayPlan.slipped(self).map(\.task) }
 
-    /// Deadlines today or already passed that are not on today's plan, latest first.
-    public var dueNow: [NexusTask] {
-        open.filter { t in t.due.map { $0 <= today } ?? false && !t.plannedDays.contains(today) && t.every == nil }
-            .sorted { ($0.due ?? "", $0.file, $0.order) < ($1.due ?? "", $1.file, $1.order) }
-    }
-
-    /// Repeating tasks that fall today.
-    public var repeatsToday: [NexusTask] {
-        open.filter { t in
-            guard let r = t.every, !t.plannedDays.contains(today), !t.ticked(on: today),
-                  let n = r.next(today: today, anchor: t.repeatAnchor) else { return false }
-            return n.live && n.day == today
-        }
-    }
-
     /// Key tasks with a deadline, soonest first (late ones included).
-    public var keyDates: [NexusTask] {
-        open.filter { $0.key && $0.due != nil }.sorted { ($0.due!, $0.file, $0.order) < ($1.due!, $1.file, $1.order) }
-    }
-
-    /// Hours planned on a day (a task's own estimate, else its open subtasks' total).
-    public func load(on day: String) -> Double {
-        planned(on: day).reduce(0) { $0 + (estimate($1) ?? 0) }
-    }
+    public var keyDates: [NexusTask] { once(\.keys) { core.tasks(core.index.keyDates(today: today).map(\.at), in: s) } }
 
     public func estimate(_ t: NexusTask) -> Double? {
         if let h = t.estHours { return h }
@@ -115,10 +107,8 @@ public struct Planning {
         return sum > 0 ? sum : nil
     }
 
-    /// Open tasks not planned for today or later: the Planner's task bank (tasks first, their subtasks after them).
-    public var bank: [NexusTask] {
-        open.filter { t in !t.plannedDays.contains { $0 >= today } && t.every == nil }
-    }
+    /// Open tasks not planned for today or later, repeats and waits left out: the Planner's task bank.
+    public var bank: [NexusTask] { once(\.bank) { core.tasks(core.index.week(clock: clock(0), start: today, events: [], most: nil).bank, in: s) } }
 
     // MARK: a task's facts
 
@@ -146,22 +136,7 @@ public struct Planning {
         public var id: String { rawValue }
     }
 
-    public func tasks(_ lens: Lens) -> [NexusTask] {
-        switch lens {
-        case .all: return open.filter { $0.parent == nil || (s.tasks[$0.parent!]?.done ?? true) }
-        case .deadlines: return open.filter { $0.due != nil }.sorted { ($0.key ? 0 : 1, $0.due!, $0.order) < ($1.key ? 0 : 1, $1.due!, $1.order) }
-        case .waiting: return open.filter { $0.waitingOn != nil }.sorted { ($0.waitingSince ?? "9", $0.order) < ($1.waitingSince ?? "9", $1.order) }
-        case .noDate: return open.filter { $0.due == nil && $0.plan.isEmpty && $0.every == nil && $0.waitingOn == nil && $0.children.isEmpty && $0.sometime == nil }
-        case .sometime: return TaskLenses.rows(self, .sometime)
-        case .slipped: return slipped
-        case .quiet: return TaskLenses.rows(self, .quiet)
-        case .done:
-            let from = Days.add(today, -14)
-            return doneTasks.filter { $0.doneOn.map { $0 >= from } ?? false }
-                .sorted { ($0.doneOn ?? "", -$0.order) > ($1.doneOn ?? "", -$1.order) }
-        case .someday: return s.order.compactMap { s.tasks[$0] }.filter { $0.ownSomeday && !$0.done }
-        }
-    }
+    public func tasks(_ lens: Lens) -> [NexusTask] { TaskLenses.rows(self, lens) }
 
     /// Open tasks of a workstream (or the Inbox for nil), top level, in file order.
     public func top(of workstream: String?) -> [NexusTask] {

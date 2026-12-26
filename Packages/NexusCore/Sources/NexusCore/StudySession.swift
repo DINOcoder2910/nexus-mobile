@@ -1,6 +1,8 @@
 import Foundation
+import NexusRust
 
-/// A review session over one deck, a port of the laptop's app/studyreview.js (its startSession, nextCard, grade, undo): the due
+/// A review session over one deck, stepping as the laptop's Review screen does (Review.tsx); what it asks and what a grade does come
+/// from the shared Rust core (nexus core/src/study: the queue, the sides, the choices, the check, FSRS): the due
 /// cards first (most overdue first), then new ones up to a limit; a card graded Again, or coming back within 20 minutes, is asked
 /// again before the end; Undo takes the last grade back. Pure: the clock is passed in, and each grade hands back the card's new
 /// state for the caller to keep in its ReviewBook and write.
@@ -91,7 +93,7 @@ public struct StudySession: Sendable {
     /// The cards a session asks: every card, or a flip deck's cards with the tag.
     /// (a picture card is asked one way only: its picture)
     public static func cardIds(_ deck: StudyDeck, tag: String, dir: StudyDeck.Direction = .forward) -> [String] {
-        deck.cards.filter { (tag.isEmpty || $0.tags.contains(tag)) && (dir == .forward || !$0.isPicture) }.map(\.id)
+        deck.core.sessionIds(tag: tag, reverse: dir.back)
     }
 
     public var card: StudyDeck.Card? { current.flatMap { id in deck.cards.first { $0.id == id } } }
@@ -143,8 +145,7 @@ public struct StudySession: Sendable {
     public mutating func grade(_ g: Int, now: Int64) -> (card: String, state: SRSCard)? {
         guard phase == .shown, let cur = current else { return nil }
         let prev = states[cur]
-        var next = FSRS.review(prev ?? SRSCard(), g, now)
-        next.log = (prev?.log ?? []) + [.init(at: now, grade: min(4, max(1, g)), mode: cardMode.rawValue)]
+        let next = FSRS.graded(prev, g, now, mode: cardMode.rawValue)
         history.append(Step(card: cur, prev: prev, queue: queue, done: done, right: right, reviewed: reviewed))
         states[cur] = next
         if !reviewed.contains(cur) { reviewed.insert(cur); if g >= 3 { right += 1 } }
@@ -182,8 +183,8 @@ public struct StudySession: Sendable {
     /// A flip deck's new cards started today (the first grade of a card today makes it one of today's).
     public static func newToday(_ states: [String: SRSCard], now: Int64) -> Int {
         let today = Days.today(now: Date(timeIntervalSince1970: Double(now) / 1000))
-        let start = ReviewBook.parseTime(today + "T00:00:00") ?? now
-        return states.values.filter { s in s.log.first.map { $0.at >= start && $0.at <= now } ?? false }.count
+        RustCore.useZone(FSRS.timeZone)
+        return Int(studyNewToday(firstGrades: states.values.compactMap { $0.log.first?.at }, today: today, nowMs: now))
     }
 
     /// "Next card due in 3 days." (or "" when no card is waiting).

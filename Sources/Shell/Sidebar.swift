@@ -166,9 +166,9 @@ struct Sidebar: View {
         // the study decks: read with the folder (their due count is the Study row's number)
         .task(id: store.filesRead) { await StudyLibrary.shared.refreshSoon(store) }
         // the Spanish workstreams (the Spanish row), read with the folder too
-        .task(id: store.filesRead) { SpanishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { await SpanishLibrary.shared.refreshSoon(store) }
         // the English workstreams (Study's English link), read with the folder too
-        .task(id: store.filesRead) { EnglishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { await EnglishLibrary.shared.refreshSoon(store) }
         // the Claude row's count: what today's brief says needs you (Sources/Claude/ClaudeNow.swift)
         .task(id: store.snapshot.loadedAt) { await ClaudeNow.shared.ensure(store) }
         // Clients' row and its count
@@ -258,9 +258,14 @@ struct Sidebar: View {
             ForEach(SidebarLayout.inOrder(s.groups, by: layoutModel.layout.groups) { $0.id }) { g in
                 let list = SidebarLayout.inOrder(s.workstreams(in: g), by: layoutModel.layout.subjects) { $0.id }
                     .filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
+                let firstIA: String? = list.first { IA.kind($0) != nil }?.id
                 if !list.isEmpty {
                     Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
-                        ForEach(list) { w in subject(w) }
+                        ForEach(list) { w in
+                            // the group's IAs: all of them side by side, above the first one
+                            if w.id == firstIA { row(.ias, "IAs", "text.book.closed", count: nil) }
+                            subject(w)
+                        }
                     } header: {
                         groupHead(g.label)
                             .accessibilityIdentifier("sidebar-group-\(g.id)")

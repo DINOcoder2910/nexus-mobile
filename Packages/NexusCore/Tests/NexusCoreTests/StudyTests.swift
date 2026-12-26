@@ -67,13 +67,7 @@ final class StudyTests: XCTestCase {
 
     // MARK: golden: decks
 
-    func testGoldenRandom() {
-        for row in golden["rng"] as? [[Any]] ?? [] {
-            let r = StudyDeck.rng(row[0] as! String)
-            // (each is a whole number over 2^32; compared as that number, since JSONSerialization can read the last digit of a double off by one)
-            XCTAssertEqual((0..<5).map { _ in UInt32(r() * 4_294_967_296) }, (row[1] as! [NSNumber]).map { UInt32(($0.doubleValue * 4_294_967_296).rounded()) }, "rng \(row[0])")
-        }
-    }
+    // (the laptop's seeded random is the core's, checked by its tests/study.rs; here it shows up in the choices, flips and rounds)
 
     func testGoldenTypedAnswers() {
         for row in golden["check"] as? [[Any]] ?? [] {
@@ -156,9 +150,9 @@ final class StudyTests: XCTestCase {
 
     private func plainBook(_ b: ReviewBook) -> [String: [String: [String: [Any]]]] {
         var out: [String: [String: [String: [Any]]]] = [:]
-        for (id, d) in b.decks {
-            for dir in StudyDeck.Direction.allCases where !d[dir].isEmpty {
-                for (cid, c) in d[dir].map {
+        for id in b.deckIds {
+            for dir in StudyDeck.Direction.allCases {
+                for (cid, c) in b.states(id, dir) {
                     out[id, default: [:]][dir.rawValue, default: [:]][cid] = [c.state.rawValue, c.due, c.s, c.d, c.reps, c.lapses, c.last, c.log.map { "\($0.at)|\($0.grade)|\($0.mode)" }]
                 }
             }
@@ -247,7 +241,7 @@ final class StudyTests: XCTestCase {
         XCTAssertEqual(m["ions", .forward, "b"]?.last, T0 + DAY, "the newer review of b wins")
         XCTAssertEqual(m["ions", .forward, "b"]?.log.count, 2, "both grades in its log, once each")
         XCTAssertNotNil(m["ions", .reverse, "c"]); XCTAssertNotNil(m["es", .forward, "casa"])
-        XCTAssertEqual(m.decks["ions"]?.forward.ids, ["a", "b"])
+        XCTAssertEqual(m.cardIds("ions", .forward), ["a", "b"])
         XCTAssertEqual(phone.merged(with: laptop)["ions", .forward, "b"]?.last, T0 + DAY, "the same whichever side merges")
     }
 
@@ -269,6 +263,14 @@ final class StudyTests: XCTestCase {
         // a file that does not parse is kept aside, never merged
         let broken = ReviewBook.reconcile(mine: mine, disk: "decks: [", lastWritten: first.text)
         XCTAssertTrue(broken.keepBrokenAside); XCTAssertEqual(broken.book, mine)
+        // one that never read is not written over at all: what the app holds isn't his progress
+        for disk in ["decks: [", "decks: [x"] {
+            let r = ReviewBook.reconcile(mine: mine, disk: disk, lastWritten: "decks: [", neverRead: true)
+            XCTAssertEqual(r.text, disk); XCTAssertTrue(r.refused?.contains("no progress was lost") == true)
+        }
+        // put right meanwhile: this session's grades join it
+        let fixed = ReviewBook.reconcile(mine: mine, disk: laptop.serialize(), lastWritten: "decks: [", neverRead: true)
+        XCTAssertNil(fixed.refused); XCTAssertEqual(Set(fixed.book.states("ions", .forward).keys), ["a", "b", "c"])
     }
 
     func testConflictCopyNames() {
@@ -282,9 +284,30 @@ final class StudyTests: XCTestCase {
         XCTAssertEqual(ReviewBook.parseTime("2026-11-03T09:00Z"), 1_793_696_400_000)
         XCTAssertEqual(ReviewBook.parseTime("2026-11-03T09:00:00.123+05:30"), 1_793_676_600_123)
         XCTAssertEqual(ReviewBook.parseTime("2026-11-03"), 1_793_664_000_000)
-        XCTAssertEqual(ReviewBook.isoOrNull(1_793_696_459_999), "2026-11-03T09:00Z")
-        XCTAssertEqual(ReviewBook.isoOrNull(951_782_400_000), "2000-02-29T00:00Z")
-        XCTAssertEqual(ReviewBook.isoOrNull(0), "null")
+        XCTAssertEqual(ReviewBook.parseTime("2026-11-03 09:00Z"), 1_793_696_400_000, "a space, as someone writes it by hand")
+        XCTAssertNil(ReviewBook.parseTime("soon"))
+    }
+
+    /// What no parser may lose, or a write change by itself: progress on files that aren't as Nexus writes them.
+    func testOddReviewFilesKeepTheirProgress() throws {
+        let line = { (s: String) in "decks:\n  ions:\n    forward:\n      a: {" + s + "}\n" }
+        let out = { (s: String) throws -> String in try ReviewBook.parse(s).get().serialize().components(separatedBy: "\n").dropFirst(5).joined(separator: "\n") }
+        // cut to the minute, whatever way the time is written; numbers as JavaScript writes them
+        XCTAssertEqual(try out(line("state: review, due: 2026-11-03 09:00Z, last: 1793610000000, s: 3.0, d: 1e-7, reps: 2.5")),
+                       "      a: {state: review, due: 2026-11-03T09:00Z, s: 3, d: 1e-7, reps: 2.5, lapses: 0, last: 2026-11-02T09:00Z, log: []}\n")
+        // a grade on one card leaves every other card's line as it was, ids that need quotes too
+        let two = "decks:\n  \"el niño\":\n    reverse:\n      7: {state: review, reps: 2.5, s: 0.1234567890123}\n      \"on\": {state: learning}\n"
+        var b = try ReviewBook.parse(two).get()
+        let was = b.serialize().components(separatedBy: "\n"), old = b
+        b["el niño", .reverse, "on"] = FSRS.graded(b["el niño", .reverse, "on"], 3, 1_793_696_400_000, mode: "flip")
+        let now = b.serialize().components(separatedBy: "\n")
+        XCTAssertEqual(now.count, was.count); XCTAssertEqual(zip(now, was).filter { $0 != $1 }.count, 1)
+        XCTAssertEqual(old.serialize().components(separatedBy: "\n"), was, "a copy of the book is its own")
+        XCTAssertEqual(b.states("el niño", .reverse)["on"]?.log.count, 1)
+        // a damaged file is refused, never read as an empty one
+        for bad in ["decks: [unclosed\n", "decks:\n\tions: 1\n", "decks:\n<<<<<<< a\n  ions:\n=======\n", "decks:\n  ions:\n    forward:\n      a: {state: review, due: 2026-11"] {
+            if case .success = ReviewBook.parse(bad) { XCTFail("read as fine: \(bad)") }
+        }
     }
 
     // MARK: a session

@@ -4,7 +4,7 @@ import NexusCore
 /// A practice sheet's label: what it is in his words (his Dec 11 feedback from the iPad on the Chemistry HL sheets, "lemme be able to
 /// clarify what they are and edit if needed"). Its name, kind, units, who it's from and a line on it, kept with the paper's facts in
 /// the subject's study/questions.yaml (nexus bank.rs `bankPaperFacts`: title, sheetKind, units, source, what), read through the
-/// laptop's backend (`bankSheetLabels`) and laid over the sheets this app reads itself, as the laptop's study.rs `label_sheet` does.
+/// laptop's backend (`bankSheetLabels`) and laid over the sheets this app reads itself by the laptop's rule (StudySheets.labelled).
 enum SheetLabels {
     struct Label: Equatable {
         var title: String?
@@ -24,6 +24,11 @@ enum SheetLabels {
             units = v["units"]?.array?.compactMap(\.string) ?? []
             from = v["source"]?.array?.compactMap(\.string) ?? v["source"]?.string.map { [$0] } ?? []
             level = v["level"]?.string
+        }
+        /// as questions.yaml's facts have it
+        var facts: JSONValue {
+            func t(_ s: String?) -> JSONValue { s.map { .string($0) } ?? .null }
+            return .object([("title", t(title)), ("sheetKind", t(kind)), ("what", t(what)), ("units", SheetLabels.strings(units)), ("source", SheetLabels.strings(from)), ("level", t(level))])
         }
     }
 
@@ -50,26 +55,17 @@ enum SheetLabels {
     ]
     static func word(_ kind: String) -> String { kindWords[kind] ?? kind }
 
-    /// The path a sheet's label is kept under: its paper PDF's, else its paper's, else its first file's (study.rs `label_key`).
-    static func paper(of s: StudySheets.Sheet) -> String {
-        (s.files.first { $0.role == "paper" && $0.path.lowercased().hasSuffix(".pdf") } ?? s.files.first { $0.role == "paper" } ?? s.files.first)?.path ?? s.path
-    }
+    /// The path a sheet's label is kept under.
+    static func paper(of s: StudySheets.Sheet) -> String { StudySheets.labelKeys([s]).first ?? s.path }
 
-    /// The sheets with their labels: your name, kind, level and units in place of what the folder and name say, your line and who
-    /// it's from before the upload's notes, all found by Find.
+    /// The sheets with their labels; your line and who it's from come before the upload's notes (this app's rows show them there).
     static func apply(_ sheets: [StudySheets.Sheet], _ book: Book) -> [StudySheets.Sheet] {
         guard !book.labels.isEmpty else { return sheets }
-        return sheets.map { s in
-            guard let l = book.labels[paper(of: s)] else { return s }
+        return zip(StudySheets.labelled(sheets, book.labels.mapValues(\.facts)), StudySheets.labelKeys(sheets)).map { s, key in
+            guard let l = book.labels[key] else { return s }
             var x = s
-            if let t = l.title { x.title = t }
-            if let k = l.kind { x.kind = k }
-            if let v = l.level { x.level = v }
-            if !l.units.isEmpty { x.codes = l.units; x.codeFrom = Dictionary(l.units.map { ($0, "label") }, uniquingKeysWith: { a, _ in a }) }
             let line = Self.line(l)
             if !line.isEmpty { x.notes = x.notes.isEmpty ? line : "\(line)\n\(x.notes)" }
-            let words: String = "\(x.title) \(l.what ?? "") \(l.from.joined(separator: " ")) \(x.kind) \(x.codes.joined(separator: " "))"
-            x.search += " " + StudySheets.fold(words)
             return x
         }
     }

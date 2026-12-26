@@ -139,4 +139,16 @@ final class RoadmapTests: XCTestCase {
         let parked = Roadmap.set(items, "sg1", ["status": "parked"], today: "2026-12-10", now: nil)
         XCTAssertEqual(Roadmap.status(parked[0]), "parked")
     }
+
+    /// An answer over more lines reads whole and is written back as it was; a key left empty is not there.
+    func testAnAnswerOverLinesAndAnEmptyKey() {
+        let file = "ideas:\n  - id: a\n    text: ask\n    status: building\n    owner: null\n    answer: |-\n      Yes, do it\n      then ship\n    due: 2026-12-30\n"
+        let x = Ideas.parse(file).items
+        XCTAssertEqual(Roadmap.get(x[0], "answer"), "Yes, do it\nthen ship")
+        XCTAssertEqual(Roadmap.get(x[0], "due"), "2026-12-30")
+        XCTAssertNil(Roadmap.get(x[0], "owner"))
+        XCTAssertNil(Roadmap.get(Ideas.parse(file.replacingOccurrences(of: "owner: null", with: "owner:")).items[0], "owner"))
+        XCTAssertEqual(Roadmap.standing(x[0], today: "2026-12-26"), "asked")
+        XCTAssertTrue(Ideas.serialize(x).hasSuffix(file))
+    }
 }
