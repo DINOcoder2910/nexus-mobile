@@ -98,6 +98,7 @@ targets:
         NSPhotoLibraryAddUsageDescription: Nexus saves a film or picture you share from Studio to your photos when you choose Save.
         NSMicrophoneUsageDescription: Nexus listens while you hold the tutor button, records meetings and classes when you ask it to, and records voice notes in Messages.
         NSSpeechRecognitionUsageDescription: Nexus turns what you ask the tutor, and your recordings, into words on this device.
+        NSMotionUsageDescription: Nexus reads how your head turns from your AirPods, to move your laptop's pointer while Move with AirPods is on in the Remote.
         # Habits reads last nights' sleep from Apple Health (an Apple Watch writes it there); only NexusMobile-Live.ipa carries the entitlement (build.yml)
         NSHealthShareUsageDescription: Nexus reads your sleep from Apple Health to show it beside the hours you studied in Habits.
         # a class keeps recording when the screen locks or you switch apps
