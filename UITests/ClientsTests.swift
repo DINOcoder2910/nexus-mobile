@@ -209,9 +209,9 @@ class ClientsTests: XCTestCase {
     }
 
     private func map() {
-        // Nexus Community comes first in the list, so on the iPhone Northgate is below the screen
+        // Nexus Community comes first in the list, so Northgate is below the screen (on the iPad in the list's own column)
         openClients("mila")
-        if phone { reachClear(button("client-name-northgate")) }
+        reachClear(button("client-name-northgate"), x: phone ? 0.6 : 0.38)
         press("client-name-northgate", "the client's name isn't a button")
         XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
         let row = button("client-overview-map")
@@ -536,13 +536,13 @@ class ClientsTests: XCTestCase {
 
     /// A row to press: dragged slowly until it stands clear of the bars at the top and the foot. A swipe goes on by itself and can stop
     /// with the row half under the navigation bar, where it reads as hittable and the tap lands on the bar.
-    private func reachClear(_ e: XCUIElement) {
+    private func reachClear(_ e: XCUIElement, x: CGFloat = 0.6) {
         let w = app.windows.firstMatch
         let middle = w.frame.minY + w.frame.height * 0.2 ... w.frame.minY + w.frame.height * 0.8
         for _ in 0..<10 where !(e.exists && middle.contains(e.frame.midY)) {
             let down = e.exists && e.frame.midY < middle.lowerBound
-            let from = w.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: down ? 0.4 : 0.65))
-            let to = w.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: down ? 0.6 : 0.4))
+            let from = w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: down ? 0.4 : 0.65))
+            let to = w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: down ? 0.6 : 0.4))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
     }
