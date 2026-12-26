@@ -302,7 +302,6 @@ struct TalkStrip: View {
                         .foregroundStyle(s.phase == .listening ? Color.red : Theme.claude)
                         .symbolEffect(.pulse, isActive: s.phase == .listening)
                     Text(s.doing).font(.nx(.subheadline, .semibold)).accessibilityIdentifier("talk-doing")
-                    Spacer(minLength: 4)
                     Button { s.setSpeak(!s.speak) } label: { Image(systemName: s.speak ? "speaker.wave.2" : "speaker.slash") }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(s.speak ? "Answers read aloud" : "Answers not read aloud")
@@ -311,6 +310,8 @@ struct TalkStrip: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Stop talking")
                         .accessibilityIdentifier("talk-stop")
+                    // (the buttons stay by the words: at the column's right edge the floating feedback button lay over Stop)
+                    Spacer(minLength: 0)
                 }
                 if !s.note.isEmpty {
                     Text(s.note).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("talk-note")
