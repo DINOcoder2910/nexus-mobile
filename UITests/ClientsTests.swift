@@ -608,6 +608,7 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["What Claude changed"].firstMatch.waitForExistence(timeout: 8), "the request didn't open in place")
         XCTAssertTrue(app.staticTexts["client-request-laptop"].firstMatch.waitForExistence(timeout: 5), "it doesn't say where to ship it")
         XCTAssertFalse(app.buttons["Ship it"].exists, "nothing ships from here")
+        XCTAssertTrue(piece("client-colours").waitForExistence(timeout: 8), "the colours she tried don't show")
         shot("5-request")
         let chat = button("client-open-chat")
         reachClear(chat)
