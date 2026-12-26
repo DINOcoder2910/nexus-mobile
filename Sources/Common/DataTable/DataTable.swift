@@ -22,7 +22,7 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
     @State private var memo = TableMemo<Row>()
 
     init(_ spec: TableSpec<Row>, rows: [Row], loaded: Bool = true, @ViewBuilder top: @escaping () -> Top = { EmptyView() }, @ViewBuilder lead: @escaping () -> Lead = { EmptyView() },
-         @ViewBuilder menu: @escaping (Row) -> HoldMenu = { (_: Row) in EmptyView() }, @ViewBuilder row: @escaping (Row) -> RowView) {
+         @ViewBuilder menu: @escaping (Row) -> HoldMenu, @ViewBuilder row: @escaping (Row) -> RowView) {
         self.spec = spec
         self.rows = rows
         self.loaded = loaded

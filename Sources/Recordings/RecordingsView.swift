@@ -84,6 +84,8 @@ struct RecordingsView: View {
             }
         } lead: {
             RecordButtons(big: false)
+        } menu: { _ in
+            EmptyView()
         } row: { r in
             row(r)
         }
