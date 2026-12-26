@@ -167,6 +167,7 @@ struct ClientPersonView: View {
     @ViewBuilder private func row(_ r: TalkRow, _ page: ClientPersonPage) -> some View {
         switch r.what {
         case .update(let v): went(v)
+        case .item(let i) where i.tryout != nil: if let t = i.tryout { tryout(i, t, page.person.name) }
         case .item(let i) where i.from == .me: mine(i, page.person.name)
         case .item(let i) where i.kind == .feedback: feedback(i)
         case .item(let i): theirs(i)
@@ -181,6 +182,25 @@ struct ClientPersonView: View {
         .foregroundStyle(Kit.muted).multilineTextAlignment(.center)
         .frame(maxWidth: .infinity).padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    /// A change that went out to try, or what they said of it: a quiet line that opens its request.
+    private func tryout(_ i: ClientTalkItem, _ t: ClientTalkItem.Tryout, _ name: String) -> some View {
+        let theirs: Bool = i.from == .them
+        let head: String = theirs ? "\(name) tried it: \(t.said.prefix(1).lowercased() + t.said.dropFirst())" : "You sent a change to try"
+        return Button { if let w = t.work { go(.requests(client: client, open: w)) } } label: {
+            VStack(spacing: 1) {
+                Label(i.date.map { "\(head), \(ClientWords.clock($0))" } ?? head, systemImage: "macwindow").font(.nx(.footnote, .medium))
+                if !t.title.isEmpty { Text(t.title).font(.nx(.footnote)) }
+                if theirs, !i.text.isEmpty { Text("“\(i.text)”").font(.nx(.subheadline)).foregroundStyle(Kit.ink) }
+            }
+            .foregroundStyle(Kit.muted).multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity).padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(t.work != nil)
+        .accessibilityIdentifier("client-talk-tryout")
     }
 
     private func theirs(_ i: ClientTalkItem) -> some View {

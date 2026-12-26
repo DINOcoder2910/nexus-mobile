@@ -1,7 +1,7 @@
 import Foundation
 import NexusCore
 
-/// A page of Clients: a client's overview, a person's talk, what a client asked for (one of them opened), who can come in and what each gets, its updates, its board.
+/// A page of Clients: a client's overview, a person's talk, what a client asked for (one of them opened), who can come in and what each gets, its updates, its board, the map of its app.
 enum ClientPage: Hashable, Identifiable {
     case overview(client: String)
     case person(client: String, person: String)
@@ -10,12 +10,14 @@ enum ClientPage: Hashable, Identifiable {
     case updates(client: String)
     /// what people ask for and vote on, or his news to them
     case board(client: String, news: Bool)
+    /// what each screen of its app is for
+    case map(client: String)
 
     var id: Self { self }
 
     var client: String {
         switch self {
-        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _): return c
+        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _), .map(let c): return c
         }
     }
 }

@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift, NC/ClientsTryout.swift, NC/ClientsMap.swift
 import XCTest
 import UIKit
 
@@ -191,6 +191,100 @@ class ClientsTests: XCTestCase {
         if phone { shot("11-overview-lower") }
         let asha = button("client-overview-person-asha")
         for _ in 0..<4 where !(asha.exists && asha.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeDown() }
+    }
+
+    /// The map of the app: a card for each screen, a piece opened, the shared parts, and a screen's open request.
+    func testTheMap() {
+        launch(dark: false, ["-NexusTestClientsTry", "-NexusTestClientsBoard"])
+        map()
+        // its request, from the card
+        for _ in 0..<8 where !clear(button("client-map-request")) { drag(up: false) }
+        press("client-map-request", "no open request on a screen")
+        XCTAssertTrue(words("What Claude changed").waitForExistence(timeout: 10), "the request didn't open")
+    }
+
+    func testTheMapDark() {
+        launch(dark: true, ["-NexusTestClientsTry", "-NexusTestClientsBoard"])
+        map()
+    }
+
+    private func map() {
+        openClients()
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        let row = button("client-overview-map")
+        reachClear(row)
+        XCTAssertTrue(row.label.contains("6 screens, 2 shared parts"), "the row doesn't say what the map has: \(row.label)")
+        shot("40-overview-map")
+        row.tap()
+        XCTAssertTrue(piece("client-map-screen-orders").waitForExistence(timeout: 10), "the map didn't open")
+        XCTAssertTrue(words("Asha asked for it").exists, "it doesn't say who asked for Orders")
+        shot("41-map")
+        press("client-map-piece-table", "no Table on Orders")
+        XCTAssertTrue(app.staticTexts["Screens that have it"].firstMatch.waitForExistence(timeout: 8), "the piece didn't open")
+        XCTAssertTrue(app.staticTexts["A list to sort, filter and search"].firstMatch.exists, "it doesn't say what the piece is for")
+        shot("42-map-piece")
+        press("client-piece-done", "no Done")
+        XCTAssertTrue(button("client-piece-done").waitForNonExistence(timeout: 8), "the piece didn't close")
+        let table = piece("client-map-shared-table")
+        for _ in 0..<14 where !(table.exists && table.frame.maxY < app.windows.firstMatch.frame.maxY - 90) { drag(up: true) }
+        XCTAssertTrue(words("version 1, behind").exists, "it doesn't say Northgate is behind")
+        XCTAssertTrue(words("New in version 2").exists, "it doesn't say what is new")
+        shot("43-map-shared")
+    }
+
+    private func clear(_ e: XCUIElement) -> Bool {
+        let h = app.windows.firstMatch.frame.height
+        return e.exists && e.frame.midY > h * 0.2 && e.frame.midY < h * 0.8
+    }
+
+    /// Changes out to try: the talk's quiet lines, then a request in each state.
+    func testTheTryouts() {
+        launch(dark: false, ["-NexusTestClientsTry"])
+        tryouts()
+    }
+
+    func testTheTryoutsDark() {
+        launch(dark: true, ["-NexusTestClientsTry"])
+        tryouts()
+    }
+
+    private func tryouts() {
+        openClients()
+        press("client-person-asha", "Asha isn't in the list")
+        let line = app.descendants(matching: .any).matching(identifier: "client-talk-tryout")
+        XCTAssertTrue(line.firstMatch.waitForExistence(timeout: 12), "no quiet line for what went out to try")
+        let wrong = line.matching(NSPredicate(format: "label CONTAINS %@", "Asha tried it: not right")).firstMatch
+        // the drafts under the talk are long
+        for _ in 0..<10 where !clear(wrong) { drag(up: false) }
+        XCTAssertTrue(wrong.label.contains("It still prints the page of all branches first."), "her words aren't in the line: \(wrong.label)")
+        shot("44-tryout-talk")
+        wrong.tap()
+        XCTAssertTrue(piece("client-tryout-sent").waitForExistence(timeout: 12), "the line didn't open its request")
+        XCTAssertTrue(app.staticTexts["Asha: not right"].firstMatch.exists, "it doesn't say it isn't right")
+        shot("45-tryout-wrong")
+        for (title, state, says, name) in [
+            ("Dates the short way", "making", "Getting it ready for Asha to try", "46-tryout-making"),
+            ("Wider names in the list", "sent", "Asha: looks good", "47-tryout-good"),
+            ("Phone numbers to press", "failed", "The pages couldn't be made from this change.", "48-tryout-failed"),
+            ("Low stock in red", "sent", "Nobody has opened it in 4 days", "49-tryout-untried"),
+            ("Totals with two decimals", "ended", "The try-out has ended", "50-tryout-ended"),
+        ] {
+            let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'client-request-' AND label CONTAINS %@", title)).firstMatch
+            // the list goes back to its top first: the one before may stand above or below
+            let list = app.collectionViews.element(boundBy: app.collectionViews.count - 1)
+            for _ in 0..<5 where !row.exists { list.swipeDown() }
+            reachClear(row)
+            XCTAssertTrue(row.exists, "no request \(title)")
+            row.tap()
+            let said = app.staticTexts[says].firstMatch
+            // the one above it closed, so it may have moved up
+            if !said.waitForExistence(timeout: 3) { list.swipeDown() }
+            reachClear(said)
+            XCTAssertTrue(said.exists, "\(title) doesn't say: \(says)")
+            XCTAssertTrue(piece("client-tryout-" + state).exists, "\(title) isn't \(state)")
+            shot(name)
+        }
     }
 
     /// The Community's board: the asks by votes, the news with Claude's draft changed here, a request that is on it, and who has beta updates.
