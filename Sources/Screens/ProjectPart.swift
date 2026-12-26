@@ -26,6 +26,8 @@ struct ProjectPart: View {
     @State private var messages: [JSONValue] = []
     /// it has a page in the Workshop (a `build/` folder of parts, files and steps)
     @State private var hasBuild = false
+    /// its parts' prices, for the line under it; nil while none has one
+    @State private var cost: Workshop.Sum?
     /// this device's core writes notebook entries (projLog), and the entry being written
     @State private var canLog = false
     @State private var writing = false
@@ -45,6 +47,13 @@ struct ProjectPart: View {
                     .font(.nx(.subheadline, .medium))
                     .softButton()
                     .accessibilityIdentifier("project-workshop")
+            }
+            if part != .side && hasBuild, let c = cost {
+                Button { pushPage?(.workshop(workstream.id)) } label: { costLine(c) }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Opens its parts in the Workshop")
+                    .accessibilityIdentifier("project-cost")
             }
             if isMoneyIdeas && part != .main { MoneyProjectCard() }
             // the side column's top on a wide iPad; under where it stands on the iPhone and a narrow window
@@ -67,6 +76,11 @@ struct ProjectPart: View {
             if part != .side { logCard }
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
+        .task(id: "\(workstream.id)|\(hasBuild)|\(store.snapshot.loadedAt.timeIntervalSince1970)") {
+            guard hasBuild, part != .side else { cost = nil; return }
+            let sum = (try? await store.workshop("workshopGet", [("id", .string(workstream.id))])).flatMap(Workshop.build)?.sum
+            cost = sum?.costLine == nil ? nil : sum
+        }
         .task(id: workstream.id) {
             let folder = store.folder
             // projLog with no project refuses without writing; a core older than the laptop's doesn't know it
@@ -215,6 +229,24 @@ struct ProjectPart: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// what its parts cost so far and what is left to buy
+    private func costLine(_ c: Workshop.Sum) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "creditcard").font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(c.costLine?.main ?? "").font(.nx(.callout, .medium)).foregroundStyle(Kit.ink).monospacedDigit()
+                if let more = c.costLine?.more, !more.isEmpty { Text(more).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint).accessibilityHidden(true)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .kitSurface()
+    }
+
     private var logCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             head("Log", count: log.isEmpty ? nil : log.count)
@@ -224,6 +256,7 @@ struct ProjectPart: View {
                     .softButton()
                     .accessibilityIdentifier("project-notebook-new")
             }
+            LogPhotoStrip(log: log)
             VStack(spacing: 0) {
                 if log.isEmpty {
                     Text("Nothing logged yet. The project's own Claude logs each step here as you work on it.")
@@ -347,7 +380,15 @@ struct ProjectLogRow: View {
 
     var body: some View {
         let l = entry
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 8) {
+            words(l)
+            if !l.photos.isEmpty { LogThumbs(photos: l.photos, of: l.title) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func words(_ l: Projects.LogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text(Days.relative(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)

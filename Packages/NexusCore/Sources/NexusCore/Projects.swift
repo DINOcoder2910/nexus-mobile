@@ -32,9 +32,11 @@ public enum Projects {
         public var kind: String?
         public var by: String?
         public var text: String
+        /// its photos, files in the data folder
+        public var photos: [String]
         public var id: String { path }
-        public init(path: String, date: String, title: String, kind: String?, by: String?, text: String) {
-            self.path = path; self.date = date; self.title = title; self.kind = kind; self.by = by; self.text = text
+        public init(path: String, date: String, title: String, kind: String?, by: String?, text: String, photos: [String] = []) {
+            self.path = path; self.date = date; self.title = title; self.kind = kind; self.by = by; self.text = text; self.photos = photos
         }
     }
 
@@ -57,6 +59,38 @@ public enum Projects {
         let day = String(stem.prefix(10))
         guard day.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return nil }
         return (day, stem.dropFirst(10).trimmingCharacters(in: .whitespaces))
+    }
+
+    /// The photos a log entry shows (`![…](files/…)`), as paths in the data folder: only PNG and JPEG inside the project's own folder
+    /// (nexus notebook.rs `photos_in`).
+    public static func photos(in body: String, folder: String) -> [String] {
+        guard body.contains("!["), let re = try? NSRegularExpression(pattern: #"!\[[^\n]*?\]\(([^)\n]*)\)"#) else { return [] }
+        let all = body as NSString
+        return re.matches(in: body, range: NSRange(location: 0, length: all.length)).compactMap { m in
+            let url = all.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespaces)
+            let p = url.removingPercentEncoding ?? url
+            guard !p.isEmpty, !p.hasPrefix("/"), !p.contains("\\"), !p.contains(":"), !p.split(separator: "/").contains("..") else { return nil }
+            guard ["png", "jpg", "jpeg"].contains((p as NSString).pathExtension.lowercased()) else { return nil }
+            return folder.isEmpty ? p : "\(folder)/\(p)"
+        }
+    }
+
+    /// Every photo of a log over time, the oldest first; empty until two entries have one (then there is something to compare).
+    public static func photoStrip(_ log: [LogEntry]) -> [(path: String, entry: LogEntry)] {
+        let with = log.filter { !$0.photos.isEmpty }
+        return with.count < 2 ? [] : with.reversed().flatMap { l in l.photos.map { ($0, l) } }
+    }
+
+    /// `projLog`'s arguments for a one-line entry with its photos, or nil when it says nothing and has none.
+    public static func logArgs(project: String, kind: String, text: String, photos: [Data]) -> [(String, JSONValue)]? {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty || !photos.isEmpty else { return nil }
+        var out: [(String, JSONValue)] = [("id", .string(project)), ("kind", .string(kind)), ("text", .string(words))]
+        let pics = photos.prefix(ProjectNotebook.photosMax).enumerated().map { i, p in
+            JSONValue.object([("name", .string("Photo \(i + 1).jpg")), ("data", .string(p.base64EncodedString()))])
+        }
+        if !pics.isEmpty { out.append(("photos", .array(pics))) }
+        return out
     }
 
     /// A log entry's kind and writer from its first line (`*blocker · Bed alarm Claude*`), and the words after it.
@@ -170,7 +204,7 @@ public enum Projects {
             let name = String(path.dropFirst(folder.count + 1))
             guard !name.contains("/"), let d = dated(name) else { return nil }
             let h = head(read(path) ?? "")
-            return LogEntry(path: path, date: d.date, title: d.title, kind: h.kind, by: h.by, text: h.body)
+            return LogEntry(path: path, date: d.date, title: d.title, kind: h.kind, by: h.by, text: h.body, photos: photos(in: h.body, folder: folder))
         }
         .sorted { $0.date != $1.date ? $0.date > $1.date : $0.path < $1.path }
     }

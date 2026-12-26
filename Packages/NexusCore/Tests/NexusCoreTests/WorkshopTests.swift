@@ -12,7 +12,7 @@ final class WorkshopTests: XCTestCase {
       {"id": "Base", "name": "Base", "group": "Frame", "how": "print", "qty": 1, "ready": 1, "status": "ready", "nodes": ["Base"], "files": [], "material": "PETG", "prints": []},
       {"id": "Wheel", "name": "Wheel", "group": "Drive", "how": "print", "qty": 2, "ready": 0, "status": "missing", "nodes": ["Wheel_L", "Wheel_R"], "material": "PETG",
        "files": [{"path": "p/Wheel_v2.stl", "name": "Wheel_v2.stl", "kind": "print"}, {"path": "p/Wheel.stl", "name": "Wheel.stl", "kind": "print"}], "prints": [{"name": "Wheel", "end": "2026-12-20T18:00", "result": "failed"}]},
-      {"id": "bearing", "name": "Bearing 608", "group": "Drive", "how": "buy", "qty": 2, "ready": 0, "status": "ordered", "nodes": ["bearing"], "files": [], "cost": 45, "prints": []},
+      {"id": "bearing", "name": "Bearing 608", "group": "Drive", "how": "buy", "qty": 2, "ready": 0, "status": "ordered", "nodes": ["bearing"], "files": [], "cost": 45, "supplier": "Corner Hardware", "prints": []},
       {"id": "pin_long", "how": "make", "qty": 1, "ready": 0, "status": "missing", "nodes": ["pin_long"], "files": [], "prints": []}],
      "changes": [{"id": "c2", "part": "Wheel", "name": "Wheel", "ask": "Two more spokes", "state": "asked", "before": "p/Wheel_v2.stl", "after": null, "files": [], "was": {"material": "PETG"}},
       {"id": "c1", "part": "Base", "name": "Base", "ask": "2 mm thicker", "did": "8 mm instead of 6.", "state": "made", "before": "p/changes/c1/before.stl", "after": "p/changes/c1/after.stl",
@@ -36,6 +36,50 @@ final class WorkshopTests: XCTestCase {
         XCTAssertEqual(wheel.count, "0/2")
         XCTAssertEqual(wheel.line, "Printed, PETG")
         XCTAssertNil(Workshop.build(.null))
+        XCTAssertEqual(b.part("bearing")?.supplier, "Corner Hardware")
+        XCTAssertEqual(wheel.supplier, "")
+        XCTAssertEqual(b.sum.costLine?.main, "Parts: \(Workshop.money(107.5, "INR")) so far, \(Workshop.money(30.5, "INR")) left to buy")
+        XCTAssertEqual(b.sum.costLine?.more, "2 without a price")
+        XCTAssertNil(Workshop.Sum().costLine, "no part has a price")
+    }
+
+    func testTheLogsPhotos() throws {
+        let body = "Pressed in.\n![Bench](files/bench%20one.jpg) ![](files/two.PNG)\n![x](https://example.com/a.jpg) ![y](../other/b.jpg) ![z](files/c.gif)"
+        XCTAssertEqual(Projects.photos(in: body, folder: "projects/crank"), ["projects/crank/files/bench one.jpg", "projects/crank/files/two.PNG"])
+        func entry(_ day: String, _ photos: [String]) -> Projects.LogEntry { Projects.LogEntry(path: day, date: day, title: day, kind: nil, by: nil, text: "", photos: photos) }
+        XCTAssertTrue(Projects.photoStrip([entry("2026-12-03", ["c"]), entry("2026-12-02", [])]).isEmpty, "one entry has nothing beside it to compare")
+        XCTAssertEqual(Projects.photoStrip([entry("2026-12-03", ["c"]), entry("2026-12-01", ["a", "b"])]).map(\.path), ["a", "b", "c"], "the oldest first")
+        XCTAssertNil(Projects.logArgs(project: "crank", kind: "progress", text: " ", photos: []))
+        let args = JSONValue.object(try XCTUnwrap(Projects.logArgs(project: "crank", kind: "progress", text: "", photos: [Data([1, 2])])))
+        XCTAssertEqual(args["photos"]?.array?.first?["name"]?.string, "Photo 1.jpg")
+    }
+
+    /// a photo on a one-line entry through the shared backend: the log reads it back, and Undo takes both away
+    func testAPhotoOnALine() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("log-photo-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try SampleFolder.make(at: root, today: "2026-11-30")
+        let backend = SharedBackend()
+        let made = try backend.call("workshopStart", [("name", .string("Desk crank"))], folder: root)
+        let id = try XCTUnwrap(made["id"]?.string), folder = try XCTUnwrap(made["folder"]?.string)
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xFF, 0xD9])
+        func log() -> [Projects.LogEntry] {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(folder).path)) ?? []
+            return Projects.log(folder: folder, files: names.map { "\(folder)/\($0)" }) { try? String(contentsOf: root.appendingPathComponent($0), encoding: .utf8) }.filter { !$0.photos.isEmpty }
+        }
+        for words in ["Wheel fitted", ""] {
+            let r = try backend.call("projLog", try XCTUnwrap(Projects.logArgs(project: id, kind: "progress", text: words, photos: [jpeg])), folder: root)
+            let l = log()
+            XCTAssertEqual(l.count, 1, "“\(words)”")
+            let photo = try XCTUnwrap(l.first?.photos.first)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent(photo).path), photo)
+            _ = try backend.call("projLog", [("undo", try XCTUnwrap(r["undo"]))], folder: root)
+            XCTAssertEqual(log().count, 0, "Undo takes the entry away")
+        }
+        // where a part is bought is kept with it
+        _ = try backend.call("workshopPart", [("id", .string(id)), ("part", .object([("name", .string("Switch")), ("how", .string("buy")), ("supplier", .string("Corner Hardware"))]))], folder: root)
+        let b = try XCTUnwrap(Workshop.build(try backend.call("workshopGet", [("id", .string(id))], folder: root)))
+        XCTAssertEqual(b.parts.first?.supplier, "Corner Hardware")
     }
 
     func testAChangedPartBeforeAndAfter() throws {

@@ -987,6 +987,14 @@
       "label": "Maths Prep Home"
      },
      {
+      "to": "screen/syllabus",
+      "label": "Syllabus"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "courses-syllabus"
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
@@ -2291,6 +2299,7 @@
      "screen/inbox",
      "screen/study",
      "screen/subject",
+     "screen/syllabus",
      "screen/workstream"
     ],
     "files": [
@@ -2601,6 +2610,14 @@
      {
       "to": "screen/studyPage",
       "label": "Study"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "Syllabus"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "courses-syllabus"
      }
     ],
     "from": [
@@ -2608,6 +2625,32 @@
     ],
     "files": [
      "Sources/Study/Courses.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/syllabus",
+    "label": "Syllabus",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Syllabus"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/studyPage",
+      "label": "Study"
+     }
+    ],
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/SyllabusView.swift"
     ],
     "goAnywhere": true
    },
@@ -2765,10 +2808,35 @@
      {
       "to": "page/BrandPage",
       "label": "Brand"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
      }
     ],
     "from": [
      "screen/subject"
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/budget",
+    "label": "Budget",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
+     }
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
@@ -6109,10 +6177,30 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "screen/budget",
      "screen/money"
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
+    ]
+   },
+   {
+    "id": "page/UniEntrySheet",
+    "label": "Uni Entry (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Uni Entry"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/money"
+    ],
+    "files": [
+     "Sources/Money/UniversityView.swift"
     ]
    },
    {
@@ -7664,6 +7752,14 @@
       "label": "Maths Prep Home"
      },
      {
+      "to": "screen/syllabus",
+      "label": "Syllabus"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "courses-syllabus"
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
@@ -8983,6 +9079,7 @@
      "screen/inbox",
      "screen/study",
      "screen/subject",
+     "screen/syllabus",
      "screen/workstream"
     ],
     "files": [
@@ -9293,6 +9390,14 @@
      {
       "to": "screen/studyPage",
       "label": "Study"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "Syllabus"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "courses-syllabus"
      }
     ],
     "from": [
@@ -9300,6 +9405,32 @@
     ],
     "files": [
      "Sources/Study/Courses.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/syllabus",
+    "label": "Syllabus",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Syllabus"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/studyPage",
+      "label": "Study"
+     }
+    ],
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/SyllabusView.swift"
     ],
     "goAnywhere": true
    },
@@ -9464,10 +9595,35 @@
      {
       "to": "page/BrandPage",
       "label": "Brand"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
      }
     ],
     "from": [
      "screen/subject"
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/budget",
+    "label": "Budget",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
+     }
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
@@ -12862,10 +13018,31 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "screen/budget",
      "screen/money"
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
+    ]
+   },
+   {
+    "id": "page/UniEntrySheet",
+    "label": "Uni Entry (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Uni Entry"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/money"
+    ],
+    "files": [
+     "Sources/Money/UniversityView.swift"
     ]
    },
    {

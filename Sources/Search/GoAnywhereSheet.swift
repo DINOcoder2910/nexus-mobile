@@ -562,6 +562,7 @@ struct GoAnywhereSheet: View {
         if StudyLibrary.shared.hasStudy { place("study", "Study", "rectangle.on.rectangle.angled", .study) }
         if s.isDataFolder { place("exams", "Exams", "calendar.badge.clock", .exams, sub: "each subject's paper, day and time") }
         place("courses", "Courses", "graduationcap", .courses, sub: "beyond IB: university and engineering courses")
+        if s.isDataFolder { place("syllabus", "From a syllabus", "doc.badge.plus", .syllabus, sub: "make a university course from its syllabus") }
         if s.isDataFolder {
             place("inbox", "Inbox", "tray", .inbox, key: "app.inbox")
             place("someday", "Someday", "moon.zzz", .someday, key: "app.someday")
@@ -584,6 +585,7 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
+        if s.isDataFolder { place("budget", "University budget", "creditcard", .budget, sub: "add what you spent, the month, what each school costs", also: "money spend spending spent expense university cost offers pays") }
         if s.isDataFolder {
             place("mytools", "Your tools", "square.grid.2x2", .mytools(""), sub: "small tools Claude makes for you on your own data", also: "make a tool build a tool custom tools my tools")
             for t in MyTools.shared.list { place("mytool-\(t.id)", t.name, t.symbol, .mytools(t.id), sub: "Your tools · \(t.about)") }

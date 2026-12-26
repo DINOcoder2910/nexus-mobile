@@ -15,7 +15,7 @@ final class PhoneFitPhoneTests: XCTestCase {
     static let first = ["today", "home", "planner", "calendar", "tasks", "someday", "inbox", "time", "habits", "applications", "recordings", "drop",
                         "mail", "messages", "money", "library"]
     static let second = ["study", "studyPage", "bank", "courses", "exams", "subject", "project", "ideas", "claude", "history", "notices",
-                         "reports", "mytools", "printer", "files", "guide", "settings", "second"]
+                         "reports", "mytools", "printer", "budget", "syllabus", "files", "guide", "settings", "second"]
 
     override func setUpWithError() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "iPhone only")

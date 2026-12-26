@@ -10,6 +10,11 @@ struct MoneyView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var still
+    enum Part: Hashable { case streams, university }
+    /// the streams, or University (UniversityView.swift)
+    @State var part = Part.streams
+    /// opened to type what he just spent: the iPhone's box has the cursor at once
+    var adding = false
     @State private var v: JSONValue?
     @State private var streams: [MoneyMap.Stream] = []
     @State private var colours: [String: String] = [:]
@@ -30,8 +35,17 @@ struct MoneyView: View {
     private var wide: Bool { width >= 720 && !type.isAccessibilitySize }
 
     var body: some View {
+        if part == .university {
+            UniversityView(part: $part, adding: adding).navigationTitle("Money")
+        } else {
+            streamsPage
+        }
+    }
+
+    private var streamsPage: some View {
         ScrollViewReader { proxy in
             List {
+                Section { MoneyPartSwitch(part: $part).bareRow() }
                 if !loaded {
                     EmptyView()
                 } else if let file = v?["broken"]?.string {

@@ -105,6 +105,7 @@ struct PartCard: View {
             let each = Workshop.money(c, build.sum.currency)
             out.append(("Price", p.qty > 1 ? "\(each) each, \(Workshop.money(c * p.qty, build.sum.currency)) for \(Workshop.figure(p.qty))" : each))
         }
+        if !p.supplier.isEmpty { out.append(("From", p.supplier)) }
         if let f = p.failed, p.status != .ready { out.append(("Last failed", Days.label(f))) }
         if !p.note.isEmpty { out.append(("Note", p.note)) }
         return out
@@ -168,6 +169,7 @@ struct PartForm: View {
     @State private var group: String
     @State private var material: String
     @State private var settings: String
+    @State private var supplier: String
     @State private var link: String
     @State private var note: String
 
@@ -187,6 +189,7 @@ struct PartForm: View {
         _group = State(initialValue: p?.group ?? "")
         _material = State(initialValue: p?.material ?? "")
         _settings = State(initialValue: p?.settings ?? "")
+        _supplier = State(initialValue: p?.supplier ?? "")
         _link = State(initialValue: p?.link ?? "")
         _note = State(initialValue: p?.note ?? "")
     }
@@ -221,6 +224,7 @@ struct PartForm: View {
                     if how == .print { row("Print settings", $settings, "4 walls, 40% gyroid", id: "part-f-settings") }
                 }
                 Section {
+                    row("Bought from", $supplier, "The shop's name", id: "part-f-supplier")
                     row("Shop page", $link, "https://", id: "part-f-link").keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     WrittenField(text: $note, placeholder: "Note", oneLine: false, id: "part-f-note")
                 }
@@ -260,6 +264,7 @@ struct PartForm: View {
         row.append(("group", .string(group)))
         row.append(("material", .string(material)))
         row.append(("settings", .string(settings)))
+        row.append(("supplier", .string(supplier)))
         row.append(("link", .string(link)))
         row.append(("note", .string(note)))
         save([("part", .object(row))])

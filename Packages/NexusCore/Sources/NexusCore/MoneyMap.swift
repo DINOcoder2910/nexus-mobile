@@ -197,7 +197,7 @@ public enum MoneyMap {
     /// An entry's amount, a number or one written by hand ("$4.50").
     public static func number(_ v: JSONValue?) -> Double? { v?.number ?? v?.string.flatMap(typedAmount) }
 
-    private static func grouped(_ n: Int, indian: Bool) -> String {
+    static func grouped(_ n: Int, indian: Bool) -> String {
         var rest = String(abs(n)), out = ""
         var take = 3
         while rest.count > take {
