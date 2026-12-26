@@ -713,6 +713,7 @@
      "Look",
      "Notes",
      "Shortcuts",
+     "Home screen icons",
      "Data folder",
      "About"
     ],
@@ -756,6 +757,10 @@
      {
       "to": "page/TokenUseView",
       "label": "Token Use"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
      },
      {
       "to": "page/PartsGallery",
@@ -4521,6 +4526,10 @@
       "label": "Token Use"
      },
      {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
+     },
+     {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
      },
@@ -4617,6 +4626,25 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/HomeIconsView",
+    "label": "Settings › Home Icons",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Home Icons"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/HomeIcons/HomeIconsView.swift"
     ]
    },
    {
@@ -7454,6 +7482,7 @@
      "Look",
      "Notes",
      "Shortcuts",
+     "Home screen icons",
      "Data folder",
      "About"
     ],
@@ -7497,6 +7526,10 @@
      {
       "to": "page/TokenUseView",
       "label": "Token Use"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
      },
      {
       "to": "page/PartsGallery",
@@ -11289,6 +11322,10 @@
       "label": "Token Use"
      },
      {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
+     },
+     {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
      },
@@ -11389,6 +11426,26 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/HomeIconsView",
+    "label": "Settings › Home Icons",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Home Icons"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/HomeIcons/HomeIconsView.swift"
     ]
    },
    {

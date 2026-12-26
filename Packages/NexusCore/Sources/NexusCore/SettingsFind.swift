@@ -17,6 +17,7 @@ public enum SettingsFind {
         .init(key: "smarthome", name: "Smart home", words: "smart home lights light wipro tuya smart life alexa echo wake-up wake schedule bulb"),
         .init(key: "folder", name: "Data folder", words: "data folder files workstreams tasks sample read"),
         .init(key: "shortcuts", name: "Shortcuts", words: "shortcuts keys keyboard gestures conflicts"),
+        .init(key: "homeicons", name: "Home screen icons", words: "home screen icons icon app apps place open"),
         .init(key: "notes", name: "Notes", words: "notes notebooks pencil writing handwriting"),
         .init(key: "look", name: "Look", words: "look glass liquid frosted blur see through translucent"),
         .init(key: "sync", name: "Sync", words: "sync hub g14 download upload backup"),
