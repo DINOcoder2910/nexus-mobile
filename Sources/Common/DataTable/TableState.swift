@@ -9,6 +9,20 @@ struct TablePageView {
     var empty: String?
 }
 
+/// A page whose views are a file of its own, in its own shape (Tasks: what is listed and what the table shows are one view under one
+/// name): how they are read and written, and what a press of one does besides showing it.
+struct TableKeeping {
+    let path: String
+    /// what is written before the first view, so its Undo leaves a file every device can read
+    let blank: String
+    let list: (String?) -> [TableSavedView]
+    let saveNew: (_ text: String?, _ name: String, _ look: TableLook) throws -> (text: String, id: String)
+    let update: (_ text: String?, _ id: String, _ look: TableLook) throws -> String
+    let rename: (_ text: String?, _ id: String, _ name: String) throws -> String
+    let drop: (_ text: String?, _ id: String) throws -> String
+    let pressed: (String) -> Void
+}
+
 /// What a DataTable is told: its page (a plain slug, the same as the laptop's, since views/<page>.json is shared), its columns with the
 /// laptop's ids, and the views it opens with.
 struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
@@ -28,6 +42,9 @@ struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
     var open: ((Row) -> Void)?
     /// what stands where there are no rows at all
     var empty: String?
+    /// the page has its own Find, its own switch to the table, and its own words for nothing here (Tasks): the table shows none of them
+    var ownHead = false
+    var keeping: TableKeeping?
 
     var kinds: [String: TableKind] { Dictionary(columns.map { ($0.id, $0.kind) }, uniquingKeysWith: { $1 }) }
 }
@@ -125,27 +142,29 @@ final class TableState {
 
     // MARK: views/<page>.json
 
-    func load(_ folder: URL) async {
-        guard let path = TableViews.path(page) else { return }
+    func load<Row>(_ folder: URL, _ spec: TableSpec<Row>) async {
+        guard let path = spec.keeping?.path ?? TableViews.path(page) else { return }
         let url = folder.appendingPathComponent(path)
-        let got = await Task.detached(priority: .utility) { TableViews.list(try? FolderAccess.read(url)) }.value
+        let text = await Task.detached(priority: .utility) { try? FolderAccess.read(url) }.value
+        let got = spec.keeping?.list(text) ?? TableViews.list(text)
         if got != saved { saved = got }
     }
 
     /// nil while there is no file; throws for one that is there and can't be read, so it is never written over
-    private func text(_ store: NexusStore) throws -> (path: String, text: String?) {
-        guard let path = TableViews.path(page) else { throw TableError.page }
+    private func text(_ store: NexusStore, _ keeping: TableKeeping?) throws -> (path: String, text: String?) {
+        guard let path = keeping?.path ?? TableViews.path(page) else { throw TableError.page }
         let url = store.folder.appendingPathComponent(path)
+        if let keeping, store.snapshot.readOnlyReason == nil, !FileManager.default.fileExists(atPath: url.path) { try FolderAccess.write(url, keeping.blank) }
         return (path, FileManager.default.fileExists(atPath: url.path) ? try FolderAccess.read(url) : nil)
     }
     enum TableError: LocalizedError { case page; var errorDescription: String? { "This list can't keep views." } }
 
-    private func write(_ store: NexusStore, _ message: String, _ make: (String?) throws -> String) {
+    private func write(_ store: NexusStore, _ keeping: TableKeeping?, _ message: String, _ make: (String?) throws -> String) {
         do {
-            let (path, before) = try text(store)
+            let (path, before) = try text(store, keeping)
             let after = try make(before)
             if let note = store.writeText(path, after, base: before ?? "", message: message) { problem = note.message; return }
-            saved = TableViews.list(after)
+            saved = keeping?.list(after) ?? TableViews.list(after)
         } catch let e as TableViews.Problem {
             problem = e.description
         } catch {
@@ -157,7 +176,12 @@ final class TableState {
     func saveNew<Row>(_ name: String, _ spec: TableSpec<Row>, _ store: NexusStore) {
         let look = look(spec), from = at(spec)
         var id: String?
-        write(store, "Saved the view “\(name)”") { before in
+        write(store, spec.keeping, "Saved the view “\(name)”") { before in
+            if let own = spec.keeping {
+                let r = try own.saveNew(before, name, look)
+                id = r.id
+                return r.text
+            }
             let r = try TableViews.save(before, id: nil, name: name, look: look, known: spec.kinds)
             id = r.view.id
             return r.text
@@ -171,14 +195,17 @@ final class TableState {
     func saveChanges<Row>(_ spec: TableSpec<Row>, _ store: NexusStore) {
         guard let v = savedNow(spec) else { return }
         let look = look(spec)
-        write(store, "Changed the view “\(v.name)”") { try TableViews.save($0, id: v.id, name: v.name, look: look, known: spec.kinds).text }
+        write(store, spec.keeping, "Changed the view “\(v.name)”") { before in
+            if let own = spec.keeping { return try own.update(before, v.id, look) }
+            return try TableViews.save(before, id: v.id, name: v.name, look: look, known: spec.kinds).text
+        }
         if problem == nil { changed[v.id] = nil }
     }
-    func rename(_ v: TableSavedView, _ name: String, _ store: NexusStore) {
-        write(store, "Renamed the view to “\(name)”") { try TableViews.rename($0, id: v.id, name: name) }
+    func rename<Row>(_ v: TableSavedView, _ name: String, _ spec: TableSpec<Row>, _ store: NexusStore) {
+        write(store, spec.keeping, "Renamed the view to “\(name)”") { try spec.keeping?.rename($0, v.id, name) ?? TableViews.rename($0, id: v.id, name: name) }
     }
-    func drop(_ v: TableSavedView, _ store: NexusStore) {
-        write(store, "Deleted the view “\(v.name)”") { try TableViews.drop($0, id: v.id) }
+    func drop<Row>(_ v: TableSavedView, _ spec: TableSpec<Row>, _ store: NexusStore) {
+        write(store, spec.keeping, "Deleted the view “\(v.name)”") { try spec.keeping?.drop($0, v.id) ?? TableViews.drop($0, id: v.id) }
     }
 }
 

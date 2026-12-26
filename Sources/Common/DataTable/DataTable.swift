@@ -38,10 +38,10 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
         let got = memo.answer(spec, rows, look, state.q)
         let slim = Device.isPhone || across == .compact
         Group {
-            if state.asTable && !slim {
+            if (state.asTable || spec.ownHead) && !slim {
                 VStack(alignment: .leading, spacing: 12) {
                     lead()
-                    TableBar(spec: spec, state: state, got: got, total: rows.count, slim: false)
+                    if !rows.isEmpty || !spec.ownHead { TableBar(spec: spec, state: state, got: got, total: rows.count, slim: false) }
                     if got.shown.rows.isEmpty { nothing(state, got).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) } else {
                         TableGrid(spec: spec, state: state, got: got, look: look, menu: menu)
                     }
@@ -58,9 +58,9 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
                 .listStyle(.insetGrouped)
             }
         }
-        .modifier(TableFind(state: state, prompt: spec.ownFind ? nil : spec.findPrompt))
+        .modifier(TableFind(on: !spec.ownHead && !spec.ownFind, q: Binding(get: { state.q }, set: { state.q = $0 }), prompt: spec.findPrompt))
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
-        .task(id: store.snapshot.loadedAt) { await state.load(store.folder) } // (sync brought the laptop's views)
+        .task(id: store.snapshot.loadedAt) { await state.load(store.folder, spec) } // (sync brought the laptop's views)
         .alert("Couldn't change the views", isPresented: Binding(get: { state.problem != nil }, set: { if !$0 { state.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(state.problem ?? "") }
@@ -103,7 +103,7 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
 
     /// Which condition does it, with a way out: an empty list never leaves him guessing.
     @ViewBuilder private func nothing(_ state: TableState, _ got: TableMemo<Row>.Answer) -> some View {
-        if loaded {
+        if loaded && !(spec.ownHead && rows.isEmpty) {
             VStack(alignment: .leading, spacing: 10) {
                 switch got.hiding {
                 case nil:
@@ -142,11 +142,15 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
     }
 }
 
-/// Find in the bar at the top, unless the page has a box of its own.
+/// The page's Find in the bar, where the page has none of its own.
 private struct TableFind: ViewModifier {
-    let state: TableState, prompt: String?
+    let on: Bool
+    @Binding var q: String
+    let prompt: String
+
+    @ViewBuilder
     func body(content: Content) -> some View {
-        if let prompt { content.searchable(text: Binding(get: { state.q }, set: { state.q = $0 }), prompt: prompt) } else { content }
+        if on { content.searchable(text: $q, prompt: prompt) } else { content }
     }
 }
 

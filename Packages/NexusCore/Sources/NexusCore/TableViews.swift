@@ -14,7 +14,7 @@ public struct TableSavedView: Equatable, Identifiable {
 public enum TableViews {
     public struct Problem: Error, Equatable, CustomStringConvertible {
         public let description: String
-        init(_ s: String) { description = s }
+        public init(_ s: String) { description = s }
     }
     static let format = "nexus-views/1"
     static let fields = ["id", "name", "layout", "by", "filter", "sort", "group", "cols", "calc"]
@@ -63,6 +63,14 @@ public enum TableViews {
         if let at { list[at] = view } else { list.append(view) }
         if list.count > 200 { throw Problem("This list has as many views as it can hold. Delete one first.") }
         return (written(doc, list), TableSavedView(id: id, name: name, raw: view))
+    }
+
+    /// A look as an existing view takes it: what that one says of columns this screen doesn't have stays in it (Tasks' views keep their
+    /// table under a key of its own, TaskViewsFile).
+    static func part(of old: JSONValue?, look: TableLook, known: [String: TableKind]) -> JSONValue {
+        guard let old, old.object != nil else { return look.json() }
+        let kept = keeping(old, in: look.json(), known)
+        return .object((kept.object ?? []) + (old.object ?? []).filter { !fields.contains($0.0) })
     }
 
     /// Whether a view speaks of a column this screen doesn't have (one of the laptop's only).

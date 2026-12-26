@@ -1,4 +1,4 @@
-// covers: @tasks, @rustcore
+// covers: @tasks, @rustcore, NC/{TaskTable,TaskViews}.swift
 import XCTest
 import UIKit
 
@@ -60,7 +60,7 @@ class TasksLookTests: XCTestCase {
             XCTAssertTrue(pick.waitForExistence(timeout: 5), "no \(name) in the look menu")
             pick.tap()
         } else {
-            (name == "List" ? el("view-list") : app.buttons[name].firstMatch).tap()
+            (name == "Cards" ? app.buttons[name].firstMatch : el("view-\(name.lowercased())")).tap()
         }
         sleep(1)
     }
@@ -171,6 +171,42 @@ class TasksLookTests: XCTestCase {
         XCTAssertTrue(filed.waitForExistence(timeout: 8), "the sheet doesn't list it as added to Nexus")
         shot("look-capture-project-added-\(mode)")
         app.buttons["Close"].firstMatch.tap()
+    }
+
+    /// The Table look: the tasks in the one table, another view of it, and a view kept in Tasks' own list, which brings the table back
+    /// from the Cards.
+    func testTable() {
+        openTasks(dark: false)
+        look("Table")
+        let long = app.buttons["table-view-long"].firstMatch
+        XCTAssertTrue(long.waitForExistence(timeout: 10), "the Table look has no views of its own")
+        XCTAssertTrue(el("tasks-find").exists && el("lens-All").exists, "Find or the tabs went with it")
+        XCTAssertFalse(el("tasks-views").exists, "Tasks' Views menu stands beside the table's strip")
+        shot("look-tasks-table")
+        long.tap()
+        XCTAssertTrue(long.isSelected, "Longest first wasn't picked")
+        if !phone { XCTAssertTrue(el("table-head-due").waitForExistence(timeout: 5), "no Deadline column") }
+        app.buttons["table-views-more"].firstMatch.tap()
+        app.pickInMenu("table-view-new")
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "nothing asks for the view's name")
+        name.typeText("Big ones")
+        app.alerts.buttons["Save"].firstMatch.tap()
+        let mine = app.buttons["table-view-Big ones"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 10), "the new view isn't in the strip")
+        XCTAssertTrue(mine.isSelected, "he isn't on the view he saved")
+        look("Cards")
+        XCTAssertTrue(el("task-items").waitForExistence(timeout: 8), "the Cards didn't come back")
+        el("tasks-views").tap()
+        let saved = app.buttons["Big ones"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "the table's view isn't among Tasks' views")
+        saved.tap()
+        XCTAssertTrue(mine.waitForExistence(timeout: 8) && mine.isSelected, "the view didn't open the table on itself")
+        shot("look-tasks-table-view")
+        app.buttons["table-views-more"].firstMatch.tap()
+        app.pickInMenu("table-view-delete")
+        XCTAssertTrue(mine.waitForNonExistence(timeout: 8), "the deleted view still has a tab")
+        look("Cards") // (the look is remembered: the next test starts on the Cards)
     }
 
     func testTasksLight() { run(dark: false) }
