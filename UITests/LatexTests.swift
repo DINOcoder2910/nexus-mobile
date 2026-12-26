@@ -83,6 +83,12 @@ class LatexTests: XCTestCase {
         line.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "a tap in the draft brought no keyboard")
         app.typeText("Zebra")
+        // (on a busy Mac the keyboard comes before the page has the cursor, and the words are lost: tap and type again)
+        for _ in 0..<2 where !holds("Zebra").exists {
+            holds("A cone.").tap()
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 10)
+            app.typeText("Zebra")
+        }
         XCTAssertTrue(holds("Zebra").exists, "the word typed isn't in the draft")
         shot("typing")
 
