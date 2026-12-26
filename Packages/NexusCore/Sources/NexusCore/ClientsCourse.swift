@@ -9,6 +9,17 @@ public struct ClientCourse: Equatable, Sendable, Identifiable {
         public var of: Int
         /// when it was handed in ("" from an older app)
         public var at = ""
+
+        var name: String { title.isEmpty ? "Test" : title }
+        var mark: String { "\(got) of \(of)" }
+    }
+    /// A lesson's own share of a day; none from an app of before Dec 26 2026.
+    public struct Part: Equatable, Sendable {
+        public var lesson: String
+        public var seconds: Int
+        public var times: [ClientActivity.Span]
+        public var right: Int
+        public var tried: Int
     }
     /// What they did in it on one day, on their clock.
     public struct Day: Equatable, Sendable {
@@ -20,6 +31,7 @@ public struct ClientCourse: Equatable, Sendable, Identifiable {
         public var videos: Int
         public var times: [ClientActivity.Span]
         public var lessons: [String]
+        public var parts: [Part] = []
     }
     public struct Lesson: Equatable, Sendable {
         public var title: String
@@ -30,6 +42,10 @@ public struct ClientCourse: Equatable, Sendable, Identifiable {
         public var right: Int
         public var tried: Int
         public var hints: Int
+        /// its first and last moment and when it was marked done, on their clock ("2026-12-23T16:05"; `doneAt` may be the day alone)
+        public var from: String?
+        public var to: String?
+        public var doneAt: String?
 
         /// "58m, 8 of 10 right first time, 1 hint" ("" when not begun)
         public var words: String {
@@ -44,6 +60,8 @@ public struct ClientCourse: Equatable, Sendable, Identifiable {
         public var id: Int
         public var name: String
         public var value: String
+        /// a test's moment
+        public var more = ""
     }
 
     public var id: String
@@ -61,7 +79,9 @@ public struct ClientCourse: Equatable, Sendable, Identifiable {
     public var days: [Day] = []
 
     public var date: Date? { Clients.date(at) }
-    public var name: String { id == "physics10" ? "10-hour intro to physics" : id }
+    /// what a course is called; its own screen in Nexus is called the same
+    static let names = ["physics10": "10-hour intro to physics"]
+    public var name: String { Self.names[id] ?? id }
     /// 0 to 1
     public var share: Double { topicsTotal > 0 ? Double(topicsDone) / Double(topicsTotal) : 0 }
     /// The numbers under the bar, then each test's mark.
@@ -72,7 +92,7 @@ public struct ClientCourse: Equatable, Sendable, Identifiable {
             ("Hints used", "\(hints)"),
             ("Videos played", "\(videos)"),
         ]
-        for t in tests { all.append((t.title, "\(t.got) of \(t.of)")) }
+        for t in tests { all.append((t.name, t.mark)) }
         return all.enumerated().map { Fact(id: $0.offset, name: $0.element.0, value: $0.element.1) }
     }
 
@@ -118,22 +138,33 @@ extension Clients {
         let lessons: [ClientCourse.Lesson] = (v["lessons"]?.array ?? []).prefix(60).compactMap { l in
             guard let first = part(l, "right", "tried"), let seconds = count(l, "seconds", most: 10_000_000), let hints = count(l, "hints") else { return nil }
             return ClientCourse.Lesson(title: clip(str(l, "title"), 120), topic: count(l, "topic", most: 1000), done: l["done"]?.bool == true,
-                                       seconds: seconds, right: first.0, tried: first.1, hints: hints)
+                                       seconds: seconds, right: first.0, tried: first.1, hints: hints,
+                                       from: moment(l, "from"), to: moment(l, "to"), doneAt: moment(l, "doneAt", day: true))
         }
-        let days: [ClientCourse.Day] = (v["days"]?.array ?? []).suffix(60).compactMap(day)
+        var seen: Set<String> = []
+        let days: [ClientCourse.Day] = (v["days"]?.array ?? []).suffix(60).compactMap(day).steady { $0.day < $1.day }.filter { seen.insert($0.day).inserted }
         return ClientCourse(id: id, at: at, topicsDone: topics.0, topicsTotal: topics.1, seconds: seconds, right: first.0, tried: first.1,
                             hints: hints, videos: videos, tests: tests, lessons: lessons, days: days)
     }
 
-    /// nil: one that makes no sense, which costs that day only
+    /// `2026-12-23T16:05`, or with `day` the day alone; anything else is not known
+    private static func moment(_ v: JSONValue, _ key: String, day: Bool = false) -> String? {
+        let s = str(v, key), n = s.utf8.count
+        guard n == 16 || (day && n == 10), let m = ClientActivity.Moment(s, .gmt), n == 10 || (m.minute != nil && s.utf8.dropFirst(10).first == 84) else { return nil }
+        return s
+    }
+
+    /// nil: one that makes no sense, which costs that day only (a part or a time that makes none, only itself)
     private static func day(_ v: JSONValue) -> ClientCourse.Day? {
         let day = str(v, "day")
         guard ClientActivity.isDay(day), let first = part(v, "right", "tried"), let seconds = count(v, "seconds", most: 86_400),
               let hints = count(v, "hints"), let videos = count(v, "videos") else { return nil }
-        let told: [JSONValue] = Array((v["times"]?.array ?? []).prefix(ClientActivity.mostSpans))
-        let times: [ClientActivity.Span] = told.compactMap(ClientActivity.span)
-        guard times.count == told.count else { return nil }
         let lessons: [String] = (v["lessons"]?.array ?? []).prefix(60).compactMap(\.string).map { clip($0, 120) }.filter { !$0.isEmpty }
-        return ClientCourse.Day(day: day, seconds: seconds, right: first.0, tried: first.1, hints: hints, videos: videos, times: times, lessons: lessons)
+        let parts: [ClientCourse.Part] = (v["parts"]?.array ?? []).prefix(60).compactMap { x in
+            let lesson = clip(str(x, "lesson"), 120)
+            guard !lesson.isEmpty, let first = part(x, "right", "tried"), let seconds = count(x, "seconds", most: 86_400) else { return nil }
+            return ClientCourse.Part(lesson: lesson, seconds: seconds, times: ClientActivity.spans(x["times"]), right: first.0, tried: first.1)
+        }
+        return ClientCourse.Day(day: day, seconds: seconds, right: first.0, tried: first.1, hints: hints, videos: videos, times: ClientActivity.spans(v["times"]), lessons: lessons, parts: parts)
     }
 }

@@ -2,6 +2,8 @@
 import XCTest
 import UIKit
 
+// covers: NC/ClientsActivityWords.swift, NC/ClientsSittings.swift, NC/ClientsLessons.swift, NC/ClientsKnown.swift
+
 /// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a client's overview, a person's talk, several
 /// drafts (opened, edited, reverted, put away and put back), a new reply, a request opened in place and its chat, the updates. Nothing here can go to a client: the page
 /// has no Send. Screenshots are "clients-…" (iPad) and "phone-clients-…" (iPhone), in light and dark.
@@ -346,7 +348,8 @@ class ClientsTests: XCTestCase {
         shot("26-person")
     }
 
-    /// When someone uses Nexus and how much: the G14 away at first, all of Nexus, a day opened, then the course and a day of it.
+    /// When someone uses Nexus and how much: the G14 away at first, all of Nexus with its newest day open, earlier days and what they use, then the
+    /// course: its card, a lesson opened, and its days.
     func testActivity() {
         launch(dark: false, ["-NexusTestClientsBoard", "-NexusTestHubAway"])
         activity(away: true)
@@ -357,30 +360,35 @@ class ClientsTests: XCTestCase {
         activity(away: false)
     }
 
-    private func activity(away: Bool) {
-        openClients("mila")
-        press("client-person-mila", "Mila isn't in the list")
+    /// Someone whose app is from before it told the days: one quiet line, never an empty page.
+    func testActivityNotKnownYet() {
+        launch(dark: false, ["-NexusTestClientsBoard"])
+        openActivity("tomas")
+        let known = piece("client-activity-known")
+        XCTAssertTrue(known.waitForExistence(timeout: 10), "it doesn't say what isn't known")
+        XCTAssertTrue(known.label.contains("2 of 10 topics done in the 10-hour intro to physics. When they use Nexus shows here once"), known.label)
+        XCTAssertFalse(piece("client-activity-empty").exists)
+        shot("37-activity-known")
+        openCourse()
+        XCTAssertTrue(known.waitForExistence(timeout: 5), "the course doesn't say what isn't known")
+        XCTAssertTrue(known.label.contains("When each lesson was done shows here once"), known.label)
+        shot("38-activity-known-course")
+    }
+
+    private func openActivity(_ person: String) {
+        openClients(person)
+        press("client-person-\(person)", "\(person) isn't in the list")
         // a wide window has it beside the talk
         let computers = button("client-computers")
         if computers.waitForExistence(timeout: 6) { computers.tap() }
-        XCTAssertTrue(piece("client-activity").waitForExistence(timeout: 10), "no Activity on her page")
-        if away {
-            XCTAssertTrue(piece("client-activity-problem").waitForExistence(timeout: 10), "it doesn't say the G14 is away")
-            shot("30-activity-away")
-            press("client-activity-again", "no Try again")
-        }
-        let last = app.staticTexts["client-activity-last"].firstMatch
-        XCTAssertTrue(last.waitForExistence(timeout: 10), "it doesn't say when she was here last")
-        XCTAssertTrue(last.label.hasPrefix("Last here yesterday, 4:00 to 4:50 PM"), last.label)
-        shot("31-activity")
-        openDay("1 hour 15 minutes")
-        XCTAssertTrue(did("Planner").waitForExistence(timeout: 5), "the day doesn't say which screens")
-        shot("32-activity-day")
+        XCTAssertTrue(piece("client-activity").waitForExistence(timeout: 10), "no Activity on their page")
+    }
 
-        // the course: beside All of Nexus, or in its menu where the column is narrow
+    /// the course: beside All of Nexus, or in its menu where the column is narrow
+    private func openCourse() {
         let name = "10-hour intro to physics"
         let choice = piece("client-activity-choice")
-        for _ in 0..<8 where !(choice.exists && choice.isHittable) { drag(up: false) }
+        for _ in 0..<14 where !(choice.exists && choice.isHittable) { drag(up: false) }
         let segment = app.segmentedControls.buttons[name].firstMatch
         if segment.exists { segment.tap() } else {
             choice.tap()
@@ -388,24 +396,65 @@ class ClientsTests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 5), "the course isn't in the menu")
             row.tap()
         }
-        XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8), "the course's card isn't after its days")
-        XCTAssertTrue(last.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.label)
-        shot("33-activity-course")
-        openDay("21 minutes")
-        XCTAssertTrue(did("Constant acceleration").waitForExistence(timeout: 5), "the day doesn't say which lessons")
-        shot("34-activity-course-day")
+        XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8), "the course's card isn't there")
     }
 
-    private func did(_ words: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: "client-activity-did").matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    private func activity(away: Bool) {
+        openActivity("mila")
+        if away {
+            XCTAssertTrue(piece("client-activity-problem").waitForExistence(timeout: 10), "it doesn't say the G14 is away")
+            shot("30-activity-away")
+            press("client-activity-again", "no Try again")
+        }
+        // (with the G14 away her course's days are there already, under another time)
+        let last = app.staticTexts.matching(identifier: "client-activity-last")
+        XCTAssertTrue(last.matching(NSPredicate(format: "label BEGINSWITH %@", "Last here yesterday, 4:38 to 5:21 PM")).firstMatch.waitForExistence(timeout: 10), "it doesn't say when she was here last")
+        XCTAssertTrue(activityPart("client-activity-fact", "Usually on").exists, "it doesn't say when she is usually on")
+        XCTAssertFalse(piece("client-activity-known").exists, "nothing is missing")
+        shot("31-activity")
+        // the newest day is open
+        let lesson = activityPart("client-activity-line", "Constant acceleration")
+        XCTAssertTrue(lesson.waitForExistence(timeout: 5), "the day doesn't say which lesson she worked on")
+        scroll(to: lesson)
+        XCTAssertTrue(activityPart("client-activity-line", "Planner").label.contains("4 tasks ticked"), "nor what she did where")
+        shot("32-activity-day")
+        let earlier = button("client-activity-earlier")
+        scroll(to: earlier)
+        let days = app.buttons.matching(identifier: "client-activity-day"), before = days.count
+        earlier.tap()
+        XCTAssertTrue(gone(earlier), "there are more days still")
+        XCTAssertGreaterThan(days.count, before, "no earlier day came")
+        scroll(to: piece("client-activity-action"))
+        XCTAssertTrue(activityPart("client-activity-place", "10-hour intro to physics").exists, "the course isn't among what she uses")
+        shot("33-activity-uses")
+
+        openCourse()
+        XCTAssertTrue(activityPart("client-activity-fact", "Last worked on").exists, "it doesn't say when she worked on it last")
+        shot("34-activity-course")
+        let graphs = activityPart("client-course-lesson", "Motion as graphs")
+        scroll(to: graphs)
+        XCTAssertTrue(graphs.label.contains("8:27 PM"), graphs.label)
+        graphs.tap()
+        XCTAssertTrue(piece("client-course-sat").waitForExistence(timeout: 5), "the lesson doesn't open on each time")
+        shot("35-activity-lesson")
+        let own = activityPart("client-activity-line", "Constant acceleration")
+        scroll(to: own)
+        XCTAssertTrue(last.firstMatch.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.firstMatch.label)
+        shot("36-activity-course-day")
     }
 
-    private func openDay(_ words: String) {
-        let day = app.buttons.matching(identifier: "client-activity-day").matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-        XCTAssertTrue(day.waitForExistence(timeout: 5), "no day of \(words)")
+    private func activityPart(_ id: String, _ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    private func gone(_ e: XCUIElement) -> Bool {
+        XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: e)], timeout: 5) == .completed
+    }
+
+    private func scroll(to e: XCUIElement) {
         let w = app.windows.firstMatch
-        for _ in 0..<8 where !(day.isHittable && day.frame.maxY < w.frame.maxY - 60) { drag(up: true) }
-        day.tap()
+        for _ in 0..<14 where !(e.exists && e.isHittable && e.frame.maxY < w.frame.maxY - 80) { drag(up: true) }
+        XCTAssertTrue(e.exists && e.isHittable, "can't scroll to \(e)")
     }
 
     /// Scrolls what Activity is in: the sheet, or the column at the right of a wide window.
@@ -622,9 +671,8 @@ class ClientsTests: XCTestCase {
             XCTAssertTrue(done.waitForExistence(timeout: 8), "the computers didn't open")
             XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 5), "her course doesn't show")
             shot("6-computers")
-            reachInSheet(button("client-course-each"))
-            press("client-course-each", "no Each lesson")
-            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-course-lesson").firstMatch.waitForExistence(timeout: 5), "the lessons didn't open")
+            reachInSheet(piece("client-course-lesson"))
+            XCTAssertTrue(piece("client-course-lesson").waitForExistence(timeout: 5), "her lessons don't show")
             shot("12-lessons")
             done.tap()
         }
