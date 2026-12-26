@@ -53,6 +53,8 @@ struct MoneyView: View {
             if let problem { ProblemNote(what: problem).padding(.horizontal, 16).padding(.bottom, 8) }
         }
         .navigationTitle("Money")
+        // a large title left an empty band above the switch on the iPhone
+        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $place) { p in
             switch p {
             case .stream(let id):

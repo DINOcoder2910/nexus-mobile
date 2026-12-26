@@ -88,7 +88,10 @@ class MoneyPadTests: XCTestCase {
         let amount = app.textFields["income-amount"].firstMatch
         XCTAssertTrue(down(to: amount), "no place to log what came in")
         // well inside the screen: at its very edge the tap missed the box
-        if amount.frame.maxY > app.windows.firstMatch.frame.height * 0.7 { page().swipeUp(velocity: .slow) }
+        if amount.frame.maxY > app.windows.firstMatch.frame.height * 0.7 {
+            // a quarter of the screen, held at the end: a swipe carried it up under the switch
+            page().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 0.05, thenDragTo: page().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
         amount.tap()
         if !app.keyboards.firstMatch.waitForExistence(timeout: 4) { amount.tap() }
         amount.typeText("24.50")
@@ -214,17 +217,25 @@ class MoneyPadTests: XCTestCase {
     }
 
     /// slow swipes until it is on the page (a list has only the rows near the screen)
+    /// under the switch that stays at the top (Streams, Experiments, Messages): XCTest calls it hittable, but the tap goes to the switch
+    func behindSwitch(_ e: XCUIElement) -> Bool {
+        let bar = el("money-part")
+        return bar.exists && e.identifier != "money-part" && e.frame.minY < bar.frame.maxY && e.frame.maxY > bar.frame.minY - 60
+    }
+
     func down(to e: XCUIElement) -> Bool {
         for _ in 0..<8 {
-            if e.waitForExistence(timeout: 2) && e.isHittable { return true }
-            page().swipeUp(velocity: .slow)
+            if e.waitForExistence(timeout: 2) && e.isHittable {
+                if !behindSwitch(e) { return true }
+                page().swipeDown(velocity: .slow)
+            } else { page().swipeUp(velocity: .slow) }
         }
         return e.exists
     }
 
     func up(to e: XCUIElement) -> Bool {
         for _ in 0..<8 {
-            if e.waitForExistence(timeout: 2) && e.isHittable { return true }
+            if e.waitForExistence(timeout: 2) && e.isHittable && !behindSwitch(e) { return true }
             page().swipeDown(velocity: .slow)
         }
         return e.exists
