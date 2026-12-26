@@ -71,6 +71,7 @@ jobs:
       - name: Build and try
         env:
           CLOUD_SECRET: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_TOKEN }}
           WHAT: ${{ needs.what.outputs.what }}
           VERSION: ${{ needs.what.outputs.version }}
           TO: ${{ needs.what.outputs.to }}
