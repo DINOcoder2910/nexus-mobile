@@ -1560,7 +1560,7 @@
       }
     },
     {
-      "ask": "boardName",
+      "ask": "nameOfBoard",
       "args": {
         "task": {
           "id": "t-1",
@@ -1573,7 +1573,7 @@
       "expect": "t-1 A mayor's speech rebuilt.board"
     },
     {
-      "ask": "boardName",
+      "ask": "nameOfBoard",
       "args": {
         "task": {
           "id": "t-3",
@@ -1584,7 +1584,7 @@
       "expect": "t-3 One two three four five six.board"
     },
     {
-      "ask": "boardText",
+      "ask": "textOfBoard",
       "args": {
         "task": {
           "id": "t-1",
@@ -1597,7 +1597,7 @@
       "expect": "**A mayor's speech: rebuilt** (speech)\n\n*How does the speaker unite?*\n\nFriends, we rebuild.  \nTogether.\n\nNow."
     },
     {
-      "ask": "boardText",
+      "ask": "textOfBoard",
       "args": {
         "task": {
           "id": "t-3",

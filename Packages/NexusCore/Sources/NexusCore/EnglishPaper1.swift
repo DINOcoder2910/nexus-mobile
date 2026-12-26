@@ -124,7 +124,7 @@ public enum EnglishP1 {
     }
 
     /// The board a text is annotated on: `<text id> <title>.board` under annotations/, the name the laptop looks for.
-    public static func boardName(_ t: Text) -> String { English.rules.text("boardName", ["task": task(t)]) }
+    public static func boardName(_ t: Text) -> String { English.rules.text("nameOfBoard", ["task": task(t)]) }
     /// a text as practice.yaml has it (one shown by its first words has no title there)
     private static func task(_ t: Text) -> JSONValue {
         .words(["id": t.id, "title": t.title == unnamed(t.passage) ? "" : t.title, "kind": t.kind, "passage": t.passage, "guiding": t.guiding])
@@ -136,7 +136,7 @@ public enum EnglishP1 {
     }
 
     /// The text as a board's text block, as the laptop makes it: the title and kind, the guiding question, then the paragraphs.
-    public static func boardText(_ t: Text) -> String { English.rules.text("boardText", ["task": task(t)]) }
+    public static func boardText(_ t: Text) -> String { English.rules.text("textOfBoard", ["task": task(t)]) }
 
     // MARK: the plans Claude checked
 
