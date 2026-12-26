@@ -350,7 +350,7 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
             // only what is inside the data folder
             if file.path.hasPrefix(folder.standardizedFileURL.path + "/") {
                 data = try? Data(contentsOf: file)
-                type = Self.mime(file.pathExtension)
+                type = WebPageHost.mime(file.pathExtension)
             }
         }
         guard let data else {
