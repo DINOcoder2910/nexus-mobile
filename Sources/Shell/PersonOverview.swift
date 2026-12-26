@@ -491,13 +491,8 @@ private struct PersonTimelineList: View {
 
 /// A kept thing opened by its path, from a page that holds only its title.
 private struct KeptThing: View {
-    @Environment(NexusStore.self) private var store
     let path: String
     var body: some View {
-        if let t = try? FolderAccess.read(store.folder.appendingPathComponent(path)) {
-            BrainItemPage(item: Brain.parseItem(path: path, text: t), pages: [], items: [])
-        } else {
-            EmptyNote(title: "This is no longer in your Brain", icon: "questionmark.circle")
-        }
+        CardPage(id: path, go: { PagePushes.ask($0) })
     }
 }

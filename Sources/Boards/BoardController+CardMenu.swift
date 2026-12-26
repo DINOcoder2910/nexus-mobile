@@ -25,7 +25,7 @@ extension BoardController {
         var first: [UIMenuElement] = []
         if !readOnly { first.append(row("Edit", "pencil", "card-edit-it", off: gone) { $0.openCardEditor(id) }) }
         let inBrain: Bool = n.map { $0.path.hasPrefix("brain/") && !$0.id.isEmpty } ?? false
-        first.append(row(inBrain ? "Open in Brain" : "Open the note", inBrain ? "brain" : "doc.text", "card-open", off: gone) { $0.openCardNote(id) })
+        first.append(row(inBrain ? "Open the card" : "Open the note", inBrain ? "note.text" : "doc.text", "card-open", off: gone) { $0.openCardNote(id) })
         first.append(row("On these boards…", "rectangle.on.rectangle", "card-boards", off: gone) { b in
             // (the menu that is closing goes first)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { b.showCardBoards(id, at: b.cardFoot(id)) }
@@ -113,9 +113,11 @@ extension BoardController {
         toast("A text block of this board now; the card itself stays in your Brain", hold: 3)
     }
 
-    /// The note itself, over the board: its Brain page, with its topics and where it came from.
+    /// The card's own page over the board (Sources/Cards/CardPage.swift): what is typed there shows here as the sheet goes. A note from
+    /// outside the Brain is only read.
     func openCardNote(_ id: String) {
         guard let n = cards.notes[id], let store else { return }
+        if n.path.hasPrefix("brain/"), !n.id.isEmpty { openCardPage(n, store); return }
         guard let text = try? FolderAccess.read(root.appendingPathComponent(n.path)) else { toast(CardLook.gone); return }
         let page = NavigationStack {
             BrainItemPage(item: Brain.parseItem(path: n.path, text: text), pages: [], items: [])
@@ -124,6 +126,26 @@ extension BoardController {
         let host = UIHostingController(rootView: page.environment(store).tint(Theme.accent))
         host.modalPresentationStyle = Device.isPhone ? .pageSheet : .formSheet
         present(host, animated: true)
+    }
+
+    private func openCardPage(_ n: CardNote, _ store: NexusStore) {
+        saveNow()
+        let before: Task<Void, Never> = cards.saving
+        Task { [weak self] in
+            await before.value // (what the board's own editor is saving is in the file by then)
+            guard let self else { return }
+            let page = NavigationStack {
+                CardPage(id: n.id, over: { [weak self] then in
+                    guard let self, self.presentedViewController != nil else { then(); return }
+                    self.dismiss(animated: true, completion: then)
+                }, go: { PagePushes.ask($0) })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { [weak self] in self?.dismiss(animated: true) }.accessibilityIdentifier("card-page-done") } }
+                    .onDisappear { [weak self] in self?.readCards() }
+            }
+            let host = UIHostingController(rootView: page.environment(store).tint(Theme.accent))
+            host.modalPresentationStyle = .pageSheet
+            self.present(host, animated: true)
+        }
     }
 
     // MARK: on another board

@@ -197,7 +197,7 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "A video on entropy")).firstMatch.exists, "the video")
         shot("brain-ipad-kept-light")
         kept.tap()
-        XCTAssertTrue(app.staticTexts["brain.item.title"].firstMatch.waitForExistence(timeout: 10), "the item didn't open")
+        XCTAssertTrue(app.descendants(matching: .any)["card-title"].firstMatch.waitForExistence(timeout: 10), "the item didn't open")
         shot("brain-ipad-item-light")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let show = app.segmentedControls["brain.show"].firstMatch

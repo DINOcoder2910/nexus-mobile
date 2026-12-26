@@ -254,7 +254,7 @@ struct BrainView: View {
     }
 
     private func itemLink(_ x: Brain.Item) -> some View {
-        NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x, wide: wide) }
+        NavigationLink { CardPage(id: x.id, go: { PagePushes.ask($0) }) } label: { BrainRow(item: x, wide: wide) }
     }
 
     @ViewBuilder private func nothing(later: Bool, research: Bool) -> some View {
@@ -576,7 +576,7 @@ struct BrainRow: View {
     }
 }
 
-/// A kept thing in full: when and where from, the photo, the words, the link, and its people and topics (each opens its page).
+/// A note read in full where it can't be changed as a card (a board's note from outside the Brain, a PDF's card): when and where from, the photo, the words, the link, and its people and topics (each opens its page).
 struct BrainItemPage: View {
     @Environment(NexusStore.self) private var store
     let item: Brain.Item
@@ -725,7 +725,7 @@ struct BrainTopicPage: View {
             }
             Section(linked.count == 1 ? "1 thing kept" : "\(linked.count) things kept") {
                 ForEach(linked) { x in
-                    NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+                    NavigationLink { CardPage(id: x.id, go: { PagePushes.ask($0) }) } label: { BrainRow(item: x) }
                 }
             }
         }

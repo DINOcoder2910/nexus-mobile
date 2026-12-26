@@ -96,6 +96,8 @@ enum LinkOpen {
     @MainActor
     private static func file(_ path: String, store: NexusStore, show: (Screen) -> Void) {
         guard !path.isEmpty else { return }
+        // (a kept thing: its own page, not its file)
+        if path.hasPrefix("brain/"), path.hasSuffix(".md"), path.filter({ $0 == "/" }).count == 1 { show(.card(path)); return }
         store.fileOpen = path
         show(.files((path as NSString).deletingLastPathComponent))
     }

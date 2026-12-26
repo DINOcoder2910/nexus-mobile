@@ -48,6 +48,7 @@ extension Screen {
         case "books": return .books
         case "library": return .library
         case "cards": return .cards(.all)
+        case "card": return BrainFiles.read(store.folder).items.first.map { .card($0.id) }
         case "dayPage": return .dayPage(store.today)
         case "voice": return .voice
         case "studio": return .studio("")
