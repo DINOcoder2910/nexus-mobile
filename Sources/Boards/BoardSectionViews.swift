@@ -9,35 +9,11 @@ enum SectionLook {
     static let font = UIFont.nx(13, .semibold)
     static let countFont = UIFont.nx(12, .medium)
 
-    static func hue(_ c: CardColor?) -> UIColor {
-        let hex: String
-        switch c {
-        case .yellow: hex = "#E2B007"
-        case .green: hex = "#3FA45B"
-        case .blue: hex = "#3D7BE0"
-        case .pink: hex = "#DE5C9D"
-        case .orange: hex = "#E8833A"
-        case .purple: hex = "#8A63D2"
-        case .red: hex = "#D9483B"
-        case .grey: hex = "#77776F"
-        case nil: hex = "#8A8A82"
-        }
-        return BlockLook.rgb(hex)
-    }
-
-    private static func mix(_ a: UIColor, _ part: CGFloat, _ hex: String) -> UIColor {
-        let b: UIColor = BlockLook.rgb(hex)
-        var x: (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) = (0, 0, 0, 0), y: (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) = (0, 0, 0, 0)
-        a.getRed(&x.r, green: &x.g, blue: &x.b, alpha: &x.a)
-        b.getRed(&y.r, green: &y.g, blue: &y.b, alpha: &y.a)
-        let q: CGFloat = 1 - part
-        return UIColor(red: x.r * part + y.r * q, green: x.g * part + y.g * q, blue: x.b * part + y.b * q, alpha: 1)
-    }
-
+    static func hue(_ c: CardColor?) -> UIColor { BoardPalette.hue(c) }
     static func fill(_ c: CardColor?, dark: Bool, lit: Bool) -> UIColor { hue(c).withAlphaComponent(lit ? 0.22 : dark ? 0.14 : 0.09) }
-    static func solid(_ c: CardColor?, dark: Bool) -> UIColor { dark ? mix(hue(c), 0.28, "#1C1C1E") : mix(hue(c), 0.17, "#FFFFFF") }
-    static func line(_ c: CardColor?, dark: Bool) -> UIColor { dark ? mix(hue(c), 0.55, "#1C1C1E") : mix(hue(c), 0.48, "#FFFFFF") }
-    static func ink(_ c: CardColor?, dark: Bool) -> UIColor { dark ? mix(hue(c), 0.42, "#FFFFFF") : mix(hue(c), 0.58, "#000000") }
+    static func solid(_ c: CardColor?, dark: Bool) -> UIColor { BoardPalette.solid(hue(c), dark: dark) }
+    static func line(_ c: CardColor?, dark: Bool) -> UIColor { BoardPalette.line(hue(c), dark: dark) }
+    static func ink(_ c: CardColor?, dark: Bool) -> UIColor { BoardPalette.ink(hue(c), dark: dark) }
 
     /// A colour's dot, for the bar and its menu.
     static func dot(_ c: CardColor?, size: CGFloat = 20) -> UIImage {
