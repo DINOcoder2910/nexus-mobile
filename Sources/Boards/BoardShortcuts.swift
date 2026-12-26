@@ -24,6 +24,11 @@ final class BoardNavigationController: UINavigationController {
         // a mind map's node picked: its keys, and letters are its words (MindMapTools.swift)
         var out: [UIKeyCommand] = b.mapKeyCommands(#selector(runMapKey(_:)))
         let map: Bool = !out.isEmpty || b.maps.typing != nil
+        // the laptop's keys for Focus: F, and Esc ends it
+        if !map, b.writing == nil {
+            if b.focused.on { out.append(UIKeyCommand(title: "End Focus", action: #selector(endFocus), input: UIKeyCommand.inputEscape)) }
+            out.append(UIKeyCommand(title: "Focus", action: #selector(toggleFocus), input: "f"))
+        }
         for s in ShortcutCenter.shared.ipad.shortcuts where s.scope == "board" && s.kind == .key && b.canRunShortcut(s.id) {
             for k in s.keys {
                 if let c = KeyMap.keyCommand(k, title: s.name, id: s.id, action: #selector(runKey(_:))), !map || !c.modifierFlags.subtracting(.shift).isEmpty { out.append(c) }
@@ -54,6 +59,8 @@ final class BoardNavigationController: UINavigationController {
     @objc func runMapKey(_ c: UIKeyCommand) {
         if let id = c.propertyList as? String { board?.runMapKey(id) }
     }
+    @objc func toggleFocus() { board?.toggleFocus() }
+    @objc func endFocus() { board?.endFocus() }
     @objc func nextPage() { board?.goToSibling(1) }
     @objc func previousPage() { board?.goToSibling(-1) }
     @objc func nextQuestion() { board?.goQuestion(1) }

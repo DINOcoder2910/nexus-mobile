@@ -2,14 +2,9 @@ import UIKit
 import NexusCore
 
 /// The minimap (nexus desktop/src/board/minimap.tsx): the whole board small, bottom right, with the view as a frame. A tap or a drag on
-/// it goes there. Only the iPad has it: on an iPhone it would cover what it shows the way to. On or off is this device's own.
+/// it goes there. Only the iPad has it: on an iPhone it would cover what it shows the way to. On or off is View › Options (BoardWay.swift).
 final class BoardMinimap: UIView {
     static let size = CGSize(width: 184, height: 122)
-    private static let key = "board.minimap"
-    static var on: Bool {
-        get { UserDefaults.standard.bool(forKey: key) }
-        set { UserDefaults.standard.set(newValue, forKey: key) }
-    }
 
     weak var board: BoardController?
     private let sheet = MinimapPaper()
@@ -157,20 +152,9 @@ private final class MinimapPaper: UIView {
 }
 
 extension BoardController {
-    func minimapAction() -> UIAction {
-        let a = UIAction(title: "Minimap", image: UIImage(systemName: "map"), state: BoardMinimap.on ? .on : .off) { [weak self] _ in self?.flipMinimap() }
-        a.accessibilityIdentifier = "minimap-btn"
-        return a
-    }
-    func flipMinimap() {
-        BoardMinimap.on.toggle()
-        placeMinimap()
-        bar.refresh()
-    }
-
     /// Made, put in its corner or taken away; not where the pane is too narrow for it.
     func placeMinimap() {
-        let want: Bool = BoardMinimap.on && !Device.isPhone && !replay && !solving && view.bounds.width >= 520
+        let want: Bool = BoardWay.minimap.on && !Device.isPhone && !replay && !solving && view.bounds.width >= 520
         guard want else { minimap?.removeFromSuperview(); minimap = nil; return }
         let m: BoardMinimap
         if let had = minimap { m = had } else {

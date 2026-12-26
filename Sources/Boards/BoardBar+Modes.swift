@@ -13,7 +13,7 @@ enum BarMode: Int, CaseIterable {
 ///   zoom pills, undo, redo and the board's buttons; the row under it holds the switch's choice. Draw: the tools, every colour and
 ///   every size, always in view for one-tap switching, the tool's own options, the picked item's actions, and ︿ to fold.
 ///   Insert: text, a picture, a PDF printout, a scan, shapes, Insert space, a tool card, Mark as question. View: the background, dark board,
-///   fingers, the ruler, the quick ring, contents, hiding the bars.
+///   fingers, the ruler, the quick ring, focus, contents, options, hiding the bars.
 /// - **folded (B)**: one bar: "Draw ▾" (its menu switches to Insert or View, which opens the bar again), the tools, the first four
 ///   colours and two sizes, undo, redo, ⋯ and ﹀. The rest of the colours and sizes are a tap on ﹀ away. Swipe the bar up to
 ///   fold it, down to open it; it stays as you left it (UserDefaults).
@@ -420,14 +420,15 @@ extension BoardBar {
                 b?.toolChanged()
             })!)
         }
+        let focus = rowButton(b.focusAction())!
+        focus.accessibilityIdentifier = "focus-btn"
+        rowStack.addArrangedSubview(focus)
         let contents = rowButton(b.contentsAction())!
         contents.accessibilityIdentifier = "contents-btn"
         rowStack.addArrangedSubview(contents)
-        if !Device.isPhone {
-            let map = rowButton(b.minimapAction())!
-            map.accessibilityIdentifier = "minimap-btn"
-            rowStack.addArrangedSubview(map)
-        }
+        let ways = rowButton(b.wayMenu())!
+        ways.accessibilityIdentifier = "view-options"
+        rowStack.addArrangedSubview(ways)
         let list = rowButton(b.cardsListAction())!
         list.accessibilityIdentifier = "cards-panel"
         rowStack.addArrangedSubview(list)

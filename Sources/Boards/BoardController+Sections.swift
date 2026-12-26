@@ -384,14 +384,22 @@ extension BoardController {
         if over { sections.grab = nil }
         switch grab {
         case .move:
-            if g.state == .began { liftSection(it) }
-            if !over { shiftGroup(dx, dy); placeSectionTools(); return true }
-            let moved: MoverDrag? = dropGroup(Double(dx), Double(dy), keep: g.state == .ended)
+            if g.state == .began {
+                liftSection(it)
+                beginLineUp(moverDrag?.ids ?? [it.id], from: box(of: it))
+            }
+            let to = linedUp(Double(dx), Double(dy))
+            if !over { shiftGroup(CGFloat(to.dx), CGFloat(to.dy)); placeSectionTools(); return true }
+            let moved: MoverDrag? = dropGroup(to.dx, to.dy, keep: g.state == .ended)
+            endLineUp()
             endLanding(keep: moved != nil)
             placeSectionTools()
         case .size(let edge, let from, let before):
-            guard let i = content.items.firstIndex(where: { $0.id == it.id }) else { return true }
-            let b = g.state == .cancelled || g.state == .failed ? BoardSections.box(from) : BoardSections.resized(BoardSections.box(from), edge, Double(dx), Double(dy))
+            guard let i = content.items.firstIndex(where: { $0.id == it.id }) else { endLineUp(); return true }
+            if g.state == .began { beginLineUp(sectionHolds([it.id]).items.union([it.id]), from: box(of: from)) }
+            let to = linedUp(Double(dx), Double(dy), can: BoardController.sides(edge))
+            if over { endLineUp() }
+            let b = g.state == .cancelled || g.state == .failed ? BoardSections.box(from) : BoardSections.resized(BoardSections.box(from), edge, to.dx, to.dy)
             content.items[i] = it.with("x", .number(b.x0)).with("y", .number(b.y0)).with("w", .number(b.w)).with("h", .number(b.h))
             if !over { drawSection(content.items[i]); placeSectionTools(); arrowsMoved([it.id]); return true }
             rebuildItems()

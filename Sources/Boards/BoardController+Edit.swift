@@ -193,11 +193,12 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             if !resize, BoardCards.isCard(it) || BoardOnBoard.isBoard(it) { beginCardMove(it, grab: start, finger: g.location(in: view)); return }
             drag = Drag(id: id, resize: resize, start: it, startSize: textSizes[id] ?? b.size, before: (content.items, content.texts))
             if !resize { beginLanding(landingThings(items: [id]), moving: [id]) }
+            if !resize || !BoardController.sizedSides(it).isEmpty { beginLineUp(goingWith(it), from: b) }
         case .changed:
             if cards.move != nil { moveCard(to: g.location(in: view)); return }
             guard let d = drag, let i = content.items.firstIndex(where: { $0.id == d.id }) else { return }
             let t = g.translation(in: canvas)
-            let dx = Double(t.x / z), dy = Double(t.y / z)
+            let (dx, dy) = linedUp(Double(t.x / z), Double(t.y / z), can: d.resize ? BoardController.sizedSides(d.start) : .all)
             content.items[i] = d.resize ? resized(d, dx, dy) : d.start.with("x", .number(d.start.x + dx)).with("y", .number(d.start.y + dy))
             if !d.resize { moveLanding(dx: dx, dy: dy) }
             if !d.resize, d.start.type == "pdf" { movePageBlocks(of: d.id, from: d.before.0, dx: dx, dy: dy) }
@@ -209,8 +210,10 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             if let i = content.items.firstIndex(where: { $0.id == d.id }) {
                 // the laptop keeps places to 2 decimals; whole units read better
                 let it = content.items[i]
-                content.items[i] = it.with("x", .number(it.x.rounded())).with("y", .number(it.y.rounded()))
+                let x: Double = BoardCards.landed(it.x, linedUp: !d.resize && lineUp.restsX), y: Double = BoardCards.landed(it.y, linedUp: !d.resize && lineUp.restsY)
+                content.items[i] = it.with("x", .number(x)).with("y", .number(y))
             }
+            endLineUp()
             registerItemsUndo(d.before, d.resize ? "Resize" : "Move")
             rebuildItems()
             followInkMarks() // ink attached to the block's words moves with it
@@ -220,6 +223,12 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         default:
             break
         }
+    }
+
+    /// A thing and the blocks written on its pages, which move as it does.
+    private func goingWith(_ it: BoardItem) -> Set<String> {
+        guard it.type == "pdf" else { return [it.id] }
+        return Set(content.items.filter { $0.type == "text" && $0.string("on") == it.id }.map(\.id)).union([it.id])
     }
 
     func resized(_ d: Drag, _ dx: Double, _ dy: Double) -> BoardItem {

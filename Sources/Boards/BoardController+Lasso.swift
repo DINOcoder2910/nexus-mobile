@@ -100,10 +100,12 @@ extension BoardController {
     @objc func moverDragged(_ g: UIPanGestureRecognizer) {
         let z = max(canvas.zoomScale, 0.1)
         let t = g.translation(in: view)
-        let dx = t.x / z, dy = t.y / z
+        if g.state == .began { beginMove() }
+        let to = linedUp(Double(t.x / z), Double(t.y / z))
+        let dx = CGFloat(to.dx), dy = CGFloat(to.dy)
         switch g.state {
         case .began:
-            beginMove()
+            break
         case .changed:
             guard moverDrag != nil else { return }
             shiftGroup(dx, dy)
@@ -111,7 +113,7 @@ extension BoardController {
             CATransaction.setDisableActions(true)
             pickRing.setAffineTransform(CGAffineTransform(translationX: dx, y: dy))
             CATransaction.commit()
-            lassoMover.transform = CGAffineTransform(translationX: t.x, y: t.y)
+            lassoMover.transform = CGAffineTransform(translationX: dx * z, y: dy * z)
         case .ended:
             endMove(dx: Double(dx), dy: Double(dy), keep: true)
         default:
@@ -132,10 +134,12 @@ extension BoardController {
         let landers: [BoardSections.Thing] = landingThings(items: p.items, strokes: picked)
         liftGroup(items: p.items + held.items.subtracting(p.items).sorted(), strokes: picked.union(held.strokes))
         beginLanding(landers, moving: moverDrag?.ids ?? [])
+        beginLineUp(moverDrag?.ids ?? [], from: pickBox(p).offsetBy(dx: -offset.x, dy: -offset.y))
     }
 
     /// The finger lifted (keep) or the drag was called off: ink and items move together as one step of Undo, or all goes back.
     func endMove(dx: Double, dy: Double, keep: Bool) {
+        defer { endLineUp() }
         guard moverDrag != nil else { return }
         let p: LassoPick? = lassoPick
         CATransaction.begin()

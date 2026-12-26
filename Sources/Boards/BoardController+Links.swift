@@ -266,6 +266,7 @@ extension BoardController {
             btn.setTitleColor(on ? .white : c, for: .normal)
             btn.backgroundColor = on ? c : .white
             btn.layer.borderColor = c.cgColor
+            btn.alpha = focusAlpha(id)
             let w = max(22, CGFloat(String(n).count) * 7 + 14)
             btn.frame = CGRect(x: min(vis.maxX - w - 4, max(4, r.maxX - w / 2)), y: min(vis.maxY - 26, max(4, r.minY - 12)), width: w, height: 22)
         }
@@ -273,7 +274,7 @@ extension BoardController {
         // the links shown: those of the picked or pinned thing, the ones just made, or all of them
         let focusIds = Set([selected, links.pinned].compactMap { $0 })
         let shown = all.filter { l in
-            links.showAll || links.flash[l.id] != nil || focusIds.contains { BoardLinks.side(l, on: $0) != nil }
+            focused.has(l.id) && (links.showAll || links.flash[l.id] != nil || focusIds.contains { BoardLinks.side(l, on: $0) != nil })
         }
         let shownIds = Set(shown.map(\.id))
         links.grow = links.grow.filter { shownIds.contains($0.key) }

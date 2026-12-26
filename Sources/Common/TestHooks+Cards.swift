@@ -15,6 +15,7 @@ extension TestHooks {
         let args: [String] = ProcessInfo.processInfo.arguments
         // a dark window alone leaves the board light: it follows the device, not the window
         BoardTools.shared.dark = args.contains("-NexusTestDark") ? .always : .never
+        BoardWay.forget() // (what the test before switched)
         let day: String = Days.today()
         let book = "notebooks/Card boards"
         let redox: String = book + "/Redox reactions.board", paper: String = book + "/Paper 2 revision.board"

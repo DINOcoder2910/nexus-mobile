@@ -62,12 +62,14 @@ extension BoardController {
         LivePresence.shared.tell(board: path, what: "drawing")
         sourceRest()
         quickRing.writing(true)
+        focusPen(down: true)
     }
 
     /// Pencil up: the quick ring comes back a moment later.
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         pencilUpAt = CACurrentMediaTime()
         quickRing.writing(false)
+        focusPen(down: false)
     }
 
     /// Typing in a block (the block editor calls this on each change): the laptop shows "Typing on the iPad" on it.

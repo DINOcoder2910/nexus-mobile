@@ -35,6 +35,10 @@ enum BoardExport {
 
     /// The part `rect` of the board (board units) into `cg`, `k` points per unit.
     static func draw(_ b: BoardController, _ rect: CGRect, in cg: CGContext, k: CGFloat, page: CGRect) {
+        b.clearForPicture { drawClear(b, rect, in: cg, k: k, page: page) }
+    }
+
+    private static func drawClear(_ b: BoardController, _ rect: CGRect, in cg: CGContext, k: CGFloat, page: CGRect) {
         UIColor.white.setFill()
         cg.fill(page)
         // the sections' boxes are under everything, printouts too (their titles come with the things)

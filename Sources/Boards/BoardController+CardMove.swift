@@ -66,11 +66,6 @@ final class CardMove: NSObject {
     /// the finger, in the board's view: where it was first, and is
     let first: CGPoint
     var finger: CGPoint
-    /// what it can line up with (found again after the board scrolls)
-    var others: [BoardCards.Box]?
-    var guides: [BoardCards.Guide] = []
-    let lines = CAShapeLayer()
-    private let tick = UISelectionFeedbackGenerator()
     private weak var board: BoardController?
     private let view: UIView
     private var link: CADisplayLink?
@@ -88,12 +83,8 @@ final class CardMove: NSObject {
         before = (board.content.items, board.content.texts)
         shadow = (opacity: view.layer.shadowOpacity, radius: view.layer.shadowRadius, offset: view.layer.shadowOffset)
         super.init()
-        lines.fillColor = UIColor.clear.cgColor
-        lines.zPosition = 20
-        board.overWorld.layer.addSublayer(lines)
         view.layer.zPosition = 10
         CardMove.animate(0.16) { self.raised() }
-        tick.prepare()
         let l = CADisplayLink(target: self, selector: #selector(frame(_:)))
         l.add(to: .main, forMode: .common)
         link = l
@@ -119,11 +110,6 @@ final class CardMove: NSObject {
         view.center = CGPoint(x: p.x + s.width / 2, y: p.y + s.height / 2)
     }
 
-    func felt() {
-        tick.selectionChanged()
-        tick.prepare()
-    }
-
     @objc private func frame(_ l: CADisplayLink) {
         guard let board else { l.invalidate(); return }
         board.scrollUnderCard(sixtieths: (l.targetTimestamp - l.timestamp) * 60)
@@ -133,7 +119,7 @@ final class CardMove: NSObject {
     func end() {
         link?.invalidate()
         link = nil
-        let v: UIView = view, was = shadow, lines = lines
+        let v: UIView = view, was = shadow
         // (at its own size already, so nothing that lays it out from here on meets the bigger one)
         if !UIAccessibility.isReduceMotionEnabled { v.transform = CardMove.grown }
         CardMove.animate(0.18, {
@@ -142,11 +128,6 @@ final class CardMove: NSObject {
             v.layer.shadowRadius = was.radius
             v.layer.shadowOffset = was.offset
         }, done: { v.layer.zPosition = 0 })
-        if TestHooks.keepsCardLines {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { lines.removeFromSuperlayer() }
-        } else {
-            lines.removeFromSuperlayer()
-        }
     }
 }
 
@@ -188,6 +169,7 @@ extension BoardController {
         if selected != it.id { selected = it.id }
         cards.move = CardMove(it, view: v, grab: grab, finger: finger, board: self)
         beginLanding(landingThings(items: [it.id]), moving: [it.id])
+        beginLineUp([it.id], from: box(of: it))
         moveCard(to: finger)
     }
 
@@ -196,72 +178,23 @@ extension BoardController {
         m.finger = finger
         let z: CGFloat = max(canvas.zoomScale, 0.1)
         let c: CGPoint = canvas.convert(finger, from: view)
-        let size: CGSize = box(of: m.start).size
-        var x: Double = m.start.x + Double(c.x / z - offset.x - m.grab.x)
-        var y: Double = m.start.y + Double(c.y / z - offset.y - m.grab.y)
-        let others: [BoardCards.Box] = m.others ?? cardNeighbours(of: m.id)
-        m.others = others
-        let mine = BoardCards.Box(x: x, y: y, w: Double(size.width), h: Double(size.height))
-        let s = BoardCards.snap(mine, to: others, reach: Double(7 / z))
-        x += s.dx
-        y += s.dy
+        let went = linedUp(Double(c.x / z - offset.x - m.grab.x), Double(c.y / z - offset.y - m.grab.y))
+        let x: Double = m.start.x + went.dx, y: Double = m.start.y + went.dy
         content.items[i] = content.items[i].with("x", .number(x)).with("y", .number(y))
         let at = CGPoint(x: CGFloat(x) + offset.x, y: CGFloat(y) + offset.y)
-        let was: [BoardCards.Guide] = m.guides
-        m.guides = s.guides
         // onto a line, or off one: a short ease instead of a jump
-        if BoardCards.linesUp(s.guides, since: was) || BoardCards.linesUp(was, since: s.guides) {
-            CardMove.animate(0.08, { m.place(at: at) })
-        } else {
-            m.place(at: at)
-        }
-        if BoardCards.linesUp(s.guides, since: was) { m.felt() }
+        if lineUp.turned { CardMove.animate(0.08, { m.place(at: at) }) } else { m.place(at: at) }
         moveLanding(dx: x - m.start.x, dy: y - m.start.y)
-        drawCardLines(m)
         arrowsMoved([m.id])
+        farTitlesMoved([m.id])
         showSelection()
         paintLinks()
     }
 
-    /// The cards, blocks and pictures near the view: what a card can line up with.
-    private func cardNeighbours(of id: String) -> [BoardCards.Box] {
-        let v: CGRect = visibleBoard
-        let near: CGRect = v.insetBy(dx: -v.width * 0.15, dy: -v.height * 0.15)
-        var out: [BoardCards.Box] = []
-        for it in content.items where it.id != id && BoardController.setsOut(it) {
-            let b: CGRect = box(of: it)
-            guard b.width > 0, b.height > 0, near.intersects(b) else { continue }
-            out.append(BoardController.cardBox(b))
-        }
-        return out
-    }
-
-    /// Cards, blocks and pictures: what lines up, and what can be set out.
+    /// Cards, blocks and pictures: what can be set out.
     private static func setsOut(_ it: BoardItem) -> Bool { BoardCards.isCard(it) || it.type == "text" || it.type == "image" || MindMap.isMap(it) || BoardOnBoard.isBoard(it) }
-    private static func cardBox(_ r: CGRect) -> BoardCards.Box {
+    static func cardBox(_ r: CGRect) -> BoardCards.Box {
         BoardCards.Box(x: Double(r.minX), y: Double(r.minY), w: Double(r.width), h: Double(r.height))
-    }
-
-    private func drawCardLines(_ m: CardMove) {
-        let z: CGFloat = max(canvas.zoomScale, 0.1)
-        let over: CGFloat = 8 / z
-        let path = UIBezierPath()
-        for g in m.guides {
-            let at = CGFloat(g.at), from = CGFloat(g.from) - over, to = CGFloat(g.to) + over
-            if g.vertical {
-                path.move(to: CGPoint(x: at + offset.x, y: from + offset.y))
-                path.addLine(to: CGPoint(x: at + offset.x, y: to + offset.y))
-            } else {
-                path.move(to: CGPoint(x: from + offset.x, y: at + offset.y))
-                path.addLine(to: CGPoint(x: to + offset.x, y: at + offset.y))
-            }
-        }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        m.lines.strokeColor = Kit.ui.accent.resolvedColor(with: traitCollection).cgColor
-        m.lines.lineWidth = 1 / z
-        m.lines.path = path.cgPath
-        CATransaction.commit()
     }
 
     /// The finger is near an edge of the view: the board scrolls that way, the card staying under the finger. Only towards an edge it has
@@ -282,7 +215,7 @@ extension BoardController {
         let to = CGPoint(x: min(mostX, max(-room.left, now.x + CGFloat(px * steps))), y: min(mostY, max(-room.top, now.y + CGFloat(py * steps))))
         guard to != now else { return }
         canvas.contentOffset = to
-        m.others = nil
+        lineUp.others = nil
         moveCard(to: m.finger)
     }
 
@@ -291,12 +224,13 @@ extension BoardController {
         guard let m = cards.move else { return }
         cards.move = nil
         m.flat()
+        defer { endLineUp() }
         defer { endLanding(keep: false) } // (called off, or where it was)
         guard let i = content.items.firstIndex(where: { $0.id == m.id }) else { m.end(); return }
         var it: BoardItem = content.items[i]
         if keep {
-            let x: Double = BoardCards.landed(it.x, linedUp: m.guides.contains { $0.vertical })
-            let y: Double = BoardCards.landed(it.y, linedUp: m.guides.contains { !$0.vertical })
+            let x: Double = BoardCards.landed(it.x, linedUp: lineUp.restsX)
+            let y: Double = BoardCards.landed(it.y, linedUp: lineUp.restsY)
             it = it.with("x", .number(x)).with("y", .number(y))
         } else {
             it = it.with("x", .number(m.start.x)).with("y", .number(m.start.y))

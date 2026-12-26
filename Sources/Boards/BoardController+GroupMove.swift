@@ -34,7 +34,7 @@ extension BoardController {
     }
 
     /// Everything that is drawn of an item, for moving it without laying anything out.
-    private func viewsOf(_ id: String) -> [UIView] {
+    func viewsOf(_ id: String) -> [UIView] {
         if let p = pdfs[id] { return p.pieces }
         if let v = sections.views[id] { return [v.box, v.tab] }
         return itemViews[id].map { [$0] } ?? []
@@ -69,6 +69,7 @@ extension BoardController {
         }
         moverDrag = MoverDrag(before: before, indices: picked, strokes: all, items: items, marks: along.marks, views: views,
                               ids: blocks.union(along.marks), preview: preview)
+        if preview != nil { focused.ink.isHidden = true } // (its picture has them where they were)
     }
 
     /// The picked ink's picture over the board, the strokes themselves drawn clear.
@@ -107,6 +108,7 @@ extension BoardController {
         moveLanding(dx: Double(dx), dy: Double(dy))
         if content.items.contains(where: BoardLinks.isLink) { paintLinks() }
         arrowsMoved(d.ids, ink: d.strokes)
+        farTitlesMoved(d.ids)
     }
 
     /// Let go (`keep`), or called off. What moved, when it did: one step of Undo is in by then.
@@ -114,17 +116,19 @@ extension BoardController {
     func dropGroup(_ dx: Double, _ dy: Double, keep: Bool) -> MoverDrag? {
         guard let d = moverDrag else { return nil }
         moverDrag = nil
+        defer { focusStale() }
         d.preview?.removeFromSuperview()
         for v in d.views { v.view.transform = v.was }
         // the ink as it was (its ids are the ledger's), then moved in the files' form so ids and attachments stay
         shifting = true
         canvas.drawing = d.before
         shifting = false
-        let mx: Double = dx.rounded(), my: Double = dy.rounded()
+        let mx: Double = BoardCards.landed(dx, linedUp: lineUp.going && lineUp.restsX), my: Double = BoardCards.landed(dy, linedUp: lineUp.going && lineUp.restsY)
         guard keep, mx != 0 || my != 0 else {
             if dirty { changed() }
             paintLinks()
             arrowsMoved(d.ids, ink: d.strokes)
+            farTitlesMoved(d.ids)
             return nil
         }
         syncStrokes()

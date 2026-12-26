@@ -7,6 +7,10 @@ import NexusCore
 extension TestHooks {
     static var isSectionsRun: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestSections") }
 
+    /// `-NexusTestWay` (UITests/BoardWayPadTests, BoardWayPhoneTests): Options as they come, and the titles of a zoomed-out board can be
+    /// asked for. Not given as launch arguments: a value given there can't be changed by its switch.
+    static let isWayRun: Bool = ProcessInfo.processInfo.arguments.contains("-NexusTestWay")
+
     static func seedSections(_ c: inout BoardContent) {
         guard isSectionsRun else { return }
         let phone: Bool = Device.isPhone

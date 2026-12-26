@@ -93,7 +93,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var pdfs: [String: PdfPrintout] = [:]
     var itemViews: [String: UIView] = [:]
     var textSizes: [String: CGSize] = [:]
-    var selected: String? { didSet { sectionPicked(oldValue); showSelection(); updateBar(); paintLinks() } }
+    var selected: String? { didSet { sectionPicked(oldValue); showSelection(); updateBar(); paintLinks(); focusFollows() } }
 
     var offset = CGPoint(x: 1200, y: 1200)
     let pad: CGFloat = 1200
@@ -126,6 +126,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// finding your way (BoardContentsPanel.swift, BoardMinimap.swift)
     var contentsList: BoardContentsList?
     var minimap: BoardMinimap?
+    /// all but what is picked faded (BoardController+Focus.swift), titles when zoomed out (BoardFarTitlesView.swift), lining up
+    /// (BoardLineUp.swift)
+    let focused = FocusOnBoard()
+    let farTitles = BoardFarTitlesView(frame: .zero)
+    let lineUp = LineUpOnBoard()
     var strokeCount = 0
     /// The stroke you wrote last (board coordinates) and when: the tutor's point and ask (circle something, then ask about "this").
     var lastStroke: (box: CGRect, at: Date, asked: Bool)?
@@ -189,7 +194,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     // the pen panel's extras (BoardController+PenExtras.swift): the lasso's path being drawn, the strokes it holds, copying a pen
     var lassoTrace: [CGPoint] = []
     var lassoMoved = false
-    var lassoPick: LassoPick? { didSet { placeLassoGrips() } }
+    var lassoPick: LassoPick? { didSet { placeLassoGrips(); focusFollows() } }
     /// a scroll is placing things, and the selection's box as last worked out (BoardController+Lasso.swift scrollBox)
     var scrolling = false, keptBox: CGRect?
     // turning and sizing the lassoed ink (BoardController+Tidy.swift)
@@ -270,6 +275,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         setUpSections()
         setUpArrows()
         setUpBoards()
+        setUpFarTitles()
 
         if !openInBackground() { load() }
         canvas.delegate = self
@@ -621,6 +627,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         drawSections()
         drawArrows()
         lookAtBoards()
+        focusAgain()
+        farTitlesStale()
         minimap?.changed()
         showSelection()
         updateContentSize()
@@ -694,6 +702,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         placeMapTools()
         placeBoardTools()
         minimap?.follow()
+        farFollowView()
+        focusFollowView()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
         placeLassoGrips()
@@ -798,6 +808,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     // MARK: saving
 
     func changed() {
+        focusStale()
         guard !readOnly else { return }
         dirty = true
         saveWork?.cancel()

@@ -65,6 +65,8 @@ extension BoardController {
             overWorld.addSubview(ghost)
             d.tick.prepare()
             refreshMap(it.id)
+        } else {
+            beginLineUp([it.id], from: box(of: it))
         }
         placeMapTools()
     }
@@ -75,10 +77,12 @@ extension BoardController {
         guard let ghost = d.ghost else {
             // the root: the whole map goes with it
             guard let i = content.items.firstIndex(where: { $0.id == d.item }) else { return }
-            content.items[i] = d.start.with("x", .number(d.start.x + Double(dx))).with("y", .number(d.start.y + Double(dy)))
+            let to = linedUp(Double(dx), Double(dy))
+            content.items[i] = d.start.with("x", .number(d.start.x + to.dx)).with("y", .number(d.start.y + to.dy))
             mapView(d.item)?.frame.origin = CGPoint(x: CGFloat(content.items[i].x) + offset.x, y: CGFloat(content.items[i].y) + offset.y)
             paintLinks()
             arrowsMoved([d.item])
+            farTitlesMoved([d.item])
             return
         }
         ghost.transform = CGAffineTransform(translationX: dx, y: dy)
@@ -113,10 +117,11 @@ extension BoardController {
         maps.drag = nil
         d.ghost?.removeFromSuperview()
         d.mark.removeFromSuperview()
+        defer { endLineUp() }
         guard let i = content.items.firstIndex(where: { $0.id == d.item }) else { placeMapTools(); return }
         let it: BoardItem = content.items[i]
         if d.ghost == nil {
-            let to: BoardItem = keep ? it.with("x", .number(it.x.rounded())).with("y", .number(it.y.rounded())) : d.start
+            let to: BoardItem = keep ? it.with("x", .number(BoardCards.landed(it.x, linedUp: lineUp.restsX))).with("y", .number(BoardCards.landed(it.y, linedUp: lineUp.restsY))) : d.start
             content.items[i] = to
             if to.x != d.start.x || to.y != d.start.y { landMaps("Move", d.before) } else { rebuildItems() }
             return
