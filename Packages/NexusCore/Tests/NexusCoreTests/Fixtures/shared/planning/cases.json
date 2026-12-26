@@ -1,0 +1,621 @@
+{
+  "about": "Today, the week, Find time and the Tasks lenses over one small folder, by task title. The laptop's core planview.rs and the iPad's Planning, TodayPlan, WeekPlan and TaskLenses (through the same core) both run it. A case: the day, the minute now (past midnight it belongs to the day before), the hour a day starts, the hours free time counts in, each day's busy calendar stretches in minutes. Suggestions, gaps and slots are [from, to] in minutes. Each lens's rows are in its order.",
+  "files": {
+    "nexus.yaml": "nexus: 2\n",
+    "nexus-day-order.yaml": "2026-11-20: [m2, p3]\n",
+    "classes/group.yaml": "label: Classes\norder: 2\nkind: class\n",
+    "classes/maths/workstream.yaml": "id: maths\nname: Maths AA\n",
+    "classes/maths/tasks.yaml": "tasks:\n  - {id: m1, title: Exam sheet, plan: ['2026-11-20 16:00'], est: 1h30}\n  - {id: m2, title: Dragged first, plan: ['2026-11-20'], est: 45m}\n  - title: No id yet\n    plan: ['2026-11-20']\n    est: 30m\n  - {id: m4, title: Planned on Wednesday, plan: ['2026-11-18']}\n  - {id: m5, title: Final exam, due: 2026-12-02, key: true, added: 2026-10-01}\n  - {id: m6, title: Late key date, due: 2026-11-19, key: true}\n  - id: m7\n    title: Big task\n    done: 2026-11-19\n    subtasks:\n      - {id: m8, title: Step left open, due: 2026-11-24}\n  - {id: m9, title: Which proof do you want?, tags: [question], due: 2026-11-20}\n",
+    "classes/old/workstream.yaml": "id: old\nname: An old class\nstatus: parked\n",
+    "classes/old/tasks.yaml": "tasks:\n  - {id: o1, title: Parked, plan: ['2026-11-20'], due: 2026-11-20}\n",
+    "projects/group.yaml": "label: Projects\norder: 1\n",
+    "projects/robot/workstream.yaml": "id: robot\nname: Robot\n",
+    "projects/robot/tasks.yaml": "tasks:\n  - {id: p1, title: Due and not planned, due: 2026-11-20, est: 20 min}\n  - {id: p2, title: Every Friday, every: {freq: week, on: fri}, est: 1h}\n  - {id: p3, title: Dragged second, plan: ['2026-11-20', '2026-11-22'], est: 2h}\n  - {id: p4, title: Daily and ticked, every: day, ticked: ['2026-11-20']}\n  - {id: p5, title: Ms K sends the outline, due: 2026-11-20, waiting: {on: Ms K, since: 2026-11-12}}\n  - {id: p6, title: Also planned on Wednesday, plan: ['2026-11-18']}\n  - {id: p7, title: Untouched, added: 2026-10-10}\n  - {id: p8, title: Late at night, plan: ['2026-11-20 01:00'], est: 30m}\n",
+    "inbox.yaml": "tasks:\n  - {id: i1, title: Ticked at ten, plan: ['2026-11-20'], done: 2026-11-20}\n  - {id: i2, title: Sometime this week, sometime: week 2026-11-16}\n  - {id: i3, title: Sometime last month, sometime: month 2026-10}\n  - {id: i4, title: Next month, sometime: month 2026-12}\n  - {id: i5, title: Dentist, plan: ['2026-11-21 09:00'], est: 1h}\n  - {id: i6, title: One day, someday: true}\n  - {id: i7, title: apples, added: 2026-11-19}\n  - {id: i8, title: Bread, added: 2026-11-19}\n"
+  },
+  "cases": [
+    {
+      "name": "a Friday morning",
+      "today": "2026-11-20",
+      "now": 607,
+      "dayStart": 4,
+      "from": 480,
+      "to": 1320,
+      "events": {
+        "2026-11-20": [
+          [
+            660,
+            720
+          ],
+          [
+            780,
+            840
+          ]
+        ],
+        "2026-11-21": [
+          [
+            600,
+            900
+          ]
+        ],
+        "2026-11-23": [
+          [
+            485,
+            1315
+          ]
+        ]
+      },
+      "off": [
+        "2026-11-22"
+      ],
+      "expect": {
+        "list": [
+          "Exam sheet",
+          "Late at night",
+          "Dragged first",
+          "Dragged second",
+          "Due and not planned",
+          "No id yet",
+          "Every Friday"
+        ],
+        "done": [
+          "Ticked at ten",
+          "Daily and ticked"
+        ],
+        "estLeft": 395,
+        "freeLeft": 503,
+        "gaps": [
+          [
+            480,
+            660
+          ],
+          [
+            720,
+            780
+          ],
+          [
+            840,
+            960
+          ],
+          [
+            1050,
+            1320
+          ]
+        ],
+        "next": "Exam sheet",
+        "suggestions": [
+          [
+            "Dragged first",
+            615,
+            660
+          ],
+          [
+            "Dragged second",
+            840,
+            960
+          ]
+        ],
+        "keyDates": [
+          [
+            "Late key date",
+            -1
+          ],
+          [
+            "Final exam",
+            12
+          ]
+        ],
+        "slipped": [
+          [
+            "Late key date",
+            "2026-11-19",
+            "late"
+          ],
+          [
+            "Planned on Wednesday",
+            "2026-11-18",
+            "carry"
+          ],
+          [
+            "Also planned on Wednesday",
+            "2026-11-18",
+            "carry"
+          ]
+        ],
+        "sometime": [
+          "Sometime last month",
+          "Sometime this week"
+        ],
+        "dueFromOthers": [
+          "Ms K sends the outline"
+        ],
+        "tomorrow": {
+          "list": [
+            "Dentist",
+            "Daily and ticked"
+          ],
+          "planned": 60,
+          "free": 480,
+          "longest": [
+            900,
+            1320
+          ]
+        },
+        "week": [
+          {
+            "date": "2026-11-19",
+            "planned": [],
+            "deadlines": [
+              "Late key date"
+            ],
+            "load": 0,
+            "free": 840,
+            "past": true
+          },
+          {
+            "date": "2026-11-20",
+            "planned": [
+              "Exam sheet",
+              "Late at night",
+              "Dragged first",
+              "Dragged second",
+              "No id yet",
+              "Every Friday"
+            ],
+            "deadlines": [
+              "Due and not planned",
+              "Ms K sends the outline"
+            ],
+            "load": 375,
+            "free": 503,
+            "past": false
+          },
+          {
+            "date": "2026-11-21",
+            "planned": [
+              "Dentist",
+              "Daily and ticked"
+            ],
+            "deadlines": [],
+            "load": 60,
+            "free": 480,
+            "past": false
+          },
+          {
+            "date": "2026-11-22",
+            "planned": [
+              "Dragged second",
+              "Daily and ticked"
+            ],
+            "deadlines": [],
+            "load": 120,
+            "free": 840,
+            "past": false
+          },
+          {
+            "date": "2026-11-23",
+            "planned": [
+              "Daily and ticked"
+            ],
+            "deadlines": [],
+            "load": 0,
+            "free": 0,
+            "past": false
+          }
+        ],
+        "lanes": [
+          [
+            "robot",
+            [
+              0,
+              3,
+              1,
+              2,
+              1
+            ]
+          ],
+          [
+            "maths",
+            [
+              0,
+              3,
+              0,
+              0,
+              0
+            ]
+          ],
+          [
+            null,
+            [
+              0,
+              0,
+              1,
+              0,
+              0
+            ]
+          ]
+        ],
+        "bank": [
+          "Planned on Wednesday",
+          "Final exam",
+          "Late key date",
+          "Step left open",
+          "Sometime this week",
+          "Sometime last month",
+          "Next month",
+          "apples",
+          "Bread",
+          "Due and not planned",
+          "Also planned on Wednesday",
+          "Untouched"
+        ],
+        "bankSlipped": [
+          "Planned on Wednesday",
+          "Late key date",
+          "Also planned on Wednesday"
+        ],
+        "findTime": [
+          [
+            "2026-11-20",
+            1050,
+            1320
+          ],
+          [
+            "2026-11-21",
+            900,
+            1320
+          ]
+        ],
+        "lenses": {
+          "all": [
+            "Late key date",
+            "Due and not planned",
+            "Ms K sends the outline",
+            "Final exam",
+            "Also planned on Wednesday",
+            "apples",
+            "Bread",
+            "Daily and ticked",
+            "Dentist",
+            "Dragged first",
+            "Dragged second",
+            "Every Friday",
+            "Exam sheet",
+            "Late at night",
+            "Next month",
+            "No id yet",
+            "Planned on Wednesday",
+            "Sometime last month",
+            "Sometime this week",
+            "Untouched"
+          ],
+          "deadlines": [
+            "Late key date",
+            "Final exam",
+            "Due and not planned",
+            "Ms K sends the outline",
+            "Step left open"
+          ],
+          "waiting": [
+            "Ms K sends the outline"
+          ],
+          "nodate": [
+            "Exam sheet",
+            "Dragged first",
+            "No id yet",
+            "Planned on Wednesday",
+            "Dentist",
+            "apples",
+            "Bread",
+            "Dragged second",
+            "Also planned on Wednesday",
+            "Untouched",
+            "Late at night"
+          ],
+          "slipped": [
+            "Late key date",
+            "Planned on Wednesday",
+            "Also planned on Wednesday"
+          ],
+          "done": [
+            "Ticked at ten",
+            "Big task"
+          ],
+          "someday": [
+            "One day"
+          ],
+          "quiet": [
+            "Untouched"
+          ],
+          "sometime": [
+            "Sometime last month",
+            "Sometime this week",
+            "Next month"
+          ]
+        }
+      }
+    },
+    {
+      "name": "after midnight the day is over, not ahead",
+      "today": "2026-11-20",
+      "now": 80,
+      "dayStart": 4,
+      "from": 480,
+      "to": 1320,
+      "events": {},
+      "off": [],
+      "expect": {
+        "list": [
+          "Exam sheet",
+          "Late at night",
+          "Dragged first",
+          "Dragged second",
+          "Due and not planned",
+          "No id yet",
+          "Every Friday"
+        ],
+        "done": [
+          "Ticked at ten",
+          "Daily and ticked"
+        ],
+        "estLeft": 395,
+        "freeLeft": 0,
+        "gaps": [
+          [
+            480,
+            960
+          ],
+          [
+            1050,
+            1320
+          ]
+        ],
+        "next": "Dragged first",
+        "suggestions": [],
+        "keyDates": [
+          [
+            "Late key date",
+            -1
+          ],
+          [
+            "Final exam",
+            12
+          ]
+        ],
+        "slipped": [
+          [
+            "Late key date",
+            "2026-11-19",
+            "late"
+          ],
+          [
+            "Planned on Wednesday",
+            "2026-11-18",
+            "carry"
+          ],
+          [
+            "Also planned on Wednesday",
+            "2026-11-18",
+            "carry"
+          ]
+        ],
+        "sometime": [
+          "Sometime last month",
+          "Sometime this week"
+        ],
+        "dueFromOthers": [
+          "Ms K sends the outline"
+        ],
+        "tomorrow": {
+          "list": [
+            "Dentist",
+            "Daily and ticked"
+          ],
+          "planned": 60,
+          "free": 780,
+          "longest": [
+            600,
+            1320
+          ]
+        },
+        "week": [
+          {
+            "date": "2026-11-19",
+            "planned": [],
+            "deadlines": [
+              "Late key date"
+            ],
+            "load": 0,
+            "free": 840,
+            "past": true
+          },
+          {
+            "date": "2026-11-20",
+            "planned": [
+              "Exam sheet",
+              "Late at night",
+              "Dragged first",
+              "Dragged second",
+              "No id yet",
+              "Every Friday"
+            ],
+            "deadlines": [
+              "Due and not planned",
+              "Ms K sends the outline"
+            ],
+            "load": 375,
+            "free": 0,
+            "past": false
+          },
+          {
+            "date": "2026-11-21",
+            "planned": [
+              "Dentist",
+              "Daily and ticked"
+            ],
+            "deadlines": [],
+            "load": 60,
+            "free": 780,
+            "past": false
+          },
+          {
+            "date": "2026-11-22",
+            "planned": [
+              "Dragged second",
+              "Daily and ticked"
+            ],
+            "deadlines": [],
+            "load": 120,
+            "free": 840,
+            "past": false
+          },
+          {
+            "date": "2026-11-23",
+            "planned": [
+              "Daily and ticked"
+            ],
+            "deadlines": [],
+            "load": 0,
+            "free": 840,
+            "past": false
+          }
+        ],
+        "lanes": [
+          [
+            "robot",
+            [
+              0,
+              3,
+              1,
+              2,
+              1
+            ]
+          ],
+          [
+            "maths",
+            [
+              0,
+              3,
+              0,
+              0,
+              0
+            ]
+          ],
+          [
+            null,
+            [
+              0,
+              0,
+              1,
+              0,
+              0
+            ]
+          ]
+        ],
+        "bank": [
+          "Planned on Wednesday",
+          "Final exam",
+          "Late key date",
+          "Step left open",
+          "Sometime this week",
+          "Sometime last month",
+          "Next month",
+          "apples",
+          "Bread",
+          "Due and not planned",
+          "Also planned on Wednesday",
+          "Untouched"
+        ],
+        "bankSlipped": [
+          "Planned on Wednesday",
+          "Late key date",
+          "Also planned on Wednesday"
+        ],
+        "findTime": [
+          [
+            "2026-11-21",
+            600,
+            1320
+          ],
+          [
+            "2026-11-22",
+            480,
+            1320
+          ],
+          [
+            "2026-11-23",
+            480,
+            1320
+          ]
+        ],
+        "lenses": {
+          "all": [
+            "Late key date",
+            "Due and not planned",
+            "Ms K sends the outline",
+            "Final exam",
+            "Also planned on Wednesday",
+            "apples",
+            "Bread",
+            "Daily and ticked",
+            "Dentist",
+            "Dragged first",
+            "Dragged second",
+            "Every Friday",
+            "Exam sheet",
+            "Late at night",
+            "Next month",
+            "No id yet",
+            "Planned on Wednesday",
+            "Sometime last month",
+            "Sometime this week",
+            "Untouched"
+          ],
+          "deadlines": [
+            "Late key date",
+            "Final exam",
+            "Due and not planned",
+            "Ms K sends the outline",
+            "Step left open"
+          ],
+          "waiting": [
+            "Ms K sends the outline"
+          ],
+          "nodate": [
+            "Exam sheet",
+            "Dragged first",
+            "No id yet",
+            "Planned on Wednesday",
+            "Dentist",
+            "apples",
+            "Bread",
+            "Dragged second",
+            "Also planned on Wednesday",
+            "Untouched",
+            "Late at night"
+          ],
+          "slipped": [
+            "Late key date",
+            "Planned on Wednesday",
+            "Also planned on Wednesday"
+          ],
+          "done": [
+            "Ticked at ten",
+            "Big task"
+          ],
+          "someday": [
+            "One day"
+          ],
+          "quiet": [
+            "Untouched"
+          ],
+          "sometime": [
+            "Sometime last month",
+            "Sometime this week",
+            "Next month"
+          ]
+        }
+      }
+    }
+  ]
+}

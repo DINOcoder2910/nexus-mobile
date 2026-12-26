@@ -17,8 +17,13 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   says it, the status from the files, Claude's answer read into a proposal, `summary.md`, a filed task's note, `teaching.md`. The old app
   has no recordings, so the Rust core (`core/tests/shared.rs`) and NexusCore run it; `dev/unit-shared.mjs` only knows the folder.
 
+- `slipped.json`: what slipped, least late first (a passed deadline with nothing planned from today on, or planned only on earlier days): a data
+  folder's files, `today` and the list. The laptop's `plan.rs` and NexusCore `TodayPlan.slipped` run it.
 - `ias/cases.json`: an IA's page from its two files (`docs/data-format.md` "IAs"): which place each piece of feedback is in, the counts and
   the to-do list's groups. The laptop's `ias.rs` and NexusCore `IAs.swift` run it.
+- `planning/cases.json`: Today, five days of the Planner, Find time and every Tasks lens over one small folder, by task title. The core's
+  `planview.rs` runs it (`PLANNING_WRITE=1 cargo test planview` in `core/` writes what the rules answer now into it: read the change over)
+  and so does NexusCore, which asks the same code through `core/ffi/src/plan.rs`: there the test is of the bridge.
 - `parts/cases.json`: Claude's answers with Nexus parts (`desktop/src/claude/partslang.ts`, NexusCore `ClaudeParts.swift`): a reply cut into
   words and ```ui blocks, a block's small OpenUI Lang read into its root part (`dev/unit-claude-parts.mjs` runs them on the laptop).
 - `codev-build.json`: what a co-developer's Nexus and Ali's say about a build (`docs/co-developers.md` section 5): a start, a round of three changes and
@@ -44,7 +49,21 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   a typed "idea:" / "task:" wins and is taken off, a line with a date, time, plan or estimate is a task, one that reads like a thought is an idea.
 - `capture-project/cases.json`: an idea or a Keep from the capture box goes to a project's log when its words name the project, and asks
   which project when it is about a talk, a meeting or "the project" and names none (`renderer/src/ideas.js` `captureProject`, NexusCore
-  `Ideas.captureProject`). Only the laptop and NexusCore run it (the core has no capture box).
+  `Ideas.captureProject`). Both capture cases are also the core's (`ideas.rs`), which is what NexusCore calls.
+- `study/upload.json`: a practice sheet uploaded (what Claude is told, its answer read, where the file goes, copies, study/sheets.yaml) and a
+  sheet's label, by name (`desktop/backend/src/shared_upload.rs`; NexusCore StudyUpload.swift and StudySheets.swift, through `rules.rs`).
+- `english/cases.json`: the laptop's English rules by name (`desktop/backend/src/shared_english.rs`: works, quotes and their deck, the skills,
+  essays, the text type guides, Paper 1 texts, plans and boards): the backend's Rust and, through `core/ffi/src/rules.rs`, NexusCore's
+  English.swift and EnglishPaper1.swift answer it; `NEXUS_WRITE_CASES=1 cargo test shared_cases` writes the answers again.
+- `spanish/cases.json`: the laptop's Spanish rules by name (`desktop/backend/src/shared_spanish.rs`: what Claude is asked and how its answers are
+  read, the log and the numbers, prompts, marks, sessions, the profile, chats, guides, cards): the backend's Rust and, through
+  `core/ffi/src/spanish.rs`, NexusCore's Spanish*.swift answer it; `NEXUS_WRITE_CASES=1 cargo test shared_cases` writes the answers again.
+- `study/cases.json`: a memorize deck read and asked, typed answers, review.yaml read and written back byte for byte (a damaged one is
+  refused, never read as empty), units and the practice sheets: what `renderer/src/studydeck.js` and `studysheets.js` answer (written
+  once from them), the core's `study/` too, which NexusCore's Study*.swift call.
+- `ideas/cases.json`: nexus-ideas.yaml read, written back byte for byte, each edit, what a screen shows, the prompt for sorting a batch,
+  Claude's answer put on the list and a conflict copy folded in: what `renderer/src/ideas.js` answers (written once from it), the core's
+  `ideas.rs` too, which NexusCore's `Ideas.swift` calls. `"@big"` as a text is `lists.big`; no `written` means nothing changes.
 - `fsrs/cases.json`: a study card after a grade (`renderer/src/studyfsrs.js`, the core's `study/fsrs.rs`, NexusCore `StudyFSRS.swift`),
   in UTC with the day starting at 4; worked from the FSRS-5 formulas.
 - `tutor/cases.json`: the tutor's reply read as it streams in, one drawing step checked (`renderer/src/tutor/reply.js` and `steps.js`, the
@@ -71,8 +90,6 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   in words; `due`, the day a mail's words mean; `line`, where a time or a day stands on the line; `clusters`, those that share a place.
   How long ago is in minutes or days and a mail's time is a wall clock without a zone, so the answers hold in every time zone
   (`dev/unit-mail-needs.mjs` runs them in four).
-- `access.json`: who gets which Nexus (`docs/access.md`): what opens, what a grant gives, a check-in, when an invitation may be used, the
-  7-day card. Written by `core/examples/access_cases.rs`, run by `core/tests/access.rs`; the starter, the website and clients' apps run it too.
 
 - `memory-evidence/cases.json`: where each fact in Claude's memory came from (`docs/sync.md` "Claude's memory and its weekly tidy"; the
   backend's `claudemem.rs`, NexusCore `ClaudeMemory.swift`): `parse`, a topic file read as its facts with the source lines indented

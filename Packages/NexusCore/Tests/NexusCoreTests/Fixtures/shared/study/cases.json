@@ -1,0 +1,1047 @@
+{
+ "about": "Study: a deck read and asked, typed answers, review.yaml read and written, units, and the practice sheets: what renderer/src/studydeck.js and studysheets.js answer (made-up content), which the core (core/src/study) and, through it, the iPad must answer too. `written` is review.yaml after it is read and written again; none: the file is damaged and must be refused, never read as an empty one.",
+ "decks": [
+  {
+   "text": "id: ions\ntitle: Ions\nreversible: true\ngroups:\n- {id: an, title: Anions}\n- {id: cat, title: Cations}\ncards:\n- {id: a, group: an, front: sulfate, back: SO₄²⁻, tags: [Zinc, acid]}\n- {id: b, group: an, front: nitrate, back: NO₃⁻, tags: [acid]}\n- {id: c, group: cat, front: oxonium (hydronium), back: H₃O⁺, fields: {name: hydronium ion, colour: none}}\n- {id: a, front: again, back: twice}\n- {front: no id, back: x}\n- {id: e, front: only a front}\n- {id: 7, front: a number, back: 1.50, level: extra}\n",
+   "fileId": "file0",
+   "ok": true,
+   "problems": [
+    "card 4 (a) repeats an id",
+    "card 5 has no id",
+    "card 6 (e) has no front or back"
+   ],
+   "id": "ions",
+   "title": "Ions",
+   "reversible": true,
+   "flip": false,
+   "cards": [
+    [
+     "a",
+     "sulfate",
+     "SO₄²⁻",
+     "required"
+    ],
+    [
+     "b",
+     "nitrate",
+     "NO₃⁻",
+     "required"
+    ],
+    [
+     "c",
+     "oxonium (hydronium)",
+     "H₃O⁺",
+     "required"
+    ],
+    [
+     "7",
+     "a number",
+     "1.5",
+     "extra"
+    ]
+   ],
+   "columns": [
+    "Name",
+    "Colour"
+   ],
+   "tags": [
+    [
+     "acid",
+     2
+    ],
+    [
+     "Zinc",
+     1
+    ]
+   ],
+   "sections": [
+    [
+     "Anions",
+     "a",
+     "b"
+    ],
+    [
+     "Cations",
+     "c"
+    ],
+    [
+     "Other",
+     "7"
+    ]
+   ],
+   "choices": [
+    [
+     "a",
+     "forward",
+     [
+      "H₃O⁺",
+      "1.5",
+      "NO₃⁻",
+      "SO₄²⁻"
+     ],
+     3
+    ],
+    [
+     "a",
+     "reverse",
+     [
+      "nitrate",
+      "a number",
+      "oxonium (hydronium)",
+      "sulfate"
+     ],
+     3
+    ],
+    [
+     "b",
+     "forward",
+     [
+      "1.5",
+      "NO₃⁻",
+      "SO₄²⁻",
+      "H₃O⁺"
+     ],
+     1
+    ],
+    [
+     "b",
+     "reverse",
+     [
+      "sulfate",
+      "oxonium (hydronium)",
+      "nitrate",
+      "a number"
+     ],
+     2
+    ],
+    [
+     "c",
+     "forward",
+     [
+      "SO₄²⁻",
+      "1.5",
+      "NO₃⁻",
+      "H₃O⁺"
+     ],
+     3
+    ],
+    [
+     "c",
+     "reverse",
+     [
+      "nitrate",
+      "a number",
+      "sulfate",
+      "oxonium (hydronium)"
+     ],
+     3
+    ],
+    [
+     "7",
+     "forward",
+     [
+      "1.5",
+      "H₃O⁺",
+      "NO₃⁻",
+      "SO₄²⁻"
+     ],
+     0
+    ],
+    [
+     "7",
+     "reverse",
+     [
+      "oxonium (hydronium)",
+      "sulfate",
+      "a number",
+      "nitrate"
+     ],
+     2
+    ]
+   ],
+   "reverse": [
+    [
+     "a",
+     "SO₄²⁻",
+     "sulfate",
+     [
+      "sulfate"
+     ]
+    ],
+    [
+     "b",
+     "NO₃⁻",
+     "nitrate",
+     [
+      "nitrate"
+     ]
+    ],
+    [
+     "c",
+     "H₃O⁺",
+     "oxonium (hydronium)",
+     [
+      "oxonium (hydronium)",
+      "oxonium",
+      "hydronium",
+      "hydronium ion"
+     ]
+    ],
+    [
+     "7",
+     "1.5",
+     "a number",
+     [
+      "a number"
+     ]
+    ]
+   ],
+   "mix": [
+    [
+     "a",
+     "sulfate"
+    ],
+    [
+     "b",
+     "NO₃⁻"
+    ],
+    [
+     "c",
+     "oxonium (hydronium)"
+    ],
+    [
+     "7",
+     "1.5"
+    ]
+   ],
+   "practice": [
+    [],
+    []
+   ]
+  },
+  {
+   "text": "title: Acids\ncards:\n- {id: r1, front: HCl, back: strong acid, options: [strong acid, weak acid, strong base]}\n- {id: r2, front: NH3, back: weak base, options: [strong acid, weak acid, strong base, weak base]}\n- {id: r3, front: NaOH, back: strong base, options: [strong acid, weak acid, strong base, weak base]}\npractice:\n- {id: p1, name: ethanoic acid, answer: weak acid, rule: r1}\n- {id: p2, formula: KOH, answer: strong base, rule: r3, level: extra}\n- {id: p1, name: twice, answer: x}\n",
+   "fileId": "file1",
+   "ok": true,
+   "problems": [],
+   "id": "file1",
+   "title": "Acids",
+   "reversible": false,
+   "flip": false,
+   "cards": [
+    [
+     "r1",
+     "HCl",
+     "strong acid",
+     "required"
+    ],
+    [
+     "r2",
+     "NH3",
+     "weak base",
+     "required"
+    ],
+    [
+     "r3",
+     "NaOH",
+     "strong base",
+     "required"
+    ]
+   ],
+   "columns": [
+    "Prompt",
+    "Answer"
+   ],
+   "tags": [],
+   "sections": [
+    [
+     "",
+     "r1",
+     "r2",
+     "r3"
+    ]
+   ],
+   "choices": [
+    [
+     "r1",
+     "forward",
+     [
+      "weak acid",
+      "strong base",
+      "strong acid"
+     ],
+     2
+    ],
+    [
+     "r1",
+     "reverse",
+     [
+      "NH3",
+      "NaOH",
+      "HCl"
+     ],
+     2
+    ],
+    [
+     "r2",
+     "forward",
+     [
+      "strong acid",
+      "weak acid",
+      "strong base",
+      "weak base"
+     ],
+     3
+    ],
+    [
+     "r2",
+     "reverse",
+     [
+      "HCl",
+      "NaOH",
+      "NH3"
+     ],
+     2
+    ],
+    [
+     "r3",
+     "forward",
+     [
+      "strong acid",
+      "weak acid",
+      "strong base",
+      "weak base"
+     ],
+     2
+    ],
+    [
+     "r3",
+     "reverse",
+     [
+      "HCl",
+      "NaOH",
+      "NH3"
+     ],
+     1
+    ]
+   ],
+   "reverse": [
+    [
+     "r1",
+     "strong acid",
+     "HCl",
+     [
+      "HCl"
+     ]
+    ],
+    [
+     "r2",
+     "weak base",
+     "NH3",
+     [
+      "NH3"
+     ]
+    ],
+    [
+     "r3",
+     "strong base",
+     "NaOH",
+     [
+      "NaOH"
+     ]
+    ]
+   ],
+   "mix": [
+    [
+     "r1",
+     "HCl"
+    ],
+    [
+     "r2",
+     "weak base"
+    ],
+    [
+     "r3",
+     "strong base"
+    ]
+   ],
+   "practice": [
+    [
+     "strong acid",
+     "weak acid",
+     "strong base",
+     "weak base"
+    ],
+    [
+     "p2",
+     "p1"
+    ]
+   ]
+  },
+  {
+   "text": "id: es\ntitle: Español\nflip: true\nreversible: true\nlanguage: es\ncards:\n- {id: casa, front: la casa, back: the house, tags: [hogar]}\n- {id: perro, front: el perro, back: the dog}\n- {id: gato, front: el gato, back: the cat}\n",
+   "fileId": "file2",
+   "ok": true,
+   "problems": [],
+   "id": "es",
+   "title": "Español",
+   "reversible": false,
+   "flip": true,
+   "cards": [
+    [
+     "casa",
+     "la casa",
+     "the house",
+     "required"
+    ],
+    [
+     "perro",
+     "el perro",
+     "the dog",
+     "required"
+    ],
+    [
+     "gato",
+     "el gato",
+     "the cat",
+     "required"
+    ]
+   ],
+   "columns": [
+    "Prompt",
+    "Answer"
+   ],
+   "tags": [
+    [
+     "hogar",
+     1
+    ]
+   ],
+   "sections": [
+    [
+     "",
+     "casa",
+     "perro",
+     "gato"
+    ]
+   ],
+   "choices": [
+    [
+     "casa",
+     "forward",
+     [
+      "the cat",
+      "the dog",
+      "the house"
+     ],
+     2
+    ],
+    [
+     "casa",
+     "reverse",
+     [
+      "la casa",
+      "el perro",
+      "el gato"
+     ],
+     0
+    ],
+    [
+     "perro",
+     "forward",
+     [
+      "the dog",
+      "the house",
+      "the cat"
+     ],
+     0
+    ],
+    [
+     "perro",
+     "reverse",
+     [
+      "el gato",
+      "el perro",
+      "la casa"
+     ],
+     1
+    ],
+    [
+     "gato",
+     "forward",
+     [
+      "the dog",
+      "the cat",
+      "the house"
+     ],
+     1
+    ],
+    [
+     "gato",
+     "reverse",
+     [
+      "el gato",
+      "el perro",
+      "la casa"
+     ],
+     0
+    ]
+   ],
+   "reverse": [
+    [
+     "casa",
+     "the house",
+     "la casa",
+     [
+      "la casa"
+     ]
+    ],
+    [
+     "perro",
+     "the dog",
+     "el perro",
+     [
+      "el perro"
+     ]
+    ],
+    [
+     "gato",
+     "the cat",
+     "el gato",
+     [
+      "el gato"
+     ]
+    ]
+   ],
+   "mix": [
+    [
+     "casa",
+     "the house"
+    ],
+    [
+     "perro",
+     "el perro"
+    ],
+    [
+     "gato",
+     "el gato"
+    ]
+   ],
+   "practice": [
+    [],
+    []
+   ]
+  },
+  {
+   "text": "title: nothing\n",
+   "fileId": "file3",
+   "ok": false
+  },
+  {
+   "text": "cards: [\n",
+   "fileId": "file4",
+   "ok": false
+  }
+ ],
+ "check": [
+  [
+   "SO4 2-",
+   "SO₄²⁻",
+   [],
+   "right"
+  ],
+  [
+   "SO42-",
+   "SO₄²⁻",
+   [],
+   "right"
+  ],
+  [
+   "so4 2-",
+   "SO₄²⁻",
+   [],
+   "case"
+  ],
+  [
+   "SO4",
+   "SO₄²⁻",
+   [],
+   "wrong"
+  ],
+  [
+   "OH 1-",
+   "OH⁻",
+   [],
+   "right"
+  ],
+  [
+   "",
+   "OH⁻",
+   [],
+   "empty"
+  ],
+  [
+   "ClO-",
+   "ClO⁻",
+   [
+    "ClO -"
+   ],
+   "right"
+  ],
+  [
+   "Sulphate",
+   "sulfate",
+   [],
+   "right"
+  ],
+  [
+   "hydroxide ion",
+   "hydroxide",
+   [],
+   "right"
+  ],
+  [
+   "a  well-known fact.",
+   "a well known fact",
+   [],
+   "right"
+  ],
+  [
+   "perro",
+   "el perro",
+   [],
+   "wrong"
+  ],
+  [
+   "aluminium",
+   "aluminum",
+   [],
+   "right"
+  ],
+  [
+   "Σ",
+   "σ",
+   [],
+   "right"
+  ]
+ ],
+ "review": [
+  {
+   "about": "as Nexus writes it",
+   "text": "decks:\n  ions:\n    forward:\n      a: {state: review, due: 2026-11-06T04:00Z, s: 3.173, d: 5.2832, reps: 2, lapses: 0, last: 2026-11-03T09:10Z, log: [[2026-11-03T09:00Z, 3, flip], [2026-11-03T09:10Z, 3, type]]}\n    reverse:\n      a: {state: learning, due: 2026-11-03T09:10Z, s: 0.4026, d: 7.1949, reps: 1, lapses: 0, last: 2026-11-03T09:00Z, log: [[2026-11-03T09:00Z, 1, mcq]]}\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  ions:\n    forward:\n      a: {state: review, due: 2026-11-06T04:00Z, s: 3.173, d: 5.2832, reps: 2, lapses: 0, last: 2026-11-03T09:10Z, log: [[2026-11-03T09:00Z, 3, flip], [2026-11-03T09:10Z, 3, type]]}\n    reverse:\n      a: {state: learning, due: 2026-11-03T09:10Z, s: 0.4026, d: 7.1949, reps: 1, lapses: 0, last: 2026-11-03T09:00Z, log: [[2026-11-03T09:00Z, 1, mcq]]}\n"
+  },
+  {
+   "about": "there is none yet",
+   "text": "",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n"
+  },
+  {
+   "about": "a file with only comments",
+   "text": "# mine\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n"
+  },
+  {
+   "about": "times written by hand: a zone, a date alone, milliseconds",
+   "text": "decks:\n  ions:\n    forward:\n      a: {state: review, due: 2026-11-03T09:00+05:30, last: 2026-11-02, s: 3.0, d: 4.50}\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  ions:\n    forward:\n      a: {state: review, due: 2026-11-03T03:30Z, s: 3, d: 4.5, reps: 0, lapses: 0, last: 2026-11-02T00:00Z, log: []}\n"
+  },
+  {
+   "about": "a space before the time",
+   "text": "decks:\n  ions:\n    forward:\n      a: {state: review, due: 2026-11-03 09:00Z, last: 1793610000000, s: 1}\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  ions:\n    forward:\n      a: {state: review, due: 2026-11-03T09:00Z, s: 1, d: 0, reps: 0, lapses: 0, last: 2026-11-02T09:00Z, log: []}\n"
+  },
+  {
+   "about": "values that are none of theirs",
+   "text": "decks:\n  ions:\n    forward:\n      a: {state: silly, due: soon, s: x, d: ~, reps: null, lapses: yes}\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  ions:\n    forward:\n      a: {state: new, due: null, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: []}\n"
+  },
+  {
+   "about": "numbers a script wrote",
+   "text": "decks:\n  ions:\n    forward:\n      a: {state: review, s: 0.00001, d: 1e-7, reps: 2.5, lapses: 1e2}\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  ions:\n    forward:\n      a: {state: review, due: null, s: 0.00001, d: 1e-7, reps: 2.5, lapses: 100, last: null, log: []}\n"
+  },
+  {
+   "about": "keys Nexus does not know",
+   "text": "mine: keep\ndecks:\n  ions:\n    note: hi\n    forward:\n      a: {state: review, s: 2, mark: star}\n    sideways:\n      z: {state: review}\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  ions:\n    forward:\n      a: {state: review, due: null, s: 2, d: 0, reps: 0, lapses: 0, last: null, log: []}\n"
+  },
+  {
+   "about": "ids that need quotes, and whole-number ids first",
+   "text": "decks:\n  \"el niño\":\n    forward:\n      \"año nuevo\": {state: review}\n      10: {state: review}\n      \"on\": {state: learning}\n      2: {state: new}\n      \"a:b\": {state: new}\n  Aa:\n    forward:\n      q: {state: new}\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  Aa:\n    forward:\n      q: {state: new, due: null, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: []}\n  \"el niño\":\n    forward:\n      \"2\": {state: new, due: null, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: []}\n      \"10\": {state: review, due: null, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: []}\n      \"año nuevo\": {state: review, due: null, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: []}\n      \"on\": {state: learning, due: null, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: []}\n      \"a:b\": {state: new, due: null, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: []}\n"
+  },
+  {
+   "about": "a log longer than it keeps",
+   "text": "decks:\n  ions:\n    forward:\n      a: {state: review, log: [[2026-10-01T00:00Z, 3, flip], [2026-10-01T01:00Z, 3, flip], [2026-10-01T02:00Z, 3, flip], [2026-10-01T03:00Z, 3, flip], [2026-10-01T04:00Z, 3, flip], [2026-10-01T05:00Z, 3, flip], [2026-10-01T06:00Z, 3, flip], [2026-10-01T07:00Z, 3, flip], [2026-10-01T08:00Z, 3, flip], [2026-10-01T09:00Z, 3, flip], [2026-10-01T10:00Z, 3, flip], [2026-10-01T11:00Z, 3, flip], [2026-10-01T12:00Z, 3, flip], [2026-10-01T13:00Z, 3, flip], [2026-10-01T14:00Z, 3, flip], [2026-10-01T15:00Z, 3, flip], [2026-10-01T16:00Z, 3, flip], [2026-10-01T17:00Z, 3, flip], [2026-10-01T18:00Z, 3, flip], [2026-10-01T19:00Z, 3, flip], [2026-10-01T20:00Z, 3, flip], [2026-10-01T21:00Z, 3, flip], [2026-10-01T22:00Z, 3, flip], [2026-10-01T23:00Z, 3, flip], [2026-10-02T00:00Z, 3, flip], [2026-10-02T01:00Z, 3, flip], [2026-10-02T02:00Z, 3, flip], [2026-10-02T03:00Z, 3, flip], [2026-10-02T04:00Z, 3, flip], [2026-10-02T05:00Z, 3, flip], [2026-10-02T06:00Z, 3, flip], [2026-10-02T07:00Z, 3, flip], [2026-10-02T08:00Z, 3, flip], [2026-10-02T09:00Z, 3, flip], [2026-10-02T10:00Z, 3, flip], [2026-10-02T11:00Z, 3, flip], [2026-10-02T12:00Z, 3, flip], [2026-10-02T13:00Z, 3, flip], [2026-10-02T14:00Z, 3, flip], [2026-10-02T15:00Z, 3, flip], [2026-10-02T16:00Z, 3, flip], [2026-10-02T17:00Z, 3, flip], [2026-10-02T18:00Z, 3, flip], [2026-10-02T19:00Z, 3, flip], [2026-10-02T20:00Z, 3, flip]]}\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  ions:\n    forward:\n      a: {state: review, due: null, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: [[2026-10-01T05:00Z, 3, flip], [2026-10-01T06:00Z, 3, flip], [2026-10-01T07:00Z, 3, flip], [2026-10-01T08:00Z, 3, flip], [2026-10-01T09:00Z, 3, flip], [2026-10-01T10:00Z, 3, flip], [2026-10-01T11:00Z, 3, flip], [2026-10-01T12:00Z, 3, flip], [2026-10-01T13:00Z, 3, flip], [2026-10-01T14:00Z, 3, flip], [2026-10-01T15:00Z, 3, flip], [2026-10-01T16:00Z, 3, flip], [2026-10-01T17:00Z, 3, flip], [2026-10-01T18:00Z, 3, flip], [2026-10-01T19:00Z, 3, flip], [2026-10-01T20:00Z, 3, flip], [2026-10-01T21:00Z, 3, flip], [2026-10-01T22:00Z, 3, flip], [2026-10-01T23:00Z, 3, flip], [2026-10-02T00:00Z, 3, flip], [2026-10-02T01:00Z, 3, flip], [2026-10-02T02:00Z, 3, flip], [2026-10-02T03:00Z, 3, flip], [2026-10-02T04:00Z, 3, flip], [2026-10-02T05:00Z, 3, flip], [2026-10-02T06:00Z, 3, flip], [2026-10-02T07:00Z, 3, flip], [2026-10-02T08:00Z, 3, flip], [2026-10-02T09:00Z, 3, flip], [2026-10-02T10:00Z, 3, flip], [2026-10-02T11:00Z, 3, flip], [2026-10-02T12:00Z, 3, flip], [2026-10-02T13:00Z, 3, flip], [2026-10-02T14:00Z, 3, flip], [2026-10-02T15:00Z, 3, flip], [2026-10-02T16:00Z, 3, flip], [2026-10-02T17:00Z, 3, flip], [2026-10-02T18:00Z, 3, flip], [2026-10-02T19:00Z, 3, flip], [2026-10-02T20:00Z, 3, flip]]}\n"
+  },
+  {
+   "about": "a log with odd entries",
+   "text": "decks:\n  ions:\n    forward:\n      a: {state: review, log: [[2026-11-01T09:00Z, 3], [bad], 7, [null, 2, type], [2026-11-01T09:00Z, 1, two words]]}\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  ions:\n    forward:\n      a: {state: review, due: null, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: [[2026-11-01T09:00Z, 3, \"\"], [null, 2, type], [2026-11-01T09:00Z, 1, \"two words\"]]}\n"
+  },
+  {
+   "about": "a card in block style",
+   "text": "decks:\n  ions:\n    forward:\n      a:\n        state: review\n        due: 2026-11-03T09:00Z\n",
+   "written": "# Written by Nexus (Study › Memorize): spaced-repetition progress (FSRS) per deck, direction and card.\n# due/last are UTC; s = stability (days), d = difficulty (1-10); log = [time, grade 1-4, mode].\ndecks:\n  ions:\n    forward:\n      a: {state: review, due: 2026-11-03T09:00Z, s: 0, d: 0, reps: 0, lapses: 0, last: null, log: []}\n"
+  },
+  {
+   "about": "damaged: a bracket left open",
+   "text": "decks: [unclosed\n"
+  },
+  {
+   "about": "damaged: a tab",
+   "text": "decks:\n\tions: 1\n"
+  },
+  {
+   "about": "damaged: two copies joined by hand",
+   "text": "decks:\n<<<<<<< a\n  ions:\n=======\n"
+  },
+  {
+   "about": "damaged: cut off mid-line",
+   "text": "decks:\n  ions:\n    forward:\n      a: {state: review, due: 2026-11"
+  },
+  {
+   "about": "damaged: a card twice",
+   "text": "decks:\n  ions:\n    forward:\n      a: {state: review, s: 1}\n      a: {state: review, s: 2}\n"
+  }
+ ],
+ "config": [
+  [
+   "",
+   {
+    "sheets": "files",
+    "language": ""
+   }
+  ],
+  [
+   "sheets: /papers/\nlanguage: ' Spanish '\n",
+   {
+    "sheets": "papers",
+    "language": "spanish"
+   }
+  ],
+  [
+   "sheets: ../x\n",
+   {
+    "sheets": "files",
+    "language": ""
+   }
+  ]
+ ],
+ "units": [
+  {
+   "text": "units:\n- {code: S1.1, title: Particles, status: done}\n- {code: S1.2, title: Atoms, status: odd, sheets: [a, 2]}\n- {code: R1.1, title: Energy, status: partial}\n- {title: Lab}\n- {notes: none}\n",
+   "units": [
+    [
+     "S1.1",
+     "Particles",
+     "done",
+     []
+    ],
+    [
+     "S1.2",
+     "Atoms",
+     "not-yet",
+     [
+      "a",
+      "2"
+     ]
+    ],
+    [
+     "R1.1",
+     "Energy",
+     "partial",
+     []
+    ],
+    [
+     "",
+     "Lab",
+     "not-yet",
+     []
+    ]
+   ],
+   "themes": [
+    [
+     "S1",
+     "Structure 1 · Models of the particulate nature of matter",
+     2
+    ],
+    [
+     "R1",
+     "Reactivity 1 · What drives chemical reactions?",
+     1
+    ],
+    [
+     "",
+     "Other",
+     1
+    ]
+   ]
+  }
+ ],
+ "sheets": {
+  "root": "classes/chem/files/Sheets",
+  "files": [
+   "classes/chem/files/Sheets/05 Reactivity 1 — Energetics/Hess — HL test, 40 mk, 60 min, 12 pp · 2 copies [2025]/Hess.pdf",
+   "classes/chem/files/Sheets/05 Reactivity 1 — Energetics/Hess — HL test, 40 mk, 60 min, 12 pp · 2 copies [2025]/Hess MS.pdf",
+   "classes/chem/files/Sheets/05 Reactivity 1 — Energetics/Entropy & Gibbs worksheet.pdf",
+   "classes/chem/files/Sheets/06 Reactivity 2.3 — Equilibrium/Kc — SL MCQ, 20 Q, no MS [pre-2025]/a.pdf",
+   "classes/chem/files/Sheets/polymers-sl-test-46marks (1).pdf",
+   "classes/chem/files/Sheets/polymers-sl-test-46marks MS.pdf",
+   "classes/chem/files/Sheets/S1.1 to S1.3 notes.pdf",
+   "classes/chem/files/Sheets/.hidden/x.pdf"
+  ],
+  "expect": [
+   {
+    "path": "classes/chem/files/Sheets/05 Reactivity 1 — Energetics",
+    "title": "05 Reactivity 1",
+    "kind": "Other",
+    "ms": "none",
+    "era": null,
+    "level": null,
+    "codes": [
+     "R1"
+    ],
+    "facts": "",
+    "files": [
+     "paper"
+    ]
+   },
+   {
+    "path": "classes/chem/files/Sheets/polymers-sl-test-46marks (1).pdf",
+    "title": "polymers-sl-test-46marks",
+    "kind": "Test",
+    "ms": "with",
+    "era": null,
+    "level": "SL",
+    "codes": [
+     "S2.4"
+    ],
+    "facts": "SL · 46 marks",
+    "files": [
+     "paper",
+     "ms"
+    ]
+   },
+   {
+    "path": "classes/chem/files/Sheets/S1.1 to S1.3 notes.pdf",
+    "title": "S1.1 to S1.3 notes",
+    "kind": "Other",
+    "ms": "none",
+    "era": "2025",
+    "level": null,
+    "codes": [
+     "S1.1",
+     "S1.2",
+     "S1.3"
+    ],
+    "facts": "",
+    "files": [
+     "paper"
+    ]
+   },
+   {
+    "path": "classes/chem/files/Sheets/05 Reactivity 1 — Energetics/Hess — HL test, 40 mk, 60 min, 12 pp · 2 copies [2025]",
+    "title": "Hess",
+    "kind": "Test",
+    "ms": "with",
+    "era": "2025",
+    "level": "HL",
+    "codes": [
+     "R1",
+     "R1.2"
+    ],
+    "facts": "HL · 40 marks · 60 min · 12 pages · 2 copies",
+    "files": [
+     "ms",
+     "paper"
+    ]
+   },
+   {
+    "path": "classes/chem/files/Sheets/06 Reactivity 2.3 — Equilibrium/Kc — SL MCQ, 20 Q, no MS [pre-2025]",
+    "title": "Kc",
+    "kind": "MCQ",
+    "ms": "none",
+    "era": "pre-2025",
+    "level": "SL",
+    "codes": [
+     "R2.3"
+    ],
+    "facts": "SL · 20 questions",
+    "files": [
+     "paper"
+    ]
+   }
+  ],
+  "groups": [
+   [
+    "classes/chem/files/Sheets/05 Reactivity 1 — Energetics",
+    "Reactivity 1 — Energetics",
+    "R1"
+   ],
+   [
+    "classes/chem/files/Sheets/06 Reactivity 2.3 — Equilibrium",
+    "Reactivity 2.3 — Equilibrium",
+    "R2.3"
+   ]
+  ],
+  "find": [
+   [
+    {
+     "q": "hess"
+    },
+    [
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics/Hess — HL test, 40 mk, 60 min, 12 pp · 2 copies [2025]"
+    ]
+   ],
+   [
+    {
+     "q": "gibbs &"
+    },
+    [
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics"
+    ]
+   ],
+   [
+    {
+     "unit": "R1"
+    },
+    [
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics",
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics/Hess — HL test, 40 mk, 60 min, 12 pp · 2 copies [2025]"
+    ]
+   ],
+   [
+    {
+     "unit": "S1.2"
+    },
+    [
+     "classes/chem/files/Sheets/S1.1 to S1.3 notes.pdf"
+    ]
+   ],
+   [
+    {
+     "era": "unknown"
+    },
+    [
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics",
+     "classes/chem/files/Sheets/polymers-sl-test-46marks (1).pdf"
+    ]
+   ],
+   [
+    {
+     "ms": "none"
+    },
+    [
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics",
+     "classes/chem/files/Sheets/S1.1 to S1.3 notes.pdf",
+     "classes/chem/files/Sheets/06 Reactivity 2.3 — Equilibrium/Kc — SL MCQ, 20 Q, no MS [pre-2025]"
+    ]
+   ],
+   [
+    {
+     "level": "SL",
+     "kind": "Test"
+    },
+    [
+     "classes/chem/files/Sheets/polymers-sl-test-46marks (1).pdf"
+    ]
+   ]
+  ],
+  "sort": [
+   [
+    "title",
+    [
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics",
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics/Hess — HL test, 40 mk, 60 min, 12 pp · 2 copies [2025]",
+     "classes/chem/files/Sheets/06 Reactivity 2.3 — Equilibrium/Kc — SL MCQ, 20 Q, no MS [pre-2025]",
+     "classes/chem/files/Sheets/polymers-sl-test-46marks (1).pdf",
+     "classes/chem/files/Sheets/S1.1 to S1.3 notes.pdf"
+    ]
+   ],
+   [
+    "marks",
+    [
+     "classes/chem/files/Sheets/polymers-sl-test-46marks (1).pdf",
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics/Hess — HL test, 40 mk, 60 min, 12 pp · 2 copies [2025]",
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics",
+     "classes/chem/files/Sheets/06 Reactivity 2.3 — Equilibrium/Kc — SL MCQ, 20 Q, no MS [pre-2025]",
+     "classes/chem/files/Sheets/S1.1 to S1.3 notes.pdf"
+    ]
+   ],
+   [
+    "pages",
+    [
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics/Hess — HL test, 40 mk, 60 min, 12 pp · 2 copies [2025]",
+     "classes/chem/files/Sheets/05 Reactivity 1 — Energetics",
+     "classes/chem/files/Sheets/06 Reactivity 2.3 — Equilibrium/Kc — SL MCQ, 20 Q, no MS [pre-2025]",
+     "classes/chem/files/Sheets/polymers-sl-test-46marks (1).pdf",
+     "classes/chem/files/Sheets/S1.1 to S1.3 notes.pdf"
+    ]
+   ]
+  ]
+ },
+ "names": {
+  "safe": [
+   [
+    "a/b: c?",
+    "a b c"
+   ],
+   [
+    "  end. . ",
+    "end"
+   ],
+   [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "folder": [
+   [
+    "Hess",
+    "HL test, no MS",
+    "none",
+    "2025",
+    "Hess — HL test, no MS [2025]"
+   ],
+   [
+    "Kc: part 2",
+    "SL · MS only",
+    "only",
+    "unknown",
+    "Kc part 2 — SL · MS only"
+   ],
+   [
+    "Bare",
+    "",
+    "with",
+    "pre-2025",
+    "Bare [pre-2025]"
+   ]
+  ],
+  "file": [
+   [
+    "Hess.PDF",
+    "ms",
+    "Hess MS.pdf"
+   ],
+   [
+    "Hess MS.pdf",
+    "paper",
+    "Hess.pdf"
+   ],
+   [
+    "Hess answers.pdf",
+    "marked",
+    "Hess answers marked paper.pdf"
+   ],
+   [
+    "MS.pdf",
+    "paper",
+    "paper.pdf"
+   ]
+  ]
+ }
+}

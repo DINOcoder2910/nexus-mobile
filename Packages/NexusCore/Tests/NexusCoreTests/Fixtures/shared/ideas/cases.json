@@ -1,0 +1,1995 @@
+{
+ "about": "nexus-ideas.yaml, read, written, changed, grouped, sorted by Claude and folded: what renderer/src/ideas.js answers (made-up ideas), which the core (core/src/ideas.rs) and, through it, the iPad must answer too. `text` is the file, `written` the file after. A case with no `written` leaves the list as it was. \"@big\" is the file `lists.big`.",
+ "words": {
+  "file": "nexus-ideas.yaml",
+  "todoFile": "nexus-todo.yaml",
+  "kinds": [
+   "nexus",
+   "app",
+   "project",
+   "life",
+   "other"
+  ],
+  "kindLabel": {
+   "nexus": "Change to Nexus",
+   "app": "App idea",
+   "project": "Project",
+   "life": "Life",
+   "other": "Other"
+  },
+  "who": [
+   "claude",
+   "me",
+   "unclear"
+  ],
+  "batchMax": 20,
+  "batchAt": 5,
+  "quietMs": 600000,
+  "feedbackTopic": "App feedback",
+  "sortModel": "haiku",
+  "workModel": "sonnet",
+  "organiseSystem": "You sort the user's ideas inbox. The user dumps ideas as they come, often dictated: app ideas, project ideas, things for their own life, and changes they want in Nexus (their personal workspace app). For each new idea you give a short tidy title in the user's own voice (fix dictation slips and filler, keep their meaning, no new ideas of your own), a note only when the idea has detail beyond the title (tidied, one or two sentences, else empty), a topic (reuse an existing topic when it fits; a new one is 1 to 3 words), a kind (nexus: a change to the Nexus app itself; app: an idea for some other app or software; project: something to make or study; life: personal life, health, people, errands; other), and same_as: the id of an earlier idea (existing or new) that this one repeats, or empty. Only mark a repeat when it is the same idea, not just the same topic. Answer only with the JSON asked for.",
+  "workSystem": "The user keeps an ideas inbox and asked you to work on one idea. Do the useful first piece of work: if it is something to make or decide, a short plan (3 to 6 concrete steps), the first step done where you can (a draft, a list, an outline), and at most 3 questions that would change the plan. Plain text with short lines and simple \"-\" lists, no headings, under 300 words. Write to the user directly."
+ },
+ "wordsId": [
+  [
+   "a",
+   "w1r9wi7g",
+   "t1r9wi7g"
+  ],
+  [
+   "Learn  to juggle",
+   "w12bfr4u",
+   "t12bfr4u"
+  ],
+  [
+   "learn to JUGGLE",
+   "w12bfr4u",
+   "t12bfr4u"
+  ],
+  [
+   "Café ☕ für Ägypten",
+   "w0gajysw",
+   "t0gajysw"
+  ],
+  [
+   "日本語を学ぶ",
+   "w0kaxa9s",
+   "t0kaxa9s"
+  ],
+  [
+   "  spaced\tout \n",
+   "w16og5lv",
+   "t16og5lv"
+  ]
+ ],
+ "read": [
+  {
+   "about": "every key, the ask keys and repeats",
+   "text": "@big",
+   "expect": {
+    "items": [
+     {
+      "id": "week",
+      "text": "um so a week view in the planner where i can drag stuff between days",
+      "title": "A week view in the Planner",
+      "note": "Drag tasks between days.",
+      "topic": "Nexus",
+      "kind": "nexus",
+      "added": "2026-11-13",
+      "from": "iPhone",
+      "organised": "2026-11-13",
+      "who": "claude"
+     },
+     {
+      "id": "week2",
+      "text": "planner week view with drag",
+      "topic": "Nexus",
+      "kind": "nexus",
+      "organised": "2026-11-13",
+      "same_as": "week"
+     },
+     {
+      "id": "week3",
+      "text": "week view again",
+      "topic": "Nexus",
+      "organised": "2026-11-14",
+      "same_as": "week2"
+     },
+     {
+      "id": "ask1",
+      "text": "Exports open in the right app",
+      "title": "Exports open in the right app",
+      "topic": "nexus",
+      "kind": "nexus",
+      "organised": "2026-11-14",
+      "status": "waiting",
+      "owner": "A thread",
+      "waits": "Which app: Word or Pages?"
+     },
+     {
+      "id": "ask2",
+      "text": "Faster start",
+      "topic": "Nexus",
+      "organised": "2026-11-14",
+      "status": "building"
+     },
+     {
+      "id": "ask3",
+      "text": "Faster start, done",
+      "topic": "Nexus",
+      "organised": "2026-11-14",
+      "same_as": "week",
+      "status": "built",
+      "done": "2026-11-20"
+     },
+     {
+      "id": "run",
+      "text": "run a 10k before summer",
+      "title": "Run a 10k before summer",
+      "topic": "Health",
+      "kind": "life",
+      "organised": "2026-11-13",
+      "who": "me"
+     },
+     {
+      "id": "swim",
+      "text": "swim twice a week",
+      "topic": "health",
+      "kind": "life",
+      "organised": "2026-11-13",
+      "who": "unclear"
+     },
+     {
+      "id": "old",
+      "text": "an old thing",
+      "topic": "Éclairs",
+      "organised": "2026-11-01",
+      "done": "2026-11-02"
+     },
+     {
+      "id": "old2",
+      "text": "a newer old thing",
+      "organised": "2026-11-01",
+      "done": "2026-11-12"
+     },
+     {
+      "id": "fb",
+      "text": "the planner jumps when i drag",
+      "topic": "App feedback",
+      "kind": "nexus",
+      "screen": "Planner",
+      "file": "Capture/2026-12-10 1.jpg",
+      "added": "2026-11-15",
+      "edited": "2026-11-15T10:00:00Z"
+     },
+     {
+      "id": "loopa",
+      "text": "loop a",
+      "topic": "zeta",
+      "organised": "x",
+      "same_as": "loopb"
+     },
+     {
+      "id": "loopb",
+      "text": "loop b",
+      "topic": "zeta",
+      "organised": "x",
+      "same_as": "loopa"
+     },
+     {
+      "id": "n1",
+      "text": "build a little weather station",
+      "added": "2026-11-15",
+      "edited": "2026-11-15T10:04:00Z"
+     },
+     {
+      "id": "n2",
+      "text": "learn the basics of watercolour\n\nmaybe   a class",
+      "added": "2026-11-15",
+      "edited": "2026-11-15T10:02:00.123Z"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    done: 2026-11-20\n    status: built\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    edited: 2026-11-15T10:00:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    added: 2026-11-15\n    edited: 2026-11-15T10:04:00Z\n  - id: n2\n    text: |-\n      learn the basics of watercolour\n\n      maybe   a class\n    added: 2026-11-15\n    edited: 2026-11-15T10:02:00.123Z\n"
+  },
+  {
+   "about": "bare lines and numbers",
+   "text": "ideas:\n  - Learn to juggle\n  - 42\n  - 1.50\n  - \"\"\n  - null\n  - true\n  - [a]\n  - {}\n",
+   "expect": {
+    "items": [
+     {
+      "id": "w12bfr4u",
+      "text": "Learn to juggle"
+     },
+     {
+      "id": "w11pcryb",
+      "text": "42"
+     },
+     {
+      "id": "w1sfymux",
+      "text": "1.5"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: w12bfr4u\n    text: Learn to juggle\n  - id: w11pcryb\n    text: \"42\"\n  - id: w1sfymux\n    text: \"1.5\"\n"
+  },
+  {
+   "about": "a list with no key, at the left edge",
+   "text": "- Learn to juggle\n- text: Bake bread\n  id: b\n",
+   "expect": {
+    "items": [
+     {
+      "id": "w12bfr4u",
+      "text": "Learn to juggle"
+     },
+     {
+      "text": "Bake bread",
+      "id": "b"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: w12bfr4u\n    text: Learn to juggle\n  - id: b\n    text: Bake bread\n"
+  },
+  {
+   "about": "his own keys: numbers, lists, maps, nothing, text of more lines",
+   "text": "ideas:\n  - id: k1\n    mine: kept\n    text: keys of his own\n    count: 3\n    ratio: 1.50\n    big: 1e3\n    yes: true\n    nothing:\n    empty: \"\"\n    tags: [red, \"blue: dark\", 7, null]\n    none: []\n    nomap: {}\n    links:\n      site: https://example.org/#top\n      more: {z: null, a: 1, b: [x, {c: d}]}\n    steps:\n      - one\n      - do: two\n        by: 2026-12-01\n    said: |\n      first line\n\n        indented\n      last\n    kept: |+\n      keep\n\n    folded: >-\n      these are\n      one line\n    \"odd key: here\": v\n    \"#x\": hash\n    \"\": blank\n    \"true\": word\n    a b: spaced\n    \"#null:\": n\n    7: seven\n    3: three\n",
+   "expect": {
+    "items": [
+     {
+      "3": "three",
+      "7": "seven",
+      "id": "k1",
+      "mine": "kept",
+      "text": "keys of his own",
+      "count": 3,
+      "ratio": 1.5,
+      "big": 1000,
+      "yes": true,
+      "nothing": null,
+      "empty": "",
+      "tags": [
+       "red",
+       "blue: dark",
+       7,
+       null
+      ],
+      "none": [],
+      "nomap": {},
+      "links": {
+       "site": "https://example.org/#top",
+       "more": {
+        "z": null,
+        "a": 1,
+        "b": [
+         "x",
+         {
+          "c": "d"
+         }
+        ]
+       }
+      },
+      "steps": [
+       "one",
+       {
+        "do": "two",
+        "by": "2026-12-01"
+       }
+      ],
+      "said": "first line\n\n  indented\nlast\n",
+      "kept": "keep\n\n",
+      "folded": "these are one line",
+      "odd key: here": "v",
+      "#x": "hash",
+      "": "blank",
+      "true": "word",
+      "a b": "spaced",
+      "#null:": "n"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - \"3\": three\n    \"7\": seven\n    id: k1\n    text: keys of his own\n    mine: kept\n    count: 3\n    ratio: 1.5\n    big: 1000\n    yes: true\n    nothing: null\n    empty: \"\"\n    tags:\n      - red\n      - \"blue: dark\"\n      - 7\n      - null\n    none: []\n    nomap: {}\n    links:\n      site: https://example.org/#top\n      more:\n        z: null\n        a: 1\n        b:\n          - x\n          - c: d\n    steps:\n      - one\n      - do: two\n        by: 2026-12-01\n    said: |\n      first line\n\n        indented\n      last\n    kept: |+\n      keep\n\n    folded: these are one line\n    \"odd key: here\": v\n    \"#x\": hash\n    \"\": blank\n    \"true\": word\n    a b: spaced\n    \"#null:\": n\n"
+  },
+  {
+   "about": "asks: a rule, a question over lines, a date",
+   "text": "ideas:\n  - id: r\n    text: ask\n    status: waiting\n    next: |-\n      Merge it\n      then ship\n    waits: \"Pick: a or b?\"\n    due: 2026-12-30\n    ref: \"123\"\n    rule: nexus CLAUDE.md\n",
+   "expect": {
+    "items": [
+     {
+      "id": "r",
+      "text": "ask",
+      "status": "waiting",
+      "next": "Merge it\nthen ship",
+      "waits": "Pick: a or b?",
+      "due": "2026-12-30",
+      "ref": "123",
+      "rule": "nexus CLAUDE.md"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: r\n    text: ask\n    status: waiting\n    next: |-\n      Merge it\n      then ship\n    waits: \"Pick: a or b?\"\n    due: 2026-12-30\n    ref: \"123\"\n    rule: nexus CLAUDE.md\n"
+  },
+  {
+   "about": "old keys out of their order, blanks and unknown words",
+   "text": "ideas:\n  - done: false\n    who: Claude\n    kind: Nexus\n    title: \"  Two   words \"\n    text: \"  \"\n    note: \"  a\\n b  \"\n    organised: true\n    added:\n    sent: \"\"\n    id: 12\n    reply: 5\n  - id: q\n    text: other\n    who: nobody\n    kind: thing\n    done: yes\n",
+   "expect": {
+    "items": [
+     {
+      "who": "claude",
+      "kind": "nexus",
+      "title": "Two words",
+      "text": "Two   words",
+      "note": "a\n b",
+      "organised": "true",
+      "id": "12",
+      "reply": "5"
+     },
+     {
+      "id": "q",
+      "text": "other",
+      "done": "yes"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: \"12\"\n    text: Two   words\n    title: Two words\n    note: |-\n      a\n       b\n    kind: nexus\n    organised: \"true\"\n    who: claude\n    reply: \"5\"\n  - id: q\n    text: other\n    done: yes\n"
+  },
+  {
+   "about": "the same id twice",
+   "text": "ideas:\n  - {id: a, text: one}\n  - {id: a, text: two}\n  - {id: a, text: two}\n",
+   "expect": {
+    "items": [
+     {
+      "id": "a",
+      "text": "one"
+     },
+     {
+      "id": "w1fupwj2",
+      "text": "two"
+     },
+     {
+      "id": "w1fkqau3",
+      "text": "two"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: one\n  - id: w1fupwj2\n    text: two\n  - id: w1fkqau3\n    text: two\n"
+  },
+  {
+   "about": "text: quotes, unicode, line ends, words YAML would read as something else",
+   "text": "ideas:\n  - id: s0\n    text: \"say \\\"hi\\\"\"\n    mine: \"say \\\"hi\\\"\"\n  - id: s1\n    text: \"it's\"\n    mine: \"it's\"\n  - id: s2\n    text: \"\\\"quoted\\\"\"\n    mine: \"\\\"quoted\\\"\"\n  - id: s3\n    text: \"'q'\"\n    mine: \"'q'\"\n  - id: s4\n    text: \"42\"\n    mine: \"42\"\n  - id: s5\n    text: \"1e3\"\n    mine: \"1e3\"\n  - id: s6\n    text: \"0x1F\"\n    mine: \"0x1F\"\n  - id: s7\n    text: \".5\"\n    mine: \".5\"\n  - id: s8\n    text: \"true\"\n    mine: \"true\"\n  - id: s9\n    text: \"Null\"\n    mine: \"Null\"\n  - id: s10\n    text: \"~\"\n    mine: \"~\"\n  - id: s11\n    text: \"- x\"\n    mine: \"- x\"\n  - id: s12\n    text: \"? x\"\n    mine: \"? x\"\n  - id: s13\n    text: \"#x\"\n    mine: \"#x\"\n  - id: s14\n    text: \"a #b\"\n    mine: \"a #b\"\n  - id: s15\n    text: \"a: b\"\n    mine: \"a: b\"\n  - id: s16\n    text: \"end:\"\n    mine: \"end:\"\n  - id: s17\n    text: \"[x\"\n    mine: \"[x\"\n  - id: s18\n    text: \"{x\"\n    mine: \"{x\"\n  - id: s19\n    text: \"*x\"\n    mine: \"*x\"\n  - id: s20\n    text: \"&x\"\n    mine: \"&x\"\n  - id: s21\n    text: \"!x\"\n    mine: \"!x\"\n  - id: s22\n    text: \"%x\"\n    mine: \"%x\"\n  - id: s23\n    text: \"@x\"\n    mine: \"@x\"\n  - id: s24\n    text: \"`x\"\n    mine: \"`x\"\n  - id: s25\n    text: \"|\"\n    mine: \"|\"\n  - id: s26\n    text: \">\"\n    mine: \">\"\n  - id: s27\n    text: \"x\\ty\"\n    mine: \"x\\ty\"\n  - id: s28\n    text: \"tab\\tend\\t\"\n    mine: \"tab\\tend\\t\"\n  - id: s29\n    text: \"café 日本 🎉\"\n    mine: \"café 日本 🎉\"\n  - id: s30\n    text: \"a\\nb\"\n    mine: \"a\\nb\"\n  - id: s31\n    text: \"a\\n\\nb\\n  c\"\n    mine: \"a\\n\\nb\\n  c\"\n  - id: s32\n    text: \"a \\nb\"\n    mine: \"a \\nb\"\n  - id: s33\n    text: \"\\\"a\\\"\\n'b'\"\n    mine: \"\\\"a\\\"\\n'b'\"\n  - id: s34\n    text: \"\\u0007bell\"\n    mine: \"\\u0007bell\"\n  - id: s35\n    text: \"---\"\n    mine: \"---\"\n  - id: s36\n    text: \"--- a\"\n    mine: \"--- a\"\n  - id: s37\n    text: \"...\"\n    mine: \"...\"\n  - id: s38\n    text: \"=\"\n    mine: \"=\"\n  - id: s39\n    text: \"<<\"\n    mine: \"<<\"\n  - id: s40\n    text: \"x\\u2028y\"\n    mine: \"x\\u2028y\"\n  - id: s41\n    text: \"x\\u0085y\"\n    mine: \"x\\u0085y\"\n  - id: s42\n    text: \"a\\\\b\"\n    mine: \"a\\\\b\"\n  - id: s43\n    text: \"a\\\\b\\\"c: d\"\n    mine: \"a\\\\b\\\"c: d\"\n  - id: s44\n    text: \"C:\\\\x\"\n    mine: \"C:\\\\x\"\n  - id: s45\n    text: \"-\"\n    mine: \"-\"\n  - id: s46\n    text: \"-1\"\n    mine: \"-1\"\n  - id: s47\n    text: \"+1\"\n    mine: \"+1\"\n  - id: s48\n    text: \"1_000\"\n    mine: \"1_000\"\n  - id: s49\n    text: \"0o17\"\n    mine: \"0o17\"\n  - id: s50\n    text: \"12:30\"\n    mine: \"12:30\"\n  - id: s51\n    text: \"2026-11-13\"\n    mine: \"2026-11-13\"\n  - id: s52\n    text: \", x\"\n    mine: \", x\"\n  - id: s53\n    text: \"nul\\\\\"\n    mine: \"nul\\\\\"\n  - id: s54\n    text: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    mine: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n  - id: s55\n    text: \"long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end: x\"\n    mine: \"long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end: x\"\n  - id: s56\n    text: \"\\ufeffbom\"\n    mine: \"\\ufeffbom\"\n  - id: s57\n    text: \"one: \\\"two\\\"\\nthree # four\"\n    mine: \"one: \\\"two\\\"\\nthree # four\"\n  - id: s58\n    text: \"line one that is rather longer than forty characters: \\\"yes\\\" \\nline two \\n\\nline three\\n x\"\n    mine: \"line one that is rather longer than forty characters: \\\"yes\\\" \\nline two \\n\\nline three\\n x\"\n",
+   "expect": {
+    "items": [
+     {
+      "id": "s0",
+      "text": "say \"hi\"",
+      "mine": "say \"hi\""
+     },
+     {
+      "id": "s1",
+      "text": "it's",
+      "mine": "it's"
+     },
+     {
+      "id": "s2",
+      "text": "\"quoted\"",
+      "mine": "\"quoted\""
+     },
+     {
+      "id": "s3",
+      "text": "'q'",
+      "mine": "'q'"
+     },
+     {
+      "id": "s4",
+      "text": "42",
+      "mine": "42"
+     },
+     {
+      "id": "s5",
+      "text": "1e3",
+      "mine": "1e3"
+     },
+     {
+      "id": "s6",
+      "text": "0x1F",
+      "mine": "0x1F"
+     },
+     {
+      "id": "s7",
+      "text": ".5",
+      "mine": ".5"
+     },
+     {
+      "id": "s8",
+      "text": "true",
+      "mine": "true"
+     },
+     {
+      "id": "s9",
+      "text": "Null",
+      "mine": "Null"
+     },
+     {
+      "id": "s10",
+      "text": "~",
+      "mine": "~"
+     },
+     {
+      "id": "s11",
+      "text": "- x",
+      "mine": "- x"
+     },
+     {
+      "id": "s12",
+      "text": "? x",
+      "mine": "? x"
+     },
+     {
+      "id": "s13",
+      "text": "#x",
+      "mine": "#x"
+     },
+     {
+      "id": "s14",
+      "text": "a #b",
+      "mine": "a #b"
+     },
+     {
+      "id": "s15",
+      "text": "a: b",
+      "mine": "a: b"
+     },
+     {
+      "id": "s16",
+      "text": "end:",
+      "mine": "end:"
+     },
+     {
+      "id": "s17",
+      "text": "[x",
+      "mine": "[x"
+     },
+     {
+      "id": "s18",
+      "text": "{x",
+      "mine": "{x"
+     },
+     {
+      "id": "s19",
+      "text": "*x",
+      "mine": "*x"
+     },
+     {
+      "id": "s20",
+      "text": "&x",
+      "mine": "&x"
+     },
+     {
+      "id": "s21",
+      "text": "!x",
+      "mine": "!x"
+     },
+     {
+      "id": "s22",
+      "text": "%x",
+      "mine": "%x"
+     },
+     {
+      "id": "s23",
+      "text": "@x",
+      "mine": "@x"
+     },
+     {
+      "id": "s24",
+      "text": "`x",
+      "mine": "`x"
+     },
+     {
+      "id": "s25",
+      "text": "|",
+      "mine": "|"
+     },
+     {
+      "id": "s26",
+      "text": ">",
+      "mine": ">"
+     },
+     {
+      "id": "s27",
+      "text": "x\ty",
+      "mine": "x\ty"
+     },
+     {
+      "id": "s28",
+      "text": "tab\tend",
+      "mine": "tab\tend\t"
+     },
+     {
+      "id": "s29",
+      "text": "café 日本 🎉",
+      "mine": "café 日本 🎉"
+     },
+     {
+      "id": "s30",
+      "text": "a\nb",
+      "mine": "a\nb"
+     },
+     {
+      "id": "s31",
+      "text": "a\n\nb\n  c",
+      "mine": "a\n\nb\n  c"
+     },
+     {
+      "id": "s32",
+      "text": "a \nb",
+      "mine": "a \nb"
+     },
+     {
+      "id": "s33",
+      "text": "\"a\"\n'b'",
+      "mine": "\"a\"\n'b'"
+     },
+     {
+      "id": "s34",
+      "text": "\u0007bell",
+      "mine": "\u0007bell"
+     },
+     {
+      "id": "s35",
+      "text": "---",
+      "mine": "---"
+     },
+     {
+      "id": "s36",
+      "text": "--- a",
+      "mine": "--- a"
+     },
+     {
+      "id": "s37",
+      "text": "...",
+      "mine": "..."
+     },
+     {
+      "id": "s38",
+      "text": "=",
+      "mine": "="
+     },
+     {
+      "id": "s39",
+      "text": "<<",
+      "mine": "<<"
+     },
+     {
+      "id": "s40",
+      "text": "x y",
+      "mine": "x y"
+     },
+     {
+      "id": "s41",
+      "text": "xy",
+      "mine": "xy"
+     },
+     {
+      "id": "s42",
+      "text": "a\\b",
+      "mine": "a\\b"
+     },
+     {
+      "id": "s43",
+      "text": "a\\b\"c: d",
+      "mine": "a\\b\"c: d"
+     },
+     {
+      "id": "s44",
+      "text": "C:\\x",
+      "mine": "C:\\x"
+     },
+     {
+      "id": "s45",
+      "text": "-",
+      "mine": "-"
+     },
+     {
+      "id": "s46",
+      "text": "-1",
+      "mine": "-1"
+     },
+     {
+      "id": "s47",
+      "text": "+1",
+      "mine": "+1"
+     },
+     {
+      "id": "s48",
+      "text": "1_000",
+      "mine": "1_000"
+     },
+     {
+      "id": "s49",
+      "text": "0o17",
+      "mine": "0o17"
+     },
+     {
+      "id": "s50",
+      "text": "12:30",
+      "mine": "12:30"
+     },
+     {
+      "id": "s51",
+      "text": "2026-11-13",
+      "mine": "2026-11-13"
+     },
+     {
+      "id": "s52",
+      "text": ", x",
+      "mine": ", x"
+     },
+     {
+      "id": "s53",
+      "text": "nul\\",
+      "mine": "nul\\"
+     },
+     {
+      "id": "s54",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     {
+      "id": "s55",
+      "text": "long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end: x",
+      "mine": "long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end: x"
+     },
+     {
+      "id": "s56",
+      "text": "bom",
+      "mine": "﻿bom"
+     },
+     {
+      "id": "s57",
+      "text": "one: \"two\"\nthree # four",
+      "mine": "one: \"two\"\nthree # four"
+     },
+     {
+      "id": "s58",
+      "text": "line one that is rather longer than forty characters: \"yes\" \nline two \n\nline three\n x",
+      "mine": "line one that is rather longer than forty characters: \"yes\" \nline two \n\nline three\n x"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: s0\n    text: say \"hi\"\n    mine: say \"hi\"\n  - id: s1\n    text: it's\n    mine: it's\n  - id: s2\n    text: '\"quoted\"'\n    mine: '\"quoted\"'\n  - id: s3\n    text: \"'q'\"\n    mine: \"'q'\"\n  - id: s4\n    text: \"42\"\n    mine: \"42\"\n  - id: s5\n    text: \"1e3\"\n    mine: \"1e3\"\n  - id: s6\n    text: \"0x1F\"\n    mine: \"0x1F\"\n  - id: s7\n    text: \".5\"\n    mine: \".5\"\n  - id: s8\n    text: \"true\"\n    mine: \"true\"\n  - id: s9\n    text: \"Null\"\n    mine: \"Null\"\n  - id: s10\n    text: \"~\"\n    mine: \"~\"\n  - id: s11\n    text: \"- x\"\n    mine: \"- x\"\n  - id: s12\n    text: \"? x\"\n    mine: \"? x\"\n  - id: s13\n    text: \"#x\"\n    mine: \"#x\"\n  - id: s14\n    text: \"a #b\"\n    mine: \"a #b\"\n  - id: s15\n    text: \"a: b\"\n    mine: \"a: b\"\n  - id: s16\n    text: \"end:\"\n    mine: \"end:\"\n  - id: s17\n    text: \"[x\"\n    mine: \"[x\"\n  - id: s18\n    text: \"{x\"\n    mine: \"{x\"\n  - id: s19\n    text: \"*x\"\n    mine: \"*x\"\n  - id: s20\n    text: \"&x\"\n    mine: \"&x\"\n  - id: s21\n    text: \"!x\"\n    mine: \"!x\"\n  - id: s22\n    text: \"%x\"\n    mine: \"%x\"\n  - id: s23\n    text: \"@x\"\n    mine: \"@x\"\n  - id: s24\n    text: \"`x\"\n    mine: \"`x\"\n  - id: s25\n    text: \"|\"\n    mine: \"|\"\n  - id: s26\n    text: \">\"\n    mine: \">\"\n  - id: s27\n    text: x\ty\n    mine: x\ty\n  - id: s28\n    text: tab\tend\n    mine: \"tab\\tend\\t\"\n  - id: s29\n    text: café 日本 🎉\n    mine: café 日本 🎉\n  - id: s30\n    text: |-\n      a\n      b\n    mine: |-\n      a\n      b\n  - id: s31\n    text: |-\n      a\n\n      b\n        c\n    mine: |-\n      a\n\n      b\n        c\n  - id: s32\n    text: |-\n      a \n      b\n    mine: |-\n      a \n      b\n  - id: s33\n    text: |-\n      \"a\"\n      'b'\n    mine: |-\n      \"a\"\n      'b'\n  - id: s34\n    text: \"\\abell\"\n    mine: \"\\abell\"\n  - id: s35\n    text: ---\n    mine: ---\n  - id: s36\n    text: --- a\n    mine: --- a\n  - id: s37\n    text: ...\n    mine: ...\n  - id: s38\n    text: =\n    mine: =\n  - id: s39\n    text: <<\n    mine: <<\n  - id: s40\n    text: x y\n    mine: x y\n  - id: s41\n    text: \"xy\"\n    mine: \"xy\"\n  - id: s42\n    text: a\\b\n    mine: a\\b\n  - id: s43\n    text: 'a\\b\"c: d'\n    mine: 'a\\b\"c: d'\n  - id: s44\n    text: C:\\x\n    mine: C:\\x\n  - id: s45\n    text: \"-\"\n    mine: \"-\"\n  - id: s46\n    text: \"-1\"\n    mine: \"-1\"\n  - id: s47\n    text: \"+1\"\n    mine: \"+1\"\n  - id: s48\n    text: 1_000\n    mine: 1_000\n  - id: s49\n    text: \"0o17\"\n    mine: \"0o17\"\n  - id: s50\n    text: 12:30\n    mine: 12:30\n  - id: s51\n    text: 2026-11-13\n    mine: 2026-11-13\n  - id: s52\n    text: \", x\"\n    mine: \", x\"\n  - id: s53\n    text: nul\\\n    mine: nul\\\n  - id: s54\n    text: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n    mine: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  - id: s55\n    text: \"long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end: x\"\n    mine: \"long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end: x\"\n  - id: s56\n    text: bom\n    mine: ﻿bom\n  - id: s57\n    text: |-\n      one: \"two\"\n      three # four\n    mine: |-\n      one: \"two\"\n      three # four\n  - id: s58\n    text: |-\n      line one that is rather longer than forty characters: \"yes\" \n      line two \n\n      line three\n       x\n    mine: |-\n      line one that is rather longer than forty characters: \"yes\" \n      line two \n\n      line three\n       x\n"
+  },
+  {
+   "about": "comments and Windows line ends",
+   "text": "# mine\r\nideas:\r\n  # above\r\n  - id: a\r\n    text: one # aside\r\n\r\n  - id: b\r\n    text: |\r\n      two\r\n      lines\r\n",
+   "expect": {
+    "items": [
+     {
+      "id": "a",
+      "text": "one"
+     },
+     {
+      "id": "b",
+      "text": "two\nlines"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: one\n  - id: b\n    text: |-\n      two\n      lines\n"
+  },
+  {
+   "about": "another key at the top",
+   "text": "ideas:\n  - id: a\n    text: one\nother: 1\n",
+   "expect": {
+    "items": [
+     {
+      "id": "a",
+      "text": "one"
+     }
+    ]
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: one\n"
+  },
+  {
+   "about": "nothing",
+   "text": "",
+   "expect": {
+    "items": []
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas: []\n"
+  },
+  {
+   "about": "only words of the head",
+   "text": "# Ideas\n",
+   "expect": {
+    "items": []
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas: []\n"
+  },
+  {
+   "about": "no list yet",
+   "text": "ideas:\n",
+   "expect": {
+    "items": []
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas: []\n"
+  },
+  {
+   "about": "an empty list",
+   "text": "ideas: []\n",
+   "expect": {
+    "items": []
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas: []\n"
+  },
+  {
+   "about": "another key only",
+   "text": "other: 1\n",
+   "expect": {
+    "items": []
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas: []\n"
+  },
+  {
+   "about": "words, not a list",
+   "text": "just words\n",
+   "expect": {
+    "error": "expected a list under \"ideas:\"",
+    "line": null
+   }
+  },
+  {
+   "about": "a map for a list",
+   "text": "ideas:\n  a: 1\n",
+   "expect": {
+    "error": "expected a list under \"ideas:\"",
+    "line": null
+   }
+  },
+  {
+   "about": "ideas is a word",
+   "text": "ideas: none\n",
+   "expect": {
+    "error": "expected a list under \"ideas:\"",
+    "line": null
+   }
+  },
+  {
+   "about": "a line that does not read",
+   "text": "ideas:\n  - id: a\n    text: one\n  - id: b\n    text: a: b\n",
+   "expect": {
+    "error": "Nested mappings are not allowed in compact mappings at line 5, column 11:",
+    "line": 5
+   }
+  },
+  {
+   "about": "a list left open",
+   "text": "ideas: [a, b\n",
+   "expect": {
+    "error": "Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1:",
+    "line": 2
+   }
+  },
+  {
+   "about": "a key twice",
+   "text": "ideas:\n  - id: a\n    text: one\n    text: two\n",
+   "expect": {
+    "error": "Map keys must be unique at line 4, column 5:",
+    "line": 4
+   }
+  }
+ ],
+ "todo": [
+  {
+   "todo": null,
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: t1rpu3ds\n    text: Make board text better. Typed text on boards is good for now; polish it later.\n    title: Make board text better\n    note: Typed text on boards is good for now; polish it later.\n    topic: Nexus\n    kind: nexus\n    organised: to-do\n"
+  },
+  {
+   "todo": "todos:\n  - title: Fix the planner\n    added: 2026-11-10\n  - title: Old thing!\n    note: with a note\n    done: 2026-11-12\n    mine: 1\n  - Just  a line\n  - 7\n  - note: no title\n  - title: Fix the planner\n    done: false\n",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: t1bgk4dr\n    text: Fix the planner\n    title: Fix the planner\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-10\n    organised: 2026-11-10\n  - id: t1yqmgdl\n    text: Old thing! with a note\n    title: Old thing!\n    note: with a note\n    topic: Nexus\n    kind: nexus\n    organised: to-do\n    done: 2026-11-12\n  - id: t1uvca4u\n    text: Just  a line\n    title: Just  a line\n    topic: Nexus\n    kind: nexus\n    organised: to-do\n  - id: t0dvxgc6\n    text: \"7\"\n    title: \"7\"\n    topic: Nexus\n    kind: nexus\n    organised: to-do\n  - id: w0quun0r\n    text: Fix the planner\n    title: Fix the planner\n    topic: Nexus\n    kind: nexus\n    organised: to-do\n"
+  },
+  {
+   "todo": "- title: One\n",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: t1fnfegf\n    text: One\n    title: One\n    topic: Nexus\n    kind: nexus\n    organised: to-do\n"
+  },
+  {
+   "todo": "todos: [a\n",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas: []\n"
+  },
+  {
+   "todo": "todos: words\n",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas: []\n"
+  },
+  {
+   "todo": "",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas: []\n"
+  }
+ ],
+ "edit": [
+  {
+   "about": "rename a {\"title\":\"  A   thing: done \"}",
+   "text": "@small",
+   "do": {
+    "op": "rename",
+    "id": "a",
+    "title": "  A   thing: done ",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    title: \"A thing: done\"\n    edited: 2026-12-01T09:30:00Z\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: me\n    reply: was\n    done: 2026-11-30\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "rename a {\"title\":\"a thing to do\"}",
+   "text": "@small",
+   "do": {
+    "op": "rename",
+    "id": "a",
+    "title": "a thing to do",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   }
+  },
+  {
+   "about": "rename a {\"title\":\" \"}",
+   "text": "@small",
+   "do": {
+    "op": "rename",
+    "id": "a",
+    "title": " ",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   }
+  },
+  {
+   "about": "rename b {\"title\":\"Another\"}",
+   "text": "@small",
+   "do": {
+    "op": "rename",
+    "id": "b",
+    "title": "Another",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   }
+  },
+  {
+   "about": "rename zz {\"title\":\"x\"}",
+   "text": "@small",
+   "do": {
+    "op": "rename",
+    "id": "zz",
+    "title": "x",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   }
+  },
+  {
+   "about": "who a {\"who\":\"claude\"}",
+   "text": "@small",
+   "do": {
+    "op": "who",
+    "id": "a",
+    "who": "claude",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    who: claude\n    edited: 2026-12-01T09:30:00Z\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: me\n    reply: was\n    done: 2026-11-30\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "who b {\"who\":\"me\"}",
+   "text": "@small",
+   "do": {
+    "op": "who",
+    "id": "b",
+    "who": "me",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    reply: was\n    done: 2026-11-30\n    edited: 2026-12-01T09:30:00Z\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "who b {\"who\":\"unclear\"}",
+   "text": "@small",
+   "do": {
+    "op": "who",
+    "id": "b",
+    "who": "unclear",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: unclear\n    reply: was\n    done: 2026-11-30\n    edited: 2026-12-01T09:30:00Z\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "who b {\"who\":null}",
+   "text": "@small",
+   "do": {
+    "op": "who",
+    "id": "b",
+    "who": null,
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    reply: was\n    done: 2026-11-30\n    edited: 2026-12-01T09:30:00Z\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "who a {\"who\":null}",
+   "text": "@small",
+   "do": {
+    "op": "who",
+    "id": "a",
+    "who": null,
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   }
+  },
+  {
+   "about": "who b {\"who\":\"somebody\"}",
+   "text": "@small",
+   "do": {
+    "op": "who",
+    "id": "b",
+    "who": "somebody",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    reply: was\n    done: 2026-11-30\n    edited: 2026-12-01T09:30:00Z\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "sent a {\"reply\":\" Plan:\\n- one\\n\\n- two \\n\"}",
+   "text": "@small",
+   "do": {
+    "op": "sent",
+    "id": "a",
+    "reply": " Plan:\n- one\n\n- two \n",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    who: claude\n    sent: 2026-12-01\n    reply: |-\n      Plan:\n      - one\n\n      - two\n    edited: 2026-12-01T09:30:00Z\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: me\n    reply: was\n    done: 2026-11-30\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "sent b {\"reply\":\" \"}",
+   "text": "@small",
+   "do": {
+    "op": "sent",
+    "id": "b",
+    "reply": " ",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: claude\n    sent: 2026-12-01\n    reply: was\n    done: 2026-11-30\n    edited: 2026-12-01T09:30:00Z\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "sent b {\"reply\":null,\"now\":null}",
+   "text": "@small",
+   "do": {
+    "op": "sent",
+    "id": "b",
+    "reply": null,
+    "now": null,
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: claude\n    sent: 2026-12-01\n    reply: was\n    done: 2026-11-30\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "tick a {}",
+   "text": "@small",
+   "do": {
+    "op": "tick",
+    "id": "a",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    done: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: me\n    reply: was\n    done: 2026-11-30\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "tick b {}",
+   "text": "@small",
+   "do": {
+    "op": "tick",
+    "id": "b",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: me\n    reply: was\n    edited: 2026-12-01T09:30:00Z\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "tick b {\"now\":\"2026-12-01T09:30:00Z\"}",
+   "text": "@small",
+   "do": {
+    "op": "tick",
+    "id": "b",
+    "now": "2026-12-01T09:30:00Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: me\n    reply: was\n    edited: 2026-12-01T09:30:00Z\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "unmerge b {}",
+   "text": "@small",
+   "do": {
+    "op": "unmerge",
+    "id": "b",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    who: me\n    reply: was\n    done: 2026-11-30\n    edited: 2026-12-01T09:30:00Z\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "unmerge a {}",
+   "text": "@small",
+   "do": {
+    "op": "unmerge",
+    "id": "a",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   }
+  },
+  {
+   "about": "remove b {}",
+   "text": "@small",
+   "do": {
+    "op": "remove",
+    "id": "b",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   },
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a thing to do\n    mine:\n      x: 1\n    status: asked\n  - id: c\n    text: third\n"
+  },
+  {
+   "about": "remove zz {}",
+   "text": "@small",
+   "do": {
+    "op": "remove",
+    "id": "zz",
+    "now": "2026-12-01T09:30:00.250Z",
+    "today": "2026-12-01"
+   }
+  }
+ ],
+ "add": [
+  {
+   "text": "  an app that   reminds me\r\n\r\n\r\n\r\nto\tstretch ",
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "from": " My  iPad ",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: new1\n    text: |-\n      an app that reminds me\n\n      to stretch\n    added: 2026-12-01\n    from: My iPad\n    edited: 2026-12-01T09:30:00Z\n"
+  },
+  {
+   "text": "   ",
+   "today": "2026-12-01"
+  },
+  {
+   "text": " ",
+   "file": " Capture/x  1.jpg ",
+   "today": "2026-12-01",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: new1\n    text: Photo\n    file: Capture/x 1.jpg\n    added: 2026-12-01\n"
+  },
+  {
+   "text": "",
+   "file": "Capture/x.jpg",
+   "screen": "Planner",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: new1\n    text: Screenshot\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/x.jpg\n"
+  },
+  {
+   "text": "the planner jumps",
+   "screen": "Planner  week",
+   "file": "Capture/y.jpg",
+   "from": "iPhone",
+   "now": "2026-12-01T09:30:00.250Z",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: new1\n    text: the planner jumps\n    topic: App feedback\n    kind: nexus\n    screen: Planner week\n    file: Capture/y.jpg\n    from: iPhone\n    edited: 2026-12-01T09:30:00Z\n"
+  },
+  {
+   "text": "bigger dock",
+   "screen": "  ",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: new1\n    text: bigger dock\n    topic: App feedback\n    kind: nexus\n    screen: Nexus\n"
+  },
+  {
+   "text": "no day",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: new1\n    text: no day\n"
+  }
+ ],
+ "show": [
+  {
+   "about": "everything",
+   "text": "@big",
+   "today": "2026-11-15",
+   "expect": {
+    "waiting": [
+     "fb",
+     "n1",
+     "n2"
+    ],
+    "topics": [
+     [
+      "Health",
+      [
+       [
+        "run",
+        []
+       ]
+      ]
+     ],
+     [
+      "health",
+      [
+       [
+        "swim",
+        []
+       ]
+      ]
+     ],
+     [
+      "Nexus",
+      [
+       [
+        "ask2",
+        []
+       ],
+       [
+        "week",
+        [
+         "week2",
+         "week3",
+         "ask3"
+        ]
+       ]
+      ]
+     ],
+     [
+      "nexus",
+      [
+       [
+        "ask1",
+        []
+       ]
+      ]
+     ],
+     [
+      "zeta",
+      [
+       [
+        "loopa",
+        []
+       ],
+       [
+        "loopb",
+        []
+       ]
+      ]
+     ]
+    ],
+    "done": [
+     [
+      "old2",
+      []
+     ],
+     [
+      "old",
+      []
+     ]
+    ],
+    "countLine": "10 ideas · 3 new",
+    "feedback": [
+     "fb"
+    ],
+    "original": [
+     "week"
+    ],
+    "due": false,
+    "dueAt": [
+     [
+      "2026-11-15T10:13:59Z",
+      false
+     ],
+     [
+      "2026-11-15T10:14:00Z",
+      true
+     ],
+     [
+      "2026-11-15T09:00:00Z",
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "about": "the next day",
+   "text": "@big",
+   "today": "2026-11-16",
+   "expect": {
+    "waiting": [
+     "fb",
+     "n1",
+     "n2"
+    ],
+    "topics": [
+     [
+      "Health",
+      [
+       [
+        "run",
+        []
+       ]
+      ]
+     ],
+     [
+      "health",
+      [
+       [
+        "swim",
+        []
+       ]
+      ]
+     ],
+     [
+      "Nexus",
+      [
+       [
+        "ask2",
+        []
+       ],
+       [
+        "week",
+        [
+         "week2",
+         "week3",
+         "ask3"
+        ]
+       ]
+      ]
+     ],
+     [
+      "nexus",
+      [
+       [
+        "ask1",
+        []
+       ]
+      ]
+     ],
+     [
+      "zeta",
+      [
+       [
+        "loopa",
+        []
+       ],
+       [
+        "loopb",
+        []
+       ]
+      ]
+     ]
+    ],
+    "done": [
+     [
+      "old2",
+      []
+     ],
+     [
+      "old",
+      []
+     ]
+    ],
+    "countLine": "10 ideas · 3 new",
+    "feedback": [
+     "fb"
+    ],
+    "original": [
+     "week"
+    ],
+    "due": true,
+    "dueAt": []
+   }
+  },
+  {
+   "about": "topic names",
+   "text": "ideas:\n  - id: t0\n    text: t\n    organised: y\n    topic: \"nexus\"\n    who: claude\n  - id: t1\n    text: t\n    organised: y\n    topic: \"Ångström\"\n  - id: t2\n    text: t\n    organised: y\n    topic: \"apple\"\n  - id: t3\n    text: t\n    organised: y\n    topic: \"Apple\"\n    who: claude\n  - id: t4\n    text: t\n    organised: y\n    topic: \"Zebra\"\n  - id: t5\n    text: t\n    organised: y\n    topic: \"éclair\"\n  - id: t6\n    text: t\n    organised: y\n    topic: \"eclair\"\n    who: claude\n  - id: t7\n    text: t\n    organised: y\n    topic: \"Éclair\"\n  - id: t8\n    text: t\n    organised: y\n    topic: \"10 things\"\n  - id: t9\n    text: t\n    organised: y\n    topic: \"9 things\"\n    who: claude\n  - id: t10\n    text: t\n    organised: y\n    topic: \"_x\"\n  - id: t11\n    text: t\n    organised: y\n    topic: \"a-b\"\n  - id: t12\n    text: t\n    organised: y\n    topic: \"a b\"\n    who: claude\n  - id: t13\n    text: t\n    organised: y\n    topic: \"🎉 party\"\n  - id: t14\n    text: t\n    organised: y\n    topic: \"School: maths\"\n  - id: t15\n    text: t\n    organised: y\n    topic: \"日本\"\n    who: claude\n  - {id: o, text: no topic, organised: y}\n",
+   "today": "x",
+   "expect": {
+    "waiting": [],
+    "topics": [
+     [
+      "_x",
+      [
+       [
+        "t10",
+        []
+       ]
+      ]
+     ],
+     [
+      "🎉 party",
+      [
+       [
+        "t13",
+        []
+       ]
+      ]
+     ],
+     [
+      "10 things",
+      [
+       [
+        "t8",
+        []
+       ]
+      ]
+     ],
+     [
+      "9 things",
+      [
+       [
+        "t9",
+        []
+       ]
+      ]
+     ],
+     [
+      "a b",
+      [
+       [
+        "t12",
+        []
+       ]
+      ]
+     ],
+     [
+      "a-b",
+      [
+       [
+        "t11",
+        []
+       ]
+      ]
+     ],
+     [
+      "Ångström",
+      [
+       [
+        "t1",
+        []
+       ]
+      ]
+     ],
+     [
+      "apple",
+      [
+       [
+        "t2",
+        []
+       ]
+      ]
+     ],
+     [
+      "Apple",
+      [
+       [
+        "t3",
+        []
+       ]
+      ]
+     ],
+     [
+      "éclair",
+      [
+       [
+        "t5",
+        []
+       ]
+      ]
+     ],
+     [
+      "eclair",
+      [
+       [
+        "t6",
+        []
+       ]
+      ]
+     ],
+     [
+      "Éclair",
+      [
+       [
+        "t7",
+        []
+       ]
+      ]
+     ],
+     [
+      "nexus",
+      [
+       [
+        "t0",
+        []
+       ]
+      ]
+     ],
+     [
+      "Other",
+      [
+       [
+        "o",
+        []
+       ]
+      ]
+     ],
+     [
+      "School: maths",
+      [
+       [
+        "t14",
+        []
+       ]
+      ]
+     ],
+     [
+      "Zebra",
+      [
+       [
+        "t4",
+        []
+       ]
+      ]
+     ],
+     [
+      "日本",
+      [
+       [
+        "t15",
+        []
+       ]
+      ]
+     ]
+    ],
+    "done": [],
+    "countLine": "17 ideas",
+    "feedback": [],
+    "original": [],
+    "due": false,
+    "dueAt": [
+     [
+      "2026-11-15T09:00:00Z",
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "about": "none",
+   "text": "ideas: []\n",
+   "today": "2026-12-01",
+   "expect": {
+    "waiting": [],
+    "topics": [],
+    "done": [],
+    "countLine": "0 ideas",
+    "feedback": [],
+    "original": [],
+    "due": false,
+    "dueAt": [
+     [
+      "2026-11-15T09:00:00Z",
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "about": "one",
+   "text": "ideas:\n  - {id: w0, text: t}\n",
+   "today": "2026-12-01",
+   "expect": {
+    "waiting": [
+     "w0"
+    ],
+    "topics": [],
+    "done": [],
+    "countLine": "1 idea · 1 new",
+    "feedback": [],
+    "original": [],
+    "due": false,
+    "dueAt": [
+     [
+      "2026-11-15T09:00:00Z",
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "about": "four",
+   "text": "ideas:\n  - {id: w0, text: t}\n  - {id: w1, text: t}\n  - {id: w2, text: t}\n  - {id: w3, text: t}\n",
+   "today": "2026-11-15",
+   "expect": {
+    "waiting": [
+     "w0",
+     "w1",
+     "w2",
+     "w3"
+    ],
+    "topics": [],
+    "done": [],
+    "countLine": "4 ideas · 4 new",
+    "feedback": [],
+    "original": [],
+    "due": false,
+    "dueAt": []
+   }
+  },
+  {
+   "about": "five",
+   "text": "ideas:\n  - {id: w0, text: t}\n  - {id: w1, text: t}\n  - {id: w2, text: t}\n  - {id: w3, text: t}\n  - {id: w4, text: t}\n",
+   "today": "2026-11-15",
+   "expect": {
+    "waiting": [
+     "w0",
+     "w1",
+     "w2",
+     "w3",
+     "w4"
+    ],
+    "topics": [],
+    "done": [],
+    "countLine": "5 ideas · 5 new",
+    "feedback": [],
+    "original": [],
+    "due": true,
+    "dueAt": []
+   }
+  },
+  {
+   "about": "an instant with a zone, a day, words",
+   "text": "ideas:\n  - {id: a, text: a, edited: \"2026-11-15T15:30:00+05:30\"}\n  - {id: b, text: b, edited: 2026-11-15}\n  - {id: c, text: c, edited: words}\n",
+   "today": "2026-11-15",
+   "expect": {
+    "waiting": [
+     "a",
+     "b",
+     "c"
+    ],
+    "topics": [],
+    "done": [],
+    "countLine": "3 ideas · 3 new",
+    "feedback": [],
+    "original": [],
+    "due": false,
+    "dueAt": [
+     [
+      "2026-11-15T10:09:59Z",
+      false
+     ],
+     [
+      "2026-11-15T10:10:00Z",
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "about": "original words",
+   "text": "ideas:\n  - {id: r0, title: \"Run a 10K.\", text: \"run a 10k\"}\n  - {id: r1, title: \"Run\", text: \"run a 10k\"}\n  - {id: r2, title: \"Run\", text: \"run, tomorrow\", note: tomorrow}\n  - {id: r3, title: \"x\", text: \"y\"}\n",
+   "today": "2026-11-15",
+   "expect": {
+    "waiting": [
+     "r0",
+     "r1",
+     "r2",
+     "r3"
+    ],
+    "topics": [],
+    "done": [],
+    "countLine": "4 ideas · 4 new",
+    "feedback": [],
+    "original": [
+     "r1",
+     "r3"
+    ],
+    "due": false,
+    "dueAt": []
+   }
+  }
+ ],
+ "lines": {
+  "wait": [
+   [
+    1,
+    "1 new idea waits to be sorted. Claude sorts them about 10 minutes after the last one is added."
+   ],
+   [
+    2,
+    "2 new ideas wait to be sorted. Claude sorts them about 10 minutes after the last one is added."
+   ],
+   [
+    7,
+    "7 new ideas wait to be sorted. Claude sorts them about 10 minutes after the last one is added."
+   ]
+  ],
+  "sorted": [
+   [
+    1,
+    [],
+    "Sorted 1 idea."
+   ],
+   [
+    3,
+    [
+     "Health"
+    ],
+    "Sorted 3 ideas; new topic: Health."
+   ],
+   [
+    2,
+    [
+     "A",
+     "B"
+    ],
+    "Sorted 2 ideas; new topics: A, B."
+   ]
+  ]
+ },
+ "prompt": [
+  {
+   "about": "everything",
+   "text": "@big",
+   "expect": {
+    "batch": [
+     "fb",
+     "n1",
+     "n2"
+    ],
+    "prompt": "(Nexus ideas sort)\n\nTopics so far, with their ideas (id: title):\n## Éclairs\n- old: an old thing (done)\n## health\n- swim: swim twice a week\n## Health\n- run: Run a 10k before summer\n## nexus\n- ask1: Exports open in the right app\n## Nexus\n- week: A week view in the Planner\n- ask2: Faster start\n## Other\n- old2: a newer old thing (done)\n\nNew ideas to sort (id: what the user wrote):\n- fb: the planner jumps when i drag\n- n1: build a little weather station\n- n2: learn the basics of watercolour maybe a class\n\nAnswer with {\"ideas\": [...]}: one entry for each new idea, by its id."
+   }
+  },
+  {
+   "about": "no topics",
+   "text": "ideas:\n  - {id: w0, text: t}\n  - {id: w1, text: t}\n",
+   "expect": {
+    "batch": [
+     "w0",
+     "w1"
+    ],
+    "prompt": "(Nexus ideas sort)\n\nThere are no topics yet.\n\nNew ideas to sort (id: what the user wrote):\n- w0: t\n- w1: t\n\nAnswer with {\"ideas\": [...]}: one entry for each new idea, by its id."
+   }
+  },
+  {
+   "about": "more than a batch",
+   "text": "ideas:\n  - {id: m0, text: idea number 0, topic: Big, organised: y}\n  - {id: m1, text: idea number 1, topic: Big, organised: y}\n  - {id: m2, text: idea number 2, topic: Big, organised: y}\n  - {id: m3, text: idea number 3, topic: Big, organised: y}\n  - {id: m4, text: idea number 4, topic: Big, organised: y}\n  - {id: m5, text: idea number 5, topic: Big, organised: y}\n  - {id: m6, text: idea number 6, topic: Big, organised: y}\n  - {id: m7, text: idea number 7, topic: Big, organised: y}\n  - {id: m8, text: idea number 8, topic: Big, organised: y}\n  - {id: m9, text: idea number 9, topic: Big, organised: y}\n  - {id: m10, text: idea number 10, topic: Big, organised: y}\n  - {id: m11, text: idea number 11, topic: Big, organised: y}\n  - {id: m12, text: idea number 12, topic: Big, organised: y}\n  - {id: m13, text: idea number 13, topic: Big, organised: y}\n  - {id: m14, text: idea number 14, topic: Big, organised: y}\n  - {id: m15, text: idea number 15, topic: Big, organised: y}\n  - {id: m16, text: idea number 16, topic: Big, organised: y}\n  - {id: m17, text: idea number 17, topic: Big, organised: y}\n  - {id: m18, text: idea number 18, topic: Big, organised: y}\n  - {id: m19, text: idea number 19, topic: Big, organised: y}\n  - {id: m20, text: idea number 20, topic: Big, organised: y}\n  - {id: m21, text: idea number 21, topic: Big, organised: y}\n  - {id: m22, text: idea number 22, topic: Big, organised: y}\n  - {id: m23, text: idea number 23, topic: Big, organised: y}\n  - {id: m24, text: idea number 24, topic: Big, organised: y}\n  - {id: m25, text: idea number 25, topic: Big, organised: y}\n  - {id: m26, text: idea number 26, topic: Big, organised: y}\n  - {id: m27, text: idea number 27, topic: Big, organised: y}\n  - {id: m28, text: idea number 28, topic: Big, organised: y}\n  - {id: m29, text: idea number 29, topic: Big, organised: y}\n  - {id: m30, text: idea number 30, topic: Big, organised: y}\n  - {id: m31, text: idea number 31, topic: Big, organised: y}\n  - {id: m32, text: idea number 32, topic: Big, organised: y}\n  - {id: m33, text: idea number 33, topic: Big, organised: y}\n  - {id: m34, text: idea number 34, topic: Big, organised: y}\n  - {id: m35, text: idea number 35, topic: Big, organised: y}\n  - {id: m36, text: idea number 36, topic: Big, organised: y}\n  - {id: m37, text: idea number 37, topic: Big, organised: y}\n  - {id: m38, text: idea number 38, topic: Big, organised: y}\n  - {id: m39, text: idea number 39, topic: Big, organised: y}\n  - {id: m40, text: idea number 40, topic: Big, organised: y}\n  - {id: m41, text: idea number 41, topic: Big, organised: y}\n  - {id: m42, text: idea number 42, topic: Big, organised: y}\n  - {id: m43, text: idea number 43, topic: Big, organised: y}\n  - {id: m44, text: idea number 44, topic: Big, organised: y}\n  - {id: n0, text: \"new 0 \"}\n  - {id: n1, text: \"new 1 \"}\n  - {id: n2, text: \"new 2 \"}\n  - {id: n3, text: \"new 3 words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words \"}\n  - {id: n4, text: \"new 4 \"}\n  - {id: n5, text: \"new 5 \"}\n  - {id: n6, text: \"new 6 \"}\n  - {id: n7, text: \"new 7 \"}\n  - {id: n8, text: \"new 8 \"}\n  - {id: n9, text: \"new 9 \"}\n  - {id: n10, text: \"new 10 \"}\n  - {id: n11, text: \"new 11 \"}\n  - {id: n12, text: \"new 12 \"}\n  - {id: n13, text: \"new 13 \"}\n  - {id: n14, text: \"new 14 \"}\n  - {id: n15, text: \"new 15 \"}\n  - {id: n16, text: \"new 16 \"}\n  - {id: n17, text: \"new 17 \"}\n  - {id: n18, text: \"new 18 \"}\n  - {id: n19, text: \"new 19 \"}\n  - {id: n20, text: \"new 20 \"}\n  - {id: n21, text: \"new 21 \"}\n  - {id: n22, text: \"new 22 \"}\n  - {id: long, text: \"title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title title \", topic: big, organised: y, done: 2026-01-01}\n",
+   "expect": {
+    "batch": [
+     "n0",
+     "n1",
+     "n2",
+     "n3",
+     "n4",
+     "n5",
+     "n6",
+     "n7",
+     "n8",
+     "n9",
+     "n10",
+     "n11",
+     "n12",
+     "n13",
+     "n14",
+     "n15",
+     "n16",
+     "n17",
+     "n18",
+     "n19"
+    ],
+    "prompt": "(Nexus ideas sort)\n\nTopics so far, with their ideas (id: title):\n## big\n- long: title title title title title title title title title title title title title title title title title title title title… (done)\n## Big\n- m5: idea number 5\n- m6: idea number 6\n- m7: idea number 7\n- m8: idea number 8\n- m9: idea number 9\n- m10: idea number 10\n- m11: idea number 11\n- m12: idea number 12\n- m13: idea number 13\n- m14: idea number 14\n- m15: idea number 15\n- m16: idea number 16\n- m17: idea number 17\n- m18: idea number 18\n- m19: idea number 19\n- m20: idea number 20\n- m21: idea number 21\n- m22: idea number 22\n- m23: idea number 23\n- m24: idea number 24\n- m25: idea number 25\n- m26: idea number 26\n- m27: idea number 27\n- m28: idea number 28\n- m29: idea number 29\n- m30: idea number 30\n- m31: idea number 31\n- m32: idea number 32\n- m33: idea number 33\n- m34: idea number 34\n- m35: idea number 35\n- m36: idea number 36\n- m37: idea number 37\n- m38: idea number 38\n- m39: idea number 39\n- m40: idea number 40\n- m41: idea number 41\n- m42: idea number 42\n- m43: idea number 43\n- m44: idea number 44\n\nNew ideas to sort (id: what the user wrote):\n- n0: new 0\n- n1: new 1\n- n2: new 2\n- n3: new 3 words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words words…\n- n4: new 4\n- n5: new 5\n- n6: new 6\n- n7: new 7\n- n8: new 8\n- n9: new 9\n- n10: new 10\n- n11: new 11\n- n12: new 12\n- n13: new 13\n- n14: new 14\n- n15: new 15\n- n16: new 16\n- n17: new 17\n- n18: new 18\n- n19: new 19\n\nAnswer with {\"ideas\": [...]}: one entry for each new idea, by its id."
+   }
+  },
+  {
+   "about": "topic names",
+   "text": "ideas:\n  - id: t0\n    text: t\n    organised: y\n    topic: \"nexus\"\n    who: claude\n  - id: t1\n    text: t\n    organised: y\n    topic: \"Ångström\"\n  - id: t2\n    text: t\n    organised: y\n    topic: \"apple\"\n  - id: t3\n    text: t\n    organised: y\n    topic: \"Apple\"\n    who: claude\n  - id: t4\n    text: t\n    organised: y\n    topic: \"Zebra\"\n  - id: t5\n    text: t\n    organised: y\n    topic: \"éclair\"\n  - id: t6\n    text: t\n    organised: y\n    topic: \"eclair\"\n    who: claude\n  - id: t7\n    text: t\n    organised: y\n    topic: \"Éclair\"\n  - id: t8\n    text: t\n    organised: y\n    topic: \"10 things\"\n  - id: t9\n    text: t\n    organised: y\n    topic: \"9 things\"\n    who: claude\n  - id: t10\n    text: t\n    organised: y\n    topic: \"_x\"\n  - id: t11\n    text: t\n    organised: y\n    topic: \"a-b\"\n  - id: t12\n    text: t\n    organised: y\n    topic: \"a b\"\n    who: claude\n  - id: t13\n    text: t\n    organised: y\n    topic: \"🎉 party\"\n  - id: t14\n    text: t\n    organised: y\n    topic: \"School: maths\"\n  - id: t15\n    text: t\n    organised: y\n    topic: \"日本\"\n    who: claude\n  - {id: o, text: no topic, organised: y}\n",
+   "expect": {
+    "batch": [],
+    "prompt": "(Nexus ideas sort)\n\nTopics so far, with their ideas (id: title):\n## _x\n- t10: t\n## 🎉 party\n- t13: t\n## 10 things\n- t8: t\n## 9 things\n- t9: t\n## a b\n- t12: t\n## a-b\n- t11: t\n## Ångström\n- t1: t\n## apple\n- t2: t\n## Apple\n- t3: t\n## eclair\n- t6: t\n## éclair\n- t5: t\n## Éclair\n- t7: t\n## nexus\n- t0: t\n## Other\n- o: no topic\n## School: maths\n- t14: t\n## Zebra\n- t4: t\n## 日本\n- t15: t\n\nNew ideas to sort (id: what the user wrote):\n\nAnswer with {\"ideas\": [...]}: one entry for each new idea, by its id."
+   }
+  }
+ ],
+ "work": [
+  {
+   "text": "@big",
+   "id": "week",
+   "repeats": [
+    "week2",
+    "week3"
+   ],
+   "expect": "(Nexus ideas work)\n\nThe idea: A week view in the Planner\nIts note: Drag tasks between days.\nWhat the user wrote: um so a week view in the planner where i can drag stuff between days\nAlso written as: planner week view with drag\nAlso written as: week view again\nTopic: Nexus",
+   "door": true
+  },
+  {
+   "text": "@big",
+   "id": "ask1",
+   "repeats": [],
+   "expect": "(Nexus ideas work)\n\nThe idea: Exports open in the right app\nTopic: nexus",
+   "door": true
+  },
+  {
+   "text": "@big",
+   "id": "n2",
+   "repeats": [],
+   "expect": "(Nexus ideas work)\n\nThe idea: learn the basics of watercolour\n\nmaybe   a class",
+   "door": false
+  },
+  {
+   "text": "@big",
+   "id": "swim",
+   "repeats": [
+    "run"
+   ],
+   "expect": "(Nexus ideas work)\n\nThe idea: swim twice a week\nAlso written as: run a 10k before summer\nTopic: health",
+   "door": false
+  }
+ ],
+ "reply": [
+  {
+   "about": "a fenced answer: a topic that is there in another case, a new one, one not asked for, one twice",
+   "text": "@big",
+   "reply": "Here:\n```json\n{\n \"ideas\": [\n  {\n   \"title\": \"  Weather   station \",\n   \"note\": \"With a Pi.\",\n   \"topic\": \"NEXUS\",\n   \"kind\": \"Project\",\n   \"same_as\": \"\",\n   \"id\": \"n1\"\n  },\n  {\n   \"title\": \"Watercolour\",\n   \"note\": \"watercolour\",\n   \"topic\": \"Art\",\n   \"kind\": \"hobby\",\n   \"same_as\": \"\",\n   \"id\": \"n2\"\n  },\n  {\n   \"title\": \"No\",\n   \"note\": \"\",\n   \"topic\": \"Nexus\",\n   \"kind\": \"nexus\",\n   \"same_as\": \"\",\n   \"id\": \"run\"\n  },\n  {\n   \"title\": \"Again\",\n   \"note\": \"\",\n   \"topic\": \"Nexus\",\n   \"kind\": \"nexus\",\n   \"same_as\": \"\",\n   \"id\": \"n1\"\n  },\n  {\n   \"title\": \"T\",\n   \"note\": \"\",\n   \"topic\": \"Nexus\",\n   \"kind\": \"nexus\",\n   \"same_as\": \"\",\n   \"id\": \"zz\"\n  }\n ]\n}\n```",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "sorted": 2,
+   "topics": [
+    "Art"
+   ],
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    done: 2026-11-20\n    status: built\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    edited: 2026-11-15T10:00:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    title: Weather station\n    note: With a Pi.\n    topic: Nexus\n    kind: project\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n  - id: n2\n    text: |-\n      learn the basics of watercolour\n\n      maybe   a class\n    title: Watercolour\n    topic: Art\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n"
+  },
+  {
+   "about": "bare, a repeat, app feedback keeps its topic and kind",
+   "text": "@big",
+   "reply": "Sure: {\"ideas\":[{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"week2\",\"id\":\"n1\"},{\"title\":\"The Planner jumps\",\"note\":\"\",\"topic\":\"Bugs\",\"kind\":\"life\",\"same_as\":\"run\",\"id\":\"fb\"}]} done.",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "sorted": 2,
+   "topics": [
+    "App feedback"
+   ],
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    done: 2026-11-20\n    status: built\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    title: The Planner jumps\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    organised: 2026-12-01\n    same_as: run\n    edited: 2026-12-01T09:30:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    title: T\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-15\n    organised: 2026-12-01\n    same_as: week2\n    edited: 2026-12-01T09:30:00Z\n  - id: n2\n    text: |-\n      learn the basics of watercolour\n\n      maybe   a class\n    added: 2026-11-15\n    edited: 2026-11-15T10:02:00.123Z\n"
+  },
+  {
+   "about": "repeats that do not check out: itself, unknown, under a finished one",
+   "text": "@big",
+   "reply": "{\"ideas\":[{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"n1\",\"id\":\"n1\"},{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"nope\",\"id\":\"n2\"},{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"ask3\",\"id\":\"fb\"}]}",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "sorted": 3,
+   "topics": [
+    "App feedback"
+   ],
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    done: 2026-11-20\n    status: built\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    title: T\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    organised: 2026-12-01\n    same_as: ask3\n    edited: 2026-12-01T09:30:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    title: T\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n  - id: n2\n    text: |-\n      learn the basics of watercolour\n\n      maybe   a class\n    title: T\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n"
+  },
+  {
+   "about": "a circle",
+   "text": "@big",
+   "reply": "{\"ideas\":[{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"n2\",\"id\":\"n1\"},{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"n1\",\"id\":\"n2\"}]}",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "sorted": 2,
+   "topics": [],
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    done: 2026-11-20\n    status: built\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    edited: 2026-11-15T10:00:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    title: T\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n  - id: n2\n    text: |-\n      learn the basics of watercolour\n\n      maybe   a class\n    title: T\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-15\n    organised: 2026-12-01\n    same_as: n1\n    edited: 2026-12-01T09:30:00Z\n"
+  },
+  {
+   "about": "a repeat of a repeat",
+   "text": "@big",
+   "reply": "{\"ideas\":[{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"n2\",\"id\":\"n1\"},{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"old2\",\"id\":\"n2\"},{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"loopa\",\"id\":\"fb\"}]}",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "sorted": 3,
+   "topics": [
+    "App feedback"
+   ],
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    done: 2026-11-20\n    status: built\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    title: T\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    title: T\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-15\n    organised: 2026-12-01\n    same_as: n2\n    edited: 2026-12-01T09:30:00Z\n  - id: n2\n    text: |-\n      learn the basics of watercolour\n\n      maybe   a class\n    title: T\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n"
+  },
+  {
+   "about": "long words, missing keys, numbers",
+   "text": "@big",
+   "reply": "{\"ideas\":[{\"id\":\"n1\",\"title\":\"long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long \",\"note\":\"note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note \",\"topic\":\"topic topic topic topic topic topic topic topic topic topic topic topic \"},{\"id\":\"n2\",\"title\":7,\"kind\":\"app\"},null,\"x\"]}",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "sorted": 2,
+   "topics": [
+    "topic topic topic topic topic topic top…",
+    "Other"
+   ],
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    done: 2026-11-20\n    status: built\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    edited: 2026-11-15T10:00:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    title: long long long long long long long long long long long long long long long long long long long long long long long long…\n    note: note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note note…\n    topic: topic topic topic topic topic topic top…\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n  - id: n2\n    text: |-\n      learn the basics of watercolour\n\n      maybe   a class\n    title: \"7\"\n    topic: Other\n    kind: app\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n"
+  },
+  {
+   "about": "nothing said",
+   "text": "@big",
+   "reply": "{\"ideas\":[{\"id\":\"n1\"}]}",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "sorted": 1,
+   "topics": [
+    "Other"
+   ],
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    done: 2026-11-20\n    status: built\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    edited: 2026-11-15T10:00:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    topic: Other\n    added: 2026-11-15\n    organised: 2026-12-01\n    edited: 2026-12-01T09:30:00Z\n  - id: n2\n    text: |-\n      learn the basics of watercolour\n\n      maybe   a class\n    added: 2026-11-15\n    edited: 2026-11-15T10:02:00.123Z\n"
+  },
+  {
+   "about": "an empty answer",
+   "text": "@big",
+   "reply": "{\"ideas\": []}",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "sorted": 0,
+   "topics": [],
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    done: 2026-11-20\n    status: built\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    edited: 2026-11-15T10:00:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    added: 2026-11-15\n    edited: 2026-11-15T10:04:00Z\n  - id: n2\n    text: |-\n      learn the basics of watercolour\n\n      maybe   a class\n    added: 2026-11-15\n    edited: 2026-11-15T10:02:00.123Z\n"
+  },
+  {
+   "about": "no answer",
+   "text": "@big",
+   "reply": "I cannot do that.",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "none": true
+  },
+  {
+   "about": "not a list",
+   "text": "@big",
+   "reply": "{\"ideas\": 3}",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "none": true
+  },
+  {
+   "about": "broken",
+   "text": "@big",
+   "reply": "{\"ideas\": [",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "none": true
+  },
+  {
+   "about": "broken in a fence",
+   "text": "@big",
+   "reply": "```\n{\"ideas\": \n```",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "none": true
+  },
+  {
+   "about": "",
+   "text": "@big",
+   "reply": "",
+   "batch": [
+    "fb",
+    "n1",
+    "n2"
+   ],
+   "today": "2026-12-01",
+   "now": "2026-12-01T09:30:00.250Z",
+   "none": true
+  },
+  {
+   "about": "one with a status is never a repeat",
+   "text": "ideas:\n  - {id: s, text: an ask with no words sorted, status: suggested}\n  - {id: t, text: other}\n",
+   "reply": "{\"ideas\":[{\"title\":\"T\",\"note\":\"\",\"topic\":\"Nexus\",\"kind\":\"nexus\",\"same_as\":\"t\",\"id\":\"s\"}]}",
+   "batch": [
+    "s"
+   ],
+   "today": "2026-12-01",
+   "now": null,
+   "sorted": 1,
+   "topics": [
+    "Nexus"
+   ],
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: s\n    text: an ask with no words sorted\n    title: T\n    topic: Nexus\n    kind: nexus\n    organised: 2026-12-01\n    status: suggested\n  - id: t\n    text: other\n"
+  }
+ ],
+ "fold": [
+  {
+   "about": "one more, one later, one earlier",
+   "text": "@base",
+   "other": "ideas:\n  - {id: a, text: a2, edited: 2026-12-01T11:00:00Z, mine: 2}\n  - {id: b, text: b, who: me, edited: 2026-12-01T09:00:00Z}\n  - {id: c, text: c2, edited: 2026-12-01T09:00:00Z}\n  - {id: d, text: d}\n",
+   "written": "# Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in \"text\".\n# Edit them in Nexus (Customize › Ideas, the iPad's Ideas) or here.\nideas:\n  - id: a\n    text: a2\n    edited: 2026-12-01T11:00:00Z\n    mine: 2\n  - id: b\n    text: b\n    who: me\n    edited: 2026-12-01T09:00:00Z\n  - id: c\n    text: c\n    edited: 2026-12-01T10:00:00Z\n  - id: d\n    text: d\n"
+  },
+  {
+   "about": "the same",
+   "text": "@base",
+   "other": "@base"
+  },
+  {
+   "about": "no stamp",
+   "text": "@base",
+   "other": "ideas:\n  - {id: b, text: bb}\n"
+  },
+  {
+   "about": "none",
+   "text": "@base",
+   "other": ""
+  }
+ ],
+ "conflict": [
+  [
+   "nexus-ideas (conflict iPad 2026-11-13 0815).yaml",
+   true
+  ],
+  [
+   "Nexus-Ideas (Conflict x).YAML",
+   true
+  ],
+  [
+   "nexus-ideas.yaml",
+   false
+  ],
+  [
+   "nexus-ideas (conflict a) b).yaml",
+   false
+  ],
+  [
+   "x nexus-ideas (conflict a).yaml",
+   false
+  ],
+  [
+   "nexus-ideas (conflict ).yaml",
+   true
+  ]
+ ],
+ "lists": {
+  "big": "ideas:\n  - id: week\n    text: um so a week view in the planner where i can drag stuff between days\n    title: A week view in the Planner\n    note: Drag tasks between days.\n    topic: Nexus\n    kind: nexus\n    added: 2026-11-13\n    from: iPhone\n    organised: 2026-11-13\n    who: claude\n  - id: week2\n    text: planner week view with drag\n    topic: Nexus\n    kind: nexus\n    organised: 2026-11-13\n    same_as: week\n  - id: week3\n    text: week view again\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week2\n  - id: ask1\n    text: Exports open in the right app\n    title: Exports open in the right app\n    topic: nexus\n    kind: nexus\n    organised: 2026-11-14\n    same_as: gone\n    status: waiting\n    owner: A thread\n    waits: \"Which app: Word or Pages?\"\n  - id: ask2\n    text: Faster start\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    status: building\n  - id: ask3\n    text: Faster start, done\n    topic: Nexus\n    organised: 2026-11-14\n    same_as: week\n    status: built\n    done: 2026-11-20\n  - id: run\n    text: run a 10k before summer\n    title: Run a 10k before summer\n    topic: Health\n    kind: life\n    organised: 2026-11-13\n    who: me\n  - id: swim\n    text: swim twice a week\n    topic: health\n    kind: life\n    organised: 2026-11-13\n    who: unclear\n  - id: old\n    text: an old thing\n    topic: Éclairs\n    organised: 2026-11-01\n    done: 2026-11-02\n  - id: old2\n    text: a newer old thing\n    organised: 2026-11-01\n    done: 2026-11-12\n  - id: fb\n    text: the planner jumps when i drag\n    topic: App feedback\n    kind: nexus\n    screen: Planner\n    file: Capture/2026-12-10 1.jpg\n    added: 2026-11-15\n    edited: 2026-11-15T10:00:00Z\n  - id: loopa\n    text: loop a\n    topic: zeta\n    organised: x\n    same_as: loopb\n  - id: loopb\n    text: loop b\n    topic: zeta\n    organised: x\n    same_as: loopa\n  - id: n1\n    text: build a little weather station\n    added: 2026-11-15\n    edited: 2026-11-15T10:04:00Z\n  - id: n2\n    text: \"learn the basics of watercolour\\n\\nmaybe   a class\"\n    added: 2026-11-15\n    edited: 2026-11-15T10:02:00.123Z\n",
+  "small": "ideas:\n  - id: a\n    mine: {x: 1}\n    text: a thing to do\n    status: asked\n  - id: b\n    text: another\n    title: Another\n    organised: 2026-11-30\n    same_as: c\n    who: me\n    done: 2026-11-30\n    reply: was\n  - id: c\n    text: third\n",
+  "base": "ideas:\n  - {id: a, text: a, edited: 2026-12-01T10:00:00Z, mine: 1}\n  - {id: b, text: b}\n  - {id: c, text: c, edited: 2026-12-01T10:00:00Z}\n"
+ }
+}
