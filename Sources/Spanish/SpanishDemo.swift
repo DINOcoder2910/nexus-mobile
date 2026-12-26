@@ -125,6 +125,7 @@ enum SpanishDemo {
         // test already set Spanish up
         let orals = root.appendingPathComponent(folder + "/study/spanish/oral/orals", isDirectory: true)
         writePictures(root)
+        ListenDemo.prepare(root)
         if (try? FileManager.default.contentsOfDirectory(atPath: orals.path))?.isEmpty ?? true {
             try? FileManager.default.createDirectory(at: orals, withIntermediateDirectories: true)
             for (id, text) in demoOrals(today) { try? FolderAccess.write(orals.appendingPathComponent(id + "/oral.yaml"), text) }
@@ -159,7 +160,7 @@ enum SpanishDemo {
                                                  .init(role: "tutor", text: "Close! Tired is a state, so it takes **estar**: *Mi hermana está muy cansada.*")])
         files.append((SpanishMemory.chatPath(base: "", started: chat.started, title: chat.title).dropFirst().description, SpanishMemory.serializeChat(chat)))
         let prompt = SpanishGrade.Prompt(id: "\(today)-1", text: "Acabas de volver de un viaje con tu familia. Escribe un correo electrónico a tu amigo/a contándole adónde fuiste, qué hiciste y qué te gustó más.",
-                                         unit: Spanish.currentUnit?.code ?? "", types: ["correo electrónico", "blog", "diario"], source: "Ms. Panhausen, worksheet 3", added: today)
+                                         unit: Spanish.currentUnit?.code ?? "", types: ["correo electrónico", "blog", "diario"], source: "Ms Rivera, worksheet 3", added: today)
         files.append((Spanish.P.prompts, SpanishGrade.serializePrompts([prompt])))
         files.append((SpanishTextTypes.dir + "/correo-informal.md", guideText))
         files.append((Spanish.P.note("ser-estar"), SpanishMemory.addToNote("", id: "ser-estar", status: "taught", lines: ["Taught: estar for states and places", "Wrote \"es cansada\" for a feeling: está cansada"], day: today, link: "chat")))

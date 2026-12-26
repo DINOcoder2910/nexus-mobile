@@ -38,6 +38,16 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var onFocus: ((Bool) -> Void)?
     var onCaret: (() -> Void)?
     var onReloaded: (() -> Void)?
+    /// Runs once, when the page has loaded and has its words: a tap that came before (RichTextField), which the page never saw.
+    var onLoaded: (() -> Void)?
+    /// Return in a one-line field.
+    var onSubmit: (() -> Void)?
+    /// focus() was asked before the page had loaded: done once it has.
+    private var focusWhenLoaded = false
+    /// The app's data, for a text box's /task and task chips (a board block has its board's).
+    weak var fieldStore: NexusStore?
+    /// Tasks made from these words: what he had written, by task id, put back when the task is taken back.
+    var made: [String: String] = [:]
     let web: RichWebView
     private(set) var loaded = false
     private var waiting: [String] = []
@@ -82,9 +92,15 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.removeFromSuperview()
         web.transform = .identity
         web.accessory = nil
+        web.onReturn = nil
+        web.scrollView.isScrollEnabled = false
+        web.scrollView.contentOffset = .zero
         session = nil
         web.session = nil
-        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil
+        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil; onLoaded = nil; onSubmit = nil
+        focusWhenLoaded = false
+        fieldStore = nil
+        made = [:]
         web.accessibilityIdentifier = nil
         state = State()
         contentHeight = 0
@@ -133,10 +149,11 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
 
     /// The block's words into the page. caret: "start" | "end" | "all", or a range (markdown offsets).
-    func open(md: String, jsonl: String?, look: [String: Any], caret: Any, chem: Bool, review: Bool, locked: Bool, lang: String?, marked: [NSRange], spanish: [[String]] = [], focus: Bool = true) {
+    func open(md: String, jsonl: String?, look: [String: Any], caret: Any, chem: Bool, review: Bool, locked: Bool, lang: String?, marked: [NSRange], spanish: [[String]] = [], focus: Bool = true, line: Bool = false, hint: String? = nil, chat: Bool = false) {
         let o: [String: Any] = [
             "md": md, "jsonl": jsonl ?? NSNull(), "look": look, "caret": caret, "chem": chem, "review": review, "locked": locked,
             "lang": lang ?? NSNull(), "marked": marked.map { [$0.location, NSMaxRange($0)] }, "spanish": spanish.map(RichEditor.spanishRow), "focus": focus,
+            "line": line, "hint": hint ?? NSNull(), "chat": chat,
         ]
         call("rich.open(\(RichEditor.lit(o)))")
     }
@@ -155,11 +172,15 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     static func spanishRow(_ r: [String]) -> [Any] { [Int(r[0]) ?? 0, Int(r[1]) ?? 0, r.count > 2 ? r[2] : "error"] }
 
     func focus() {
+        if !loaded { focusWhenLoaded = true }
         RichWebView.focusing = true
         web.becomeFirstResponder()
         call("rich.focus()")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { RichWebView.focusing = false }
     }
+
+    /// Return on an attached keyboard sends (Claude's box), and Shift+Return is the page's new line. Through the page, so the last letters are in.
+    func sendsOnReturn() { web.onReturn = { [weak self] in self?.call("rich.submit()") } }
 
     func blur() { call("rich.blur()"); web.resignFirstResponder() }
 
@@ -194,6 +215,11 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             let w = waiting; waiting = []
             for js in w { web.evaluateJavaScript(js, completionHandler: nil) }
             if !first || w.isEmpty { session?.richReloaded(); onReloaded?() }
+            let early = onLoaded; onLoaded = nil
+            early?()
+            if focusWhenLoaded { focusWhenLoaded = false; focus() }
+        case "submit":
+            onSubmit?()
         case "change":
             if let md = m["md"] as? String { session?.richChanged(md); onChange?(md) }
         case "focus":
@@ -227,10 +253,17 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             session?.richSized()
             onSize?(contentHeight)
         case "key":
-            if let name = m["name"] as? String { session?.perform(name) }
+            if let name = m["name"] as? String {
+                // (Esc in a text box outside a board: the typing ends)
+                if session == nil, name == "done" { blur() } else { session?.perform(name) }
+            }
+        case "taskAsk":
+            if let id = (m["id"] as? NSNumber)?.intValue { askForTask(id, words: m["words"] as? String ?? "", kind: m["kind"] as? String ?? "task") }
         case "open":
-            // a chip or link in the words (a place opens Google Maps, a web link its page): only web addresses leave the app
-            if let s = m["url"] as? String, let u = URL(string: s), ["https", "http"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
+            if let id = m["task"] as? String { openTask(id); return }
+            // a chip or link in the words (a place opens Google Maps, a web link its page): only web addresses leave the app; an email
+            // and a shared design open in it (MailLinks)
+            if let s = m["url"] as? String, let u = URL(string: s), !MailLinks.open(u), ["https", "http"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
         default: break
         }
     }
@@ -292,14 +325,33 @@ final class RichWebView: WKWebView {
     weak var session: WritingSession?
     /// The view over the keyboard while this page is being typed in.
     var accessory: UIView?
+    /// Return on an attached keyboard, taken before the page (RichEditor.sendsOnReturn).
+    var onReturn: (() -> Void)?
 
     /// True while the app focuses the page itself (a block just opened): the keyboard comes up although no finger is on the page.
     static var focusing = false
+    /// A page that moves the cursor itself after his tap (a design's comment box: the tap lands on the slide, the box opens a moment later):
+    /// the keyboard comes for it too.
+    var focusesItself = false
+
+    /// The web view that WebKit's own text view belongs to.
+    private static func of(_ content: AnyObject) -> RichWebView? {
+        var v = content as? UIView
+        while let x = v { if let w = x as? RichWebView { return w }; v = x.superview }
+        return nil
+    }
 
     override var keyCommands: [UIKeyCommand]? {
         // a text box outside a board (no session): the page's own keys (⌘B, ⌘I, …) do the work
-        session == nil ? nil : BlockTextView.blockKeys(#selector(richKey(_:)))
+        if session != nil { return BlockTextView.blockKeys(#selector(richKey(_:))) }
+        guard onReturn != nil else { return nil }
+        // (a key command answers an attached keyboard only: the on-screen Return stays the page's)
+        let send = UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(returnKey))
+        send.wantsPriorityOverSystemBehavior = true
+        return [send]
     }
+
+    @objc private func returnKey() { onReturn?() }
 
     @objc func richKey(_ sender: UIKeyCommand) {
         guard let action = sender.propertyList as? String else { return }
@@ -328,9 +380,7 @@ final class RichWebView: WKWebView {
         if let cls = NSClassFromString(name) { object_setClass(content, cls); return }
         guard let cls = objc_allocateClassPair(base, name, 0) else { return }
         let accessory: @convention(block) (AnyObject) -> UIView? = { me in
-            var v = me as? UIView
-            while let x = v { if let w = x as? RichWebView { return w.accessory }; v = x.superview }
-            return nil
+            RichWebView.of(me)?.accessory
         }
         class_addMethod(cls, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(accessory), "@@:")
         objc_registerClassPair(cls)
@@ -339,7 +389,7 @@ final class RichWebView: WKWebView {
     }
 
     /// A page focuses its words without a finger on it only with the keyboard staying down; while `focusing` (the app opening a block a
-    /// tap asked for), WebKit is told the user is interacting, so the keyboard comes up. Left alone when WebKit has no such method.
+    /// tap asked for) or on a page that `focusesItself`, WebKit is told the user is interacting, so the keyboard comes up. Left alone when WebKit has no such method.
     private static var swizzled = false
     static func letFocusShowKeyboard(_ content: AnyClass) {
         guard !swizzled else { return }
@@ -351,7 +401,7 @@ final class RichWebView: WKWebView {
             typealias Fn = @convention(c) (AnyObject, Selector, UnsafeRawPointer?, Bool, Bool, UInt64, AnyObject?) -> Void
             let old = unsafeBitCast(method_getImplementation(m), to: Fn.self)
             let block: @convention(block) (AnyObject, UnsafeRawPointer?, Bool, Bool, UInt64, AnyObject?) -> Void = { me, info, user, blur, changes, obj in
-                old(me, sel, info, user || RichWebView.focusing, blur, changes, obj)
+                old(me, sel, info, user || RichWebView.focusing || RichWebView.of(me)?.focusesItself == true, blur, changes, obj)
             }
             method_setImplementation(m, imp_implementationWithBlock(block))
             return

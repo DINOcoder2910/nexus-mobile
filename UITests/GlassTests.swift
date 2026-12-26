@@ -54,6 +54,7 @@ class GlassTests: XCTestCase {
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 15) { sample.tap() }
         openSettings()
+        app.openSettingsSection("look")
         let glassSwitch = app.switches["settings-glass"].firstMatch
         var swipes = 0
         while !(glassSwitch.exists && glassSwitch.isHittable) && swipes < 20 { app.swipeUp(velocity: .slow); swipes += 1 }

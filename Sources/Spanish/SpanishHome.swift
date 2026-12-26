@@ -14,7 +14,7 @@ struct SpanishHome: View {
     }
 }
 
-enum SpanishRoute: Hashable { case history, chat, writing, skills, oral }
+enum SpanishRoute: Hashable { case history, chat, writing, skills, oral, listening }
 
 struct SpanishHomeContent: View {
     let workstreamId: String
@@ -40,8 +40,7 @@ struct SpanishHomeContent: View {
                 notSetUp
             }
         }
-        .navigationTitle(lib.workstream(workstreamId).map { "Spanish · \($0.name)" } ?? "Spanish")
-        .navigationBarTitleDisplayMode(.inline)
+        .studyTool("Spanish", id: workstreamId, here: "spanish")
         .toolbar { if lib.workstream(workstreamId) != nil { toolbar } }
         .spanishKeyboardDone()
         .navigationDestination(item: $route) { r in
@@ -52,6 +51,7 @@ struct SpanishHomeContent: View {
             case .history: SpanishHistoryList(workstreamId: workstreamId, onMove: moveToChat)
             case .skills: SpanishHost(workstreamId: workstreamId) { SpanishSkillsPage(workstreamId: workstreamId, onPractise: { openChat(first: $0) }) }
             case .oral: OralPage(workstreamId: workstreamId)
+            case .listening: ListenPage(workstreamId: workstreamId)
             }
         }
         .sheet(isPresented: $addingPrompt) { SpanishPromptSheet(workstreamId: workstreamId) }
@@ -59,8 +59,8 @@ struct SpanishHomeContent: View {
             Button("OK") { lib.problem = nil }
         } message: { Text(lib.problem ?? "") }
         .task(id: store.snapshot.loadedAt) {
-            lib.refreshIfChanged(store)
-            if let w = lib.workstream(workstreamId) { OralLibrary.shared.refreshIfChanged(store, w) }
+            await lib.refreshSoon(store)
+            if let w = lib.workstream(workstreamId) ?? store.workstream(workstreamId) { OralLibrary.shared.refreshIfChanged(store, w) }
         }
     }
 
@@ -81,6 +81,7 @@ struct SpanishHomeContent: View {
                     card { writing }
                     card { skills }
                     card { oral }
+                    card { listening }
                 }
                 .frame(width: twoColumns ? 360 : nil)
                 .frame(maxWidth: twoColumns ? nil : .infinity)
@@ -103,6 +104,7 @@ struct SpanishHomeContent: View {
                 go(.skills, "Skills", "chart.bar", "\(sh.solid) of \(sh.of) solid")
                 let orals = OralLibrary.shared.home(workstreamId).rows.count
                 go(.oral, "Oral practice", "mic", orals == 0 ? "" : "\(orals) \(orals == 1 ? "oral" : "orals")")
+                go(.listening, "Listening", "headphones", "")
             }
         }
         .listStyle(.insetGrouped)
@@ -263,6 +265,18 @@ struct SpanishHomeContent: View {
 
     // MARK: Oral, Writing and Skills (the iPad's right column)
 
+    private var listening: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Listening").font(.nx(.title3, .semibold))
+                Spacer()
+                Button("Open") { route = .listening }.controlSize(.small).buttonStyle(.bordered).accessibilityIdentifier("spanish-listening")
+            }
+            Text("Paper 2: a Spanish voice reads three texts, each three times, and you answer. Then the marks and the script.")
+                .font(.nx(.callout)).foregroundStyle(.secondary)
+        }
+    }
+
     @ViewBuilder
     private var oral: some View {
         let h = OralLibrary.shared.home(workstreamId)
@@ -274,7 +288,7 @@ struct SpanishHomeContent: View {
         if let r = h.rows.first {
             Text("Last: \(r.title) · \(r.when)" + (r.total.map { " · \(OralRowView.mark($0))/\(OralRowView.mark(r.max))" } ?? "")).font(.nx(.caption)).foregroundStyle(.secondary)
         }
-        Text("Past orals and their marks, Add a recording, the listening test. Practice orals with the examiner's voice are on the laptop.")
+        Text("Past orals and their marks, Add a recording, the hearing check. Practice orals with the examiner's voice are on the laptop.")
             .font(.nx(.footnote)).foregroundStyle(.secondary)
     }
 

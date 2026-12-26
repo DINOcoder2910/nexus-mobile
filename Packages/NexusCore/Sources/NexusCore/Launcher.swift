@@ -21,9 +21,9 @@ public enum Launcher {
     /// The places in groups, in the grid's order (the sidebar's place ids where it has one): every place the iPhone's More list
     /// had, so none goes missing when Go takes its tab; subjects and notebooks stay on the Subjects tab.
     public static let groups: [Group] = [
-        Group(title: "Your day", ids: ["today", "tasks", "calendar", "inbox", "planner", "habits", "time", "someday"]),
-        Group(title: "Study", ids: ["study", "learn", "exams", "courses", "recordings", "applications"]),
-        Group(title: "Everything else", ids: ["drop", "mail", "messages", "claude", "notices", "ideas", "browser", "youtube", "money", "reports", "printer", "files", "history", "home", "settings", "guide"]),
+        Group(title: "Your day", ids: ["today", "tasks", "calendar", "inbox", "planner", "habits", "stickies", "time", "someday"]),
+        Group(title: "Study", ids: ["study", "learn", "physics10", "exams", "courses", "recordings", "applications"]),
+        Group(title: "Everything else", ids: ["drop", "mail", "messages", "clients", "claude", "notices", "ideas", "browser", "youtube", "money", "mytools", "reports", "studio", "workshop", "printer", "files", "history", "home", "settings", "guide"]),
     ]
 
     /// Every place, in the grid's order.

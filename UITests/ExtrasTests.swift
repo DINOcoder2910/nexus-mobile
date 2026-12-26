@@ -140,7 +140,7 @@ class ExtrasTests: XCTestCase {
     /// Settings further down. On the iPhone by the rows' left margin: a swipe from the window's middle that starts on the voice's Speed
     /// slider moves nothing, and the page stayed there for every swipe after it (train 19).
     func scrollSettings() {
-        guard Self.forPhone else { app.swipeUp(velocity: .slow); return }
+        guard Self.forPhone else { app.slideOpenList(); return }
         let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: 0.72))
         let to = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: 0.32))
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.1)
@@ -151,6 +151,7 @@ class ExtrasTests: XCTestCase {
         // close the task panel
         for name in ["Done", "Close"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.tap(); sleep(1); break }
         openSettings()
+        app.openSettingsSection("widgets")
         let copy = el("widget-copy-key")
         var n = 0
         while !shown(copy) && n < 40 { scrollSettings(); n += 1 }
@@ -182,6 +183,7 @@ class ExtrasTests: XCTestCase {
         _ = el("panel-activity-toggle").waitForExistence(timeout: 40)
         for name in ["Done", "Close"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.tap(); sleep(1); break }
         openSettings()
+        app.openSettingsSection("sync")
         let first = app.descendants(matching: .any).matching(identifier: "g14-row").firstMatch
         var n = 0
         while !shown(first) && n < 40 { scrollSettings(); n += 1 }
@@ -190,14 +192,17 @@ class ExtrasTests: XCTestCase {
         XCTAssertTrue(first.label.contains("Memory: 8.6 of 15.4 GB in use"), "the memory row: \(first.label)")
         let shipping = app.descendants(matching: .any).matching(identifier: "g14-row").matching(NSPredicate(format: "label CONTAINS 'Shipping: Show what runs on the G14'")).firstMatch
         XCTAssertTrue(shipping.exists, "no ship queue row")
-        app.swipeUp(velocity: .slow)
+        scrollSettings()
         shot("g14-\(mode)")
         // Shipping (ShipLineSection): where ships run and how hard, then the four lanes; it replaced the "Ship queue on the G14" list
         let g14 = app.descendants(matching: .any).matching(identifier: "shipline-g14-state").firstMatch
         n = 0
-        while !(shown(g14) && el("shipline-duo-state").exists) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
+        while !(shown(g14) && el("shipline-duo-state").exists) && n < 10 { scrollSettings(); n += 1 }
         XCTAssertTrue(g14.exists, "Settings › Sync has no Shipping section")
         XCTAssertTrue(g14.label.contains("Testing"), "the G14 is testing c8ghjr: \(g14.label)")
+        // the lanes really at work, over both machines and on each
+        let lanesNow = el("shipline-now")
+        XCTAssertTrue(lanesNow.exists && lanesNow.label.contains("5 lanes running now") && lanesNow.label.contains("G14 3 · Duo 2"), "the lanes at work now: \(lanesNow.label)")
         let bat = el("shipline-battery")
         XCTAssertTrue(bat.exists && bat.label.contains("72"), "the G14's battery: \(bat.label)")
         XCTAssertTrue(el("shipline-g14-what").label.contains("Flat out until 20%"), "the cycle's words: \(el("shipline-g14-what").label)")
@@ -210,7 +215,7 @@ class ExtrasTests: XCTestCase {
         XCTAssertTrue(fullWords.waitForExistence(timeout: 5), "Full power's words: \(el("shipline-g14-what").label)")
         let queued = app.descendants(matching: .any).matching(identifier: "shipline-chip").matching(NSPredicate(format: "label CONTAINS 'Urgent: goes first'")).firstMatch
         n = 0
-        while !shown(queued) && n < 6 { app.swipeUp(velocity: .slow); n += 1 }
+        while !shown(queued) && n < 6 { scrollSettings(); n += 1 }
         XCTAssertTrue(queued.exists, "Shipping has no urgent branch in Waiting")
         // a card that failed says how many times and how long it has been trying (the queue's count in g14.json)
         XCTAssertTrue(queued.label.contains("failed 2 times") && queued.label.contains("trying for 1 d 3 h"), "the urgent one's tries: \(queued.label)")
@@ -299,4 +304,18 @@ final class ExtrasPhoneTests: ExtrasTests {
     override func testGoogleDocsDark() {}
     func testPillLight() { pill(dark: false) }
     func testPillDark() { pill(dark: true) }
+}
+
+extension XCUIApplication {
+    /// Settings on the iPad has two lists side by side, and `swipeUp` starts between them and moves neither: this moves the open
+    /// section's own list, the one on the right (Dec 26, PR 254).
+    func slideOpenList(up: Bool = true) {
+        guard UIDevice.current.userInterfaceIdiom == .pad,
+              let list = collectionViews.allElementsBoundByIndex.max(by: { $0.frame.midX < $1.frame.midX }) else {
+            if up { swipeUp(velocity: .slow) } else { swipeDown(velocity: .slow) }
+            return
+        }
+        list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.35))
+            .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.35 : 0.7)), withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
 }

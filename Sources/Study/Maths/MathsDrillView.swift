@@ -47,11 +47,10 @@ struct MathsDrillView: View {
             } else if loaded {
                 start
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingNote(what: "Opening the drill", page: true)
             }
         }
-        .navigationTitle("No-calculator drill")
-        .navigationBarTitleDisplayMode(.inline)
+        .studyTool("No-calculator drill", id: workstreamId, here: "maths-drill")
         .task(id: lib.version) { await load() }
         // a round seen to its end starts fresh next time
         .onDisappear { if over || items == nil { MathsDrillRound.kept[workstreamId] = nil } }

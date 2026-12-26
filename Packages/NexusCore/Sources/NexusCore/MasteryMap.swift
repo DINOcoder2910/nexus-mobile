@@ -19,6 +19,9 @@ public struct MasteryMap: Equatable, Sendable {
         public var cards: Int, cardsSeen: Int
         public var held: Double?
         public var days: Int?
+        /// the subject's own marked practice on it (Paper 1, practice papers): questions tried, the share right
+        public var papersTried: Int
+        public var papersRight: Double?
         /// felt hard in this paper on this day
         public var feltPaper: String?
         public var feltDate: String?
@@ -33,6 +36,8 @@ public struct MasteryMap: Equatable, Sendable {
     public var units: [Unit]
     public var nowLabel: String
     public var nowWhy: String
+    /// the weakest units a Paper 1 drill asks from (Physics' 1A questions), empty for a subject without one
+    public var drill: [String]
 
     public init(_ v: JSONValue) {
         func int(_ x: JSONValue?) -> Int { Int(x?.number ?? 0) }
@@ -40,8 +45,9 @@ public struct MasteryMap: Equatable, Sendable {
         name = v["name"]?.string ?? ""
         nowLabel = v["now"]?["label"]?.string ?? ""
         nowWhy = v["now"]?["why"]?.string ?? ""
+        drill = (v["drill"]?["units"]?.array ?? []).compactMap(\.string)
         units = (v["units"]?.array ?? []).map { u in
-            let l = u["learn"], b = u["bank"], c = u["cards"], f = u["felt"]
+            let l = u["learn"], b = u["bank"], c = u["cards"], f = u["felt"], p = u["practice"]
             let next = l?["next"]?["id"]?.string
             return Unit(code: u["code"]?.string ?? "", title: u["title"]?.string ?? "", status: u["status"]?.string ?? "",
                         score: u["score"]?.number, level: u["level"]?.string ?? "none",
@@ -50,6 +56,7 @@ public struct MasteryMap: Equatable, Sendable {
                         questions: int(b?["questions"]), questionsDone: int(b?["done"]), hard: int(b?["hard"]), review: int(b?["review"]),
                         cards: int(c?["count"]), cardsSeen: int(c?["seen"]), held: c?["held"]?.number,
                         days: u["days"]?.number.map { Int($0) },
+                        papersTried: int(p?["tried"]), papersRight: p?["right"]?.number,
                         feltPaper: f?["paper"]?.string, feltDate: f?["date"]?.string)
         }
     }
@@ -64,6 +71,13 @@ public struct MasteryMap: Equatable, Sendable {
     public static func ago(_ days: Int?) -> String {
         guard let d = days else { return "never" }
         return d <= 0 ? "today" : d == 1 ? "yesterday" : "\(d) days ago"
+    }
+
+    /// how the unit went in Paper 1 or practice papers: "papers 60%", nil when none was tried
+    public static func papersWords(_ u: Unit) -> String? {
+        guard u.papersTried > 0 else { return nil }
+        guard let r = u.papersRight else { return "papers \(u.papersTried) tried" }
+        return "papers \(Int((r * 100).rounded()))%"
     }
 
     /// the felt-hard mark's words: "Felt hard in Paper 2 on 2026-12-05: it counts as weak for a month"

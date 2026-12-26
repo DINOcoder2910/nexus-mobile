@@ -4,14 +4,19 @@ import NexusCore
 /// Tasks, as the new laptop app has it (switch-over step 4b, Nov 21 2026; nexus `desktop/src/screens/Tasks.tsx`): every task, one lens
 /// at a time (All, Deadlines, Waiting on, No date, Slipped, Done, Someday), as cards or a list, narrowed by subject, tag and words.
 /// A card opens the task; its circle ticks it; its subtasks open in place (the count, or the checklist button to add one). The lenses
-/// are NexusCore TaskLenses, the same as the laptop's. The view, the grouping and the lens are remembered.
+/// are NexusCore TaskLenses, the same as the laptop's. The view, the grouping and the lens are remembered. On top stands the line of
+/// days (TaskDays, Dec 23 2026); a tab with nothing in it waits in More, and the filters are one panel with what is in use as chips.
 struct TasksView: View {
     @Environment(NexusStore.self) private var store
     @State private var lens: Planning.Lens
     @AppStorage("tasksView") private var view = "cards"
-    @AppStorage("tasksGroup") private var group = "none"
+    @AppStorage("tasksGroup") private var group = "when"
     @AppStorage("tasksShort") private var shortFirst = false
     @State private var find = ""
+    /// what is pressed on the line of days: for this visit, never kept (a kept day would open on yesterday's)
+    @State private var spot: TaskSpot?
+    /// the Filter panel is open
+    @State private var filtering = false
     /// Tidy up (TidyView): the review of the lists, as a sheet
     @State private var tidy = false
     @State private var subjects: Set<String> = []
@@ -38,7 +43,7 @@ struct TasksView: View {
         case .deadlines: return "Deadlines, key ones first"
         case .waiting: return "Waiting on someone, the longest wait first"
         case .noDate: return "No deadline, not waiting, not repeating"
-        case .slipped: return "Past their deadline with no day planned"
+        case .slipped: return "Past their deadline or planned day, with no day ahead"
         case .quiet: return "Added 3 weeks ago or more, nothing planned and no deadline close: do it, plan it, or let it go"
         case .done: return "Ticked in the last 14 days, newest first"
         case .sometime: return "Planned for a week or a month, no day yet: the soonest first"
@@ -67,7 +72,7 @@ struct TasksView: View {
     private var hideTags: [String] { Self.split(hideTagsRaw) }
     private var hideLenses: [String] { Self.split(hideLensesRaw) }
     /// left out by what he hid: a hidden place hides the tasks that live there, a hidden tag every task carrying it
-    private func shown(_ t: NexusTask) -> Bool { !hideWs.contains(wsKey(t)) && !t.tags.contains { hideTags.contains($0) } }
+    private func shown(_ t: NexusTask) -> Bool { !TaskView.hides(t, ws: hideWs, tags: hideTags) }
     /// a lens's count, of what it shows
     private func count(_ p: Planning, _ l: Planning.Lens) -> Int {
         hideWs.isEmpty && hideTags.isEmpty ? TaskLenses.count(p, l) : TaskLenses.rows(p, l).filter(shown).count
@@ -81,46 +86,51 @@ struct TasksView: View {
         }
     }
 
+    /// what the picked places, the tags and the words in Find keep
+    private func keeps(_ t: NexusTask, _ words: [String]) -> Bool {
+        let placed: Bool = subjects.isEmpty || subjects.contains(wsKey(t)) || t.also.contains { subjects.contains($0) }
+        guard placed, tags.isEmpty || t.tags.contains(where: { tags.contains($0) }) else { return false }
+        if words.isEmpty { return true }
+        let said: String = [t.text, store.workstreamName(t), t.tags.joined(separator: " "), store.task(t.parent)?.text ?? "", t.waitingOn ?? ""]
+            .joined(separator: " ").lowercased()
+        return words.allSatisfy { said.contains($0) }
+    }
+
+    /// a part or a day pressed on the line; where the tab has none of its tasks, All shows them
+    private func pick(_ s: TaskSpot?, _ pool: [NexusTask], _ words: [String], _ today: String) {
+        spot = s
+        if let s, !pool.contains(where: { keeps($0, words) && s.holds(TaskSpot.of($0, today: today)) }) { lens = .all }
+    }
+
     var body: some View {
         let p = store.planning
         let raw = TaskLenses.rows(p, lens)
         let pool = raw.filter(shown)
         let words = find.lowercased().split(separator: " ").map(String.init)
-        let kept = pool.filter { t in
-            (subjects.isEmpty || subjects.contains(wsKey(t)) || t.also.contains { subjects.contains($0) }) && (tags.isEmpty || t.tags.contains { tags.contains($0) })
-                && words.allSatisfy { w in
-                    [t.text, store.workstreamName(t), t.tags.joined(separator: " "), store.task(t.parent)?.text ?? "", t.waitingOn ?? ""]
-                        .joined(separator: " ").lowercased().contains(w)
-                }
-        }
+        // the line has every open task the filters keep, wherever the tab is (Someday is a place of its own, without one)
+        let line: [NexusTask] = lens == .someday ? [] : (lens == .all ? pool : TaskLenses.rows(p, .all).filter(shown)).filter { keeps($0, words) }
+        let on: TaskSpot? = line.isEmpty ? nil : spot?.onLine(today: p.today)
+        let kept = pool.filter { t in keeps(t, words) && (on?.holds(TaskSpot.of(t, today: p.today)) ?? true) }
         let rows = shortFirst ? TaskLenses.shortestFirst(kept, estimate: { p.estimate($0) }) : kept
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header(p)
+                if !line.isEmpty {
+                    TaskDays(rows: line, lit: Set(pool.map(\.id)), today: p.today, spot: on) { pick($0, pool, words, p.today) }
+                        .padding(.horizontal, Device.isPhone ? -16 : 0)
+                }
                 lensTabs(p)
-                toolbar(pool.count, rows.count, hidden: raw.count - pool.count)
-                chips(pool, raw)
-                if lens == .all && subjects.isEmpty { LookAlikesCard(planning: p) }
+                toolbar(pool, raw)
+                used(on, pool, raw, rows.count)
+                if lens == .all && subjects.isEmpty && on == nil { LookAlikesCard(planning: p) }
                 if rows.isEmpty {
-                    Text(!pool.isEmpty ? "Nothing matches. Clear the filters to see every task here." : raw.isEmpty ? Self.empty(lens) : "Only tasks you hid are here (\(raw.count)). Tap a struck-through chip to show them.")
-                        .font(.nx(.callout)).foregroundStyle(Kit.faint).padding(.vertical, 24)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("tasks-empty")
+                    nothing(on, pool, raw, elsewhere: pool.contains { keeps($0, words) })
                 } else {
-                    ForEach(groups(rows, p), id: \.key) { g in
+                    ForEach(groups(rows, p, on), id: \.key) { g in
                         VStack(alignment: .leading, spacing: 10) {
                             if !g.name.isEmpty {
-                                HStack(spacing: 7) {
-                                    if let tone = g.tone {
-                                        Circle().fill(tone).frame(width: 8, height: 8)
-                                    } else {
-                                        SubjectDot(color: store.color(workstream: g.workstream))
-                                    }
-                                    Text(g.name).font(.nx(.subheadline, .semibold)).foregroundStyle(g.tone == Theme.late ? Theme.late : Kit.ink)
-                                        .accessibilityIdentifier(g.key.hasPrefix("when-") ? g.key : "")
-                                    Text("\(g.rows.count)").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
-                                }
-                                .padding(.top, 8)
+                                TaskSectionHead(name: g.name, count: g.rows.count, key: g.key, workstream: g.workstream, tone: g.tone)
+                                    .padding(.top, 8)
                             }
                             items(g.rows, p)
                         }
@@ -161,15 +171,26 @@ struct TasksView: View {
 
     // MARK: the header
 
+    /// what the tab holds; under the title on the iPhone, where it would stand alone below the back button
+    @ViewBuilder
+    private var lensWords: some View {
+        if lens != .all && lens != .someday { Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+    }
+
     private func header(_ p: Planning) -> some View {
         let all = count(p, .all), dl = count(p, .deadlines), sl = count(p, .slipped), wt = count(p, .waiting)
         let hiddenAll = TaskLenses.count(p, .all) - all
         return VStack(alignment: .leading, spacing: 4) {
             // (on All it would say "Open tasks" over "Tasks" over "20 open tasks")
-            if lens != .all && lens != .someday { Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+            if !Device.isPhone { lensWords }
             HStack(alignment: .firstTextBaseline) {
                 Text(lens == .someday ? "Someday" : "Tasks").font(.nx(size: Device.isPhone ? 30 : 36, .bold, display: true)).foregroundStyle(Kit.ink)
                 Spacer()
+                if !Device.isPhone {
+                    Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles") }
+                        .softButton().tint(Theme.accent).fixedSize()
+                        .accessibilityIdentifier("tasks-tidy")
+                }
                 Button { store.capture = .init(workstream: subjects.count == 1 && !subjects.contains("inbox") ? subjects.first : nil, parent: nil, plan: nil) } label: {
                     Label("New task", systemImage: "plus")
                 }
@@ -187,43 +208,56 @@ struct TasksView: View {
                 .font(.nx(.body)).foregroundStyle(Kit.muted)
                 .accessibilityIdentifier("tasks-sum")
             }
+            if Device.isPhone { lensWords }
         }
     }
 
     private func lensTabs(_ p: Planning) -> some View {
-        VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 22) {
-                    // the tabs he hid are gone (the one he's on stays until he leaves it); press and hold a tab to hide it, the
-                    // tabs button at the end brings them back
-                    ForEach(Planning.Lens.allCases.filter { $0 == lens || !hideLenses.contains($0.laptopId) }) { l in
-                        let on = l == lens
-                        Button { withAnimation(Kit.snap) { lens = l } } label: {
-                            HStack(spacing: 5) {
-                                Text(l.rawValue).foregroundStyle(on ? Kit.ink : Kit.muted)
-                                Text("\(count(p, l))").foregroundStyle(Kit.faint)
+        let counts: [Planning.Lens: Int] = Dictionary(uniqueKeysWithValues: Planning.Lens.allCases.map { ($0, count(p, $0)) })
+        // the tabs he hid are gone (the one he's on stays until he leaves it), and one with nothing in it waits in More; press and
+        // hold a tab to hide it, More brings them back
+        let usable = Planning.Lens.allCases.filter { $0 == lens || !hideLenses.contains($0.laptopId) }
+        let tabs = usable.filter { $0 == lens || $0 == .all || (counts[$0] ?? 0) > 0 }
+        return VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 22) {
+                        ForEach(tabs) { l in
+                            let on = l == lens
+                            Button { withAnimation(Kit.snap) { lens = l } } label: {
+                                HStack(spacing: 5) {
+                                    Text(l.rawValue).foregroundStyle(on ? Kit.ink : Kit.muted)
+                                    Text("\(counts[l] ?? 0)").foregroundStyle(Kit.faint)
+                                }
+                                .font(.nx(.body, on ? .medium : .regular))
+                                .padding(.vertical, 8)
+                                .overlay(alignment: .bottom) { if on { Rectangle().fill(Kit.ink).frame(height: 2) } }
                             }
-                            .font(.nx(.body, on ? .medium : .regular))
-                            .padding(.vertical, 8)
-                            .overlay(alignment: .bottom) { if on { Rectangle().fill(Kit.ink).frame(height: 2) } }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                        .accessibilityIdentifier("lens-\(l.rawValue)")
-                        .contextMenu {
-                            if l != .all { Button { hide(lens: l) } label: { Label("Hide the \(l.rawValue) tab", systemImage: "eye.slash") }.accessibilityIdentifier("lens-hide") }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                            .accessibilityIdentifier("lens-\(l.rawValue)")
+                            .contextMenu {
+                                if l != .all { Button { hide(lens: l) } label: { Label("Hide the \(l.rawValue) tab", systemImage: "eye.slash") }.accessibilityIdentifier("lens-hide") }
+                            }
                         }
                     }
-                    tabsMenu
                 }
+                tabsMenu(empty: usable.filter { !tabs.contains($0) })
             }
             Rectangle().fill(Kit.line).frame(height: 1)
         }
     }
 
-    /// which lens tabs show: each a toggle, All always
-    private var tabsMenu: some View {
+    /// More: the tabs with nothing in them, and which tabs show (each a toggle, All always)
+    private func tabsMenu(empty: [Planning.Lens]) -> some View {
         Menu {
+            if !empty.isEmpty {
+                Section("Nothing in them now") {
+                    ForEach(empty) { l in
+                        Button("\(l.rawValue)  0") { withAnimation(Kit.snap) { lens = l } }.accessibilityIdentifier("lens-more-\(l.laptopId)")
+                    }
+                }
+            }
             Section("Tabs shown") {
                 ForEach(Planning.Lens.allCases) { l in
                     let on = !hideLenses.contains(l.laptopId)
@@ -237,64 +271,64 @@ struct TasksView: View {
             if !hideLenses.isEmpty { Button("Show every tab") { withAnimation(Kit.snap) { hideLensesRaw = "" } }.accessibilityIdentifier("lens-show-all") }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: hideLenses.isEmpty ? "slider.horizontal.3" : "eye.slash")
-                if !hideLenses.isEmpty { Text("\(hideLenses.count) hidden") }
+                if !hideLenses.isEmpty { Image(systemName: "eye.slash") }
+                Text(hideLenses.isEmpty ? "More" : "\(hideLenses.count) hidden")
+                Image(systemName: "chevron.down").font(.nx(size: 10, .semibold))
             }
-            .font(.nx(.footnote)).foregroundStyle(hideLenses.isEmpty ? Kit.faint : Kit.muted).padding(.vertical, 8)
+            .font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(minHeight: 40).contentShape(Rectangle())
         }
-        .accessibilityLabel("Choose which tabs show")
+        .fixedSize()
+        .accessibilityLabel("More tabs, and which ones show")
         .accessibilityIdentifier("lens-tabs")
     }
 
-    private func toolbar(_ total: Int, _ shown: Int, hidden: Int) -> some View {
-        let seg = { (on: Bool, title: String, action: @escaping () -> Void) in
-            Button(action: { withAnimation(Kit.snap) { action() } }) {
-                Text(title).font(.nx(.subheadline, on ? .medium : .regular)).foregroundStyle(on ? Kit.ink : Kit.muted)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(on ? Kit.page : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 2, y: 1)
-            }
-            .buttonStyle(.plain)
+    // MARK: the one row of controls
+
+    private func seg(_ on: Bool, _ title: String, action: @escaping () -> Void) -> some View {
+        Button { withAnimation(Kit.snap) { action() } } label: {
+            Text(title).font(.nx(.subheadline, on ? .medium : .regular)).foregroundStyle(on ? Kit.ink : Kit.muted)
+                .padding(.horizontal, 12).frame(height: 32)
+                .background(on ? Kit.page : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 2, y: 1)
+                .contentShape(Rectangle())
         }
-        let looks = HStack(spacing: 0) {
+        .buttonStyle(.plain)
+    }
+
+    private var grouping: some View {
+        HStack(spacing: 0) {
+            seg(group == "when", "By day") { group = "when" }.accessibilityIdentifier("group-when")
+            seg(group == "subject", "By subject") { group = "subject" }.accessibilityIdentifier("group-subject")
+            seg(group == "none", "In order") { group = "none" }
+        }
+        .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).fixedSize()
+    }
+
+    private var looks: some View {
+        HStack(spacing: 0) {
             seg(view == "cards", "Cards") { view = "cards" }
             seg(view == "list", "List") { view = "list" }.accessibilityIdentifier("view-list")
         }
-        .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        let grouping = HStack(spacing: 0) {
-            seg(group == "none", "In order") { group = "none" }
-            seg(group == "subject", "By subject") { group = "subject" }.accessibilityIdentifier("group-subject")
-            seg(group == "when", "By day") { group = "when" }.accessibilityIdentifier("group-when")
-        }
-        .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        let short = HStack(spacing: 0) {
-            seg(shortFirst, "Shortest first") { shortFirst = !shortFirst }.accessibilityIdentifier("tasks-short")
-        }
-        .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        // on one line where they fit; on the iPhone the grouping (three now, with By day) gets a line of its own
-        let segs = ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { looks; grouping; short }
-            VStack(alignment: .leading, spacing: 8) { grouping; HStack(spacing: 10) { looks; short } }
-        }
-        let findField = HStack(spacing: 6) {
+        .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).fixedSize()
+    }
+
+    private var findField: some View {
+        HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Kit.faint)
-            TextField("Find…", text: $find).font(.nx(.subheadline)).focused($findFocused).autocorrectionDisabled()
+            TextField("Find a task", text: $find).font(.nx(.subheadline)).focused($findFocused).autocorrectionDisabled()
                 .accessibilityIdentifier("tasks-find")
         }
-        .padding(.horizontal, 10).frame(height: 34)
+        .padding(.horizontal, 10).frame(height: 38)
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        let count = Text((shown == total ? "\(total) task\(total == 1 ? "" : "s")" : "\(shown) of \(total)") + (hidden > 0 ? " · \(hidden) hidden" : ""))
-            .font(.nx(.footnote)).foregroundStyle(Kit.faint).fixedSize()
-        // Tidy up sits with Find, not in the switches: there it made the row too wide for a portrait iPad, the switches spilled
-        // past the left edge and a tap on List missed (train 12 run 3, TasksLookTests)
-        let tidyButton = Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles").font(.nx(.subheadline)) }
-            .softButton().tint(Theme.accent).fixedSize()
-            .accessibilityIdentifier("tasks-tidy")
-        // Views: this lens, these filters and this look under a name, shared with the laptop (TaskViewsMenu, views/tasks.json)
-        let viewsMenu = TaskViewsMenu(current: { name in
+    }
+
+    /// Views: this lens, these filters and this look under a name, shared with the laptop (TaskViewsMenu, views/tasks.json)
+    private var viewsMenu: some View {
+        TaskViewsMenu(current: { name in
             TaskView(name: name, lens: lens, view: view, group: group, ws: subjects.sorted(), tags: tags.sorted(), short: shortFirst, hideWs: hideWs, hideTags: hideTags)
         }, apply: { v in
             withAnimation(Kit.snap) {
+                spot = nil
                 lens = v.lens
                 view = v.view
                 group = v.group
@@ -306,56 +340,306 @@ struct TasksView: View {
                 hideLensesRaw = hideLenses.filter { $0 != v.lens.laptopId }.joined(separator: "|")
             }
         })
-        return Group {
+    }
+
+    /// Find, Filter, Views, how the tasks are grouped and drawn: one row everywhere. The two switches go into one menu on the iPhone
+    /// and in a narrow window.
+    private func toolbar(_ pool: [NexusTask], _ raw: [NexusTask]) -> some View {
+        Group {
             if Device.isPhone {
-                // one line on the iPhone (Dec 22 2026): Find, how the list looks, saved views. The switches took three rows and the chips
-                // five more, so no task was on the first screen
                 HStack(spacing: 8) {
                     findField
+                    filterButton(words: false)
                     lookMenu
                     viewsMenu.labelStyle(.iconOnly)
-                    if shown != total || hidden > 0 { count }
                 }
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { segs; Spacer(minLength: 8); viewsMenu; tidyButton; findField.frame(width: 240); count }
-                    VStack(alignment: .leading, spacing: 10) { segs; HStack(spacing: 10) { findField; viewsMenu; tidyButton; count } }
+                    HStack(spacing: 10) {
+                        findField.frame(minWidth: 150, idealWidth: 150, maxWidth: 280)
+                        filterButton(words: true)
+                        viewsMenu
+                        Spacer(minLength: 4)
+                        grouping
+                        looks
+                    }
+                    HStack(spacing: 8) {
+                        findField
+                        filterButton(words: true)
+                        lookMenu
+                        viewsMenu
+                    }
                 }
             }
         }
+        // (on the row, not on the button: ViewThatFits draws the button twice, and each would open its own)
+        .popover(isPresented: $filtering, attachmentAnchor: .point(UnitPoint(x: Device.isPhone ? 0.5 : 0.35, y: 1)), arrowEdge: .top) { filterPanel(pool, raw) }
     }
 
-    /// How the list looks, on the iPhone: cards or a list, grouped how, the shortest first, and Tidy up (switches on the iPad)
+    /// how many filters are in use
+    private var usedCount: Int { subjects.count + tags.count + hideWs.count + hideTags.count + (shortFirst ? 1 : 0) }
+
+    private func filterButton(words: Bool) -> some View {
+        let n = usedCount
+        return Button { filtering = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "line.3.horizontal.decrease").font(.system(size: 15, weight: .medium))
+                if words { Text("Filter").font(.nx(.subheadline)) }
+                if n > 0 { Text("\(n)").font(.nx(.footnote, .semibold)).monospacedDigit() }
+            }
+            .foregroundStyle(n > 0 ? Theme.accent : Kit.ink)
+            .padding(.horizontal, words ? 12 : 8)
+            .frame(minWidth: 44).frame(height: 38)
+            .background(n > 0 ? Kit.accentWash : Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel(n > 0 ? "Filter, \(n) in use" : "Filter")
+        .accessibilityIdentifier("tasks-filter")
+    }
+
+    /// How the list looks, on the iPhone and in a narrow window: cards or a list, grouped how, and (iPhone) Tidy up
     private var lookMenu: some View {
         Menu {
+            Picker("Group", selection: $group) {
+                Label("By day", systemImage: "calendar").tag("when")
+                Label("By subject", systemImage: "circle.grid.2x1").tag("subject")
+                Label("In order", systemImage: "arrow.down").tag("none")
+            }
             Picker("Show as", selection: $view) {
                 Label("Cards", systemImage: "rectangle.grid.1x2").tag("cards")
                 Label("List", systemImage: "list.bullet").tag("list")
             }
-            Picker("Group", selection: $group) {
-                Label("In order", systemImage: "arrow.down").tag("none")
-                Label("By subject", systemImage: "circle.grid.2x1").tag("subject")
-                Label("By day", systemImage: "calendar").tag("when")
+            if Device.isPhone {
+                Divider()
+                Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles") }.accessibilityIdentifier("tasks-tidy")
             }
-            Toggle(isOn: $shortFirst) { Label("Shortest first", systemImage: "hourglass") }
-            Divider()
-            Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles") }.accessibilityIdentifier("tasks-tidy")
         } label: {
-            let changed = group != "none" || shortFirst
-            Image(systemName: "line.3.horizontal.decrease")
+            Image(systemName: view == "list" ? "list.bullet" : "rectangle.grid.1x2")
                 .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(changed ? Theme.accent : Kit.ink)
-                .frame(width: 38, height: 34)
-                .background(changed ? Kit.accentWash : Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                .foregroundStyle(Kit.ink)
+                .frame(width: 44, height: 38)
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
         }
         .accessibilityLabel("How the list looks")
         .accessibilityIdentifier("tasks-look")
     }
 
-    // MARK: the subject and tag chips
+    // MARK: the filters
+
+    /// The Filter panel: the places and the tags of this tab (a press keeps only its tasks, press and hold hides them), and the order.
+    private func filterPanel(_ pool: [NexusTask], _ raw: [NexusTask]) -> some View {
+        let c = chipCounts(pool)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 14) {
+                Text("Filter").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                Spacer(minLength: 8)
+                if !subjects.isEmpty || !tags.isEmpty || shortFirst {
+                    quiet("Clear") { clearFilters() }.accessibilityIdentifier("filter-clear")
+                }
+                Button("Done") { filtering = false }.font(.nx(.body, .medium)).tint(Theme.accent).frame(minHeight: 44)
+                    .accessibilityIdentifier("filter-done")
+            }
+            .padding(.horizontal, 18).padding(.top, 10)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    placeChips(c, raw)
+                    tagChips(c, raw)
+                    VStack(alignment: .leading, spacing: 8) {
+                        panelTitle("Order")
+                        chip(on: shortFirst, dot: nil, title: "Shortest first", count: nil) { shortFirst.toggle() }
+                            .accessibilityIdentifier("tasks-short")
+                    }
+                    Text("Press and hold a place or a tag to hide it.").font(.nx(.footnote)).foregroundStyle(Kit.faint)
+                }
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(minWidth: 320, idealWidth: 400, maxWidth: .infinity, minHeight: 300, idealHeight: 460, maxHeight: .infinity)
+        .background(Kit.page)
+        .presentationDetents([.medium, .large])
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("filter-panel")
+    }
+
+    private func panelTitle(_ s: String) -> some View { Text(s).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted) }
+
+    private func clearFilters() {
+        subjects = []
+        tags = []
+        shortFirst = false
+    }
+
+    private func placeName(_ k: String) -> String { k == "inbox" ? "Inbox" : store.workstream(k)?.name ?? k }
+    private func placeTone(_ k: String) -> Color { store.color(workstream: k == "inbox" ? nil : k) }
+
+    @ViewBuilder
+    private func placeChips(_ c: ChipCounts, _ raw: [NexusTask]) -> some View {
+        if c.order.count > 1 || !subjects.isEmpty || !hideWs.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    panelTitle("Places")
+                    Spacer()
+                    if c.order.count > 1 { hideMenu(c) }
+                }
+                FlowRow(spacing: 8) {
+                    ForEach(c.order, id: \.self) { k in
+                        let on = subjects.contains(k)
+                        chip(on: on, dot: placeTone(k), title: placeName(k), count: c.counts[k] ?? 0) {
+                            if on { subjects.remove(k) } else { subjects.insert(k) }
+                        }
+                        .contextMenu { chipMenu(only: { subjects = [k] }, hide: { hide(ws: k) }, name: placeName(k)) }
+                        .accessibilityIdentifier("filter-ws-\(k)")
+                    }
+                    ForEach(hideWs, id: \.self) { k in hiddenPlace(k, raw).accessibilityIdentifier("filter-hidden-ws-\(k)") }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("subject-chips")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tagChips(_ c: ChipCounts, _ raw: [NexusTask]) -> some View {
+        if !c.tags.isEmpty || !hideTags.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                panelTitle("Tags")
+                FlowRow(spacing: 8) {
+                    ForEach(c.tags.keys.sorted(), id: \.self) { t in
+                        let on = tags.contains(t)
+                        chip(on: on, dot: nil, title: "#" + t, count: c.tags[t] ?? 0) { if on { tags.remove(t) } else { tags.insert(t) } }
+                            .contextMenu { chipMenu(only: { tags = [t] }, hide: { hide(tag: t) }, name: "#" + t) }
+                            .accessibilityIdentifier("filter-tag-\(t)")
+                    }
+                    ForEach(hideTags, id: \.self) { t in hiddenTag(t, raw).accessibilityIdentifier("filter-hidden-tag-\(t)") }
+                }
+            }
+        }
+    }
+
+    /// Hide…: a place to leave out (also: press and hold a chip)
+    private func hideMenu(_ c: ChipCounts) -> some View {
+        Menu {
+            ForEach(c.order, id: \.self) { k in Button(placeName(k)) { hide(ws: k) }.accessibilityIdentifier("hide-ws-\(k)") }
+        } label: {
+            Label("Hide…", systemImage: "eye.slash").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                .frame(minHeight: 36).contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("hide-ws")
+    }
+
+    private func hiddenPlace(_ k: String, _ raw: [NexusTask]) -> some View {
+        hiddenChip(dot: placeTone(k), title: placeName(k), count: raw.filter { wsKey($0) == k }.count) {
+            hideWsRaw = hideWs.filter { $0 != k }.joined(separator: "|")
+        }
+    }
+
+    private func hiddenTag(_ t: String, _ raw: [NexusTask]) -> some View {
+        hiddenChip(dot: nil, title: "#" + t, count: raw.filter { $0.tags.contains(t) }.count) {
+            hideTagsRaw = hideTags.filter { $0 != t }.joined(separator: "|")
+        }
+    }
+
+    /// What narrows the list now, each a chip that takes it off, with how many are left: a line that slides on the iPhone. Nothing in
+    /// use, no line.
+    @ViewBuilder
+    private func used(_ on: TaskSpot?, _ pool: [NexusTask], _ raw: [NexusTask], _ left: Int) -> some View {
+        let hidden = raw.count - pool.count
+        if on != nil || usedCount > 0 || left != pool.count {
+            Group {
+                if Device.isPhone {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) { usedChips(on, raw, left: left, of: pool.count, hidden: hidden) }.padding(.horizontal, 16)
+                    }
+                    .padding(.horizontal, -16)
+                } else {
+                    FlowRow(spacing: 8) { usedChips(on, raw, left: left, of: pool.count, hidden: hidden) }
+                }
+            }
+            .padding(.vertical, -4)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("tasks-used")
+        }
+    }
+
+    @ViewBuilder
+    private func usedChips(_ on: TaskSpot?, _ raw: [NexusTask], left: Int, of all: Int, hidden: Int) -> some View {
+        if let on {
+            usedChip(dot: nil, title: on.name(today: store.today)) { spot = nil }.accessibilityIdentifier("used-day")
+        }
+        ForEach(subjects.sorted(), id: \.self) { k in
+            usedChip(dot: placeTone(k), title: placeName(k)) { subjects.remove(k) }.accessibilityIdentifier("used-ws-\(k)")
+        }
+        ForEach(tags.sorted(), id: \.self) { t in
+            usedChip(dot: nil, title: "#" + t) { tags.remove(t) }.accessibilityIdentifier("used-tag-\(t)")
+        }
+        if shortFirst { usedChip(dot: nil, title: "Shortest first") { shortFirst = false }.accessibilityIdentifier("used-short") }
+        ForEach(hideWs, id: \.self) { k in hiddenPlace(k, raw).accessibilityIdentifier("chip-hidden-ws-\(k)") }
+        ForEach(hideTags, id: \.self) { t in hiddenTag(t, raw).accessibilityIdentifier("chip-hidden-tag-\(t)") }
+        Text((left == all ? "\(all) task\(all == 1 ? "" : "s")" : "\(left) of \(all)") + (hidden > 0 ? " · \(hidden) hidden" : ""))
+            .font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize().frame(minHeight: 44)
+            .accessibilityIdentifier("tasks-count")
+        if subjects.count + tags.count > 1 { quiet("Clear") { clearFilters() }.accessibilityIdentifier("chips-clear") }
+        if hideWs.count + hideTags.count > 1 {
+            quiet("Show all") {
+                hideWsRaw = ""
+                hideTagsRaw = ""
+            }
+            .accessibilityIdentifier("chips-show-all")
+        }
+    }
+
+    /// a filter in use: a tap takes it off
+    private func usedChip(dot: Color?, title: String, _ off: @escaping () -> Void) -> some View {
+        let tone: Color = dot ?? Theme.accent
+        return Button { withAnimation(Kit.snap) { off() } } label: {
+            HStack(spacing: 6) {
+                if let dot { SubjectDot(color: dot, size: 6) }
+                Text(title).foregroundStyle(Kit.ink).lineLimit(1)
+                Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(Kit.muted)
+            }
+            .font(.nx(.footnote))
+            .padding(.horizontal, 10).frame(minHeight: 32)
+            .background(tone.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title). Take this filter off")
+    }
+
+    /// Nothing to show: why, and the one thing to press.
+    private func nothing(_ on: TaskSpot?, _ pool: [NexusTask], _ raw: [NexusTask], elsewhere: Bool) -> some View {
+        let words: String
+        var act: (title: String, run: () -> Void)?
+        if pool.isEmpty && !raw.isEmpty {
+            words = "Only tasks you hid are here (\(raw.count))."
+            act = ("Show them", { hideWsRaw = ""; hideTagsRaw = "" })
+        } else if let on, elsewhere {
+            words = "Nothing here for \(on.name(today: store.today))."
+            act = ("Show every day", { spot = nil })
+        } else if !pool.isEmpty {
+            words = "Nothing matches the filters."
+            act = ("Clear filters", { clearFilters(); spot = nil; find = "" })
+        } else {
+            words = Self.empty(lens)
+        }
+        return VStack(spacing: 4) {
+            Text(words).font(.nx(.callout)).foregroundStyle(Kit.muted).multilineTextAlignment(.center)
+                .accessibilityIdentifier("tasks-empty")
+            if let act {
+                Button(act.title) { withAnimation(Kit.snap) { act.run() } }.font(.nx(.callout, .medium)).tint(Theme.accent).frame(minHeight: 44)
+                    .accessibilityIdentifier("tasks-empty-act")
+            }
+        }
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity)
+    }
+
+    private typealias ChipCounts = (order: [String], counts: [String: Int], tags: [String: Int])
 
     /// The subjects in the lens (in the order they come, with any picked one that has none now), and the tags with their counts.
-    private func chipCounts(_ pool: [NexusTask]) -> (order: [String], counts: [String: Int], tags: [String: Int]) {
+    private func chipCounts(_ pool: [NexusTask]) -> ChipCounts {
         var counts: [String: Int] = [:], order: [String] = [], tagCounts: [String: Int] = [:]
         for t in pool {
             let k = wsKey(t)
@@ -370,77 +654,10 @@ struct TasksView: View {
         return (order, counts, tagCounts)
     }
 
-    /// The subjects then the tags, to narrow the list by: on the iPad they wrap, on the iPhone they are one line that slides.
-    @ViewBuilder
-    private func chips(_ pool: [NexusTask], _ raw: [NexusTask]) -> some View {
-        let c = chipCounts(pool)
-        let hasSubjects = c.order.count > 1 || !subjects.isEmpty || !hideWs.isEmpty
-        if hasSubjects || !c.tags.isEmpty || !hideTags.isEmpty {
-            Group {
-                if Device.isPhone {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) { chipRow(c, raw, subjects: hasSubjects) }.padding(.horizontal, 16)
-                    }
-                    .accessibilityElement(children: .contain)
-                    .padding(.horizontal, -16)
-                } else {
-                    FlowRow(spacing: 8) { chipRow(c, raw, subjects: hasSubjects) }
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("subject-chips")
-        }
-    }
-
-    @ViewBuilder
-    private func chipRow(_ c: (order: [String], counts: [String: Int], tags: [String: Int]), _ raw: [NexusTask], subjects hasSubjects: Bool) -> some View {
-        let wsName = { (k: String) -> String in k == "inbox" ? "Inbox" : store.workstream(k)?.name ?? k }
-        // Hide…: a place to leave out (also: press and hold a chip); first on the iPhone's line, where the end is off screen
-        let hideMenu = Menu {
-            ForEach(c.order, id: \.self) { k in Button(wsName(k)) { hide(ws: k) }.accessibilityIdentifier("hide-ws-\(k)") }
-        } label: {
-            Group {
-                if Device.isPhone { Image(systemName: "eye.slash").accessibilityLabel("Hide…") } else { Label("Hide…", systemImage: "eye.slash") }
-            }
-            .font(.nx(.footnote)).foregroundStyle(Kit.muted).frame(height: 28).padding(.trailing, 2)
-        }
-        .accessibilityIdentifier("hide-ws")
-        if hasSubjects {
-            if Device.isPhone && c.order.count > 1 { hideMenu }
-            ForEach(c.order, id: \.self) { k in
-                let on = subjects.contains(k)
-                chip(on: on, dot: store.color(workstream: k == "inbox" ? nil : k), title: wsName(k), count: c.counts[k] ?? 0) {
-                    if on { subjects.remove(k) } else { subjects.insert(k) }
-                }
-                .contextMenu { chipMenu(only: { subjects = [k] }, hide: { hide(ws: k) }, name: wsName(k)) }
-            }
-            ForEach(hideWs, id: \.self) { k in
-                hiddenChip(dot: store.color(workstream: k == "inbox" ? nil : k), title: wsName(k), count: raw.filter { wsKey($0) == k }.count) {
-                    hideWsRaw = hideWs.filter { $0 != k }.joined(separator: "|")
-                }
-                .accessibilityIdentifier("chip-hidden-ws-\(k)")
-            }
-        }
-        ForEach(c.tags.keys.sorted(), id: \.self) { t in
-            let on = tags.contains(t)
-            chip(on: on, dot: nil, title: "#" + t, count: c.tags[t] ?? 0) { if on { tags.remove(t) } else { tags.insert(t) } }
-                .contextMenu { chipMenu(only: { tags = [t] }, hide: { hide(tag: t) }, name: "#" + t) }
-        }
-        ForEach(hideTags, id: \.self) { t in
-            hiddenChip(dot: nil, title: "#" + t, count: raw.filter { $0.tags.contains(t) }.count) {
-                hideTagsRaw = hideTags.filter { $0 != t }.joined(separator: "|")
-            }
-            .accessibilityIdentifier("chip-hidden-tag-\(t)")
-        }
-        if !subjects.isEmpty || !tags.isEmpty { quiet("Clear") { subjects = []; tags = [] }.accessibilityIdentifier("chips-clear") }
-        if hideWs.count + hideTags.count > 1 { quiet("Show all") { hideWsRaw = ""; hideTagsRaw = "" }.accessibilityIdentifier("chips-show-all") }
-        if hasSubjects && !Device.isPhone && c.order.count > 1 { hideMenu }
-    }
-
     /// a word to press at the end of the chips
     private func quiet(_ title: String, _ action: @escaping () -> Void) -> some View {
         Button(title) { withAnimation(Kit.snap) { action() } }
-            .font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted).buttonStyle(.plain).frame(height: 28)
+            .font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted).buttonStyle(.plain).frame(minHeight: 44)
     }
 
     /// a chip's press-and-hold menu: only this, or hide it
@@ -460,57 +677,49 @@ struct TasksView: View {
                 Text("\(count)")
             }
             .font(.nx(.footnote)).foregroundStyle(Kit.faint)
-            .padding(.horizontal, 10).frame(height: 28)
+            .padding(.horizontal, 10).frame(minHeight: 32)
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Kit.line))
+            .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(title), hidden. Show it")
     }
 
-    private func chip(on: Bool, dot: Color?, title: String, count: Int, action: @escaping () -> Void) -> some View {
+    private func chip(on: Bool, dot: Color?, title: String, count: Int?, action: @escaping () -> Void) -> some View {
         Button { withAnimation(Kit.snap) { action() } } label: {
             HStack(spacing: 6) {
                 if let dot { SubjectDot(color: dot, size: 6) }
                 Text(title).foregroundStyle(Kit.ink)
-                Text("\(count)").foregroundStyle(Kit.faint)
+                if let count { Text("\(count)").foregroundStyle(Kit.faint) }
             }
             .font(.nx(.footnote))
-            .padding(.horizontal, 10).frame(height: 28)
+            .padding(.horizontal, 10).frame(minHeight: 36)
             .background(on ? (dot ?? Theme.accent).opacity(0.16) : Kit.rests, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(on ? (dot ?? Theme.accent).opacity(0.6) : .clear))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // MARK: the cards and the list
 
     private struct TaskGroup { var key: String; var name: String; var workstream: String?; var rows: [NexusTask]; var tone: Color? = nil }
 
-    private func groups(_ rows: [NexusTask], _ p: Planning) -> [TaskGroup] {
-        if group == "when" {
-            // By day (Dec 20 2026, "organising"; the laptop's whenOf): late first, then today, tomorrow, the next 7 days, later and
-            // no day, each in the list's order
-            let slipped = Set(TodayPlan.slipped(p).map(\.task.id))
-            return TaskWhen.groups(rows, today: p.today, slipped: slipped).map { g in
-                TaskGroup(key: "when-\(g.when.rawValue)", name: g.when.label, workstream: nil, rows: g.rows, tone: tone(g.when))
-            }
-        }
-        guard group == "subject" else { return [TaskGroup(key: "all", name: "", workstream: nil, rows: rows)] }
-        var out: [TaskGroup] = [], at: [String: Int] = [:]
-        for t in rows {
-            let k = wsKey(t)
-            if let i = at[k] { out[i].rows.append(t) } else { at[k] = out.count; out.append(TaskGroup(key: k, name: store.workstreamName(t), workstream: t.workstream, rows: [t])) }
-        }
-        return out
-    }
+    /// the tabs By day sorts: the others have an order of their own (the longest wait first, the newest tick first)
+    private static let byDay: [Planning.Lens] = [.all, .deadlines, .noDate, .slipped]
 
-    /// By day's dot: Late in the late colour, Today in the accent, the rest quiet
-    private func tone(_ w: TaskWhen) -> Color {
-        switch w {
-        case .late: return Theme.late
-        case .today: return Theme.accent
-        case .none: return Kit.line
-        default: return Kit.faint
+    private func groups(_ rows: [NexusTask], _ p: Planning, _ on: TaskSpot?) -> [TaskGroup] {
+        if let on {
+            // pressed on the line: one group, under its name
+            let key: String = on == .late ? "when-late" : on == .today ? "when-today" : on == TaskSpot.none ? "when-none" : "when-day"
+            let mark: Color = on == .late ? Theme.late : on == .today ? Theme.accent : Kit.faint
+            return [TaskGroup(key: key, name: on.name(today: p.today), workstream: nil, rows: rows, tone: mark)]
+        }
+        // the sections are NexusCore's (TaskViewRows.swift), the same as the Second screen's for a saved view; By day only for the tabs it sorts
+        let by = group == "when" && !Self.byDay.contains(lens) ? "" : group
+        return TaskView.sections(rows, group: by, p, name: { store.workstreamName($0) }).map { s in
+            TaskGroup(key: s.key, name: s.name, workstream: s.workstream, rows: s.rows, tone: s.when.map(TaskSectionHead.tone))
         }
     }
 
@@ -557,19 +766,20 @@ private struct TaskCard: View {
 }
 
 /// A task as a list row: the one task row, its "3/5" opening its subtasks under it.
-private struct TaskListRow: View {
+struct TaskListRow: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
     let lens: Planning.Lens
     @Binding var open: Set<String>
     @Binding var adding: String?
+    var menu = true
 
     var body: some View {
         let shown = open.contains(task.id) || adding == task.id
         TaskRow(task: task, doneLens: lens == .done,
                 below: shown ? AnyView(SubtaskList(task: task, adding: $adding).padding(.leading, 32)) : nil,
                 onSteps: { toggle(open: $open, adding: $adding, task.id) }, stepsOpen: shown,
-                testId: "task-row", stepsId: "row-subcount")
+                testId: "task-row", stepsId: "row-subcount", menu: menu)
             .padding(.horizontal, 6).padding(.vertical, 7)
     }
 }

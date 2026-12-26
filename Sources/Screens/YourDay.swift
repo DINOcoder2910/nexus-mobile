@@ -18,6 +18,13 @@ final class DayLibrary {
     static let shared = DayLibrary()
 
     private(set) var finals: [JSONValue] = []
+
+    /// Home's key dates: an exam counts down in Finals already, so it isn't among them (as on the laptop).
+    func keyDates(_ p: Planning) -> [NexusTask] {
+        let exams = Set(finals.compactMap { $0["id"]?.string })
+        return p.keyDates.filter { !exams.contains($0.id) }
+    }
+
     /// papers that are over and not yet told how they went (`finals`' asks)
     private(set) var asks: [JSONValue] = []
     /// the backend's clock ("HH:MM") when `finals` was read, for the paper day's countdown (nil from an older core)
@@ -284,16 +291,30 @@ final class DayLibrary {
     // MARK: the shutdown, closed on this device
 
     static let closedKey = "nexus.shutdown.closed"
+    static let closedAtKey = "nexus.shutdown.closed.at"
+    /// counts closing and opening again, so what is drawn from the two keys is drawn anew at once
+    private var closings = 0
 
-    var closedToday: Bool {
-        guard let today = shutdown?["today"]?.string else { return false }
-        return UserDefaults.standard.string(forKey: Self.closedKey) == today
+    var closedToday: Bool { closed(on: shutdown?["today"]?.string ?? store?.today ?? "") }
+
+    func closed(on day: String) -> Bool {
+        _ = closings
+        return !day.isEmpty && UserDefaults.standard.string(forKey: Self.closedKey) == day
     }
 
+    /// When the day was closed here, in minutes.
+    var closedAt: Int? { UserDefaults.standard.object(forKey: Self.closedAtKey) as? Int }
+
     func closeDay(_ store: NexusStore, undo: Bool = false) {
-        if undo { UserDefaults.standard.removeObject(forKey: Self.closedKey) } else {
-            UserDefaults.standard.set(shutdown?["today"]?.string ?? store.today, forKey: Self.closedKey)
+        let kept = UserDefaults.standard
+        if undo {
+            kept.removeObject(forKey: Self.closedKey)
+            kept.removeObject(forKey: Self.closedAtKey)
+        } else {
+            kept.set(store.today, forKey: Self.closedKey)
+            kept.set(HomeClock.minute(Date()), forKey: Self.closedAtKey)
         }
+        closings += 1
         // the backend's own record (its app folder; none on the iPad, so this changes nothing there) and a fresh look
         Task { await write("shutdownClose", undo ? [("undo", .bool(true))] : [], store: store) }
     }
@@ -412,10 +433,8 @@ struct FinalsStrip: View {
                 Spacer()
             }
             // a line on it and the topics that felt hard (optional), saved with how it went into the subject's Finals notes
-            TextField("One line on it, if you like", text: Binding(get: { notes[id] ?? "" }, set: { notes[id] = $0 }))
-                .textFieldStyle(.kit).font(.nx(.subheadline))
+            WrittenField(text: Binding(get: { notes[id] ?? "" }, set: { notes[id] = $0 }), placeholder: "One line on it, if you like", size: 15, boxed: true, id: "exam-note")
                 .padding(.leading, 26)
-                .accessibilityIdentifier("exam-note")
             let units: [String] = (a["units"]?.array ?? []).compactMap { $0.string }
             if !units.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -813,6 +832,8 @@ private struct ScoreField: View {
 /// today, or Undo after keeping. Nothing shows when there is no draft, or it was skipped.
 struct MorningPlanCard: View {
     @Environment(NexusStore.self) private var store
+    /// on Today, where Start is the one green button: Keep keeps green words
+    var quiet = false
     @State private var off: Set<String> = []
     @State private var busy = false
     @State private var said: String?
@@ -840,6 +861,15 @@ struct MorningPlanCard: View {
         .accessibilityIdentifier("morning-drafting")
     }
 
+    @ViewBuilder
+    private var keepButton: some View {
+        if quiet {
+            Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").fontWeight(.semibold).foregroundStyle(Theme.accent).frame(minWidth: 70) }.softButton()
+        } else {
+            Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").frame(minWidth: 70) }.mainButton()
+        }
+    }
+
     private func toKeep(_ offered: Int) -> some View {
         Text("\(DayWords.plural(offered - off.count, "thing")) to keep").font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
     }
@@ -854,7 +884,7 @@ struct MorningPlanCard: View {
                 Text("by \(by)\(pre(" at ", d["at"]?.string))").font(.nx(.subheadline)).foregroundStyle(.secondary)
                 Spacer()
             }
-            if let say = d["say"]?.string, !say.isEmpty { Text(say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
+            if let say = d["say"]?.string, !say.isEmpty { Text(written: say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
             VStack(spacing: 0) {
                 ForEach(Array(place.enumerated()), id: \.offset) { _, p in
                     row(key: p["id"]?.string ?? "", time: p["time"]?.string, title: p["title"]?.string ?? "",
@@ -869,8 +899,7 @@ struct MorningPlanCard: View {
             if let p = DayLibrary.shared.draftProblem { Text(p).font(.nx(.footnote)).foregroundStyle(Theme.late) }
             let redrafting = DayLibrary.shared.drafting
             HStack(spacing: 10) {
-                Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").frame(minWidth: 70) }
-                    .mainButton().disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
+                keepButton.disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("morning-keep")
                 Button { again() } label: { Text(redrafting ? "Drafting…" : "Draft again").lineLimit(1).fixedSize() }
                     .softButton().disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
@@ -950,18 +979,21 @@ struct ShutdownStrip: View {
     @State private var showing = false
 
     var body: some View {
-        if DayLibrary.shared.shutdownDue {
+        // (it stays while its sheet is open: closing the day turns the sheet's sky to night, and the sheet hangs on this button)
+        if DayLibrary.shared.shutdownDue || showing {
             Button { showing = true } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "moon.stars").foregroundStyle(Theme.accent)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Shut down the day").font(.nx(.headline)).foregroundStyle(Kit.ink)
-                        Text(Self.line(DayLibrary.shared.shutdown)).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                    // one line, so it doesn't push the list down; two where the words are large
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { words }
+                        VStack(alignment: .leading, spacing: 1) { words }
                     }
-                    Spacer()
+                    Spacer(minLength: 8)
                     Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                 }
-                .padding(14)
+                .padding(.horizontal, 14).padding(.vertical, 6)
+                .frame(minHeight: 44)
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(Rectangle())
             }
@@ -971,137 +1003,17 @@ struct ShutdownStrip: View {
         }
     }
 
+    @ViewBuilder
+    private var words: some View {
+        Text("Shut down the day").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+        Text(Self.line(DayLibrary.shared.shutdown)).font(.nx(.subheadline)).foregroundStyle(.secondary)
+    }
+
     static func line(_ s: JSONValue?) -> String {
         let done = s?["done"]?.array?.count ?? 0
         let left = s?["left"]?.array?.count ?? 0
         let rest: String = left > 0 ? ", \(left) still open" : ", nothing left open"
         return "\(done) done today\(rest)"
-    }
-}
-
-/// The shutdown: what got done, what is still open from today's plan (each to tomorrow, done, or let go), tomorrow at a glance and
-/// one line on the week, then Shut down.
-struct EveningShutdownSheet: View {
-    @Environment(NexusStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    /// Shut down moves what's still open to tomorrow in the same press (on by default), as the laptop's
-    @State private var carry = true
-
-    var body: some View {
-        let s = DayLibrary.shared.shutdown
-        NavigationStack {
-            List {
-                Section("Done today") {
-                    let done = s?["done"]?.array ?? []
-                    if done.isEmpty { Text("Nothing ticked today.").foregroundStyle(.secondary) }
-                    ForEach(Array(done.enumerated()), id: \.offset) { _, t in
-                        Label(t["title"]?.string ?? "", systemImage: "checkmark.circle.fill").foregroundStyle(Kit.ink)
-                    }
-                }
-                Section {
-                    let left: [JSONValue] = leftRows(s)
-                    if left.isEmpty { Text("Nothing left open. A clean finish.").foregroundStyle(.secondary) }
-                    ForEach(Array(left.enumerated()), id: \.offset) { _, t in leftRow(t, tomorrow: s?["tomorrow"]?["date"]?.string) }
-                } header: { Text("Still open") } footer: { Text("Move each one to tomorrow, tick it, or let it go from today.") }
-                Section("Tomorrow") { tomorrow(s?["tomorrow"]); TomorrowClasses() }
-                Section("The week so far") { Text(Self.week(s?["week"])).foregroundStyle(.secondary) }
-                Section {
-                    let open: [NexusTask] = (s?["left"]?.array ?? []).compactMap { store.task($0["id"]?.string) }.filter { !$0.done && $0.every == nil }
-                    // the ones due today stay on today (NexusCore ShutdownCarry, as the laptop's)
-                    let movable: [NexusTask] = ShutdownCarry.carried(open, today: day(s))
-                    let staying: Int = open.count - movable.count
-                    if !movable.isEmpty {
-                        Toggle(ShutdownCarry.toggleWords(movable.count, whenShuttingDown: false), isOn: $carry)
-                            .tint(Theme.accent)
-                            .accessibilityIdentifier("shutdown-carry")
-                    }
-                    if let note = ShutdownCarry.stayNote(staying) {
-                        Text(note).font(.nx(.footnote)).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("shutdown-stays")
-                    }
-                    Button {
-                        let to = s?["tomorrow"]?["date"]?.string ?? Days.add(store.today, 1)
-                        let carrying: Bool = carry && store.snapshot.readOnlyReason == nil
-                        let moving: [NexusTask] = carrying ? movable : []
-                        for task in moving { store.move(task, from: store.today, to: to) }
-                        DayLibrary.shared.closeDay(store)
-                        let kept: Int = carrying ? staying : 0
-                        if !moving.isEmpty || kept > 0 { store.toast = .init(message: ShutdownCarry.closedMessage(moved: moving.count, kept: kept)) }
-                        dismiss()
-                    } label: { Label("Shut down", systemImage: "moon.zzz").frame(maxWidth: .infinity) }
-                        .accessibilityIdentifier("shutdown-close")
-                }
-            }
-            .navigationTitle("Evening shutdown")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
-            .accessibilityIdentifier("shutdown")
-        }
-    }
-
-    /// The shutdown's day (the backend's, else this device's).
-    private func day(_ s: JSONValue?) -> String { s?["today"]?.string ?? store.today }
-
-    /// The still-open rows, the ones due today first.
-    private func leftRows(_ s: JSONValue?) -> [JSONValue] {
-        let rows: [JSONValue] = s?["left"]?.array ?? []
-        let today: String = day(s)
-        return ShutdownCarry.dueFirst(rows, today: today) { (r: JSONValue) -> String? in store.task(r["id"]?.string)?.due }
-    }
-
-    @ViewBuilder
-    private func leftRow(_ r: JSONValue, tomorrow: String?) -> some View {
-        let task = store.task(r["id"]?.string)
-        let dueWords: String? = ShutdownCarry.dueWords(task?.due, today: day(DayLibrary.shared.shutdown))
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(r["title"]?.string ?? task?.text ?? "").foregroundStyle(Kit.ink)
-                if let dueWords {
-                    Text(dueWords).font(.nx(.caption, .semibold)).foregroundStyle(dueWords == "due today" ? Theme.late : Theme.soon)
-                        .fixedSize()
-                        .accessibilityIdentifier("shutdown-due-\(task?.id ?? "")")
-                }
-            }
-            if let task {
-                HStack(spacing: 8) {
-                    if let tomorrow {
-                        Button("Tomorrow") { store.move(task, from: store.today, to: tomorrow) }.softButton()
-                    }
-                    Button("Done") { store.toggleDone(task) }.softButton()
-                    Button("Let go") { store.unplan(task, from: store.today) }.softButton()
-                }
-                .font(.nx(.subheadline))
-                .disabled(store.snapshot.readOnlyReason != nil)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-
-    @ViewBuilder
-    private func tomorrow(_ t: JSONValue?) -> some View {
-        let planned = t?["list"]?.array?.count ?? 0
-        let due = t?["due"]?.array ?? []
-        let events = t?["events"]?.int ?? 0
-        if let first = t?["first"], let start = first["start"]?.string {
-            Text("First: \(first["title"]?.string ?? "an event") at \(String(start.suffix(5)))")
-        }
-        // the backend's calendar is the laptop's; the iPad's own events aren't in it, so the count shows only when it has some
-        let evs: String = events > 0 ? ", \(DayWords.plural(events, "event"))" : ""
-        Text("\(DayWords.plural(planned, "thing")) planned\(evs)")
-        if !due.isEmpty {
-            Text("Due: " + DayWords.names(due.compactMap { $0["title"]?.string }, max: 3)).foregroundStyle(Theme.soon)
-        }
-    }
-
-    static func week(_ w: JSONValue?) -> String {
-        let done = w?["done"]?.int ?? 0
-        let ms = w?["trackedMs"]?.number ?? 0
-        let mins = Int(ms / 60000)
-        let due = w?["due"]?.int ?? 0
-        var s = DayWords.plural(done, "task") + " done since Monday"
-        if mins > 0 { s += ", " + HomeView.hours(Double(mins) / 60) + " tracked" }
-        s += due > 0 ? ", " + DayWords.plural(due, "deadline") + " in the next 7 days." : ", no deadlines in the next 7 days."
-        return s
     }
 }
 
@@ -1136,6 +1048,7 @@ struct TomorrowClasses: View {
 
 /// Home's Needs you: one row per place with something waiting, the most pressing first, each opening where it is dealt with.
 struct NeedsYouCard: View {
+    @Environment(NexusStore.self) private var store
     var go: (Screen) -> Void = { _ in }
 
     struct Need: Identifiable {
@@ -1145,21 +1058,30 @@ struct NeedsYouCard: View {
         let text: String
         let sub: String
         let to: Screen
+        /// the page of Clients it opens
+        var page: ClientPage?
     }
 
     var body: some View {
-        let rows = Self.rows(home: DayLibrary.shared.home, side: DayLibrary.shared.side, replies: MailService.shared.needsReply.count)
+        let rows = Self.rows(home: DayLibrary.shared.home, side: DayLibrary.shared.side, replies: MailService.shared.needsReply.count, clients: ClientsLibrary.shared.clients)
         let confirming: Bool = !DayLibrary.shared.radar.isEmpty
-        let note: String? = Self.note(rows.count, confirming: confirming)
+        // it comes in whole, with What changed: nothing is pushed down a moment later
+        let ready: Bool = WhatChangedModel.shared.loaded
+        let note: String? = ready ? Self.note(rows.count, confirming: confirming) : nil
+        let changed = WhatChangedModel.shared.groups
         VStack(alignment: .leading, spacing: 8) {
             SectionHead(title: "Needs you", note: note)
-            if rows.isEmpty && !confirming {
+            // what moved since he last looked, then what needs him (WhatChanged.swift)
+            if !changed.isEmpty { WhatChangedBlock(groups: changed, go: go).padding(.bottom, 4) }
+            if !ready {
+                EmptyView()
+            } else if rows.isEmpty && !confirming {
                 Text("Nothing is waiting on you right now.").font(.nx(.subheadline)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("needs-you-clear")
             } else if !rows.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(rows) { r in
-                        Button { go(r.to) } label: { line(r) }
+                        Button { open(r) } label: { line(r) }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("needs-you-\(r.id)")
                         if r.id != rows.last?.id { Divider().padding(.leading, 40) }
@@ -1168,10 +1090,17 @@ struct NeedsYouCard: View {
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
             }
             // the dated things from Schoology, Mail, WhatsApp and recordings that aren't tasks yet (the laptop's Home "To confirm")
-            ToConfirmList(go: go)
+            if ready { ToConfirmList(go: go) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("needs-you")
+        .task(id: store.snapshot.loadedAt) { await ClientsLibrary.shared.load(store.folder) }
+    }
+
+    /// A client's row opens that client's requests, or what its co-developers built.
+    private func open(_ r: Need) {
+        if let p = r.page { ClientsLibrary.shared.ask = p }
+        go(r.to)
     }
 
     /// "3 things, the most pressing first"; "all clear" only when To confirm has nothing either.
@@ -1196,8 +1125,8 @@ struct NeedsYouCard: View {
         .contentShape(Rectangle())
     }
 
-    /// The laptop's `needsYou` rows (NeedsYou.tsx), for what the iPad has: the day, people, applications, the Inbox, cards, recordings.
-    static func rows(home v: JSONValue?, side: JSONValue?, replies: Int) -> [Need] {
+    /// The laptop's `needsYou` rows (NeedsYou.tsx), for what the iPad has: the day, people, clients' fixes, applications, the Inbox, cards, recordings.
+    static func rows(home v: JSONValue?, side: JSONValue?, replies: Int, clients: [Client] = []) -> [Need] {
         var out: [Need] = []
         guard let v else { return out }
         let due = v["dueToday"]?.int ?? 0
@@ -1212,6 +1141,20 @@ struct NeedsYouCard: View {
         }
         if replies > 0 {
             out.append(Need(id: "reply", icon: "bubble.left.and.bubble.right", n: replies, text: "waiting on your reply", sub: "in Mail and WhatsApp", to: .mail))
+        }
+        for c in clients {
+            let (ready, stuck) = (c.requests.ready, c.requests.stuck)
+            guard ready + stuck > 0 else { continue }
+            let text: String = stuck == 0 ? (ready == 1 ? "fix to look at" : "fixes to look at") : ready == 0 ? (stuck == 1 ? "fix is stuck" : "fixes are stuck") : "requests to look at"
+            out.append(Need(id: "clients-\(c.id)", icon: "briefcase", n: ready + stuck, text: text, sub: "for \(c.name)", to: .clients, page: .requests(client: c.id, open: nil)))
+        }
+        // what co-developers sent, not looked at yet
+        for c in clients where c.newBuilds > 0 {
+            let from: [ClientPerson] = c.people.filter { $0.builds.new > 0 }
+            let one: ClientBuildCounts.Newest? = c.newBuilds == 1 ? from.first?.builds.newest : nil
+            let sub: String = one.map { "\(from.first?.name ?? "") \($0.text)" } ?? "from \(DayWords.names(from.map(\.name), max: 3))"
+            out.append(Need(id: "clients-builds-\(c.id)", icon: "terminal", n: c.newBuilds, text: c.newBuilds == 1 ? "build to look at" : "builds to look at",
+                            sub: sub, to: .clients, page: .builds(client: c.id, person: nil, open: one?.key)))
         }
         let quiet = v["waits"]?["quiet"]?.array ?? []
         if !quiet.isEmpty {

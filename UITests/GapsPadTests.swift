@@ -114,13 +114,9 @@ final class GapsPadTests: XCTestCase {
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings icon at the sidebar's foot")
         settings.tap()
-        let link = el("settings-history")
-        _ = link.waitForExistence(timeout: 10)
-        for _ in 0..<24 where !(link.exists && link.isHittable) { app.swipeUp() }
-        sleep(1)
+        XCTAssertTrue(el("settings-section-duet").waitForExistence(timeout: 10), "Settings has no What Claude did line to History")
         shot("gaps-settings-history-link")
-        XCTAssertTrue(link.isHittable, "Settings has no What Claude did line to History")
-        link.tap()
+        app.openSettingsSection("duet")
         let undo = el("action-undo-dsmp1")
         XCTAssertTrue(undo.waitForExistence(timeout: 15), "History › Claude has no Duet change with Undo")
         sleep(1)

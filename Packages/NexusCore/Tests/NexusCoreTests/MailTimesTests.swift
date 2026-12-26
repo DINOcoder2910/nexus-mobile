@@ -91,13 +91,13 @@ final class MailTimesTests: XCTestCase {
         XCTAssertTrue(rows[0].nudge)
         XCTAssertEqual(rows[0].until, 99)
         let people = MailBox.people(try JSONValue.parse("""
-        {"items": [{"name": "Syanne (Viral Doshi's office)", "addr": "office@doshi.example"}, {"name": "", "addr": "bo@example.com"}, {"name": "x"}]}
+        {"items": [{"name": "Sonia (Theo Fenwick's office)", "addr": "office@fenwick.example"}, {"name": "", "addr": "bo@example.com"}, {"name": "x"}]}
         """))
         XCTAssertEqual(people.count, 2)
         XCTAssertEqual(MailBox.typed("Ms Rao <ms.rao@school.example>,  dos"), "dos")
         XCTAssertEqual(MailBox.typed("ana"), "ana")
         XCTAssertEqual(MailBox.pick("ana", people[1]), "bo@example.com, ")
-        XCTAssertEqual(MailBox.pick("Ms Rao <ms.rao@school.example>, dos", people[0]), "Ms Rao <ms.rao@school.example>, \"Syanne (Viral Doshi's office)\" <office@doshi.example>, ")
+        XCTAssertEqual(MailBox.pick("Ms Rao <ms.rao@school.example>, fen", people[0]), "Ms Rao <ms.rao@school.example>, \"Sonia (Theo Fenwick's office)\" <office@fenwick.example>, ")
         var d = MailBox.Draft(kind: .new)
         d.to = "ana@example.com"
         d.remind = 1234

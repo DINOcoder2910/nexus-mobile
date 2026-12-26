@@ -15,6 +15,7 @@ final class TimeTracker {
     private(set) var problems: [String] = []
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var stamp = ""
+    private static let months = KeptFiles<[TimeLog.Entry]>()
 
     /// This device's name in the files.
     static var device: String { Device.isPhone ? "iphone" : "ipad" }
@@ -23,18 +24,14 @@ final class TimeTracker {
 
     /// Reads the time files again when any changed (the store calls this on every read of the folder).
     func load(_ root: URL, force: Bool = false) {
-        let fm = FileManager.default
-        let base = root.appendingPathComponent(TimeLog.dir, isDirectory: true)
         var files: [(rel: String, url: URL)] = []
         var key = root.path
-        for d in ((try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            guard (try? d.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
-            for f in ((try? fm.contentsOfDirectory(at: d, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey], options: [.skipsHiddenFiles])) ?? []).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-                let rel = "\(TimeLog.dir)/\(d.lastPathComponent)/\(f.lastPathComponent)"
+        for d in FolderScan.folders(root.path + "/" + TimeLog.dir) {
+            for f in FolderScan.items(root.path + "/" + TimeLog.dir + "/" + d) {
+                let rel = "\(TimeLog.dir)/\(d)/\(f.name)"
                 guard TimeLog.device(ofPath: rel) != nil else { continue }
-                let v = try? f.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-                key += "|\(rel):\(v?.fileSize ?? 0):\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
-                files.append((rel, f))
+                key += "|\(rel):\(FolderScan.stamp(root.path + "/" + rel) ?? "")"
+                files.append((rel, root.appendingPathComponent(rel)))
             }
         }
         guard force || key != stamp || folder != root else { return }
@@ -43,9 +40,11 @@ final class TimeTracker {
         for (rel, url) in files {
             guard let text = try? FolderAccess.read(url) else { continue }
             do {
-                let f = try TimeLog.parse(text)
-                let dev = TimeLog.device(ofPath: rel) ?? ""
-                all += f.entries.map { var e = $0; e.path = rel; e.device = dev; return e }
+                // (a month that is over never changes: only the files that did are parsed again)
+                all += try Self.months.get(url.path, Data(text.utf8)) { text -> [TimeLog.Entry] in
+                    let dev = TimeLog.device(ofPath: rel) ?? ""
+                    return try TimeLog.parse(text).entries.map { var e = $0; e.path = rel; e.device = dev; return e }
+                }
             } catch {
                 bad.append("\(rel) \(error)")
             }
@@ -278,6 +277,17 @@ final class TimeTracker {
             TimeLog.append($0, device: Self.device, e)
         }
     }
+
+    /// Time a study tool counted itself (a practice set), on the subject with the tool's own title and no word about it: at least a
+    /// minute, and nothing while a timer runs, which counts it already (the laptop's logStudy). True when it was put in or needn't be.
+    @discardableResult
+    func studied(_ w: Workstream, title: String, seconds: Double, store: NexusStore) -> Bool {
+        if current != nil { return true }
+        guard seconds >= 60 else { return false }
+        let to = Date(), from = to.addingTimeInterval(-seconds)
+        let e = TimeLog.Entry(task: Self.study + w.id, title: title, start: TimeLog.stamp(from), end: TimeLog.stamp(to))
+        return edit(TimeLog.file(device: Self.device, start: from), store: store) { TimeLog.append($0, device: Self.device, e) }
+    }
     /// The laptop's prefix for time on a subject rather than a task (backend time.rs STUDY).
     static let study = "study:"
 
@@ -287,6 +297,48 @@ final class TimeTracker {
         let next = TimeLog.Entry(task: e.task, title: e.title, start: TimeLog.stamp(from), end: to.map { TimeLog.stamp($0) }, goal: e.goal, note: e.note)
         _ = put(e, next, store: store, message: "Changed a session of \(title(e, in: store.snapshot))")
     }
+
+    // MARK: a break
+
+    /// The timer stopped for a break from the Time screen: kept while the app runs, as the laptop's `timerBreak` keeps its own.
+    struct Break {
+        let entry: TimeLog.Entry
+        let since: Date
+        var studied: TimeInterval { max(0, since.timeIntervalSince(entry.startDate ?? since)) }
+    }
+    private var rest: Break?
+
+    /// The break going on: over once anything runs, or ran since (a timer started on another device too).
+    var onBreak: Break? {
+        guard let rest, current == nil else { return nil }
+        for e in entries where e.start != rest.entry.start {
+            if let s = e.startDate, s >= rest.since { return nil }
+        }
+        return rest
+    }
+
+    /// Break: the timer stops, and Back to it starts the same thing again.
+    func takeBreak(store: NexusStore) {
+        guard let e = current else { return }
+        stop(store: store)
+        guard current == nil else { return }
+        // stamps are whole seconds
+        rest = Break(entry: e, since: Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down)))
+    }
+
+    /// Back to it: a plain timer on the same thing, a new session so its time adds up (the laptop's `timerResume`).
+    func backFromBreak(store: NexusStore) {
+        guard let b = rest else { return }
+        rest = nil
+        // a task that is gone goes on as words, as the laptop's does
+        if store.task(b.entry.task) == nil, !b.entry.task.hasPrefix(Self.study) {
+            start(title: b.entry.title, goal: nil, store: store)
+        } else {
+            resume(b.entry, store: store)
+        }
+    }
+
+    func endBreak() { rest = nil }
 
     // MARK: focus
 

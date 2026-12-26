@@ -152,7 +152,14 @@ public enum Projects {
     /// A log entry's words for its row: photos (`![…](files/…)`) left out, markdown marks dropped.
     public static func gist(_ text: String) -> String {
         let noPics = text.replacingOccurrences(of: #"!\[[^\]]*\]\([^)]*\)"#, with: "", options: .regularExpression)
-        return noPics.replacingOccurrences(of: #"[#*_`>]"#, with: "", options: .regularExpression)
+        return WrittenWords.plain(noPics).replacingOccurrences(of: #"[#*_`>]"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The same, with its bold, links and chips left in for WrittenLine to draw.
+    public static func written(_ text: String) -> String {
+        text.replacingOccurrences(of: #"!\[[^\]]*\]\([^)]*\)"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?m)^[ \t]*(#{1,6}|>)[ \t]+"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

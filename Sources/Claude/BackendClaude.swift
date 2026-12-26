@@ -4,7 +4,7 @@ import NexusCore
 /// Claude for the laptop's backend running here (SharedBackend): its one-question jobs (englishMark, englishPlanCheck, oralMark) ask
 /// through this app's own ClaudeClient, so the plan-or-API switch, the key and the hub are the same as the chat's. Installed once at
 /// first use (a screen whose job asks Claude calls `install()` before starting it; the second call does nothing). In the UI check
-/// (-NexusEnglishDemo, -NexusSpanishDemo) it answers made-up JSON and never calls Claude.
+/// (-NexusEnglishDemo, -NexusSpanishDemo, -NexusVoiceDemo) it answers made-up JSON and never calls Claude.
 enum BackendClaude {
     static func install() { _ = once }
     private static let once: Void = { SharedBackend.useClaude { system, blocks, model in answer(system, blocks, model) } }()
@@ -16,7 +16,7 @@ enum BackendClaude {
         let done = DispatchSemaphore(value: 0)
         Task.detached {
             do {
-                let (text, used) = try await ask(system: system, content: content, model: model)
+                let (text, used) = try await ask(system: system, content: content, model: model, part: Engines.part(ofSystem: system))
                 box.out = JSONValue.object([("text", .string(text)), ("model", .string(used))]).text
             } catch {
                 box.out = JSONValue.object([("error", .string((error as? ClaudeError)?.message ?? error.localizedDescription))]).text
@@ -28,8 +28,9 @@ enum BackendClaude {
     }
 
     /// One question from Swift (the oral's examiner) or the backend: the reply's text and the model that answered.
-    static func ask(system: String, content: [ClaudeBlock], model: String, maxTokens: Int = 8192, fileID: String = #fileID) async throws -> (String, String) {
+    static func ask(system: String, content: [ClaudeBlock], model: String, maxTokens: Int = 8192, part: String? = nil, fileID: String = #fileID) async throws -> (String, String) {
         let prompt = content.compactMap { if case .text(let t) = $0 { return t }; return nil }.joined(separator: "\n")
+        if prompt.hasPrefix(MyToolTurn.mark) { return try await MyToolTurn.shared.ask(system: system, content: content, model: model) }
         if demo {
             try? await Task.sleep(for: .milliseconds(600))
             return (demoReply(prompt), "demo")
@@ -37,18 +38,22 @@ enum BackendClaude {
         // "sonnet+web": the backend's job may search and read the web (Econ's Find examples): the API's web tools, or the relay's
         let web = model.hasSuffix("+web")
         let name = web ? String(model.dropLast(4)) : model
-        let r = try await ClaudeClient.shared.stream(ClaudeRequest(model: name, system: system, messages: [ClaudeMessage(role: "user", content: content)], maxTokens: maxTokens, web: web, fileID: fileID), onText: { _ in })
+        var req = ClaudeRequest(model: name, system: system, messages: [ClaudeMessage(role: "user", content: content)], maxTokens: maxTokens, web: web, fileID: fileID)
+        req.part = part
+        let r = try await ClaudeClient.shared.stream(req, onText: { _ in })
         if r.stopped { throw ClaudeError("Claude stopped before it finished.") }
         return (r.text, r.model)
     }
 
     private final class Box: @unchecked Sendable { var out = "" }
 
-    static var demo: Bool { EnglishDemo.active || SpanishDemo.active }
+    static var demo: Bool { EnglishDemo.active || SpanishDemo.active || VoiceDemo.active }
 
     /// The UI check's answers, by the first line of the backend's prompt.
     static func demoReply(_ prompt: String) -> String {
+        if let listening = ListenDemo.reply(prompt) { return listening }
         func crit(_ m: Int, _ next: String) -> String { "{\"mark\": \(m), \"met\": [\"Clear and relevant\"], \"missed\": [\"Needs more on effects\"], \"evidence\": [], \"next\": [\"\(next)\"]}" }
+        if let voice = VoiceDemo.reply(prompt) { return voice }
         if prompt.contains("(Nexus English grade)") {
             return "{\"A\": \(crit(4, "Say what the text means for its reader, not only what it says.")), \"B\": \(crit(3, "Name the effect of each choice you quote.")), \"C\": \(crit(4, "Group points by idea, building to the strongest.")), \"D\": \(crit(4, "Vary sentence openings.")), \"overall\": \"A focused answer with a clear line; the analysis names techniques more than it explains their effects.\", \"notes\": [], \"skills\": []}"
         }

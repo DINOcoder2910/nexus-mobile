@@ -5,8 +5,9 @@ import UniformTypeIdentifiers
 import NexusCore
 
 /// Mail (the laptop's Mail place, docs/areas.md "Mail" in nexus): your Gmail through the hub. The lists on the left (Inbox, what Claude
-/// Duet labelled Needs reply, Starred, Drafts, Sent and your labels), the open conversation on the right on the iPad, one after the
-/// other on the iPhone. Read, archive, star, reply, reply to all, forward; Duet's drafts wait in the conversation to Finish and send.
+/// Duet labelled Needs reply, Starred, Drafts, Sent and your labels, in the head's menu: MailHead), the open conversation on the right on
+/// the iPad, or Needs you while none is open (MailNeedsView); one after the other on the iPhone, where one line opens Needs you. Read,
+/// archive, star, reply, reply to all, forward; Duet's drafts wait in the conversation to Finish and send.
 /// Nothing is sent but by Send.
 struct MailView: View {
     @State private var mail = MailService.shared
@@ -14,6 +15,9 @@ struct MailView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var view = "inbox"
     @State private var rows: [MailBox.Row] = []
+    /// Mail's People, while that view is on, and whose card is up
+    @State private var people: [MailBox.Person] = []
+    @State private var who: MailWho?
     /// what Claude read in each conversation: its line shows in the row in place of the first words
     @State private var reads: [String: MailBox.Read] = [:]
     @State private var loading = false
@@ -30,6 +34,9 @@ struct MailView: View {
     @State private var snoozing: MailBox.Row?
     /// the Inbox's tab (MailBox.tabs): Important first and where Mail opens (Dec 21 2026); "-2": everyone starts on Important once
     @AppStorage("nexus-mail-tab-2") private var tab = "important"
+    /// what waits on him, and (iPhone, narrow window) whether it stands in the list's place
+    @State private var needs = MailNeedsLook()
+    @State private var needing = false
     /// the list's next page (Gmail's), for a tab that reads further back
     @State private var next: String?
 
@@ -43,41 +50,29 @@ struct MailView: View {
     @State private var ruling: MailBox.Row?
     @State private var ruleLabel = ""
 
+    // three steps, or the compiler gives up on one long chain (Dec 23)
     var body: some View {
-        Group {
-            if mail.loaded && !mail.status.connected {
-                MailNotReady(problem: mail.problem) { Task { await mail.refresh(); await load() } }
-            } else if sizeClass == .compact {
-                list
-                    .navigationDestination(item: $open) { id in
-                        MailReader(id: id, compose: { compose = MailCompose(draft: $0) })
-                    }
-            } else {
-                HStack(spacing: 0) {
-                    list.frame(width: 380)
-                    Group {
-                        if let id = open {
-                            MailReader(id: id, compose: { compose = MailCompose(draft: $0) }).id(id)
-                        } else {
-                            MailEmpty()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Kit.rests)
-                }
-            }
+        asking
+        // (the compose box's page loads while the list is looked at, so the first new email takes the first tap)
+        .task { readSaved(); await mail.refresh(); await load(); openPending(); RichEditor.prewarm() }
+        .onChange(of: mail.asked) { _, _ in openPending() }
+        .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
+        .onChange(of: view) { _, _ in open = nil; Task { await load() } }
+        .task(id: needsKey) {
+            // the list settles first (a page more, Claude's lines): one look for all of it
+            guard !loading, mail.status.connected else { return }
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            await needs.look(reads: reads, inbox: view == "inbox" && searched.isEmpty ? rows : nil)
         }
-        .navigationTitle("Mail")
-        .searchable(text: $query, isPresented: $searching, prompt: "Search mail")
-        .onSubmit(of: .search) { run(query) }
-        .onChange(of: query) { _, q in if q.isEmpty && !searched.isEmpty { searched = ""; Task { await load() } } }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { compose = MailCompose(draft: MailBox.Draft(kind: .new)) } label: { Label("Write", systemImage: "square.and.pencil") }
-                    .accessibilityIdentifier("mail-new")
-            }
-        }
-        .sheet(item: $compose) { c in MailComposer(draft: c.draft) }
+    }
+
+    /// the page with what it asks over it: the composer, Snooze, a rule, a search's name
+    private var asking: some View {
+        page
+        // an email link: a new email filled in from it (one being written stays; the link's comes once that is closed)
+        .sheet(item: $compose, onDismiss: openPending) { c in MailComposer(draft: c.draft) }
+        .sheet(item: $who) { w in MailPersonSheet(who: w, write: { compose = MailCompose(draft: $0) }) }
         .confirmationDialog("Snooze until…", isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } }), titleVisibility: .visible, presenting: snoozing) { r in
             ForEach(MailTimes.snooze(now: Date())) { c in
                 Button(c.label + " · " + MailTimes.label(c.ms, now: Date())) { Task { await snooze(r.id, until: c.ms) } }
@@ -96,15 +91,91 @@ struct MailView: View {
             Button("Save") { saveSearch() }.accessibilityIdentifier("mail-save-ok")
             Button("Cancel", role: .cancel) {}
         } message: { Text("It shows under your mail lists here, on the laptop and on your other devices.") }
-        .task { readSaved(); await mail.refresh(); await load(); openPending() }
-        .onChange(of: mail.openNext) { _, _ in openPending() }
-        .onChange(of: mail.searchNext) { _, _ in openPending() }
-        .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
-        .onChange(of: view) { _, _ in open = nil; Task { await load() } }
+    }
+
+    private var page: some View {
+        Group {
+            if mail.loaded && !mail.status.connected {
+                MailNotReady(problem: mail.problem) { Task { await mail.refresh(); await load() } }
+            } else if sizeClass == .compact {
+                Group { if needing { needsPage(backTo: listName) } else { list } }
+                    .navigationDestination(item: $open) { id in
+                        MailReader(id: id, compose: { compose = MailCompose(draft: $0) })
+                    }
+            } else {
+                HStack(spacing: 0) {
+                    list.frame(width: 380)
+                    Group {
+                        if let id = open {
+                            MailReader(id: id, compose: { compose = MailCompose(draft: $0) }).id(id)
+                        } else {
+                            needsPage(backTo: nil)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Kit.rests)
+                }
+            }
+        }
+        .navigationTitle("Mail")
+        .searchable(text: $query, isPresented: $searching, prompt: onPeople ? "A name, address or role" : "Search mail")
+        .onSubmit(of: .search) { if !onPeople { run(query) } }
+        .onChange(of: query) { _, q in if q.isEmpty && !searched.isEmpty { searched = ""; Task { await load() } } }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { compose = MailCompose(draft: MailBox.Draft(kind: .new)) } label: { Label("Write", systemImage: "square.and.pencil") }
+                    .accessibilityIdentifier("mail-new")
+            }
+        }
+    }
+
+    // MARK: Needs you
+
+    /// what Needs you is worked out from: it looks again when any of it changes
+    private var needsKey: String {
+        if loading { return "loading" }
+        let s = mail.status
+        let labels = s.duetLabels.map { "\($0.id):\($0.count)" }.joined(separator: ",")
+        return "\(s.connected) \(s.flagged) \(s.snoozed) \(labels) \(mail.version) \(rows.map(\.id).hashValue) \(reads.count) \(Days.today())"
+    }
+    private var listName: String { searched.isEmpty ? (views.first { $0.id == view }?.label ?? "Mail") : "Search" }
+
+    private func needsPage(backTo: String?) -> some View {
+        MailNeedsView(look: needs, reads: reads, backTo: backTo, back: { withAnimation(Kit.snap) { needing = false } },
+                      open: openNeed, reply: { n in Task { await reply(to: n) } }, more: go)
+    }
+
+    /// from the head's menu: the reading side on the iPad, the list's place on the iPhone
+    private func showNeeds() { withAnimation(Kit.snap) { open = nil; needing = true } }
+
+    private func openNeed(_ n: MailNeeds.Need) {
+        if let d = n.row.draft { openDraft(d); return }
+        if let i = rows.firstIndex(where: { $0.id == n.row.id }) { rows[i].unread = false }
+        open = n.row.id
+    }
+
+    /// Reply and Follow up: the composer over Needs you, answering what they last wrote (or his own last words, when he waits on them)
+    private func reply(to n: MailNeeds.Need) async {
+        do {
+            let v = try await mail.call("mailThread", [("id", .string(n.row.id)), ("markRead", .bool(false))])
+            guard let c = MailBox.conversation(v) else { return }
+            let said = c.messages.filter { !$0.draft }
+            guard let m = said.last(where: { $0.mine == (n.kind == .wait) }) ?? said.last else { return }
+            compose = MailCompose(draft: MailBox.reply(to: c, message: m, kind: .reply, me: mail.status.email, when: MailBox.when(m.at, now: Date())))
+        } catch { store.toast = .init(message: (error as? MailError)?.words ?? error.localizedDescription) }
+    }
+
+    private func go(_ v: String) {
+        // the same list picked while a search shows: onChange(of: view) doesn't fire, so it is read again here
+        let same = view == v && !searched.isEmpty
+        withAnimation(Kit.snap) { searched = ""; query = ""; needing = false; view = v }
+        if same { Task { await load() } }
     }
 
     /// Inbox, Duet's Needs reply and its other lists, Starred, Drafts, Sent, your labels (NexusCore MailBox.views)
     private var views: [MailBox.ViewItem] { MailBox.views(mail.status) }
+    /// People is the list, not a search's results
+    private var onPeople: Bool { view == "people" && searched.isEmpty }
 
     /// Home's Needs reply asked for one conversation
     private func openPending() {
@@ -112,6 +183,11 @@ struct MailView: View {
         if let q = mail.searchNext {
             mail.searchNext = nil
             run(q)
+        }
+        // an email link: a new email filled in from it (one being written stays; the link's comes once that is closed)
+        if let u = mail.writeNext, mail.loaded, compose == nil {
+            mail.writeNext = nil
+            if !mail.status.connected { MailLinks.outside(u) } else if let d = EmailLink.draft(u.absoluteString) { compose = MailCompose(draft: d) }
         }
         guard let t = mail.openNext else { return }
         mail.openNext = nil
@@ -121,56 +197,23 @@ struct MailView: View {
     private var list: some View {
         List(plain: true) {
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(views) { v in
-                            MailChip(label: v.label, icon: v.icon, count: v.count, on: view == v.id && searched.isEmpty, duet: v.duet) {
-                                // Same view tapped while showing search results: onChange(of: view) won't fire, so reload here.
-                                let same = view == v.id && !searched.isEmpty
-                                withAnimation(Kit.snap) { searched = ""; query = ""; view = v.id }
-                                if same { Task { await load() } }
-                            }
-                            .accessibilityIdentifier("mail-view-\(v.id.replacingOccurrences(of: ":", with: "-"))")
-                        }
-                        ForEach(saved) { s in
-                            MailChip(label: s.name, icon: "bookmark", count: 0, on: searched == s.q, duet: false) { run(s.q) }
-                                .contextMenu { Button(role: .destructive) { writeSaved(MailSearches.removing(saved, q: s.q)) } label: { Label("Remove this search", systemImage: "trash") } }
-                                .accessibilityIdentifier("mail-saved")
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-                .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                if tabbed {
-                    tabRow
-                        .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 4, trailing: 12))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                }
-                filterRow
-                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 4, trailing: 12))
+                head
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 if !searched.isEmpty {
-                    HStack(spacing: 8) {
-                        Text("Results for ").foregroundStyle(Kit.muted) + Text(searched).foregroundStyle(Kit.ink)
-                        Spacer(minLength: 4)
-                        let isSaved = saved.contains { $0.q == searched }
-                        Button {
-                            if isSaved { writeSaved(MailSearches.removing(saved, q: searched)) } else { name = ""; naming = true }
-                        } label: {
-                            Label(isSaved ? "Saved" : "Save search", systemImage: isSaved ? "bookmark.fill" : "bookmark")
-                                .font(.nx(.subheadline, .medium)).lineLimit(1).fixedSize()
-                        }
-                        .buttonStyle(.plain).foregroundStyle(isSaved ? Theme.accent : Kit.muted)
-                        .accessibilityIdentifier(isSaved ? "mail-unsave" : "mail-save-search")
+                    let isSaved = saved.contains { $0.q == searched }
+                    MailSearchLine(searched: searched, isSaved: isSaved, run: run) {
+                        if isSaved { writeSaved(MailSearches.removing(saved, q: searched)) } else { name = ""; naming = true }
                     }
-                    .font(.nx(.subheadline)).lineLimit(1)
-                    .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 4, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 4, trailing: 12))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
+                } else if sizeClass == .compact && view == "inbox", let n = needs.needs, !n.isEmpty {
+                    MailNeedsRow(words: MailNeeds.brief(n, today: Days.today())) { showNeeds() }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 4, trailing: 12))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                 }
             }
             if let e = listError {
@@ -179,18 +222,34 @@ struct MailView: View {
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     .accessibilityIdentifier("mail-error")
             }
-            if !loading && rows.isEmpty && listError == nil {
+            if onPeople {
+                let shown: [MailBox.Person] = MailBox.matching(people, query)
+                if shown.isEmpty && !loading && listError == nil {
+                    Text(people.isEmpty ? "Nobody yet. People you write to show here." : "Nobody matches.")
+                        .font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(.vertical, 24)
+                        .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                }
+                ForEach(shown) { p in
+                    Button { who = MailWho(name: p.name.isEmpty ? p.addr : p.name, addr: p.addr) } label: { MailPersonRow(person: p) }
+                        .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("mail-people-row")
+                }
+            }
+            if !onPeople && !loading && rows.isEmpty && listError == nil {
                 Text(searched.isEmpty ? (view == "inbox" ? "Your Inbox is empty." : view == "flagged" ? "Nothing needs a reply. When Claude Duet labels mail \(mail.status.flagLabel) in Gmail, it shows here." : "Nothing here.") : "Nothing matches.")
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(.vertical, 24)
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            if !loading && tabbed && shown.isEmpty && !rows.isEmpty && listError == nil {
+            if !onPeople && !loading && tabbed && shown.isEmpty && !rows.isEmpty && listError == nil {
                 Text("Nothing in \(MailBox.tabs.first { $0.id == tab }?.label ?? tab) among these.")
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(.vertical, 24)
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     .accessibilityIdentifier("mail-tab-empty")
             }
-            ForEach(shown) { r in
+            ForEach(onPeople ? [] : shown) { r in
                 Button { pick(r) } label: { MailRowView(row: r, read: reads[r.id], on: open == r.id && sizeClass != .compact) }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
@@ -225,23 +284,17 @@ struct MailView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .overlay { if loading && rows.isEmpty { LoadingNote(what: "Reading your mail", page: true) } }
+        .overlay { if loading && (onPeople ? people.isEmpty : rows.isEmpty) { LoadingNote(what: onPeople ? "Reading your people" : "Reading your mail", page: true) } }
         .refreshable { _ = try? await mail.call("mailSync"); await mail.refresh(); await load(quiet: true) }
         .contentMargins(.bottom, Device.isPhone ? 84 : 0, for: .scrollContent)
     }
 
-    /// the Inbox's tabs (the laptop's sorter's buckets), Important first, each with its unread count
-    private var tabRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(MailBox.tabs) { t in
-                    MailChip(label: t.label, icon: t.icon, count: unread(in: t.id), on: tab == t.id, duet: false) {
-                        withAnimation(Kit.snap) { tab = t.id }
-                    }
-                    .accessibilityIdentifier("mail-tab-\(t.id)")
-                }
-            }
-            .padding(.vertical, 2)
+    /// the one row over the mail: the other lists, the Inbox's tabs (the laptop's sorter's buckets) with their unread counts, Filter
+    private var head: some View {
+        MailHead(views: views, view: searched.isEmpty ? view : "", saved: saved, searched: searched, tabbed: tabbed, tab: $tab,
+                 unread: unread(in:), needsYou: showNeeds, go: go, run: run) {
+            query = (searched.isEmpty ? "" : searched + " ") + "from:"
+            searching = true
         }
         .onChange(of: tab) { _, _ in Task { await fill() } }
     }
@@ -258,27 +311,9 @@ struct MailView: View {
         }
     }
 
-    /// the tap filters: Gmail's own search words, on and off; From… starts a from: search
-    private var filterRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(MailSearches.filters) { f in
-                    MailChip(label: f.label, icon: f.icon, count: 0, on: MailSearches.has(searched, f.word), duet: false) { run(MailSearches.toggle(searched, f.word)) }
-                        .accessibilityIdentifier("mail-chip-\(f.id)")
-                }
-                MailChip(label: "From…", icon: "person", count: 0, on: false, duet: false) {
-                    query = (searched.isEmpty ? "" : searched + " ") + "from:"
-                    searching = true
-                }
-                .accessibilityIdentifier("mail-chip-from")
-            }
-            .padding(.vertical, 2)
-        }
-    }
-
     private func run(_ q: String) {
         let q = q.trimmingCharacters(in: .whitespaces)
-        query = q; searched = q; open = nil
+        query = q; searched = q; open = nil; needing = false
         Task { await load() }
     }
 
@@ -300,21 +335,32 @@ struct MailView: View {
     private func pick(_ r: MailBox.Row) {
         // Scheduled: a tap takes the message back to change it
         if view == "outbox" && searched.isEmpty { Task { await outbox("mailUnsend", r.id, edit: true) }; return }
-        if let d = r.draft {
-            Task {
-                do { compose = MailCompose(draft: MailBox.draft(try await mail.call("mailDraft", [("id", .string(d))]))) }
-                catch { listError = (error as? MailError)?.words ?? error.localizedDescription }
-            }
-            return
-        }
+        if let d = r.draft { openDraft(d); return }
         if let i = rows.firstIndex(where: { $0.id == r.id }) { rows[i].unread = false }
         open = r.id
+    }
+
+    private func openDraft(_ d: String) {
+        Task {
+            do { compose = MailCompose(draft: MailBox.draft(try await mail.call("mailDraft", [("id", .string(d))]))) }
+            catch { store.toast = .init(message: (error as? MailError)?.words ?? error.localizedDescription) }
+        }
     }
 
     private func load(quiet: Bool = false) async {
         if !quiet { loading = true }
         defer { loading = false }
         do {
+            if onPeople {
+                let v: JSONValue
+                // (a G14 from before People answers an error)
+                do { v = try await mail.call("mailPeople") } catch let e as MailError where e.words.contains("may ask") || e.words.contains("unknown command") {
+                    throw MailError(words: "People needs the newest Nexus on the G14.")
+                }
+                people = MailBox.people(v)
+                listError = nil
+                return
+            }
             // Snoozed and Scheduled are the G14's own lists
             if searched.isEmpty && (view == "snoozed" || view == "outbox") {
                 let v = try await mail.call(view == "snoozed" ? "mailSnoozed" : "mailOutbox")
@@ -415,6 +461,27 @@ struct MailView: View {
     }
 }
 
+/// Mail's Make a task, from a conversation or from Needs you: the line through the laptop's own `capture`, with a link back to the email.
+@MainActor
+enum MailTask {
+    static func add(_ store: NexusStore, line text: String, link: String, subject: String) {
+        let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else { return }
+        do {
+            let made = try SharedBackend.shared.call("capture", [("text", .string(line))], folder: store.folder)
+            if let tid = made["id"]?.string, !link.isEmpty {
+                let src: JSONValue = .object([("url", .string(link)), ("label", .string("Email: " + subject))])
+                _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(tid)), ("set", .object([("source", src)]))], folder: store.folder)
+            }
+            store.didWrite(listChanged: true)
+            // where it went, Open, Undo (Added.swift), as every add
+            Added.task(store, id: made["id"]?.string, title: made["title"]?.string ?? line, place: made["label"]?.string ?? "the Inbox")
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+    }
+}
+
 struct MailCompose: Identifiable { let id = UUID(); var draft: MailBox.Draft }
 
 /// A person's round mark: their first letter on their own colour (the subjects' colours, so both themes suit it).
@@ -429,30 +496,6 @@ struct MailAvatar: View {
             .frame(width: size, height: size)
             .background(c.opacity(0.16), in: Circle())
             .accessibilityHidden(true)
-    }
-}
-
-private struct MailChip: View {
-    let label: String
-    let icon: String
-    let count: Int
-    let on: Bool
-    let duet: Bool
-    let tap: () -> Void
-    var body: some View {
-        Button(action: tap) {
-            HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 13, weight: .medium)).foregroundStyle(duet ? Theme.claude : (on ? Kit.ink : Kit.muted))
-                Text(label).font(.nx(.subheadline, on ? .semibold : .medium)).foregroundStyle(on ? Kit.ink : Kit.muted)
-                if count > 0 {
-                    Text("\(count)").font(.nx(.caption, .semibold)).foregroundStyle(duet ? Theme.claude : Kit.ink)
-                }
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 34)
-            .background(on ? Kit.selected : Kit.rests, in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -550,13 +593,6 @@ private struct MailRowView: View {
     }
 }
 
-private struct MailEmpty: View {
-    var body: some View {
-        EmptyNote(title: "Pick a conversation", icon: "envelope")
-        .accessibilityIdentifier("mail-empty")
-    }
-}
-
 /// Before Mail is set up: what to do on the laptop, or why the hub couldn't be reached.
 private struct MailNotReady: View {
     let problem: String?
@@ -594,6 +630,7 @@ struct MailReader: View {
     @State private var convo: MailBox.Conversation?
     @State private var error: String?
     @State private var preview: URL?
+    @State private var solid: ModelOpen?
     /// an attachment on its way to a class's Upload a sheet (File as a sheet)
     @State private var sheetIn: SheetHandoff?
     /// what Claude read in it: its line, the sender's class, the suggestions (mailSuggested)
@@ -633,7 +670,8 @@ struct MailReader: View {
                         MailMessageCard(message: m, open: m.id == c.messages.last?.id || c.messages.count <= 2,
                                         finish: m.draft ? { Task { await finish(m) } } : nil,
                                         attachment: { a in Task { await openAttachment(m, a) } },
-                                        fileSheet: { a in Task { await fileAsSheet(m, a) } })
+                                        fileSheet: { a in Task { await fileAsSheet(m, a) } },
+                                        write: compose)
                     }
                     if let last = c.messages.last(where: { !$0.mine && !$0.draft }) ?? c.messages.last {
                         Button { start(.reply, c) } label: {
@@ -672,6 +710,7 @@ struct MailReader: View {
         .safeAreaInset(edge: .bottom) { if sizeClass == .compact { MailPendingBar(reopen: compose) } }
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)
+        .modelPage($solid)
         .sheet(item: $sheetIn) { h in FileAsSheetView(handoff: h) }
         .alert("Make a task from this email", isPresented: $makingTask) {
             TextField("The task", text: $taskLine).accessibilityIdentifier("mail-task-line")
@@ -878,21 +917,8 @@ struct MailReader: View {
 
     /// through the laptop's backend (`capture`, then `taskEdit` for the link back), as the laptop does
     private func makeTask() {
-        let line = taskLine.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !line.isEmpty, let c = convo else { return }
-        do {
-            let made = try SharedBackend.shared.call("capture", [("text", .string(line))], folder: store.folder)
-            if let tid = made["id"]?.string, !c.link.isEmpty {
-                let src: JSONValue = .object([("url", .string(c.link)), ("label", .string("Email: " + c.subject))])
-                _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(tid)), ("set", .object([("source", src)]))], folder: store.folder)
-            }
-            store.didWrite(listChanged: true)
-            let label = made["label"]?.string ?? "the Inbox"
-            // where it went, Open, Undo (Added.swift), as every add
-            Added.task(store, id: made["id"]?.string, title: made["title"]?.string ?? line, place: label)
-        } catch {
-            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
-        }
+        guard let c = convo else { return }
+        MailTask.add(store, line: taskLine, link: c.link, subject: c.subject)
     }
 
     /// Snooze: out of the Inbox until then; the G14 brings it back unread at the top
@@ -942,7 +968,7 @@ struct MailReader: View {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let url = dir.appendingPathComponent(v["name"]?.string ?? a.name)
             try data.write(to: url)
-            preview = url
+            if ModelOpen.opens(url) { solid = ModelOpen(url: url) } else { preview = url }
         } catch {
             self.error = (error as? MailError)?.words ?? error.localizedDescription
         }
@@ -962,36 +988,63 @@ private struct MailMessageCard: View {
     let attachment: (MailBox.Attachment) -> Void
     /// File as a sheet… (the attachment's long-press menu)
     var fileSheet: (MailBox.Attachment) -> Void = { _ in }
+    /// Write on someone's card
+    var write: ((MailBox.Draft) -> Void)?
     @State private var expanded: Bool?
+    @State private var who: MailWho?
 
     var body: some View {
         let m = message
         let shown = expanded ?? open
         VStack(alignment: .leading, spacing: 12) {
-            Button { withAnimation(Kit.snap) { expanded = !shown } } label: {
-                HStack(alignment: .top, spacing: 12) {
-                    MailAvatar(name: m.mine ? "Me" : m.from, size: 38)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(m.mine ? "Me" : m.from).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
-                            if m.draft {
-                                Text("Draft").font(.nx(.caption, .semibold)).foregroundStyle(Theme.soon)
-                                    .padding(.horizontal, 7).padding(.vertical, 2).background(Kit.warnWash, in: Capsule())
+            HStack(alignment: .top, spacing: 12) {
+                // their face opens their card; the rest of the line folds the message
+                Button { who = MailWho(name: m.from, addr: m.fromAddr.lowercased()) } label: { MailAvatar(name: m.mine ? "Me" : m.from, size: 38) }
+                    .buttonStyle(.plain).disabled(m.mine || m.fromAddr.isEmpty)
+                    .accessibilityLabel("Who \(m.from) is").accessibilityIdentifier("mail-from-card")
+                Button { withAnimation(Kit.snap) { expanded = !shown } } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(m.mine ? "Me" : m.from).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
+                                if m.draft {
+                                    Chip(text: "Draft", color: Theme.soon, strong: true)
+                                }
                             }
+                            Text(shown ? m.fromAddr : m.text.replacingOccurrences(of: "\n", with: " "))
+                                .font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
                         }
-                        Text(shown ? recipients(m) : m.text.replacingOccurrences(of: "\n", with: " "))
-                            .font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(MailBox.when(m.at, now: Date())).font(.nx(.caption)).foregroundStyle(Kit.faint)
                     }
-                    Spacer(minLength: 4)
-                    Text(MailBox.when(m.at, now: Date())).font(.nx(.caption)).foregroundStyle(Kit.faint)
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+            .sheet(item: $who) { w in MailPersonSheet(who: w, write: write) }
             if shown {
-                Text(m.text).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled)
+                if !recipients.isEmpty {
+                    FlowRow(spacing: 6) {
+                        ForEach(recipients) { r in
+                            Button { who = MailWho(r.text) } label: {
+                                (Text(r.line + " ").foregroundStyle(Kit.faint) + Text(MailBox.name(r.text)).foregroundStyle(Kit.muted))
+                                    .font(.nx(.footnote)).lineLimit(1)
+                                    .padding(.horizontal, 9).padding(.vertical, 4).background(Kit.rests, in: Capsule())
+                            }
+                            .buttonStyle(.plain).disabled(!MailBox.isAddress(r.text))
+                            .accessibilityIdentifier("mail-recipient")
+                        }
+                    }
+                }
+                SelectableText(m.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("mail-text")
+                // (an email's words aren't links here: a shared design in them gets its own way in)
+                if let l = StudioRooms.found(in: m.text) {
+                    Button { StudioDesignBox.open(.link(l)) } label: { Label("Open the design", systemImage: "rectangle.on.rectangle.angled") }
+                        .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                        .accessibilityIdentifier("mail-design")
+                }
                 if !m.attachments.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -1039,11 +1092,13 @@ private struct MailMessageCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func recipients(_ m: MailBox.Message) -> String {
-        var parts: [String] = []
-        if !m.to.isEmpty { parts.append("to " + MailBox.addresses(m.to).map(MailBox.name).joined(separator: ", ")) }
-        if !m.cc.isEmpty { parts.append("cc " + MailBox.addresses(m.cc).map(MailBox.name).joined(separator: ", ")) }
-        return parts.joined(separator: " · ")
+    private struct Recipient: Identifiable { let id: Int; let line: String; let text: String }
+    /// who it went to, each a press away from their card
+    private var recipients: [Recipient] {
+        var out: [Recipient] = []
+        for a in MailBox.addresses(message.to) { out.append(Recipient(id: out.count, line: "to", text: a)) }
+        for a in MailBox.addresses(message.cc) { out.append(Recipient(id: out.count, line: "cc", text: a)) }
+        return out
     }
 }
 
@@ -1058,9 +1113,11 @@ private struct ExtraLabel: LabelStyle {
     }
 }
 
-/// Writing: To, Cc, Subject and the words; Send (the only way anything is sent), Save draft, or throw it away.
+/// Writing: To, Cc and Bcc (people as chips, MailPeople.swift), Subject and the words; Send (the only way anything is sent), Save draft, or throw it away.
 struct MailComposer: View {
     @State var draft: MailBox.Draft
+    /// he pressed Send and it went (or waits its few seconds): Nexus PDF opens the next email then
+    var sent: (() -> Void)? = nil
     @State private var mail = MailService.shared
     @State private var busy = false
     @State private var error: String?
@@ -1070,8 +1127,6 @@ struct MailComposer: View {
     /// before Send: a file mentioned but none attached, or no subject (MailBox.sendWorry); Send anyway goes on with `worryAt`
     @State private var worry: String? = nil
     @State private var worryAt: Double? = nil
-    /// the To line's suggestions (people from your mail, through the G14)
-    @State private var hits: [MailBox.Person] = []
     @State private var photo: PhotosPickerItem?
     /// the templates the laptop handed the G14
     @State private var templates: [MailBox.Template] = []
@@ -1096,29 +1151,9 @@ struct MailComposer: View {
                         Text("From " + draft.from).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                             .padding(.vertical, 8).accessibilityIdentifier("mail-from")
                     }
-                    field("To", $draft.to, id: "mail-to")
-                    if !hits.isEmpty {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(hits) { p in
-                                Button {
-                                    draft.to = MailBox.pick(draft.to, p)
-                                    hits = []
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(p.name.isEmpty ? p.addr : p.name).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
-                                        if !p.name.isEmpty { Text(p.addr).font(.nx(.caption)).foregroundStyle(Kit.faint) }
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.vertical, 6)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("mail-addr-hit")
-                            }
-                        }
-                        .padding(.leading, 76)
-                    }
-                    if showCc || !draft.cc.isEmpty { field("Cc", $draft.cc, id: "mail-cc") }
+                    MailPeopleLine(label: "To", line: $draft.to, id: "mail-to", move: put, more: showCc ? nil : { withAnimation(Kit.snap) { showCc = true } })
+                    if showCc || !draft.cc.isEmpty { MailPeopleLine(label: "Cc", line: $draft.cc, id: "mail-cc", move: put) }
+                    if showCc || !draft.bcc.isEmpty { MailPeopleLine(label: "Bcc", line: $draft.bcc, id: "mail-bcc", move: put) }
                     field("Subject", $draft.subject, id: "mail-subject-field")
                     // the one text part (RichTextField): the board's typing, / menu and tables; it goes as plain text and, with marks, HTML
                     RichTextField(text: $draft.body, placeholder: "Write your email", minHeight: 260, size: 17, id: "mail-body")
@@ -1139,9 +1174,8 @@ struct MailComposer: View {
                         .overlay(alignment: .top) { Rectangle().fill(Kit.line).frame(height: 1) }
                 }
             }
-            .onChange(of: draft.to) { _, line in Task { await look(line) } }
             .onChange(of: photo) { _, item in Task { await addPhoto(item) } }
-            .task { if let v = try? await mail.call("mailTemplates", boxArgs) { templates = MailBox.templates(v) } }
+            .task { if !draft.bcc.isEmpty { showCc = true }; if let v = try? await mail.call("mailTemplates", boxArgs) { templates = MailBox.templates(v) } }
             // files dragged in from the Files app (the picker sometimes opens empty on iPadOS 26)
             .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { add($0) } }
             .navigationTitle(title)
@@ -1244,14 +1278,13 @@ struct MailComposer: View {
         if draft.subject.trimmingCharacters(in: .whitespaces).isEmpty && !t.subject.isEmpty { draft.subject = t.subject }
     }
 
-    /// what is typed after the last comma, asked of the G14's people from your mail
-    private func look(_ line: String) async {
-        let q = MailBox.typed(line)
-        guard !q.isEmpty, !line.hasSuffix(", ") else { hits = []; return }
-        let have = Set(MailBox.addresses(line).map { MailBox.address($0).lowercased() })
-        let v = try? await mail.call("mailContacts", [("q", .string(q)), ("limit", .number(5))] + boxArgs)
-        guard MailBox.typed(draft.to) == q else { return }
-        hits = MailBox.people(v ?? .null).filter { !have.contains($0.addr.lowercased()) }
+    /// someone moved from one line to another (a chip's menu)
+    private func put(_ who: String, _ on: String) {
+        switch on {
+        case "Cc": showCc = true; draft.cc = MailBox.joinLine(MailBox.splitLine(draft.cc, typing: false).chips + [who], "")
+        case "Bcc": showCc = true; draft.bcc = MailBox.joinLine(MailBox.splitLine(draft.bcc, typing: false).chips + [who], "")
+        default: draft.to = MailBox.joinLine(MailBox.splitLine(draft.to, typing: false).chips + [who], "")
+        }
     }
 
     /// picked or dropped files, read into the message (25 MB in all, as Gmail takes)
@@ -1282,14 +1315,10 @@ struct MailComposer: View {
 
     private func field(_ label: String, _ text: Binding<String>, id: String) -> some View {
         HStack(spacing: 12) {
-            Text(label).font(.nx(.subheadline)).foregroundStyle(Kit.faint).frame(width: 64, alignment: .leading)
+            Text(label).font(.nx(.subheadline)).foregroundStyle(Kit.faint).lineLimit(1).minimumScaleFactor(0.7).frame(width: 62, alignment: .leading)
             TextField("", text: text).font(.nx(.body)).textInputAutocapitalization(label == "Subject" ? .sentences : .never)
                 .keyboardType(label == "Subject" ? .default : .emailAddress).autocorrectionDisabled(label != "Subject")
                 .accessibilityIdentifier(id)
-            // on To's own line (in the bar it pushed Send off the end on the iPhone, into its ⋯)
-            if label == "To" && !showCc && draft.cc.isEmpty {
-                Button("Cc") { showCc = true }.font(.nx(.subheadline)).foregroundStyle(Theme.accent).buttonStyle(.plain)
-            }
         }
         .frame(minHeight: 46)
         .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1) }
@@ -1297,7 +1326,9 @@ struct MailComposer: View {
 
     /// Send: it waits a few seconds on the G14 for Undo (or until `at`, Send later), then goes
     private func send(at: Double? = nil, sure: Bool = false) async {
-        if MailBox.addresses(draft.to).isEmpty && MailBox.addresses(draft.cc).isEmpty { error = "Add who it goes to first."; return }
+        let everyone: [String] = MailBox.addresses(draft.to) + MailBox.addresses(draft.cc) + MailBox.addresses(draft.bcc)
+        if everyone.isEmpty { error = "Add who it goes to first."; return }
+        if let bad = everyone.first(where: { !MailBox.isAddress($0) }) { error = "\(bad) isn't an email address."; return }
         if !sure, !draft.box.isEmpty, Queries.stillAddressed(draft.body) {
             worryAt = at
             worry = "The first line still says who it is for. Send with that line in it?"
@@ -1317,6 +1348,7 @@ struct MailComposer: View {
                 withAnimation(Kit.snap) { mail.queued(MailPending(id: q, at: when, later: later, thread: thread, box: draft.box)) }
                 await mail.refresh()
                 mail.changed()
+                sent?()
                 dismiss()
                 return
             }
@@ -1326,6 +1358,7 @@ struct MailComposer: View {
             }
             await mail.refresh()
             mail.changed()
+            sent?()
             store.toast = .init(message: "Sent")
             dismiss()
         } catch {

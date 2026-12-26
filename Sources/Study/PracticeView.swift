@@ -201,12 +201,12 @@ struct PracticeView: View {
             }
             .accessibilityIdentifier("practice-result")
             if !ok { Text("It is a \(item.answer).").font(.nx(.body, .medium)) }
-            if !item.note.isEmpty { Text(item.note).font(.nx(.callout)).foregroundStyle(.secondary) }
+            if !item.note.isEmpty { Text(written: item.note).font(.nx(.callout)).foregroundStyle(.secondary) }
             if !ok, let rule = StudyUnits.ruleOf(k, item) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("The rule").font(.nx(.caption, .semibold)).foregroundStyle(.secondary)
-                    (Text(rule.front).bold() + Text(" → ") + Text(rule.back)).font(.nx(.callout))
-                    if !rule.note.isEmpty { Text(rule.note).font(.nx(.caption)).foregroundStyle(.secondary) }
+                    (Text(written: rule.front).bold() + Text(" → ") + Text(written: rule.back)).font(.nx(.callout))
+                    if !rule.note.isEmpty { Text(written: rule.note).font(.nx(.caption)).foregroundStyle(.secondary) }
                     if !rule.covers.isEmpty { Text("Covers: " + rule.covers.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.secondary) }
                 }
                 .padding(12)

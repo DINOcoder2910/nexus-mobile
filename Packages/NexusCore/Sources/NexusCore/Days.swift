@@ -146,6 +146,13 @@ public enum Days {
         return "\(shortDays[weekday(iso)]) \(d) \(months[max(0, min(11, m - 1))])"
     }
 
+    /// A day that went by, for "was ...": "Thu" within the last six days, "10 Dec" before that (a weekday alone would read as this week's).
+    public static func past(_ iso: String, today: String) -> String {
+        guard isIso(iso) else { return iso }
+        if between(iso, today) < 7 { return shortDay(iso) }
+        return String(label(iso).dropFirst(4))
+    }
+
     /// How a deadline reads next to a task: "Today", "Tomorrow", "Fri", "3 days late", "12 Nov".
     public static func relative(_ iso: String, today: String) -> String {
         guard isIso(iso) else { return iso }

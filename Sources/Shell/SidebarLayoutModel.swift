@@ -110,7 +110,7 @@ struct SidebarEditSheet: View {
                 } header: {
                     Text("Places")
                 } footer: {
-                    Text("Drag to reorder. Under More, a row is one tap away. The laptop's layout comes first; what you change here is for this iPad, and Reset goes back to the laptop's.")
+                    Text("Drag to reorder. Under More, a row is one tap away. The laptop's layout comes first; what you change here is for this \(Device.name), and Reset goes back to the laptop's.")
                 }
                 if !subjects.isEmpty {
                     Section("Subjects") {
@@ -148,7 +148,7 @@ enum PinTarget {
         case .place(let id):
             let map: [String: Screen] = ["home": .home, "today": .today, "planner": .planner, "tasks": .tasks, "calendar": .calendar,
                                          "applications": .applications, "inbox": .inbox, "recordings": .recordings, "drop": .drop, "mail": .mail,
-                                         "ideas": .ideas, "time": .time, "settings": .settings, "habits": .habits, "printer": .printer, "history": .history, "actions": .history, "money": .money, "reports": .reports]
+                                         "ideas": .ideas, "time": .time, "settings": .settings, "habits": .habits, "stickies": .stickyNotes, "printer": .printer, "studio": .studio(""), "workshop": .workshop(""), "history": .history, "actions": .history, "money": .money, "reports": .reports, "clients": .clients]
             guard let s = map[id] else { return nil }
             self = .screen(s, tab: nil)
         case .subject(let id, let view, let at):
@@ -160,8 +160,10 @@ enum PinTarget {
         case .board(let path): self = .board(path)
         case .pdf, .file: return nil
         case .screen(let s):
+            if s == IntroCourse.id { self = .screen(.learn(s, ""), tab: nil); return }
             guard s == "guide" else { return nil }
             self = .screen(.guide, tab: nil)
+        case .workshop(let id): self = id.isEmpty ? .screen(.workshop(""), tab: nil) : .onTop(.workshop(id))
         }
     }
 }

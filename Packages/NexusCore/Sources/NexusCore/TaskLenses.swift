@@ -9,6 +9,8 @@ public enum TaskLenses {
     public static let quietDays = 21
 
     public static func rows(_ p: Planning, _ lens: Planning.Lens) -> [NexusTask] {
+        // the one list Today and Home have, least late first
+        if lens == .slipped { return p.slipped }
         let s = p.s, today = p.today
         let every = s.order.compactMap { s.tasks[$0] }
         func parkedWs(_ t: NexusTask) -> Bool { s.workstream(of: t).map { $0.status != "active" } ?? false }
@@ -27,7 +29,7 @@ public enum TaskLenses {
             case .noDate: return open(t) && top(t) && hard(t) == nil && t.waitingOn == nil && t.every == nil && t.everyRaw == nil && t.sometime == nil
             // planned for a week or a month, not a day (Sometime.swift)
             case .sometime: return open(t) && t.sometime != nil
-            case .slipped: return open(t) && t.every == nil && t.everyRaw == nil && t.waitingOn == nil && (hard(t).map { $0 < today } ?? false) && !future(t)
+            case .slipped: return false // answered above
             case .done:
                 guard t.done, !parkedWs(t), !t.someday, let d = t.doneOn.map({ String($0.prefix(10)) }), Days.isIso(d) else { return false }
                 let n = Days.between(d, today)
@@ -59,9 +61,7 @@ public enum TaskLenses {
             case .waiting:
                 if (a.waitingSince ?? "") != (b.waitingSince ?? "") { return (a.waitingSince ?? "") < (b.waitingSince ?? "") }
                 return sameTitle(a, b) ? nil : title(a, b)
-            case .slipped:
-                if hard(a) != hard(b) { return (hard(a) ?? "") > (hard(b) ?? "") }
-                return sameTitle(a, b) ? nil : title(a, b)
+            case .slipped: return nil
             case .done:
                 if a.doneOn != b.doneOn { return (a.doneOn ?? "") > (b.doneOn ?? "") }
                 return sameTitle(a, b) ? nil : title(a, b)

@@ -194,11 +194,15 @@ class QueriesTests: XCTestCase {
         undo.tap()
         let to = app.textFields["mail-to"].firstMatch
         XCTAssertTrue(to.waitForExistence(timeout: 15), "Undo didn't bring the words back in the composer")
-        XCTAssertTrue(((to.value as? String) ?? "").contains("asha@example.com"), "with them in To")
+        // (whoever is in To is a chip on the line)
+        let chip = app.buttons.matching(NSPredicate(format: "identifier == 'mail-to-chip' AND label CONTAINS 'asha@example.com'")).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5) || ((to.value as? String) ?? "").contains("asha@example.com"), "with them in To")
         XCTAssertFalse(el("mail-cc").exists, "nobody in Cc")
         XCTAssertEqual(el("mail-from").label, "From hello@project.example")
-        let body = app.textViews["mail-body"].firstMatch
-        XCTAssertFalse(((body.value as? String) ?? "").contains("Move this to the To field"), "only the words")
+        // (the body is the text editor, a web view: its words are texts inside it)
+        let words = app.webViews["mail-body"].firstMatch.staticTexts
+        XCTAssertTrue(words.matching(NSPredicate(format: "label CONTAINS 'Hi Asha' OR value CONTAINS 'Hi Asha'")).firstMatch.waitForExistence(timeout: 10), "the words are there")
+        XCTAssertFalse(words.matching(NSPredicate(format: "label CONTAINS 'Move this to the To field' OR value CONTAINS 'Move this to the To field'")).firstMatch.exists, "only the words")
         sleep(1)
         shot("queries-composer")
         // from the composer it goes the same way

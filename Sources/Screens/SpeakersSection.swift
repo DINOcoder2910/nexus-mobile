@@ -4,12 +4,18 @@ import NexusCore
 /// Speakers on the iPad and iPhone (Settings › Smart home, the last section; NC/Speakers.swift; the laptop's Speakers section):
 /// his HomePod Cast app inside Nexus. The laptop plays its sound, or Spotify's, on his HomePods, the Beosound A5 and the Echo; here
 /// each speaker plays or stops with a tap, a slider sets its volume, and Play on all / Stop do them all. Asked through the hub
-/// (POST /v2/ask, kind "speakers"), answered by Nexus on the laptop while it is open. `-NexusTestSmartHome` answers from
+/// (POST /v2/ask, kind "speakers"), answered by Nexus on the laptop while it is open. Study music (Dec 22) picks the speakers his
+/// study playlist plays on when a study timer starts, as on the laptop. `-NexusTestSmartHome` answers from
 /// SpeakersDemo, without a hub.
 @MainActor
 struct SpeakersSection: View {
     @State private var state: Speakers.State?
     @State private var problem: String?
+    @State private var study: Speakers.Study?
+    @State private var studyProblem: String?
+    /// what the last pick did, and the picks before it (its Undo)
+    @State private var studyDid: String?
+    @State private var studyBefore: [String]?
 
     var body: some View {
         Section {
@@ -43,6 +49,7 @@ struct SpeakersSection: View {
                     Spacer()
                 }
                 .accessibilityElement(children: .contain)
+                if !s.speakers.isEmpty { studyRow(s.speakers) }
             } else {
                 LoadingNote(what: "Looking for speakers")
             }
@@ -54,29 +61,100 @@ struct SpeakersSection: View {
         .task { await load() }
     }
 
-    private func ask(_ what: String, _ args: [(String, JSONValue)] = []) async -> Result<Speakers.State, SpeakersError> {
-        let body = Speakers.ask(what, args)
-        if SmartHomeView.test { return Speakers.state(SpeakersDemo.shared.answer(body)) }
-        let d = UserDefaults.standard
-        let token = (Keychain.get("hub-token") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let hub = HTTPSyncTransport.hubURL(d.string(forKey: "sync.hubAddress") ?? ""), !token.isEmpty else {
-            return .failure(SpeakersError(words: "Set up sync with the hub first (Settings › Sync)."))
+    // ---- study music
+
+    @ViewBuilder private func studyRow(_ speakers: [Speakers.Speaker]) -> some View {
+        if let m = study {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Study music", systemImage: "music.note.list")
+                FlowRow(spacing: 8) {
+                    ForEach(speakers) { p in studyChip(p, m) }
+                }
+                Text(studyDid ?? Speakers.studyWords(m))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("speakers-study-words")
+                if !m.error.isEmpty {
+                    Text("Last time: \(m.error)").font(.caption).foregroundStyle(.orange)
+                }
+                if let p = studyProblem {
+                    Text(p).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("speakers-study-error")
+                }
+                if let before = studyBefore {
+                    Button("Undo") { Task { await pick(before, undoing: true) } }
+                        .softButton()
+                        .accessibilityIdentifier("speakers-study-undo")
+                } else if !m.on {
+                    Button("Turn on study music") { Task { await setStudy([("on", .bool(true))]) } }
+                        .softButton()
+                        .accessibilityIdentifier("speakers-study-on")
+                }
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .contain)
+        } else if let p = studyProblem {
+            Text(p).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("speakers-study-error")
         }
-        var r = URLRequest(url: hub.appendingPathComponent("v2/ask"))
-        r.httpMethod = "POST"
-        r.timeoutInterval = 30
-        r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        r.setValue(d.string(forKey: "sync.deviceName") ?? "iPad", forHTTPHeaderField: "X-Nexus-Device")
-        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = Data(body.text.utf8)
-        do {
-            let (data, resp) = try await URLSession.shared.data(for: r)
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            let text = String(decoding: data, as: UTF8.self)
-            if code != 200 { return .failure(SpeakersError(words: Speakers.unreachable(code, text))) }
-            return Speakers.state(text)
-        } catch {
-            return .failure(SpeakersError(words: error.localizedDescription))
+    }
+
+    private func studyChip(_ p: Speakers.Speaker, _ m: Speakers.Study) -> some View {
+        let on = m.picked(p)
+        return Button { Task { await pick(m.toggled(p)) } } label: {
+            Text(p.name).modifier(BankChipLook(on: on))
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(p.name)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("speakers-study-" + p.id)
+    }
+
+    private func pick(_ names: [String], undoing: Bool = false) async {
+        let before = study?.speakers ?? []
+        guard await setStudy([("speakers", .array(names.map { .string($0) }))]) else { return }
+        studyDid = undoing ? nil : Speakers.studyPicked(names)
+        studyBefore = undoing ? nil : before
+    }
+
+    /// asks the laptop to change study music; false when it couldn't (its words are shown under the speakers)
+    @discardableResult
+    private func setStudy(_ args: [(String, JSONValue)] = []) async -> Bool {
+        let r: Result<Speakers.Study, SpeakersError>
+        switch await send("studySpeakers", args) {
+        case .success(let text): r = Speakers.study(text)
+        case .failure(let e): r = .failure(e)
+        }
+        switch r {
+        case .success(let m):
+            study = m
+            studyProblem = nil
+            studyDid = nil
+            studyBefore = nil
+            return true
+        case .failure(let e):
+            studyProblem = e.words
+            return false
+        }
+    }
+
+    // ---- asking the laptop
+
+    private func ask(_ what: String, _ args: [(String, JSONValue)] = []) async -> Result<Speakers.State, SpeakersError> {
+        switch await send(what, args) {
+        case .success(let text): return Speakers.state(text)
+        case .failure(let e): return .failure(e)
+        }
+    }
+
+    /// one ask through the hub: the answer's text
+    private func send(_ what: String, _ args: [(String, JSONValue)]) async -> Result<String, SpeakersError> {
+        let body = Speakers.ask(what, args)
+        if SmartHomeView.test { return .success(SpeakersDemo.shared.answer(body)) }
+        switch await LaptopAsk.send(body) {
+        case .success(let a):
+            if a.code != 200 { return .failure(SpeakersError(words: Speakers.unreachable(a.code, a.text))) }
+            return .success(a.text)
+        case .failure(let e):
+            return .failure(e)
         }
     }
 
@@ -90,6 +168,7 @@ struct SpeakersSection: View {
             }
             state = s
             problem = nil
+            if !s.speakers.isEmpty { await setStudy() }
         case .failure(let e):
             problem = e.words
         }
@@ -159,6 +238,16 @@ final class SpeakersDemo {
         One(id: "bt:echo", name: "Echo Show", kind: "bluetooth", on: false, volume: 50),
     ]
 
+    var studyOn = false
+    var studyNames: [String] = []
+
+    private func study(_ a: JSONValue?) -> String {
+        if let names = a?["speakers"]?.array { studyNames = names.compactMap(\.string) }
+        if let on = a?["on"]?.bool { studyOn = on }
+        let r: JSONValue = .object([("on", .bool(studyOn)), ("playlist", .bool(true)), ("speakers", .array(studyNames.map { .string($0) })), ("error", .string(""))])
+        return JSONValue.object([("result", r)]).text
+    }
+
     private func result() -> String {
         var list: [JSONValue] = []
         for o in all {
@@ -174,6 +263,7 @@ final class SpeakersDemo {
 
     func answer(_ body: JSONValue) -> String {
         let a = body["args"]
+        if body["what"]?.string == "studySpeakers" { return study(a) }
         let id = a?["id"]?.string ?? ""
         switch a?["call"]?.string ?? "" {
         case "on": for i in all.indices where all[i].id == id { all[i].on = true }

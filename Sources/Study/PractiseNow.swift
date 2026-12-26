@@ -198,7 +198,7 @@ struct UnitBankSection: View {
                             var f = BankFilter()
                             f.unit = code
                             f.mark = "none"
-                            BankLibrary.shared.filters[workstreamId + "|"] = f
+                            BankLibrary.shared.preset(workstreamId, f)
                             open()
                         } label: {
                             Label("Practise the \(u.left) not done", systemImage: "rectangle.stack")

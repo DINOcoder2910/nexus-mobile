@@ -35,6 +35,7 @@ struct BankQuestionCard: View {
                 LearnTopicLink(workstreamId: workstreamId, code: code).padding(.leading, 26)
             }
             if !folded {
+                if let stem = r.stem, r.paper.lowercased().hasSuffix(".pdf") { BankStem(root: store.folder, paper: r.paper, place: stem) }
                 question
                 if showMs { markscheme }
             }
@@ -133,7 +134,10 @@ struct BankQuestionCard: View {
         lib.returnTo = (workstreamId, BankTarget(paper: r.paper, q: r.q, list: true, inPaper: inPaper))
         lib.lastAt = r.id
         if let p = r.place {
-            store.openBoard = .init(path: p.board, focus: BankQuestionView.union(p.rects))
+            // the list as it is shown: Next question on the board follows it
+            let stops = (lib.shownRows[workstreamId + "|" + (inPaper ?? "")]?.rows ?? []).map { QuestionRun.Stop(paper: $0.paper, q: $0.q) }
+            store.openBoard = .init(path: p.board, focus: BankQuestionView.union(p.rects),
+                                    run: QuestionRun(workstream: workstreamId, stops: stops, now: .init(paper: r.paper, q: r.q)))
         } else if r.paper.lowercased().hasSuffix(".pdf") {
             store.writeOn(pdf: r.paper)
         } else {
@@ -150,7 +154,9 @@ struct BankQuestionCard: View {
     private func draw() async {
         let key = pictureKey
         if let p = r.place {
-            picture = BankClip.remembered(key) { BankClip.image(root: store.folder, board: p.board, rects: p.rects, width: 900) }
+            let drawn = await BankClip.board(key, root: store.folder, board: p.board, rects: p.rects, width: 900)
+            guard !Task.isCancelled else { return }
+            picture = drawn
         } else if let f = r.from, let t = r.to, r.paper.lowercased().hasSuffix(".pdf") {
             // the paper opened and drawn off the main thread
             let drawn = await BankClip.rememberedPDF(key, root: store.folder, path: r.paper, from: f, to: t, width: 900)
@@ -244,10 +250,12 @@ extension BankClip {
     /// `remembered` for part of a PDF, opened and drawn off the main thread (a paper's part can take long enough to stall
     /// the screen); the picture comes back on the main actor and is kept like the others.
     @MainActor
-    static func rememberedPDF(_ key: String, root: URL, path: String, from: (page: Int, y: Double), to: (page: Int, y: Double), width: CGFloat) async -> UIImage? {
+    static func rememberedPDF(_ key: String, root: URL, path: String, from: (page: Int, y: Double), to: (page: Int, y: Double), width: CGFloat,
+                              sides: Bool = false) async -> UIImage? {
         if let i = picture(key) { return i }
         let image = await Task.detached(priority: .userInitiated) {
-            BankClip.pdf(root: root, path: path, from: from, to: to, width: width)
+            let drawn = BankClip.pdf(root: root, path: path, from: from, to: to, width: width)
+            return sides ? drawn.map { BankClip.trimSides($0) } : drawn
         }.value
         guard let image else { return nil }
         return remembered(key) { image }

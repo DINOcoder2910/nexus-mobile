@@ -1,7 +1,7 @@
-// covers: Sources/Screens/HomeView.swift, Sources/Screens/ProjectQuestions.swift, Sources/Claude/DayBriefCard.swift, Sources/Screens/RadarCard.swift
+// covers: Sources/Screens/HomeView.swift, Sources/Screens/ClaudeAsksCard.swift, Packages/NexusCore/Sources/NexusCore/ClaudeAsks.swift, Sources/Claude/DayBriefCard.swift, Sources/Screens/RadarCard.swift
 import XCTest
 
-/// Home's look on the iPad (Dec 1 2026, "Make the Nexus UI wow"): the day brief lit beside Where things stand, the key dates, the
+/// Home's look on the iPad (Dec 1 2026, "Make the Nexus UI wow"): the sky (HomeSkyTests), the day brief under it, the key dates, the
 /// Inbox. The screenshots ("home-look-…") are printed in the UI check log, light and dark. Skips itself on the iPhone.
 final class HomeLookTests: XCTestCase {
     var app = XCUIApplication()
@@ -31,23 +31,33 @@ final class HomeLookTests: XCTestCase {
         let home = app.buttons["Home"].firstMatch.exists ? app.buttons["Home"].firstMatch : app.staticTexts["Home"].firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 10), "the sidebar has no Home")
         home.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["home-fig-slipped"].waitForExistence(timeout: 15), "Home has no figures")
+        XCTAssertTrue(app.descendants(matching: .any)["home-sky"].firstMatch.waitForExistence(timeout: 15), "Home has no sky")
         sleep(2)
         shot("home-look-\(mode)")
-        XCTAssertTrue(app.descendants(matching: .any)["day-brief"].firstMatch.isHittable, "the day brief is on screen")
+        // the brief is words under the sky and the class card: a drag down the page
+        let brief = app.descendants(matching: .any)["day-brief"].firstMatch
+        XCTAssertTrue(brief.waitForExistence(timeout: 5), "Home has no day brief")
+        for _ in 0..<4 where !brief.isHittable { app.swipeUp(); sleep(1) }
+        XCTAssertTrue(brief.isHittable, "the day brief can't be scrolled to")
+        shot("home-look-brief-\(mode)")
         // the sample's Nexus project asked a question (-NexusTestProject adds an open one each launch, so an earlier test that
         // answered or ticked the sample's own can't hide it): it waits on Home with a field to answer it (projects.rs projAnswer)
-        let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'home-question-answer-'")).firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 15), "Home shows no question from the projects")
-        let qid = String(first.identifier.dropFirst("home-question-answer-".count))
-        let field = app.descendants(matching: .any)["home-question-answer-\(qid)"].firstMatch
+        // its line says who asks; a tap opens what it is about and the answer field (ClaudeAsksCard.swift)
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'claude-ask-open-'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 15), "Home shows no question from a Claude")
+        let qid = String(first.identifier.dropFirst("claude-ask-open-".count))
+        for _ in 0..<6 where !first.isHittable { app.swipeUp(); sleep(1) }
+        for _ in 0..<6 where !first.isHittable { app.swipeDown(); sleep(1) }
+        let field = app.descendants(matching: .any)["claude-ask-box-\(qid)"].firstMatch
+        first.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the question didn't open")
+        shot("claude-asks-\(mode)")
         for _ in 0..<6 where !field.isHittable { app.swipeUp(); sleep(1) }
         for _ in 0..<6 where !field.isHittable { app.swipeDown(); sleep(1) }
         if dark { return }
-        field.tap()
-        field.typeText("Yes, keep it")
-        shot("home-question-\(mode)")
-        app.buttons["home-question-send-\(qid)"].firstMatch.tap()
+        writeWords("Yes, keep it", in: "claude-ask-box-\(qid)", app)
+        shot("claude-asks-typed-\(mode)")
+        app.buttons["claude-ask-send-\(qid)"].firstMatch.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "the answered question stays on Home")
         radar()
     }

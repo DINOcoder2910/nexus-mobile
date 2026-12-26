@@ -311,7 +311,7 @@ struct SheetRow: View {
                 }
             }
             if !s.notes.isEmpty {
-                Label(s.notes, systemImage: "info.circle").font(.nx(.caption)).foregroundStyle(.secondary)
+                Label { WrittenLine(s.notes) } icon: { Image(systemName: "info.circle") }.font(.nx(.caption)).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 3)

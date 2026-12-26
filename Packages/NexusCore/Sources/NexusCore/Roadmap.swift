@@ -14,12 +14,12 @@ public enum Roadmap {
     /// the sections, most pressing first (roadmap.ts ASK_STATUS)
     public static let order = ["waiting", "asked", "building", "built", "later", "parked"]
     public static let word: [String: String] = [
-        "waiting": "Waits on you", "asked": "Nobody on it", "building": "Being built", "built": "Built, waits on ship it",
+        "waiting": "Waits on you", "asked": "Nobody on it", "building": "Being built", "built": "Built, ships by itself",
         "later": "Later", "parked": "Parked", "shipped": "Shipped", "suggested": "Suggested",
     ]
     public static let line: [String: String] = [
         "waiting": "Only you can answer these", "asked": "Asked, and nobody has it yet", "building": "A thread is on it",
-        "built": "Done, waiting on your ship it", "later": "Each comes back on its day", "parked": "Set aside by you",
+        "built": "Done and tested: each ships by itself, nothing for you to do", "later": "Each comes back on its day", "parked": "Set aside by you",
     ]
 
     /// one of an ask's keys as plain text (nil when not there or empty)
@@ -78,7 +78,7 @@ public enum Roadmap {
         }
         return out
     }
-    /// "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship" (roadmap.ts's line)
+    /// "6 open asks: 1 waits on you, 2 with nobody on them, 1 built, shipping by itself" (roadmap.ts's line)
     public static func countLine(_ items: [Idea], today: String) -> String {
         let open = items.filter(isAsk)
         if open.isEmpty { return "No open asks" }
@@ -92,7 +92,7 @@ public enum Roadmap {
         if u > 0 { bits.append("\(u) owner unclear") }
         if w > 0 { bits.append(w == 1 ? "1 waits on you" : "\(w) wait on you") }
         if a > 0 { bits.append(a == 1 ? "1 with nobody on it" : "\(a) with nobody on them") }
-        if b > 0 { bits.append("\(b) ready to ship") }
+        if b > 0 { bits.append(b == 1 ? "1 built, shipping by itself" : "\(b) built, shipping by themselves") }
         let head: String = open.count == 1 ? "1 open ask" : "\(open.count) open asks"
         return bits.isEmpty ? head : head + ": " + bits.joined(separator: ", ")
     }

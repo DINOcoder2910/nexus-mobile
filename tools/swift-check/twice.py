@@ -3,7 +3,10 @@
 UI test's `page`; it parses, so only the Mac said so, after 15 minutes). `python3 tools/swift-check/twice.py [<folder> ...]`
 
 Reads the members four spaces in, of types that start at the margin. Members inside #if are left out (one name for each branch), and
-functions count as the same only with the same whole first line, so overloads pass."""
+functions count as the same only with the same whole first line, so overloads pass.
+
+And a type named twice in one folder (one target): two that every file sees, or a file's private one with the name of one that every file
+sees, which is ambiguous in that file (Dec 23 2026, `StudioPieceView`)."""
 import glob
 import re
 import sys
@@ -44,12 +47,41 @@ def twice(text):
     return out
 
 
+NAMED = re.compile(r'^((?:(?:@\w+(?:\([^)]*\))?|public|final|private|fileprivate|internal|open|indirect)\s+)*)(?:class|struct|enum|actor|protocol|typealias)\s+(\w+)')
+
+
+def types_twice(files):
+    """{path: text} -> [(path, line, name, where the other is)]"""
+    seen_by_all, own, out = {}, [], []
+    for path, text in files.items():
+        conditional, quoted = 0, False
+        for n, line in enumerate(text.split('\n'), 1):
+            if line.count('"""') % 2:
+                quoted = not quoted
+            conditional += line.strip().startswith('#if') - line.strip().startswith('#endif')
+            m = None if quoted or conditional else NAMED.match(line)
+            if not m:
+                continue
+            if 'private' in m[1]:
+                own.append((path, n, m[2]))
+            elif m[2] in seen_by_all:
+                out.append((path, n, m[2], seen_by_all[m[2]]))
+            else:
+                seen_by_all[m[2]] = f'{path}:{n}'
+    return out + [(path, n, name, seen_by_all[name]) for path, n, name in own if name in seen_by_all]
+
+
 if __name__ == '__main__':
     bad = 0
     for folder in sys.argv[1:] or ['Sources', 'UITests', 'Widgets', 'Packages/NexusCore/Sources/NexusCore']:
+        files = {}
         for path in sorted(glob.glob(folder + '/**/*.swift', recursive=True)):
             with open(path, encoding='utf-8') as f:
-                for n, name, first in twice(f.read()):
-                    print(f"{path}:{n}: error: '{name}' is already declared in this type, on line {first}")
-                    bad = 1
+                files[path] = f.read()
+            for n, name, first in twice(files[path]):
+                print(f"{path}:{n}: error: '{name}' is already declared in this type, on line {first}")
+                bad = 1
+        for path, n, name, other in types_twice(files):
+            print(f"{path}:{n}: error: the type '{name}' is also at {other}")
+            bad = 1
     sys.exit(bad)

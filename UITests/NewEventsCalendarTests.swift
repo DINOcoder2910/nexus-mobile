@@ -1,4 +1,4 @@
-// covers: Sources/Calendar/{CalendarSettings,EventSheets,CalendarStore}.swift, NC/CalendarPick.swift
+// covers: Sources/Calendar/{CalendarSettings,EventSheets,CalendarStore}.swift, NC/{CalendarPick,PlaceLink}.swift
 import XCTest
 
 /// Where an event made on the iPad (this class) or the iPhone (NewEventsCalendarPhoneTests) goes: Settings › Calendars › New events
@@ -77,6 +77,7 @@ class NewEventsCalendarTests: XCTestCase {
 
         // Settings › Calendars › New events go to
         openSettings()
+        app.openSettingsSection("calendar")
         let ask = app.buttons["Show my calendars in Nexus"]
         if ask.exists { ask.tap(); sleep(2) }
         let note = el("cal-new-events-note")

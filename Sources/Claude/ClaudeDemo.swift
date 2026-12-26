@@ -30,17 +30,60 @@ enum ClaudeDemo {
         // Nexus PDF's All tools (PdfToolsReading.swift, UITests/PdfToolsTests)
         if req.system == PdfTClaude.askSystem { return "A catalyst gives the reaction a route with a lower activation energy, so more collisions succeed [p. 1]. The Arrhenius plot gives the activation energy [p. 2]." }
         if req.system == PdfTClaude.translateSystem { return "Hoja de trabajo de cinética\n\n1. Define la constante de velocidad k y da sus unidades para una reacción de segundo orden." }
+        // its mind map and its translation in the page's layout (PdfMindMapView, PdfTranslation; the laptop's own questions)
+        if req.system.contains("mind maps for a student") { return pdfMap }
+        if req.system.contains("translate documents faithfully") { return pdfPieces(req.messages.last?.text ?? "") }
         if req.system == PdfTClaude.cardsSystem { return "What does a catalyst do? — Gives a route with a lower activation energy\nWhat is the rate-determining step? — The slowest step of a mechanism" }
         let last = req.messages.last?.text ?? ""
         if last.contains(ClaudeChat.planHead) { return plan(last) }
         if last.contains("(Nexus Econ grade)") { return econGrade }
         if last.contains("(Nexus Econ drill)") { return econDrill }
         if last.contains("(Nexus Econ examples)") { return econExamples }
+        if let did = acting(req) { return did }
         // Claude's answers with Nexus parts (Dec 15 2026): told about ```ui blocks it answers with one; off, in words
         if last.contains("How did my week go") { return req.system.contains("```ui") ? weekParts : "A steady week: 11.5 hours, most of it Chemistry. Shall I plan next week?" }
         if last.contains("Plan next week") && !last.contains("<result") { return "I'll plan next week around Chemistry when you open Plan with Claude on Today." }
         if let inbox = result("read inbox.yaml", in: last) { return fileInbox(inbox) }
         return "I'll look at your Inbox first.\n<read path=\"inbox.yaml\"/>"
+    }
+
+    /// Claude doing things in Nexus (ClaudeDo, Dec 23 2026): it finds a task and ticks it, looks whether it is open, or proposes an event;
+    /// nil for any other message. What the user asked is their last message that isn't a tool's answer.
+    static func acting(_ req: ClaudeRequest) -> String? {
+        let last = req.messages.last?.text ?? ""
+        let asked = req.messages.last { $0.role == "user" && !$0.text.hasPrefix("<result of=") }?.text ?? ""
+        if asked.contains("dentist") {
+            if last.contains("<result of=\"do calendar_add\">") { return "It’s on the card: accept it and it goes on your calendar." }
+            let day = Days.add(Days.today(), 1)
+            return "I’ll put it in.\n<do action=\"calendar_add\">{\"events\": [{\"title\": \"Dentist\", \"day\": \"\(day)\", \"start\": \"15:00\", \"end\": \"15:30\", \"where\": \"High Street\"}]}</do>"
+        }
+        let tick = asked.contains("Tick the redox"), look = asked.contains("redox worksheet still open")
+        guard tick || look else { return nil }
+        if last.contains("<result of=\"do task_change\">") {
+            return last.contains("It didn't work") ? "I couldn’t tick it. \(last)" : "Done, the Redox worksheet is ticked."
+        }
+        if let found = result("do task_find", in: last) {
+            let line = found.components(separatedBy: "\n").first { $0.contains("edox worksheet") } ?? ""
+            if look { return line.isEmpty ? "No, it is ticked." : "Yes, it is still open." }
+            guard let colon = line.firstIndex(of: ":") else { return "I can’t find it. \(found)" }
+            return "<do action=\"task_change\">{\"action\": \"done\", \"id\": \"\(line[..<colon])\"}</do>"
+        }
+        return "<do action=\"task_find\">{\"q\": \"redox worksheet\"}</do>"
+    }
+
+    static let pdfMap = #"{"subject":"Rates of reaction","branches":[{"text":"Rate law","page":1,"children":[{"text":"Rate constant k","page":1,"children":[{"text":"Units depend on the order","page":1}]},{"text":"Order from initial rates","page":1,"children":[]}]},{"text":"Catalysts","page":1,"children":[{"text":"Lower activation energy","page":1,"children":[]},{"text":"Another route","page":1,"children":[]}]},{"text":"Arrhenius plot","page":2,"children":[{"text":"Gradient is -Ea/R","page":2,"children":[]},{"text":"ln k against 1/T","page":2,"children":[]}]},{"text":"Mechanisms","page":2,"children":[{"text":"Rate-determining step","page":2,"children":[]}]}]}"#
+
+    /// each numbered piece answered with Spanish words about as long as it is
+    static func pdfPieces(_ prompt: String) -> String {
+        let spanish = "la velocidad de la reacción depende de la temperatura y de la concentración de cada reactivo en la mezcla".split(separator: " ").map(String.init)
+        var out: [String] = []
+        for line in prompt.components(separatedBy: "\n") where line.hasPrefix("[") {
+            guard let end = line.firstIndex(of: "]"), let n = Int(line[line.index(after: line.startIndex)..<end]) else { continue }
+            let count = max(1, line[line.index(after: end)...].split(separator: " ").count)
+            let words = (0..<count).map { spanish[$0 % spanish.count] }.joined(separator: " ")
+            out.append("[\(n)] \(words.prefix(1).uppercased() + words.dropFirst()).")
+        }
+        return (out + ["[end]"]).joined(separator: "\n")
     }
 
     static let weekParts = """
@@ -57,7 +100,7 @@ enum ClaudeDemo {
     Shall I plan next week around Chemistry?
     """
 
-    static let brief = "Redox worksheet and the physics questions make up your day, with the Physics HW sheet due in two days. Reading 4.2 on waves slipped from two days ago; I can place it this afternoon with you. Ms Settle has had the lab report for three days."
+    static let brief = "Redox worksheet and the physics questions make up your day, with the Physics HW sheet due in two days. Reading 4.2 on waves slipped from two days ago; I can place it this afternoon with you. Ms Sutton has had the lab report for three days."
 
     /// The text of a `<result of="…">` block in a message.
     static func result(_ of: String, in text: String) -> String? {

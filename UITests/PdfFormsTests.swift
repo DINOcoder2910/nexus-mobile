@@ -65,6 +65,9 @@ class PdfFormsTests: XCTestCase {
     func typeKeys(_ text: String) {
         let kb = app.keyboards.firstMatch
         XCTAssertTrue(kb.waitForExistence(timeout: 6), "no keyboard for the box")
+        // a new iPhone's first keyboard is covered by iOS's "Speed up your typing by sliding your finger…"
+        let intro = app.buttons["Continue"].firstMatch
+        if phone, intro.waitForExistence(timeout: 2) { intro.tap(); sleep(1) }
         let numbers = kb.keys.matching(NSPredicate(format: "identifier == 'more' OR label CONTAINS[c] 'numbers' OR label == '123' OR label == '.?123'")).firstMatch
         if !kb.keys["1"].exists, numbers.exists { numbers.tap() }
         for ch in text {
@@ -127,9 +130,8 @@ class PdfFormsTests: XCTestCase {
         onPage(255, 193).tap()
         sleep(2)
         typeKeys("12.5")
-        onPage(450, 420).tap()
-        sleep(1)
         shot("pdf-form-filled")
+        // straight from typing, the box still open: what was typed counts (and the page beside the form lies under the keyboard)
 
         el("pdf-more").tap()
         menuItem("pdf-form-data", "Form data…").tap()
@@ -146,6 +148,22 @@ class PdfFormsTests: XCTestCase {
         el("pdf-form-clear").tap()
         XCTAssertTrue(el("pdf-form-said").waitForExistence(timeout: 4), "Clear the form said nothing")
         XCTAssertFalse(totalValue.label.contains("12.5"), "Clear the form left the Total")
+    }
+
+    /// words picked on the page: the bar's buttons fit on one line on the iPhone too (their names broke in mid-word there)
+    func testTheBarForPickedWords() {
+        XCTAssertTrue(pages.waitForExistence(timeout: 25), "Nexus PDF didn't open the form")
+        sleep(1)
+        onPage(105, 54).press(forDuration: 1.2)
+        let window = app.windows.firstMatch.frame
+        for (id, label) in [("highlight", "Highlight"), ("underline", "Underline"), ("strike", "Strikethrough"), ("comment", "Comment"), ("copy", "Copy")] {
+            let b = app.buttons["pdf-words-" + id].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 6), "no \(label) for the picked words")
+            XCTAssertEqual(b.label, label)
+            XCTAssertLessThan(b.frame.height, 56, "\(label) runs over two lines")
+            XCTAssertTrue(window.contains(b.frame), "\(label) is off the screen")
+        }
+        shot("pdf-words-bar")
     }
 }
 

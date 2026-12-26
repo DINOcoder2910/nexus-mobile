@@ -22,6 +22,33 @@ public enum TutorSteps {
     public static let stepTypes = blockTypes + lineTypes + markTypes + ["angle", "erase", "yourturn"]
     /// The widgets drawn as pictures by the laptop's own code (Sources/Render, nexus desktop/src/tutor/widgets.ts and diagrams.ts).
     public static let pictureWidgets = ["vectors", "forces", "circuit", "econ", "titration", "beam", "shaft", "stress", "mohr", "energy", "boltzmann", "orbitals", "galvanic", "spectrum", "phase", "equilibrium", "field", "wave", "projectile", "bornhaber", "lens", "pv", "unitcircle", "truss", "fourier", "argand", "bode", "taylor", "riemann", "buckling", "wall", "vibration", "kinetics", "slopefield", "distribution", "rc", "phasor", "vectorfield", "pipe", "section", "mo", "phaseportrait", "contour", "crystalfield", "blackbody"]
+    /// The live cards: a tool page on the board that the tutor puts there and moves with `act` steps while it talks (nexus steps.rs
+    /// IPAD_LIVE_KINDS), each with the page that shows it (`ToolCatalog`) and its size without the card's head.
+    public static let liveCards: [String: (tool: String, w: Double, h: Double)] = [
+        "live": ("live", 720, 540), "space": ("grapher", 640, 420), "plane": ("scene", 600, 440),
+        "molecule": ("chem", 600, 440), "mechanism": ("chem", 600, 440), "mechanics": ("mech", 600, 440),
+    ]
+    /// How a live card opens (nexus desktop/src/tutor/drawer.ts widget): the state its page starts with, and what it is told to do first,
+    /// the step's own "do" last. A `live` card is asked to check itself first: that answer is what is wrong with its drawing.
+    public static func liveStart(_ raw: JSONValue) -> (state: JSONValue, actions: [JSONValue])? {
+        let kind = raw["kind"]?.string?.lowercased() ?? "", own = raw["do"]?.array ?? []
+        func some(_ keys: [String]) -> [(String, JSONValue)] {
+            keys.compactMap { k in raw[k].flatMap { $0 == .null ? nil : (k, $0) } }
+        }
+        switch kind {
+        case "live": return (.object(some(["src", "code", "title", "set", "hide", "only"])), [.object([("do", .string("check"))])] + own)
+        case "space":
+            let lines = (raw["lines"]?.array ?? []) + [.string("")]
+            return (.object([("lines", .array(lines)), ("show", .object([("panel", .bool(raw["panel"]?.bool == true))]))]), own)
+        case "plane": return (.object(some(["m", "range"])), own)
+        case "molecule", "mechanism":
+            let first = [("do", JSONValue.string(kind == "molecule" ? "show" : "draw"))] + some(["molecule", "center", "around", "lp", "atoms", "bonds", "charge", "title"])
+            return (.object([]), [.object(first)] + own)
+        case "mechanics":
+            return (.object([]), [.object([("do", .string("beam"))] + some(["L", "supports", "loads", "udl", "EI", "title"]))] + own)
+        default: return nil
+        }
+    }
     /// The ones that may be `brief`: shown while their sentence is said, then gone.
     public static let briefTypes = ["arrow", "line"] + markTypes + ["angle"]
     public static let screenTypes = ["point", "circle", "underline", "highlight"]
@@ -172,7 +199,7 @@ public enum TutorSteps {
         func bad(_ why: String) -> (step: TutorStep?, problem: String?) { (nil, why) }
         guard case .object = raw else { return bad("not an object") }
         let type = raw["type"]?.string?.lowercased() ?? ""
-        guard stepTypes.contains(type) || type == "widget" || changeTypes.contains(type) else { return bad("unknown type " + (raw["type"].map { $0.text } ?? "undefined")) }
+        guard stepTypes.contains(type) || type == "widget" || type == "act" || changeTypes.contains(type) else { return bad("unknown type " + (raw["type"].map { $0.text } ?? "undefined")) }
         var s = TutorStep(type: type)
         if let idv = raw["id"], idv != .null {
             guard let id = idv.string, isId(id) else { return bad("bad id " + idv.text) }
@@ -247,8 +274,14 @@ public enum TutorSteps {
             if s.fns.isEmpty && s.graphPoints.isEmpty && !(s.xRange != nil && s.yRange != nil && s.id != nil && s.into == nil) { return bad("graph needs fn, fns or points") }
         case "widget":
             let kind = raw["kind"]?.string?.lowercased() ?? ""
-            guard pictureWidgets.contains(kind) else { return bad("widget kind " + kind + " is not drawn here") }
+            guard pictureWidgets.contains(kind) || liveCards[kind] != nil else { return bad("widget kind " + kind + " is not drawn here") }
             s.kind = kind
+            s.widget = raw
+            if liveCards[kind] != nil, let h = num(raw["h"]), h >= 40 { s.h = r2(min(h, 2000)) }
+        case "act":
+            guard let t = idOf(raw["target"]) else { return bad("act needs target: the id of a live card") }
+            guard let acts = raw["do"]?.array, !acts.isEmpty else { return bad("act needs do: a list of actions") }
+            s.target = .id(t)
             s.widget = raw
         case "chem":
             let kind = raw["kind"]?.string?.lowercased() ?? ""
@@ -314,6 +347,7 @@ public enum TutorSteps {
             case .step(let s):
                 if out.isEmpty { out.append((nil, [])) }
                 out[out.count - 1].steps.append(s)
+            case .drawing: break
             }
         }
         return out
@@ -440,6 +474,23 @@ public enum TutorSteps {
         }
         return [x, y]
     }
+    /// A block put at a cell in the right half of a picture that turned out wider than Claude thought was meant beside the picture: it
+    /// goes right, level, until it is clear, instead of down under it (where a column of working lost the picture it explains). `at`
+    /// unchanged when it is clear, sits over a picture's left half, or would have to go further than `most` (steps.js besideSpot).
+    public static func besideSpot(_ at: [Double], size: [Double], taken: [TutorBox], margin: Double = 10, gap: Double = 24, most: Double = 420) -> [Double] {
+        var x = at[0]
+        let y = at[1], w = size[0], h = size[1]
+        for k in 0..<6 {
+            let hit = taken.filter { b in x < b.x + b.w + margin && x + w + margin > b.x && y < b.y + b.h + margin && y + h + margin > b.y }
+            if hit.isEmpty { return [x, y] }
+            if k == 0, !hit.contains(where: { b in x >= b.x + b.w / 2 }) { return at }
+            var right: Double = -.infinity
+            for b in hit { right = max(right, b.x + b.w) }
+            x = right + gap
+            if x - at[0] > most { return at }
+        }
+        return at
+    }
     /// A block's top-left moved right, level, off a printout's pages (`columns`: each printout's pages): a long PDF's pages run on one
     /// under the other, so moving a block down clear of them (freeSpot) would put an answer about page 20 after page 50. Beside the
     /// pages it stays next to the question it is about.
@@ -490,6 +541,7 @@ public enum TutorSteps {
             let (w, r) = chemSize[s.kind ?? ""] ?? (220, 1)
             return [s.w ?? w, jsRound((s.w ?? w) * r)]
         case "widget":
+            if let c = liveCards[s.kind ?? ""] { return [s.w ?? c.w, (s.h ?? c.h) + ToolCatalog.headHeight] }
             // (the laptop's sizes, with the picture's white card: about right until the picture is made and measured)
             var w: Double = 340, h: Double = 300
             switch s.kind ?? "" {
@@ -551,13 +603,16 @@ public enum TutorSteps {
     public static func summarize(_ steps: [TutorStep], boxes: [String: TutorBox] = [:]) -> String {
         var out: [(String, String)] = []
         for s in steps {
-            guard let id = s.id, s.type != "erase", s.type != "yourturn" else { continue }
+            guard let id = s.id, s.type != "erase", s.type != "yourturn", s.type != "act" else { continue }
             var what: String
             switch s.type {
             case "text": what = s.text ?? ""
             case "math", "transform": what = s.tex ?? ""
             case "graph": what = s.fns.isEmpty ? "points" : s.fns.map(\.fn).joined(separator: ", ")
-            case "widget": what = s.kind ?? ""
+            case "widget":
+                what = s.kind ?? ""
+                if s.kind == "live" { what += ": " + (s.widget?["title"]?.string ?? s.widget?["src"]?.string ?? "a drawing") }
+                if s.kind == "space" { what += ": " + (s.widget?["lines"]?.array ?? []).compactMap(\.string).joined(separator: "; ") }
             case "chem": what = (s.kind ?? "") + " " + (s.molecule ?? s.compound ?? "\(s.bp.map(String.init) ?? "undefined")/\(s.lp.map(String.init) ?? "undefined")")
             default: what = s.label ?? ""
             }
@@ -574,12 +629,9 @@ public enum TutorSteps {
     /// (the shared Rust core's STEPS_PROMPT, word for word the laptop's)
     public static let prompt = RustCore.stepsPrompt
 
-    /// The format as the iPad tells it: no screen overlay. Chemistry diagrams stay: the iPad draws them with the laptop's own study tools
-    /// (the app's Sources/Render), and so do the picture widgets (circuits, economics, titration, vectors, forces) and the quality rules.
-    public static var iPadPrompt: String {
-        prompt.components(separatedBy: "\n").filter { !$0.hasPrefix("On the screen") }.joined(separator: "\n")
-            + "\n" + RustCore.pictureWidgetsPrompt.trimmingCharacters(in: .newlines)
-    }
+    /// The format as the iPad tells it (the core's ipad_steps_guide): no screen overlay, no 3D model files; everything else is the laptop's,
+    /// the live cards and the drawings the tutor writes itself included.
+    public static var iPadPrompt: String { RustCore.iPadStepsPrompt }
 }
 
 /// A rectangle on the board.
@@ -710,8 +762,10 @@ public struct TutorStep: Equatable {
     public init(type: String) { self.type = type }
 }
 
-/// What a reply streams out, in order: a sentence to say (numbered from 0) or a step to draw.
+/// What a reply streams out, in order: a sentence to say (numbered from 0), a step to draw, or word that a drawing is being written.
 public enum TutorEvent: Equatable {
     case say(String, n: Int)
     case step(TutorStep)
+    /// A drawing it writes itself (`<draw>`) has begun: its title. The step comes when the code is whole.
+    case drawing(String)
 }

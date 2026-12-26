@@ -68,7 +68,7 @@ final class ParityPhoneTests: XCTestCase {
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         // the sample data lands on Today a moment after the tap, which took the app back from More (Dec 2: "More has no Home",
-        // "Home has no figures" on a slow runner): wait for Today's list first, and tap More again whenever it isn't the tab shown
+        // "Home has no sky" on a slow runner): wait for Today's list first, and tap More again whenever it isn't the tab shown
         _ = app.descendants(matching: .any)["today-list"].waitForExistence(timeout: 20)
         sleep(1)
         more.tap()
@@ -90,7 +90,7 @@ final class ParityPhoneTests: XCTestCase {
         }
 
         openRow("Home")
-        XCTAssertTrue(app.descendants(matching: .any)["home-fig-slipped"].waitForExistence(timeout: 10), "Home has no figures")
+        XCTAssertTrue(app.descendants(matching: .any)["home-sky"].firstMatch.waitForExistence(timeout: 10), "Home has no sky")
         shot("phone-home")
         app.swipeUp()
         sleep(1)
@@ -109,6 +109,7 @@ final class ParityPhoneTests: XCTestCase {
         back()
 
         openRow("Settings")
+        app.openSettingsSection("share")
         openRow("Share into Nexus")
         shot("phone-share")
     }

@@ -1,0 +1,149 @@
+{
+ "v": 1,
+ "device": "Duo",
+ "at": "@AT@",
+ "id": "stidemade",
+ "kind": "launch",
+ "project": "tide-made",
+ "name": "Tide, finished",
+ "link": "https://tide.example",
+ "board": {
+  "idea": "Know the water before you leave the quay.",
+  "for": "weekend sailors, on Instagram and the App Store",
+  "sound": "Slow piano, then a bell buoy",
+  "beats": [
+   {
+    "id": "open",
+    "name": "Opening",
+    "secs": 2.5,
+    "what": "First light over a flat grey sea. The words come in with the swell.",
+    "words": "Know the water",
+    "pic": "pic-opening-sea.jpg",
+    "way": "sea",
+    "ways": [
+     {
+      "id": "sea",
+      "name": "The sea first",
+      "pic": "pic-opening-sea.jpg"
+     },
+     {
+      "id": "phone",
+      "name": "The app at once",
+      "what": "The phone stands in the harbour, the tide already on it.",
+      "words": "Tides, now",
+      "pic": "pic-opening-phone.jpg"
+     },
+     {
+      "id": "boat",
+      "name": "A boat leaving",
+      "what": "A small boat casts off as the water turns.",
+      "words": "Leave on time",
+      "pic": "pic-opening-boat.jpg"
+     }
+    ]
+   },
+   {
+    "id": "curve",
+    "name": "The curve",
+    "secs": 5,
+    "what": "A finger follows the day’s tide from low to high.",
+    "words": "Every tide, one curve",
+    "voice": "See the whole day’s water in one line.",
+    "pic": "pic-curve-a.jpg"
+   },
+   {
+    "id": "boat",
+    "name": "On the water",
+    "secs": 4.5,
+    "what": "The boat clears the point with time to spare.",
+    "words": "Out before the ebb",
+    "pic": "pic-boat-a.jpg"
+   },
+   {
+    "id": "end",
+    "name": "The name",
+    "secs": 3,
+    "what": "The name, one line, and where to get it.",
+    "words": "Tide",
+    "voice": "Tide. Free for sailors.",
+    "pic": "pic-end-a.jpg"
+   }
+  ],
+  "state": "made"
+ },
+ "pieces": [
+  {
+   "id": "story",
+   "name": "Story",
+   "kind": "film",
+   "file": "film-story-m1.mp4",
+   "bytes": 107249,
+   "w": 720,
+   "h": 1280,
+   "secs": 6,
+   "size": "story",
+   "pic": "pic-story-m1.jpg"
+  },
+  {
+   "id": "wide",
+   "name": "Wide",
+   "kind": "film",
+   "file": "film-wide-m1.mp4",
+   "bytes": 116410,
+   "w": 1280,
+   "h": 720,
+   "secs": 6,
+   "size": "wide",
+   "pic": "pic-wide-m1.jpg",
+   "old": true
+  },
+  {
+   "id": "square",
+   "name": "Square",
+   "kind": "film",
+   "file": "film-square-m1.mp4",
+   "bytes": 9400000,
+   "w": 1080,
+   "h": 1080,
+   "secs": 15,
+   "size": "square"
+  },
+  {
+   "id": "store1",
+   "name": "Today’s tides at a glance",
+   "kind": "picture",
+   "file": "pic-store1-m1.jpg",
+   "bytes": 172243,
+   "w": 1290,
+   "h": 2796
+  },
+  {
+   "id": "store2",
+   "name": "Plan the week’s sailing",
+   "kind": "picture",
+   "file": "pic-store2-m1.jpg",
+   "bytes": 171809,
+   "w": 1290,
+   "h": 2796
+  },
+  {
+   "id": "store3",
+   "name": "Works with no signal",
+   "kind": "picture",
+   "file": "pic-store3-m1.jpg",
+   "bytes": 160087,
+   "w": 1290,
+   "h": 2796
+  },
+  {
+   "id": "store4",
+   "name": "Quiet alerts before low",
+   "kind": "picture",
+   "file": "pic-store4-m1.jpg",
+   "bytes": 165868,
+   "w": 1290,
+   "h": 2796
+  }
+ ],
+ "words": "# Tide\n\n## App Store\n\n### Title\nTide: know the water\n\n### Subtitle\nEvery tide, one curve\n\n### Description\nSee the whole day's water in one line. High, low and how long you have, with no signal needed.\n\n## Launch post\nWe made a tide table you can read at a glance. Free for sailors.\n#sailing #tides\n"
+}

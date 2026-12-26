@@ -1,7 +1,8 @@
 import Foundation
 import NexusCore
 
-/// The one way Nexus on the iPad asks Claude. `stream` follows the app-wide switch (ClaudeAccount): API mode calls the Messages API with
+/// The one way Nexus on the iPad asks Claude. `stream` follows the app-wide switch (ClaudeAccount), or the pick of the part that asks
+/// (`ClaudeRequest.part`, Settings › Claude › What runs where), which can be a model on the G14 (`local`). API mode calls the Messages API with
 /// the user's key, streamed; plan mode asks the hub (POST /v1/claude), which hands the request to the Duo's Nexus when it is open and
 /// otherwise runs Claude Code on the G14 (the Nexus repo's docs/sync.md "Claude through the hub"). The text arrives through `onText` as
 /// it streams (on any thread). Cancelling the caller's Task ends the call and returns what arrived with `stopped` set (its spending is
@@ -19,7 +20,72 @@ final class ClaudeClient: @unchecked Sendable {
 
     func stream(_ req: ClaudeRequest, onText: @escaping (String) -> Void) async throws -> ClaudeReply {
         let mode = await MainActor.run { ClaudeAccount.shared.mode }
-        return mode == .api ? try await api(req, onText: onText) : try await plan(req, onText: onText)
+        var r = req
+        switch Engines.engine(for: req.part, picks: EnginePicks.kept(), mode: mode) {
+        case .plan(let model):
+            if let model { r.model = model }
+            return try await plan(r, onText: onText)
+        case .api(let model):
+            if let model { r.model = model }
+            return try await api(r, onText: onText)
+        case .g14(let model):
+            return try await local(r, model: model, onText: onText)
+        }
+    }
+
+    // MARK: a model on the G14 (through the hub)
+
+    /// Ollama on the G14, a line of its answer at a time. What goes wrong is said; the question never moves to the plan or the API.
+    private func local(_ req: ClaudeRequest, model: String, onText: @escaping (String) -> Void) async throws -> ClaudeReply {
+        let dictation = req.part == "dictation"
+        let body = try HubModels.chatBody(req, model: model, stream: !dictation, think: dictation ? false : nil)
+        guard var r = HubAsk.request(HubModels.chatPath) else { throw ClaudeError("Set up Sync in Settings to use the G14's models.") }
+        r.httpMethod = "POST"
+        r.setValue("application/json", forHTTPHeaderField: "content-type")
+        r.httpBody = Data(body.text.utf8)
+        // (a large model takes a while to load before its first word; dictated words can't wait for that)
+        r.timeoutInterval = dictation ? CleanWords.wait : 300
+
+        let t0 = Date()
+        var reply = ClaudeReply(model: model, mode: .plan)
+        var raw = ""
+        var done = false
+        do {
+            let (bytes, resp) = try await session.bytes(for: r)
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if status != 200 {
+                let b = try await Self.body(bytes)
+                throw ClaudeError(HubModels.problem(status: status, body: b, model: model))
+            }
+            for try await line in bytes.lines {
+                if Task.isCancelled { reply.stopped = true; break }
+                switch HubModels.event(line) {
+                case .text(let t):
+                    if reply.msToFirstText == nil { reply.msToFirstText = Int(Date().timeIntervalSince(t0) * 1000) }
+                    raw += t
+                    onText(t)
+                case .done(let t, let used):
+                    raw += t
+                    if !t.isEmpty { onText(t) }
+                    if let used { reply.model = used }
+                    reply.stopReason = "end_turn"
+                    done = true
+                case .error(let m): throw ClaudeError("\(model) on the G14: \(m)")
+                case .other: break
+                }
+                if done { break }
+            }
+            if !done && !reply.stopped { throw ClaudeError("The G14 stopped answering part way. Try again.") }
+        } catch let e as ClaudeError {
+            throw e
+        } catch {
+            if Task.isCancelled || (error as? URLError)?.code == .cancelled || error is CancellationError { reply.stopped = true }
+            else if (error as? URLError)?.code == .timedOut { throw ClaudeError("\(model) on the G14 took too long.") }
+            else { throw ClaudeError(HubAsk.unreachable) }
+        }
+        reply.text = HubModels.withoutThinking(raw)
+        if reply.stopped { reply.stopReason = "stopped" } else if reply.text.isEmpty { throw ClaudeError("\(model) on the G14 gave no answer.") }
+        return reply
     }
 
     // MARK: API mode
@@ -102,7 +168,7 @@ final class ClaudeClient: @unchecked Sendable {
             let (bytes, resp) = try await session.bytes(for: r)
             let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
             if status == 404 { throw ClaudeError("The hub can't run Claude yet: update Nexus on the G14 (its hub), or tap the Plan chip to use your API key.") }
-            if status == 401 { throw ClaudeError("The hub refused this iPad's token. Check it in Settings › Sync.") }
+            if status == 401 { throw ClaudeError("The hub refused this \(Device.name)'s token. Check it in Settings › Sync.") }
             if status != 200 {
                 let b = try await Self.body(bytes)
                 throw ClaudeError((try? JSONValue.parse(b))?["error"]?.string ?? "The hub answered with an error (\(status)).")
@@ -147,7 +213,7 @@ final class ClaudeClient: @unchecked Sendable {
 
     private static func netMessage(_ e: Error, api: Bool) -> String {
         let code = (e as? URLError)?.code
-        if api { return code == .notConnectedToInternet || code == .networkConnectionLost || code == .timedOut ? "Could not reach the Claude API. Check the iPad's internet connection." : "Could not reach the Claude API (\(e.localizedDescription))." }
+        if api { return code == .notConnectedToInternet || code == .networkConnectionLost || code == .timedOut ? "Could not reach the Claude API. Check the \(Device.name)'s internet connection." : "Could not reach the Claude API (\(e.localizedDescription))." }
         return "Could not reach the hub for your plan. Check Tailscale or the home Wi-Fi, or tap the Plan chip to use your API key."
     }
 }

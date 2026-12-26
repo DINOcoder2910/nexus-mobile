@@ -207,7 +207,7 @@ final class RecordingService: NSObject {
         popup = nil
         // the pins made while recording (written as they came, but `a` is what is written last)
         if let now = active { a.meta.pins = now.meta.pins; a.meta.pictures = now.meta.pictures; a.meta.boards = now.meta.boards }
-        saveNotes(a.path, kind: a.meta.kind)
+        saveNotes(notes, a.path, kind: a.meta.kind)
         writeBoardTimings(duration: elapsed)
         if RecordingDemo.on { await stopDemo(a); return }
         a.meta.duration = elapsed
@@ -333,7 +333,9 @@ final class RecordingService: NSObject {
             listening = true
             demoLive = Task {
                 try? await Task.sleep(for: .seconds(2))
-                if help {
+                if help && LiveCoach.demoActive {
+                    self.heard(self.elapsed, LiveCoach.demoLines[0])
+                } else if help {
                     self.heard(self.elapsed, "Ayaan, Virginia Tech ka acceptance rate kya hai?")
                     self.heard(self.elapsed, "Send me your activities list by Friday.")
                 } else {
@@ -486,6 +488,12 @@ final class RecordingService: NSObject {
             m.state = "failed"
             m.problem = "Nexus closed while this was recording, and the sound couldn't be saved: \(error.localizedDescription)"
         }
+        // the notes typed until then are only in notes.md (Stop never came): into live.json, where the page and Claude read them
+        let folder = root.appendingPathComponent(path)
+        let live = (try? FolderAccess.read(folder.appendingPathComponent(Recordings.liveFile))).flatMap { try? JSONValue.parse($0) }
+        if Recordings.notes(live: live).isEmpty, let text = try? FolderAccess.read(folder.appendingPathComponent(Recordings.notesFile)) {
+            saveNotes(Recordings.notes(markdown: text), path, kind: m.kind)
+        }
         try? writeMeta(path, m)
         working[path] = nil
         store.didWrite(touched: [path])
@@ -523,7 +531,7 @@ final class RecordingService: NSObject {
     }
 
     /// At Stop: the typed notes go into live.json beside what the live help kept (a meeting's lines and cards), as the laptop keeps them.
-    private func saveNotes(_ path: String, kind: Recordings.Kind) {
+    private func saveNotes(_ notes: [Recordings.Note], _ path: String, kind: Recordings.Kind) {
         guard !notes.isEmpty else { return }
         let url = root.appendingPathComponent(path + "/" + Recordings.liveFile)
         var live: JSONValue = (try? FolderAccess.read(url)).flatMap { try? JSONValue.parse($0) }
@@ -586,9 +594,10 @@ final class RecordingService: NSObject {
 
     // MARK: files
 
+    /// recording.json, with the snips in its folder now among its pictures (NexusCore RecordingSnips.swift).
     func readMeta(_ path: String) -> Recordings.Meta? {
         guard let text = try? FolderAccess.read(root.appendingPathComponent(path + "/" + Recordings.metaFile)), let v = try? JSONValue.parse(text) else { return nil }
-        return Recordings.Meta(json: v)
+        return Recordings.Meta(json: v)?.withSnips(in: root.appendingPathComponent(path))
     }
 
     func writeMeta(_ path: String, _ m: Recordings.Meta) throws {
@@ -781,8 +790,8 @@ final class RecordingService: NSObject {
         let path = Recordings.dir + "/" + name
         try? ensureGitignore()
         try? writeMeta(path, meta)
-        active = Active(path: path, meta: meta, began: now.addingTimeInterval(-754), filming: film)
-        elapsed = 754
+        active = Active(path: path, meta: meta, began: now.addingTimeInterval(-RecordingDemo.already), filming: film)
+        elapsed = RecordingDemo.already
         startTicking()
         store.didWrite(touched: [path])
         version += 1

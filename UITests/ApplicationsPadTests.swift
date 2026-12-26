@@ -1,4 +1,4 @@
-// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
+// covers: Sources/Applications/**, NC/{Apps,Season,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
 /// Applications on the iPad (Nov 16 2026): from the sidebar, the Tracker side by side, a school's page in two columns with its menu and
@@ -42,6 +42,9 @@ final class ApplicationsPadTests: XCTestCase {
         sleep(1)
         let tick = app.buttons.matching(identifier: "essay-written").firstMatch
         XCTAssertTrue(tick.waitForExistence(timeout: 10), "the essay board has no written tick")
+        // the season, the results and the mail stand over the board (Dec 23)
+        var looks = 0
+        while !tick.isHittable && looks < 5 { app.swipeUp(); sleep(1); looks += 1 }
         if tick.isHittable {
             tick.tap()
             XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'essay-written' AND label == 'Written'")).firstMatch.waitForExistence(timeout: 8), "the tick didn't mark it written")
@@ -49,6 +52,26 @@ final class ApplicationsPadTests: XCTestCase {
             shot("pad-apps-essay-written")
             app.buttons.matching(NSPredicate(format: "identifier == 'essay-written' AND label == 'Written'")).firstMatch.tap()
             sleep(1)
+        }
+
+        // Your picks (Dec 22): the sample's Columbia lets you answer one of two; picking one says so on its row
+        let pick = app.buttons["apps-pick-columbia:long"].firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 10), "Your picks has no row for Columbia")
+        XCTAssertTrue(app.buttons["apps-pick-northwestern:optional"].firstMatch.exists, "Your picks has no row for Northwestern")
+        XCTAssertTrue(app.buttons["board-shorts"].firstMatch.exists, "Columbia's short answers aren't one line on the board")
+        var toPicks = 0
+        while !pick.isHittable && toPicks < 4 { app.scrollViews.containing(.button, identifier: "apps-pick-columbia:long").firstMatch.swipeUp(); sleep(1); toPicks += 1 }
+        shot("pad-apps-picks")
+        if pick.isHittable {
+            pick.tap()
+            let option = app.buttons["pick-option"].firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout: 5), "Pick didn't open Columbia's prompts")
+            option.tap()
+            shot("pad-apps-picks-open")
+            app.buttons["picks-save"].firstMatch.tap()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'apps-pick-columbia:long' AND label CONTAINS 'Change'")).firstMatch.waitForExistence(timeout: 8), "the pick wasn't kept")
+            sleep(1)
+            shot("pad-apps-picked")
         }
 
         // Submitted essays (Dec 21): the sample's UC is all sent, with its final essays doc; Link the final essays asks for a link
@@ -68,11 +91,14 @@ final class ApplicationsPadTests: XCTestCase {
 
         let nw = app.descendants(matching: .any)["apps-school-northwestern"].firstMatch
         XCTAssertTrue(nw.waitForExistence(timeout: 10), "the tracker has no Northwestern")
+        looks = 0
+        while !nw.isHittable && looks < 7 { app.swipeDown(); sleep(1); looks += 1 }
         nw.tap()
         let menu = app.descendants(matching: .any)["school-more"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the school's page didn't open")
         sleep(2)
         shot("pad-apps-school")
+        XCTAssertFalse(app.navigationBars["Claude"].exists, "the school's page is called Claude in its bar")
         // the Result card (Dec 7): the portal saved through the laptop's backend; a result where this iPad's core records one
         let portal = app.buttons["school-portal"].firstMatch
         XCTAssertTrue(portal.waitForExistence(timeout: 5), "the school's page has no Result card with its portal")
@@ -105,6 +131,15 @@ final class ApplicationsPadTests: XCTestCase {
         }
         sleep(1)
         shot("pad-apps-school-results-day")
+        // the result is asked for once the school is sent (Dec 23): mark it applied first
+        let applied = app.buttons["school-applied"].firstMatch
+        if applied.exists {
+            var ups = 0
+            while (!applied.isHittable || applied.frame.minY < app.frame.height * 0.1) && ups < 5 { app.swipeDown(); ups += 1 }
+            applied.tap()
+            sleep(2)
+            shot("pad-apps-school-sent")
+        }
         let result = app.buttons["school-result"].firstMatch
         if result.waitForExistence(timeout: 3) {
             // deferred first (Dec 7): Since you applied, where this iPad's core has appsSince; Keep as a note makes the note
@@ -141,7 +176,7 @@ final class ApplicationsPadTests: XCTestCase {
                 draftIt.tap()
                 let ask = app.descendants(matching: .any)["claude-input"].firstMatch
                 XCTAssertTrue(ask.waitForExistence(timeout: 10), "Draft it didn't open Claude")
-                XCTAssertTrue(((ask.value as? String) ?? "").contains("midyear grades"), "the ask isn't written: \(String(describing: ask.value))")
+                XCTAssertTrue(boxHolds("midyear grades", in: "claude-input", app), "the ask isn't written")
                 sleep(1)
                 shot("pad-apps-school-draft-it")
                 let closeClaude = app.buttons["claude-close"].firstMatch
@@ -162,7 +197,12 @@ final class ApplicationsPadTests: XCTestCase {
         }
         sleep(1)
         shot("pad-apps-school-result")
-        menu.tap()
+        // the site check is in the one Claude menu (Dec 23)
+        let claude = app.buttons["school-claude"].firstMatch
+        XCTAssertTrue(claude.waitForExistence(timeout: 5), "the page has no Ask Claude")
+        var downs = 0
+        while (!claude.isHittable || claude.frame.minY < app.frame.height * 0.1) && downs < 6 { app.swipeDown(); downs += 1 }
+        claude.tap()
         sleep(1)
         shot("pad-apps-school-menu")
         let check = app.buttons["Check the school's site"].firstMatch

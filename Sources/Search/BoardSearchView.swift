@@ -172,12 +172,7 @@ struct BoardSearchView: View {
                 .foregroundStyle(.primary)
                 .lineLimit(3)
             Spacer(minLength: 8)
-            Text(hit.typed ? "typed" : "handwriting")
-                .font(.nx(.caption2))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.secondary.opacity(0.12)))
+            Chip(text: hit.typed ? "typed" : "handwriting")
         }
         .contentShape(Rectangle())
     }

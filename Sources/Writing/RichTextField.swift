@@ -5,6 +5,8 @@ import UIKit
 /// board's text block, in the same editor page (RichEditor, the laptop's ProseMirror with its / menu, tables, chips, markdown typing)
 /// and the same words (markdown in the boards' line format). Mail's compose box, a task's note, a workstream's notes and the week
 /// review's note use it, so the words he writes there look and behave as they do on the laptop.
+/// `oneLine`: a box for one line (a note, a reply, a log line): bold, links and the / menu's dates, tasks and places, no headings or lists;
+/// Return calls `onSubmit`. A screen with several boxes, or one in a list, uses WrittenField, which makes the page only when it is tapped.
 /// `id` names the editor page for UI tests (app.webViews[id]); `onFocus` hears typing start and end (a box that saves when it ends).
 struct RichTextField: View {
     @Binding var text: String
@@ -14,12 +16,27 @@ struct RichTextField: View {
     var editable: Bool = true
     var id: String?
     var onFocus: ((Bool) -> Void)?
+    var oneLine: Bool = false
+    /// the caret and the keyboard at once, as the box appears
+    var takesFocus: Bool = false
+    /// the Return key's word on the keyboard: send, done, go, search
+    var hint: String?
+    /// true keeps the caret in the box after Return (an add box taking several)
+    var staysOpen: Bool = false
+    /// Claude's box: no / or @ menu, Return on an attached keyboard calls `onSubmit` (Shift+Return and the on-screen Return are a new line)
+    var chat: Bool = false
+    /// the box grows to this and then scrolls
+    var maxHeight: CGFloat?
+    /// the caret as a Bool the screen can read and set
+    var focus: Binding<Bool>?
+    var onSubmit: (() -> Void)?
     @State private var height: CGFloat = 0
 
     var body: some View {
-        RichFieldView(text: $text, height: $height, size: size, editable: editable, id: id, onFocus: onFocus)
+        RichFieldView(text: $text, height: $height, size: size, editable: editable, id: id, onFocus: onFocus,
+                      oneLine: oneLine, takesFocus: takesFocus, hint: hint, staysOpen: staysOpen, chat: chat, maxHeight: maxHeight, focus: focus, onSubmit: onSubmit)
             .frame(maxWidth: .infinity)
-            .frame(height: max(minHeight, height))
+            .frame(height: min(maxHeight ?? .infinity, max(oneLine ? size * 1.5 : minHeight, height)))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty && !placeholder.isEmpty {
                     // the page's line is 1.5 high: the hint sits on the caret's line
@@ -38,6 +55,14 @@ private struct RichFieldView: UIViewRepresentable {
     let editable: Bool
     let id: String?
     let onFocus: ((Bool) -> Void)?
+    let oneLine: Bool
+    let takesFocus: Bool
+    let hint: String?
+    let staysOpen: Bool
+    let chat: Bool
+    let maxHeight: CGFloat?
+    let focus: Binding<Bool>?
+    let onSubmit: (() -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -45,6 +70,7 @@ private struct RichFieldView: UIViewRepresentable {
         let box = RichFieldBox()
         let c = context.coordinator
         let e = RichEditor.takeForField()
+        e.fieldStore = context.environment[NexusStore.self]
         c.editor = e
         c.box = box
         e.web.accessibilityIdentifier = id
@@ -53,9 +79,14 @@ private struct RichFieldView: UIViewRepresentable {
         e.onFocus = { [weak c] on in c?.focused(on) }
         e.onCaret = { [weak c] in c?.revealSoon() }
         e.onReloaded = { [weak c] in c?.open() }
+        e.onSubmit = { [weak c] in c?.submitted() }
+        if chat { e.sendsOnReturn() }
         box.attach(e.web)
-        box.onTapBelow = { [weak c] in c?.editor?.focus() }
+        box.onTapBelow = { [weak c] in c?.tapped() }
+        box.loaded = { [weak c] in c?.editor?.loaded ?? true }
         c.open()
+        // (once the box is in its window: a view outside one can't take the keyboard)
+        if takesFocus && editable { DispatchQueue.main.async { [weak c] in c?.editor?.focus() } }
         return box
     }
 
@@ -68,6 +99,7 @@ private struct RichFieldView: UIViewRepresentable {
         let dark = box.traitCollection.userInterfaceStyle == .dark
         if dark != c.dark { c.dark = dark; c.editor?.setLook(c.look()) }
         c.editor?.web.accessibilityIdentifier = id
+        c.follow(focus?.wrappedValue)
     }
 
     static func dismantleUIView(_ box: RichFieldBox, coordinator: Coordinator) {
@@ -86,6 +118,8 @@ private struct RichFieldView: UIViewRepresentable {
         var locked = false
         var dark = false
         private var typing = false
+        /// the caret as the screen last asked for it (`focus`)
+        private var wanted = false
         private var revealing: Task<Void, Never>?
 
         init(_ p: RichFieldView) { parent = p }
@@ -99,7 +133,21 @@ private struct RichFieldView: UIViewRepresentable {
             held = parent.text
             locked = !parent.editable
             dark = (box?.traitCollection ?? UITraitCollection.current).userInterfaceStyle == .dark
-            editor?.open(md: parent.text, jsonl: nil, look: look(), caret: "end", chem: false, review: false, locked: locked, lang: nil, marked: [], focus: false)
+            editor?.open(md: parent.text, jsonl: nil, look: look(), caret: "end", chem: false, review: false, locked: locked, lang: nil, marked: [], focus: false,
+                         line: parent.oneLine, hint: parent.hint ?? (parent.oneLine ? "done" : nil), chat: parent.chat)
+        }
+
+        /// A tap the page doesn't take itself: under its words, or anywhere while it still loads (the first box after Nexus opens).
+        /// That one was lost: nothing had the keyboard until he tapped again. Now it types once the page is there: over the email in
+        /// a reply, which starts with an empty line, else after the words.
+        func tapped() {
+            guard let e = editor else { return }
+            if e.loaded { e.focus(); return }
+            e.onLoaded = { [weak self, weak e] in
+                guard let self, let e else { return }
+                e.focus()
+                if self.parent.text.hasPrefix("\n") { e.select(NSRange(location: 0, length: 0)) }
+            }
         }
 
         func changed(_ md: String) {
@@ -107,8 +155,28 @@ private struct RichFieldView: UIViewRepresentable {
             if parent.text != md { parent.text = md }
         }
 
+        /// The screen's `focus` changed: the caret and keyboard come or go with it.
+        func follow(_ on: Bool?) {
+            guard let on, on != wanted else { return }
+            wanted = on
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.wanted == on, self.typing != on else { return }
+                if on { self.editor?.focus() } else { self.editor?.blur() }
+            }
+        }
+
+        /// Return in a one-line box: the keyboard goes, as with a system field, unless the box takes several.
+        func submitted() {
+            if !parent.staysOpen && !parent.chat { editor?.blur() }
+            parent.onSubmit?()
+        }
+
         func sized(_ h: CGFloat) {
             box?.contentHeight = h
+            if let most = parent.maxHeight, let scroll = editor?.web.scrollView {
+                scroll.isScrollEnabled = h > most + 0.5
+                if !scroll.isScrollEnabled { scroll.contentOffset = .zero }
+            }
             let binding = parent.$height
             DispatchQueue.main.async { if abs(binding.wrappedValue - h) > 0.5 { binding.wrappedValue = h } }
             revealSoon()
@@ -116,6 +184,8 @@ private struct RichFieldView: UIViewRepresentable {
 
         func focused(_ on: Bool) {
             typing = on
+            wanted = on
+            if let f = parent.focus, f.wrappedValue != on { f.wrappedValue = on }
             parent.onFocus?(on)
             // once more when the keyboard is up (its own wait: the caret's next move doesn't call it off)
             if on { Task { [weak self] in try? await Task.sleep(for: .milliseconds(450)); self?.revealSoon(after: 0) } }
@@ -139,6 +209,8 @@ private struct RichFieldView: UIViewRepresentable {
 final class RichFieldBox: UIView, UIGestureRecognizerDelegate {
     private weak var web: UIView?
     var onTapBelow: (() -> Void)?
+    /// the page is there to take its own taps
+    var loaded: () -> Bool = { true }
     var contentHeight: CGFloat = 0 { didSet { if oldValue != contentHeight { setNeedsLayout() } } }
 
     func attach(_ w: UIView) {
@@ -174,9 +246,12 @@ final class RichFieldBox: UIView, UIGestureRecognizerDelegate {
 
     @objc private func tapped() { onTapBelow?() }
 
-    /// Only taps under the page's words: the page takes its own.
+    /// Only taps under the page's words, the page takes its own; while it still loads, every tap.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard let web else { return true }
+        guard let web, loaded() else { return true }
         return !web.frame.contains(touch.location(in: self))
     }
+
+    /// Beside WebKit's own recognizers, which take the touch first and do nothing with it until the page is there.
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { !loaded() }
 }

@@ -66,7 +66,10 @@ class AllPapersTests: XCTestCase {
         XCTAssertTrue(reach(exams), "Exams is off the screen")
         exams.tap()
         let all = el("exams-all-papers")
-        guard all.waitForExistence(timeout: 20) else {
+        XCTAssertTrue(app.buttons["road-paper"].firstMatch.waitForExistence(timeout: 20), "Exams didn't open")
+        // All papers is read after the exams, and stands under the road
+        _ = all.waitForExistence(timeout: 5)
+        guard reach(all) else {
             // this device's core is older than the laptop's: no allPapers, so no row
             shot("all-papers-older-core")
             return
@@ -80,7 +83,7 @@ class AllPapersTests: XCTestCase {
         shot("all-papers")
         XCTAssertTrue(reach(row), "the first paper is off the screen")
         row.tap()
-        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 20), "the row didn't open its subject's bank")
+        XCTAssertTrue(el("bank-make-test").waitForExistence(timeout: 20), "the row didn't open its paper in the bank")
         XCTAssertTrue(el("bank-paper-title").waitForExistence(timeout: 10), "the bank didn't open at that paper")
         shot("all-papers-bank")
     }

@@ -65,6 +65,8 @@ public enum DayLayout {
         public var depth: Int
         /// Minutes from its start until something lies over it (its whole length when nothing does): the room its words have.
         public var bare: Int
+        /// Leaves `moreWidth` free at the right, for the "+2" beside it.
+        public var beside = false
         /// What is drawn over what: the higher one on top.
         public var level: Int { depth * 10 + column }
     }
@@ -75,7 +77,31 @@ public enum DayLayout {
     /// The Calendar's blocks as the laptop lays them (nexus `desktop/src/screens/Calendar.tsx` `lay`, Dec 22 2026): side by side where
     /// they start close together, and one that starts `headMinutes` or more after the blocks still running lies over them, one step
     /// in, at nearly the day's whole width. In start order, longer first at the same start.
-    public static func stack(_ spans: [Span], minLength: Int = 20) -> [Stacked] {
+    public static func stack(_ spans: [Span], minLength: Int = 20) -> [Stacked] { lay(spans, minLength: minLength).placed }
+
+    /// What found no room to be read beside the others at a time: one "+2" at the day's right, over its own minutes.
+    public struct More: Equatable, Identifiable, Sendable {
+        public var start: Int
+        public var end: Int
+        public var ids: [String]
+        public var id: String { ids.first ?? "" }
+        public init(start: Int, end: Int, ids: [String]) { self.start = start; self.end = end; self.ids = ids }
+    }
+
+    public struct Laid: Equatable {
+        public var placed: [Stacked]
+        public var more: [More]
+    }
+
+    /// The room a "+2" takes at the right.
+    public static let moreWidth = 22.0
+
+    /// The narrowest a block may be drawn, in a day this wide, and still say what it is.
+    public static func least(_ width: Double) -> Double { width > 220 ? 84 : 56 }
+
+    /// `stack` in a day `width` points wide, each step in `step` points: where three or more side by side would be too narrow to
+    /// read, the first keep a width that reads and the rest wait behind a "+n" (`More`). No width: everything is placed.
+    public static func lay(_ spans: [Span], minLength: Int = 20, width: Double? = nil, step: Double = 14) -> Laid {
         struct Row { var depth: Int; var members: [Int] }
         let sorted = spans.sorted { a, b in
             a.start != b.start ? a.start < b.start : a.end != b.end ? a.end > b.end : a.id < b.id
@@ -109,9 +135,30 @@ public enum DayLayout {
                 rows.append(Row(depth: out[n].depth, members: [n]))
             }
         }
+        var more: [More] = []
+        var away = Set<Int>()
         for row in rows {
-            let columns = (row.members.map { out[$0].column }.max() ?? 0) + 1
-            for i in row.members {
+            var columns = (row.members.map { out[$0].column }.max() ?? 0) + 1
+            var kept = false
+            if let width {
+                let room = width - Double(row.depth) * step
+                if columns > 2 && room / Double(columns) < least(width) {
+                    columns = max(1, Int(((room - moreWidth) / least(width)).rounded(.down)))
+                    kept = true
+                    let ids = Set(row.members.map { out[$0].id })
+                    for i in row.members where out[i].column >= columns {
+                        away.insert(i)
+                        if let last = more.indices.last, out[i].start < more[last].end, more[last].ids.contains(where: ids.contains) {
+                            more[last].end = max(more[last].end, ends[i])
+                            more[last].ids.append(out[i].id)
+                        } else {
+                            more.append(More(start: out[i].start, end: ends[i], ids: [out[i].id]))
+                        }
+                    }
+                }
+            }
+            for i in row.members where !away.contains(i) {
+                out[i].beside = kept
                 // it runs on to the right until a block beside it needs the room for its own words
                 var right = columns
                 for j in row.members where out[j].column > out[i].column {
@@ -121,15 +168,15 @@ public enum DayLayout {
                 out[i].span = right - out[i].column
             }
         }
-        for i in out.indices {
-            for j in out.indices where out[j].level > out[i].level && out[j].start >= out[i].start && out[j].start < ends[i] {
+        for i in out.indices where !away.contains(i) {
+            for j in out.indices where !away.contains(j) && out[j].level > out[i].level && out[j].start >= out[i].start && out[j].start < ends[i] {
                 // (whether they share any of the width, in whole numbers: left < the other's right, both ways)
                 let a = out[i], b = out[j]
                 let apart = a.column * b.columns >= (b.column + b.span) * a.columns || b.column * a.columns >= (a.column + a.span) * b.columns
                 if !apart { out[i].bare = min(out[i].bare, b.start - a.start) }
             }
         }
-        return out
+        return Laid(placed: out.indices.filter { !away.contains($0) }.map { out[$0] }, more: more)
     }
 
     /// The part of [start, end) that falls on `day` (`YYYY-MM-DD`, midnight to midnight), in minutes; nil when none does.

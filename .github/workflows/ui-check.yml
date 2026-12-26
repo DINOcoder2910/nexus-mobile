@@ -171,10 +171,7 @@ jobs:
       - name: NexusCore tests (data folder, YAML edits, planning)
         run: |
           sh tools/ci/intel_core.sh
-          STATUS=0; swift test --package-path Packages/NexusCore > test.log 2>&1 || STATUS=$?
-          grep -E "error:|failed \(" test.log | head -n 80 || true
-          grep -E "Executed [0-9]+ tests" test.log | tail -n 1 || true
-          exit $STATUS
+          bash tools/ci/core_tests.sh
 
   # On an arm64 Mac: an Intel one can't run them (Dec 23 2026: 5 minutes to start an iPhone, 40 seconds to open Settings in it, and an iPad
   # froze the whole Mac). When GitHub has none to give, ui-macs.yml asks again.
@@ -240,7 +237,7 @@ jobs:
           SAMPLE: ${{ contains(github.event.head_commit.message, '[ui-sample]') && 'yes' || 'no' }}
         run: bash tools/ci/ui_run.sh pad "${{ steps.sim.outputs.pad }}" "$PAD" "$SKIP"
 
-      - name: Freeze reports the app wrote
+      - name: Freeze and crash reports from the iPad
         if: always() && steps.turn.outcome == 'success'
         run: |
           for f in samples/*.txt; do
@@ -250,8 +247,7 @@ jobs:
             awk '/Thread_[0-9]+.*com.apple.main-thread/{on=1} on{print; n++} n>=90{exit}' "$f" | cut -c1-220
           done
           [ "$PAD" = NONE ] && exit 0
-          DATA=$(xcrun simctl get_app_container "${{ steps.sim.outputs.pad }}" app.nexus.mobile data 2>/dev/null || true)
-          for f in "$DATA"/Documents/nexus-data/diagnostics/*.txt; do [ -f "$f" ] && { echo "=================== $f"; cat "$f"; }; done; true
+          bash tools/ci/why_stopped.sh pad "${{ steps.sim.outputs.pad }}"
 
       # on the same Mac from the same build, when the plan gave it iPhone tests too: the iPad makes room for it
       - name: Run the iPhone tests
@@ -266,6 +262,15 @@ jobs:
             xcrun simctl privacy "$UDID" grant calendar app.nexus.mobile || true
           fi
           bash tools/ci/ui_run.sh phone "$UDID" "$PHONE" "$SKIP"
+
+      # why the app quit, also when the test passed on its second try (the result bundle is only kept when one fails twice)
+      - name: Crash reports
+        if: always() && steps.turn.outcome == 'success'
+        run: python3 tools/ci/crashes.py || true
+      - name: Freeze and crash reports from the iPhone
+        if: always() && steps.turn.outcome == 'success'
+        run: |
+          [ "$PHONE" = NONE ] || bash tools/ci/why_stopped.sh phone "${{ steps.sim.outputs.phone }}"
 
       - name: Screenshots (the failures' also in the log, as base64)
         if: always() && steps.turn.outcome == 'success'
@@ -304,6 +309,7 @@ jobs:
             where-time-goes.txt
             pad.log
             phone.log
+            crashes
           retention-days: 14
 
       # the whole result bundles only when a test failed twice (they are large)

@@ -8,6 +8,8 @@ enum RecordingDemo {
     static var on: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestRecordings") }
     /// the stand-in microphone hears nothing (the pill's "No sound" warning, RecordingChip.swift)
     static var silent: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestSilentMic") }
+    /// how long a recording has run when the demo starts it, in seconds (over an hour: the longest time the iPhone's card has to fit)
+    static var already: Double { ProcessInfo.processInfo.arguments.contains("-NexusTestLongRecording") ? 3754 : 754 }
 
     static let transcript = Recordings.Transcript(language: "en-US", engine: "demo", segments: [
         .init(start: 2, end: 9, text: "Thanks for coming in. So you wanted to talk about the counsellor letter?", speaker: "S1"),
@@ -77,6 +79,9 @@ enum RecordingDemo {
         seed(store)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestReadAgain") { readAgain(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSameMeeting") { sameMeeting(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestRecSnip") { snipped(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestWorking") { working(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestLongRecording") { long(store) }
         RecordingService.shared.changed()
         if ProcessInfo.processInfo.arguments.contains("-NexusTestQuick") { WindowRouter.shared.quick = true }
     }
@@ -112,6 +117,54 @@ enum RecordingDemo {
             t: lessonTranscript, pins: classPins)
         put(.meeting, ago: 26 * 60, duration: 36, proposal: meetingProposal, pictures: [], t: transcript)
         AppServices.store.didWrite(touched: [Recordings.dir])
+        store.reload()
+    }
+
+    /// `-NexusTestRecSnip` (UITests/SnipStudyTests): a snip the laptop put into the class while it recorded, as it leaves one: only a
+    /// file in snips/, named by its moment, nothing in recording.json.
+    static func snipped(_ store: NexusStore) {
+        guard let lesson = Recordings.list(store.folder).first(where: { $0.meta.kind == .lesson }), let data = board("E° cell = E° cathode − E° anode") else { return }
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(lesson.path + "/snips/0012.jpg"), data)
+    }
+
+    /// `-NexusTestWorking`: a meeting the laptop recorded and is still turning into words.
+    static func working(_ store: NexusStore) {
+        let start = Date().addingTimeInterval(-12 * 60)
+        let folder = store.folder.appendingPathComponent(Recordings.dir + "/" + Recordings.folderName(started: start, kind: .meeting))
+        var m = Recordings.Meta(id: "working-demo", kind: .meeting, started: start, device: "Laptop")
+        m.duration = 610; m.state = "transcribing"
+        try? FolderAccess.write(folder.appendingPathComponent(Recordings.metaFile), m.json.pretty + "\n")
+        store.reload()
+    }
+
+    /// `-NexusTestLongRecording`: three hours with three voices and thousands of lines, to see that the page stays quick.
+    static func long(_ store: NexusStore) {
+        let start = Date().addingTimeInterval(-5 * 3600)
+        let folder = store.folder.appendingPathComponent(Recordings.dir + "/" + Recordings.folderName(started: start, kind: .meeting))
+        guard !FileManager.default.fileExists(atPath: folder.path) else { return }
+        var m = Recordings.Meta(id: "long-demo", kind: .meeting, started: start, device: Device.name)
+        m.duration = 10800; m.state = "done"; m.language = "en-US"
+        let lines = ["Let's go through the budget for the summer trip line by line.", "The coach is the biggest cost, then the hostel.",
+                     "I can ask two more companies for a price before Monday.", "Yes.", "What did we pay last year for the museum tickets?",
+                     "We decided to keep the group at twenty four, so one coach is enough."]
+        let segments: [Recordings.Segment] = (0..<3600).map { i in
+            let turn = (i / 3) % 5
+            return .init(start: Double(i) * 3, end: Double(i) * 3 + 2.6, text: lines[(i * 7) % lines.count], speaker: turn < 2 ? "S1" : turn < 4 ? "S2" : "S3")
+        }
+        let t = Recordings.Transcript(language: "en-US", engine: "demo", segments: segments)
+        let day = Days.today()
+        let p = Recordings.Proposal(title: "Summer trip planning", subject: nil, people: ["Maya", "Mr Okafor"], speakers: ["S1": "Mr Okafor", "S2": "Maya", "S3": "You"],
+                                    summary: "The trip keeps to twenty four people on one coach. Two more prices are needed before Monday.",
+                                    decisions: ["Keep the group at twenty four, one coach is enough"],
+                                    tasks: [.init(title: "Ask two more coach companies for a price", due: Days.add(day, 4), at: 2400),
+                                            .init(title: "Find last year's museum tickets", due: nil, at: 2460),
+                                            .init(title: "Send the budget to Mr Okafor", due: Days.add(day, 5), at: 7400)],
+                                    dates: [.init(what: "Trip meeting", date: Days.add(day, 7), time: "16:00", at: 10500)],
+                                    model: "claude-sonnet-5-5", made: Recordings.iso(Date()),
+                                    waiting: [.init(title: "Send the hostel's offer", who: "Maya", due: Days.add(day, 3), at: 2520)])
+        try? FolderAccess.write(folder.appendingPathComponent(Recordings.metaFile), m.json.pretty + "\n")
+        try? FolderAccess.write(folder.appendingPathComponent(Recordings.transcriptFile), t.json.pretty + "\n")
+        try? FolderAccess.write(folder.appendingPathComponent(Recordings.proposalFile), p.json.pretty + "\n")
         store.reload()
     }
 

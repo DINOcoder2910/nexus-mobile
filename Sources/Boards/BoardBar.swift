@@ -39,6 +39,9 @@ final class BoardBar: UIView {
     /// Wide but not wide enough for everything in one top row (a board beside a second pane, the markscheme or a clean PDF):
     /// the page and zoom pills move to the right of the row under it, and "Draw ▾" stands in for the name and the switch.
     var tight = false { didSet { if tight != oldValue { refresh() } } }
+    /// room for the tabs' button too (the sidebar closed); narrower, it is only in the board's menu
+    var roomy = false { didSet { if roomy != oldValue { refresh() } } }
+    static let roomyWidth: CGFloat = 1000
     static let tightWidth: CGFloat = 780 // under a portrait iPad (820, 834), over a board beside a pane (about 700)
 
     weak var board: BoardController?
@@ -54,9 +57,13 @@ final class BoardBar: UIView {
     let rowScroll = UIScrollView()
     let rowStack = UIStackView()
     let rightStack = UIStackView()
-    let titleButton = UIButton(type: .system)
-    let pagePill = UIButton(type: .system)
-    let zoomPill = UIButton(type: .system)
+    let titleButton = BarButton(type: .system)
+    let pagePill = BarButton(type: .system)
+    let zoomPill = BarButton(type: .system)
+    /// The buttons with no room on the bar at this width: in the menu for now (BoardBar+Layout.swift).
+    var overflow: [String] = []
+    /// The width the top row was last built for.
+    var fitted: CGFloat = 0
     /// The last page place worked out for the page arrows (BoardBar+Modes pageArrows): board, when, "3 of 12"
     static var placeCache: (path: String, at: Date, place: (at: Int, of: Int)?)?
     private let line = UIView()
@@ -159,6 +166,7 @@ final class BoardBar: UIView {
         rowScroll.setContentCompressionResistancePriority(.init(300), for: .horizontal)
         rowScroll.setContentHuggingPriority(.init(260), for: .horizontal)
         setUpModes() // BoardBar+Modes.swift: the switch, swiping the bar to fold it
+        NotificationCenter.default.addObserver(self, selector: #selector(layoutEdited), name: BoardBarLayout.changed, object: nil)
         phonePill.bar = self
     }
 
@@ -174,7 +182,7 @@ final class BoardBar: UIView {
         // the kit: a picked tool rests on a tone, in ink, not on the accent's tint
         if selected { c.background.backgroundColor = Kit.ui.hover }
         c.baseForegroundColor = Kit.ui.ink
-        let b = UIButton(configuration: c, primaryAction: UIAction { _ in action() })
+        let b = BarButton(configuration: c, primaryAction: UIAction { _ in action() })
         b.accessibilityLabel = label
         if selected { b.accessibilityTraits.insert(.selected) } // VoiceOver says which tool is on
         b.toolTip = label
@@ -186,7 +194,7 @@ final class BoardBar: UIView {
         var c = UIButton.Configuration.plain()
         c.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
         c.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 9, bottom: 8, trailing: 9)
-        let b = UIButton(configuration: c)
+        let b = BarButton(configuration: c)
         b.menu = menu
         b.showsMenuAsPrimaryAction = true
         b.accessibilityLabel = label
@@ -212,7 +220,7 @@ final class BoardBar: UIView {
     }
 
     func colorDot(_ hex: String, selected: Bool, action: @escaping () -> Void, edit: @escaping () -> Void) -> UIView {
-        let b = UIButton(type: .custom)
+        let b = BarButton(type: .custom)
         b.translatesAutoresizingMaskIntoConstraints = false
         b.widthAnchor.constraint(equalToConstant: 30).isActive = true
         b.heightAnchor.constraint(equalToConstant: 30).isActive = true
@@ -244,7 +252,7 @@ final class BoardBar: UIView {
     func widthDot(_ size: CGFloat, selected: Bool, name: String = "Width", hold: (() -> Void)? = nil, action: @escaping () -> Void) -> UIView {
         var c = selected ? UIButton.Configuration.tinted() : UIButton.Configuration.plain()
         c.cornerStyle = .capsule
-        let b = UIButton(configuration: c, primaryAction: UIAction { _ in action() })
+        let b = BarButton(configuration: c, primaryAction: UIAction { _ in action() })
         b.translatesAutoresizingMaskIntoConstraints = false
         b.widthAnchor.constraint(equalToConstant: 32).isActive = true
         b.heightAnchor.constraint(equalToConstant: 32).isActive = true
@@ -282,7 +290,7 @@ final class BoardBar: UIView {
         c.imagePadding = 5
         c.cornerStyle = .capsule
         c.buttonSize = .small
-        return UIButton(configuration: c, primaryAction: UIAction { _ in action() })
+        return BarButton(configuration: c, primaryAction: UIAction { _ in action() })
     }
 
     /// A pill that shows an option's choice (`show` words it); its menu, titled with the option, picks another.
@@ -296,7 +304,7 @@ final class BoardBar: UIView {
         c.imagePadding = 4
         c.cornerStyle = .capsule
         c.buttonSize = .small
-        let b = UIButton(configuration: c)
+        let b = BarButton(configuration: c)
         b.menu = UIMenu(title: option, children: choices.map { name, value in
             UIAction(title: name, state: value == current ? .on : .off) { [weak self] _ in
                 set(value)
@@ -319,6 +327,13 @@ final class BoardBar: UIView {
         for v in s.arrangedSubviews { s.removeArrangedSubview(v); v.removeFromSuperview() }
     }
 
+    /// A board just made could come up with Draw, Insert, View stretched over the whole top row, Undo and the rest pushed off it,
+    /// until something built the bar again (seen in the tutor's UI pictures since Dec 22 2026; why is not known).
+    func settle() {
+        guard !compact, modePill.window != nil, modePill.bounds.width > 360 else { return }
+        refresh()
+    }
+
     /// Builds the rows again from the board's state (a tool, colour or selection changed).
     func refresh() {
         guard let b = board else { return }
@@ -330,8 +345,9 @@ final class BoardBar: UIView {
         let tools = BoardTools.shared
         let t = tools.tool
         if t.inks {
-            let colors = tools.colors(t)
-            for (i, hex) in colors.enumerated() {
+            let colors = tools.colors(t), layout = BoardBarLayout.shared.now
+            for i in BarLayout.shown(pill ? nil : layout.colors, of: colors.count, picked: tools.colorIndex(t)) {
+                let hex = colors[i]
                 rowStack.addArrangedSubview(colorDot(hex, selected: tools.colorIndex(t) == i, action: { [weak b] in
                     tools.setColorIndex(t, i)
                     b?.toolChanged()
@@ -339,7 +355,7 @@ final class BoardBar: UIView {
             }
             rowStack.addArrangedSubview(divider())
             // six widths, Extra fine to Extra bold: the dot grows a step at a time, whatever the tool's sizes
-            for i in BoardTools.widths(t).indices {
+            for i in BarLayout.shown(pill ? nil : layout.sizes, of: BoardTools.widths(t).count, picked: tools.widthIndex(t)) {
                 rowStack.addArrangedSubview(widthDot(3 + CGFloat(i) * 3, selected: tools.widthIndex(t) == i, name: BoardTools.widthNames[i],
                                                      hold: { [weak b] in b?.editSize(t, i) }) { [weak b] in
                     tools.setWidthIndex(t, i)
@@ -362,7 +378,7 @@ final class BoardBar: UIView {
                 c.title = tools.penKind.title
                 c.cornerStyle = .capsule
                 c.buttonSize = .small
-                let k = UIButton(configuration: c)
+                let k = BarButton(configuration: c)
                 k.menu = UIMenu(children: kinds)
                 k.showsMenuAsPrimaryAction = true
                 rowStack.addArrangedSubview(k)

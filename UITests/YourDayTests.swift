@@ -1,4 +1,4 @@
-// covers: Sources/Screens/YourDay.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore, NC/PlaceLink.swift
+// covers: Sources/Screens/{YourDay,ShutdownSheet}.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore, NC/PlaceLink.swift
 import XCTest
 
 /// Your day on the iPad (Dec 4 2026): the morning plan, the evening shutdown and the finals' countdown on Today and Home, Needs
@@ -24,6 +24,18 @@ final class YourDayTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// Scrolls Today until `e` is on screen, down first, then back up (the finals stand under the list since Dec 23 2026).
+    func bring(_ e: XCUIElement) {
+        let page = app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch
+        for down in [true, false] {
+            var n = 0
+            while !(e.exists && e.isHittable) && n < 12 {
+                if down { page.swipeUp(velocity: .slow) } else { page.swipeDown(velocity: .slow) }
+                n += 1
+            }
+        }
+    }
+
     func sidebar(_ name: String) {
         let b = app.buttons[name].firstMatch.exists ? app.buttons[name].firstMatch : app.staticTexts[name].firstMatch
         XCTAssertTrue(b.waitForExistence(timeout: 10), "the sidebar has no \(name)")
@@ -32,6 +44,8 @@ final class YourDayTests: XCTestCase {
 
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
+        // (a class before this one can leave the simulator on its side, where the strip is under the first screen)
+        XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestYourDay"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
@@ -47,6 +61,8 @@ final class YourDayTests: XCTestCase {
         let plan = el("final-plan")
         XCTAssertTrue(plan.exists, "the exam has no Plan revision")
         if !dark && plan.isEnabled {
+            bring(plan)
+            shot("your-day-finals")
             plan.tap()
             XCTAssertTrue(el("final-unplan").waitForExistence(timeout: 10), "Plan revision planned nothing (no Undo)")
             shot("your-day-plan-revision")
@@ -66,7 +82,7 @@ final class YourDayTests: XCTestCase {
 
         el("shutdown-strip").tap()
         XCTAssertTrue(app.staticTexts["Evening shutdown"].firstMatch.waitForExistence(timeout: 10), "the shutdown didn't open")
-        XCTAssertTrue(app.staticTexts["Done today"].firstMatch.exists || app.staticTexts["DONE TODAY"].firstMatch.exists, "the shutdown has no Done today")
+        XCTAssertTrue(el("shutdown-done").exists, "the shutdown's sky doesn't say what was done")
         // Dec 7: a still-open row says when it is due today or tomorrow, and the one due today comes first (the hook's deadlines)
         let dueToday = el("shutdown-due-smpb")
         let dueTomorrow = el("shutdown-due-smp8")
@@ -77,7 +93,7 @@ final class YourDayTests: XCTestCase {
         }
         sleep(1)
         shot("your-day-shutdown-\(mode)")
-        app.buttons["Later"].firstMatch.tap()
+        app.buttons["Not yet"].firstMatch.tap()
         sleep(1)
 
         XCTAssertTrue(el("finals-dates").waitForExistence(timeout: 5), "the finals have no Exam dates")
@@ -142,10 +158,11 @@ final class YourDayTests: XCTestCase {
         // a school invite on it still waits on his answer (the laptop's invites.rs): said on the card, with Open in Outlook
         XCTAssertTrue(el("paper-day-invite").waitForExistence(timeout: 5), "the paper day card doesn't say the invite waits")
         XCTAssertTrue(el("exam-note").waitForExistence(timeout: 5), "the ask has no line to type")
-        el("exam-note").tap()
-        el("exam-note").typeText("Ran out of time on 1B.")
+        bring(el("exam-note"))
+        writeWords("Ran out of time on 1B.", in: "exam-note", app)
         sleep(1)
         shot("paper-day-today")
+        bring(el("exam-felt-okay"))
         el("exam-felt-okay").tap()
         let ask = el("finals-ask")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: ask)
@@ -208,7 +225,7 @@ final class YourDayPhoneTests: XCTestCase {
         shot("phone-your-day-shutdown-\(mode)")
 
         // Dec 7: Home's Needs you has To confirm on the iPhone too (the hook's Schoology assignment and WhatsApp deadline)
-        app.buttons["Later"].firstMatch.tap()
+        app.buttons["Not yet"].firstMatch.tap()
         sleep(1)
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 10), "no Go tab")

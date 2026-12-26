@@ -15,12 +15,13 @@ public enum RustCore {
         (json(text)?.array ?? []).map { ($0["problem"]?.string ?? "", $0["text"]?.string ?? "") }
     }
 
-    /// The core's events (a JSON array of `{"say", "n"}` and `{"step"}`) as TutorEvents. A step the core passed is read into a
+    /// The core's events (a JSON array of `{"say", "n"}`, `{"step"}` and `{"drawing"}`) as TutorEvents. A step the core passed is read into a
     /// TutorStep by TutorSteps.check, which keeps a clean step as it is; one the iPad can't draw goes to `refused`.
     static func events(_ text: String, refused: inout [(problem: String, text: String)]) -> [TutorEvent] {
         var out: [TutorEvent] = []
         for e in json(text)?.array ?? [] {
             if let s = e["say"]?.string { out.append(.say(s, n: Int(e["n"]?.number ?? 0))); continue }
+            if let t = e["drawing"]?.string { out.append(.drawing(t)); continue }
             guard let raw = e["step"] else { continue }
             let r = TutorSteps.check(raw)
             if let s = r.step { out.append(.step(s)) } else { refused.append((r.problem ?? "refused", String(raw.text.prefix(200)))) }
@@ -42,14 +43,30 @@ public enum RustCore {
     /// The drawing steps' guide, as the laptop sends it.
     public static var stepsPrompt: String { tutorStepsPrompt() }
 
-    /// The widgets the iPad draws as pictures (vectors, forces, circuit, econ, titration) and the answer-quality rules, from the core.
-    public static var pictureWidgetsPrompt: String { tutorPictureWidgetsPrompt() }
+    /// The iPad's and iPhone's drawing guide: the plain steps, the widgets, the live cards, `<draw>` and the quality rules.
+    public static var iPadStepsPrompt: String { tutorIpadStepsPrompt() }
+    /// Their tutor's whole system prompt (nexus core tutor/prompt.rs), and the laptop's.
+    public static func iPadSystemPrompt(name: String) -> String { tutorIpadSystemPrompt(name: name) }
+    public static func systemPrompt(name: String, stepsGuide: String?) -> String { tutorSystemPrompt(name: name, stepsGuide: stepsGuide) }
+    /// A turn's `<live-models>` block, of the lines the live page gives of its models: the subject's own ("" for none).
+    public static func liveModels(_ lines: [String], subject: String?) -> String { tutorLiveModels(lines: lines, subject: subject) }
+    /// What Claude is asked to mend a drawing it wrote, and the code in its answer (nil when there is none in it).
+    public static func drawFixPrompt(code: String, problem: String) -> (system: String, ask: String) {
+        let p = tutorDrawFixPrompt(code: code, problem: problem)
+        return (p.first ?? "", p.last ?? "")
+    }
+    public static func drawFixed(_ reply: String) -> String? { tutorDrawFixed(reply: reply) }
+    /// The Spanish tutor's opening (who it is, how it teaches) and how its message is drawn, the laptop's words.
+    public static let spanishTutor: (lead: String, parts: String) = { let p = tutorSpanishPrompt(); return (p.first ?? "", p.last ?? "") }()
+    /// The recipes kept in the data folder: `keepRecipes` tells the core of the file's text, and Demos and the turn's list have them.
+    public static let recipesFile = ToolCatalog.dir + "/tutor-recipes.json"
+    public static func keepRecipes(_ file: String?) { tutorRecipesKept(file: file ?? "") }
 
     /// Which model answers on Auto (the laptop's rule, dev/shared/tutor autoModel): Opus for a worked solution, an exam question,
     /// Check my work or a picture of a question; else Sonnet.
     public static func autoModel(words: String, check: Bool, image: Bool) -> String { tutorAutoModel(words: words, check: check, image: image) }
 
-    // MARK: the recipe banks (nexus core tutor/recipes.rs: the 75 of the laptop's 100 built-in recipes the iPad draws)
+    // MARK: the recipe banks (nexus core tutor/recipes.rs: the laptop's built-in recipes, less any with a 3D model file, and the kept ones)
 
     /// One recipe as Demos lists it.
     public struct Recipe: Equatable, Identifiable {

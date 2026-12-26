@@ -17,7 +17,12 @@ struct EnglishHome: View {
     @State private var filter = English.Filter()
     var lib: EnglishLibrary { .shared }
 
-    enum Tab: String, CaseIterable, Identifiable { case quotes = "Quotes", map = "Map", paper1 = "Paper 1", types = "Types", skills = "Skills", essays = "Essays"; var id: String { rawValue } }
+    enum Tab: String, CaseIterable, Identifiable { case quotes = "Quotes", map = "Map", paper1 = "Paper 1", types = "Types", skills = "Skills", essays = "Essays"; var id: String { rawValue }
+        /// the tab's key on Study's shelf
+        var shelfKey: String {
+            switch self { case .quotes: "english"; case .map: "english-map"; case .paper1: "english-p1"; case .types: "english-types"; case .skills: "english-skills"; case .essays: "english-p2" }
+        }
+    }
 
     /// `start`: the tab it opens on (Study's shelf goes straight to one)
     init(workstreamId: String, start: Tab = .quotes) {
@@ -45,9 +50,8 @@ struct EnglishHome: View {
         }
         .frame(maxWidth: 980)
         .frame(maxWidth: .infinity)
-        .navigationTitle(lib.workstream(workstreamId).map { "English · \($0.name)" } ?? "English")
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: store.snapshot.loadedAt) { lib.refreshIfChanged(store) }
+        .studyTool("English", id: workstreamId, here: tab.shelfKey)
+        .task(id: store.snapshot.loadedAt) { await lib.refreshSoon(store) }
         .alert("English", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
             Button("OK") { lib.problem = nil }
         } message: { Text(lib.problem ?? "") }

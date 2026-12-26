@@ -32,7 +32,7 @@ final class FolderTests: XCTestCase {
         XCTAssertEqual(lab4.note, "Goggles and gloves.\nAsk the technician about the acid.\n")
         XCTAssertEqual(lab4.workstream, "beta")
         XCTAssertEqual(s.tasks["lab3"]?.plan, [PlanEntry(day: "2026-11-02", time: "15:00")])
-        XCTAssertEqual(s.tasks["lab7"]?.waitingOn, "Ms Settle")
+        XCTAssertEqual(s.tasks["lab7"]?.waitingOn, "Ms Sutton")
         XCTAssertEqual(s.tasks["lab7"]?.waitingSince, "2026-10-26")
         XCTAssertEqual(s.tasks["lab5"]?.doneOn, "2026-10-27")
         XCTAssertEqual(s.tasks["pz53"]?.done, true)
@@ -272,6 +272,8 @@ final class FolderTests: XCTestCase {
         XCTAssertEqual(Days.relative("2026-11-10", today: "2026-11-11"), "Yesterday")
         XCTAssertEqual(Days.relative("2026-11-13", today: "2026-11-11"), "Fri")
         XCTAssertEqual(Days.label("2026-11-11"), "Wed 11 Nov")
+        XCTAssertEqual(Days.past("2026-11-05", today: "2026-11-11"), "Thu")
+        XCTAssertEqual(Days.past("2026-11-04", today: "2026-11-11"), "4 Nov") // a week ago: not "Wed"
     }
 
     func testPlanning() throws {

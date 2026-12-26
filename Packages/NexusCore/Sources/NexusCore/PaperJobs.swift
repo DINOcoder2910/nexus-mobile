@@ -6,6 +6,8 @@ import Foundation
 /// the laptop's Running now row (`desktop/src/shell/RunningRow.tsx` paperWords) and this app's Running now rows.
 public struct PaperJob: Equatable, Sendable {
     public var id: String
+    /// "snip": one question snipped off the screen, not photos of papers (Dec 24 2026)
+    public var kind: String
     /// queued, reading, done or failed
     public var status: String
     public var subject: String
@@ -20,9 +22,9 @@ public struct PaperJob: Equatable, Sendable {
     public var added: Date?
     public var finished: Date?
 
-    public init(id: String, status: String, subject: String = "", subjectName: String = "", photos: Int = 0, papers: Int = 0,
+    public init(id: String, kind: String = "", status: String, subject: String = "", subjectName: String = "", photos: Int = 0, papers: Int = 0,
                 papersDone: Int = 0, questions: Int = 0, firstPath: String? = nil, error: String = "", added: Date? = nil, finished: Date? = nil) {
-        self.id = id; self.status = status; self.subject = subject; self.subjectName = subjectName; self.photos = photos
+        self.id = id; self.kind = kind; self.status = status; self.subject = subject; self.subjectName = subjectName; self.photos = photos
         self.papers = papers; self.papersDone = papersDone; self.questions = questions; self.firstPath = firstPath; self.error = error
         self.added = added; self.finished = finished
     }
@@ -31,11 +33,21 @@ public struct PaperJob: Equatable, Sendable {
 
     public var going: Bool { status == "queued" || status == "reading" }
 
+    public var isSnip: Bool { kind == "snip" }
+
     private var into: String { subjectName.isEmpty ? "the question bank" : "\(subjectName)'s question bank" }
     private static func n(_ k: Int, _ w: String) -> String { k == 1 ? "1 \(w)" : "\(k) \(w)s" }
 
     /// The row's words, as the laptop's: "3 photos waiting for Claude", "2 of 3 papers sorted", "3 papers filed", …
     public var label: String {
+        if isSnip {
+            switch status {
+            case "queued": return "Snipped question waiting for Claude"
+            case "reading": return "Reading your snipped question"
+            case "done": return "\(Self.n(questions, "question")) filed"
+            default: return "Couldn't file the snipped question"
+            }
+        }
         switch status {
         case "queued": return "\(Self.n(photos, "photo")) waiting for Claude"
         case "reading": return papers == 0 ? "Claude is reading \(Self.n(photos, "photo"))" : "\(papersDone) of \(papers) papers sorted"
@@ -45,6 +57,13 @@ public struct PaperJob: Equatable, Sendable {
     }
 
     public var detail: String {
+        if isSnip {
+            switch status {
+            case "queued", "reading": return "For \(into)"
+            case "done": return subjectName.isEmpty ? "Question bank" : "\(subjectName)'s question bank"
+            default: return error.isEmpty ? "Snip it again to try once more" : error
+            }
+        }
         switch status {
         case "queued": return "For \(into)"
         case "reading": return papers == 0 ? "For \(into)" : "Claude, into \(into)"
@@ -58,7 +77,7 @@ public struct PaperJob: Equatable, Sendable {
         guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let id = o["id"] as? String, !id.isEmpty else { return nil }
         let papers = o["papers"] as? [[String: Any]] ?? []
         return PaperJob(
-            id: id, status: o["status"] as? String ?? "", subject: o["subject"] as? String ?? "", subjectName: o["subjectName"] as? String ?? "",
+            id: id, kind: o["kind"] as? String ?? "", status: o["status"] as? String ?? "", subject: o["subject"] as? String ?? "", subjectName: o["subjectName"] as? String ?? "",
             photos: (o["photos"] as? [Any])?.count ?? 0, papers: papers.count,
             papersDone: papers.filter { $0["done"] as? Bool == true }.count,
             questions: papers.reduce(0) { $0 + (($1["questions"] as? NSNumber)?.intValue ?? 0) },

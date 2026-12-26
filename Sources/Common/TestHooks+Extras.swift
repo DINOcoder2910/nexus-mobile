@@ -7,6 +7,25 @@ import NexusCore
 /// Both make the hub's answers up (HubAsk.test), so nothing reaches a network.
 extension TestHooks {
     nonisolated static var extras: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestExtras") }
+    /// `-NexusTestSnipBank` (UITests/SnipStudyTests): the subjects with a question bank, for the scissors menu, whatever core is built in
+    nonisolated static var snipBankDemo: [String]? {
+        ProcessInfo.processInfo.arguments.contains("-NexusTestSnipBank") ? ["chemistry-hl", "physics-hl"] : nil
+    }
+
+    /// `-NexusTestLens` (UITests/SnipStudyTests): what the laptop's `lens` answers for "oxidation" (lensstudy.rs), whatever core is built in
+    nonisolated static func lensDemo(_ q: String) -> JSONValue? {
+        guard ProcessInfo.processInfo.arguments.contains("-NexusTestLens"), q.lowercased().hasPrefix("oxid") else { return nil }
+        return try? JSONValue.parse(#"""
+        {"q":"oxidation","cards":[],"lessons":[
+          {"subject":{"id":"chemistry-hl","name":"Chemistry HL"},"id":"sample-redox","title":"Electron transfer reactions","unit":"R3.2","unitTitle":"Electron transfer",
+           "section":"Oxidation states","at":"learn:sample-redox~at:Oxidation%20states","done":true,
+           "pieces":[{"t":"The ","hit":false},{"t":"oxidation","hit":true},{"t":" state goes up when electrons are lost","hit":false}]}],
+         "questions":[
+          {"subject":{"id":"chemistry-hl","name":"Chemistry HL"},"paper":"classes/chemistry-hl/files/Chem Sheets/Redox test.pdf","title":"Redox test","q":"3","label":"Question 3",
+           "marks":2,"mark":null,"done":false,"at":"","pieces":[{"t":"Deduce the ","hit":false},{"t":"oxidation","hit":true},{"t":" state of manganese in MnO4-","hit":false}]}]}
+        """#)
+    }
+
     /// `-NexusTestMeaning`: a made-up hub answers the G14's search by meaning (GoAnywhereUITests), nothing reaches a network
     nonisolated static var meaningDemo: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestMeaning") }
     nonisolated static var extrasTask: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestExtrasTask") }
@@ -46,9 +65,9 @@ extension TestHooks {
             try? FolderAccess.write(ship.appendingPathComponent("control.json"),
                                     #"{"format":"nexus-shipping/1","at":"\#(iso(600))","by":"laptop","g14":{"mode":"cycle","high":90,"low":20},"duo":{"mode":"on","level":2,"sleepAllIn":true}}"#)
             try? FolderAccess.write(ship.appendingPathComponent("g14.json"),
-                                    #"{"at":"\#(iso(60))","mode":"cycle","phase":"full","battery":{"percent":72,"ac":true},"lanes":4,"waits":"","running":{"names":["c8ghjr"],"title":"Show what runs on the G14","started":"\#(iso(660))"},"tries":{"mhig79":{"since":"\#(iso(27 * 3600))","fails":2,"last":"\#(iso(3600))"},"a6qrvt":{"since":"\#(iso(53 * 3600))","fails":1,"last":"\#(iso(3 * 3600))"}}}"#)
+                                    #"{"at":"\#(iso(60))","mode":"cycle","phase":"full","battery":{"percent":72,"ac":true},"lanes":4,"live":{"here":3,"shared":12,"at":"\#(iso(60))"},"waits":"","running":{"names":["c8ghjr"],"title":"Show what runs on the G14","started":"\#(iso(660))"},"tries":{"mhig79":{"since":"\#(iso(27 * 3600))","fails":2,"last":"\#(iso(3600))"},"a6qrvt":{"since":"\#(iso(53 * 3600))","fails":1,"last":"\#(iso(3 * 3600))"}}}"#)
             try? FolderAccess.write(ship.appendingPathComponent("duo.json"),
-                                    #"{"at":"\#(iso(120))","mode":"light","level":2,"lanes":2,"waits":"","why":"Takes a branch when two or more wait","testing":{"name":"w9dmk1","title":"GitHub on project pages","started":"\#(iso(300))"}}"#)
+                                    #"{"at":"\#(iso(120))","mode":"light","level":2,"lanes":2,"live":{"here":2,"shared":0,"at":"\#(iso(120))"},"waits":"","why":"Takes a branch when two or more wait","testing":{"name":"w9dmk1","title":"GitHub on project pages","started":"\#(iso(300))"}}"#)
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2))
                 if store.task("smp8") != nil { store.openTaskId = "smp8" }

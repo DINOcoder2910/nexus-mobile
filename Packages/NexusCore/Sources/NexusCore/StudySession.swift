@@ -227,17 +227,11 @@ public enum StudyFolder {
     /// A workstream's deck files, sorted as the laptop sorts them (conflict copies left out: they are not data).
     public static func deckPaths(_ root: URL, _ w: Workstream) -> [String] {
         let base = studyPath(w) + "/decks"
-        let dir = root.appendingPathComponent(base)
-        guard let walk = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return [] }
-        var out: [String] = []
-        let prefix = dir.standardizedFileURL.path
-        for case let url as URL in walk {
-            let ext = url.pathExtension.lowercased()
-            guard ext == "yaml" || ext == "yml", (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true else { continue }
-            let rel = String(url.standardizedFileURL.path.dropFirst(prefix.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let out: [String] = FolderScan.paths(root.path + "/" + base).compactMap { rel in
+            let ext = (rel as NSString).pathExtension.lowercased()
+            guard ext == "yaml" || ext == "yml" else { return nil }
             let path = base + "/" + rel
-            if SyncPaths.isConflictCopy(path) || SyncPaths.isIgnored(path) { continue }
-            out.append(path)
+            return SyncPaths.isConflictCopy(path) || SyncPaths.isIgnored(path) ? nil : path
         }
         return out.sorted(by: jsLess)
     }

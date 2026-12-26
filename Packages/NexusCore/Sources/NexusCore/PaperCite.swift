@@ -21,6 +21,10 @@ public struct LibraryPaper: Identifiable, Equatable, Sendable {
     public var forWhat: String
     public var notes: String
     public var read: String
+    /// when it was added to the library ("2026-12-09", or with a time)
+    public var added: String
+    /// the day it was added
+    public var day: String { String(added.prefix(10)) }
 
     public init(_ v: JSONValue) {
         func s(_ k: String) -> String {
@@ -31,6 +35,7 @@ public struct LibraryPaper: Identifiable, Equatable, Sendable {
         id = s("id"); type = s("type"); title = s("title"); year = s("year"); journal = s("journal"); volume = s("volume")
         issue = s("issue"); pages = s("pages"); publisher = s("publisher"); doi = s("doi"); url = s("url"); abstract = s("abstract")
         forWhat = s("for"); notes = s("notes"); read = s("read").isEmpty ? "to read" : s("read")
+        added = s("added")
         authors = (v["authors"]?.array ?? []).compactMap(\.string)
         tags = (v["tags"]?.array ?? []).compactMap(\.string)
     }

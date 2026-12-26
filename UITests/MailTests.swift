@@ -1,4 +1,4 @@
-// covers: Sources/Mail/**, NC/MailBox.swift, NC/MailTimes.swift
+// covers: Sources/Mail/**, NC/{MailBox,MailPeople,MailTimes,MailNeeds}.swift
 import XCTest
 import UIKit
 
@@ -29,6 +29,11 @@ class MailTests: XCTestCase {
         ask.answerIfAsked()
     }
 
+    /// someone on a To, Cc or Bcc line, by their address
+    func chip(_ line: String, _ addr: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", line + "-chip", ", " + addr)).firstMatch
+    }
+
     func shot(_ base: String) {
         let name = phone ? "phone-" + base : base
         print("UISTEP \(Date().timeIntervalSince1970) \(name)")
@@ -44,6 +49,9 @@ class MailTests: XCTestCase {
             let more = app.tabBars.buttons["Go"]
             XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
+        } else {
+            tapSidebarRow("sidebar-mail", in: app)
+            return
         }
         var row = app.buttons["sidebar-mail"].firstMatch
         if !row.waitForExistence(timeout: 15) { row = app.buttons["Mail"].firstMatch }
@@ -72,9 +80,7 @@ class MailTests: XCTestCase {
         shot("mail-1-inbox")
 
         // Duet's list
-        let duet = element("mail-view-flagged")
-        XCTAssertTrue(duet.exists, "no Needs reply")
-        duet.tap()
+        tapView("mail-view-flagged")
         XCTAssertTrue(meeting.waitForExistence(timeout: 10), "Needs reply doesn't list the meeting mail")
         XCTAssertFalse(element("mail-row-t3").exists, "Needs reply lists the class mail")
 
@@ -98,15 +104,11 @@ class MailTests: XCTestCase {
         all.tap()
         let to = app.textFields["mail-to"].firstMatch
         XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
-        let toValue = to.value as? String ?? ""
-        XCTAssertTrue(toValue.contains("office@doshi.example"), "To isn't the sender: \(toValue)")
-        let cc = app.textFields["mail-cc"].firstMatch
-        let ccValue = cc.value as? String ?? ""
-        XCTAssertTrue(ccValue.contains("umaima@example.com") && !ccValue.contains("me@example.com"), "Cc isn't everyone but me: \(ccValue)")
+        XCTAssertTrue(chip("mail-to", "office@fenwick.example").exists, "To isn't the sender")
+        XCTAssertTrue(chip("mail-cc", "robin@example.com").exists && !chip("mail-cc", "me@example.com").exists, "Cc isn't everyone but me")
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "the compose box isn't the rich text box")
-        body.tap()
-        app.typeText("We will be there at **5**.")
+        type("We will be there at **5**.", into: body)
         shot("mail-3-reply-all")
         app.buttons["mail-send"].firstMatch.tap()
         var waits = 0
@@ -141,14 +143,13 @@ class MailTests: XCTestCase {
         launch()
         openMail()
         XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 20), "the meeting mail isn't in the Inbox")
-        let unread = element("mail-chip-unread")
-        XCTAssertTrue(unread.waitForExistence(timeout: 10), "no Unread filter")
-        unread.tap()
+        tapView("mail-chip-unread")
         var waits = 0
         while element("mail-row-t1").exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(element("mail-row-t1").exists, "Unread still lists the read meeting mail")
         XCTAssertTrue(element("mail-row-t3").exists && element("mail-row-t2").exists, "Unread lost the unread mail")
-        element("mail-chip-files").tap()
+        XCTAssertTrue(element("mail-on-unread").exists, "Unread doesn't show as on under the head")
+        tapView("mail-chip-files")
         waits = 0
         while element("mail-row-t2").exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(element("mail-row-t2").exists, "Attachments still lists the newsletter")
@@ -165,13 +166,11 @@ class MailTests: XCTestCase {
         field.tap()
         field.typeText("Class files")
         app.alerts.buttons["Save"].firstMatch.tap()
-        let saved = element("mail-saved")
-        XCTAssertTrue(saved.waitForExistence(timeout: 10), "the saved search doesn't show with the lists")
-        XCTAssertTrue(element("mail-unsave").waitForExistence(timeout: 5), "the search doesn't show as saved")
-        // back to the Inbox, then the saved search again
-        element("mail-view-inbox").tap()
+        XCTAssertTrue(element("mail-unsave").waitForExistence(timeout: 10), "the search doesn't show as saved")
+        // back to the Inbox, then the saved search again, from the lists' menu
+        tapView("mail-view-inbox")
         XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 10), "the Inbox didn't come back")
-        saved.tap()
+        tapView("mail-saved")
         waits = 0
         while element("mail-row-t1").exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(element("mail-row-t1").exists, "the saved search didn't run")
@@ -179,51 +178,41 @@ class MailTests: XCTestCase {
         sleep(1)
         shot("mail-7-saved-search")
         element("mail-unsave").tap()
-        waits = 0
-        while saved.exists && waits < 20 { usleep(500_000); waits += 1 }
-        XCTAssertFalse(saved.exists, "the saved search is still there after removing it")
+        XCTAssertTrue(element("mail-save-search").waitForExistence(timeout: 10), "the search still shows as saved")
+        app.buttons["mail-views"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["mail-view-inbox"].firstMatch.waitForExistence(timeout: 5), "the lists' menu didn't open")
+        XCTAssertFalse(app.buttons["mail-saved"].firstMatch.exists, "the saved search is still in the menu after removing it")
+        app.buttons["mail-view-inbox"].firstMatch.tap()
+        // a filter is taken off by its chip under the head
+        XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 10), "the Inbox didn't come back after the search")
+        tapView("mail-chip-unread")
+        let off = app.buttons["mail-on-unread"].firstMatch
+        XCTAssertTrue(off.waitForExistence(timeout: 10), "Unread isn't on")
+        off.tap()
+        XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 10), "taking Unread off didn't bring the Inbox back")
     }
 
-    /// A list chip along the top (they scroll sideways): dragged into view, then tapped. The drag is by screen points across
-    /// the chips that are on screen now, toward the wanted one by the chips' order (a chip mid-scroll can be "hittable" with an
-    /// empty frame, so no element is swiped).
-    func tapView(_ id: String, among: String = "mail-view-") {
-        let chip = element(id)
-        XCTAssertTrue(chip.waitForExistence(timeout: 10), "no \(id)")
-        var drags = 0
-        while !chip.isHittable && drags < 10 {
-            let chips: [XCUIElement] = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", among)).allElementsBoundByIndex
-            var ids: [String] = []
-            var lo: CGFloat = .greatestFiniteMagnitude
-            var hi: CGFloat = 0
-            var y: CGFloat = 0
-            var seen = -1
-            for (i, c) in chips.enumerated() {
-                ids.append(c.identifier)
-                let f: CGRect = c.frame
-                if f.isEmpty || !c.isHittable { continue }
-                if seen < 0 { seen = i }
-                lo = min(lo, f.minX)
-                hi = max(hi, f.maxX)
-                y = f.midY
-            }
-            guard seen >= 0, let want = ids.firstIndex(of: id) else { break }
-            let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-            // well in from the screen's edges: a drag from the iPhone's left edge goes back a page
-            let right: XCUICoordinate = origin.withOffset(CGVector(dx: min(hi - 10, app.frame.width - 50), dy: y))
-            let left: XCUICoordinate = origin.withOffset(CGVector(dx: max(lo + 10, 50), dy: y))
-            if want > seen { right.press(forDuration: 0.05, thenDragTo: left) } else { left.press(forDuration: 0.05, thenDragTo: right) }
-            usleep(400_000)
-            drags += 1
+    /// One of the head's: a list or a saved search (the lists' menu), a tab (on the row or under More), a filter (Filter's menu).
+    func tapView(_ id: String) {
+        let item = app.buttons[id].firstMatch
+        if !(item.exists && item.isHittable) {
+            let holder = id.hasPrefix("mail-tab-") ? "mail-tabs-more" : id.hasPrefix("mail-chip-") ? "mail-filter" : "mail-views"
+            let menu = app.buttons[holder].firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 10), "no \(holder)")
+            menu.tap()
+            // (a tap is lost now and then on the slow Mac simulator)
+            if !item.waitForExistence(timeout: 5) { menu.tap() }
         }
-        // a chip half under the iPad's sidebar counts as hittable, and a tap at its middle misses: back into sight
-        let edge: CGFloat = phone ? 0 : app.collectionViews["Sidebar"].firstMatch.frame.maxX
-        if chip.frame.minX < edge {
-            let from = chip.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 30, dy: 0))
-            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: edge - chip.frame.minX + 40, dy: 0)))
-            sleep(1)
-        }
-        chip.tap()
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "no \(id)")
+        item.tap()
+    }
+
+    /// Words typed on the compose box's first line (over the email it answers), once the keyboard is up: it comes a moment after the
+    /// tap, and nothing takes the typing before. One tap is enough, also on the first box after Nexus opens, whose page still loads.
+    func type(_ words: String, into body: XCUIElement) {
+        body.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "a tap on the compose box didn't bring the keyboard")
+        app.typeText(words)
     }
 
     /// A button whose words start so (a confirmation dialog's or a menu's).
@@ -273,7 +262,7 @@ class MailTests: XCTestCase {
             subjectField.tap(); subjectField.typeText(subject)
             let body = app.webViews["mail-body"].firstMatch
             XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
-            body.tap(); app.typeText("See you at the lab.")
+            type("See you at the lab.", into: body)
         }
         write("Notes for Monday")
         app.buttons["mail-send-later"].firstMatch.tap()
@@ -333,24 +322,24 @@ class MailTests: XCTestCase {
         element("mail-new").tap()
         let to = app.textFields["mail-to"].firstMatch
         XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
-        to.tap(); to.typeText("dos")
+        to.tap(); to.typeText("fen")
         let hit = element("mail-addr-hit")
-        XCTAssertTrue(hit.waitForExistence(timeout: 10), "no suggestion for dos")
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "no suggestion for fen")
         shot("mail-12-to-suggest")
         hit.tap()
-        XCTAssertTrue((to.value as? String ?? "").contains("office@doshi.example"), "the pick isn't on the To line: \(to.value as? String ?? "")")
+        XCTAssertTrue(chip("mail-to", "office@fenwick.example").waitForExistence(timeout: 5), "the pick isn't a chip on the To line")
         let subject = app.textFields["mail-subject-field"].firstMatch
         subject.tap(); subject.typeText("Shortlist question")
         let body = app.webViews["mail-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
-        body.tap(); app.typeText("Is Friday still on?")
+        type("Is Friday still on?", into: body)
         XCTAssertTrue(element("mail-attach").exists, "no Attach")
         // a template from the laptop goes in at the top, with the first name
         element("mail-templates").tap()
         let tpl = button(startingWith: "Absent today")
         XCTAssertTrue(tpl.waitForExistence(timeout: 5), "no template in the menu")
         tpl.tap()
-        let dear = body.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dear Syanne,'")).firstMatch
+        let dear = body.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dear Sonia,'")).firstMatch
         XCTAssertTrue(dear.waitForExistence(timeout: 5), "the template isn't in the box")
         let typed = body.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Is Friday still on?'")).firstMatch
         XCTAssertTrue(typed.exists, "the typed words went")
@@ -370,6 +359,55 @@ class MailTests: XCTestCase {
         shot("mail-14-remind-snoozed")
     }
 
+    /// People: a chip's card and its role, a typed address, Backspace; Mail's People and a sender's face open the same card.
+    func testMailPeople() {
+        launch()
+        openMail()
+        element("mail-new").tap()
+        let to = app.textFields["mail-to"].firstMatch
+        XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
+        to.tap(); to.typeText("couns")
+        let hit = element("mail-addr-hit")
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "a counsellor isn't found by their role")
+        shot("mail-15-people-suggest")
+        hit.tap()
+        let office = chip("mail-to", "office@fenwick.example")
+        XCTAssertTrue(office.waitForExistence(timeout: 5), "the pick isn't a chip")
+        to.typeText("new.person@else.example ")
+        let new = chip("mail-to", "new.person@else.example")
+        XCTAssertTrue(new.waitForExistence(timeout: 5), "a whole address isn't a chip at the space")
+        shot("mail-16-people-chips")
+        // Backspace in the empty box picks the last chip, then takes it off
+        to.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(new.exists, "one Backspace took the chip off")
+        to.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(new.waitForNonExistence(timeout: 5), "Backspace didn't take the chip off")
+        office.tap()
+        XCTAssertTrue(element("mail-person-name").waitForExistence(timeout: 10), "the chip didn't open their card")
+        XCTAssertTrue(element("mail-person-mail").waitForExistence(timeout: 10), "the card has none of their mail")
+        XCTAssertTrue(element("mail-person-line").label.contains("Counsellor"), "the card doesn't say their role: \(element("mail-person-line").label)")
+        shot("mail-17-people-card")
+        element("mail-person-done").tap()
+        XCTAssertTrue(element("mail-person-name").waitForNonExistence(timeout: 5), "the card stayed")
+        XCTAssertTrue(office.exists, "the mail being written went with the card")
+        // Cc and Bcc open from To's own line, and Send stays in the bar (on the iPhone too)
+        XCTAssertTrue(app.buttons["mail-send"].firstMatch.isHittable, "Send isn't in the bar")
+        element("mail-show-cc").tap()
+        XCTAssertTrue(app.textFields["mail-cc"].firstMatch.waitForExistence(timeout: 5) && app.textFields["mail-bcc"].firstMatch.exists, "no Cc and Bcc lines")
+        app.buttons["mail-cancel"].firstMatch.tap()
+
+        // Mail's People
+        tapView("mail-view-people")
+        let ben = app.buttons.matching(NSPredicate(format: "identifier == 'mail-people-row' AND label CONTAINS 'Ben'")).firstMatch
+        XCTAssertTrue(ben.waitForExistence(timeout: 10), "someone he only wrote to isn't in People")
+        shot("mail-18-people")
+        ben.tap()
+        XCTAssertTrue(element("mail-person-write").waitForExistence(timeout: 10), "no Write on the card")
+        shot("mail-19-people-ben")
+        element("mail-person-write").tap()
+        XCTAssertTrue(chip("mail-to", "ben@example.com").waitForExistence(timeout: 10), "Write isn't to them")
+    }
+
     /// Round 2: Claude's line in the row and the reader, the sender's class, the suggestions ticked and added, Dismiss, Suggest; Duet's lists.
     func testMailSuggestions() {
         launch()
@@ -381,18 +419,16 @@ class MailTests: XCTestCase {
                       "the row doesn't show Claude's line: \(redox.label)")
 
         // Duet's other list, "Duet/" off its name
-        let waiting = element("mail-view-label-Label_3")
+        app.buttons["mail-views"].firstMatch.tap()
+        let waiting = app.buttons["mail-view-label-Label_3"].firstMatch
         XCTAssertTrue(waiting.waitForExistence(timeout: 10), "no Waiting on them list")
-        if !waiting.isHittable { element("mail-view-inbox").swipeLeft() }
         XCTAssertTrue(waiting.label.contains("Waiting on them") && !waiting.label.contains("Duet/"), "Duet's list's name: \(waiting.label)")
         waiting.tap()
         XCTAssertTrue(element("mail-row-t4").waitForExistence(timeout: 10), "Waiting on them doesn't list the sent notes")
         XCTAssertFalse(element("mail-row-t3").exists, "Waiting on them lists the class mail")
         sleep(1)
         shot("mail-9-duet-lists")
-        let inbox = element("mail-view-inbox")
-        if !inbox.isHittable { waiting.swipeRight() }
-        inbox.tap()
+        tapView("mail-view-inbox")
         XCTAssertTrue(redox.waitForExistence(timeout: 10), "the Inbox didn't come back")
 
         // the reader: the line, the class chip, two suggestions; untick one, Add the other
@@ -538,7 +574,8 @@ class MailTests: XCTestCase {
     /// Dec 21 2026 (his "nothing is showing me important mails"): the Inbox opens on Important, the first tab; the GitHub CI notice and
     /// the newsletter sit in their own tabs, out of it
     func testMailImportantFirst() {
-        launch(tab: nil)
+        // no tab chosen yet: the tab of the test before, or of this one's first try, stays chosen in the app otherwise
+        launch(["-NexusTestMailFirstTime"], tab: nil)
         openMail()
         let importantTab = element("mail-tab-important")
         XCTAssertTrue(importantTab.waitForExistence(timeout: 20), "no Important tab")
@@ -546,17 +583,103 @@ class MailTests: XCTestCase {
         XCTAssertTrue(element("mail-row-t3").exists, "the class mail isn't in Important")
         XCTAssertFalse(element("mail-row-t6").exists, "the GitHub notice shows in Important")
         XCTAssertFalse(element("mail-row-t2").exists, "the newsletter shows in Important")
+        XCTAssertFalse(element("mail-row-t7").exists, "the renewal shows in Important")
         XCTAssertLessThan(importantTab.frame.minX, element("mail-tab-all").frame.minX, "Important isn't before All")
         sleep(1)
         shot("mail-6-important")
-        let githubTab = element("mail-tab-github")
-        tapView("mail-tab-github", among: "mail-tab-")
-        // (a tap on a chip in the scrolling row is lost now and then on the slow Mac simulator: once more if the list didn't change)
-        if !element("mail-row-t6").waitForExistence(timeout: 6) { githubTab.tap() }
+        tapView("mail-tab-github")
         XCTAssertTrue(element("mail-row-t6").waitForExistence(timeout: 10), "GitHub doesn't list the CI notice")
         XCTAssertFalse(element("mail-row-t1").exists, "GitHub lists the meeting mail")
         sleep(1)
         shot("mail-7-github")
+        // Subscriptions (Dec 22 2026): on the row where it fits, under More on the iPhone
+        tapView("mail-tab-subscriptions")
+        XCTAssertTrue(element("mail-row-t7").waitForExistence(timeout: 10), "Subscriptions doesn't list the renewal")
+        XCTAssertFalse(element("mail-row-t6").exists, "Subscriptions lists the CI notice")
+        sleep(1)
+        shot("mail-8-subscriptions")
+    }
+
+    /// Dec 23 2026: Needs you, from the lists Mail keeps. On the iPad it is the reading side while nothing is open; on the iPhone one line
+    /// over the Inbox opens it. The sentence, the line in time, Reply (the composer, no conversation opened), Make a task, a row opened.
+    func needsYou(_ extra: [String], _ name: String) {
+        launch(["-NexusTestMailBusy"] + extra)
+        openMail()
+        XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 20), "the meeting mail isn't in the Inbox")
+        if phone {
+            let line = app.buttons["mail-needs-open"].firstMatch
+            XCTAssertTrue(line.waitForExistence(timeout: 15), "no Needs you line over the Inbox")
+            XCTAssertTrue(line.label.contains("3 waiting"), "the line: \(line.label)")
+            sleep(1)
+            shot(name + "-1-line")
+            line.tap()
+        }
+        let says = element("mail-needs-says")
+        XCTAssertTrue(says.waitForExistence(timeout: 15), "Needs you isn't there")
+        var waits = 0
+        while !says.label.contains("the longest for 4 days") && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertTrue(says.label.hasPrefix("3 people are waiting for your reply, the longest for 4 days. 3 deadlines, the next on "), "it says: \(says.label)")
+        XCTAssertTrue(element("mail-needs-line").exists, "no line in time")
+        sleep(1)
+        shot(name + "-2-page")
+    }
+
+    /// further down Needs you until it can be tapped
+    func reach(_ e: XCUIElement) {
+        var swipes = 0
+        while !(e.exists && e.isHittable) && swipes < 8 { element("mail-needs").swipeUp(velocity: .slow); swipes += 1 }
+    }
+
+    func testMailNeedsYou() {
+        needsYou([], "mail-needs")
+        app.buttons["mail-needs-reply-act"].firstMatch.tap()
+        let to = app.textFields["mail-to"].firstMatch
+        XCTAssertTrue(to.waitForExistence(timeout: 10), "Reply didn't open the composer")
+        XCTAssertTrue(chip("mail-to", "lopez@school.example").exists, "the reply isn\'t to who has waited longest")
+        app.buttons["mail-cancel"].firstMatch.tap()
+        let throwAway = button(startingWith: "Throw away")
+        if throwAway.waitForExistence(timeout: 5) { throwAway.tap() }
+        XCTAssertTrue(to.waitForNonExistence(timeout: 10), "the composer stays up")
+
+        let task = app.buttons["mail-needs-due-act"].firstMatch
+        reach(task)
+        task.tap()
+        let box = app.alerts.firstMatch.textFields.firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "Make a task has no box")
+        let line = box.value as? String ?? ""
+        XCTAssertTrue(line.hasPrefix("Reply to ") && line.contains(" by "), "the task line: \(line)")
+        app.alerts.firstMatch.buttons["Cancel"].firstMatch.tap()
+
+        let draft = app.buttons["mail-needs-draft-act"].firstMatch
+        reach(draft)
+        shot("mail-needs-3-lower")
+        XCTAssertTrue(draft.exists, "no draft to finish")
+
+        // a row opens its mail; back (the iPhone) stands on Needs you again, and from there on the list
+        let office = app.buttons["mail-needs-row-due-t13"].firstMatch
+        var swipes = 0
+        // clear of the bar over the page: a row half under it reads as hittable, and the tap lands on the page's title
+        let bar = app.navigationBars.firstMatch
+        while !(office.exists && office.isHittable && office.frame.minY > bar.frame.maxY) && swipes < 6 { element("mail-needs").swipeDown(velocity: .slow); swipes += 1 }
+        office.tap()
+        XCTAssertTrue(element("mail-subject").waitForExistence(timeout: 15), "the row didn't open the mail")
+        if phone {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            let back = app.buttons["mail-needs-back"].firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 10), "back from the mail isn't on Needs you")
+            swipes = 0
+            while !back.isHittable && swipes < 6 { element("mail-needs").swipeDown(); swipes += 1 }
+            back.tap()
+            XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 10), "the way back isn't the Inbox")
+        } else {
+            // the lists' menu brings Needs you back
+            tapView("mail-view-needs")
+            XCTAssertTrue(element("mail-needs-says").waitForExistence(timeout: 10), "the menu's Needs you didn't bring it back")
+        }
+    }
+
+    func testMailNeedsYouDark() {
+        needsYou(["-NexusTestDark"], "mail-needs-dark")
     }
 }
 

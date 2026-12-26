@@ -11,6 +11,7 @@ import Yams
 ///     <search>polymer</search>                      lines that mention it    (Grep)
 ///     <edit path="…"><old>…</old><new>…</new></edit>  a change to a file    (Edit: the old text must be there exactly once)
 ///     <write path="…">…</write>                     a new file              (Write)
+///     <do action="task_change">{…}</do>             a tap in Nexus: tasks, the second brain, the calendar, web tabs (ClaudeDo)
 ///
 /// Look-ups are answered at once in the next message (`<result …>`), up to a few rounds a turn. Edits and new files become proposals the
 /// user accepts or rejects one by one, as on the laptop; the next message tells Claude which were accepted. Paths are checked as the
@@ -24,6 +25,8 @@ public enum ClaudeChat {
         case search(String)
         case edit(path: String, old: String, new: String)
         case write(path: String, content: String)
+        /// a tool of ClaudeDo's with its input, JSON as Claude wrote it
+        case act(tool: String, json: String)
 
         /// Answered at once (read, list, search), not a proposal.
         public var isLookup: Bool {
@@ -33,7 +36,7 @@ public enum ClaudeChat {
             switch self {
             case .read(let p), .list(let p): return p
             case .edit(let p, _, _), .write(let p, _): return p
-            case .search: return nil
+            case .search, .act: return nil
             }
         }
         /// "Read classes/chem/tasks.yaml", what the conversation shows for a look-up.
@@ -44,6 +47,7 @@ public enum ClaudeChat {
             case .search(let q): return "Searched for “\(q)”"
             case .edit(let p, _, _): return "Change " + p
             case .write(let p, _): return "New file " + p
+            case .act(let tool, let json): return ClaudeDo.line(tool, json)
             }
         }
     }
@@ -53,7 +57,9 @@ public enum ClaudeChat {
         case action(Action)
     }
 
-    static let openers = ["<read", "<list", "<search", "<edit", "<write"]
+    static let openers = ["<read", "<list", "<search", "<edit", "<write", "<do"]
+    /// How many times one message goes round (look-ups and changes, each answered) before Claude has to stop.
+    public static let maxRounds = 12
 
     /// A reply cut into its words and its tags, in order. With `final` false (still streaming) an unfinished tag at the end is left out,
     /// so it never flashes on screen; when final, an unfinished tag is kept as words.
@@ -80,6 +86,11 @@ public enum ClaudeChat {
                 i = end
             } else if !final {
                 break // its end has not arrived yet
+            } else if opener == "<do", let headEnd = rest.firstIndex(of: ">"), let tool = attr("action", in: rest[..<headEnd]) {
+                // cut off before its end: never shown as words; its input is not whole, so Claude is told and writes it again
+                flush()
+                out.append(.action(.act(tool: tool, json: String(reply[reply.index(after: headEnd)...]) + "…")))
+                break
             } else {
                 text.append("<"); i = reply.index(after: i)
             }
@@ -135,6 +146,11 @@ public enum ClaudeChat {
         case "write":
             guard let (b, end) = body() else { return nil }
             return (.write(path: path, content: trimOneNewline(b)), end)
+        case "do":
+            guard let tool = attr("action", in: head)?.trimmingCharacters(in: .whitespaces) else { return nil }
+            if selfClosing { return (.act(tool: tool, json: ""), afterHead) }
+            guard let (b, end) = body() else { return nil }
+            return (.act(tool: tool, json: b.trimmingCharacters(in: .whitespacesAndNewlines)), end)
         default:
             return nil
         }
@@ -397,9 +413,11 @@ public enum ClaudeChat {
     /// The system prompt: who Claude is, the boundary, how to read and change files here, and the folder's rules (NEXUS.md, or the
     /// laptop's default when the folder has none).
     /// `parts`: Settings › Claude chat › Answers with Nexus parts (ClaudeParts.prompt, on unless turned off).
-    public static func system(rules: String?, device: String, parts: Bool = true) -> String {
+    /// `acts`: offer ClaudeDo's tools (not in a Plan with Claude run, which counts what it placed from the edits). `tabs`: web tabs to arrange.
+    public static func system(rules: String?, device: String, parts: Bool = true, acts: Bool = false, tabs: Bool = false) -> String {
         let r = (rules?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) ? ClaudeRules.defaultText : rules!
         let shown = parts ? "\n\n" + ClaudeParts.prompt : ""
+        let doing = acts ? "\n\n" + ClaudeDo.prompt(tabs: tabs) + "\n" : ""
         return """
         You are Claude inside Nexus, the user's personal workspace (their files, tasks and plans). The user is on their \(device).
 
@@ -422,7 +440,7 @@ public enum ClaudeChat {
         The old text must be in the file exactly once: copy whole lines exactly as you read them, with their indentation. One edit per task or note, so each is easy to accept. Never rewrite a whole file.
         - To make a new file: <write path="people/kim/2026-11-16 Catch-up.md">its text</write>. Never use write for a file that exists.
         Each edit and new file is shown to the user as a card to accept or reject, so say what you propose, not that it is done; the next message tells you which they accepted. If an edit can't be used (its old text is not in the file), you are told why: read the file again and propose it once more.
-        - A new task needs an id: use one of the free ids in the context, one per task.
+        - A new task in an edit needs an id: use one of the free ids in the context, one per task.\(doing)
         Write plain, short replies (light markdown is fine). Don't repeat the tags' content in your words.\(shown)
 
         The rules for this data folder follow (they come from NEXUS.md).
@@ -459,10 +477,11 @@ public enum ClaudeChat {
     }
 
     /// What the user decided on the last reply's proposals, said at the top of their next message.
-    public static func decisions(accepted: [String], rejected: [String], failed: [String]) -> String {
+    public static func decisions(accepted: [String], rejected: [String], failed: [String], undone: [String] = []) -> String {
         var bits: [String] = []
         if !accepted.isEmpty { bits.append("Accepted and saved: " + accepted.joined(separator: "; ") + ".") }
         if !rejected.isEmpty { bits.append("Rejected (don't propose them again; ask what I'd like instead): " + rejected.joined(separator: "; ") + ".") }
+        if !undone.isEmpty { bits.append("I undid these (don't do them again unless I ask): " + undone.joined(separator: "; ") + ".") }
         if !failed.isEmpty { bits.append("Could not be saved: " + failed.joined(separator: "; ") + ".") }
         return bits.isEmpty ? "" : "<changes>\n" + bits.joined(separator: "\n") + "\n</changes>\n\n"
     }

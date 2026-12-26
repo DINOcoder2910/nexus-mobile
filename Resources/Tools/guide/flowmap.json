@@ -4,6 +4,10 @@
   "ways": [
     { "id": "capture-task", "group": "Capture boxes", "devices": ["laptop"], "name": "Capture box: Task", "reach": "N in the app, Ctrl+Alt+N anywhere", "makes": "a task (subtasks after ;)", "lands": "the class or project its words name (#tag, then words, then the page you're on), else the Inbox", "ai": "", "undo": true, "inbox": "fallback",
       "code": ["desktop/src/screens/Capture.tsx::'capture'", "desktop/backend/src/tasks.rs::fn capture"] },
+    { "id": "capture-widget", "group": "Capture boxes", "devices": ["laptop"], "name": "Capture widget on the desktop", "reach": "Settings › Desktop widgets › Capture: a box on the Windows desktop", "makes": "a task, an idea or a place's note, as the capture box reads it", "lands": "where its words say, else the Inbox (it says where, with Open and Undo)", "ai": "", "undo": true, "inbox": "fallback",
+      "code": ["desktop/src/widget/Capture.tsx::'capture'"] },
+    { "id": "sticky-note", "group": "Capture boxes", "devices": ["laptop", "ipad", "iphone"], "name": "Sticky note (desktop, iPad, iPhone)", "reach": "laptop: New sticky note (Ctrl K, the tray, Ctrl+Alt+Shift+N), + on a note, Settings › Desktop widgets; iPad/iPhone: Sticky notes, +", "makes": "a sticky note (words as typed); ⋯ Turn into a task makes its first line a task, the rest the task's note", "lands": "sticky/<id>.md (synced); a task: where its words say, else the Inbox (it says where, with Open and Undo)", "ai": "", "undo": true, "inbox": "fallback",
+      "code": ["desktop/src/widget/Sticky.tsx::addTask(", "desktop/src/widget/place.ts::'stickySave'", "Sources/Sticky/StickyNotesView.swift::StickyNotes.render"] },
     { "id": "capture-idea", "group": "Capture boxes", "devices": ["laptop"], "name": "Capture box: Idea", "reach": "Alt+I in the box, or a line read as an idea", "makes": "an idea (a photo is saved in Capture/)", "lands": "Ideas (nexus-ideas.yaml); Claude gives it a topic later", "ai": "topic later", "undo": true, "inbox": "never",
       "code": ["desktop/src/screens/Capture.tsx::addIdeaLine("] },
     { "id": "capture-keep", "group": "Capture boxes", "devices": ["laptop"], "name": "Capture box: Keep (gone from the box Dec 10: Sort it keeps what it can't place)", "reach": "no longer in the box; the Keep buttons beside mail, chats, pages and recordings", "makes": "a Brain item", "lands": "Brain (brain/<day> <title>.md, pictures in brain/files/)", "ai": "Haiku names it and links topics", "undo": true, "inbox": "never",
@@ -96,7 +100,7 @@
     { "id": "recordings", "group": "From mail, chats and files", "devices": ["laptop", "iphone", "ipad"], "name": "Recordings: File it", "reach": "a recording's review", "makes": "the to-dos you tick, waiting-ons, the summary", "lands": "each to-do's class, else the recording's class, else the Inbox; dates heard: an event on your Google calendar", "ai": "Claude proposes", "undo": true, "inbox": "fallback",
       "code": ["desktop/backend/src/recordings.rs::Op::AddTask", "Sources/Recordings/RecordingFiler.swift::inbox"] },
 
-    { "id": "to-confirm", "group": "On its own", "devices": ["laptop", "iphone", "ipad"], "name": "To confirm (suggestions from mail, chats, recordings)", "reach": "To sort (the Inbox), Home's To confirm, Mail and WhatsApp lists; found by the G14 by itself", "makes": "a task, key date, timed task, idea or saved note, once you press Add", "lands": "task: the suggestion's class, else the Inbox; idea: Ideas; note: the class folder", "ai": "Haiku, on the G14", "undo": true, "inbox": "fallback",
+    { "id": "to-confirm", "group": "On its own", "devices": ["laptop", "iphone", "ipad"], "name": "To confirm (suggestions from mail, chats, recordings)", "reach": "To sort (the Inbox), Home's To confirm, Mail and WhatsApp lists; found by the G14 by itself", "makes": "a task, key date, timed task, idea or saved note, once you press Add", "lands": "task: the suggestion's class, else the Inbox; idea: Ideas; note: the class folder", "ai": "Haiku, on the G14: on your API key or plan as Claude › On its own picks (bgclaude.rs)", "undo": true, "inbox": "fallback",
       "code": ["desktop/src/claude/Suggestions.tsx::'suggestAccept'", "desktop/src/screens/ToConfirm.tsx::'radarAdd'", "desktop/backend/src/duet.rs::Op::AddTask", "Sources/Screens/ToSortView.swift::radar.settle"] },
     { "id": "schoology", "group": "On its own", "devices": ["laptop"], "name": "Schoology homework", "reach": "after each Schoology look", "makes": "a homework task", "lands": "the Chemistry class, else the Inbox", "ai": "", "undo": false, "inbox": "fallback",
       "code": ["desktop/backend/src/schoology.rs::Op::AddTask"] },
@@ -104,6 +108,8 @@
       "code": ["desktop/backend/src/reminders.rs::home_for"] },
     { "id": "panel", "group": "On its own", "devices": ["laptop", "iphone", "ipad"], "name": "Claude panel / chat", "reach": "Ctrl+Shift+J; Claude on iPad/iPhone", "makes": "anything: task cards, calendar events, Brain notes, ideas, file edits (asks first); reply buttons Keep and Make a task", "lands": "where Claude puts it; Make a task and what Claude can't place: where its words point (a class, school, project or college words), else the Inbox", "ai": "your Claude model", "undo": true, "inbox": "fallback",
       "code": ["desktop/src/claude/Panel.tsx::'capture'", "desktop/src/claude/Panel.tsx::'brainCapture'", "Packages/NexusCore/Sources/NexusCore/ClaudeChat.swift::write"] },
+    { "id": "automations", "group": "On its own", "devices": ["laptop"], "name": "Automations (his, in plain words)", "reach": "Claude › On its own; found by the G14 by itself", "makes": "what he set: a filed mail, flashcards, a task, a date, a note, an idea, a draft reply, a notice", "lands": "the class he picked, else the one the sender or Claude points to; a task or date with none: the Inbox", "ai": "Sonnet for cards and notes, else Haiku: on your API key or plan as Claude › On its own picks", "undo": true, "inbox": "fallback",
+      "code": ["desktop/backend/src/automate.rs::duetDo", "desktop/src/claude/Auto.tsx::'autoApply'"] },
     { "id": "connector", "group": "On its own", "devices": ["laptop"], "name": "The Nexus connector (Duet, Claude Code)", "reach": "another Claude", "makes": "tasks, ideas and Roadmap asks, Brain items and notes, files in Drop", "lands": "add_task: its subject, else where its words point (a class, school, project or college words), else the Inbox; capture: Brain; add_idea: Ideas", "ai": "the calling Claude", "undo": true, "inbox": "fallback",
       "code": ["mcp/src/write.rs::add_task", "mcp/src/write.rs::add_idea", "mcp/src/main.rs::add_task", "desktop/backend/src/duet.rs::home_for"] },
     { "id": "snip", "group": "From mail, chats and files", "devices": ["laptop", "iphone", "ipad"], "name": "A snip of the screen: its board, Sort it", "reach": "Ctrl+Alt+S over any app, Ctrl K Snip the screen to a board; then the snip bar", "makes": "a board of its own with the picture (both devices write on it live); Sort it: the picture, with the writing, through the one sorter", "lands": "the Snips notebook; Move to: a subject's notebook; Add to a board: below what is on it; Sort it: as Capture's Sort it files a photo (a task, the question bank, a class's files, the Brain)", "ai": "Sort it only: the one sorter (Plan, API or Local)", "undo": true, "inbox": "never",
@@ -112,7 +118,10 @@
       "code": ["desktop/src/shots/Editor.tsx::sortAnything(", "desktop/src/shots/Editor.tsx::'addTask'", "desktop/src/shots/Editor.tsx::'paperPhotosAdd'"] }
   ],
   "notWays": {
-    "desktop/backend/src/tidy.rs": "Look-alikes' Merge into one: the other task's steps are written again under the kept task (deleted, then AddTask back as its steps); nothing new comes in",
+    "desktop/src/widget/place.ts": "which widgets sit on the desktop ('capture' is a widget's kind); it makes a sticky note's empty file, nothing from words",
+    "desktop/src/widget/main.tsx": "the desktop widgets' page picks which widget to show ('capture' is a widget's name); Capture.tsx is the way in",
+    "desktop/src/parts/CaptureBox/CaptureBox.part.ts": "the CaptureBox part's description for the Parts page (its reuse rule names 'capture'); the way itself is the capture box on the island and drawer",
+    "desktop/backend/src/tidy.rs": "Tidy up merge: the other task's steps are put back under the kept one (restore: true, with Undo); nothing new is made",
     "desktop/src/claude/RunSuggestions.tsx": "Roadmap › Suggestions: Accept and Not now only change a suggestion's status (editIdeas); nothing new is added",
     "desktop/src/launcher/scopes.ts": "the launcher's list of features (names and words only); feature.ts does them (launcher-do)",
     "desktop/src/claude/ideastore.ts": "the Ideas store itself (editIdeas), called by the ways above",
@@ -128,6 +137,8 @@
     "desktop/backend/src/improve.rs": "prepFor (on the map as event-prep)"
   },
   "notWaysMobile": {
+    "Packages/NexusCore/Sources/NexusCore/ClaudeDo.swift": "what he asks Claude to add or keep in the chat (Claude here): it goes where Claude was told, on a card with Undo",
+    "Sources/Pdf/PdfMindMapView.swift": "a PDF's mind map kept as a Brain note, from the map's own Keep menu",
     "Sources/Common/PanelChecklist.swift": "a subtask typed inside a task's checklist; it stays in that task",
     "Sources/Common/TestHooks.swift": "the UI tests' set-up, never seen in the app", "Sources/Shell/SubjectHome.swift": "a \"Go through <file>\" task made by a tap on a new Drive file on a class's home; it stays in that class"
   },

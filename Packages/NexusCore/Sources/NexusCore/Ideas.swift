@@ -127,7 +127,14 @@ public enum Ideas {
         let kind = trim(vals["kind"]).lowercased(); x.kind = kinds.contains(kind) ? kind : nil
         let who = trim(vals["who"]).lowercased(); x.who = whoChoices.contains(who) ? who : nil
         x.extra = extra
+        if openAsk(x) { x.sameAs = nil }
         return x
+    }
+
+    /// One of his asks still open on Roadmap (the laptop's ideas.js openAsk): a row of its own, never folded under another idea as its
+    /// repeat. The sorter marked a new ask as a repeat of a shipped one, and it was gone from every list (Dec 24 2026).
+    static func openAsk(_ x: Idea) -> Bool {
+        x.done == nil && ["asked", "building", "built", "waiting", "later"].contains(Roadmap.status(x) ?? "")
     }
 
     static func uniq(_ list: [Idea]) -> [Idea] {
@@ -298,7 +305,7 @@ public enum Ideas {
         return CaptureProject(project: nil, ask: tie || talksAbout(text))
     }
 
-    /// The words are about a talk, a meeting, a conversation or a project ("the convo I had w my friend", "talked to Sumit sir").
+    /// The words are about a talk, a meeting, a conversation or a project ("the convo I had w my friend", "talked to Rohan sir").
     public static func talksAbout(_ text: String) -> Bool {
         let w = words(text, lower: true)
         for (i, x) in w.enumerated() {
@@ -508,6 +515,12 @@ public enum Ideas {
         var got: [String: Sorted] = [:]
         for e in reply { let id = trim(e.id); if want.contains(id), ids.contains(id), got[id] == nil { got[id] = e } }
         func topicName(_ t: String) -> String { let s = clip(line(t), 40); return items.first { $0.topic?.lowercased() == s.lowercased() }?.topic ?? s }
+        let byId = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        func finished(_ id: String) -> Bool {
+            var y = byId[id]; var seen = Set<String>()
+            while let yy = y, let s = yy.sameAs, let n = byId[s], !seen.contains(yy.id) { seen.insert(yy.id); y = n }
+            return y?.done != nil
+        }
         var next = items.map { x -> Idea in
             guard let e = got[x.id] else { return x }
             var y = x
@@ -520,7 +533,9 @@ public enum Ideas {
                 y.topic = topic.isEmpty ? (y.topic ?? "Other") : topic
                 if kinds.contains(kind) { y.kind = kind }
             }
-            let s = trim(e.sameAs); y.sameAs = !s.isEmpty && s != x.id && ids.contains(s) ? s : nil
+            // a repeat is folded away, so never a row with a status (a Claude tracks it), nor under a finished idea (asked again: it isn't solved)
+            let s = trim(e.sameAs)
+            y.sameAs = !s.isEmpty && s != x.id && ids.contains(s) && Roadmap.status(x) == nil && !finished(s) ? s : nil
             y.organised = today
             if let now { y.edited = now }
             return y

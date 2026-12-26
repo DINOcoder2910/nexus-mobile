@@ -7,6 +7,8 @@ import NexusCore
 /// everywhere. $0.21 this month") shows under the slider that was tapped for a few seconds.
 struct ClaudeModeChip: View {
     var small = false
+    /// The part of Nexus it stands beside (Engines.parts): with a pick of its own the switch wouldn't move it, so the pick shows instead.
+    var part: String?
     private var account: ClaudeAccount { .shared }
     @State private var mine = false
     @State private var askKey = false
@@ -14,13 +16,24 @@ struct ClaudeModeChip: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            HStack(spacing: 0) {
-                choice(.plan, "Plan", "your Claude plan, included")
-                choice(.api, "API", "your API key, paid per use")
+            if let part, let pick = EnginePicks.shared.picks[part] {
+                Text(Engines.words(pick))
+                    .font((small ? Font.caption2 : Font.caption).weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, small ? 7 : 9)
+                    .frame(height: small ? 20 : 24)
+                    .foregroundStyle(Theme.claude)
+                    .background(Capsule().fill(Theme.claudeTint))
+                    .accessibilityIdentifier("claude-mode-pick")
+            } else {
+                HStack(spacing: 0) {
+                    choice(.plan, "Plan", "your Claude plan, included")
+                    choice(.api, "API", "your API key, paid per use")
+                }
+                .padding(2)
+                .background(Capsule().fill(Theme.claudeTint))
+                .animation(.easeOut(duration: 0.14), value: account.mode)
             }
-            .padding(2)
-            .background(Capsule().fill(Theme.claudeTint))
-            .animation(.easeOut(duration: 0.14), value: account.mode)
             Button { settings = true } label: {
                 Image(systemName: "gearshape")
                     .font((small ? Font.caption2 : Font.caption).weight(.semibold))
@@ -32,6 +45,8 @@ struct ClaudeModeChip: View {
             .accessibilityLabel("Claude settings")
             .accessibilityIdentifier("claude-mode-settings")
         }
+        // never squeezed: beside a line of words the iPhone drew it as "…" and "…"
+        .fixedSize()
         .overlay(alignment: .top) {
             if mine, let note = account.notice, !askKey {
                 Text(note)
@@ -49,7 +64,7 @@ struct ClaudeModeChip: View {
         .popover(isPresented: $askKey) {
             ClaudeKeyForm(switchAfter: true) { askKey = false }
                 .padding(20)
-                .frame(width: 380)
+                .frame(width: Device.isPhone ? nil : 380)
         }
         .sheet(isPresented: $settings) {
             NavigationStack {
@@ -98,7 +113,7 @@ struct ClaudeKeyForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add your API key").font(.nx(.headline))
-            Text("Claude then uses your key everywhere in Nexus on this iPad. It stays in the iPad's Keychain; only its last 4 characters are shown again.")
+            Text("Claude then uses your key everywhere in Nexus on this \(Device.name). It stays in the \(Device.name)'s Keychain; only its last 4 characters are shown again.")
                 .font(.nx(.callout)).foregroundStyle(.secondary)
             SecureField("sk-ant-…", text: $key)
                 .textInputAutocapitalization(.never)

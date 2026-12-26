@@ -1,8 +1,8 @@
 // covers: Sources/Study/{PhysicsPaper1,StudyPage,StudyLibrary,BookletPane,BankQuestionView}.swift, Sources/Common/TestHooks.swift, NC/SharedBackend.swift, @rustcore
 import XCTest
 
-/// Physics Paper 1 on the iPad (Dec 2 2026), as the laptop's Study › Physics › Paper 1: the page (the 1A mock, Mistakes, Weakest
-/// units, 1B, the units to drill), a drill marked as you answer with the data booklet beside it, a timed 1A mock handed in and its
+/// Physics Paper 1 on the iPad (Dec 2 2026), as the laptop's Study › Physics › Paper 1: the page (the 1A mock,
+/// 1B, the units to drill), a drill marked as you answer with the data booklet beside it, a timed 1A mock handed in and its
 /// wrong ones gone through, and the 1B list. `-NexusTestPhysics` gives Physics HL with a textbook of keyed MCQs (TestHooks.physicsPaper1).
 /// The screenshots ("pad-physics-…") are printed in the ui-check log. Skips itself on the iPhone; PhysicsPhoneTests is its twin.
 final class PhysicsTests: XCTestCase {
@@ -69,7 +69,7 @@ final class PhysicsTests: XCTestCase {
         tap("study-page-physics-hl", "no Study page row for Physics HL", in: app.collectionViews.element(boundBy: 1))
         tap("study-physics", "no Paper 1 on Physics' Study page", in: app.collectionViews.firstMatch)
 
-        // the page: the mock, Mistakes, Weakest units, 1B and the units
+        // the page: the mock, 1B and the units (Mistakes and Mastery: OneMistakesTests)
         XCTAssertTrue(el("physics-lede").waitForExistence(timeout: 15), "Paper 1 didn't open")
         XCTAssertTrue(el("physics-unit-A.1").waitForExistence(timeout: 5), "no A.1 to drill")
         sleep(2)

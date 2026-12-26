@@ -1,4 +1,4 @@
-// covers: Sources/Shell/FilePicker.swift, Sources/Screens/DropView.swift, NC/{DropLog,SyncPaths}.swift, Sources/Sync/**
+// covers: Sources/Shell/FilePicker.swift, Sources/Screens/{DropView,DropBand}.swift, NC/{DropLog,DropMap,SyncPaths}.swift, Sources/Sync/**
 import XCTest
 import UIKit
 
@@ -60,15 +60,31 @@ class DropTests: XCTestCase {
         XCTAssertTrue(row.exists, "no Drop row in the sidebar")
         if let shotName { shot(shotName) }
         row.tap()
-        XCTAssertTrue(app.buttons["drop-photos"].firstMatch.waitForExistence(timeout: 15), "the Drop screen didn't open")
+        XCTAssertTrue(app.buttons["drop-choose"].firstMatch.waitForExistence(timeout: 15), "the Drop screen didn't open")
         XCTAssertTrue(app.buttons["drop-paste"].firstMatch.exists || app.buttons["Paste"].firstMatch.exists, "a Paste button sends what was copied")
     }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     func item(_ name: String) -> XCUIElement { app.buttons["drop-item-\(name)"].firstMatch }
 
     func testDrop() {
         launch()
         openDrop("drop-1-sidebar")
+
+        // his devices with what they sent, none of them a button, and one Choose with the three ways in
+        let laptop = el("drop-place-Laptop")
+        XCTAssertTrue(laptop.waitForExistence(timeout: 15), "the laptop isn't in the picture")
+        XCTAssertTrue(laptop.label.contains("2 new"), "the laptop doesn't say what it sent: \(laptop.label)")
+        XCTAssertTrue(el("drop-place-\(phone ? "iPad" : "iPhone")").exists && el("drop-place-G14").exists, "the other devices aren't in the picture")
+        XCTAssertTrue(el("drop-here").label.contains("1 sent from here"), "this device doesn't say what it sent")
+        shot("drop-1b-band")
+        app.buttons["drop-choose"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Photos"].firstMatch.waitForExistence(timeout: 8) && app.buttons["Camera"].firstMatch.exists, "Choose doesn't offer Photos and the camera")
+        shot("drop-1c-choose")
+        // a tap outside closes the menu
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        sleep(1)
 
         // who sent each file, and what is new
         let photo = item("IMG_0042.jpg")
@@ -95,18 +111,23 @@ class DropTests: XCTestCase {
         photo.tap()
         sleep(4)
         shot("drop-3-look")
-        let addPhotos = app.buttons["drop-photos"].firstMatch
+        let choose = app.buttons["drop-choose"].firstMatch
         // always one swipe: XCTest may count the list as hittable under Quick Look's window (on the list it only refreshes)
         app.swipeDown(velocity: .fast)
         sleep(2)
         var closes = 0
-        while !addPhotos.isHittable && closes < 3 {
+        while !choose.isHittable && closes < 3 {
             let done = app.buttons["Done"].firstMatch
             if done.exists && done.isHittable { done.tap() } else { app.swipeDown(velocity: .fast) }
             sleep(2)
             closes += 1
         }
-        XCTAssertTrue(addPhotos.waitForExistence(timeout: 15) && addPhotos.isHittable, "didn't come back to Drop from the photo")
+        XCTAssertTrue(choose.waitForExistence(timeout: 15) && choose.isHittable, "didn't come back to Drop from the photo")
+
+        // opened, so it no longer stands out; the PDF still does
+        reveal(photo)
+        XCTAssertFalse(photo.label.contains("New"), "the opened photo is still marked New")
+        XCTAssertTrue(item("Redox notes.pdf").label.contains("New"), "looking at one file cleared the other's mark")
 
         // hold: Share and Delete; Delete takes it away
         reveal(mine)

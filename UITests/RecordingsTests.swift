@@ -1,4 +1,4 @@
-// covers: Sources/Recordings/**, NC/{Recording,Recordings,RecordingUpdate,SpeechJoin,WavRepair,ClassPage}.swift, Sources/Tutor/BoardRecorder.swift
+// covers: Sources/Recordings/**, NC/{Recording,Recordings,RecordingUpdate,RecordingTrack,RecordingMarks,SpeechJoin,WavRepair,ClassPage}.swift, Sources/Tutor/BoardRecorder.swift, NC/{Recording,Recordings,RecordingUpdate,CallCoach,SpeechJoin,WavRepair,ClassPage}.swift
 import XCTest
 import UIKit
 
@@ -71,7 +71,98 @@ class RecordingsTests: XCTestCase {
         var tries = 0
         while !(e.exists && e.isHittable) && tries < n { app.swipeUp(velocity: .slow); tries += 1 }
         tries = 0
-        while !(e.exists && e.isHittable) && tries < n { app.swipeDown(velocity: .slow); tries += 1 }
+        while !(e.exists && e.isHittable) && tries < n { pullDown(); tries += 1 }
+    }
+
+    /// Back up the page. On the iPad the recording's line is pinned over the page's top third, and a drag that starts on it
+    /// moves the playhead instead of the page.
+    func pullDown() {
+        guard !phone else { app.swipeDown(velocity: .slow); return }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.45))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.85))
+        from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0)
+    }
+
+    /// Brings a row clear of the Accept bar and the line pinned at the top, where it would read as hittable but be covered.
+    func slideUp(to e: XCUIElement) {
+        reveal(e, 12)
+        let h = app.windows.firstMatch.frame.height
+        var n = 0
+        while e.exists && e.frame.midY > h * 0.8 && n < 4 { app.swipeUp(velocity: .slow); n += 1 }
+        // (under the title bar, on the iPad under the pinned line, it still reads as hittable, and the tap lands on the bar)
+        n = 0
+        while e.exists && e.frame.minY < h * (phone ? 0.13 : 0.4) && n < 4 { pullDown(); n += 1 }
+    }
+
+    func press(_ id: String) {
+        let b = app.descendants(matching: .any)[id].firstMatch
+        slideUp(to: b)
+        XCTAssertTrue(b.exists, "no \(id)")
+        b.tap()
+    }
+
+    func openRow(_ title: String) {
+        let row = app.buttons["rec-row-" + title].firstMatch
+        _ = row.waitForExistence(timeout: 10)
+        reveal(row, 10)
+        XCTAssertTrue(row.exists, "\(title) isn't listed")
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["rec-line"].firstMatch.waitForExistence(timeout: 15), "the recording's line didn't open")
+    }
+
+    /// The recording as one line (Dec 23): pins where things were heard, a pin's words, the words at that time, and Accept in reach.
+    func testLine() {
+        launch(["-NexusTestFresh", UUID().uuidString, "-NexusTestLongRecording"])
+        openRecordings()
+        openRow("Redox: writing half-equations")
+        XCTAssertTrue(app.buttons["rec-accept"].firstMatch.isHittable, "Accept isn't in reach on opening")
+        let pins = app.buttons.matching(identifier: "rec-mark")
+        XCTAssertGreaterThan(pins.count, 1, "no pins on the line")
+        shot("rec-line-class")
+        // the last pin: the homework, its task and the quiz's date, heard at the end of the class
+        let last = pins.element(boundBy: pins.count - 1)
+        last.tap()
+        let close = app.buttons["rec-mark-close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "a pin doesn't say what it is")
+        shot("rec-line-pin")
+        app.buttons["rec-mark-words"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["rec-para"].firstMatch.waitForExistence(timeout: 5), "the words didn't show")
+        sleep(1)
+        shot("rec-line-words")
+        back()
+        // three hours and thousands of lines
+        openRow("Summer trip planning")
+        let voice = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Mr Okafor 4")).firstMatch
+        XCTAssertTrue(voice.waitForExistence(timeout: 15), "no voices on a long recording")
+        shot("rec-line-long")
+        press("rec-tab-said")
+        XCTAssertTrue(app.buttons["rec-para"].firstMatch.waitForExistence(timeout: 10), "no words on a long recording")
+        shot("rec-line-long-words")
+    }
+
+    func testLineDark() {
+        launch(["-NexusTestFresh", UUID().uuidString, "-NexusTestDark", "-NexusTestWorking"])
+        openRecordings()
+        openRow("Counsellor letter with Ms Rivera")
+        sleep(1)
+        shot("rec-line-meeting-dark")
+        back()
+        // still being turned into words on the laptop
+        openRow("Meeting")
+        XCTAssertTrue(app.descendants(matching: .any)["rec-steps"].firstMatch.waitForExistence(timeout: 5), "no steps while it is worked on")
+        XCTAssertFalse(app.buttons["rec-accept"].firstMatch.exists, "Accept with nothing to accept")
+        shot("rec-working-dark")
+    }
+
+    /// Nothing recorded yet
+    func testEmpty() {
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.offered(timeout: 5) { sample.tap() }
+        openRecordings()
+        XCTAssertTrue(app.staticTexts["Record a class or a meeting"].firstMatch.waitForExistence(timeout: 5), "the empty page doesn't say what to do")
+        shot("rec-empty")
     }
 
     func testRecordings() {
@@ -98,17 +189,19 @@ class RecordingsTests: XCTestCase {
                       "the class's review didn't open")
         sleep(1)
         shot("rec-2-class-review")
+        press("rec-tab-taught")
         let how = app.staticTexts["How it was taught"].firstMatch
         reveal(how)
         XCTAssertTrue(how.exists, "no teaching notes")
         shot("rec-3-class-teaching")
         // the pinned moments: what Claude said about each, a Lost me explained
+        press("rec-tab-moments")
         let lost = app.buttons["rec-moment-lost"].firstMatch
         reveal(lost, 12)
         XCTAssertTrue(lost.exists, "no Lost me moment")
         shot("rec-3b-moments")
-        let words = app.staticTexts["Transcript"].firstMatch
-        reveal(words, 12)
+        press("rec-tab-said")
+        XCTAssertTrue(app.buttons["rec-para"].firstMatch.waitForExistence(timeout: 5), "no transcript")
         shot("rec-4-class-transcript")
         back()
 
@@ -118,7 +211,7 @@ class RecordingsTests: XCTestCase {
         reveal(meeting)
         XCTAssertTrue(meeting.exists, "the meeting isn't listed")
         meeting.tap()
-        // Accept is at the foot of the review: a list only makes the rows on screen, so scroll to it first
+        // Accept is in a bar at the foot, always in reach
         let accept = app.buttons["rec-accept"].firstMatch
         XCTAssertTrue(app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15) || accept.waitForExistence(timeout: 5), "the meeting's review didn't open")
         sleep(1)
@@ -137,7 +230,7 @@ class RecordingsTests: XCTestCase {
         sleep(1)
         // Waiting on others: what Ms Rivera promised, offered unticked; tick it to wait on her
         let promise = app.buttons["rec-wait-take-0"].firstMatch
-        reveal(promise, 12)
+        slideUp(to: promise)
         XCTAssertTrue(promise.exists, "no Waiting on others row for what Ms Rivera promised")
         XCTAssertTrue(app.staticTexts["Waiting on others"].firstMatch.exists || app.staticTexts["WAITING ON OTHERS"].firstMatch.exists, "the section's name")
         XCTAssertEqual(promise.value as? String, "0", "what they promised is offered unticked")
@@ -150,9 +243,9 @@ class RecordingsTests: XCTestCase {
         reveal(accept, 12)
         XCTAssertTrue(accept.exists, "no Accept on the meeting")
         accept.tap()
-        // the filed page replaces the review, and the list may still be scrolled to where Accept was: find its sections
+        // the filed page replaces the review, from its top
         let filed = app.staticTexts["Tasks added"].firstMatch
-        _ = app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15)
+        XCTAssertTrue(app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15), "after Accept the page isn't at its top")
         sleep(1)
         reveal(filed, 10)
         XCTAssertTrue(filed.exists, "accepting didn't file the tasks")
@@ -238,6 +331,53 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["rec-start-class"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")
     }
 
+    /// Coach in Live help: off at first; on, the fresh plan is picked, what they asked has its answer, a warning, the want ticks, and
+    /// the lines before fold under Earlier.
+    func testCallCoach() {
+        launch(["-NexusCoachDemo"])
+        openRecordings()
+        let start = app.buttons["rec-start-meeting"].firstMatch
+        reveal(start)
+        start.tap()
+        XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "recording didn't start")
+        let coach = app.descendants(matching: .any)["live-coach"].firstMatch
+        XCTAssertTrue(coach.waitForExistence(timeout: 10), "no Coach switch in Live help")
+        XCTAssertFalse(app.otherElements["live-coach-card"].firstMatch.exists, "Coach is on at a new recording")
+        reveal(coach)
+        shot("rec-coach-1-off")
+        coach.tap()
+        let answer = app.staticTexts["live-coach-answer"].firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 20), "no answer to what they asked")
+        XCTAssertEqual(app.staticTexts["live-coach-asked"].firstMatch.label, "They asked: the price")
+        XCTAssertEqual(app.descendants(matching: .any)["live-coach-plan"].firstMatch.label, "Plan: Website price", "the fresh plan isn't picked")
+        shot("rec-coach-2-asked")
+        // their next line: a warning, and the line to say in its place
+        let watch = app.staticTexts["live-coach-watch"].firstMatch
+        XCTAssertTrue(watch.waitForExistence(timeout: 40), "no warning")
+        XCTAssertTrue(app.staticTexts["live-coach-say"].firstMatch.exists, "no line to say")
+        shot("rec-coach-3-warning")
+        // they agree: the plan's want ticks and the warning goes
+        XCTAssertTrue(watch.waitForNonExistence(timeout: 40), "the warning stayed after the next line")
+        let want = app.descendants(matching: .any)["live-coach-want"].firstMatch
+        reveal(want)
+        XCTAssertEqual(want.value as? String, "Agreed", "the want isn't ticked")
+        let earlier = app.buttons["live-coach-earlier"].firstMatch
+        reveal(earlier)
+        XCTAssertFalse(app.staticTexts["live-coach-old"].firstMatch.exists, "Earlier isn't folded")
+        earlier.tap()
+        XCTAssertTrue(app.staticTexts["live-coach-old"].firstMatch.waitForExistence(timeout: 5), "Earlier shows nothing")
+        shot("rec-coach-4-agreed")
+        // off: the card goes, Live help stays
+        reveal(coach)
+        coach.tap()
+        XCTAssertTrue(app.otherElements["live-coach-card"].firstMatch.waitForNonExistence(timeout: 5), "Coach off, its card stayed")
+        XCTAssertTrue(app.buttons["live-catchup"].firstMatch.exists, "Live help went with Coach")
+        let stop = app.buttons["rec-stop"].firstMatch
+        reveal(stop)
+        stop.tap()
+        XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")
+    }
+
     /// The recording chip's half here (Dec 15): the card shows a live level; on another screen the pill has the level and Mark,
     /// which pins the moment, listed with the notes (each stamped to the second) in the Notes sheet.
     func testRecordingChip() {
@@ -259,10 +399,7 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(pinned.waitForExistence(timeout: 5), "Mark didn't pin the moment")
         shot("rec-chip-2-marked")
         app.buttons["rec-pill-notes"].firstMatch.tap()
-        let field = app.textFields["rec-note-field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "no Notes sheet")
-        field.tap()
-        field.typeText("ask why E is half m omega squared x0 squared")
+        writeWords("ask why E is half m omega squared x0 squared", in: "rec-note-field", app)
         app.buttons["rec-note-add"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["rec-note-mark"].firstMatch.waitForExistence(timeout: 5), "the mark isn't listed with the notes")
         XCTAssertTrue(app.descendants(matching: .any)["rec-note"].firstMatch.exists, "the note isn't listed")
@@ -289,6 +426,56 @@ class RecordingsTests: XCTestCase {
         app.buttons["rec-pill-stop"].firstMatch.tap()
     }
 
+    /// Leaving Recordings in the middle of a recording: the app quit in a layout loop as its list, still alive behind Today, was laid
+    /// out again and again (Dec 22 and 23, both with a silent microphone, whose words made the card wider than the iPhone). Left and
+    /// opened again many times, at once after Record, then stopped from Today: Nexus is still there, and so is the recording.
+    func testLeavingARecording() {
+        launch(["-NexusTestSilentMic", "-NexusTestLongRecording"])
+        openRecordings()
+        let start = app.buttons["rec-start-meeting"].firstMatch
+        reveal(start)
+        start.tap()
+        let stop = app.buttons["rec-stop"].firstMatch, pillStop = app.buttons["rec-pill-stop"].firstMatch
+        func leave() { if phone { app.tabBars.buttons["Today"].tap() } else { app.buttons["Today"].firstMatch.tap() } }
+        func comeBack() { if phone { app.tabBars.buttons["Go"].tap() } else { app.buttons["Recordings"].firstMatch.tap() } }
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "recording didn't start")
+        for i in 1...10 {
+            leave()
+            XCTAssertTrue(pillStop.waitForExistence(timeout: 10), "leaving Recordings, time \(i): no recording pill")
+            // now and then long enough for the live help's cards to arrive while the list is behind Today
+            if i % 3 == 0 { sleep(4) }
+            comeBack()
+            XCTAssertTrue(stop.waitForExistence(timeout: 10), "back on Recordings, time \(i): no Stop")
+            if app.state != .runningForeground { return XCTFail("Nexus quit, time \(i)") }
+        }
+        // over an hour with no sound: Stop is inside the screen, and the warning is there to read
+        XCTAssertTrue(app.staticTexts["rec-silent"].firstMatch.exists, "no No sound warning on the card")
+        XCTAssertLessThanOrEqual(stop.frame.maxX, app.windows.firstMatch.frame.maxX - 16, "the card is wider than the screen")
+        shot("rec-chip-5-card-hour")
+        // the live help's card shows its words whole: on the iPhone these take two lines each, and one of them was cut to one
+        if phone {
+            for words in ["Ayaan, Virginia Tech ka acceptance rate kya hai?", "A public research university, strong in engineering.", "Blacksburg, Virginia"] {
+                XCTAssertTrue(app.staticTexts[words].firstMatch.waitForExistence(timeout: 5), "not on the live card: \(words)")
+                // his name's line is there twice: in the alert, and among the lines said
+                for text in app.staticTexts.matching(NSPredicate(format: "label == %@", words)).allElementsBoundByIndex {
+                    XCTAssertGreaterThan(text.frame.height, 30, "cut off on the live card: \(words)")
+                }
+            }
+        }
+        leave()
+        XCTAssertTrue(pillStop.waitForExistence(timeout: 10), "no recording pill")
+        pillStop.tap()
+        XCTAssertTrue(pillStop.waitForNonExistence(timeout: 10), "recording didn't stop")
+        comeBack()
+        XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 10), "the card still says it records")
+        // the demo's meetings are all prepared under one title: the one seeded, and the one just recorded
+        let meetings = app.buttons.matching(identifier: "rec-row-Counsellor letter with Ms Rivera")
+        var tries = 0
+        while meetings.count < 2 && tries < 8 { sleep(1); if tries > 2 { app.swipeUp(velocity: .slow) }; tries += 1 }
+        XCTAssertGreaterThanOrEqual(meetings.count, 2, "the recording isn't there to review")
+        shot("rec-chip-6-after-leaving")
+    }
+
     /// A recorded class on Accept (as the laptop's, Dec 2): its flashcards ticked on the review, then a page in the subject's
     /// notebook under Classes and the cards in its "From classes" deck, listed on the filed page.
     func testClassPage() {
@@ -299,6 +486,7 @@ class RecordingsTests: XCTestCase {
         lesson.tap()
         let card = app.descendants(matching: .any)["rec-card"].firstMatch
         _ = app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15)
+        press("rec-cards-see")
         reveal(card, 12)
         XCTAssertTrue(card.exists, "no flashcards on the class's review")
         sleep(1)
@@ -337,14 +525,10 @@ class RecordingsTests: XCTestCase {
         sleep(1)
         shot("board-rec-1-recording")
         app.buttons["board-rec-notes"].firstMatch.tap()
-        let field = app.textFields["rec-note-field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "no notes sheet")
-        field.tap()
-        field.typeText("Ask about the sign of ΔH in Hess cycles")
+        writeWords("Ask about the sign of ΔH in Hess cycles", in: "rec-note-field", app)
         app.buttons["rec-note-add"].firstMatch.tap()
         app.buttons["rec-note-kind"].firstMatch.tap()
-        field.tap()
-        field.typeText("Redo Q4 of the enthalpy sheet")
+        writeWords("Redo Q4 of the enthalpy sheet", in: "rec-note-field", app)
         app.buttons["rec-note-add"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "rec-note").element(boundBy: 1).waitForExistence(timeout: 5), "the notes aren't listed")
         sleep(1)
@@ -364,16 +548,20 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the board's recording isn't listed")
         sleep(2)
         row.tap()
-        let note = app.buttons["recording-note"].firstMatch
-        let board = app.buttons["recording-board"].firstMatch
-        // the list can move under the tap while the new recording files in (train 2 run 3 opened the sample class): no board on the page, go back and tap again
-        if !board.waitForExistence(timeout: 8) { reveal(board) }
+        // the list can move under the tap while the new recording files in (train 2 run 3 opened the sample class): not its page, go
+        // back and tap again
+        let title = app.staticTexts["Hess's law on the board"].firstMatch
         let back = app.buttons["BackButton"].firstMatch
-        if !board.exists && back.exists { back.tap(); sleep(2); if row.waitForExistence(timeout: 10) { row.tap() }; _ = board.waitForExistence(timeout: 10) }
-        // the notes sit further down the page: a list only builds the rows near the screen
+        if !(back.waitForExistence(timeout: 8) && title.exists) && back.exists {
+            back.tap(); sleep(2)
+            if row.waitForExistence(timeout: 10) { row.tap() }
+        }
+        // what was written and the board are the page's Notes
+        press("rec-tab-notes")
+        let note = app.buttons["recording-note"].firstMatch
         if !note.waitForExistence(timeout: 3) { reveal(note) }
-        XCTAssertTrue(note.exists || app.staticTexts["Written while recording"].firstMatch.exists, "the page has no notes")
-        reveal(note)
+        XCTAssertTrue(note.exists, "the page has no notes")
+        reveal(app.buttons["recording-board"].firstMatch)
         XCTAssertTrue(app.buttons["recording-board"].firstMatch.exists, "the page doesn't list the board")
         sleep(1)
         shot("board-rec-4-page")
@@ -381,11 +569,7 @@ class RecordingsTests: XCTestCase {
 
     /// A new notebook with a blank board, open (as TutorPanelTests does).
     func openNewBoard(_ notebook: String) {
-        let make = app.buttons["New notebook…"]
-        var tries = 0
-        while !make.isHittable && tries < 6 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
-        XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
-        make.tap()
+        tapSidebarRow("New notebook…", in: app)
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         alert.textFields.firstMatch.typeText(notebook)
@@ -456,7 +640,8 @@ class RecordingsTests: XCTestCase {
             return
         }
         promise.tap()
-        XCTAssertEqual(promise.value as? String, "ticked")
+        let ticked = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'rec-update-wait-1' AND value == 'ticked'")).firstMatch
+        XCTAssertTrue(ticked.waitForExistence(timeout: 5), "the promise isn't ticked")
         XCTAssertTrue(use.label.contains("add 2 tasks"), "Use's words: \(use.label)")
         shot("rec-read-again")
         reveal(use, 6)
@@ -487,6 +672,7 @@ class RecordingsTests: XCTestCase {
         // Split button counts too (the page was right, the Label's id wasn't exposed)
         let split0 = app.buttons["rec-unjoin"].firstMatch
         XCTAssertTrue(lead.waitForExistence(timeout: 15) || split0.waitForExistence(timeout: 10), "the joined meeting doesn't list its devices")
+        press("rec-tab-said")
         let from = app.descendants(matching: .any)["rec-para-from"].firstMatch
         reveal(from, 10)
         XCTAssertTrue(from.exists, "the laptop's stretch isn't marked as heard on it")
@@ -498,6 +684,7 @@ class RecordingsTests: XCTestCase {
         let again = app.buttons["rec-row-Essay meeting (laptop)"].firstMatch
         var backs = 0
         while !again.waitForExistence(timeout: 3) && backs < 3 { app.navigationBars.buttons.element(boundBy: 0).tap(); backs += 1 }
+        reveal(again, 10)
         XCTAssertTrue(again.waitForExistence(timeout: 10), "split back: the laptop's is its own again")
     }
 }

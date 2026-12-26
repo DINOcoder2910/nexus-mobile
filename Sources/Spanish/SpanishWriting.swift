@@ -71,9 +71,7 @@ struct SpanishPromptRows: View {
                                  mine.isEmpty ? "" : "\(mine.count) \(mine.count == 1 ? "piece" : "pieces")" + (mine.first?.total.map { ", last \($0)/15" } ?? "")].filter { !$0.isEmpty }
                     HStack(spacing: 6) {
                         if p.by == "claude" {
-                            Text("Claude's").font(.nx(.caption, .medium)).foregroundStyle(Theme.claude)
-                                .padding(.horizontal, 6).padding(.vertical, 1)
-                                .background(Theme.claude.opacity(0.12), in: Capsule())
+                            Chip(text: "Claude's", color: Theme.claude)
                         }
                         if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(.secondary) }
                     }
@@ -116,7 +114,7 @@ struct SpanishWritingList: View {
                 Text("IB Paper 1: 70–150 words · A Language /6 · B Message /6 · C Conceptual understanding /3").textCase(nil)
             }
         }
-        .navigationTitle("Writing")
+        .studyTool("Writing", id: workstreamId, here: "es-writing")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Label("Add a prompt", systemImage: "plus") }
@@ -154,7 +152,7 @@ struct SpanishPromptSheet: View {
                         ForEach(Spanish.units, id: \.code) { u in Text("\(u.code) \(u.title)").tag(u.code) }
                     }
                     TextField("Text types offered: correo electrónico, blog, diario", text: Binding(get: { types }, set: { types = $0; typesTouched = true }))
-                    TextField("Where it came from (Ms. Panhausen, worksheet 3)", text: $source)
+                    TextField("Where it came from (your teacher, worksheet 3)", text: $source)
                 }
             }
             .navigationTitle("Add a prompt")

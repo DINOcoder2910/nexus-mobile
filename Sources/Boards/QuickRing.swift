@@ -197,6 +197,9 @@ final class QuickRing: UIView {
     // MARK: where it sits
 
     private var safe: UIEdgeInsets { superview?.safeAreaInsets ?? .zero }
+    /// How much of the right side a panel covers (the tutor's): a ring kept on the right sits beside it, not on its buttons.
+    private var covered: CGFloat = 0
+    private var rightEdge: CGFloat { bounds.width - max(safe.right, covered) }
     /// The band the ring may sit in: below the board's bar, above the bottom edge.
     private var band: ClosedRange<CGFloat> {
         let top = (board?.topInset ?? safe.top) + Self.bubbleSize / 2 + 12
@@ -204,13 +207,14 @@ final class QuickRing: UIView {
         return top...max(top, bottom)
     }
 
-    private var placedFor = (CGSize.zero, CGFloat(-1))
+    private var placedFor = (CGSize.zero, CGFloat(-1), CGFloat(0))
 
-    /// Called from the board's layout: places the ring again only when the screen's size or the bar's height changed (a layout pass
-    /// for anything else leaves an open fan alone).
-    func layOut(top: CGFloat) {
-        guard placedFor.0 != bounds.size || placedFor.1 != top else { return }
-        placedFor = (bounds.size, top)
+    /// Called from the board's layout: places the ring again only when the screen's size, the bar's height or the tutor's panel
+    /// changed (a layout pass for anything else leaves an open fan alone).
+    func layOut(top: CGFloat, covered: CGFloat = 0) {
+        guard placedFor.0 != bounds.size || placedFor.1 != top || placedFor.2 != covered else { return }
+        placedFor = (bounds.size, top, covered)
+        self.covered = covered
         place()
     }
 
@@ -219,7 +223,7 @@ final class QuickRing: UIView {
         guard bounds.width > 0 else { return }
         if isOpen { close(animated: false) }
         let y = band.lowerBound + (band.upperBound - band.lowerBound) * min(1, max(0, QuickRingPrefs.down))
-        centre = CGPoint(x: QuickRingPrefs.right ? bounds.width - safe.right - Self.sideInset : safe.left + Self.sideInset, y: y)
+        centre = CGPoint(x: QuickRingPrefs.right ? rightEdge - Self.sideInset : safe.left + Self.sideInset, y: y)
         bubble.transform = .identity
         bubble.center = centre
         layOutTab()
@@ -229,7 +233,7 @@ final class QuickRing: UIView {
     }
 
     private func layOutTab() {
-        tab.center = CGPoint(x: QuickRingPrefs.right ? bounds.width - safe.right - 11 + 4 : safe.left + 11 - 4, y: centre.y)
+        tab.center = CGPoint(x: QuickRingPrefs.right ? rightEdge - 11 + 4 : safe.left + 11 - 4, y: centre.y)
     }
 
     // MARK: touches
@@ -638,11 +642,11 @@ final class QuickRing: UIView {
     private func settle() {
         state = .idle
         let right = centre.x > bounds.midX
-        let pushed = right ? centre.x > bounds.width - safe.right - Self.tuckZone : centre.x < safe.left + Self.tuckZone
+        let pushed = right ? centre.x > rightEdge - Self.tuckZone : centre.x < safe.left + Self.tuckZone
         QuickRingPrefs.right = right
         let span = band.upperBound - band.lowerBound
         QuickRingPrefs.down = span > 0 ? (centre.y - band.lowerBound) / span : 0.5
-        centre.x = right ? bounds.width - safe.right - Self.sideInset : safe.left + Self.sideInset
+        centre.x = right ? rightEdge - Self.sideInset : safe.left + Self.sideInset
         if pushed { tuck(); return }
         UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.7, initialSpringVelocity: 0.4, options: [.allowUserInteraction]) {
             self.bubble.center = self.centre

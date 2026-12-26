@@ -100,10 +100,10 @@ struct ChemPaper1View: View {
 
     var body: some View {
         List {
-            if let h = home { content(h) } else if let problem { Text(problem).foregroundStyle(.red) } else { ProgressView() }
+            if let h = home { content(h) } else if let problem { ProblemNote(what: problem, action: { rev += 1 }).bareRow() } else { LoadingNote(what: "Counting the questions") }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Paper 1")
+        .studyTool("Paper 1", id: workstreamId, here: "paper1")
         .task(id: rev) { await load() }
         .navigationDestination(item: Binding(get: { running.map { P1RunKey(set: $0) } }, set: { if $0 == nil { running = nil; rev += 1 } })) { k in
             P1RunView(workstreamId: workstreamId, set: k.set, timed: runTimed)
@@ -474,22 +474,44 @@ struct P1RunView: View {
         }
     }
 
+    /// One row; on the iPhone the flag and the booklet stand over Previous and Next (in one row the words broke: "Previ / ous").
+    @ViewBuilder
     private var nav: some View {
-        HStack(spacing: 10) {
-            Button { go(i - 1) } label: { Label("Previous", systemImage: "chevron.left") }.softButton().disabled(i == 0)
-            Button { if flags.contains(q.id) { flags.remove(q.id) } else { flags.insert(q.id) } } label: {
-                Label(flags.contains(q.id) ? "Unflag" : "Flag", systemImage: "flag")
-            }.buttonStyle(.borderless).accessibilityIdentifier("p1-flag")
-            Button { booklet.toggle() } label: { Label("Data booklet", systemImage: "book") }.buttonStyle(.borderless).accessibilityIdentifier("p1-booklet")
-            Spacer()
-            if i < set.questions.count - 1 {
-                Button { go(i + 1) } label: { Label("Next", systemImage: "chevron.right") }.mainButton().accessibilityIdentifier("p1-next")
+        Group {
+            if Device.isPhone {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 20) { flagButton; bookletButton }
+                    HStack(spacing: 10) { previousButton; Spacer(minLength: 0); nextButton }
+                }
             } else {
-                Button("Finish and see the score") { Task { await finish() } }.mainButton().accessibilityIdentifier("p1-end")
+                HStack(spacing: 10) { previousButton; flagButton; bookletButton; Spacer(); nextButton }
             }
         }
         .font(.nx(.callout, .semibold))
         .padding(.top, 6)
+    }
+
+    private var previousButton: some View {
+        Button { go(i - 1) } label: { Label("Previous", systemImage: "chevron.left") }.softButton().disabled(i == 0)
+    }
+
+    private var flagButton: some View {
+        Button { if flags.contains(q.id) { flags.remove(q.id) } else { flags.insert(q.id) } } label: {
+            Label(flags.contains(q.id) ? "Unflag" : "Flag", systemImage: "flag")
+        }.buttonStyle(.borderless).accessibilityIdentifier("p1-flag")
+    }
+
+    private var bookletButton: some View {
+        Button { booklet.toggle() } label: { Label("Data booklet", systemImage: "book") }.buttonStyle(.borderless).accessibilityIdentifier("p1-booklet")
+    }
+
+    @ViewBuilder
+    private var nextButton: some View {
+        if i < set.questions.count - 1 {
+            Button { go(i + 1) } label: { Label("Next", systemImage: "chevron.right") }.mainButton().accessibilityIdentifier("p1-next")
+        } else {
+            Button("Finish and see the score") { Task { await finish() } }.mainButton().accessibilityIdentifier("p1-end")
+        }
     }
 
     // MARK: doing
@@ -512,7 +534,13 @@ struct P1RunView: View {
     private func draw() async {
         let r = q.row
         if let p = r.place {
-            picture = BankClip.image(root: store.folder, board: p.board, rects: p.rects, width: 900)
+            // made off the main thread; the last question's picture goes meanwhile
+            let key = "p1|\(r.id)|\(p.board)|\(p.strokes)|\(p.rects)"
+            if let kept = BankClip.picture(key) { picture = kept; return }
+            picture = nil
+            let drawn = await BankClip.board(key, root: store.folder, board: p.board, rects: p.rects, width: 900)
+            guard r.id == q.row.id, !Task.isCancelled else { return }
+            picture = drawn
         } else if let f = r.from, let t = r.to, r.paper.lowercased().hasSuffix(".pdf") {
             // drawn off the main thread and kept (the bank's list keeps the same pictures); no last question's picture meanwhile
             let key = BankClip.paperKey(r, from: f, to: t)

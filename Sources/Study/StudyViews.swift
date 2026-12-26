@@ -153,11 +153,11 @@ extension View {
         task(id: store.snapshot.loadedAt) {
             // (the decks are looked at off the main thread: every 3 s on the main thread was a stall each time on a big folder)
             await StudyLibrary.shared.refreshSoon(store)
-            EnglishLibrary.shared.refreshIfChanged(store)
+            await EnglishLibrary.shared.refreshSoon(store)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
                 await StudyLibrary.shared.refreshSoon(store)
-                EnglishLibrary.shared.refreshIfChanged(store)
+                await EnglishLibrary.shared.refreshSoon(store)
             }
         }
     }
@@ -368,8 +368,8 @@ private struct CardRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(card.front)
-                Text(card.back).foregroundStyle(.secondary)
+                Text(written: card.front, links: false)
+                Text(written: card.back, links: false).foregroundStyle(.secondary)
                 if !card.covers.isEmpty { Text(card.covers.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.tertiary) }
             }
             Spacer(minLength: 6)

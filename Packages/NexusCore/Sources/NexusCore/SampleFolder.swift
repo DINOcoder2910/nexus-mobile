@@ -45,7 +45,7 @@ public enum SampleFolder {
                   - id: smp7
                     title: Lab report
                     due: \(d(9))
-                    waiting: {on: Ms Settle, since: \(d(-3))}
+                    waiting: {on: Ms Sutton, since: \(d(-3))}
 
                 """,
             "classes/physics-hl/notes.md": "# Physics HL\n\nUnit 4: waves. Test in two weeks.\n\n## Decisions\n\n- Do past papers on Sundays.\n- \(today) Do the waves questions before the mock.\n",
@@ -98,6 +98,12 @@ public enum SampleFolder {
                   rounds:
                     ed: {dl: \(d(20)), rate: 23.4}
                     rd: {dl: \(d(66))}
+                  choices:
+                    - {id: optional, name: Optional prompts, min: 0, max: 2}
+                  prompts:
+                    - {t: A community you belong to, lim: 300, group: optional, short: Community, fam: comm, opt: true}
+                    - {t: What would you paint on The Rock?, lim: 200, group: optional, short: The Rock, fam: fun, opt: true}
+                    - {t: Describe your dream class., lim: 200, group: optional, short: Dream class, fam: curio, opt: true}
                   profile:
                     checked: \(d(-3))
                     brief: A top engineering school on Lake Michigan, with a co-op option, small classes in the first year and strong ties to Chicago.
@@ -122,7 +128,7 @@ public enum SampleFolder {
 
                 """,
             "applications/northwestern/tasks.yaml": "tasks:\n  - id: smap3\n    title: Northwestern supplemental essays\n    due: \(d(20))\n    source: {url: 'nexus://school/northwestern/essays?name=Northwestern', label: Northwestern's essays}\n    est: 3h\n    subtasks:\n      - {id: smap4, title: Why Northwestern draft, est: 90m}\n      - {id: smap5, title: Community essay draft}\n",
-            "applications/columbia/workstream.yaml": "id: columbia\nname: Columbia\nunitid: 190150\ntier: dream\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    ed: {dl: \(d(20))}\n    rd: {dl: \(d(62))}\nessays:\n  - {id: colu1, title: Why Columbia, lim: 150, fam: why}\n  - {id: colu2, title: A time you faced adversity, lim: 200, fam: story}\nrequirements:\n  - {t: Common App (shared)}\n  - {t: Supplemental essays}\n",
+            "applications/columbia/workstream.yaml": "id: columbia\nname: Columbia\nunitid: 190150\ntier: dream\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    ed: {dl: \(d(20))}\n    rd: {dl: \(d(62))}\n  choices:\n    - {id: long, name: 500-word essay, min: 1, max: 1}\n  prompts:\n    - {t: What would you bring to your residence hall?, lim: 500, group: long, short: Residence hall, fam: comm}\n    - {t: Tell us about a change you led., lim: 500, group: long, short: A change you led, fam: comm}\n    - {t: What would you explore as an undeclared student?, lim: 150, na: undeclared applicants only}\nessays:\n  - {id: colu1, title: Why Columbia, lim: 150, fam: why}\n  - {id: colu2, title: A time you faced adversity, lim: 200, fam: story}\n  - {id: colu3, title: What would you bring to your residence hall?, lim: 500, fam: comm}\n  - {id: colu4, title: Tell us about a change you led., lim: 500, fam: comm}\n  - {id: colu5, title: Favourite snack, lim: 100, unit: characters, fam: fun, done: true}\n  - {id: colu6, title: Best movie of all time, lim: 100, unit: characters, fam: fun}\n  - {id: colu7, title: Dream trip, lim: 100, unit: characters, fam: fun}\nrequirements:\n  - {t: Common App (shared)}\n  - {t: Supplemental essays}\n",
             "applications/columbia/tasks.yaml": "tasks:\n  - id: smap6\n    title: Columbia short answers\n    est: 2h\n",
             "applications/ucla/workstream.yaml": "id: ucla\nname: UCLA\nunitid: 110662\ntier: target\nstatus: active\napplying: true\nround: rd\napplied: \(d(-3))\nfinal_docs:\n  - {url: 'https://docs.google.com/document/d/sample-uc-final/edit', title: UC essays}\nresearch:\n  rounds:\n    rd: {dl: \(d(28))}\nessays:\n  - {id: uc-piq1, title: Leadership, lim: 350, fam: comm, sys: uc, doc: 'https://docs.google.com/document/d/sample-uc-piq1/edit', docTitle: Leadership PIQ}\n  - {id: uc-piq6, title: Academic subject, lim: 350, fam: curio, sys: uc}\n",
             "applications/ucla/tasks.yaml": "tasks:\n  - id: smap7\n    title: UC Personal Insight Questions\n    est: 4h\n",
@@ -155,15 +161,31 @@ public enum SampleFolder {
             #"{"id":"sd1","at":\#(ms - 3_600_000),"what":"task","title":"Send Mr K the integration set","words":"Added “Send Mr K the integration set” to the Inbox","from":"WhatsApp · Maths AA HL","link":"nexus://today","why":"Mr K asked for it by Friday","kind":"whatsapp"}"#,
             #"{"id":"sd2","at":\#(ms - 1_800_000),"what":"reply","title":"Draft a reply","words":"Drafted a reply to Ms Rao in Gmail","from":"Email · Ms Rao: Redox worksheet","link":"","why":"she asked if Monday works","text":"Monday works, thank you! I will bring it to class.","kind":"mail"}"#,
         ].joined(separator: "\n") + "\n"
-        let sweep = #"{"day":"\#(today)","slot":"07:30","at":\#(ms - 5_400_000),"headline":"Ms Rao wants the redox worksheet Monday; Mr K wants the integration set by Friday.","needs":[{"title":"Answer Ms Rao about Monday","why":"she asked if Monday works","kind":"reply","link":null},{"title":"Finish the integration set","why":"Mr K, by Friday","kind":"do","link":null}],"tasks":[],"fyi":["Chemistry class moved to 5 pm tomorrow (Sumit Sir, WhatsApp)"]}"#
+        let sweep = #"{"day":"\#(today)","slot":"07:30","at":\#(ms - 5_400_000),"headline":"Ms Rao wants the redox worksheet Monday; Mr K wants the integration set by Friday.","needs":[{"title":"Answer Ms Rao about Monday","why":"she asked if Monday works","kind":"reply","link":null},{"title":"Finish the integration set","why":"Mr K, by Friday","kind":"do","link":null}],"tasks":[],"fyi":["Chemistry class moved to 5 pm tomorrow (Rohan Sir, WhatsApp)"]}"#
         // the Claude place's On its own (Dec 21 2026, the laptop's bgclaude.rs files): the background jobs on the API key with the
         // morning plan on the plan, what the G14 spent with the key this month, and the cloud's jobs the daily run lists
         let month = String(today.prefix(7))
-        let background = #"{"mode":"api","cap":5,"g14First":true,"jobs":{"morning":"plan"}}"#
+        let background = #"{"mode":"api","cap":5,"g14First":true,"jobs":{"morning":"plan"},"notes":{"sweep":"Skip newsletters. Always mention chemistry."}}"#
         let spent = #"{"months":{"\#(month)":{"usd":0.42,"calls":61}}}"#
-        let cloud = #"{"updated":"\#(today)T02:00:00Z","jobs":[{"name":"Daily run","what":"checks the asks, the Roadmap and the ships","when":"every day, 7:30 AM","last":"\#(today)","ok":true,"model":"Opus"},{"name":"Bedtime briefing","what":"what got done, what waits on you","when":"every day, 11:14 PM","model":"Sonnet"}]}"#
-        return ["claude/did/\(today).jsonl": did, "claude/sweep/\(today)-0730.json": sweep + "\n",
-                "claude/background.json": background + "\n", "usage/bg-lostconnection.json": spent + "\n", "claude/cloud-jobs.json": cloud + "\n"]
+        let cloud = #"{"updated":"\#(today)T02:00:00Z","jobs":[{"id":"daily-run","name":"Daily run","what":"checks the asks, the Roadmap and the ships","when":"every day, 7:30 AM","last":"\#(today)","ok":true,"model":"Opus","prompt":"Go through every open ask. Say what shipped, what is stuck and what waits on him.","enabled":true},{"name":"Bedtime briefing","what":"what got done, what waits on you","when":"every day, 11:14 PM","model":"Sonnet"}]}"#
+        let lastPrompt = #"{"at":\#(ms - 5_400_000),"device":"LostConnection","model":"haiku","system":"You write the user's morning brief: one headline, what needs them, what was done for them.","prompt":"Mail, WhatsApp and calendar since 9 PM yesterday:\n- Ms Rao: does Monday work for the redox worksheet?\n- Maths AA HL: Mr K asks for the integration set by Friday"}"#
+        let windows = #"{"device":"Zephyrus Duo","runs":{"a":{"task":"\\Nexus\\Token log","start":"\#(today)T02:15:00Z","end":"\#(today)T02:16:00Z"}}}"#
+        var out = ["claude/did/\(today).jsonl": did, "claude/sweep/\(today)-0730.json": sweep + "\n",
+                   "claude/background.json": background + "\n", "usage/bg-lostconnection.json": spent + "\n", "claude/cloud-jobs.json": cloud + "\n",
+                   "claude/last/sweep.json": lastPrompt + "\n", "usage/tokens/tasks/zephyrus-duo-\(month).json": windows + "\n"]
+        out.merge(automations(today: today, ms: ms)) { a, _ in a }
+        return out
+    }
+
+    /// Two automations (the laptop's automate.rs files): one for the tutor's worksheets, which the G14 has run twice (one it did, whose
+    /// task Undo takes back through the change log; one it left alone), and one for Sundays, off.
+    static func automations(today: String, ms: Int) -> [String: String] {
+        let tutor = #"{"id":"tutor-worksheets-k3v9qa","name":"Tutor worksheets","words":"When Ms Rao emails a worksheet, file it, make flashcards and add a task","on":true,"when":{"kind":"mail","from":"Ms Rao","about":"worksheet","files":true},"steps":[{"do":"save","subject":"chemistry-hl"},{"do":"flashcards","subject":"chemistry-hl","how":"only the hard ones"},{"do":"task"}],"made":\#(ms - 600_000_000),"since":\#(ms - 600_000_000)}"#
+        let sunday = #"{"id":"sunday-look-m2x7pd","name":"Sunday look","words":"Every Sunday at 6 PM, tell me what the week looks like","on":false,"when":{"kind":"time","at":"18:00","days":["sun"]},"steps":[{"do":"tell"}],"made":\#(ms - 600_000_000),"since":\#(ms - 600_000_000)}"#
+        let runs = #"{"upto":\#(ms - 7_000_000),"runs":[{"id":"r1","at":\#(ms - 90_000_000),"label":"Ms Rao: Class photo","link":"","fits":false,"why":"a photo, not a worksheet","did":[],"left":[]},{"id":"r2","at":\#(ms - 7_200_000),"label":"Ms Rao: Redox worksheet","link":"nexus://today","fits":true,"why":"","did":[{"what":"task","words":"Added “Redox worksheet” to Chemistry HL","change":"asmp1"}],"left":["No flashcards: the worksheet has only questions"]}]}"#
+        let log = #"{"id":"asmp1","t":"\#(today)T03:00:00Z","by":"nexus-claude","action":"add","task":"smp8","title":"Redox worksheet","words":"Added “Redox worksheet” to Chemistry HL","undo":[{"act":"delete","id":"smp8"}]}"#
+        return ["automations/tutor-worksheets-k3v9qa.json": tutor + "\n", "automations/sunday-look-m2x7pd.json": sunday + "\n",
+                "automations/runs/tutor-worksheets-k3v9qa-lostconnection.json": runs + "\n", "claude/duet/nexus-claude.jsonl": log + "\n"]
     }
 
     // MARK: habits (the laptop's habits.rs files)

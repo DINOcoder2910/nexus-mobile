@@ -7,7 +7,8 @@ import NexusCore
 
 /// Drop: send files to your other devices, like AirDrop between your own (the laptop's docs/sync.md "Drop"). Anything in `Drop/` at
 /// the data folder's top reaches the laptop, the G14 and the other iPad or iPhone through the hub; what came from another device
-/// says which one (this device's record, NexusCore DropLog). Add from Photos, the Files app or the camera; tap to look, hold for
+/// says which one (this device's record, NexusCore DropLog). The band at the top (DropBand) draws his devices with their files on the
+/// way here; Choose adds from Photos, the Files app or the camera, and an arrival stands out until it is opened. Tap to look, hold for
 /// Share (Save Image, Save to Files, another app) and Delete. Files stay until you delete them. The Files app shows the same folder
 /// (On My iPad › Nexus › nexus-data › Drop).
 struct DropView: View {
@@ -16,14 +17,17 @@ struct DropView: View {
 
     @State private var items: [DropRow] = []
     @State private var preview: URL?
+    @State private var solid: ModelOpen?
     @State private var pickingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var snapping = false
     @State private var deleting: DropRow?
     @State private var clearing = false
     @State private var busy = false
-    /// What was new when the screen opened stays marked New while it is open.
-    @State private var fresh: Set<String> = []
+    /// what arrived and hasn't been opened yet, kept on this device: it stands out until it is (looking only clears the count)
+    @State private var unopened = Set(DropCount.unopened)
+    /// a drag from another app is held over the page
+    @State private var over = false
     /// Make a task…: the file it is for, and the words typed as in capture
     @State private var makingTask: DropRow?
     @State private var taskText = ""
@@ -54,15 +58,9 @@ struct DropView: View {
     private var list: some View {
         List {
             Section {
-                HStack(spacing: 10) {
-                    Button { pickingPhotos = true } label: { TileLabel(title: "Photos", icon: "photo.on.rectangle") }
-                        .softButton().accessibilityIdentifier("drop-photos")
-                    Button { FilePicker.pick([.item]) { add($0, scoped: false) } } label: { TileLabel(title: "Files", icon: "folder.fill") }
-                        .softButton().accessibilityIdentifier("drop-files")
-                    Button { snapping = true } label: { TileLabel(title: "Camera", icon: "camera.fill") }
-                        .softButton().accessibilityIdentifier("drop-camera")
-                }
-                .padding(.vertical, 4)
+                DropBand(items: items, unopened: unopened, over: over) { choices }.bareRow()
+            }
+            Section {
                 // what was copied (a screenshot, a photo, a link, some words): pasted as a file, like Ctrl+V on the laptop's Drop
                 // a file copied in the Files app (press and hold › Copy) pastes here too: the way in when Files' picker hangs
                 PasteButton(supportedContentTypes: [.pdf, .image, .url, .plainText, .data]) { providers in
@@ -80,8 +78,9 @@ struct DropView: View {
                         .accessibilityIdentifier("drop-empty")
                 }
                 ForEach(items) { i in
-                    Button { open(i) } label: { DropRowView(row: i, isNew: fresh.contains(i.rel) || i.isNew) }
+                    Button { open(i) } label: { DropRowView(row: i, isNew: waits(i)) }
                         .buttonStyle(.plain)
+                        .listRowBackground(rowGround(waits(i)))
                         .contextMenu { menu(i) }
                         .swipeActions(edge: .trailing) { Button(role: .destructive) { deleting = i } label: { Label("Delete", systemImage: "trash") } }
                         .accessibilityIdentifier("drop-item-\(i.name)")
@@ -110,17 +109,39 @@ struct DropView: View {
         }
     }
 
+    /// Choose: where the file is
+    @ViewBuilder private var choices: some View {
+        Button { pickingPhotos = true } label: { Label("Photos", systemImage: "photo.on.rectangle") }.accessibilityIdentifier("drop-photos")
+        Button { FilePicker.pick([.item]) { add($0, scoped: false) } } label: { Label("Files", systemImage: "folder") }.accessibilityIdentifier("drop-files")
+        Button { snapping = true } label: { Label("Camera", systemImage: "camera") }.accessibilityIdentifier("drop-camera")
+    }
+
+    private func waits(_ i: DropRow) -> Bool { i.isNew || i.record.map { unopened.contains(DropMap.key($0)) } == true }
+
+    /// an arrival not opened yet: a wash and a bar at its start
+    private func rowGround(_ new: Bool) -> some View {
+        (new ? Kit.accentWash : Kit.rests).overlay(alignment: .leading) { Rectangle().fill(new ? Theme.accent : .clear).frame(width: 3) }
+    }
+
+    /// what is new since Drop was last looked at waits to be opened from here on, and the sidebar's count clears
+    private func arrived() {
+        DropCount.arrived(DropRow.list(store.folder).filter(\.isNew).compactMap(\.record))
+        unopened = Set(DropCount.unopened)
+        DropCount.markSeen()
+        reload()
+    }
+
+    private func opened(_ i: DropRow) {
+        guard let r = i.record else { return }
+        DropCount.opened(r)
+        unopened = Set(DropCount.unopened)
+    }
+
     private var asking: some View {
         list
-        .alert(bankingTitle, isPresented: bankingShown) {
-            TextField("Who they're from, which subject", text: $bankNote)
-                .accessibilityIdentifier("drop-bank-note")
-            Button("Sort them") { if let b = banking { toBank(b, bankNote) } }
-                .accessibilityIdentifier("drop-bank-go")
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Claude puts the pages together into papers and markschemes and files each paper's questions. Running now shows how far it got.")
-        }
+        .writtenAsk(bankingTitle, isPresented: bankingShown, text: $bankNote, placeholder: "Who they're from, which subject", id: "drop-bank-note",
+                    message: "Claude puts the pages together into papers and markschemes and files each paper's questions. Running now shows how far it got.",
+                    save: "Sort them", saveId: "drop-bank-go") { if let b = banking { toBank(b, bankNote) } }
         .alert("Make a task from this file", isPresented: taskShown) {
             TextField("What to do", text: $taskText)
             Button("Make the task") { if let i = makingTask { makeTask(i, taskText) } }
@@ -143,18 +164,17 @@ struct DropView: View {
     var body: some View {
         asking
         .onAppear {
-            fresh = Set(DropRow.list(store.folder).filter(\.isNew).map(\.rel))
-            DropCount.markSeen()
+            arrived()
         }
         .onChange(of: sync.dropVersion) { _, _ in
             // something came while the screen is open: it is seen here (marked New, no count in the sidebar)
-            fresh.formUnion(DropRow.list(store.folder).filter(\.isNew).map(\.rel))
-            DropCount.markSeen()
+            arrived()
         }
         .refreshable { sync.syncNow(); reload() }
         // files dragged in from the Files app: the way in when the picker opens empty (FilePicker.swift)
-        .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { add($0, scoped: false) } }
+        .onDrop(of: [.item], isTargeted: $over) { FilePicker.dropped($0) { add($0, scoped: false) } }
         .quickLookPreview($preview)
+        .modelPage($solid)
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]), photoLibrary: .shared())
         .onChange(of: photos) { _, picked in
             guard !picked.isEmpty else { return }
@@ -174,7 +194,7 @@ struct DropView: View {
     @ViewBuilder
     private func menu(_ i: DropRow) -> some View {
         if !i.isFolder || i.isBoard { Button { open(i) } label: { Label("Open", systemImage: "arrow.up.forward.square") } }
-        if !i.isFolder { Button { PdfShare.present(i.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
+        if !i.isFolder { Button { opened(i); PdfShare.present(i.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
         // the laptop's Drop triage (round 3): a task with the file beside it, or a kept item in the Brain
         if !i.isFolder && store.snapshot.readOnlyReason == nil {
             Button { taskText = (i.name as NSString).deletingPathExtension; makingTask = i } label: { Label("Make a task…", systemImage: "checklist") }
@@ -351,9 +371,10 @@ struct DropView: View {
     private func reload() { items = DropRow.list(store.folder) }
 
     private func open(_ i: DropRow) {
+        opened(i)
         if i.isBoard { store.openBoard = .init(path: i.rel, focus: nil); return }
         if i.isFolder { store.toast = .init(message: "Folders in Drop open in the Files app or in Files here"); return }
-        preview = i.url
+        if ModelOpen.opens(i.url) { solid = ModelOpen(url: i.url) } else { preview = i.url }
     }
 
     /// Files into Drop (a free name when one is taken), then a sync soon.
@@ -598,38 +619,22 @@ struct DropRow: Identifiable, Equatable {
 struct DropRowView: View {
     let row: DropRow
     let isNew: Bool
-    @State private var thumb: UIImage?
 
     var body: some View {
         HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12))
-                if let thumb {
-                    Image(uiImage: thumb).resizable().scaledToFill()
-                } else {
-                    Image(systemName: row.entry.symbol).font(.nx(.title3)).foregroundStyle(row.entry.tint)
-                }
-            }
-            .frame(width: 48, height: 48)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            DropPic(row: row, size: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.entry.display).lineLimit(1).truncationMode(.middle)
+                Text(row.entry.display).fontWeight(isNew ? .semibold : .regular).lineLimit(1).truncationMode(.middle)
                 Text(subtitle).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
                     .accessibilityIdentifier("drop-who")
             }
             Spacer(minLength: 6)
             if isNew {
-                Text("New").font(.nx(.caption, .semibold)).padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Theme.accent.opacity(0.15), in: Capsule()).foregroundStyle(Theme.accent)
+                Chip(text: "New", color: Theme.accent, strong: true)
                     .accessibilityIdentifier("drop-new")
             }
         }
         .contentShape(Rectangle())
-        .task(id: row.url) {
-            guard row.isImage else { return }
-            let u = row.url
-            thumb = await Task.detached { DropRowView.thumbnail(u) }.value
-        }
     }
 
     private var subtitle: String {
@@ -647,7 +652,7 @@ struct DropRowView: View {
         return d.formatted(date: .abbreviated, time: .omitted)
     }
 
-    static func thumbnail(_ u: URL) -> UIImage? {
+    nonisolated static func thumbnail(_ u: URL) -> UIImage? {
         guard let src = CGImageSourceCreateWithURL(u as CFURL, nil) else { return nil }
         let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
                                      kCGImageSourceThumbnailMaxPixelSize: 160]
@@ -661,6 +666,14 @@ enum DropCount {
     private static let key = "dropSeen"
     static var seen: Date { Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: key)) }
     static func markSeen() { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: key); cache = nil }
+
+    /// arrivals not opened yet (DropMap.key), on this device
+    private static let waiting = "dropUnopened"
+    static var unopened: [String] { UserDefaults.standard.stringArray(forKey: waiting) ?? [] }
+    static func arrived(_ new: [DropItem]) {
+        if !new.isEmpty { UserDefaults.standard.set(DropMap.arrived(unopened, new), forKey: waiting) }
+    }
+    static func opened(_ i: DropItem) { UserDefaults.standard.set(unopened.filter { $0 != DropMap.key(i) }, forKey: waiting) }
 
     private struct Key: Equatable { let folder: String; let loaded: Double; let version: Int; let seen: Double }
     private static var cache: (key: Key, n: Int)?

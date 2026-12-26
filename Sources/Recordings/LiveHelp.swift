@@ -103,6 +103,7 @@ final class LiveHelp {
         named = nil; back = false; awayAt = nil
         clock = now
         running = true
+        LiveCoach.shared.begin()
         pump?.cancel()
         pump = Task {
             while !Task.isCancelled {
@@ -149,7 +150,10 @@ final class LiveHelp {
         c.title = "Your name came up"
         c.body = t
         c.sound = .default
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "live-name-\(lines.count)", content: c, trigger: nil))
+        let told = NoticeEntry(nid: "live-name-\(lines.count)", at: NoticeBook.ms(), kind: "live", title: c.title, body: t)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: told.nid, content: c, trigger: nil)) { e in
+            if e == nil { NoticeBook.shared.told(told) }
+        }
     }
 
     /// the app went to the background / came back: away two minutes or more during a meeting, Catch me up comes by itself
@@ -178,6 +182,7 @@ final class LiveHelp {
         pump?.cancel(); pump = nil
         guard running else { return }
         running = false
+        LiveCoach.shared.end(recording: Recordings.dir + "/" + folder.lastPathComponent)
         if lines.isEmpty && cards.isEmpty { return }
         try? FolderAccess.write(folder.appendingPathComponent("live.json"), saved.pretty + "\n")
     }
@@ -231,27 +236,34 @@ final class LiveHelp {
     }
 
     private func ask(_ what: String, _ args: JSONValue) async throws -> JSONValue {
+        let r = await answer(what, args)
+        if let v = r.value { return v }
+        throw HubAsk.Failure(kind: "hub", words: r.said.last ?? "No computer answered: open Nexus on the Duo or the G14.")
+    }
+
+    /// The first computer that answers, in the order Settings gives; without one, what each of them said.
+    func answer(_ what: String, _ args: JSONValue) async -> (value: JSONValue?, said: [String]) {
         if RecordingDemo.on {
             via = "Duo"
-            return LiveHelp.demo(what, args)
+            return (LiveHelp.demo(what, args), [])
         }
         let order: [String] = LiveHelpSettings.machine == "auto" ? ["duo", "g14"] : [LiveHelpSettings.machine]
-        var last = "No computer answered: open Nexus on the Duo or the G14."
+        var said: [String] = []
         for m in order {
             do {
                 let body: JSONValue = .object([("kind", .string("live-" + m)), ("what", .string(what)), ("args", args)])
                 let r = try await HubAsk.call("POST", "/v2/ask", body: body, timeout: 30)
                 if let e = r["error"]?.string {
-                    last = e
+                    said.append(e)
                     continue
                 }
                 via = m == "duo" ? "Duo" : "G14"
-                return r["result"] ?? .null
+                return (r["result"] ?? .null, [])
             } catch {
-                last = error.localizedDescription
+                said.append(error.localizedDescription)
             }
         }
-        throw HubAsk.Failure(kind: "hub", words: last)
+        return (nil, said)
     }
 
     private var notesJSON: [JSONValue] {
@@ -260,8 +272,11 @@ final class LiveHelp {
         return out
     }
 
+    /// one microphone hears everyone in the room
+    static let who = "Room"
+
     private func json(_ l: Line) -> JSONValue {
-        var o: [(String, JSONValue)] = [("i", .number(Double(l.id))), ("at", .number(l.at)), ("who", .string("Room")), ("text", .string(l.text))]
+        var o: [(String, JSONValue)] = [("i", .number(Double(l.id))), ("at", .number(l.at)), ("who", .string(LiveHelp.who)), ("text", .string(l.text))]
         if let en = l.en { o.append(("en", .string(en))) }
         return .object(o)
     }
@@ -335,6 +350,7 @@ final class LiveHelp {
 
     static func demo(_ what: String, _ args: JSONValue) -> JSONValue {
         switch what {
+        case "meetingCoach", "callPlans", "callPlanUsed": return LiveCoach.demo(what, args)
         case "meetingAsk": return .object([("text", .string("Thu 10 Dec: the econ unit test, chapters 8 to 10."))])
         case "meetingCatchup": return .object([("text", .string("- Ms Rivera is writing your counsellor letter\n- She wants your activities list by Friday\n- Virginia Tech came up: about 57% get in"))])
         default: break
@@ -372,6 +388,7 @@ struct LiveHelpView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            LiveCoachView()
             HStack {
                 Label(heading, systemImage: "sparkles")
                     .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -446,8 +463,7 @@ struct LiveHelpView: View {
                 }
             }
             HStack {
-                TextField("Ask Live", text: $question).textFieldStyle(.kit).submitLabel(.send)
-                    .onSubmit(send).accessibilityIdentifier("live-ask-field")
+                WrittenField(text: $question, placeholder: "Ask Live", boxed: true, id: "live-ask-field", hint: "send", staysOpen: true, onSubmit: send)
                 Button("Ask", action: send).softButton().disabled(question.isEmpty).accessibilityIdentifier("live-ask")
             }
         }
@@ -480,6 +496,7 @@ struct LiveHelpView: View {
 struct LiveHelpCard: View {
     var card: LiveHelp.Card
     var keep: () -> Void = {}
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -491,16 +508,27 @@ struct LiveHelpCard: View {
                 Button(action: keep) { Image(systemName: "pin") }.buttonStyle(.borderless)
                     .accessibilityLabel("Keep in notes").accessibilityIdentifier("live-card-keep")
             }
-            if !card.about.isEmpty { Text(card.about).font(.callout).foregroundStyle(.secondary) }
+            if !card.about.isEmpty { Text(card.about).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             ForEach(card.answers) { a in
                 Text(a.answer).font(.callout.weight(.semibold)).foregroundStyle(Theme.accent).accessibilityIdentifier("live-card-answer")
             }
             if !card.facts.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), alignment: .leading)], alignment: .leading, spacing: 6) {
-                    ForEach(card.facts) { f in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(f.label).font(.caption2).foregroundStyle(.secondary)
-                            Text(f.value).font(.callout.weight(.medium))
+                // plain rows, not a lazy grid: this card is in a list's row, which is as tall as it says, and a lazy grid guesses first
+                let across = sizeClass == .regular ? 4 : 2
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(stride(from: 0, to: card.facts.count, by: across)), id: \.self) { from in
+                        HStack(alignment: .top, spacing: 8) {
+                            ForEach(card.facts[from..<min(from + across, card.facts.count)]) { f in
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(f.label).font(.caption2).foregroundStyle(.secondary)
+                                    Text(f.value).font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            // a short last row keeps the others' columns
+                            ForEach(0..<max(0, from + across - card.facts.count), id: \.self) { _ in
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                            }
                         }
                     }
                 }

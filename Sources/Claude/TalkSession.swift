@@ -61,6 +61,9 @@ final class TalkSession {
 
     func start(_ key: String) async {
         guard phase == .off else { return }
+        // (one thing has the microphone at a time: the Browser's voice, WebVoice)
+        LiveSession.shared.stop()
+        WebVoice.shared.stop()
         self.key = key
         gen += 1
         parts = []; waiting = ""; note = ""; error = ""
@@ -99,6 +102,7 @@ final class TalkSession {
         used = 0
         let l = Listener()
         l.onPartial = { [weak self] all in self?.partial(all) }
+        l.onTaken = { [weak self] in self?.stop() }
         if let why = l.start() { error = why; listener = nil; return }
         listener = l
     }
@@ -169,7 +173,7 @@ final class TalkSession {
     /// "accept" / "reject" said alone: the first change waiting, or every one.
     private func answer(allow: Bool, all: Bool) {
         let c = conversation
-        let pending = c.items.filter { $0.kind == .change && $0.state == .pending }
+        let pending = c.items.filter(\.waits)
         let pick = all ? pending : Array(pending.prefix(1))
         for it in pick {
             if allow { c.accept(it.id) } else { c.reject(it.id) }
@@ -177,12 +181,16 @@ final class TalkSession {
         if pick.isEmpty { note = "Nothing is waiting"; return }
         let word = allow ? "Accepted" : "Rejected"
         note = pick.count > 1 ? "\(word) all \(pick.count)" : word
-        let left = c.items.filter { $0.kind == .change && $0.state == .pending }
+        let left = c.items.filter(\.waits)
         waiting = left.first.map { Self.describe($0, count: left.count) } ?? ""
     }
 
     /// A change in a few words, as it is said aloud.
     static func describe(_ it: ChatItem, count: Int) -> String {
+        if it.kind == .did {
+            let what = it.text.prefix(1).lowercased() + it.text.dropFirst()
+            return count > 1 ? "\(what) and \(count - 1) more" : what
+        }
         let name = (it.path ?? "a file").split(separator: "/").last.map(String.init) ?? "a file"
         let verb = it.isNew ? "make" : "change"
         return count > 1 ? "\(verb) \(name) and \(count - 1) more" : "\(verb) \(name)"
@@ -215,7 +223,7 @@ final class TalkSession {
 
     private func turnEnded(_ c: ClaudeConversation, _ g: Int) async {
         let answer = c.items.last { $0.kind == .claude }?.text ?? ""
-        let pending = c.items.filter { $0.kind == .change && $0.state == .pending }
+        let pending = c.items.filter(\.waits)
         var out = speak ? answer : ""
         if let first = pending.first {
             waiting = Self.describe(first, count: pending.count)
@@ -294,7 +302,6 @@ struct TalkStrip: View {
                         .foregroundStyle(s.phase == .listening ? Color.red : Theme.claude)
                         .symbolEffect(.pulse, isActive: s.phase == .listening)
                     Text(s.doing).font(.nx(.subheadline, .semibold)).accessibilityIdentifier("talk-doing")
-                    Spacer(minLength: 4)
                     Button { s.setSpeak(!s.speak) } label: { Image(systemName: s.speak ? "speaker.wave.2" : "speaker.slash") }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(s.speak ? "Answers read aloud" : "Answers not read aloud")
@@ -303,6 +310,8 @@ struct TalkStrip: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Stop talking")
                         .accessibilityIdentifier("talk-stop")
+                    // (the buttons stay by the words: at the column's right edge the floating feedback button lay over Stop)
+                    Spacer(minLength: 0)
                 }
                 if !s.note.isEmpty {
                     Text(s.note).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("talk-note")

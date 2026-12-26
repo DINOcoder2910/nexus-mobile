@@ -168,7 +168,7 @@ struct EconHome: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("econ-tabs")
             }
-            if let problem { Text(problem).foregroundStyle(Theme.late).accessibilityIdentifier("econ-problem") }
+            if let problem { ProblemNote(what: problem, id: "econ-problem", action: { Task { await load() } }).bareRow() }
             if let h = home {
                 ForEach(h.errors, id: \.self) { Text($0).font(.nx(.caption)).foregroundStyle(Theme.late) }
                 switch tab {
@@ -178,13 +178,18 @@ struct EconHome: View {
                 case "evaluation": evaluation(h)
                 default: paper1(h)
                 }
+            } else if problem == nil {
+                LoadingNote(what: "Opening Economics")
             }
         }
-        .navigationTitle("Economics")
+        .studyTool("Economics", id: workstreamId, here: Self.shelfKey(tab))
         .accessibilityIdentifier("econ-home")
         .onAppear { if !started { started = true; if let start { tab = start } } }
         .onAppear { Task { await load() } } // on first showing and on coming back (a new marked piece, a diagram's tries)
     }
+
+    /// the part's key on Study's shelf
+    private static func shelfKey(_ tab: String) -> String { tab == "paper1" ? "econ-p1" : tab == "evaluation" ? "econ-eval" : "econ-" + tab }
 
     private func findExamples() async {
         finding = true; findProblem = nil; kept = []
@@ -859,9 +864,7 @@ struct EconDrillView: View {
                 if !topic.pro.isEmpty { points("For", topic.pro) }
                 if !topic.con.isEmpty { points("Against", topic.con) }
                 Text("The claim to evaluate").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                TextField("e.g. Raising interest rates is the best way to bring inflation down", text: $claim, axis: .vertical)
-                    .textFieldStyle(.kit)
-                    .accessibilityIdentifier("econ-claim")
+                WrittenField(text: $claim, placeholder: "e.g. Raising interest rates is the best way to bring inflation down", boxed: true, id: "econ-claim")
                 Text("A few lines: both sides, an angle or two, an example, a judgement").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
                 TextEditor(text: $text)
                     .frame(minHeight: 180)

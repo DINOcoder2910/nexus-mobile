@@ -10,6 +10,7 @@ import NexusRust
 ///                          "problem"?, "audio": "audio.m4a", "video"?: "video.mov", "language"?, "subject"?,
 ///                          "pictures": [{"file": "pictures/0012.jpg", "at": 12.3}]}
 ///       audio.m4a         AAC mono (about 14 MB an hour); a filmed class also has video.mov (kept out of the GitHub backup)
+///       snips/            what he snipped off a screen while it recorded, from any device (RecordingSnips.swift); never written here
 ///       pictures/         photos snapped while recording, and the important moments of a video, each pinned to its time
 ///       transcript.json   {"format": "nexus-transcript/1", "language", "engine", "segments": [{"start", "end", "text", "speaker"?}]}
 ///       transcript.md     the same words to read, a paragraph per stretch with its time
@@ -71,6 +72,20 @@ public enum Recordings {
             s += "- [\(clock(n.at))] " + (n.task ? "[task] " : "") + n.text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ") + "\n"
         }
         return s
+    }
+
+    /// The notes of a notes.md as `notesMarkdown` writes it (a recording the app was ended in has them nowhere else).
+    public static func notes(markdown: String) -> [Note] {
+        markdown.split(whereSeparator: \.isNewline).compactMap { line in
+            guard line.hasPrefix("- ["), let end = line.firstIndex(of: "]") else { return nil }
+            let clock = line[line.index(line.startIndex, offsetBy: 3)..<end].split(separator: ":", omittingEmptySubsequences: false)
+            let parts = clock.compactMap { Double($0) }
+            guard (2...3).contains(parts.count), parts.count == clock.count else { return nil }
+            var text = line[line.index(after: end)...].trimmingCharacters(in: .whitespaces)
+            let task = text.hasPrefix("[task] ")
+            if task { text = String(text.dropFirst(7)) }
+            return text.isEmpty ? nil : Note(at: parts.reduce(0) { $0 * 60 + $1 }, text: text, task: task)
+        }
     }
 
     /// What Claude reads beside the transcript (as the laptop's meeting.rs `for_claude`): the notes typed, the lines put into English
@@ -412,6 +427,9 @@ public enum Recordings {
         public var id: String { path }
     }
 
+    /// Each recording's facts, kept while its file stays the same (the sidebar's number lists them all at each read of the folder).
+    private static let metas = KeptFiles<Meta?>()
+
     /// Every recording under `root/recordings`, newest first.
     public static func list(_ root: URL, fm: FileManager = .default) -> [Entry] {
         let base = root.appendingPathComponent(dir)
@@ -419,8 +437,10 @@ public enum Recordings {
         var out: [Entry] = []
         for name in names where !name.hasPrefix(".") {
             let folder = base.appendingPathComponent(name)
-            guard let data = fm.contents(atPath: folder.appendingPathComponent(metaFile).path),
-                  let text = String(data: data, encoding: .utf8), let v = try? JSONValue.parse(text), let m = Meta(json: v) else { continue }
+            let file = folder.appendingPathComponent(metaFile).path
+            // (its snips are files beside it, so they are looked at each time)
+            guard let data = fm.contents(atPath: file),
+                  let m = metas.get(file, data, make: { text in (try? JSONValue.parse(text)).flatMap { Meta(json: $0) } })?.withSnips(in: folder) else { continue }
             let has = { (f: String) in fm.fileExists(atPath: folder.appendingPathComponent(f).path) }
             out.append(Entry(path: dir + "/" + name, meta: m,
                              status: status(m, transcript: has(transcriptFile), proposal: has(proposalFile), filed: has(filedFile))))

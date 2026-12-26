@@ -34,8 +34,8 @@ final class ClaudeChatTests: XCTestCase {
             due: 2026-11-14
             est: 45m
           - id: w1
-            title: Ms Settle's reply
-            waiting: {on: Ms Settle, since: 2026-11-01}
+            title: Ms Sutton's reply
+            waiting: {on: Ms Sutton, since: 2026-11-01}
           - id: soon1
             title: Unit test
             due: 2026-11-20
@@ -230,8 +230,9 @@ final class ClaudeChatTests: XCTestCase {
         XCTAssertEqual(b.parts.map(\.id), ["today", "slipped", "waits", "inbox"])
         XCTAssertEqual(b.parts[0].text, "Essay and Lab report are due today, and you have 1 thing planned, about 1h 30m.")
         XCTAssertEqual(b.parts[1].text, "2 older items passed their dates without a plan; most look stale rather than late, and I can re-date or clear them with you.")
-        XCTAssertEqual(b.parts[2].text, "Ms Settle's reply has been quiet for 2w.")
+        XCTAssertEqual(b.parts[2].text, "Ms Sutton's reply has been quiet for 2w.")
         XCTAssertEqual(b.parts[3].text, "The inbox has 1 thing to file.")
+        XCTAssertEqual(DayBrief.underSky(b), "Ms Sutton's reply has been quiet for 2w.", "Home's other blocks say the rest")
         XCTAssertEqual(b.stats.slipped, 2)
         XCTAssertEqual(b.stats.stale, 1)
         XCTAssertEqual(b.stats.oldestWait, 15)
@@ -243,7 +244,7 @@ final class ClaudeChatTests: XCTestCase {
         Due today: Essay; Lab report.
         Planned for today (1, about 1.5 h): Revise redox.
         2 items passed their dates with no plan; 1 of them more than two weeks ago (likely stale). Examples: Old worksheet; Recent quiz corrections.
-        Waiting and gone quiet: Ms Settle's reply (15 days).
+        Waiting and gone quiet: Ms Sutton's reply (15 days).
         Inbox: 1 to file.
         """)
         XCTAssertTrue(DayBrief.prompt(facts).hasSuffix("Facts:\n" + facts))

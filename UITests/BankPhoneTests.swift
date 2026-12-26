@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar, Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Run}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan,QuestionRun}.swift
 import XCTest
 
 /// The question bank on the iPhone (Nov 23 2026): the same as BankTests on the iPad, laid out for the phone (the markscheme in a sheet,
@@ -96,6 +96,15 @@ final class BankPhoneTests: XCTestCase {
         e.tap()
     }
 
+    /// One of the bank's tabs (BankTabs.swift)
+    func bankTab(_ name: String) {
+        let t = el("bank-tab-" + name)
+        XCTAssertTrue(t.waitForExistence(timeout: 10), "the bank has no \(name) tab")
+        t.tap()
+        sleep(1)
+        XCTAssertTrue(t.isSelected, "the \(name) tab didn't open")
+    }
+
     func testQuestionBankOnTheIPhone() {
         app.launchArguments = ["-NexusTestBank"]
         app.launch()
@@ -119,8 +128,9 @@ final class BankPhoneTests: XCTestCase {
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
         shot("phone-bank")
-        app.collectionViews.firstMatch.swipeUp(velocity: .slow)
-        sleep(1)
+        bankTab("papers")
+        shot("phone-bank-papers")
+        bankTab("questions")
         shot("phone-bank-questions")
         // the questions' filters right on the page (Dec 8, no sheet): a quick pick sets Marked, Clear takes it off
         tap("bank-f-quick-left", "no Not done yet quick pick on the page")
@@ -176,6 +186,7 @@ final class BankPhoneTests: XCTestCase {
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         sleep(1)
 
+        bankTab("papers")
         tap("bank-paper-continue", "no Go on at for the bookmarked paper")
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 10), "the question's page didn't open")
         XCTAssertTrue(el("bq-clip").waitForExistence(timeout: 15), "no clip of the question from its board")
@@ -258,6 +269,17 @@ final class BankPhoneTests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 30), "Solve full screen didn't open the board")
         sleep(3)
         shot("phone-bank-solve")
+        // from question to question on the board itself (Dec 24); closing comes back to the one he is at
+        let name = app.buttons["board-title"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "solving, the bar doesn't name the question")
+        let was = name.label, next = el("board-q-next"), prev = el("board-q-prev")
+        XCTAssertTrue(was.contains("Question"), "solving, the bar says \(was) instead of the question")
+        XCTAssertTrue(next.isHittable && prev.isHittable && el("board-q-done").isHittable, "Previous, Next and Done don't fit the iPhone's bar")
+        (next.isEnabled ? next : prev).tap()
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", was), object: name)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 20), .completed, "the bar still names \(was) after going to another question")
+        sleep(2)
+        shot("phone-bank-solve-next")
         // the data booklet under the board while solving (⋯ › Data booklet; the panes stack on a phone)
         let boardMore = el("board-more")
         XCTAssertTrue(boardMore.waitForExistence(timeout: 10), "the board has no ⋯")
@@ -284,6 +306,7 @@ final class BankPhoneTests: XCTestCase {
         // straight to the bank: testQuestionBankOnTheIPhone goes there by Go, Study and the subject
         XCTAssertTrue(app.goStraight(to: "bank?class=chemistry-hl", until: el("bank-lede")), "the question bank didn't open")
         sleep(2)
+        bankTab("questions")
         solveFromTheList("phone")
     }
 

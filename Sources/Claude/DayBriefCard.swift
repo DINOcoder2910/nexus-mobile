@@ -64,9 +64,8 @@ final class DayBriefWriter {
 /// chip. `showsGreeting`: the "Good morning." line above it (Home's header may show its own).
 struct DayBriefCard: View {
     var showsGreeting = false
-    /// Home on the iPad: the brief as the page's one lit surface (the laptop's), a wash from Claude's blue to the accent's green, Claude's
-    /// edge on the left and a soft glow in the corner.
-    var lit = false
+    /// Home, under the sky: words on the page, not a card (the laptop's), with Claude's edge at the left when Claude wrote them.
+    var plain = false
     /// Home's Claude card (Dec 21 2026, the laptop's Home FromClaude): the top of today's brief from the Claude place (what needs you,
     /// what it did for you today) and one button to the place, which this opens. Nil: the brief alone (the chat's empty screen).
     var openClaude: (() -> Void)? = nil
@@ -77,15 +76,20 @@ struct DayBriefCard: View {
     var body: some View {
         let base = DayBrief.build(store.planning)
         let written = writer.text(today: store.today)
+        let words: String = written ?? (plain ? DayBrief.underSky(base) : base.text)
         VStack(alignment: .leading, spacing: 10) {
             if showsGreeting { Text(base.greeting).font(.nx(.title2, .semibold)) }
-            Text(written ?? base.text)
-                .font(lit ? .nx(.title3) : .nx(.body))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("day-brief")
+            if plain { Text("Day brief").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted) }
+            if !words.isEmpty {
+                Text(words)
+                    .font(.nx(.body))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("day-brief")
+            }
             HStack(spacing: 10) {
                 if written != nil {
-                    Label("Written by Claude", systemImage: "sparkles").font(.nx(.caption)).foregroundStyle(Theme.claude)
+                    // (the iPhone's row has the Refresh and Plan · API beside it)
+                    Label(Device.isPhone ? "By Claude" : "Written by Claude", systemImage: "sparkles").font(.nx(.caption)).foregroundStyle(Theme.claude)
                     // when (his Dec 10 ask): "Made 2 h ago", the exact time on a long press or hover
                     if let at = writer.cache?.generatedAt {
                         MadeAgo(at: Date(timeIntervalSince1970: at), verb: "·").font(.nx(.caption)).foregroundStyle(.secondary)
@@ -112,18 +116,14 @@ struct DayBriefCard: View {
             }
             if let openClaude, store.snapshot.isDataFolder { FromClaude(open: openClaude) }
         }
-        .padding(lit ? 20 : 16)
+        .padding(.leading, plain ? (written == nil ? 0 : 16) : 16)
+        .padding(plain ? [] : [.trailing, .vertical], 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { if lit { litSurface } else { RoundedRectangle(cornerRadius: 14).fill(Kit.rests) } }
+        .background { if !plain { RoundedRectangle(cornerRadius: 14).fill(Kit.rests) } }
+        .overlay(alignment: .leading) {
+            if plain, written != nil { Rectangle().fill(Theme.claude).frame(width: 3).allowsHitTesting(false) }
+        }
         .task(id: store.today) { writer.ensure(store, calendar: calendar) }
-    }
-
-    private var litSurface: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        return shape
-            .fill(Kit.rests)  // solid, with Claude's edge: no gradient or halo (design.md, Dec 14)
-            .overlay(alignment: .leading) { Rectangle().fill(Theme.claude).frame(width: 3) }
-            .clipShape(shape)
     }
 }
 

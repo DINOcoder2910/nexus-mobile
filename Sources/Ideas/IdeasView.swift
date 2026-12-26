@@ -14,7 +14,7 @@ struct IdeasView: View {
     @State private var newTitle = ""
     /// Find: only the ideas whose words hold every word typed (an idea's repeats come with it)
     @State private var find = ""
-    @FocusState private var adding: Bool
+    @State private var adding = false
     /// Ideas, the Brain (BrainView: what you kept, people and topics) or its Atlas tab (AtlasView): the toolbar's switch
     @State private var tab = "ideas"
     /// The idea asked for from elsewhere (the one box, a nexus://idea link): scrolled to and lit for a moment.
@@ -77,12 +77,7 @@ struct IdeasView: View {
         List {
             Section {
                 HStack(alignment: .bottom, spacing: 10) {
-                    TextField("An idea: an app, a project, something for your life…", text: $draft, axis: .vertical)
-                        .lineLimit(1...6)
-                        .focused($adding)
-                        .submitLabel(.done)
-                        .onSubmit(add)
-                        .accessibilityIdentifier("ideas.input")
+                    WrittenField(text: $draft, placeholder: "An idea: an app, a project, something for your life…", id: "ideas.input", focus: $adding, onSubmit: add)
                     Button("Add", action: add)
                         .mainButton()
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.error != nil)
@@ -191,14 +186,14 @@ struct IdeasView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(done ? "Not done" : "Done")
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(x.shownTitle).strikethrough(done).foregroundStyle(done ? Color.secondary : Color.primary)
-                    if let n = x.note { Text(n).font(.nx(.subheadline)).foregroundStyle(.secondary) }
-                    if x.originalShown { Text("You wrote: “\(x.text)”").font(.nx(.footnote)).italic().foregroundStyle(.secondary) }
+                    Text(written: x.shownTitle, links: false).strikethrough(done).foregroundStyle(done ? Color.secondary : Color.primary)
+                    if let n = x.note { Text(written: n).font(.nx(.subheadline)).foregroundStyle(.secondary) }
+                    if x.originalShown { Text(written: "You wrote: “\(x.text)”").font(.nx(.footnote)).italic().foregroundStyle(.secondary) }
                     let facts = factsOf(x)
                     if !facts.isEmpty { Text(facts).font(.nx(.caption)).foregroundStyle(x.who == "claude" ? Theme.claude : .secondary) }
                     ForEach(repeats) { r in
                         HStack(spacing: 6) {
-                            Text("Also: “\(r.text)”").font(.nx(.footnote)).italic().foregroundStyle(.secondary)
+                            Text(written: "Also: “\(r.text)”").font(.nx(.footnote)).italic().foregroundStyle(.secondary)
                             Button("Not the same") { model.unmerge(r) }.font(.nx(.footnote)).buttonStyle(.borderless)
                         }
                     }
@@ -211,7 +206,7 @@ struct IdeasView: View {
             if let reply = x.reply {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Claude").font(.nx(.caption, .semibold)).foregroundStyle(Theme.claude)
-                    Text(reply).font(.nx(.subheadline)).textSelection(.enabled)
+                    Text(written: reply).font(.nx(.subheadline)).textSelection(.enabled)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)

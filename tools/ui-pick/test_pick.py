@@ -92,7 +92,7 @@ class TheRules(unittest.TestCase):
         self.assertIn('SpanishPadTests', got)
         self.assertIn('SpanishPhoneTests', got)
         self.assertNotIn('TutorPanelTests', got)
-        self.assertLess(len(got), 20)  # 13 classes use the Rust core by Dec 4 2026: still far from every test
+        self.assertLess(len(got), 30)  # 21 classes use the Rust core by Dec 22 2026: still far from every test
 
     def test_a_changed_test_file_runs_its_classes(self):
         got = self.pick('UITests/DropTests.swift')
@@ -104,7 +104,7 @@ class TheRules(unittest.TestCase):
     def test_the_rust_library_runs_the_tests_that_use_it(self):
         got = self.pick('Packages/NexusCore/Rust/NexusCoreFFI.xcframework/Info.plist', 'Packages/NexusCore/Rust/COMMIT')
         self.assertIn('TutorPanelTests', got)
-        self.assertLess(len(got), 20)  # 13 classes use the Rust core by Dec 4 2026: still far from every test
+        self.assertLess(len(got), 30)  # 21 classes use the Rust core by Dec 22 2026: still far from every test
 
     def test_the_workflow_runs_the_smoke_tests(self):
         got = self.pick('.github/workflows/ui-check.yml')
@@ -163,6 +163,13 @@ class ThePlan(unittest.TestCase):
         self.assertFalse([c for c in pad if c.endswith('PhoneTests')])
         self.assertIn('EconPhoneTests', phone)
         self.assertEqual(len(pad), len(set(pad)))
+
+    def test_a_class_named_twice_runs_once(self):
+        # (Dec 24 2026: [ui-only: ClientsTests+ClientsPhoneTests] listed the iPhone's class twice, and two Macs ran the same tests)
+        two = ['ClientsPhoneTests', 'MailPhoneTests'] * 2
+        p = self.plan(['ClientsTests', 'MailTests'], two, '--max-shards', '4')
+        phone = ' '.join(s['phone'] for s in p['shards']).split()
+        self.assertEqual(sorted(c for c in phone if c != 'NONE'), ['ClientsPhoneTests', 'MailPhoneTests'])
 
     def test_iphone_tests_count_and_spread_over_the_macs(self):
         # (Dec 7 2026: the iPhone tests counted 0 s, so a big run ran them all after the iPad tests on one Mac: 4 h runs)

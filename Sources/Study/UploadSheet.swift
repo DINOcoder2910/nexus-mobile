@@ -606,9 +606,7 @@ private struct DescribeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(it.name, systemImage: "doc").font(.nx(.subheadline, .semibold)).lineLimit(1)
-            TextField("e.g. Energetics HL test, 40 marks, R1.1 and R1.2, with markscheme", text: $it.note, axis: .vertical)
-                .lineLimit(1...3)
-                .onSubmit(go)
+            WrittenField(text: $it.note, placeholder: "e.g. Energetics HL test, 40 marks, R1.1 and R1.2, with markscheme", id: "upload-item-note", onSubmit: go)
         }
         .padding(.vertical, 2)
     }
@@ -703,8 +701,7 @@ private struct UploadItemView: View {
                     }
                 }
                 HStack {
-                    TextField("Not right? Tell Claude what this sheet is", text: $tellText)
-                        .onSubmit { up.tell(it, tellText) }
+                    WrittenField(text: $tellText, placeholder: "Not right? Tell Claude what this sheet is", id: "upload-tell") { up.tell(it, tellText) }
                     Button("Ask again") { up.tell(it, tellText) }.disabled(tellText.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -766,7 +763,7 @@ private struct UploadItemView: View {
                         TextField("e.g. R2.2, R2.3", text: $it.form.codes).multilineTextAlignment(.trailing)
                             .autocorrectionDisabled().textInputAutocapitalization(.characters)
                     }
-                    TextField("Notes: anything to remember about this sheet", text: $it.form.notes, axis: .vertical).lineLimit(1...4)
+                    WrittenField(text: $it.form.notes, placeholder: "Notes: anything to remember about this sheet", oneLine: false, minHeight: 24, id: "upload-notes")
                 }
             }
 

@@ -95,7 +95,7 @@ final class TaskFieldsTests: XCTestCase {
         _ = try e.setNote(s.tasks["lab7"]!, "First line\n\nThird line", in: s)
         s = reload()
         XCTAssertEqual(s.tasks["lab7"]?.note, "First line\n\nThird line\n")
-        XCTAssertEqual(s.tasks["lab7"]?.waitingOn, "Ms Settle")
+        XCTAssertEqual(s.tasks["lab7"]?.waitingOn, "Ms Sutton")
         _ = try e.setNote(s.tasks["lab7"]!, "", in: s)
         s = reload()
         XCTAssertNil(s.tasks["lab7"]?.note)
@@ -104,7 +104,7 @@ final class TaskFieldsTests: XCTestCase {
     func testBlockScalar() {
         XCTAssertEqual(YamlEdit.blockScalar(key: "note", text: "a\n\nb  \n"), ["note: |", "  a", "", "  b"])
         XCTAssertEqual(YamlEdit.blockScalar(key: "note", text: "  indented"), ["note: |2", "    indented"])
-        XCTAssertEqual(YamlEdit.flowScalar("Ms Settle"), "Ms Settle")
+        XCTAssertEqual(YamlEdit.flowScalar("Ms Sutton"), "Ms Sutton")
         XCTAssertEqual(YamlEdit.flowScalar("a, b"), "'a, b'")
     }
 }

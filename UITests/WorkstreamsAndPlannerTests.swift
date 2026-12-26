@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{PlannerView,WorkstreamView}.swift, Sources/Shell/{WorkstreamActions,SubjectPage,PersonCard}.swift, Sources/Calendar/CalendarView.swift, NC/{Workstreams,PlannerShow,Planning,CaptureParse,PersonPage}.swift
+// covers: Sources/Screens/{PlannerView,WorkstreamView}.swift, Sources/Shell/{WorkstreamActions,SubjectPage,PersonOverview,TutorLearns}.swift, Sources/Calendar/CalendarView.swift, NC/{Workstreams,PlannerShow,Planning,CaptureParse,PersonPage,PersonTimeline,PersonMet}.swift
 import XCTest
 import UIKit
 
@@ -26,6 +26,15 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         a.name = name
         a.lifetime = .keepAlways
         add(a)
+    }
+
+    /// Brings `e` up from the iPhone's foot, where the round + and the Undo bar lie over the page and take the tap.
+    func lift(_ e: XCUIElement) {
+        guard phone else { return }
+        for _ in 0..<4 where e.exists && e.frame.midY > app.frame.height * 0.6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            usleep(400_000)
+        }
     }
 
     /// What a swipe scrolls. On the iPhone the screen itself: its first scroll view can be the page's own row of tabs, and a swipe
@@ -87,7 +96,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
 
     func toTop() {
         var tries = 0
-        while !(el("plan-show").exists && el("plan-show").isHittable) && tries < 8 { page.swipeDown(velocity: .fast); tries += 1 }
+        while !(el("plan-span").exists && el("plan-span").isHittable) && tries < 8 { page.swipeDown(velocity: .fast); tries += 1 }
     }
 
     /// The Month opens in a folder a day old, however the bank under it is grouped, and when the app starts again: its lazy grid sized
@@ -167,6 +176,9 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertGreaterThan(cards, 0, "the sample plans nothing this week")
         // Show: Planned off hides every planned card, Show everything brings them back
         toTop()
+        // the pills are behind Show, and stay while something is hidden
+        if !el("plan-show").exists { el("plan-show-button").tap() }
+        XCTAssertTrue(el("show-plan").waitForExistence(timeout: 5), "Show didn't open the pills")
         el("show-plan").tap()
         sleep(1)
         XCTAssertEqual(count("plan-card"), 0, "Planned off left planned cards")
@@ -286,6 +298,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         var tries = 0
         while !(add.exists && add.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(add.exists, "no Add a decision")
+        lift(add)
         add.tap()
         answer("Meet on Fridays, not Mondays: the room is free", "Add")
         XCTAssertTrue(row("decision", "Meet on Fridays, not Mondays").waitForExistence(timeout: 8), "the decision isn't on the page")
@@ -294,6 +307,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         func decisionMenu(_ item: String, _ id: String) {
             let more = el("decision-more")
             XCTAssertTrue(more.waitForExistence(timeout: 5), "no ⋯ on the decision")
+            lift(more)
             more.tap()
             let byId = el(id)
             let b = byId.waitForExistence(timeout: 3) ? byId : app.buttons[item].firstMatch
@@ -344,7 +358,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("decision", "Apply ED to Columbia").exists, "her decision isn't listed")
         shot("ws-person")
 
-        // where things stand with her, above her sessions: the inbox task waiting on "Lee", her last session, her Brain page
+        // where things stand with her, above the one timeline (PersonOverview): the inbox task waiting on "Lee", her last session, her Brain page
         let personOwes = row("person-owes", "Recommendation letter")
         tries = 0
         while !(personOwes.exists && personOwes.isHittable) && tries < 4 { page.swipeDown(velocity: .slow); tries += 1 }
@@ -354,6 +368,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("person-last-contact", "9 days ago").exists, "no last contact from her session")
         XCTAssertTrue(row("person-brain-notes", "Wants drafts two days early").exists, "her Brain notes aren't shown")
         XCTAssertTrue(row("person-brain-log", "Went through the college list").exists, "her Brain log isn't shown")
+        XCTAssertTrue(row("person-empty", "o meeting booked").exists || el("person-next").exists, "neither a next meeting nor the line for what is empty")
+        XCTAssertGreaterThan(row("session", "College list").frame.minY, row("person-last-contact", "9 days ago").frame.minY, "the timeline stands above where things stand")
         shot("ws-person-card")
         tries = 0
         // (well above the foot: the last move's toast stands there, and its Undo took the tap)

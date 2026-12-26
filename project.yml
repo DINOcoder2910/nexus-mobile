@@ -42,8 +42,17 @@ targets:
       # the laptop's study tools (tools/study-tools/copy.mjs): the VSEPR chart, Enthalpies, Molecules, until the laptop sends its own
       - path: Resources/Tools
         type: folder
+      # the Browser's Watching mode in the page (tools/shared-cases/copy.sh): the laptop's watch.js, run by Sources/Web/Watching.swift
+      - path: Resources/Watch
+        type: folder
+      # what his own tools run in (tools/mytools/build.mjs): the laptop's frames, runtime and the Nexus css a tool uses
+      - path: Resources/MyTools
+        type: folder
       # the laptop's universities database (renderer/data/universities.json) for Applications > Research
       - path: Resources/Data/universities.json
+      # the pictures of the Home Screen icons (Sources/HomeIcons/HomeIconsView.swift), kept as a folder
+      - path: Resources/HomeIcons
+        type: folder
       # the kit's type (Sources/Kit/KitFonts.swift): static cuts of Onest and Gabarito (OFL), registered at launch
       - path: Resources/Fonts
         type: folder
@@ -85,10 +94,14 @@ targets:
         NexusBuild: $(NEXUS_BUILD)
         # when the cloud build made it (NEXUS_BUILT, UTC): What's new and the laptop's Roadmap › Ships list what came after it
         NexusBuilt: $(NEXUS_BUILT)
-        NSCameraUsageDescription: Nexus scans pages into a new board or a practice sheet into your study folder, films a class, and snaps the board while recording.
+        NSCameraUsageDescription: Nexus scans pages into a new board or a practice sheet into your study folder, films a class, snaps the board while recording, and reads the code your laptop shows to pair with it.
+        # Clients: each code he makes and each access he changes from here is signed by a key only his face (or the passcode) opens
+        NSFaceIDUsageDescription: Nexus asks for your face before it makes a client's code or changes what someone gets.
         NSPhotoLibraryUsageDescription: Nexus puts a photo on a new board, sends photos and videos to your other devices through Drop, or to a friend in Messages.
+        NSPhotoLibraryAddUsageDescription: Nexus saves a film or picture you share from Studio to your photos when you choose Save.
         NSMicrophoneUsageDescription: Nexus listens while you hold the tutor button, records meetings and classes when you ask it to, and records voice notes in Messages.
         NSSpeechRecognitionUsageDescription: Nexus turns what you ask the tutor, and your recordings, into words on this device.
+        NSMotionUsageDescription: Nexus reads how your head turns from your AirPods, to move your laptop's pointer while Move with AirPods is on in the Remote.
         # Habits reads last nights' sleep from Apple Health (an Apple Watch writes it there); only NexusMobile-Live.ipa carries the entitlement (build.yml)
         NSHealthShareUsageDescription: Nexus reads your sleep from Apple Health to show it beside the hours you studied in Habits.
         # a class keeps recording when the screen locks or you switch apps
@@ -174,7 +187,12 @@ targets:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - UITests
+      - path: UITests
+        excludes: [BankDemo]
+      # made-up papers (nexus desktop/tools/bank-demo.mjs) the app copies into its test folder (TestHooks.bankDemo)
+      - path: UITests/BankDemo
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: NexusMobile
     info:

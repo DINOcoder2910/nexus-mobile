@@ -5,7 +5,7 @@ import NexusCore
 
 /// Files: the data folder as it is on disk, the laptop's Files mode for the iPhone and the iPad. Folders open in place; a board opens
 /// as a board; a PDF on its page (PdfPage: Write on it, its markscheme, its boards and tasks); anything else (picture, Word, Excel, PowerPoint, text, YAML, markdown, audio, video) opens in the system's viewer.
-/// Hold a file for Share, Rename and Delete; + makes a folder or brings files in from the Files app. The files Nexus itself is built
+/// Hold a file for Share, Make smaller (a picture, a film or a PDF), Rename and Delete; + makes a folder or brings files in from the Files app. The files Nexus itself is built
 /// on (nexus.yaml, a workstream's tasks.yaml…) and boards can be opened and shared here but not renamed or deleted: their own
 /// screens do that, so links and the laptop stay right. The iPad shows a size and date column; the iPhone keeps rows to one line.
 struct FilesView: View {
@@ -19,12 +19,16 @@ struct FilesView: View {
     @State private var entries: [FileEntry] = []
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
+    @State private var solid: ModelOpen?
     @State private var renaming: FileEntry?
     @State private var newName = ""
     @State private var deleting: FileEntry?
     @State private var makingFolder = false
     @State private var showHidden = false
     @State private var zip: FileEntry?
+    /// the file whose links show (LinkedSheet)
+    @State private var linked: FileEntry?
+    @State private var smaller: SmallerAsk?
     /// a row to scroll to (its rel): the folder an unpack made
     @State private var reveal: String?
 
@@ -82,6 +86,7 @@ struct FilesView: View {
         .refreshable { reload() }
         .quickLookPreview($preview)
         .pdfPage($pdf)
+        .modelPage($solid)
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newName)
             Button("Rename") { if let e = renaming { rename(e, to: newName) } }
@@ -100,6 +105,10 @@ struct FilesView: View {
         } message: {
             Text("It goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
         }
+        .sheet(item: $linked) { e in LinkedSheet(path: e.rel) { linked = nil } }
+        // Make smaller: its box, and the folder listed again when a file was made or taken away (Sources/Smaller)
+        .sheet(item: $smaller) { SmallerSheet(ask: $0) }
+        .onChange(of: SmallerJobs.shared.changed) { _, _ in reload() }
         // a .zip opens as what it holds (ZipView.swift)
         .sheet(item: $zip) { e in
             NavigationStack { ZipView(url: e.url, rel: e.rel) { folder, open in unpacked(folder, open: open) } }
@@ -119,7 +128,7 @@ struct FilesView: View {
         let url = store.folder.appendingPathComponent(open)
         // after the sheet has gone, or the preview has nothing to sit on
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            if PdfOpen.isPDF(url) { pdf = PdfOpen(path: open) } else { preview = url }
+            if PdfOpen.isPDF(url) { pdf = PdfOpen(path: open) } else { show(url) }
         }
     }
 
@@ -170,7 +179,11 @@ struct FilesView: View {
             Button { store.writeOn(pdf: e.rel) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
                 .disabled(store.snapshot.readOnlyReason != nil)
         }
+        if !e.isFolder || e.isBoard {
+            Button { linked = e } label: { Label("What it’s linked to", systemImage: "link") }.accessibilityIdentifier("file-linked")
+        }
         if !e.isFolder { Button { PdfShare.present(e.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
+        if !e.isFolder { SmallerMenu(url: e.url, rel: e.rel) { smaller = $0 }.disabled(store.snapshot.readOnlyReason != nil) }
         if !e.isFolder && !DropFolder.isDropPath(e.rel) {
             Button { DropView.copyIn([e.url], scoped: false, store: store, sync: sync) } label: { Label("Send to your other devices", systemImage: "paperplane") }
                 .accessibilityIdentifier("files-send-drop")
@@ -190,6 +203,9 @@ struct FilesView: View {
         if path.isEmpty, ProcessInfo.processInfo.arguments.contains("-NexusTestZip"), !FileManager.default.fileExists(atPath: testZip.path) {
             try? ZipFile.sample.write(to: testZip)
         }
+        // UITests/ModelTests: a crank that turns a wheel, as a .glb with its joints, and a print file
+        if path.isEmpty, ProcessInfo.processInfo.arguments.contains("-NexusTestModel") { ModelSample.put(in: store.folder) }
+        if path.isEmpty, TestHooks.smaller { TestHooks.smallerFiles(store) }
         entries = FileEntry.list(folder, rel: path, showHidden: showHidden)
     }
 
@@ -197,7 +213,12 @@ struct FilesView: View {
         guard let rel = store.fileOpen else { return }
         store.fileOpen = nil
         let url = store.folder.appendingPathComponent(rel)
-        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else { preview = url }
+        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else if LatexPage.opens(rel) { openTex(rel) } else { show(url) }
+    }
+
+    /// a 3D model on its page (ModelPage), anything else in Quick Look
+    private func show(_ url: URL) {
+        if ModelOpen.opens(url) { solid = ModelOpen(url: url) } else { preview = url }
     }
 
     private func open(_ e: FileEntry) {
@@ -206,7 +227,15 @@ struct FilesView: View {
         // a PDF opens on its page (Write on it, its markscheme, what it goes with), anything else in Quick Look
         if PdfOpen.isPDF(e.url) { pdf = PdfOpen(path: e.rel); return }
         if e.ext == "zip" { zip = e; return }
-        preview = e.url
+        if LatexPage.opens(e.rel) { openTex(e.rel); return }
+        show(e.url)
+    }
+
+    /// A .tex or .bib in the LaTeX editor; Quick Look when this build's core has none.
+    private func openTex(_ rel: String) {
+        Task { @MainActor in
+            if await LatexHere.shared.look(store.folder) { go(.latex(rel)) } else { preview = store.folder.appendingPathComponent(rel) }
+        }
     }
 
     private func rename(_ e: FileEntry, to want: String) {
@@ -337,6 +366,7 @@ struct FileEntry: Identifiable, Equatable {
         case "ppt", "pptx", "key", "odp": return "rectangle.on.rectangle"
         case "mp3", "m4a", "wav", "aac", "caf": return "waveform"
         case "mp4", "mov", "m4v": return "film"
+        case "glb", "stl", "3mf", "step", "stp", "f3d", "obj", "usdz": return "cube"
         case "zip", "onepkg", "one": return "archivebox"
         default: return "doc"
         }
@@ -353,6 +383,7 @@ struct FileEntry: Identifiable, Equatable {
         case "notebooks": return "scribble"
         case "recordings": return "waveform"
         case "drop": return "paperplane.fill"
+        case "studio": return "film.fill"
         case "study": return "rectangle.on.rectangle.angled.fill"
         case "claude": return "sparkles"
         case "brain": return "bookmark.fill"

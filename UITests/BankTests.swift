@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/QuestionRun.swift, Sources/Boards/BoardController+Run.swift, Sources/Boards/BoardPicture.swift
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -118,6 +118,16 @@ final class BankTests: XCTestCase {
         e.tap()
     }
 
+    /// One of the bank's tabs (BankTabs.swift)
+    func bankTab(_ name: String) {
+        let t = el("bank-tab-" + name)
+        XCTAssertTrue(t.waitForExistence(timeout: 10), "the bank has no \(name) tab")
+        t.tap()
+        sleep(1)
+        XCTAssertTrue(t.isSelected, "the \(name) tab didn't open")
+        findPage()
+    }
+
     func launch(_ more: [String] = []) {
         app.launchArguments = ["-NexusTestBank", "-NexusTestNavTrace", "-NexusTestSlowToast"] + more  // a slow simulator took longer than the Undo bar's 5 s to reach Undo (train 9 run 2)
         app.launch()
@@ -139,9 +149,15 @@ final class BankTests: XCTestCase {
         launch(more)
         let lede = el("bank-lede")
         XCTAssertTrue(app.goStraight(to: "bank?class=chemistry-hl", until: lede), "the question bank didn't open")
-        let p = CGPoint(x: lede.frame.midX, y: lede.frame.midY)
-        pageIndex = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) } ?? 0
         sleep(2)
+        findPage()
+    }
+
+    /// The bank's own list, for `page`: it lies under the tabs, which the words beside them (bank-lede) are part of.
+    private func findPage() {
+        let lede = el("bank-lede").frame
+        let p = CGPoint(x: lede.midX, y: lede.midY + 300)
+        pageIndex = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) } ?? 0
     }
 
     /// A pill's menu stays open for more picks: a tap on the page's title bar, by a point taken from the element (the open menu makes
@@ -242,7 +258,8 @@ final class BankTests: XCTestCase {
         openBank()
         // Make a test (Dec 14 2026): the papers, units and how many of each kind, each saying how many are free; Claude's own new
         // questions are its last choice (the Practice paper sheet: its units and marks; not written here, it asks Claude)
-        tap("bank-make-test", "no Make a test in the bank")
+        bankTab("tests")
+        tap("mp-make", "no Make a test in the bank's Tests")
         XCTAssertTrue(el("tm-make").waitForExistence(timeout: 10), "the Make a test sheet didn't open")
         // the kinds sit under the papers and units: with every paper a board (train 16) they can start below the sheet's fold
         let kind = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tm-kind-'")).firstMatch
@@ -284,16 +301,17 @@ final class BankTests: XCTestCase {
         goBack(until: "bank-lede")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank")
         // the tests made from this bank, findable: Generated from past papers, with the papers used
-        tap("bank-tests", "no Tests in the bank")
         XCTAssertTrue(el("mp-paper").waitForExistence(timeout: 10), "the test made isn't under Tests")
         sleep(1)
         shot("pad-bank-tests")
-        goBack(until: "bank-lede")
-        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank from Tests")
+        bankTab("mistakes")
+        XCTAssertTrue(el("mistakes-lede").waitForExistence(timeout: 10), "the Mistakes tab is empty")
+        shot("pad-bank-mistakes")
     }
 
     func testQuestionBank3FindingPapers() {
         openBank()
+        bankTab("papers")
         // the card's own id doesn't come through a List row on the iPad (a9e4986), so look for its section's title and its Go on chip
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Working on'")).firstMatch.exists,
                       "no Working on (the pinned Acids paper)")
@@ -374,6 +392,7 @@ final class BankTests: XCTestCase {
         openBank()
         // the questions' filters on the page (Dec 8): a quick pick, two units with Any / All beside them (OR / AND), Match all /
         // Match any once two filters are set, and Added
+        bankTab("questions")
         tap("bank-f-quick-review", "no Review later quick pick on the page")
         sleep(1)
         XCTAssertTrue(el("bank-f-mark").label.contains("Review later"), "the Marked pill doesn't say Review later: \(el("bank-f-mark").label)")
@@ -440,6 +459,7 @@ final class BankTests: XCTestCase {
 
     func testQuestionBank5Orders() {
         openBank()
+        bankTab("questions")
         // the questions of every paper by question number (every question 1 under one heading), then by unit in the syllabus' order
         func order(_ name: String) {
             let o = el("bank-order")
@@ -479,6 +499,7 @@ final class BankTests: XCTestCase {
     func testQuestionBank6AQuestionAndItsBoard() {
         openBank()
         // Go on at Q2: the question cut from its board, with the handwriting under it
+        bankTab("papers")
         tap("bank-paper-continue", "no Go on at for the bookmarked paper")
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 30), "the question's page didn't open")  // run 11: it opened, after 10 s
         XCTAssertTrue(el("bq-clip").waitForExistence(timeout: 15), "no clip of the question from its board")
@@ -632,11 +653,47 @@ final class BankTests: XCTestCase {
         shot("pad-bank-back-to-question")
 
         // Solve full screen (the laptop's F): the board over the whole screen from the question; Close comes back to it
+        let count = el("bq-count").label
         tap("bq-solve", "no Solve full screen")
         let back = app.buttons["Close the board"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 30), "Solve full screen didn't open the board")
         sleep(3)
         shot("pad-bank-solve")
+        // from question to question on the board itself (Dec 24), the tick marks it Done, and closing comes back to the one he is at
+        let name = app.buttons["board-title"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "solving, the bar doesn't name the question")
+        let was = name.label
+        XCTAssertTrue(was.contains("Question"), "solving, the bar says \(was) instead of the question")
+        let next = el("board-q-next"), prev = el("board-q-prev")
+        XCTAssertTrue(next.exists && prev.exists, "solving, the bar has no Previous and Next question")
+        XCTAssertTrue(next.isEnabled || prev.isEnabled, "the board knows only this one question")
+        let forward = next.isEnabled
+        (forward ? next : prev).tap()
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", was), object: name)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 20), .completed, "the bar still names \(was) after \(forward ? "Next" : "Previous") question")
+        sleep(2)
+        shot("pad-bank-solve-next")
+        let tick = el("board-q-done")
+        XCTAssertEqual(tick.label, "Mark Done")
+        tick.tap()
+        XCTAssertTrue(app.buttons["Done, tap to take it back"].firstMatch.waitForExistence(timeout: 5), "the tick doesn't show Done")
+        shot("pad-bank-solve-done")
+        app.buttons["Done, tap to take it back"].firstMatch.tap()
+        // Room to work: space under the question, and Undo takes it back
+        let room = el("board-q-room"), undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(room.waitForExistence(timeout: 10), "solving, the bar has no Room to work")
+        room.tap()
+        sleep(2)
+        shot("pad-bank-solve-room")
+        XCTAssertTrue(undo.isEnabled, "Room to work can't be undone")
+        undo.tap()
+        sleep(1)
+        // and back again, so the rest of this test is at the question it opened
+        (forward ? prev : next).tap()
+        let home = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", was), object: name)
+        XCTAssertEqual(XCTWaiter().wait(for: [home], timeout: 20), .completed, "the other way didn't go back to \(was)")
+        (forward ? next : prev).tap()
+        sleep(3)
         // the data booklet beside the board while solving (the bar's Data booklet)
         let book = el("board-booklet")
         XCTAssertTrue(book.waitForExistence(timeout: 10), "solving, the board's bar has no Data booklet")
@@ -646,6 +703,8 @@ final class BankTests: XCTestCase {
         shot("pad-bank-solve-booklet")
         back.tap()
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 15), "closing the full screen board didn't come back to the question")
+        XCTAssertNotEqual(el("bq-count").label, count, "closing the board came back to the question it was opened from, not the one he went to")
+        shot("pad-bank-back-to-next")
     }
 
     /// Insert space inside a question (Murtaza, Dec 15 2026): the room opened on the paper shows in the question's picture as
@@ -653,6 +712,7 @@ final class BankTests: XCTestCase {
     /// (BoardExport.draw drew each page into its frame, which spans the room). `-NexusTestBankSpace` opens 360 of room in question 2.
     func testRoomInAQuestionKeepsThePageItsShape() {
         openBank(["-NexusTestBankSpace"])
+        bankTab("questions")
         // the list builds only the rows near the screen: tap() scrolls to question 2 (run 49518227992 waited without scrolling).
         // Its board opens with the page in two parts and the room between; closing it comes back to its picture in the list
         let clip = el("bank-card-clip-2")
@@ -669,6 +729,7 @@ final class BankTests: XCTestCase {
 
     func testSolvingFromTheListOnTheIPad() {
         openBank()
+        bankTab("questions")
         solveFromTheList("pad")
         // History (the sidebar foot's clock): the Done and the Hard just pressed, newest first, each with Undo
         let history = app.buttons["sidebar-history"].firstMatch

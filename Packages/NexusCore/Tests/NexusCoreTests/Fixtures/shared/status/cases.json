@@ -3,7 +3,7 @@
   "about": "Status at the top of Roadmap (renderer/src/askstatus.js, NexusCore AskStatus.swift): the Roadmap rows read as a status reply. Each case: items (rows of nexus-ideas.yaml), today, and expect: the line, the tone, and each section's key with its rows (id, text, sub, tone), in order.",
   "cases": [
     {
-      "about": "every kind of row, each in its place; a shipped ask from yesterday, a later, a parked, a repeat and a plain idea are left out",
+      "about": "every kind of row, each in its place; a shipped ask from yesterday, a later, a parked, a finished repeat and a plain idea are left out; an open ask marked a repeat is a row of its own",
       "today": "2026-12-10",
       "items": [
         { "id": "a", "text": "a status view", "title": "Status view", "status": "built", "owner": "t1", "next": "Shipping now: started today 4:10 PM, lands about today 5:05 PM if its tests pass (with 2 other branches)" },
@@ -21,6 +21,7 @@
         { "id": "m", "text": "later thing", "status": "later", "due": "2026-12-20" },
         { "id": "n", "text": "parked thing", "status": "parked" },
         { "id": "o", "text": "a status view again", "status": "asked", "same_as": "a" },
+        { "id": "r", "text": "a finished repeat", "status": "shipped", "done": "2026-12-10", "same_as": "a" },
         { "id": "p", "text": "just an idea" }
       ],
       "expect": {
@@ -39,7 +40,7 @@
             { "id": "h", "text": "go grid", "sub": "Laptop half landed today 3:00 PM (main 1234abcd); the iPad half ships with its iPad merge", "tone": "quiet" },
             { "id": "i", "text": "quiet notices", "sub": "Built, not in the ship queue yet", "tone": "quiet" }] },
           { "key": "building", "items": [{ "id": "j", "text": "learn rounds", "sub": "rounds 2 of 3", "tone": "busy" }] },
-          { "key": "nobody", "items": [{ "id": "k", "text": "nobody's build", "sub": "Nobody on it yet", "tone": "quiet" }] },
+          { "key": "nobody", "items": [{ "id": "k", "text": "nobody's build", "sub": "Nobody on it yet", "tone": "quiet" }, { "id": "o", "text": "a status view again", "sub": "Nobody on it yet", "tone": "quiet" }] },
           { "key": "needs", "items": [{ "id": "l", "text": "pick a look", "sub": "Pick A or B?", "tone": "warn" }] }
         ]
       }

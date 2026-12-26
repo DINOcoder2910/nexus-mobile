@@ -1,4 +1,4 @@
-// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,AskStatus,BrainShelf,ClaudeMemory}.swift, Sources/Claude/ClaudeMemoryView.swift, Sources/Claude/ClaudeSettings.swift, Sources/Claude/UsageSettings.swift, Sources/Common/Added.swift
+// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,AskStatus,BrainShelf,BrainBand,ClaudeMemory}.swift, Sources/Claude/ClaudeMemoryView.swift, Sources/Claude/ClaudeSettings.swift, Sources/Claude/UsageSettings.swift, Sources/Common/Added.swift
 import XCTest
 
 /// Ideas (Sources/Ideas/): the screen from the sidebar on the iPad and from More on the iPhone, on the UI check's ideas
@@ -39,9 +39,7 @@ final class IdeasTests: XCTestCase {
         openIdeasFromSidebar()
         XCTAssertTrue(app.staticTexts["You wrote: “an app that reminds me to stretch every hour when im at the desk”"].firstMatch.exists)
         shot("ideas-ipad-list-light")
-        let field = app.textViews["ideas.input"].exists ? app.textViews["ideas.input"] : app.textFields["ideas.input"]
-        field.tap()
-        field.typeText("Make a playlist for the long drive")
+        writeWords("Make a playlist for the long drive", in: "ideas.input", app)
         app.buttons["ideas.add"].tap()
         // every add's bar (Added.swift): where it went, with Undo that takes just it out (one line through ideaAdd, Dec 10).
         // Looked for first: the bar lasts seconds, and on a slow simulator finding "New · 3" first took 16 s (train 13 run 1)
@@ -62,6 +60,7 @@ final class IdeasTests: XCTestCase {
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10) && settings.isHittable, "no Settings icon at the sidebar's foot")
         settings.tap()
+        app.openSettingsSection("usage")
         let credits = app.staticTexts["Anthropic API credits"].firstMatch
         _ = credits.waitForExistence(timeout: 10)
         for _ in 0..<12 where !(credits.exists && credits.isHittable) { app.swipeUp() }
@@ -113,7 +112,7 @@ final class IdeasTests: XCTestCase {
         openIdeasFromSidebar(waitFor: "roadmap.line")
         let line = app.staticTexts["roadmap.line"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 10), "no Roadmap at the top")
-        XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
+        XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 built, shipping by itself")
         XCTAssertTrue(app.staticTexts["Asks you: Should WhatsApp sheets go in the subject's Sheets too?"].firstMatch.exists, "the question waiting on him")
         // each row says whether he or a Claude added it (Dec 12, Roadmap irmr59cr)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Added by'")).firstMatch.exists, "no Added by on the rows")
@@ -126,21 +125,21 @@ final class IdeasTests: XCTestCase {
         shot("roadmap-ipad-side-light")
         // his answer stays on the ask
         let ask = app.descendants(matching: .any)["roadmap.ask.rq1"].firstMatch
-        let box = ask.textViews["roadmap.answer"].exists ? ask.textViews["roadmap.answer"] : ask.textFields["roadmap.answer"]
+        let box = ask.buttons["roadmap.answer"].firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 5), "no answer box")
         box.tap()
-        box.typeText("Yes, both")
+        writeWords("Yes, both", in: "roadmap.answer", app, tap: false)
         ask.buttons["roadmap.answer.send"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You answered' AND label ENDSWITH ': Yes, both'")).firstMatch.waitForExistence(timeout: 10), "the answer isn't on the ask")
         if app.keyboards.count > 0 { let hide = app.keyboards.buttons["Hide keyboard"]; if hide.exists { hide.tap() } }
         shot("roadmap-ipad-answered-light")
-        // its menu: built, so it waits on his ship it
+        // its menu: built, so it ships by itself
         let other = app.descendants(matching: .any)["roadmap.ask.rq2"].firstMatch
         other.buttons["roadmap.menu"].tap()
-        let built = app.buttons["Built, waits on ship it"].firstMatch
+        let built = app.buttons["Built, ships by itself"].firstMatch
         XCTAssertTrue(built.waitForExistence(timeout: 5), "no Built in the menu")
         built.tap()
-        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 ready to ship"].firstMatch.waitForExistence(timeout: 10), "the line didn't move: \(line.label)")
+        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves"].firstMatch.waitForExistence(timeout: 10), "the line didn't move: \(line.label)")
         shot("roadmap-ipad-moved-light")
         // owner unclear (Dec 8): from the ⋯ menu, it comes first until he picks; one tap on Claude takes it back to Being built
         let rq4 = app.descendants(matching: .any)["roadmap.ask.rq4"].firstMatch
@@ -148,13 +147,13 @@ final class IdeasTests: XCTestCase {
         let unclearPick = app.buttons["Owner unclear"].firstMatch
         XCTAssertTrue(unclearPick.waitForExistence(timeout: 5), "no Owner unclear in the menu")
         unclearPick.tap()
-        XCTAssertTrue(app.staticTexts["6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 2 ready to ship"].firstMatch.waitForExistence(timeout: 10), "the line didn't count it: \(line.label)")
+        XCTAssertTrue(app.staticTexts["6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves"].firstMatch.waitForExistence(timeout: 10), "the line didn't count it: \(line.label)")
         XCTAssertTrue(app.descendants(matching: .any)["roadmap.sec.unclear"].firstMatch.exists, "no Owner unclear section")
         shot("roadmap-ipad-owner-unclear-light")
         let takeIt = app.descendants(matching: .any)["roadmap.ask.rq4"].firstMatch.buttons["roadmap.claude"]
         XCTAssertTrue(takeIt.waitForExistence(timeout: 5), "no Claude button on the unclear ask")
         takeIt.tap()
-        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 ready to ship"].firstMatch.waitForExistence(timeout: 10), "Claude didn't take it: \(line.label)")
+        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves"].firstMatch.waitForExistence(timeout: 10), "Claude didn't take it: \(line.label)")
         // last, as it scrolls: a later whose day came is with nobody on it, lower in the list (a List row off screen is never built)
         let later = app.staticTexts["University bridge courses"].firstMatch
         for _ in 0..<8 where !(later.exists && later.isHittable) { app.swipeUp(velocity: .slow) }
@@ -202,18 +201,23 @@ final class IdeasTests: XCTestCase {
         shot("brain-ipad-item-light")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let show = app.segmentedControls["brain.show"].firstMatch
-        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | People and topics switch")
-        show.buttons["People and topics"].tap()
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | Linked switch")
+        show.buttons["Linked"].tap()
         let chem = app.descendants(matching: .any)["brain.topic.Chemistry"].firstMatch
+        // (below the map and the hubs Nexus makes itself)
+        _ = chem.waitForExistence(timeout: 6)
+        for _ in 0..<6 where !(chem.exists && chem.isHittable) { app.swipeUp() }
         XCTAssertTrue(chem.waitForExistence(timeout: 10), "no Chemistry topic")
         shot("brain-ipad-topics-light")
         chem.tap()
         XCTAssertTrue(app.staticTexts["Filed the redox class and made 6 cards"].firstMatch.waitForExistence(timeout: 10), "the page's Log didn't show")
+        for _ in 0..<4 where !app.staticTexts["2 things kept"].firstMatch.exists { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["2 things kept"].firstMatch.exists, "the note and the video (by its alias chem)")
         shot("brain-ipad-topic-light")
         // tags: "Claude research" lists only its pages, each saying how old its notes are; the old one says check what's new
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let research = app.descendants(matching: .any)["brain.tag.Claude research"].firstMatch
+        for _ in 0..<6 where !(research.exists && research.isHittable) { app.swipeDown() }
         XCTAssertTrue(research.waitForExistence(timeout: 10), "no Claude research tag")
         research.tap()
         XCTAssertTrue(app.descendants(matching: .any)["brain.topic.Browser research"].firstMatch.waitForExistence(timeout: 10), "the tagged page")
@@ -243,6 +247,63 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 10), "Undo didn't put it back in Read later")
     }
 
+    /// The band over the list (Dec 23 2026, BrainBandView): clusters from the backend's own graph once the list stands; a press keeps
+    /// the list to one, and the line over it gives everything back.
+    func brainBand(_ device: String) {
+        let kept = { (words: String) in self.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+        XCTAssertTrue(app.descendants(matching: .any)["brain-count"].firstMatch.waitForExistence(timeout: 15), "no count on the band")
+        let bed = app.buttons["brain-cluster.Bed alarm"].firstMatch
+        XCTAssertTrue(bed.waitForExistence(timeout: 30), "no Bed alarm cluster on the band")
+        shot("brain-\(device)-band-light")
+        bed.tap()
+        let off = app.buttons["brain-lit-off"].firstMatch
+        XCTAssertTrue(off.waitForExistence(timeout: 10), "a press didn't keep the list to the cluster")
+        XCTAssertTrue(kept("Show the bed alarm's wake time").waitForExistence(timeout: 10), "its kept thing isn't listed")
+        XCTAssertFalse(kept("the mock covers redox").exists, "something about another topic is still listed")
+        shot("brain-\(device)-band-picked-light")
+        off.tap()
+        XCTAssertTrue(kept("the mock covers redox").waitForExistence(timeout: 10), "everything didn't come back")
+        XCTAssertFalse(off.exists, "the line over the list stayed")
+        // the band opens the whole map
+        app.buttons["brain-open-map"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["brain.map"].firstMatch.waitForExistence(timeout: 20), "Map didn't open the map")
+    }
+
+    func testBrainBandIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestBrain"])
+        openIdeasFromSidebar()
+        XCTAssertTrue(tab("Brain").waitForExistence(timeout: 10), "no Brain in Ideas' switch")
+        tab("Brain").tap()
+        brainBand("ipad")
+        app.terminate()
+        launch(["-NexusTestBrain", "-NexusTestDark"])
+        openIdeasFromSidebar()
+        tab("Brain").tap()
+        XCTAssertTrue(app.buttons["brain-cluster.Bed alarm"].firstMatch.waitForExistence(timeout: 30), "no band in dark")
+        shot("brain-ipad-band-dark")
+    }
+
+    func testBrainBandPhone() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone only") }
+        launch(["-NexusTestBrain"])
+        let go = app.tabBars.buttons["Go"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 15), "no Go tab")
+        go.tap()
+        let tile = app.descendants(matching: .any)["sidebar-Ideas"].firstMatch
+        var drags = 0
+        while !(tile.waitForExistence(timeout: 2) && tile.isHittable) && drags < 6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+            drags += 1
+        }
+        XCTAssertTrue(tile.exists, "no Ideas tile on Go")
+        tile.tap()
+        XCTAssertTrue(tab("Brain").waitForExistence(timeout: 15), "no Brain in Ideas' switch")
+        tab("Brain").tap()
+        brainBand("phone")
+    }
+
     /// Brain's find (Dec 16, his "the search is not good"): "chem" lists the Chemistry page first, then what was kept, best match
     /// first: the note and the video (both about chem), not the bed-alarm idea.
     func testBrainFindIPad() throws {
@@ -253,7 +314,7 @@ final class IdeasTests: XCTestCase {
         let brain = tab("Brain")
         XCTAssertTrue(brain.waitForExistence(timeout: 10), "no Brain in Ideas' switch")
         brain.tap()
-        let field = app.searchFields.firstMatch
+        let field = app.textFields["brain.find"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no find field")
         field.tap()
         field.typeText("chem")
@@ -275,8 +336,8 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(brain.waitForExistence(timeout: 10), "no Brain in Ideas' switch")
         brain.tap()
         let show = app.segmentedControls["brain.show"].firstMatch
-        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | People and topics switch")
-        show.buttons["People and topics"].tap()
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | Linked switch")
+        show.buttons["Linked"].tap()
         let topic = app.descendants(matching: .any)["brain-memory-topic"].firstMatch
         var n = 0
         while !topic.exists && n < 6 { app.swipeUp(); n += 1 }
@@ -432,7 +493,7 @@ final class IdeasPhoneTests: XCTestCase {
             pulls += 1
         }
         XCTAssertTrue(line.exists, "no Roadmap at the top")
-        XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
+        XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 built, shipping by itself")
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "roadmap-phone"; a.lifetime = .keepAlways; add(a)
         print("UISTEP \(Date().timeIntervalSince1970) roadmap-phone")
         // Status under Roadmap's line, folded, then opened: the same sections as the laptop's (under, not above: a Status row

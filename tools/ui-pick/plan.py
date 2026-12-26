@@ -37,7 +37,8 @@ WEEKLY = re.compile(r'^//\s*weekly\b', re.M)
 def read_list(path):
     if not path or not os.path.exists(path):
         return []
-    return [x.strip() for x in open(path) if x.strip()]
+    # each once: [ui-only: ATests+APhoneTests] names the iPhone's class twice, and the second took a Mac of its own (PR 230)
+    return list(dict.fromkeys(x.strip() for x in open(path) if x.strip()))
 
 
 PARENT = re.compile(r'^\s*(?:final\s+)?class\s+([A-Za-z0-9_]+)\s*:\s*([A-Za-z0-9_]+)', re.M)
@@ -175,7 +176,8 @@ def main():
             # an iPhone twin with no test of its own repeats the iPad's on the smaller screen: Sunday's run and Run workflow take them
             # all, a push that touches shared code only those its other files name
             lst = [c for c in every if c.endswith('PhoneTests') == (dev == 'phone') and tests[c] and (a.twins or own[c] or c in named)]
-        want[dev] = [c for c in lst if c in tests]
+        # (each once: [ui-only: MailTests+MailPhoneTests] names the iPhone's twice, and two Macs ran the same twelve classes, Dec 24 2026)
+        want[dev] = [c for c in dict.fromkeys(lst) if c in tests]
     why = []
 
     if a.no_weekly:

@@ -45,8 +45,8 @@ struct GoAnywhereSheet: View {
     /// What holds the words inside it (notes, boards' writing, what was said in recordings, ideas, task notes): the laptop's
     /// `search`, run by the shared backend, a moment after typing stops.
     @State private var inside: [Inside] = []
-    /// the flashcards that say the words (the laptop's Lens and Alt+Space: backend `lens`), for `insideFor`
-    @State private var cards: [LensCard] = []
+    /// the flashcards, Learn lessons and question bank questions that say the words (the laptop's Lens: backend `lens`), for `insideFor`
+    @State private var lens = LensAnswer()
     @State private var insideFor = ""
     /// what is linked to the hub the words name, in the time range they name (the laptop's Ctrl K "Linked to …", Dec 14)
     @State private var linked: Linked?
@@ -69,6 +69,8 @@ struct GoAnywhereSheet: View {
     /// the types switched off in Show (NexusCore SearchTypes, the laptop's Ctrl K Show strip), kept on this device
     @AppStorage("goAnywhereOff") private var offRaw = ""
     @State private var showTypes = false
+    /// the small tools ("upper hello", "qr …", "speed test"; GoTools)
+    @State private var tools = GoTools()
 
     enum Act {
         case screen(Screen)
@@ -105,6 +107,9 @@ struct GoAnywhereSheet: View {
         case stopTimer
         /// Settings, its find field showing these words (settings + Tab)
         case settingsFind(String)
+        /// a small tool's answer: copied, and the box closes (the laptop's Enter)
+        case copyText(String)
+        case tool(GoTools.Do)
     }
 
     struct Item: Identifiable {
@@ -142,7 +147,15 @@ struct GoAnywhereSheet: View {
                                     .padding(.top, k == 0 ? 4 : 12)
                                     .padding(.bottom, 2)
                             }
-                            row(it, lit: k == hi).id(it.id)
+                            if case .tool(.paste) = it.act {
+                                GoPasteRow(item: it, lit: k == hi, tools: tools).id(it.id)
+                            } else {
+                                row(it, lit: k == hi).id(it.id)
+                            }
+                            // the iPhone: the code, a long answer or the test's numbers under the tool's rows
+                            if Device.isPhone, k == lastAnswer(shown), let t = toolNow {
+                                GoToolSide(tools: tools, tool: t.tool, rest: t.rest, item: hi <= k ? shown[hi] : shown[0])
+                            }
                         }
                     }
                     .padding(8)
@@ -156,8 +169,13 @@ struct GoAnywhereSheet: View {
             // the iPad: the row the arrows are on, read beside the list (GoPreview; the laptop's Search side column, Dec 16 2026)
             if !Device.isPhone {
                 Divider()
-                GoPreview(item: hi < shown.count ? shown[hi] : nil, query: query, open: { run($0) })
-                    .frame(width: 340)
+                if let t = toolNow, hi < shown.count, GoTools.isAnswer(shown[hi]) {
+                    GoToolSide(tools: tools, tool: t.tool, rest: t.rest, item: shown[hi])
+                        .frame(width: 340)
+                } else {
+                    GoPreview(item: hi < shown.count ? shown[hi] : nil, query: query, open: { run($0) })
+                        .frame(width: 340)
+                }
             }
             }
             if !Device.isPhone { footer }
@@ -185,6 +203,8 @@ struct GoAnywhereSheet: View {
             earlier = ClaudeArchive.list(key: "main")
             let chats: [LaptopChats.Found] = await Task.detached(priority: .utility) { LaptopChats.withWords(root, kind: "main") }.value
             laptopChats = chats
+            // his own tools, by name
+            await MyTools.shared.load(store)
             // each class's Learn lessons (the laptop's Ctrl K has them: entry.ts learnPlaces)
             let version = "\(store.snapshot.loadedAt.timeIntervalSince1970)"
             for w in store.snapshot.workstreams.values where !w.finished && StudyLibrary.shared.study(w.id) != nil {
@@ -195,8 +215,14 @@ struct GoAnywhereSheet: View {
         .task(id: "in:" + query) { await searchInside() }
         .task(id: "aim:" + query) { await readAim() }
         .task(id: "lk:" + query) { await searchLinked() }
-        .onChange(of: query) { _, _ in hi = 0 }
+        .onChange(of: query) { _, now in hi = 0; tools.typed(feature == nil ? now : "") }
+        .onDisappear { tools.left() }
     }
+
+    /// the small tool the line starts with, and the words after it
+    private var toolNow: (tool: SmallTools.Tool, rest: String)? { feature == nil ? SmallTools.toolOf(query) : nil }
+
+    private func lastAnswer(_ shown: [Item]) -> Int? { shown.lastIndex(where: GoTools.isAnswer) }
 
     // MARK: the field
 
@@ -491,8 +517,10 @@ struct GoAnywhereSheet: View {
         case .startTimer, .startTaskTimer: return "go-fx-start"
         case .stopTimer: return "go-fx-stop"
         case .settingsFind: return "go-fx-setting"
+        case .copyText, .tool: return "go-" + it.id.replacingOccurrences(of: "c:", with: "").replacingOccurrences(of: ":", with: "-")
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
+            if it.id.hasPrefix("qb:") { return "go-question" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
         case .subjectTab: return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
         }
@@ -502,23 +530,26 @@ struct GoAnywhereSheet: View {
 
     /// The places, subjects and schools, their tabs and the commands, before ranking.
     private var everything: [Item] {
-        var out: [Item] = places
-        out.append(contentsOf: subjects)
+        var out: [Item] = Self.places(store)
+        out.append(contentsOf: Self.subjects(store))
         let newTask = Item(id: "c:new-task", title: "Capture", sub: "a task, an idea, a photo; Claude sorts it", icon: "plus.bubble",
-                           key: keyText("app.newTask"), act: .newTask)
+                           key: Self.keyText("app.newTask"), act: .newTask)
         out.append(newTask)
         if store.snapshot.isDataFolder {
             out.append(Item(id: "c:say-it", title: "Say it", sub: "talk a few things at once; Claude files the tasks and ideas", icon: "mic", act: .sayIt))
+            out.append(Item(id: "c:live", title: LiveSession.shared.on ? "Stop Nexus Live" : "Nexus Live", sub: "talk while you work: it opens places as you say them, Claude does the rest", icon: "waveform",
+                            key: Self.keyText("app.live"), act: .command("app.live"), also: "voice talk speak microphone hands free"))
             out.append(Item(id: "c:photo", title: "Capture a photo", sub: "the Capture box on the camera", icon: "camera", act: .photo))
         }
         out.append(contentsOf: commands)
+        out.append(contentsOf: GoTools.names)
         return out
     }
 
     /// The laptop's commands that mean something here (its commands.ts names), and the keyboard's, with their keys.
     private var commands: [Item] {
         func cmd(_ id: String, _ title: String, _ icon: String, sub: String? = nil) -> Item {
-            Item(id: "c:" + id, title: title, sub: sub, icon: icon, key: keyText(id), act: .command(id))
+            Item(id: "c:" + id, title: title, sub: sub, icon: icon, key: Self.keyText(id), act: .command(id))
         }
         let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
         var out: [Item] = []
@@ -526,6 +557,7 @@ struct GoAnywhereSheet: View {
             out.append(cmd("app.shutdown", "Shut down the day", "moon.stars", sub: "what got done, what's left, tomorrow"))
             out.append(cmd("app.newNotebook", "New notebook", "book.closed"))
         }
+        if store.snapshot.isDataFolder { out.append(cmd("app.weekFilm", "Your week as a film", "film", sub: "a week, a month or the year, with music, and a video to save")) }
         out.append(cmd("app.nexusPdf", "Open Nexus PDF", "doc.richtext", sub: "read, mark up, sign and arrange any PDF"))
         out.append(cmd("app.search", "Search tasks", "magnifyingglass"))
         if store.toast?.change != nil { out.append(cmd("app.undo", "Undo the last change", "arrow.uturn.backward", sub: store.toast?.message)) }
@@ -538,7 +570,8 @@ struct GoAnywhereSheet: View {
         return out
     }
 
-    private var places: [Item] {
+    /// (Nexus Live opens a place by its name from these too: LiveSession)
+    static func places(_ store: NexusStore) -> [Item] {
         let s = store.snapshot
         var out: [Item] = []
         func place(_ id: String, _ title: String, _ icon: String, _ screen: Screen, key: String? = nil, sub: String? = nil, also: String? = nil) {
@@ -562,29 +595,42 @@ struct GoAnywhereSheet: View {
             place("drop", "Drop", "paperplane", .drop, sub: "files between your devices")
             place("mail", "Mail", "envelope", .mail)
             place("messages", "Messages", "bubble.left.and.bubble.right", .messages)
+            if !ClientsLibrary.shared.clients.isEmpty { place("clients", "Clients", "briefcase", .clients, sub: "what they say, what they asked for, their updates") }
             place("claude", "Claude", "sparkles", .claude)
         }
         place("ideas", "Ideas", "lightbulb", .ideas, also: "Roadmap project status ship queue shipping what is shipping landed")
         place("time", "Time", "timer", .time, sub: "tracked time")
         if s.isDataFolder { place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study") }
+        if s.introCourse {
+            place(IntroCourse.id, IntroCourse.name, "atom", .learn(IntroCourse.id, ""), sub: "motion, forces, momentum and energy, a topic at a time", also: "physics course lessons mechanics learn")
+        }
+        if s.isDataFolder { place("stickies", "Sticky notes", "note.text", .stickyNotes, sub: "the notes on your laptop's desktop", also: "stickies post-it") }
+        if s.isDataFolder { place("workshop", "Workshop", "cube", .workshop(""), sub: "the things you build: 3D model, parts and cost, print files, build steps") }
         if s.isDataFolder { place("printer", "3D printer", "printer", .printer, sub: "live, its camera, the print archive") }
         if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
+        if s.isDataFolder {
+            place("mytools", "Your tools", "square.grid.2x2", .mytools(""), sub: "small tools Claude makes for you on your own data", also: "make a tool build a tool custom tools my tools")
+            for t in MyTools.shared.list { place("mytool-\(t.id)", t.name, t.symbol, .mytools(t.id), sub: "Your tools · \(t.about)") }
+        }
         if s.isDataFolder { place("reports", "Reports", "chart.bar.xaxis", .reports, sub: "monthly figures as a dashboard, and a report of every month", also: "live report dashboard sheet excel csv company numbers") }
+        if s.isDataFolder { place("studio", "Studio", "film", .studio(""), sub: "launch films, ads and films from your laptop, to say yes to, share and trim", also: "video editor film cut trim comment ad ads advert storyboard launch") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
+        if !IAFacts.all(store).isEmpty { place("ias", "IAs", "text.book.closed", .ias, sub: "each IA's feedback, words and dates", also: "internal assessment teacher comments") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
         place("files", "Files", "folder", .files(""), sub: "the data folder")
         place("settings", "Settings", "gearshape", .settings, key: "app.settings")
+        if s.isDataFolder { place("voice", "My writing voice", "text.quote", .voice, sub: "Settings › writing that sounds like you, not AI") }
         place("guide", "How Nexus works", "questionmark.circle", .guide)
         place("whats-new", "What's new", "sparkles", .guide, sub: "what the last updates brought to this \(WhatsNew.deviceName)")
         return out
     }
 
     /// Each subject (with its tabs, shown once a word is typed) and each school, which opens its own page.
-    private var subjects: [Item] {
+    static func subjects(_ store: NexusStore) -> [Item] {
         let s = store.snapshot
         guard s.isDataFolder else { return [] }
         var out: [Item] = []
@@ -617,12 +663,12 @@ struct GoAnywhereSheet: View {
         return out
     }
 
-    private func tab(_ w: Workstream, _ t: SubjectPage.Tab, _ name: String, _ icon: String, _ dot: Color) -> Item {
+    private static func tab(_ w: Workstream, _ t: SubjectPage.Tab, _ name: String, _ icon: String, _ dot: Color) -> Item {
         Item(id: "t:\(w.id):\(t.rawValue)", title: "\(w.name) › \(name)", icon: icon, dot: dot, act: .subjectTab(w.id, t))
     }
 
     /// "⌘1": the key a place has now (Settings › Shortcuts), on the iPad.
-    private func keyText(_ id: String) -> String? {
+    private static func keyText(_ id: String) -> String? {
         guard !Device.isPhone, let k = ShortcutCenter.shared.keys(id).first else { return nil }
         return ShortcutKeys.display(k, device: "ipad")
     }
@@ -654,6 +700,9 @@ struct GoAnywhereSheet: View {
         case .none: break
         }
         var out: [Item] = []
+        // a small tool's word in front: its answers before everything else, what is found by the same words under them (the laptop's)
+        let tooled: [Item] = toolNow.map { tools.rows($0.tool, $0.rest) } ?? []
+        out.append(contentsOf: tooled)
         // a feature's name: first, for Tab (or a tap) to go into it
         if let f = GoAnywhere.feature(q) {
             out.append(Item(id: "tab:" + f.rawValue, title: f.verb, sub: (Device.isPhone ? "tap, then type: " : "Tab, then type: ") + f.hint.lowercased(),
@@ -669,8 +718,13 @@ struct GoAnywhereSheet: View {
         let bareDay: Bool = GoAnywhere.day(q, today: store.today) != nil || q.trimmingCharacters(in: .whitespaces).lowercased() == "today" // (GoAnywhere.day has no "today": the pattern is the laptop's DAYISH)
         let lkFirst = linkedFor == q && linked?.ranged == true && !bareDay
         if lkFirst { out.append(contentsOf: lk) }
-        out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
+        let named: [Item] = tooled.isEmpty ? all : all.filter { !GoTools.isName($0) }
+        out.append(contentsOf: GoAnywhere.best(named, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
         if !lkFirst { out.append(contentsOf: lk) }
+        // a setting by its words: two or more name it well enough to come before what is yours, one word doesn't
+        let settings: [Item] = settingRows(q)
+        let settingsFirst: Bool = q.contains(" ")
+        if settingsFirst { out.append(contentsOf: settings) }
         let found = NotebookFind.search(q, in: boards, recent: RecentBoards.list(store.folder), limit: 8)
         for (k, e) in found.enumerated() {
             let board = e.kind == .board
@@ -706,17 +760,29 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "l:\(w.id):\(l.id)", title: l.title, sub: "\(w.name) › Learn › Unit \(l.unit)", icon: "graduationcap",
                             dot: store.color(workstream: w.id), head: k == 0 ? "Lessons" : nil, act: .screen(.learn(w.id, l.id))))
         }
+        // then the ones that say the words inside, each opening at the section that does (Dec 24 2026)
+        let said: LensAnswer = insideFor == q ? lens : LensAnswer()
+        let byName: Set<String> = Set(foundLessons.map { "\($0.0.id):\($0.1.id)" })
+        for (k, l) in said.lessons.filter({ !byName.contains("\($0.subjectId):\($0.lessonId)") }).enumerated() {
+            out.append(Item(id: "l:\(l.subjectId):\(l.lessonId)", title: l.line, sub: l.sub, icon: "graduationcap", dot: store.color(workstream: l.subjectId),
+                            head: k == 0 && foundLessons.isEmpty ? "Lessons" : nil, act: .screen(.learn(l.subjectId, l.place))))
+        }
+        for (k, x) in said.questions.enumerated() {
+            out.append(Item(id: "qb:\(x.paper)#\(x.q)", title: x.line, sub: x.sub, icon: "list.bullet.rectangle", dot: store.color(workstream: x.subjectId),
+                            head: k == 0 ? "Question bank" : nil, act: .screen(.bankQuestion(x.subjectId, x.paper, x.q))))
+        }
         // found inside: what holds the words, past what was found by its name above
         let shownIds = Set(out.map(\.id))
         let more: [Inside] = (insideFor == q ? inside : []).filter { !shownIds.contains($0.shownId) }
         for (k, f) in more.prefix(6).enumerated() {
             out.append(Item(id: "in:" + f.kind + ":" + f.key, title: f.title, sub: f.sub, icon: f.icon, head: k == 0 ? "Found inside" : nil, act: f.act, pic: f.picture?.file))
         }
-        for (k, c) in (insideFor == q ? cards : []).enumerated() {
+        for (k, c) in said.cards.enumerated() {
             out.append(Item(id: "fc:" + c.id, title: c.front, sub: c.sub, icon: "rectangle.on.rectangle.angled", dot: store.color(workstream: c.subjectId),
                             head: k == 0 ? "Flashcards" : nil, act: .screen(.studyPage(c.subjectId))))
         }
         out.append(contentsOf: claudeChats(q))
+        if !settingsFirst { out.append(contentsOf: settings) }
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
             for (k, h) in GoAnywhere.guideHits(q, in: paragraphs).enumerated() {
@@ -737,12 +803,21 @@ struct GoAnywhereSheet: View {
         out.append(ask)
         out.append(Item(id: "do:search", title: "Search boards for “\(q)”", sub: "handwriting, typed words and PDFs", icon: "magnifyingglass",
                         act: .boardSearch(q)))
+        if !tooled.isEmpty && out[tooled.count].head == nil { out[tooled.count].head = "Also found" }
         // the types switched off in Show leave their rows out (Dec 11); Found inside keeps its head on its first row left
         let off = SearchTypes.off(offRaw)
         if off.isEmpty { return out }
-        var kept: [Item] = out.filter { !off.contains(SearchTypes.of(goId: $0.id)) }
+        var kept: [Item] = out.filter { GoTools.isAnswer($0) || !off.contains(SearchTypes.of(goId: $0.id)) }
         if let k = kept.firstIndex(where: { $0.id.hasPrefix("in:") }) { kept[k].head = "Found inside" }
         return kept
+    }
+
+    /// Settings' sections that have the words typed (NexusCore SettingsFind.named), each opening Settings on them.
+    private func settingRows(_ q: String) -> [Item] {
+        let found: [SettingsFind.Section] = SettingsFind.named(q)
+        return found.enumerated().map { (k, x) in
+            Item(id: "set:" + x.key, title: x.name, sub: "Settings · has “\(q)”", icon: "gearshape", head: k == 0 ? "Settings" : nil, act: .settingsFind(q))
+        }
     }
 
     /// Every class's Learn lessons that LearnMap has read (the box reads them as it opens), classes by name.
@@ -991,14 +1066,14 @@ struct GoAnywhereSheet: View {
             guard let v = try? SharedBackend.shared.call("search", [("q", .string(q)), ("limit", .number(4)), ("kinds", .array(kinds))], folder: root) else { return [] }
             return Inside.read(v)
         }.value
-        // the flashcards that say them (a backend from before Lens answers nothing, and none show)
-        let said: [LensCard] = await Task.detached(priority: .userInitiated) {
-            guard let v = try? SharedBackend.shared.call("lens", [("q", .string(q))], folder: root) else { return [] }
-            return LensCard.read(v)
+        // the flashcards, lessons and bank questions that say them (a backend from before one answers without it, and none show)
+        let said: LensAnswer = await Task.detached(priority: .userInitiated) {
+            guard let v = try? SharedBackend.shared.call("lens", [("q", .string(q))], folder: root) else { return LensAnswer() }
+            return LensAnswer(TestHooks.lensDemo(q) ?? v)
         }.value
         if Task.isCancelled { return }
         inside = found
-        cards = said
+        lens = said
         insideFor = q
         // then what only its meaning finds, asked of the G14 through the hub (Dec 16 2026, as the laptop's Ctrl K): a question in
         // his own words that no note holds every word of. With no hub or the G14 away nothing more shows: words only.
@@ -1113,6 +1188,12 @@ struct GoAnywhereSheet: View {
             if let t = store.task(id) { store.toggleDone(t); did = "Done: \(t.title)" }
             query = ""
             return
+        case .tool(let what): runTool(what); return
+        case .copyText(let text):
+            UIPasteboard.general.string = text
+            dismiss()
+            store.toast = NexusStore.Toast(message: "Copied")
+            return
         default: break
         }
         remember(it)
@@ -1185,7 +1266,24 @@ struct GoAnywhereSheet: View {
         case .settingsFind(let q):
             store.settingsFind = q
             go(.settings)
-        case .enterFeature, .tick: break
+        case .enterFeature, .tick, .copyText, .tool: break
+        }
+    }
+
+    /// A small tool's row: another go, the test's start and stop and a tool's name stay in the box; the code's picture is copied.
+    private func runTool(_ what: GoTools.Do) {
+        switch what {
+        case .none, .paste: break
+        case .again: tools.goes += 1; focused = true
+        case .start(let t): query = t.starts; hi = 0; focused = true
+        // (the iPhone's keyboard would stand over the numbers)
+        case .speed: tools.speed.start(); focused = !Device.isPhone
+        case .stop: tools.speed.stop(); focused = !Device.isPhone
+        case .qr(let text):
+            guard let picture = tools.qr(text) else { return }
+            UIPasteboard.general.image = picture
+            dismiss()
+            store.toast = NexusStore.Toast(message: "Copied the QR code")
         }
     }
 
@@ -1276,13 +1374,17 @@ struct GoAnywhereSheet: View {
         /// "Read later" or "Research library": the places that aren't a hub (aim.rs `system`), else nil
         let target: String?
         let forHub: Bool
+        /// days to work on something ("work on math ia next week", Sources/Calendar/Stretches.swift), not a place
+        var stretch: StretchLine?
         static func read(_ v: JSONValue?) -> AimRead? {
             guard let v, let label = v["label"]?.string, let hub = v["hub"]?["name"]?.string else { return nil }
             return AimRead(label: label, hub: hub, what: v["what"]?.string ?? "idea", essays: v["essays"]?.bool ?? false,
-                           rest: v["rest"]?.string ?? "", target: v["target"]?.string, forHub: v["hub"]?["ws"]?.string != nil)
+                           rest: v["rest"]?.string ?? "", target: v["target"]?.string, forHub: v["hub"]?["ws"]?.string != nil,
+                           stretch: StretchLine(aim: v))
         }
         /// where it goes, in a few words (the laptop's aimWhere)
         var placed: String {
+            if stretch != nil { return "a bar across those days in the Planner and the Calendar, a line on Today" }
             if target == "Read later" { return "in your Brain’s and the Browser’s Read later" }
             if target == "Research library" { return forHub ? "in your Research library, for \(hub)" : "in your Research library" }
             let an: String = what == "source" ? "a source" : what == "quote" ? "a quote" : what == "note" ? "a note" : "an idea"
@@ -1309,6 +1411,10 @@ struct GoAnywhereSheet: View {
 
     /// Keeps the line in the Brain at its place (topics, place, the prompt it names), as the laptop's Capture does; Undo takes it out.
     private func fileAim(_ q: String) {
+        if let line = aim?.stretch, aimFor == q {
+            Task { [store] in _ = await StretchBoard.plan(line, store) }
+            return
+        }
         let root = store.folder
         let args: [(String, JSONValue)] = [("text", .string(q)), ("from", .string(SharedBackend.device ?? "ipad"))]
         do {
@@ -1316,7 +1422,7 @@ struct GoAnywhereSheet: View {
             let id: String? = r["item"]?["id"]?.string
             let label: String = r["aim"]?["label"]?.string ?? "your Brain"
             store.reload()
-            var bar = NexusStore.Toast(message: "Kept in \(label)")
+            var bar = NexusStore.Toast(message: StretchLine(aim: r["aim"])?.words ?? "Kept in \(label)")
             // its own undo calls (brainRemove, paperSet remove, the Read later bookmark off), run by captureUndo; an older core: the item
             var older: [JSONValue] = []
             if let id { older.append(JSONValue.array([JSONValue.string("brainRemove"), JSONValue.object([("id", JSONValue.string(id))])])) }
@@ -1378,7 +1484,12 @@ struct GoAnywhereSheet: View {
         switch f {
         case .capture:
             // a line that starts with a place ("columbia P1 idea", "essay idea", "columbia sources") goes there and nowhere else
-            if writable, let a = aim, aimFor == q {
+            // (a line that says "task:" or "idea:" stays that, whatever days it names)
+            if writable, let a = aim, aimFor == q, let line = a.stretch, !Ideas.captureKind(q, hasFacts: false).said {
+                out.append(Item(id: "fx:aim", title: line.words, sub: a.placed, icon: "calendar.day.timeline.left", act: .fileAim(q)))
+                break
+            }
+            if writable, let a = aim, aimFor == q, a.stretch == nil {
                 let rest = a.rest.isEmpty ? "…" : a.rest
                 out.append(Item(id: "fx:aim", title: "File “\(rest)” in \(a.label)", sub: a.placed, icon: a.target == "Research library" ? "books.vertical" : "tray.and.arrow.down", act: .fileAim(q)))
                 break

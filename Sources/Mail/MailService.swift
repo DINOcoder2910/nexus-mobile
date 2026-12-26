@@ -21,6 +21,10 @@ final class MailService {
     var openNext: String?
     /// words to search Mail for when it next shows (the one box's "Search mail for …")
     var searchNext: String?
+    /// an email link to write from when Mail next shows (MailLinks)
+    var writeNext: URL?
+    /// what the three above ask, as one value to watch
+    var asked: String { "\(openNext ?? "")\n\(searchNext ?? "")\n\(writeNext?.absoluteString ?? "")" }
     /// a message just sent that waits on the G14 (Undo send, Send later): Mail's bar offers Undo
     var pending: MailPending?
     private let fake = MailFake()
@@ -118,11 +122,13 @@ struct MailPending: Equatable {
     var boxArgs: [(String, JSONValue)] { box.isEmpty ? [] : [("box", .string(box))] }
 }
 
-/// The pretend mailbox for `-NexusTestMail`: Claude Duet's "Needs reply" mail from Viral Doshi's office with Duet's draft in it, a class
+/// The pretend mailbox for `-NexusTestMail`: Claude Duet's "Needs reply" mail from a mentor's office (every name here is invented) with Duet's draft in it, a class
 /// mail with a PDF, a newsletter, and what was sent. It answers the commands the screens use, the laptop's way.
 @MainActor
 final class MailFake {
-    struct Msg { var id: String; var from: String; var addr: String; var mine: Bool; var to: String; var cc: String; var text: String; var at: Double; var draft: Bool; var att: Bool }
+    struct Msg { var id: String; var from: String; var addr: String; var mine: Bool; var to: String; var cc: String; var text: String; var at: Double; var draft: Bool; var att: Bool; var files: [MailBox.File] = [] }
+    /// `-NexusTestPdfRequest` (TestHooks+Pdf): the PDF someone sends back a moment after one is sent to them
+    static var signs: ((_ to: String, _ file: MailBox.File) -> MailBox.File?)?
     struct Thread { var id: String; var subject: String; var labels: Set<String>; var msgs: [Msg] }
     private var threads: [Thread]
     private(set) var sent: [JSONValue] = []
@@ -142,13 +148,13 @@ final class MailFake {
             Thread(id: "t3", subject: "Redox practice set", labels: ["INBOX", "UNREAD", "Label_2"], msgs: [
                 Msg(id: "m3", from: "Ms Rao", addr: "ms.rao@school.example", mine: false, to: "me@example.com", cc: "",
                     text: "Hi all,\n\nThe redox set is attached. Due Thursday.\n\nMs Rao", at: now - 50 * min, draft: false, att: true)]),
-            Thread(id: "t1", subject: "Third meeting: Friday, 4th December at 5:00pm", labels: ["INBOX", "Label_1", "STARRED"], msgs: [
-                Msg(id: "m1", from: "Syanne (Viral Doshi's office)", addr: "office@doshi.example", mine: false, to: "Ali <ali@example.com>",
-                    cc: "Umaima <umaima@example.com>, Me <me@example.com>",
-                    text: "Dear Ali,\n\nMr. Doshi can meet the final 10 universities shortlist on Friday, 4th December at 5:00pm, at our Tardeo office.\nPlease confirm by tomorrow.\n\nRegards,\nSyanne",
+            Thread(id: "t1", subject: "Project review: Wednesday, 9th December at 4:00pm", labels: ["INBOX", "Label_1", "STARRED"], msgs: [
+                Msg(id: "m1", from: "Sonia (Theo Fenwick's office)", addr: "office@fenwick.example", mine: false, to: "Sam <sam@example.com>",
+                    cc: "Robin <robin@example.com>, Me <me@example.com>",
+                    text: "Dear Sam,\n\nMr. Fenwick can go through your project plan on Wednesday, 9th December at 4:00pm, at our Elm Street office.\nPlease confirm by tomorrow.\n\nRegards,\nSonia",
                     at: now - 26 * 60 * min, draft: false, att: false),
-                Msg(id: "m5", from: "Me", addr: "me@example.com", mine: true, to: "office@doshi.example", cc: "umaima@example.com",
-                    text: "Hi,\n\nThank you for the appointment on such short notice. We can come to meet Mr. Doshi on Friday, 4th December at 5:00pm.\n\nThank you,\nAli",
+                Msg(id: "m5", from: "Me", addr: "me@example.com", mine: true, to: "office@fenwick.example", cc: "robin@example.com",
+                    text: "Hi,\n\nThat time works for me. I will bring the project plan to Mr. Fenwick on Wednesday, 9th December at 4:00pm.\n\nThank you,\nSam",
                     at: now - 20 * min, draft: true, att: false)]),
             Thread(id: "t2", subject: "This week in revision", labels: ["INBOX", "UNREAD"], msgs: [
                 Msg(id: "m2", from: "Study Weekly", addr: "news@study.example", mine: false, to: "me@example.com", cc: "",
@@ -160,17 +166,39 @@ final class MailFake {
             Thread(id: "t6", subject: "[DINOcoder2910/nexus-mobile] Run failed: UI check", labels: ["INBOX"], msgs: [
                 Msg(id: "m6", from: "DINOcoder2910", addr: "notifications@github.com", mine: false, to: "me@example.com", cc: "",
                     text: "UI check (simulator) failed on claude/project-thread.", at: now - 2 * 24 * 60 * min, draft: false, att: false)]),
+            // a renewal: the Subscriptions tab, never Important (Dec 22 2026)
+            Thread(id: "t7", subject: "Your subscription is renewing", labels: ["INBOX"], msgs: [
+                Msg(id: "m7", from: "Apple", addr: "no_reply@email.apple.com", mine: false, to: "me@example.com", cc: "",
+                    text: "Apple Music Individual (1 month) renews on 27 December 2026.", at: now - 3 * 24 * 60 * min, draft: false, att: false)]),
         ]
+        if Self.busy { threads += Self.waiting(now) }
         // what Claude read (the laptop's suggest/pending/mail-<id>.json): the class mail and the meeting; the newsletter on Suggest
         let task: Fields = [("id", .string("s1")), ("what", .string("task")), ("title", .string("Do the redox practice set")),
                             ("due", .string(Days.iso(Date().addingTimeInterval(2 * 86_400)))), ("time", .null), ("why", .string("Due Thursday"))]
         let save: Fields = [("id", .string("s2")), ("what", .string("save")), ("title", .string("Keep the email in Chemistry HL")),
                             ("due", .null), ("time", .null), ("why", .string("Class material")), ("subject", .string("chemistry-hl"))]
-        let meet: Fields = [("id", .string("s3")), ("what", .string("event")), ("title", .string("Meet Mr Doshi at the Tardeo office")),
-                            ("due", .string("2026-12-04")), ("time", .string("17:00")), ("why", .string("Confirm by tomorrow"))]
+        let meet: Fields = [("id", .string("s3")), ("what", .string("event")), ("title", .string("Meet Mr Fenwick at the Elm Street office")),
+                            ("due", .string("2026-12-09")), ("time", .string("16:00")), ("why", .string("Confirm by tomorrow"))]
         reads = [
             "t3": (summary: "Ms Rao sent the redox practice set, due Thursday.", subjectName: "Chemistry HL", suggestions: [.object(task), .object(save)]),
-            "t1": (summary: "Mr Doshi can meet on Friday 4 Dec at 5pm; confirm by tomorrow.", subjectName: "", suggestions: [.object(meet)]),
+            "t1": (summary: "Mr Fenwick can meet on Wednesday 9 Dec at 4pm; confirm by tomorrow.", subjectName: "", suggestions: [.object(meet)]),
+        ]
+    }
+
+    /// `-NexusTestMailBusy`: more people waiting and two deadlines, for Needs you
+    private static let busy = ProcessInfo.processInfo.arguments.contains("-NexusTestMailBusy")
+    private static func waiting(_ now: Double) -> [Thread] {
+        let hour = 3_600_000.0
+        func one(_ id: String, _ from: String, _ addr: String, _ subject: String, _ text: String, _ hours: Double, _ label: String) -> Thread {
+            Thread(id: id, subject: subject, labels: ["INBOX", label], msgs: [
+                Msg(id: "m" + id, from: from, addr: addr, mine: false, to: "me@example.com", cc: "", text: text, at: now - hours * hour, draft: false, att: false)])
+        }
+        func dayMonth(_ n: Int) -> String { String(Days.label(Days.add(Days.today(), n)).dropFirst(4)) }
+        return [
+            one("t11", "Mr Lopez", "lopez@school.example", "Spanish oral: which slot?", "I have Tuesday period 4 or Wednesday lunch. Tell me which suits you.", 98, "Label_1"),
+            one("t12", "Priya Shah", "priya@example.com", "Robotics poster, can you check the numbers?", "Printing it on Monday, so a quick look before then would help.", 9, "Label_1"),
+            one("t13", "Counselling Office", "counselling@school.example", "Transcript request form", "Please send the signed form back, due \(dayMonth(4)).", 30, "Label_5"),
+            one("t14", "Summer School", "hello@summer.example", "Your application is open", "Finish your personal statement, due \(dayMonth(6)).", 60, "Label_5"),
         ]
     }
 
@@ -211,7 +239,9 @@ final class MailFake {
         o.append(("error", .string("")))
         o.append(("reconnect", .bool(false)))
         o.append(("labels", .array([.object(l1), .object(l2), .object(l3), .object(l4)])))
-        o.append(("duetLabels", .array([.object(d3)])))
+        let due = Double(threads.filter { $0.labels.contains("Label_5") }.count)
+        let d5: Fields = [("id", .string("Label_5")), ("name", .string("Deadline")), ("count", .number(due))]
+        o.append(("duetLabels", .array(Self.busy ? [.object(d3), .object(d5)] : [.object(d3)])))
         o.append(("snoozed", .number(Double(snoozed.count))))
         o.append(("outbox", .number(Double(outbox.count))))
         return .object(o)
@@ -225,7 +255,8 @@ final class MailFake {
         let who = draft != nil ? "Me" : last.from
         let rid: String = draft.map { "draft:" + $0 } ?? t.id
         let snippet = String(last.text.prefix(90)).replacingOccurrences(of: "\n", with: " ")
-        let count = Double(t.msgs.filter { !$0.draft }.count)
+        // (as the laptop counts a conversation: a draft in it too)
+        let count = Double(draft != nil ? 1 : t.msgs.count)
         var o: Fields = [("id", .string(rid)), ("subject", .string(t.subject)), ("from", .string(who)), ("addr", .string(draft != nil ? "me@example.com" : last.addr))]
         o.append(("snippet", .string(snippet)))
         o.append(("at", .number(latest(t))))
@@ -245,6 +276,7 @@ final class MailFake {
     private func bucket(_ addr: String) -> String {
         let a = addr.lowercased()
         if a.hasSuffix("github.com") { return "github" }
+        if a.hasSuffix("email.apple.com") { return "subscriptions" }
         if a.hasPrefix("news@") { return "newsletters" }
         if a.contains("no-reply") || a.contains("noreply") { return "updates" }
         return "people"
@@ -266,6 +298,10 @@ final class MailFake {
         var atts: [JSONValue] = []
         if m.att {
             let a: Fields = [("id", .string("att1")), ("name", .string("redox-set.pdf")), ("size", .number(2048)), ("mime", .string("application/pdf"))]
+            atts.append(.object(a))
+        }
+        for (i, f) in m.files.enumerated() {
+            let a: Fields = [("id", .string("f\(i)")), ("name", .string(f.name)), ("size", .number(Double(f.size))), ("mime", .string("application/pdf"))]
             atts.append(.object(a))
         }
         o.append(("attachments", .array(atts)))
@@ -296,12 +332,19 @@ final class MailFake {
         }
         let tid = arg("threadId")
         let body = arg("body")
+        let files: [MailBox.File] = (a["files"]?.array ?? []).map { f in
+            let data = Data(base64Encoded: f["data"]?.string ?? "") ?? Data()
+            return MailBox.File(name: f["name"]?.string ?? "", type: f["type"]?.string ?? "", data: data)
+        }
         let msg = Msg(id: "s\(sent.count)", from: "Me", addr: "me@example.com", mine: true, to: arg("to"), cc: arg("cc"), text: body,
-                      at: Date().timeIntervalSince1970 * 1000, draft: false, att: false)
+                      at: Date().timeIntervalSince1970 * 1000, draft: false, att: false, files: files)
         var into = tid
         if let i = threads.firstIndex(where: { $0.id == tid }) { threads[i].msgs.append(msg); threads[i].labels.insert("SENT") }
         else { into = "t\(100 + sent.count)"; threads.append(Thread(id: into, subject: arg("subject"), labels: ["SENT"], msgs: [msg])) }
         if let r = a["remind"]?.number { nudges[into] = r }
+        if let f = msg.files.first, let back = Self.signs?(MailBox.address(arg("to")), f), let i = threads.firstIndex(where: { $0.id == into }) {
+            threads[i].msgs.append(Msg(id: "back\(sent.count)", from: MailBox.name(arg("to")), addr: MailBox.address(arg("to")), mine: false, to: "me@example.com", cc: "", text: "Signed, here it is.", at: msg.at + 1000, draft: false, att: false, files: [back]))
+        }
         return .object([("id", .string(msg.id)), ("threadId", .string(into))])
     }
 
@@ -341,12 +384,30 @@ final class MailFake {
         }
     }
 
+    /// who the pretend mailbox knows: the office is Theo Fenwick's page, a counsellor
+    struct Known { let name: String; let addr: String; let role: String; let page: String }
+    static let known: [Known] = [
+        Known(name: "Ms Rao", addr: "ms.rao@school.example", role: "", page: ""),
+        Known(name: "Sonia (Theo Fenwick's office)", addr: "office@fenwick.example", role: "counsellor", page: "Theo Fenwick"),
+        Known(name: "Ben", addr: "ben@example.com", role: "", page: ""),
+        Known(name: "Ana Lopez", addr: "ana@example.com", role: "", page: ""),
+    ]
+    private func someone(_ p: Known) -> JSONValue {
+        let last = threads.filter { t in t.msgs.contains { $0.addr == p.addr || $0.to.contains(p.addr) } }.max { latest($0) < latest($1) }
+        var o: Fields = [("name", .string(p.name)), ("addr", .string(p.addr)), ("mine", .bool(true)), ("addrs", .array([.string(p.addr)]))]
+        o.append(("at", .number(last.map { latest($0) } ?? 0)))
+        o.append(("subject", .string(last?.subject ?? "")))
+        o.append(("role", p.role.isEmpty ? JSONValue.null : JSONValue.string(p.role)))
+        o.append(("page", p.page.isEmpty ? JSONValue.null : JSONValue.string(p.page)))
+        return .object(o)
+    }
+
     func answer(_ cmd: String, _ a: JSONValue) throws -> JSONValue {
         let arg = { (k: String) in a[k]?.string ?? "" }
         tick()
         switch cmd {
         case "mailStatus", "mailSync": return status()
-        case "mailList":
+        case "mailList", "mailCached":
             let view = arg("view").isEmpty ? "inbox" : arg("view")
             let q = arg("q").lowercased()
             let sorted = threads.sorted { latest($0) > latest($1) }
@@ -377,7 +438,7 @@ final class MailFake {
         case "mailThread":
             // (as the laptop's mail.rs answers for one this Gmail doesn't have: NOT_HERE)
             guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: GmailLink.notHere + " (it isn't in this Gmail).") }
-            threads[i].labels.remove("UNREAD")
+            if a["markRead"]?.bool != false { threads[i].labels.remove("UNREAD") }
             let t = threads[i]
             let msgs: [JSONValue] = t.msgs.map { message($0, in: t) }
             var o: Fields = [("id", .string(t.id)), ("subject", .string(t.subject)), ("labels", labelList(t))]
@@ -450,13 +511,21 @@ final class MailFake {
             return .object([("items", .array([one]))])
         case "mailContacts":
             let q = arg("q").lowercased()
-            let known: [(String, String)] = [("Ms Rao", "ms.rao@school.example"), ("Syanne (Viral Doshi's office)", "office@doshi.example"), ("Ana Lopez", "ana@example.com")]
             var hits: [JSONValue] = []
-            for (n, addr) in known where !q.isEmpty {
-                let words: [String] = n.lowercased().components(separatedBy: CharacterSet.letters.inverted)
-                if addr.hasPrefix(q) || words.contains(where: { $0.hasPrefix(q) }) { hits.append(.object([("name", .string(n)), ("addr", .string(addr))])) }
+            for p in Self.known where !q.isEmpty {
+                let words: [String] = (p.name + " " + p.role).lowercased().components(separatedBy: CharacterSet.letters.inverted)
+                if p.addr.hasPrefix(q) || words.contains(where: { $0.hasPrefix(q) }) { hits.append(someone(p)) }
             }
             return .object([("items", .array(hits))])
+        case "mailPeople":
+            let page: JSONValue = .object([("name", .string("Theo Fenwick")), ("ws", .null)])
+            return .object([("items", .array(Self.known.filter { $0.addr != "ana@example.com" }.map { someone($0) })), ("pages", .array([page])), ("looking", .bool(false))])
+        case "mailPerson":
+            let addr = arg("addr").lowercased()
+            let who = Self.known.first { $0.addr == addr } ?? Known(name: arg("name"), addr: addr, role: "", page: "")
+            let theirs = threads.filter { t in t.msgs.contains { $0.addr == addr || $0.to.lowercased().contains(addr) || $0.cc.lowercased().contains(addr) } }
+            let rows: [JSONValue] = theirs.sorted { latest($0) > latest($1) }.map { row($0) }
+            return .object([("person", someone(who)), ("recent", .array(rows)), ("q", .string("from:" + addr)), ("offline", .bool(false))])
         case "mailNudge":
             let at = a["at"]?.number ?? 0
             nudges[arg("id")] = at > 0 ? at : nil
@@ -503,11 +572,11 @@ final class MailFake {
             accepted += ids
             let changes: [JSONValue] = ids.map { JSONValue.object([("change", .string("c-" + $0))]) }
             return .object([("added", .number(Double(before - r.suggestions.count))), ("changes", .array(changes))])
-        // the sample folder's Lab report waits on Ms Settle: her answer came by mail (the laptop's waitReplies)
+        // the sample folder's Lab report waits on Ms Sutton: her answer came by mail (the laptop's waitReplies)
         case "waitReplies":
             let open: Fields = [("place", .string("mail")), ("at", .string("t3"))]
-            let o: Fields = [("id", .string("smp7")), ("title", .string("Lab report")), ("on", .string("Ms Settle")), ("kind", .string("mail")),
-                             ("from", .string("Ms Settle")), ("line", .string("Marked: see my comments on the method")),
+            let o: Fields = [("id", .string("smp7")), ("title", .string("Lab report")), ("on", .string("Ms Sutton")), ("kind", .string("mail")),
+                             ("from", .string("Ms Sutton")), ("line", .string("Marked: see my comments on the method")),
                              ("at", .number(Date().timeIntervalSince1970 * 1000 - 3_600_000)), ("open", .object(open))]
             return .object([("items", .array([.object(o)]))])
         case "needsReply":
@@ -524,6 +593,9 @@ final class MailFake {
             items.append(.object(wa))
             return .object([("items", .array(items))])
         case "mailAttachment":
+            if let m = threads.flatMap(\.msgs).first(where: { $0.id == arg("message") }), let i = m.files.indices.first(where: { "f\($0)" == arg("id") }) {
+                return .object([("name", .string(m.files[i].name)), ("size", .number(Double(m.files[i].size))), ("program", .bool(false)), ("data", .string(m.files[i].data))])
+            }
             let data = Data("%PDF-1.4 pretend".utf8).base64EncodedString()
             let o: Fields = [("name", .string("redox-set.pdf")), ("size", .number(9)), ("program", .bool(false)), ("data", .string(data))]
             return .object(o)
@@ -537,7 +609,7 @@ final class MailFake {
             let rows: [Fields] = [
                 [("kind", .string("gmail")), ("id", .string("t3")), ("from", .string("Ms Rao")), ("title", .string("Redox practice set")),
                  ("text", .string("The redox set is attached. Due Thursday.")), ("at", .number(now - 50 * 60_000)), ("unread", .bool(true))],
-                [("kind", .string("whatsapp")), ("id", .string("Chem class:1")), ("from", .string("Sumit Sir")), ("title", .string("Chem class")),
+                [("kind", .string("whatsapp")), ("id", .string("Chem class:1")), ("from", .string("Rohan Sir")), ("title", .string("Chem class")),
                  ("text", .string("Bring the titration readings tomorrow")), ("at", .number(now - 5 * 3_600_000))],
                 [("kind", .string("school")), ("id", .string("s1")), ("from", .string("Chemistry HL")), ("title", .string("Unit test on R3.1")),
                  ("text", .string("The unit test is on Monday, period 3.")), ("when", .string("Dec 10")), ("unread", .bool(false))],

@@ -75,6 +75,10 @@ struct Sidebar: View {
                     .listStyle(.sidebar)
                     // shorter rows (Dec 1 2026: the places alone took the whole first screen, the subjects below the fold)
                     .environment(\.defaultMinListRowHeight, 36)
+                    // (Dec 18 2026, his "the spacing between Classes, IAs, Projects is too much") the sections sit close: a folded
+                    // group took ~54 pt for one line (a tall header plus the gap between sections)
+                    .environment(\.defaultMinListHeaderHeight, 26)
+                    .listSectionSpacing(0) // (.compact still left 51 pt from one folded group to the next on iOS 26)
                     .animation(Kit.spring, value: inside)
                     .animation(Kit.spring, value: inNotebook)
                 }
@@ -160,15 +164,17 @@ struct Sidebar: View {
         }
         .refreshable { store.reload(); notebookTree.dropAll() }
         // the study decks: read with the folder (their due count is the Study row's number)
-        .task(id: store.snapshot.loadedAt) { await StudyLibrary.shared.refreshSoon(store) }
+        .task(id: store.filesRead) { await StudyLibrary.shared.refreshSoon(store) }
         // the Spanish workstreams (the Spanish row), read with the folder too
-        .task(id: store.snapshot.loadedAt) { SpanishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { await SpanishLibrary.shared.refreshSoon(store) }
         // the English workstreams (Study's English link), read with the folder too
-        .task(id: store.snapshot.loadedAt) { EnglishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { await EnglishLibrary.shared.refreshSoon(store) }
         // the Claude row's count: what today's brief says needs you (Sources/Claude/ClaudeNow.swift)
         .task(id: store.snapshot.loadedAt) { await ClaudeNow.shared.ensure(store) }
+        // Clients' row and its count
+        .task(id: store.snapshot.loadedAt) { await ClientsLibrary.shared.load(store.folder) }
         // the sidebar's layout in nexus.yaml (the laptop's Edit sidebar and pins, the iPad's own over them), read with the folder
-        .task(id: store.snapshot.loadedAt) { SidebarLayoutModel.shared.refresh(store) }
+        .task(id: store.filesRead) { SidebarLayoutModel.shared.refresh(store) }
         .sheet(isPresented: Binding(get: { editing }, set: { SidebarLayoutModel.shared.editing = $0 })) {
             let s = store.snapshot
             SidebarEditSheet(rows: placeRows, subjects: s.groups.flatMap { s.workstreams(in: $0) }.filter { !$0.finished && $0.kind != "school" })
@@ -193,6 +199,11 @@ struct Sidebar: View {
         } else {
             listSections
         }
+    }
+
+    /// A folding group's name; in the iPad's sidebar it gives back some of the header's own room above and below.
+    private func groupHead(_ words: String) -> some View {
+        Text(words).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).padding(.vertical, pushes ? 0 : -3)
     }
 
     @ViewBuilder
@@ -247,11 +258,17 @@ struct Sidebar: View {
             ForEach(SidebarLayout.inOrder(s.groups, by: layoutModel.layout.groups) { $0.id }) { g in
                 let list = SidebarLayout.inOrder(s.workstreams(in: g), by: layoutModel.layout.subjects) { $0.id }
                     .filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
+                let firstIA: String? = list.first { IA.kind($0) != nil }?.id
                 if !list.isEmpty {
                     Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
-                        ForEach(list) { w in subject(w) }
+                        ForEach(list) { w in
+                            // the group's IAs: all of them side by side, above the first one
+                            if w.id == firstIA { row(.ias, "IAs", "text.book.closed", count: nil) }
+                            subject(w)
+                        }
                     } header: {
-                        Text(g.label).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                        groupHead(g.label)
+                            .accessibilityIdentifier("sidebar-group-\(g.id)")
                             .contextMenu {
                                 Button { wsActions.ask(.create(group: g.id)) } label: { Label("New workstream in \(g.label)…", systemImage: "plus") }
                                     .disabled(s.readOnlyReason != nil)
@@ -297,7 +314,7 @@ struct Sidebar: View {
             if s.isDataFolder { NotebooksList(actions: notebookActions, pushes: pushes, tree: notebookTree) }
             row(.boardSearch, "Search boards", "text.magnifyingglass", count: nil)
         } header: {
-            Text("Notebooks").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+            groupHead("Notebooks").accessibilityIdentifier("sidebar-group-notebooks")
         }
 
         // More: the rows he moved out of the way (places, subjects), one tap away, and Edit sidebar
@@ -310,7 +327,7 @@ struct Sidebar: View {
                 Button { layoutModel.editing = true } label: { Label("Edit sidebar…", systemImage: "slider.horizontal.3").foregroundStyle(.primary) }
                     .accessibilityIdentifier("sidebar-edit")
             } header: {
-                Text(rows.count + subs.count > 0 ? "More \(rows.count + subs.count)" : "More").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                groupHead(rows.count + subs.count > 0 ? "More \(rows.count + subs.count)" : "More")
             }
         }
 
@@ -369,6 +386,9 @@ struct Sidebar: View {
         if s.isDataFolder && StudyLibrary.shared.hasStudy {
             out.append(.init(id: "study", screen: .study, title: "Study", icon: "rectangle.on.rectangle.angled", count: StudyLibrary.shared.dueTotal))
         }
+        if s.introCourse {
+            out.append(.init(id: IntroCourse.id, screen: .learn(IntroCourse.id, ""), title: IntroCourse.name, icon: "atom", count: nil, ax: "sidebar-physics10"))
+        }
         if s.isDataFolder && !pushes {
             // the Claude place (Dec 21 2026, was an icon at the foot): its count is what today's brief says needs you
             let needs = ClaudeNow.shared.needsToday(store.today).count
@@ -379,6 +399,9 @@ struct Sidebar: View {
             out.append(.init(id: "drop", screen: .drop, title: "Drop", icon: "paperplane", count: DropCount.new(store, version: sync.dropVersion), ax: "sidebar-drop"))
             out.append(.init(id: "mail", screen: .mail, title: "Mail", icon: "envelope", count: MailService.shared.status.unread > 0 ? MailService.shared.status.unread : nil, ax: "sidebar-mail"))
             out.append(.init(id: "messages", screen: .messages, title: "Messages", icon: "bubble.left.and.bubble.right", count: MessagesService.shared.unread > 0 ? MessagesService.shared.unread : nil, ax: "sidebar-messages"))
+            if !ClientsLibrary.shared.clients.isEmpty {
+                out.append(.init(id: "clients", screen: .clients, title: "Clients", icon: "briefcase", count: ClientsLibrary.shared.badge, ax: "sidebar-clients"))
+            }
             out.append(.init(id: "inbox", screen: .inbox, title: "Inbox", icon: "tray", count: p.openCount(nil)))
             out.append(.init(id: "someday", screen: .someday, title: "Someday", icon: "moon.zzz", count: nil))
         }
@@ -392,6 +415,7 @@ struct Sidebar: View {
             if s.isDataFolder {
                 out.append(.init(id: "claude", screen: .claude, title: "Claude", icon: "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude"))
                 out.append(.init(id: "habits", screen: .habits, title: "Habits", icon: "leaf", count: nil, ax: "sidebar-habits"))
+                out.append(.init(id: "stickies", screen: .stickyNotes, title: "Sticky notes", icon: "note.text", count: nil, ax: "sidebar-stickies"))
                 out.append(.init(id: "notices", screen: .notices, title: "Notifications", icon: "bell", count: nil, ax: "sidebar-notices"))
                 out.append(.init(id: "money", screen: .money, title: "Money", icon: "indianrupeesign.circle", count: nil, ax: "sidebar-money"))
             }
@@ -1028,6 +1052,7 @@ struct Sidebar: View {
         if s.isDataFolder {
             items.append(.init(screen: .time, title: "Time", icon: "timer"))
             items.append(.init(screen: .habits, title: "Habits", icon: "leaf", id: "sidebar-habits"))
+            items.append(.init(screen: .stickyNotes, title: "Sticky notes", icon: "note.text", id: "sidebar-stickies"))
             items.append(.init(screen: .money, title: "Money", icon: "indianrupeesign.circle", id: "sidebar-money"))
             items.append(.init(screen: .files(""), title: "Files", icon: "folder"))
         }

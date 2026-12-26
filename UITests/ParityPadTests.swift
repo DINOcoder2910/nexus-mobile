@@ -38,7 +38,7 @@ final class ParityPadTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 15), "the sidebar isn't up")
 
         side("Home")
-        XCTAssertTrue(app.descendants(matching: .any)["home-fig-slipped"].waitForExistence(timeout: 10), "Home has no figures")
+        XCTAssertTrue(app.descendants(matching: .any)["home-sky"].firstMatch.waitForExistence(timeout: 10), "Home has no sky")
         shot("pad-home")
 
         side("Files")
@@ -48,6 +48,7 @@ final class ParityPadTests: XCTestCase {
         shot("pad-guide")
 
         side("Settings")
+        app.openSettingsSection("share")
         let share = app.buttons["Share into Nexus"].firstMatch
         var tries = 0
         while !share.waitForExistence(timeout: 2) && tries < 8 { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.2))); tries += 1 }

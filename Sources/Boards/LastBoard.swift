@@ -24,10 +24,16 @@ enum LastBoard {
         if let path { d.set(["path": path, "at": Date().timeIntervalSince1970], forKey: key) } else { d.removeObject(forKey: key) }
     }
 
-    /// The board to open again at launch: open at the last close of the app, within `keepFor`, and still there.
-    static func toReopen(_ root: URL, _ d: UserDefaults = .standard, now: Date = Date()) -> String? {
+    /// The board open at the last close of the app, within `keepFor`, whether or not it is still there.
+    static func kept(_ d: UserDefaults = .standard, now: Date = Date()) -> String? {
         guard enabled, let v = d.dictionary(forKey: key), let path = v["path"] as? String, let at = v["at"] as? Double,
-              now.timeIntervalSince1970 - at < keepFor,
+              now.timeIntervalSince1970 - at < keepFor else { return nil }
+        return path
+    }
+
+    /// The board to open again at launch: the kept one, still there.
+    static func toReopen(_ root: URL, _ d: UserDefaults = .standard, now: Date = Date()) -> String? {
+        guard let path = kept(d, now: now),
               FileManager.default.fileExists(atPath: root.appendingPathComponent(path).appendingPathComponent("board.json").path)
         else { return nil }
         return path

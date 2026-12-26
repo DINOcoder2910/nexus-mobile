@@ -21,7 +21,7 @@
     "project.yml",
     "Resources/Fonts/**",
     "Packages/NexusCore/Package.swift",
-    "NC/{DataFolder,Model,SampleFolder,YamlEdit,JSONValue}.swift"
+    "NC/{DataFolder,FolderScan,Model,SampleFolder,YamlEdit,JSONValue}.swift"
   ],
   "hooks": [
     "Sources/Common/TestHooks.swift"
@@ -42,7 +42,7 @@
       "NC/{Board,BoardFit,Shapes,Tools,TextLook,BlockFacts}.swift"
     ],
     "boardbar": [
-      "Sources/Boards/{BoardBar,BoardBar+Compact,BoardBar+Modes,PhoneToolPill,BoardController+Bar}.swift"
+      "Sources/Boards/{BoardBar,BoardBar+Compact,BoardBar+Modes,BoardBar+Layout,BoardBarEditor,BarButton,PhoneToolPill,BoardController+Bar}.swift"
     ],
     "notebooks": [
       "Sources/Shell/{NotebooksList,NotebookTreeModel,NotebookPage,SubjectPage}.swift",

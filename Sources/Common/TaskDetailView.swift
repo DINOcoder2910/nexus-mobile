@@ -31,6 +31,7 @@ struct TaskDetailView: View {
     @FocusState private var focus: Field?
     /// typing in the note (the rich text box isn't a SwiftUI field, so it isn't in `focus`)
     @State private var noteTyping = false
+    @Environment(\.scenePhase) private var phase
 
     private enum Field { case waiting, note }
     static let estimates = ["15m", "30m", "45m", "1h", "1h30m", "2h", "3h"]
@@ -76,6 +77,16 @@ struct TaskDetailView: View {
             .onChange(of: store.snapshot.loadedAt) { _, _ in if focus == nil, !noteTyping, let now = store.task(taskId) { fill(now) } }
             .onChange(of: focus) { old, _ in if let old, let now = store.task(taskId) { commit(old, now) } }
             .onChange(of: titleFocused) { _, now in if !now, let cur = store.task(taskId) { commitTitle(cur) } }
+            // gone or left while he still types (swiped down, another task beside the screen, the app put away): no field says its
+            // typing ended then, so what is in them is saved here (Dec 26 2026: a note lost its last words, and a /task its chip)
+            .onDisappear { keepTyped() }
+            .onChange(of: phase) { _, now in if now == .background { keepTyped() } }
+    }
+
+    private func keepTyped() {
+        guard let now = store.task(taskId) else { return }
+        commitTitle(now)
+        commitFields(now)
     }
 
     private var stacked: some View {
@@ -88,18 +99,8 @@ struct TaskDetailView: View {
                         // (beside the screen the bar is the screen's own, whose title took the switch's place: it stands in the panel there)
                         if place != nil && place != .side { ToolbarItem(placement: .principal) { OpenAsSwitch(taskId: taskId) } }
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { commitTitle(t); commitFields(t); close() } }
-                        // the laptop's "drag a task onto Claude": the conversation, told which task this is
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button {
-                                commitTitle(t); commitFields(t)
-                                let looking = "the task “\(t.text)” (id \(t.id) in \(t.file))"
-                                close()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + (Device.isPhone ? 0.45 : 0.1)) { ClaudeChatSession.open(looking: looking) }
-                            } label: {
-                                Label("Ask Claude", systemImage: "sparkles")
-                            }
-                            .accessibilityIdentifier("task-ask-claude")
-                        }
+                        // beside the screen that bar has the screen's own ✦ already: the task's stands in the panel too, by the switch
+                        if place != .side { ToolbarItem(placement: .topBarLeading) { askClaude(t) } }
                     }
             } else {
                 EmptyNote(title: "This task is gone", detail: "It was removed or moved since.", icon: "questionmark.circle")
@@ -109,6 +110,19 @@ struct TaskDetailView: View {
         // its own Undo bar: the window's sits under this sheet, and a tap there closes the sheet instead (train 3, Dec 6 2026);
         // beside the screen the window's own bar is in view
         .overlay(alignment: .bottom) { if place != .side { UndoBar().animation(.snappy, value: store.toast) } }
+    }
+
+    /// the laptop's "drag a task onto Claude": the conversation, told which task this is
+    private func askClaude(_ t: NexusTask) -> some View {
+        Button {
+            commitTitle(t); commitFields(t)
+            let looking = "the task “\(t.text)” (id \(t.id) in \(t.file))"
+            close()
+            DispatchQueue.main.asyncAfter(deadline: .now() + (Device.isPhone ? 0.45 : 0.1)) { ClaudeChatSession.open(looking: looking) }
+        } label: {
+            Label("Ask Claude", systemImage: "sparkles")
+        }
+        .accessibilityIdentifier("task-ask-claude")
     }
 
     /// the laptop's backend gives every task in that list with no id one (`taskIds`), here
@@ -132,9 +146,13 @@ struct TaskDetailView: View {
                 .scrollDismissesKeyboard(.interactively)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if place == .side {
-                        HStack { OpenAsSwitch(taskId: taskId); Spacer(minLength: 0) }
-                            .padding(.horizontal, 20).padding(.vertical, 8)
-                            .background(Kit.page)
+                        HStack {
+                            OpenAsSwitch(taskId: taskId)
+                            Spacer(minLength: 8)
+                            askClaude(t).font(.nx(.footnote)).softButton()
+                        }
+                        .padding(.horizontal, 20).padding(.vertical, 8)
+                        .background(Kit.page)
                     }
                 }
                 .background(Kit.page)
@@ -193,7 +211,11 @@ struct TaskDetailView: View {
                 subtasks(t)
                 VStack(alignment: .leading, spacing: 4) { TaskTimeSection(task: t, editable: editable) }
                     .font(.nx(.callout))
-                notes(t, editable: editable)
+                VStack(alignment: .leading, spacing: 0) {
+                    notes(t, editable: editable)
+                    // what else in Nexus it is linked to (Ideas/BrainLinked.swift); its subject is on top already
+                    LinkedRows(task: t.id, skipTypes: ["part of"])
+                }
                 TaskActivitySection(task: t) // what happened to it (TaskActivitySection.swift)
                 if let e = t.email {
                     Label(e.hasPrefix("gmail/") ? "From a Gmail message" : e.hasPrefix("outlook/") ? "From an Outlook message" : e, systemImage: "envelope")
@@ -299,6 +321,13 @@ struct TaskDetailView: View {
                 .disabled(!editable)
                 .accessibilityLabel(t.key ? "Not a key date" : "Key date")
                 .accessibilityIdentifier("panel-star")
+            }
+            if let by = t.by {
+                Label(ClaudeAsks.addedByLong(by), systemImage: "sparkles")
+                    .font(.nx(.footnote)).foregroundStyle(Theme.claude)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(ClaudeAsks.addedByLong(by))
+                    .accessibilityIdentifier("panel-by")
             }
             if t.done, let d = t.doneOn {
                 Text("Done " + TimeWords.dayName(String(d.prefix(10)), today: store.today)).font(.nx(.callout, .medium)).foregroundStyle(Theme.accent)
@@ -656,6 +685,7 @@ struct TaskDetailView: View {
         case .schoolMail?: return "envelope"
         case .calendar?: return "calendar"
         case .file?: return "doc"
+        case .design?: return "rectangle.on.rectangle.angled"
         case .task?, .subject?, .project?, .place?: return "arrow.up.right.square"
         case nil: return "globe"
         }

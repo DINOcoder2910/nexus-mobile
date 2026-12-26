@@ -17,6 +17,10 @@
       "label": "Evening Shutdown"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "screen/habits",
       "label": "Habits"
      },
@@ -33,20 +37,24 @@
       "label": ""
      },
      {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
+      "to": "screen/exams",
+      "label": "Finals"
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "screen/home",
+      "label": "since-more"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/EarlierConversations",
@@ -57,13 +65,12 @@
       "label": "Laptop Chat"
      },
      {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
-     },
-     {
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Screens/TodayView.swift"
@@ -88,6 +95,9 @@
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Screens/PlannerView.swift"
@@ -117,6 +127,14 @@
       "label": "Session"
      }
     ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/home",
+     "screen/subject"
+    ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
     ],
@@ -140,6 +158,9 @@
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/second"
     ],
     "files": [
      "Sources/Screens/TasksView.swift"
@@ -225,10 +246,6 @@
       "label": "Session"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -242,43 +259,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
       "to": "screen/learn",
-      "label": "Learn"
+      "label": "Learn the course"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
+     },
+     {
+      "to": "page/SpanishHome",
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/MistakesView",
@@ -301,6 +370,22 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -313,12 +398,8 @@
       "label": "Study Block"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -330,6 +411,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -399,10 +484,6 @@
       "label": "Session"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -416,43 +497,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
       "to": "screen/learn",
-      "label": "Learn"
+      "label": "Learn the course"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
+     },
+     {
+      "to": "page/SpanishHome",
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/MistakesView",
@@ -475,6 +608,22 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -487,12 +636,8 @@
       "label": "Study Block"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -504,6 +649,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -546,23 +695,26 @@
     ],
     "presses": 1,
     "cards": [
-     "Smart home",
-     "Data folder",
-     "Shortcuts",
-     "Notes",
-     "Look",
-     "Sync",
-     "Laptop",
      "Calendar",
      "Reminders",
+     "Live Activities",
+     "Widgets",
+     "Sync",
+     "Laptop",
      "Share",
+     "Smart home",
      "Claude",
-     "Usage",
-     "Chat",
+     "Claude chat",
      "Tutor",
      "Recordings",
-     "Live",
-     "Widgets",
+     "Usage",
+     "My writing voice",
+     "What Claude did",
+     "Look",
+     "Notes",
+     "Shortcuts",
+     "Home screen icons",
+     "Data folder",
      "About"
     ],
     "links": [
@@ -579,8 +731,16 @@
       "label": "Actions"
      },
      {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     },
+     {
       "to": "page/TimetableEditor",
       "label": "Timetable Editor"
+     },
+     {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
      },
      {
       "to": "page/ShareHowTo",
@@ -597,6 +757,14 @@
      {
       "to": "page/TokenUseView",
       "label": "Token Use"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
+     },
+     {
+      "to": "page/PartsGallery",
+      "label": "Parts Gallery"
      },
      {
       "to": "page/SyncActivityView",
@@ -687,10 +855,6 @@
       "label": "Paper"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -704,47 +868,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
       "to": "screen/learn",
-      "label": "Learn"
+      "label": "Learn the course"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
      },
      {
       "to": "page/SpanishHome",
-      "label": "Spanish Home"
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/MistakesView",
@@ -767,16 +979,28 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -788,6 +1012,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -811,6 +1039,14 @@
       "label": "Tidy"
      },
      {
+      "to": "screen/library",
+      "label": "Library"
+     },
+     {
+      "to": "page/PaperPage",
+      "label": "Paper"
+     },
+     {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
      },
@@ -830,6 +1066,9 @@
       "to": "page/FeaturesView",
       "label": "Features"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Ideas/IdeasView.swift"
@@ -851,6 +1090,10 @@
       "label": "Focus Setup"
      },
      {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
+     },
+     {
       "to": "page/TaskPickSheet",
       "label": "Task Pick"
      },
@@ -862,6 +1105,9 @@
       "to": "page/WeeklyGoalsSheet",
       "label": "Weekly Goals"
      }
+    ],
+    "from": [
+     "screen/habits"
     ],
     "files": [
      "Sources/Time/TimeViews.swift"
@@ -887,16 +1133,20 @@
       "label": "Open Inbox"
      },
      {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
       "to": "page/EveningShutdownSheet",
       "label": "Evening Shutdown"
      },
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
-     },
-     {
-      "to": "screen/subject",
-      "label": ""
      },
      {
       "to": "page/LessonPlayerView",
@@ -907,12 +1157,32 @@
       "label": "home-reply-…"
      },
      {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "screen/ideas",
+      "label": "Open Roadmap"
+     },
+     {
+      "to": "screen/ideas",
+      "label": "home-away-more-…"
+     },
+     {
+      "to": "screen/messages",
+      "label": ""
+     },
+     {
+      "to": "screen/history",
+      "label": ""
+     },
+     {
+      "to": "screen/ideas",
+      "label": ""
      },
      {
       "to": "screen/mail",
@@ -921,6 +1191,18 @@
      {
       "to": "screen/recordings",
       "label": ""
+     },
+     {
+      "to": "screen/today",
+      "label": "Open Today"
+     },
+     {
+      "to": "screen/planner",
+      "label": "Plan the week"
+     },
+     {
+      "to": "screen/today",
+      "label": "home-any-more"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -938,6 +1220,9 @@
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
      }
+    ],
+    "from": [
+     "screen/today"
     ],
     "files": [
      "Sources/Screens/HomeView.swift"
@@ -991,8 +1276,20 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      }
     ],
     "from": [
@@ -1106,8 +1403,16 @@
       "label": "Gate"
      },
      {
-      "to": "page/SystemPicksSheet",
-      "label": "System Picks"
+      "to": "screen/school",
+      "label": "results-school-…"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
+     },
+     {
+      "to": "screen/school",
+      "label": "Add the offer"
      },
      {
       "to": "screen/school",
@@ -1158,6 +1463,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -1239,6 +1548,10 @@
       "label": "Mail Composer"
      },
      {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     },
+     {
       "to": "page/FileAsSheetView",
       "label": "File As Sheet"
      }
@@ -1260,6 +1573,9 @@
      "YouTube"
     ],
     "presses": 1,
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/YouTube/YouTubeView.swift"
     ],
@@ -1327,8 +1643,39 @@
       "label": "New Study Group"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
      "Sources/Messages/MessagesView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/clients",
+    "label": "Clients",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Clients"
+    ],
+    "presses": 1,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
    },
@@ -1349,6 +1696,10 @@
      {
       "to": "page/SpanishHome",
       "label": "Spanish Home"
+     },
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
      },
      {
       "to": "screen/learn",
@@ -1395,8 +1746,20 @@
       "label": "Files"
      },
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      },
      {
       "to": "screen/library",
@@ -1407,8 +1770,20 @@
       "label": ""
      },
      {
+      "to": "page/CourseBenchView",
+      "label": "Course Bench"
+     },
+     {
+      "to": "screen/youtube",
+      "label": ""
+     },
+     {
       "to": "page/NotebookEntrySheet",
       "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
      },
      {
       "to": "page/StudyBlockView",
@@ -1427,10 +1802,6 @@
       "label": "Deck"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -1444,39 +1815,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "screen/learn",
+      "label": "Learn the course"
+     },
+     {
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
+     },
+     {
+      "to": "page/SpanishHome",
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/CramView",
@@ -1495,6 +1922,18 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -1507,16 +1946,40 @@
       "label": "Money"
      },
      {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -1531,32 +1994,30 @@
       "label": ""
      },
      {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
       "to": "page/SessionSheet",
       "label": "Session"
      },
      {
-      "to": "page/SpanishWriteView",
-      "label": "Spanish Write"
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
      },
      {
-      "to": "page/SpanishSessionView",
-      "label": "Spanish Session"
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
      },
      {
-      "to": "page/SpanishTextTypesList",
-      "label": "Spanish Text Types List"
-     },
-     {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
+     "screen/brainHub",
      "screen/home",
+     "screen/ias",
      "screen/second",
      "screen/today"
     ],
@@ -1606,10 +2067,6 @@
       "label": "Upload Sheet"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -1623,47 +2080,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
       "to": "screen/learn",
-      "label": "Learn"
+      "label": "Learn the course"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
      },
      {
       "to": "page/SpanishHome",
-      "label": "Spanish Home"
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/MistakesView",
@@ -1686,6 +2191,22 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/DeckView",
       "label": "Deck"
      },
@@ -1702,12 +2223,8 @@
       "label": "Study Block"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -1722,16 +2239,40 @@
       "label": ""
      },
      {
-      "to": "page/SpanishWriteView",
-      "label": "Spanish Write"
+      "to": "screen/bankSet",
+      "label": ""
      },
      {
-      "to": "page/SpanishSessionView",
-      "label": "Spanish Session"
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
      },
      {
-      "to": "page/SpanishTextTypesList",
-      "label": "Spanish Text Types List"
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
+      "to": "page/EconWriteView",
+      "label": "Econ Write"
+     },
+     {
+      "to": "page/EconEssayView",
+      "label": "Econ Essay"
+     },
+     {
+      "to": "page/EconDiagramView",
+      "label": "Econ Diagram"
+     },
+     {
+      "to": "page/EconDrillView",
+      "label": "Econ Drill"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/SpanishAddCardSheet",
@@ -1742,8 +2283,56 @@
       "label": "Spanish File"
      },
      {
-      "to": "page/SpanishPaperView",
-      "label": "Spanish Paper"
+      "to": "page/SpanishGuideView",
+      "label": "Spanish Guide"
+     },
+     {
+      "to": "page/SpanishPromptSheet",
+      "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/OralDetail",
+      "label": "Oral Detail"
+     },
+     {
+      "to": "page/OralAddSheet",
+      "label": "Oral Add"
+     },
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
+     },
+     {
+      "to": "page/ChemToolScreen",
+      "label": "Chem Tool Screen"
+     },
+     {
+      "to": "page/Physics1BView",
+      "label": "Physics1B"
+     },
+     {
+      "to": "page/MistakesGo",
+      "label": "Mistakes Go"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "English Home"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Econ Home"
+     },
+     {
+      "to": "page/SpanishHome",
+      "label": "Spanish Home"
+     },
+     {
+      "to": "page/ReviewView",
+      "label": "Review"
      }
     ],
     "from": [
@@ -1765,7 +2354,7 @@
     "how": [
      "Sidebar",
      "Inbox",
-     "Oral"
+     "Oral practice"
     ],
     "presses": 2,
     "viaLink": true,
@@ -1922,6 +2511,7 @@
      "page/Physics1BView",
      "page/RecordingPage",
      "screen/bank",
+     "screen/bankSet",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -1930,7 +2520,8 @@
     ],
     "files": [
      "Sources/Study/BankQuestionView.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/bank",
@@ -1945,12 +2536,12 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/MathsPrepPaperView",
@@ -1969,12 +2560,33 @@
       "label": ""
      },
      {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/MathsDrillView",
+      "label": "Maths Drill"
+     },
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
      }
     ],
     "from": [
      "page/AllPapersView",
+     "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/browser",
@@ -1993,6 +2605,35 @@
      "Sources/Study/BankView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/bankSet",
+    "label": "Bank Set",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Bank Set"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "screen/bank",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/BankSetView.swift"
+    ]
    },
    {
     "id": "screen/courses",
@@ -2042,6 +2683,9 @@
       "label": "forecast-move"
      }
     ],
+    "from": [
+     "screen/today"
+    ],
     "files": [
      "Sources/Study/ExamsView.swift"
     ],
@@ -2056,11 +2700,37 @@
      "Habits"
     ],
     "presses": 1,
+    "links": [
+     {
+      "to": "screen/time",
+      "label": ""
+     }
+    ],
     "from": [
      "screen/today"
     ],
     "files": [
      "Sources/Habits/HabitsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/stickyNotes",
+    "label": "Sticky notes",
+    "group": "Sidebar foot",
+    "how": [
+     "Sidebar foot",
+     "Sticky notes"
+    ],
+    "presses": 1,
+    "links": [
+     {
+      "to": "page/StickyEditor",
+      "label": "Sticky Editor"
+     }
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
     ],
     "goAnywhere": true
    },
@@ -2077,19 +2747,32 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/PrinterCameraSetup",
-      "label": "Printer Camera Setup"
-     },
-     {
       "to": "page/TimelapsePlayer",
       "label": "Timelapse Player"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      }
     ],
     "from": [
+     "page/SettingsPage",
+     "screen/second",
      "screen/settings"
     ],
     "files": [
      "Sources/Screens/SmartHomeView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/workshop",
+    "label": "Workshop",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/Workshop/WorkshopView.swift"
     ],
     "goAnywhere": true
    },
@@ -2109,7 +2792,9 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "page/SpanishHome",
+     "screen/home",
      "screen/settings"
     ],
     "files": [
@@ -2141,6 +2826,23 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/voice",
+    "label": "Voice",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/ToneSheet",
+      "label": "Tone"
+     }
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/reports",
     "label": "Reports",
     "group": "Opened from a page",
@@ -2154,6 +2856,27 @@
     ],
     "files": [
      "Sources/Reports/ReportsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/studio",
+    "label": "Studio",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/StudioAskSheet",
+      "label": "Studio Ask"
+     },
+     {
+      "to": "page/MsgSetup",
+      "label": "Msg Setup"
+     }
+    ],
+    "files": [
+     "Sources/Studio/StudioView.swift"
     ],
     "goAnywhere": true
    },
@@ -2175,11 +2898,23 @@
      }
     ],
     "from": [
+     "screen/ideas",
      "screen/study",
      "screen/subject"
     ],
     "files": [
      "Sources/Study/LibraryView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/mytools",
+    "label": "Mytools",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/MyTools/MyToolsView.swift"
     ],
     "goAnywhere": true
    },
@@ -2190,7 +2925,7 @@
     "how": [
      "Sidebar",
      "Inbox",
-     "Learn"
+     "Learn the course"
     ],
     "presses": 2,
     "viaLink": true,
@@ -2221,6 +2956,7 @@
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
+     "screen/brainHub",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -2245,8 +2981,8 @@
     "presses": 1,
     "links": [
      {
-      "to": "page/FocusModesEditor",
-      "label": "Focus Modes Editor"
+      "to": "page/FocusModesSheet",
+      "label": "Focus Modes"
      }
     ],
     "files": [
@@ -2277,6 +3013,22 @@
     "presses": null,
     "links": [
      {
+      "to": "screen/printer",
+      "label": "s2-print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/tasks",
+      "label": "Make a view in Tasks"
+     },
+     {
+      "to": "screen/tasks",
+      "label": ""
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
@@ -2289,8 +3041,12 @@
       "label": ""
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      },
      {
       "to": "screen/bank",
@@ -2315,6 +3071,119 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/brainHub",
+    "label": "Brain Hub",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Learn this unit"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainTopic",
+    "label": "Brain Topic",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainMap",
+    "label": "Brain Map",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/brainHub"
+    ],
+    "files": [
+     "Sources/Ideas/BrainMap.swift"
+    ]
+   },
+   {
+    "id": "screen/ias",
+    "label": "IAs",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Screens/IAsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/latex",
+    "label": "Latex",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Latex"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Writing/LatexView.swift"
+    ]
+   },
+   {
     "id": "page/EveningShutdownSheet",
     "label": "Evening Shutdown (over Today)",
     "group": "Opened over a page",
@@ -2325,12 +3194,67 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/WeeklyReviewSheet",
+      "label": "Weekly Review"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     }
+    ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
-     "Sources/Screens/YourDay.swift"
+     "Sources/Screens/ShutdownSheet.swift"
+    ]
+   },
+   {
+    "id": "page/LessonPlayerView",
+    "label": "Lesson Player (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Lesson Player"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ChemLabView",
+     "page/EconHome",
+     "page/EveningShutdownSheet",
+     "screen/browser",
+     "screen/home",
+     "screen/learn",
+     "screen/second",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Study/LessonVideoViews.swift"
     ]
    },
    {
@@ -2354,57 +3278,6 @@
     ]
    },
    {
-    "id": "page/LessonPlayerView",
-    "label": "Lesson Player (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Lesson Player"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/ChemLabView",
-     "page/EconHome",
-     "screen/browser",
-     "screen/home",
-     "screen/learn",
-     "screen/second",
-     "screen/studyTheme",
-     "screen/studyUnit",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ShutdownSheet",
-    "label": "Shutdown (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Shutdown"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/WeeklyReviewSheet",
-      "label": "Weekly Review"
-     }
-    ],
-    "from": [
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/ShutdownSheet.swift"
-    ]
-   },
-   {
     "id": "page/ClaudeKeyForm",
     "label": "Claude Key Form (over Today)",
     "group": "Opened over a page",
@@ -2416,7 +3289,9 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/EveningShutdownSheet",
      "page/FileAsSheetView",
+     "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
      "page/SpanishSessionView",
@@ -2432,6 +3307,43 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeMemoryView",
+    "label": "Today › Claude Memory",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Claude Memory"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
+     }
+    ],
+    "from": [
+     "page/FileAsSheetView",
+     "page/SettingsPage",
+     "page/SpanishChatView",
+     "page/SpanishHome",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "page/UploadSheetView",
+     "screen/claude",
+     "screen/home",
+     "screen/ideas",
+     "screen/learn",
+     "screen/school",
+     "screen/settings",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeMemoryView.swift"
     ]
    },
    {
@@ -2453,6 +3365,7 @@
     ],
     "from": [
      "page/ChemLabView",
+     "page/EveningShutdownSheet",
      "screen/claude",
      "screen/home",
      "screen/learn",
@@ -2477,6 +3390,7 @@
     "viaLink": true,
     "from": [
      "page/ChemLabView",
+     "page/EveningShutdownSheet",
      "screen/claude",
      "screen/home",
      "screen/learn",
@@ -2486,42 +3400,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/ClaudeMemoryView",
-    "label": "Today › Claude Memory",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Claude Memory"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/ClaudeRulesView",
-      "label": "Claude Rules"
-     }
-    ],
-    "from": [
-     "page/FileAsSheetView",
-     "page/SpanishChatView",
-     "page/SpanishHome",
-     "page/SpanishSessionView",
-     "page/SpanishWriteView",
-     "page/UploadSheetView",
-     "screen/claude",
-     "screen/home",
-     "screen/ideas",
-     "screen/learn",
-     "screen/school",
-     "screen/settings",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeMemoryView.swift"
     ]
    },
    {
@@ -2538,6 +3416,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
      "screen/calendar",
@@ -2568,12 +3447,18 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     }
+    ],
     "from": [
-     "page/ShutdownSheet",
+     "page/EveningShutdownSheet",
      "screen/planner"
     ],
     "files": [
-     "Sources/Screens/PlanTools.swift"
+     "Sources/Screens/WeeklyReviewSheet.swift"
     ]
    },
    {
@@ -2612,6 +3497,9 @@
      }
     ],
     "from": [
+     "page/EveningShutdownSheet",
+     "page/StickyEditor",
+     "page/WeeklyReviewSheet",
      "screen/calendar"
     ],
     "files": [
@@ -2685,6 +3573,14 @@
      {
       "to": "page/OralAddSheet",
       "label": "Oral Add"
+     },
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -2846,29 +3742,6 @@
     ]
    },
    {
-    "id": "page/ChemToolScreen",
-    "label": "Inbox › Chem Tool Screen",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Chem Tool Screen"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/ChemLabView",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/StudyTools.swift"
-    ]
-   },
-   {
     "id": "page/OralLivePage",
     "label": "Inbox › Oral Live",
     "group": "Opened from a page",
@@ -2948,12 +3821,12 @@
    },
    {
     "id": "page/EnglishHome",
-    "label": "Inbox › English Home",
+    "label": "Inbox › Map",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "English Home"
+     "Map"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3004,27 +3877,25 @@
     ]
    },
    {
-    "id": "page/SpanishHost",
-    "label": "Inbox › Spanish Host",
+    "id": "page/SpanishTextTypesList",
+    "label": "Inbox › Text types",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "Spanish Host"
+     "Text types"
     ],
     "presses": 2,
     "viaLink": true,
     "links": [
      {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
+      "to": "page/SpanishGuideView",
+      "label": "Spanish Guide"
      }
     ],
     "from": [
+     "page/SpanishHome",
+     "page/SpanishWritingList",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -3032,17 +3903,17 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Spanish/SpanishParts.swift"
+     "Sources/Spanish/SpanishTextTypesView.swift"
     ]
    },
    {
     "id": "page/EconHome",
-    "label": "Inbox › Econ Home",
+    "label": "Inbox › Key terms",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "Econ Home"
+     "Key terms"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3082,12 +3953,12 @@
    },
    {
     "id": "page/ChemLabView",
-    "label": "Inbox › Chem Lab",
+    "label": "Inbox › Chemistry lab",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "Chem Lab"
+     "Chemistry lab"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3121,6 +3992,38 @@
     ]
    },
    {
+    "id": "page/ListenPage",
+    "label": "Inbox › Listening",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Listening"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
+     }
+    ],
+    "from": [
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Spanish/ListenViews.swift"
+    ]
+   },
+   {
     "id": "page/MathsDrillView",
     "label": "Inbox › Maths Drill",
     "group": "Opened from a page",
@@ -3134,6 +4037,7 @@
     "from": [
      "page/CramView",
      "page/MathsPrepHome",
+     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -3145,13 +4049,95 @@
     ]
    },
    {
-    "id": "page/MathsPrepHome",
-    "label": "Inbox › Maths Prep Home",
+    "id": "page/SpanishWritingList",
+    "label": "Inbox › Writing",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "Maths Prep Home"
+     "Writing"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishPromptSheet",
+      "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/SpanishWriteView",
+      "label": "Spanish Write"
+     },
+     {
+      "to": "page/SpanishSessionView",
+      "label": "Spanish Session"
+     },
+     {
+      "to": "page/SpanishTextTypesList",
+      "label": "Spanish Text Types List"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Spanish Paper"
+     }
+    ],
+    "from": [
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishWriting.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishPaperView",
+    "label": "Inbox › Paper 1",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Paper 1"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     },
+     {
+      "to": "page/SpanishFileSheet",
+      "label": "Spanish File"
+     },
+     {
+      "to": "page/SpanishGuideView",
+      "label": "Spanish Guide"
+     }
+    ],
+    "from": [
+     "page/SpanishHome",
+     "page/SpanishWritingList",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishPaperView.swift"
+    ]
+   },
+   {
+    "id": "page/MathsPrepHome",
+    "label": "Inbox › Practice papers",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Practice papers"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3176,7 +4162,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -3189,12 +4174,12 @@
    },
    {
     "id": "page/PhysicsPaper1View",
-    "label": "Inbox › Physics Paper1",
+    "label": "Inbox › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "Physics Paper1"
+     "Paper 1"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3206,6 +4191,14 @@
      {
       "to": "page/Physics1BView",
       "label": "Physics1B"
+     },
+     {
+      "to": "page/MistakesView",
+      "label": "Mistakes"
+     },
+     {
+      "to": "page/MasteryView",
+      "label": "Mastery"
      }
     ],
     "from": [
@@ -3223,12 +4216,12 @@
    },
    {
     "id": "page/ChemPaper1View",
-    "label": "Inbox › Chem Paper1",
+    "label": "Inbox › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "Chem Paper1"
+     "Paper 1"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3264,9 +4257,14 @@
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
+     "page/PhysicsPaper1View",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -3351,8 +4349,16 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
      },
      {
       "to": "page/StudyBlockView",
@@ -3360,6 +4366,7 @@
      }
     ],
     "from": [
+     "page/PhysicsPaper1View",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -3462,72 +4469,11 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
      "Sources/Study/StartStudy.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishGuideView",
-    "label": "Inbox › Spanish Guide",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Spanish Guide"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SpanishChatView",
-      "label": "Spanish Chat"
-     },
-     {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
-     }
-    ],
-    "from": [
-     "page/SpanishPaperView",
-     "page/SpanishTextTypesList",
-     "page/SpanishWriteView",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishTextTypesView.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishPromptSheet",
-    "label": "Spanish Prompt (over Inbox)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Spanish Prompt"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/SpanishHome",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishWriting.swift"
     ]
    },
    {
@@ -3601,10 +4547,79 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
      "Sources/Screens/ShortcutsView.swift"
+    ]
+   },
+   {
+    "id": "page/SettingsPage",
+    "label": "Settings › Settings",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Settings"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/printer",
+      "label": "Smart Home"
+     },
+     {
+      "to": "screen/history",
+      "label": "Actions"
+     },
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/TimetableEditor",
+      "label": "Timetable Editor"
+     },
+     {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
+     },
+     {
+      "to": "page/ShareHowTo",
+      "label": "Share How To"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
+     },
+     {
+      "to": "page/PartsGallery",
+      "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SyncActivityView",
+      "label": "Sync Activity"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/SettingsView.swift"
     ]
    },
    {
@@ -3619,10 +4634,30 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
      "Sources/Calendar/TimetableEditor.swift"
+    ]
+   },
+   {
+    "id": "page/LaptopRemoteView",
+    "label": "Laptop Remote (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Laptop Remote"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Sync/LaptopRemote.swift"
     ]
    },
    {
@@ -3637,6 +4672,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -3661,11 +4697,50 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/claude",
      "screen/settings"
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/HomeIconsView",
+    "label": "Settings › Home Icons",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Home Icons"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/HomeIcons/HomeIconsView.swift"
+    ]
+   },
+   {
+    "id": "page/PartsGallery",
+    "label": "Settings › Parts Gallery",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Parts Gallery"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/PartsGallery.swift"
     ]
    },
    {
@@ -3680,6 +4755,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -3727,6 +4803,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "screen/ideas",
      "screen/library",
      "screen/study"
     ],
@@ -3745,8 +4822,32 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
     "from": [
      "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -3768,9 +4869,30 @@
      {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      }
     ],
     "from": [
+     "page/MailPersonSheet",
      "screen/ideas"
     ],
     "files": [
@@ -3929,6 +5051,44 @@
     ],
     "files": [
      "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/LinkedSheet",
+    "label": "Linked (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Linked"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "page/SmallerSheet",
+    "label": "Smaller (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Smaller"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Smaller/SmallerSheet.swift"
     ]
    },
    {
@@ -4083,21 +5243,22 @@
     ]
    },
    {
-    "id": "page/SystemPicksSheet",
-    "label": "System Picks (over Applications)",
+    "id": "page/PicksSheet",
+    "label": "Picks (over Applications)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "Applications",
-     "System Picks"
+     "Picks"
     ],
     "presses": 2,
     "viaLink": true,
     "from": [
-     "screen/applications"
+     "screen/applications",
+     "screen/school"
     ],
     "files": [
-     "Sources/Applications/ApplicationsView.swift"
+     "Sources/Applications/YourPicks.swift"
     ]
    },
    {
@@ -4187,9 +5348,14 @@
      }
     ],
     "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
      "screen/recordings",
      "screen/studyTheme",
-     "screen/studyUnit"
+     "screen/studyUnit",
+     "screen/subject"
     ],
     "files": [
      "Sources/Recordings/RecordingsView.swift"
@@ -4210,10 +5376,19 @@
      {
       "to": "page/FileAsSheetView",
       "label": "File As Sheet"
+     },
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
      }
     ],
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -4230,12 +5405,53 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
     "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
      "page/QueryPersonView",
-     "screen/mail"
+     "screen/brainTopic",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
+    ]
+   },
+   {
+    "id": "page/MailPersonSheet",
+    "label": "Mail Person (over Mail)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Mail",
+     "Mail Person"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainTopicPage",
+      "label": "Brain Topic"
+     },
+     {
+      "to": "page/MailPeek",
+      "label": "Mail Peek"
+     }
+    ],
+    "from": [
+     "page/MailComposer",
+     "page/MailReader",
+     "screen/mail"
+    ],
+    "files": [
+     "Sources/Mail/MailPeople.swift"
     ]
    },
    {
@@ -4377,6 +5593,121 @@
     ]
    },
    {
+    "id": "page/ClientPageView",
+    "label": "Clients › Client Page",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Page"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
+    "from": [
+     "page/ClientFeaturePage",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientAccessSheet",
+    "label": "Client Access (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Access"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ClientFeaturePage",
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientAccessView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientFeaturePage",
+    "label": "Clients › Client Feature",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Feature"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     }
+    ],
+    "from": [
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientFeatureView.swift"
+    ]
+   },
+   {
+    "id": "page/IAFeedbackSheet",
+    "label": "IAFeedback (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "IAFeedback"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/ias",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/IAFeedbackSheet.swift"
+    ]
+   },
+   {
+    "id": "page/CourseBenchView",
+    "label": "A class › Course Bench",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Course Bench"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/CourseraSection.swift"
+    ]
+   },
+   {
     "id": "page/NotebookEntrySheet",
     "label": "Notebook Entry (over A class)",
     "group": "Opened over a page",
@@ -4419,15 +5750,763 @@
     ]
    },
    {
-    "id": "page/SpanishWriteView",
-    "label": "A class › Spanish Write",
+    "id": "page/TrySheet",
+    "label": "Try (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Try"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/TestLogForm",
+    "label": "Test Log Form (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Test Log Form"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TestLogForm.swift"
+    ]
+   },
+   {
+    "id": "page/TryEditSheet",
+    "label": "Try Edit (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Try Edit"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/KeptThing",
+    "label": "A class › Kept Thing",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "a class",
-     "Spanish Write"
+     "Kept Thing"
     ],
     "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "screen/brainTopic",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/PersonOverview.swift"
+    ]
+   },
+   {
+    "id": "page/MathsPrepRedoView",
+    "label": "A class › Maths Prep Redo",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Maths Prep Redo"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/Maths/MathsPrepRedoView.swift"
+    ]
+   },
+   {
+    "id": "page/MistakesWalk",
+    "label": "A class › Mistakes Walk",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Mistakes Walk"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "page/MistakesGo",
+     "page/MistakesView",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/MistakesView.swift"
+    ]
+   },
+   {
+    "id": "page/PhysicsRunView",
+    "label": "A class › Physics Run",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Physics Run"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BookletPane",
+      "label": "Booklet Pane"
+     }
+    ],
+    "from": [
+     "page/MasteryView",
+     "page/MistakesGo",
+     "page/MistakesView",
+     "page/PhysicsPaper1View",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/PhysicsPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconWriteView",
+    "label": "A class › Study › Econ Write",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Econ Write"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EconHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconEssayView",
+    "label": "A class › Study › Econ Essay",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Econ Essay"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EconHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconDiagramView",
+    "label": "A class › Study › Econ Diagram",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Econ Diagram"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EconHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconDrillView",
+    "label": "A class › Study › Econ Drill",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Econ Drill"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EconHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishAddCardSheet",
+    "label": "Spanish Add Card (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Spanish Add Card"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/DeckView",
+     "page/ListenPaperPage",
+     "page/SpanishChatView",
+     "page/SpanishGuideView",
+     "page/SpanishHome",
+     "page/SpanishPaperView",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/AddCardSheet.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishFileSheet",
+    "label": "Spanish File (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Spanish File"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SpanishChatView",
+     "page/SpanishGuideView",
+     "page/SpanishHome",
+     "page/SpanishPaperView",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishParts.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishGuideView",
+    "label": "A class › Study › Spanish Guide",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Spanish Guide"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishChatView",
+      "label": "Spanish Chat"
+     },
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     },
+     {
+      "to": "page/SpanishFileSheet",
+      "label": "Spanish File"
+     }
+    ],
+    "from": [
+     "page/SpanishPaperView",
+     "page/SpanishTextTypesList",
+     "page/SpanishWriteView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishTextTypesView.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishPromptSheet",
+    "label": "Spanish Prompt (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Spanish Prompt"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SpanishHome",
+     "page/SpanishWritingList",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishWriting.swift"
+    ]
+   },
+   {
+    "id": "page/OralDetail",
+    "label": "A class › Study › Oral Detail",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Oral Detail"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/EnglishMdPage",
+      "label": "English Md"
+     }
+    ],
+    "from": [
+     "page/OralPracticePage",
+     "page/SpanishHome",
+     "screen/oralPage",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/OralAddSheet",
+    "label": "Oral Add (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Oral Add"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SpanishHome",
+     "screen/oralPage",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/ListenPaperPage",
+    "label": "A class › Study › Listen Paper",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Listen Paper"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     }
+    ],
+    "from": [
+     "page/ListenPage",
+     "page/SpanishHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/ListenPaperView.swift"
+    ]
+   },
+   {
+    "id": "page/ListenNewSheet",
+    "label": "Listen New (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Listen New"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ListenPage",
+     "page/SpanishHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/ListenViews.swift"
+    ]
+   },
+   {
+    "id": "page/ChemToolScreen",
+    "label": "A class › Study › Chem Tool Screen",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Chem Tool Screen"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ChemLabView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/StudyTools.swift"
+    ]
+   },
+   {
+    "id": "page/Physics1BView",
+    "label": "A class › Study › Physics1B",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Physics1B"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "page/PhysicsPaper1View",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/PhysicsPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/MistakesGo",
+    "label": "A class › Study › Mistakes Go",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Mistakes Go"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     }
+    ],
+    "from": [
+     "page/CramView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/MistakesView.swift"
+    ]
+   },
+   {
+    "id": "page/ReviewView",
+    "label": "Review (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Review"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/CramView",
+     "page/DeckView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/ReviewView.swift"
+    ]
+   },
+   {
+    "id": "page/StickyEditor",
+    "label": "Sticky Editor (over Sticky notes)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Sticky notes",
+     "Sticky Editor"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/CaptureSheet",
+      "label": "Capture"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/stickyNotes"
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
+    ]
+   },
+   {
+    "id": "page/TimelapsePlayer",
+    "label": "Timelapse Player (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Smart Home",
+     "Timelapse Player"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/PrinterCameraSetup",
+    "label": "Printer Camera Setup (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Smart Home",
+     "Printer Camera Setup"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/printer",
+     "screen/second"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/BrandPage",
+    "label": "Money › Brand",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Brand"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/money"
+    ],
+    "files": [
+     "Sources/Money/BrandsView.swift"
+    ]
+   },
+   {
+    "id": "page/ToneSheet",
+    "label": "Tone (over Voice)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/voice"
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
+    ]
+   },
+   {
+    "id": "page/ReportPage",
+    "label": "Reports › Report",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/reports"
+    ],
+    "files": [
+     "Sources/Reports/ReportPage.swift"
+    ]
+   },
+   {
+    "id": "page/StudioAskSheet",
+    "label": "Studio Ask (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Studio/StudioSets.swift"
+    ]
+   },
+   {
+    "id": "page/MsgSetup",
+    "label": "Msg Setup (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Messages/MessagesView.swift"
+    ]
+   },
+   {
+    "id": "page/FocusModesSheet",
+    "label": "Focus Modes (over Notifications)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Notifications",
+     "Focus Modes"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/FocusModesEditor",
+      "label": "Focus Modes Editor"
+     }
+    ],
+    "from": [
+     "screen/notices"
+    ],
+    "files": [
+     "Sources/Notices/FocusModesView.swift"
+    ]
+   },
+   {
+    "id": "page/LaptopChatReader",
+    "label": "Earlier Conversations (over Today) › Laptop Chat Reader",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Earlier Conversations",
+     "Laptop Chat Reader"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EarlierConversations"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeChatView.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishWriteView",
+    "label": "Inbox › Spanish Home › Spanish Write",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Spanish Home",
+     "Spanish Write"
+    ],
+    "presses": 3,
     "viaLink": true,
     "links": [
      {
@@ -4457,8 +6536,7 @@
     ],
     "from": [
      "page/SpanishHome",
-     "screen/studyPage",
-     "screen/subject"
+     "page/SpanishWritingList"
     ],
     "files": [
      "Sources/Spanish/SpanishWriting.swift"
@@ -4466,14 +6544,15 @@
    },
    {
     "id": "page/SpanishSessionView",
-    "label": "A class › Spanish Session",
+    "label": "Inbox › Spanish Home › Spanish Session",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "a class",
+     "Inbox",
+     "Spanish Home",
      "Spanish Session"
     ],
-    "presses": 2,
+    "presses": 3,
     "viaLink": true,
     "links": [
      {
@@ -4496,307 +6575,20 @@
     "from": [
      "page/SpanishHome",
      "page/SpanishWriteView",
-     "screen/studyPage",
-     "screen/subject"
+     "page/SpanishWritingList"
     ],
     "files": [
      "Sources/Spanish/SpanishSessionView.swift"
     ]
    },
    {
-    "id": "page/SpanishTextTypesList",
-    "label": "A class › Spanish Text Types List",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "a class",
-     "Spanish Text Types List"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     }
-    ],
-    "from": [
-     "page/SpanishHome",
-     "screen/studyPage",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishTextTypesView.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishAddCardSheet",
-    "label": "Spanish Add Card (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "a class",
-     "Spanish Add Card"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/DeckView",
-     "page/SpanishChatView",
-     "page/SpanishGuideView",
-     "page/SpanishHome",
-     "page/SpanishHost",
-     "page/SpanishPaperView",
-     "page/SpanishSessionView",
-     "page/SpanishWriteView",
-     "screen/studyPage",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Spanish/AddCardSheet.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishFileSheet",
-    "label": "Spanish File (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "a class",
-     "Spanish File"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/SpanishChatView",
-     "page/SpanishGuideView",
-     "page/SpanishHome",
-     "page/SpanishHost",
-     "page/SpanishPaperView",
-     "page/SpanishSessionView",
-     "page/SpanishWriteView",
-     "screen/studyPage",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishParts.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishPaperView",
-    "label": "A class › Study › Spanish Paper",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "A class › Study",
-     "Spanish Paper"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
-     },
-     {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     }
-    ],
-    "from": [
-     "page/SpanishHome",
-     "screen/studyPage"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishPaperView.swift"
-    ]
-   },
-   {
-    "id": "page/OralDetail",
-    "label": "Spanish › Oral practice › Oral Detail",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Oral",
-     "Oral Detail"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/EnglishMdPage",
-      "label": "English Md"
-     }
-    ],
-    "from": [
-     "page/OralPracticePage",
-     "page/SpanishHome",
-     "screen/oralPage"
-    ],
-    "files": [
-     "Sources/Spanish/OralViews.swift"
-    ]
-   },
-   {
-    "id": "page/OralAddSheet",
-    "label": "Oral Add (over Spanish › Oral practice)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Oral",
-     "Oral Add"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/SpanishHome",
-     "screen/oralPage"
-    ],
-    "files": [
-     "Sources/Spanish/OralViews.swift"
-    ]
-   },
-   {
-    "id": "page/PrinterCameraSetup",
-    "label": "Printer Camera Setup (over Printer)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar foot",
-     "Settings",
-     "Smart Home",
-     "Printer Camera Setup"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/printer"
-    ],
-    "files": [
-     "Sources/Printer/PrinterScreen.swift"
-    ]
-   },
-   {
-    "id": "page/TimelapsePlayer",
-    "label": "Timelapse Player (over Printer)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar foot",
-     "Settings",
-     "Smart Home",
-     "Timelapse Player"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/printer"
-    ],
-    "files": [
-     "Sources/Printer/PrinterScreen.swift"
-    ]
-   },
-   {
-    "id": "page/BrandPage",
-    "label": "Money › Brand",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar foot",
-     "Money",
-     "Brand"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/money"
-    ],
-    "files": [
-     "Sources/Money/BrandsView.swift"
-    ]
-   },
-   {
-    "id": "page/ReportPage",
-    "label": "Reports › Report",
-    "group": "Opened from a page",
-    "how": null,
-    "presses": null,
-    "from": [
-     "screen/reports"
-    ],
-    "files": [
-     "Sources/Reports/ReportPage.swift"
-    ]
-   },
-   {
-    "id": "page/FocusModesEditor",
-    "label": "Focus Modes Editor (over Notifications)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar foot",
-     "Notifications",
-     "Focus Modes Editor"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/notices"
-    ],
-    "files": [
-     "Sources/Notices/FocusModesView.swift"
-    ]
-   },
-   {
-    "id": "page/LaptopChatReader",
-    "label": "Earlier Conversations (over Today) › Laptop Chat Reader",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Earlier Conversations",
-     "Laptop Chat Reader"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EarlierConversations"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/ReviewView",
-    "label": "Review (over Inbox › Deck)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Deck",
-     "Review"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/CramView",
-     "page/DeckView"
-    ],
-    "files": [
-     "Sources/Study/ReviewView.swift"
-    ]
-   },
-   {
     "id": "page/EnglishQuoteFinder",
-    "label": "English Quote Finder (over Inbox › English Home)",
+    "label": "English Quote Finder (over Inbox › Map)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "English Home",
+     "Map",
      "English Quote Finder"
     ],
     "presses": 3,
@@ -4810,12 +6602,12 @@
    },
    {
     "id": "page/EnglishP1TextPage",
-    "label": "Inbox › English Home › English P1Text",
+    "label": "Inbox › Map › English P1Text",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "English Home",
+     "Map",
      "English P1Text"
     ],
     "presses": 3,
@@ -4835,12 +6627,12 @@
    },
    {
     "id": "page/EnglishMdPage",
-    "label": "Inbox › English Home › English Md",
+    "label": "Inbox › Map › English Md",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "English Home",
+     "Map",
      "English Md"
     ],
     "presses": 3,
@@ -4856,12 +6648,12 @@
    },
    {
     "id": "page/EnglishP1AddText",
-    "label": "English P1Add Text (over Inbox › English Home)",
+    "label": "English P1Add Text (over Inbox › Map)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "English Home",
+     "Map",
      "English P1Add Text"
     ],
     "presses": 3,
@@ -4875,12 +6667,12 @@
    },
    {
     "id": "page/EnglishTermsPage",
-    "label": "Inbox › English Home › English Terms",
+    "label": "Inbox › Map › English Terms",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "English Home",
+     "Map",
      "English Terms"
     ],
     "presses": 3,
@@ -4894,12 +6686,12 @@
    },
    {
     "id": "page/EnglishGuidePage",
-    "label": "Inbox › English Home › English Guide",
+    "label": "Inbox › Map › English Guide",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "English Home",
+     "Map",
      "English Guide"
     ],
     "presses": 3,
@@ -4913,12 +6705,12 @@
    },
    {
     "id": "page/EnglishEssayPage",
-    "label": "Inbox › English Home › English Essay",
+    "label": "Inbox › Map › English Essay",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "English Home",
+     "Map",
      "English Essay"
     ],
     "presses": 3,
@@ -4933,12 +6725,12 @@
    },
    {
     "id": "page/EnglishWritePage",
-    "label": "Inbox › English Home › English Write",
+    "label": "Inbox › Map › English Write",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "English Home",
+     "Map",
      "English Write"
     ],
     "presses": 3,
@@ -4959,243 +6751,6 @@
     ],
     "files": [
      "Sources/English/EnglishWriteViews.swift"
-    ]
-   },
-   {
-    "id": "page/EconWriteView",
-    "label": "Inbox › Econ Home › Econ Write",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Econ Home",
-     "Econ Write"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EconHome"
-    ],
-    "files": [
-     "Sources/Study/EconPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/EconEssayView",
-    "label": "Inbox › Econ Home › Econ Essay",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Econ Home",
-     "Econ Essay"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EconHome"
-    ],
-    "files": [
-     "Sources/Study/EconPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/EconDiagramView",
-    "label": "Inbox › Econ Home › Econ Diagram",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Econ Home",
-     "Econ Diagram"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EconHome"
-    ],
-    "files": [
-     "Sources/Study/EconPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/EconDrillView",
-    "label": "Inbox › Econ Home › Econ Drill",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Econ Home",
-     "Econ Drill"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EconHome"
-    ],
-    "files": [
-     "Sources/Study/EconPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/MathsPrepRedoView",
-    "label": "Inbox › Maths Prep Home › Maths Prep Redo",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Maths Prep Home",
-     "Maths Prep Redo"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/MathsPrepHome"
-    ],
-    "files": [
-     "Sources/Study/Maths/MathsPrepRedoView.swift"
-    ]
-   },
-   {
-    "id": "page/PhysicsRunView",
-    "label": "Inbox › Physics Paper1 › Physics Run",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Physics Paper1",
-     "Physics Run"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/BookletPane",
-      "label": "Booklet Pane"
-     }
-    ],
-    "from": [
-     "page/PhysicsPaper1View"
-    ],
-    "files": [
-     "Sources/Study/PhysicsPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/Physics1BView",
-    "label": "Inbox › Physics Paper1 › Physics1B",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Physics Paper1",
-     "Physics1B"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     }
-    ],
-    "from": [
-     "page/PhysicsPaper1View"
-    ],
-    "files": [
-     "Sources/Study/PhysicsPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/MistakesWalk",
-    "label": "Inbox › Mistakes › Mistakes Walk",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Mistakes",
-     "Mistakes Walk"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     }
-    ],
-    "from": [
-     "page/MistakesGo",
-     "page/MistakesView"
-    ],
-    "files": [
-     "Sources/Study/MistakesView.swift"
-    ]
-   },
-   {
-    "id": "page/MistakesGo",
-    "label": "Inbox › Cram › Mistakes Go",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Cram",
-     "Mistakes Go"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/MistakesWalk",
-      "label": "Mistakes Walk"
-     },
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     }
-    ],
-    "from": [
-     "page/CramView"
-    ],
-    "files": [
-     "Sources/Study/MistakesView.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishChatView",
-    "label": "Spanish Chat (over Inbox › Spanish Guide)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Spanish Guide",
-     "Spanish Chat"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
-     },
-     {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
-     }
-    ],
-    "from": [
-     "page/SpanishGuideView"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishChatView.swift"
     ]
    },
    {
@@ -5262,23 +6817,117 @@
     ]
    },
    {
+    "id": "page/MailPeek",
+    "label": "Mail Person (over Mail) › Mail Peek",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Mail",
+     "Mail Person",
+     "Mail Peek"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/MailPersonSheet"
+    ],
+    "files": [
+     "Sources/Mail/MailPeople.swift"
+    ]
+   },
+   {
     "id": "page/BookletPane",
-    "label": "Booklet Pane (over Inbox › Physics Paper1 › Physics Run)",
+    "label": "Booklet Pane (over A class › Physics Run)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "Physics Paper1",
+     "a class",
      "Physics Run",
      "Booklet Pane"
     ],
-    "presses": 4,
+    "presses": 3,
     "viaLink": true,
     "from": [
      "page/PhysicsRunView"
     ],
     "files": [
      "Sources/Study/BookletPane.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishChatView",
+    "label": "Spanish Chat (over A class › Study › Spanish Guide)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "A class › Study",
+     "Spanish Guide",
+     "Spanish Chat"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     },
+     {
+      "to": "page/SpanishFileSheet",
+      "label": "Spanish File"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     }
+    ],
+    "from": [
+     "page/SpanishGuideView"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishChatView.swift"
+    ]
+   },
+   {
+    "id": "page/CaptureSheet",
+    "label": "Capture (over Sticky Editor (over Sticky notes))",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Sticky notes",
+     "Sticky Editor",
+     "Capture"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/StickyEditor"
+    ],
+    "files": [
+     "Sources/Common/CaptureSheet.swift"
+    ]
+   },
+   {
+    "id": "page/FocusModesEditor",
+    "label": "Focus Modes Editor (over Focus Modes (over Notifications))",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Notifications",
+     "Focus Modes",
+     "Focus Modes Editor"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/FocusModesSheet"
+    ],
+    "files": [
+     "Sources/Notices/FocusModesView.swift"
     ]
    },
    {
@@ -5321,6 +6970,10 @@
       "label": "Evening Shutdown"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "screen/habits",
       "label": "Habits"
      },
@@ -5337,20 +6990,24 @@
       "label": ""
      },
      {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
+      "to": "screen/exams",
+      "label": "Finals"
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "screen/home",
+      "label": "since-more"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/EarlierConversations",
@@ -5361,13 +7018,12 @@
       "label": "Laptop Chat"
      },
      {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
-     },
-     {
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Screens/TodayView.swift"
@@ -5393,6 +7049,9 @@
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Screens/PlannerView.swift"
@@ -5422,6 +7081,14 @@
       "label": "Session"
      }
     ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/home",
+     "screen/subject"
+    ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
     ],
@@ -5446,6 +7113,9 @@
       "to": "page/SessionSheet",
       "label": "Session"
      }
+    ],
+    "from": [
+     "screen/second"
     ],
     "files": [
      "Sources/Screens/TasksView.swift"
@@ -5533,10 +7203,6 @@
       "label": "Session"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -5550,43 +7216,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
       "to": "screen/learn",
-      "label": "Learn"
+      "label": "Learn the course"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
+     },
+     {
+      "to": "page/SpanishHome",
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/MistakesView",
@@ -5609,6 +7327,22 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -5621,12 +7355,8 @@
       "label": "Study Block"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -5638,6 +7368,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -5708,10 +7442,6 @@
       "label": "Session"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -5725,43 +7455,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
       "to": "screen/learn",
-      "label": "Learn"
+      "label": "Learn the course"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
+     },
+     {
+      "to": "page/SpanishHome",
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/MistakesView",
@@ -5784,6 +7566,22 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -5796,12 +7594,8 @@
       "label": "Study Block"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -5813,6 +7607,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -5860,23 +7658,26 @@
     ],
     "presses": 2,
     "cards": [
-     "Smart home",
-     "Data folder",
-     "Shortcuts",
-     "Notes",
-     "Look",
-     "Sync",
-     "Laptop",
      "Calendar",
      "Reminders",
+     "Live Activities",
+     "Widgets",
+     "Sync",
+     "Laptop",
      "Share",
+     "Smart home",
      "Claude",
-     "Usage",
-     "Chat",
+     "Claude chat",
      "Tutor",
      "Recordings",
-     "Live",
-     "Widgets",
+     "Usage",
+     "My writing voice",
+     "What Claude did",
+     "Look",
+     "Notes",
+     "Shortcuts",
+     "Home screen icons",
+     "Data folder",
      "About"
     ],
     "links": [
@@ -5893,8 +7694,16 @@
       "label": "Actions"
      },
      {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     },
+     {
       "to": "page/TimetableEditor",
       "label": "Timetable Editor"
+     },
+     {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
      },
      {
       "to": "page/ShareHowTo",
@@ -5911,6 +7720,14 @@
      {
       "to": "page/TokenUseView",
       "label": "Token Use"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
+     },
+     {
+      "to": "page/PartsGallery",
+      "label": "Parts Gallery"
      },
      {
       "to": "page/SyncActivityView",
@@ -6001,10 +7818,6 @@
       "label": "Paper"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -6018,47 +7831,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
       "to": "screen/learn",
-      "label": "Learn"
+      "label": "Learn the course"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
      },
      {
       "to": "page/SpanishHome",
-      "label": "Spanish Home"
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/MistakesView",
@@ -6081,16 +7942,28 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -6102,6 +7975,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -6126,6 +8003,14 @@
       "label": "Tidy"
      },
      {
+      "to": "screen/library",
+      "label": "Library"
+     },
+     {
+      "to": "page/PaperPage",
+      "label": "Paper"
+     },
+     {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
      },
@@ -6145,6 +8030,9 @@
       "to": "page/FeaturesView",
       "label": "Features"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Ideas/IdeasView.swift"
@@ -6167,6 +8055,10 @@
       "label": "Focus Setup"
      },
      {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
+     },
+     {
       "to": "page/TaskPickSheet",
       "label": "Task Pick"
      },
@@ -6178,6 +8070,9 @@
       "to": "page/WeeklyGoalsSheet",
       "label": "Weekly Goals"
      }
+    ],
+    "from": [
+     "screen/habits"
     ],
     "files": [
      "Sources/Time/TimeViews.swift"
@@ -6204,16 +8099,20 @@
       "label": "Open Inbox"
      },
      {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
       "to": "page/EveningShutdownSheet",
       "label": "Evening Shutdown"
      },
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
-     },
-     {
-      "to": "screen/subject",
-      "label": ""
      },
      {
       "to": "page/LessonPlayerView",
@@ -6224,12 +8123,32 @@
       "label": "home-reply-…"
      },
      {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
       "to": "screen/bank",
       "label": "Bank"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "screen/ideas",
+      "label": "Open Roadmap"
+     },
+     {
+      "to": "screen/ideas",
+      "label": "home-away-more-…"
+     },
+     {
+      "to": "screen/messages",
+      "label": ""
+     },
+     {
+      "to": "screen/history",
+      "label": ""
+     },
+     {
+      "to": "screen/ideas",
+      "label": ""
      },
      {
       "to": "screen/mail",
@@ -6238,6 +8157,18 @@
      {
       "to": "screen/recordings",
       "label": ""
+     },
+     {
+      "to": "screen/today",
+      "label": "Open Today"
+     },
+     {
+      "to": "screen/planner",
+      "label": "Plan the week"
+     },
+     {
+      "to": "screen/today",
+      "label": "home-any-more"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -6255,6 +8186,9 @@
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
      }
+    ],
+    "from": [
+     "screen/today"
     ],
     "files": [
      "Sources/Screens/HomeView.swift"
@@ -6310,8 +8244,20 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      }
     ],
     "from": [
@@ -6426,8 +8372,16 @@
       "label": "Gate"
      },
      {
-      "to": "page/SystemPicksSheet",
-      "label": "System Picks"
+      "to": "screen/school",
+      "label": "results-school-…"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
+     },
+     {
+      "to": "screen/school",
+      "label": "Add the offer"
      },
      {
       "to": "screen/school",
@@ -6479,6 +8433,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/PicksSheet",
+      "label": "Picks"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -6563,6 +8521,10 @@
       "label": "Mail Composer"
      },
      {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     },
+     {
       "to": "page/FileAsSheetView",
       "label": "File As Sheet"
      }
@@ -6585,6 +8547,9 @@
      "YouTube"
     ],
     "presses": 2,
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/YouTube/YouTubeView.swift"
     ],
@@ -6654,8 +8619,40 @@
       "label": "New Study Group"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
      "Sources/Messages/MessagesView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/clients",
+    "label": "Clients",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients"
+    ],
+    "presses": 2,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
    },
@@ -6677,6 +8674,10 @@
      {
       "to": "page/SpanishHome",
       "label": "Spanish Home"
+     },
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
      },
      {
       "to": "screen/learn",
@@ -6723,8 +8724,20 @@
       "label": "Files"
      },
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      },
      {
       "to": "screen/library",
@@ -6735,8 +8748,20 @@
       "label": ""
      },
      {
+      "to": "page/CourseBenchView",
+      "label": "Course Bench"
+     },
+     {
+      "to": "screen/youtube",
+      "label": ""
+     },
+     {
       "to": "page/NotebookEntrySheet",
       "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
      },
      {
       "to": "page/StudyBlockView",
@@ -6755,10 +8780,6 @@
       "label": "Deck"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -6772,39 +8793,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "screen/learn",
+      "label": "Learn the course"
+     },
+     {
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
+     },
+     {
+      "to": "page/SpanishHome",
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/CramView",
@@ -6823,6 +8900,18 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -6835,16 +8924,40 @@
       "label": "Money"
      },
      {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -6859,32 +8972,30 @@
       "label": ""
      },
      {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
       "to": "page/SessionSheet",
       "label": "Session"
      },
      {
-      "to": "page/SpanishWriteView",
-      "label": "Spanish Write"
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
      },
      {
-      "to": "page/SpanishSessionView",
-      "label": "Spanish Session"
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
      },
      {
-      "to": "page/SpanishTextTypesList",
-      "label": "Spanish Text Types List"
-     },
-     {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
+     "screen/brainHub",
      "screen/home",
+     "screen/ias",
      "screen/second",
      "screen/today"
     ],
@@ -6934,10 +9045,6 @@
       "label": "Upload Sheet"
      },
      {
-      "to": "page/ChemToolScreen",
-      "label": "Chem Tool Screen"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -6951,47 +9058,95 @@
      },
      {
       "to": "page/EnglishHome",
-      "label": "English Home"
+      "label": "Map"
      },
      {
       "to": "screen/learn",
-      "label": "Learn"
+      "label": "Learn the course"
      },
      {
-      "to": "page/SpanishHost",
-      "label": "Spanish Host"
+      "to": "page/SpanishTextTypesList",
+      "label": "Text types"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Quote bank"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Text types"
      },
      {
       "to": "page/EconHome",
-      "label": "Econ Home"
+      "label": "Key terms"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Real-world examples"
      },
      {
       "to": "page/ChemLabView",
-      "label": "Chem Lab"
+      "label": "Chemistry lab"
      },
      {
       "to": "page/SpanishHome",
-      "label": "Spanish Home"
+      "label": "Check and tutor"
      },
      {
       "to": "screen/oralPage",
-      "label": "Oral"
+      "label": "Oral practice"
+     },
+     {
+      "to": "page/ListenPage",
+      "label": "Listening"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Your skills"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Diagrams"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Evaluation"
      },
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
      {
+      "to": "page/SpanishWritingList",
+      "label": "Writing"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "Paper 2 essays"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Paper 1"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Paper 1"
+     },
+     {
       "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
+      "label": "Practice papers"
      },
      {
       "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
+      "label": "Paper 1"
      },
      {
       "to": "page/MistakesView",
@@ -7014,6 +9169,22 @@
       "label": "Mastery"
      },
      {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "page/DeckView",
       "label": "Deck"
      },
@@ -7030,12 +9201,8 @@
       "label": "Study Block"
      },
      {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     },
-     {
-      "to": "page/SpanishPromptSheet",
-      "label": "Spanish Prompt"
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/BankAllFilters",
@@ -7050,16 +9217,40 @@
       "label": ""
      },
      {
-      "to": "page/SpanishWriteView",
-      "label": "Spanish Write"
+      "to": "screen/bankSet",
+      "label": ""
      },
      {
-      "to": "page/SpanishSessionView",
-      "label": "Spanish Session"
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
      },
      {
-      "to": "page/SpanishTextTypesList",
-      "label": "Spanish Text Types List"
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
+      "to": "page/EconWriteView",
+      "label": "Econ Write"
+     },
+     {
+      "to": "page/EconEssayView",
+      "label": "Econ Essay"
+     },
+     {
+      "to": "page/EconDiagramView",
+      "label": "Econ Diagram"
+     },
+     {
+      "to": "page/EconDrillView",
+      "label": "Econ Drill"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/SpanishAddCardSheet",
@@ -7070,8 +9261,56 @@
       "label": "Spanish File"
      },
      {
-      "to": "page/SpanishPaperView",
-      "label": "Spanish Paper"
+      "to": "page/SpanishGuideView",
+      "label": "Spanish Guide"
+     },
+     {
+      "to": "page/SpanishPromptSheet",
+      "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/OralDetail",
+      "label": "Oral Detail"
+     },
+     {
+      "to": "page/OralAddSheet",
+      "label": "Oral Add"
+     },
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
+     },
+     {
+      "to": "page/ChemToolScreen",
+      "label": "Chem Tool Screen"
+     },
+     {
+      "to": "page/Physics1BView",
+      "label": "Physics1B"
+     },
+     {
+      "to": "page/MistakesGo",
+      "label": "Mistakes Go"
+     },
+     {
+      "to": "page/EnglishHome",
+      "label": "English Home"
+     },
+     {
+      "to": "page/EconHome",
+      "label": "Econ Home"
+     },
+     {
+      "to": "page/SpanishHome",
+      "label": "Spanish Home"
+     },
+     {
+      "to": "page/ReviewView",
+      "label": "Review"
      }
     ],
     "from": [
@@ -7093,7 +9332,7 @@
     "how": [
      "Tab bar",
      "Study",
-     "Oral"
+     "Oral practice"
     ],
     "presses": 2,
     "viaLink": true,
@@ -7250,6 +9489,7 @@
      "page/Physics1BView",
      "page/RecordingPage",
      "screen/bank",
+     "screen/bankSet",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -7258,7 +9498,8 @@
     ],
     "files": [
      "Sources/Study/BankQuestionView.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/bank",
@@ -7273,12 +9514,12 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/MathsPrepPaperView",
@@ -7297,12 +9538,33 @@
       "label": ""
      },
      {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/MathsDrillView",
+      "label": "Maths Drill"
+     },
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
      }
     ],
     "from": [
      "page/AllPapersView",
+     "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/browser",
@@ -7321,6 +9583,35 @@
      "Sources/Study/BankView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/bankSet",
+    "label": "Bank Set",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Bank Set"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "screen/bank",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/BankSetView.swift"
+    ]
    },
    {
     "id": "screen/courses",
@@ -7351,8 +9642,13 @@
     "id": "screen/exams",
     "label": "Exams",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Today",
+     "Finals"
+    ],
+    "presses": 2,
+    "viaLink": true,
     "links": [
      {
       "to": "page/AllPapersView",
@@ -7366,6 +9662,9 @@
       "to": "screen/studyUnit",
       "label": "forecast-move"
      }
+    ],
+    "from": [
+     "screen/today"
     ],
     "files": [
      "Sources/Study/ExamsView.swift"
@@ -7382,11 +9681,38 @@
      "Habits"
     ],
     "presses": 2,
+    "links": [
+     {
+      "to": "screen/time",
+      "label": ""
+     }
+    ],
     "from": [
      "screen/today"
     ],
     "files": [
      "Sources/Habits/HabitsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/stickyNotes",
+    "label": "Sticky notes",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Sticky notes"
+    ],
+    "presses": 2,
+    "links": [
+     {
+      "to": "page/StickyEditor",
+      "label": "Sticky Editor"
+     }
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
     ],
     "goAnywhere": true
    },
@@ -7404,19 +9730,32 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/PrinterCameraSetup",
-      "label": "Printer Camera Setup"
-     },
-     {
       "to": "page/TimelapsePlayer",
       "label": "Timelapse Player"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      }
     ],
     "from": [
+     "page/SettingsPage",
+     "screen/second",
      "screen/settings"
     ],
     "files": [
      "Sources/Screens/SmartHomeView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/workshop",
+    "label": "Workshop",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/Workshop/WorkshopView.swift"
     ],
     "goAnywhere": true
    },
@@ -7437,7 +9776,9 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "page/SpanishHome",
+     "screen/home",
      "screen/settings"
     ],
     "files": [
@@ -7470,6 +9811,23 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/voice",
+    "label": "Voice",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/ToneSheet",
+      "label": "Tone"
+     }
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/reports",
     "label": "Reports",
     "group": "Opened from a page",
@@ -7483,6 +9841,27 @@
     ],
     "files": [
      "Sources/Reports/ReportsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/studio",
+    "label": "Studio",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/StudioAskSheet",
+      "label": "Studio Ask"
+     },
+     {
+      "to": "page/MsgSetup",
+      "label": "Msg Setup"
+     }
+    ],
+    "files": [
+     "Sources/Studio/StudioView.swift"
     ],
     "goAnywhere": true
    },
@@ -7504,11 +9883,23 @@
      }
     ],
     "from": [
+     "screen/ideas",
      "screen/study",
      "screen/subject"
     ],
     "files": [
      "Sources/Study/LibraryView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/mytools",
+    "label": "Mytools",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/MyTools/MyToolsView.swift"
     ],
     "goAnywhere": true
    },
@@ -7519,7 +9910,7 @@
     "how": [
      "Tab bar",
      "Study",
-     "Learn"
+     "Learn the course"
     ],
     "presses": 2,
     "viaLink": true,
@@ -7550,6 +9941,7 @@
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
+     "screen/brainHub",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -7575,8 +9967,8 @@
     "presses": 2,
     "links": [
      {
-      "to": "page/FocusModesEditor",
-      "label": "Focus Modes Editor"
+      "to": "page/FocusModesSheet",
+      "label": "Focus Modes"
      }
     ],
     "files": [
@@ -7607,6 +9999,22 @@
     "presses": null,
     "links": [
      {
+      "to": "screen/printer",
+      "label": "s2-print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/tasks",
+      "label": "Make a view in Tasks"
+     },
+     {
+      "to": "screen/tasks",
+      "label": ""
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
@@ -7619,8 +10027,12 @@
       "label": ""
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      },
      {
       "to": "screen/bank",
@@ -7645,6 +10057,124 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/brainHub",
+    "label": "Brain Hub",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Learn this unit"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainTopic",
+    "label": "Brain Topic",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainMap",
+    "label": "Brain Map",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/brainHub"
+    ],
+    "files": [
+     "Sources/Ideas/BrainMap.swift"
+    ]
+   },
+   {
+    "id": "screen/ias",
+    "label": "IAs",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "IAs"
+    ],
+    "presses": 2,
+    "links": [
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Screens/IAsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/latex",
+    "label": "Latex",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Latex"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Writing/LatexView.swift"
+    ]
+   },
+   {
     "id": "page/EveningShutdownSheet",
     "label": "Evening Shutdown (over Today)",
     "group": "Opened over a page",
@@ -7655,12 +10185,67 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/WeeklyReviewSheet",
+      "label": "Weekly Review"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     }
+    ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
-     "Sources/Screens/YourDay.swift"
+     "Sources/Screens/ShutdownSheet.swift"
+    ]
+   },
+   {
+    "id": "page/LessonPlayerView",
+    "label": "Lesson Player (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Lesson Player"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ChemLabView",
+     "page/EconHome",
+     "page/EveningShutdownSheet",
+     "screen/browser",
+     "screen/home",
+     "screen/learn",
+     "screen/second",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Study/LessonVideoViews.swift"
     ]
    },
    {
@@ -7684,57 +10269,6 @@
     ]
    },
    {
-    "id": "page/LessonPlayerView",
-    "label": "Lesson Player (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Lesson Player"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/ChemLabView",
-     "page/EconHome",
-     "screen/browser",
-     "screen/home",
-     "screen/learn",
-     "screen/second",
-     "screen/studyTheme",
-     "screen/studyUnit",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ShutdownSheet",
-    "label": "Shutdown (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Shutdown"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/WeeklyReviewSheet",
-      "label": "Weekly Review"
-     }
-    ],
-    "from": [
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/ShutdownSheet.swift"
-    ]
-   },
-   {
     "id": "page/ClaudeKeyForm",
     "label": "Claude Key Form (over Today)",
     "group": "Opened over a page",
@@ -7746,7 +10280,9 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/EveningShutdownSheet",
      "page/FileAsSheetView",
+     "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
      "page/SpanishSessionView",
@@ -7762,6 +10298,43 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeMemoryView",
+    "label": "Today › Claude Memory",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Claude Memory"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
+     }
+    ],
+    "from": [
+     "page/FileAsSheetView",
+     "page/SettingsPage",
+     "page/SpanishChatView",
+     "page/SpanishHome",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "page/UploadSheetView",
+     "screen/claude",
+     "screen/home",
+     "screen/ideas",
+     "screen/learn",
+     "screen/school",
+     "screen/settings",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeMemoryView.swift"
     ]
    },
    {
@@ -7783,6 +10356,7 @@
     ],
     "from": [
      "page/ChemLabView",
+     "page/EveningShutdownSheet",
      "screen/claude",
      "screen/home",
      "screen/learn",
@@ -7807,6 +10381,7 @@
     "viaLink": true,
     "from": [
      "page/ChemLabView",
+     "page/EveningShutdownSheet",
      "screen/claude",
      "screen/home",
      "screen/learn",
@@ -7816,42 +10391,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/ClaudeMemoryView",
-    "label": "Today › Claude Memory",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Claude Memory"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/ClaudeRulesView",
-      "label": "Claude Rules"
-     }
-    ],
-    "from": [
-     "page/FileAsSheetView",
-     "page/SpanishChatView",
-     "page/SpanishHome",
-     "page/SpanishSessionView",
-     "page/SpanishWriteView",
-     "page/UploadSheetView",
-     "screen/claude",
-     "screen/home",
-     "screen/ideas",
-     "screen/learn",
-     "screen/school",
-     "screen/settings",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeMemoryView.swift"
     ]
    },
    {
@@ -7868,6 +10407,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
      "screen/calendar",
@@ -7899,12 +10439,18 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     }
+    ],
     "from": [
-     "page/ShutdownSheet",
+     "page/EveningShutdownSheet",
      "screen/planner"
     ],
     "files": [
-     "Sources/Screens/PlanTools.swift"
+     "Sources/Screens/WeeklyReviewSheet.swift"
     ]
    },
    {
@@ -7943,6 +10489,9 @@
      }
     ],
     "from": [
+     "page/EveningShutdownSheet",
+     "page/StickyEditor",
+     "page/WeeklyReviewSheet",
      "screen/calendar"
     ],
     "files": [
@@ -7977,7 +10526,7 @@
     "how": [
      "Tab bar",
      "Study",
-     "Spanish Home"
+     "Check and tutor"
     ],
     "presses": 2,
     "viaLink": true,
@@ -8017,6 +10566,14 @@
      {
       "to": "page/OralAddSheet",
       "label": "Oral Add"
+     },
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -8178,29 +10735,6 @@
     ]
    },
    {
-    "id": "page/ChemToolScreen",
-    "label": "Inbox › Chem Tool Screen",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Chem Tool Screen"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/ChemLabView",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/StudyTools.swift"
-    ]
-   },
-   {
     "id": "page/OralLivePage",
     "label": "Inbox › Oral Live",
     "group": "Opened from a page",
@@ -8280,12 +10814,12 @@
    },
    {
     "id": "page/EnglishHome",
-    "label": "Inbox › English Home",
+    "label": "Inbox › Map",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "English Home"
+     "Map"
     ],
     "presses": 2,
     "viaLink": true,
@@ -8336,27 +10870,25 @@
     ]
    },
    {
-    "id": "page/SpanishHost",
-    "label": "Inbox › Spanish Host",
+    "id": "page/SpanishTextTypesList",
+    "label": "Inbox › Text types",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "Spanish Host"
+     "Text types"
     ],
     "presses": 2,
     "viaLink": true,
     "links": [
      {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
+      "to": "page/SpanishGuideView",
+      "label": "Spanish Guide"
      }
     ],
     "from": [
+     "page/SpanishHome",
+     "page/SpanishWritingList",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -8364,17 +10896,17 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Spanish/SpanishParts.swift"
+     "Sources/Spanish/SpanishTextTypesView.swift"
     ]
    },
    {
     "id": "page/EconHome",
-    "label": "Inbox › Econ Home",
+    "label": "Inbox › Key terms",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "Econ Home"
+     "Key terms"
     ],
     "presses": 2,
     "viaLink": true,
@@ -8414,12 +10946,12 @@
    },
    {
     "id": "page/ChemLabView",
-    "label": "Inbox › Chem Lab",
+    "label": "Inbox › Chemistry lab",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "Chem Lab"
+     "Chemistry lab"
     ],
     "presses": 2,
     "viaLink": true,
@@ -8453,6 +10985,38 @@
     ]
    },
    {
+    "id": "page/ListenPage",
+    "label": "Inbox › Listening",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Listening"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ListenPaperPage",
+      "label": "Listen Paper"
+     },
+     {
+      "to": "page/ListenNewSheet",
+      "label": "Listen New"
+     }
+    ],
+    "from": [
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Spanish/ListenViews.swift"
+    ]
+   },
+   {
     "id": "page/MathsDrillView",
     "label": "Inbox › Maths Drill",
     "group": "Opened from a page",
@@ -8466,6 +11030,7 @@
     "from": [
      "page/CramView",
      "page/MathsPrepHome",
+     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -8477,13 +11042,95 @@
     ]
    },
    {
-    "id": "page/MathsPrepHome",
-    "label": "Inbox › Maths Prep Home",
+    "id": "page/SpanishWritingList",
+    "label": "Inbox › Writing",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "Maths Prep Home"
+     "Writing"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishPromptSheet",
+      "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/SpanishWriteView",
+      "label": "Spanish Write"
+     },
+     {
+      "to": "page/SpanishSessionView",
+      "label": "Spanish Session"
+     },
+     {
+      "to": "page/SpanishTextTypesList",
+      "label": "Spanish Text Types List"
+     },
+     {
+      "to": "page/SpanishPaperView",
+      "label": "Spanish Paper"
+     }
+    ],
+    "from": [
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishWriting.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishPaperView",
+    "label": "Inbox › Paper 1",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Paper 1"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     },
+     {
+      "to": "page/SpanishFileSheet",
+      "label": "Spanish File"
+     },
+     {
+      "to": "page/SpanishGuideView",
+      "label": "Spanish Guide"
+     }
+    ],
+    "from": [
+     "page/SpanishHome",
+     "page/SpanishWritingList",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishPaperView.swift"
+    ]
+   },
+   {
+    "id": "page/MathsPrepHome",
+    "label": "Inbox › Practice papers",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Practice papers"
     ],
     "presses": 2,
     "viaLink": true,
@@ -8508,7 +11155,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -8521,12 +11167,12 @@
    },
    {
     "id": "page/PhysicsPaper1View",
-    "label": "Inbox › Physics Paper1",
+    "label": "Inbox › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "Physics Paper1"
+     "Paper 1"
     ],
     "presses": 2,
     "viaLink": true,
@@ -8538,6 +11184,14 @@
      {
       "to": "page/Physics1BView",
       "label": "Physics1B"
+     },
+     {
+      "to": "page/MistakesView",
+      "label": "Mistakes"
+     },
+     {
+      "to": "page/MasteryView",
+      "label": "Mastery"
      }
     ],
     "from": [
@@ -8555,12 +11209,12 @@
    },
    {
     "id": "page/ChemPaper1View",
-    "label": "Inbox › Chem Paper1",
+    "label": "Inbox › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "Chem Paper1"
+     "Paper 1"
     ],
     "presses": 2,
     "viaLink": true,
@@ -8596,9 +11250,14 @@
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
      }
     ],
     "from": [
+     "page/PhysicsPaper1View",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -8683,8 +11342,16 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
      },
      {
       "to": "page/StudyBlockView",
@@ -8692,6 +11359,7 @@
      }
     ],
     "from": [
+     "page/PhysicsPaper1View",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -8794,72 +11462,11 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
      "Sources/Study/StartStudy.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishGuideView",
-    "label": "Inbox › Spanish Guide",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Spanish Guide"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SpanishChatView",
-      "label": "Spanish Chat"
-     },
-     {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
-     }
-    ],
-    "from": [
-     "page/SpanishPaperView",
-     "page/SpanishTextTypesList",
-     "page/SpanishWriteView",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishTextTypesView.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishPromptSheet",
-    "label": "Spanish Prompt (over Inbox)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Spanish Prompt"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/SpanishHome",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishWriting.swift"
     ]
    },
    {
@@ -8934,10 +11541,80 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
      "Sources/Screens/ShortcutsView.swift"
+    ]
+   },
+   {
+    "id": "page/SettingsPage",
+    "label": "Settings › Settings",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Settings"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/printer",
+      "label": "Smart Home"
+     },
+     {
+      "to": "screen/history",
+      "label": "Actions"
+     },
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/TimetableEditor",
+      "label": "Timetable Editor"
+     },
+     {
+      "to": "page/LaptopRemoteView",
+      "label": "Laptop Remote"
+     },
+     {
+      "to": "page/ShareHowTo",
+      "label": "Share How To"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
+     },
+     {
+      "to": "page/PartsGallery",
+      "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SyncActivityView",
+      "label": "Sync Activity"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/SettingsView.swift"
     ]
    },
    {
@@ -8953,10 +11630,31 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
      "Sources/Calendar/TimetableEditor.swift"
+    ]
+   },
+   {
+    "id": "page/LaptopRemoteView",
+    "label": "Laptop Remote (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Laptop Remote"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Sync/LaptopRemote.swift"
     ]
    },
    {
@@ -8972,6 +11670,7 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -8997,11 +11696,52 @@
      }
     ],
     "from": [
+     "page/SettingsPage",
      "screen/claude",
      "screen/settings"
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/HomeIconsView",
+    "label": "Settings › Home Icons",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Home Icons"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/HomeIcons/HomeIconsView.swift"
+    ]
+   },
+   {
+    "id": "page/PartsGallery",
+    "label": "Settings › Parts Gallery",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Parts Gallery"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/PartsGallery.swift"
     ]
    },
    {
@@ -9017,6 +11757,7 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "page/SettingsPage",
      "screen/settings"
     ],
     "files": [
@@ -9064,6 +11805,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "screen/ideas",
      "screen/library",
      "screen/study"
     ],
@@ -9083,8 +11825,32 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
     "from": [
      "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -9107,9 +11873,30 @@
      {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      }
     ],
     "from": [
+     "page/MailPersonSheet",
      "screen/ideas"
     ],
     "files": [
@@ -9279,6 +12066,46 @@
     ]
    },
    {
+    "id": "page/LinkedSheet",
+    "label": "Linked (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Linked"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "page/SmallerSheet",
+    "label": "Smaller (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Smaller"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Smaller/SmallerSheet.swift"
+    ]
+   },
+   {
     "id": "page/ZipView",
     "label": "Zip (over Files)",
     "group": "Opened over a page",
@@ -9436,22 +12263,23 @@
     ]
    },
    {
-    "id": "page/SystemPicksSheet",
-    "label": "System Picks (over Applications)",
+    "id": "page/PicksSheet",
+    "label": "Picks (over Applications)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
      "Go",
      "Applications",
-     "System Picks"
+     "Picks"
     ],
     "presses": 3,
     "viaLink": true,
     "from": [
-     "screen/applications"
+     "screen/applications",
+     "screen/school"
     ],
     "files": [
-     "Sources/Applications/ApplicationsView.swift"
+     "Sources/Applications/YourPicks.swift"
     ]
    },
    {
@@ -9545,9 +12373,14 @@
      }
     ],
     "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
      "screen/recordings",
      "screen/studyTheme",
-     "screen/studyUnit"
+     "screen/studyUnit",
+     "screen/subject"
     ],
     "files": [
      "Sources/Recordings/RecordingsView.swift"
@@ -9569,10 +12402,19 @@
      {
       "to": "page/FileAsSheetView",
       "label": "File As Sheet"
+     },
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
      }
     ],
     "from": [
-     "screen/mail"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
@@ -9590,12 +12432,54 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
     "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
      "page/QueryPersonView",
-     "screen/mail"
+     "screen/brainTopic",
+     "screen/mail",
+     "screen/subject"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
+    ]
+   },
+   {
+    "id": "page/MailPersonSheet",
+    "label": "Mail Person (over Mail)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Mail",
+     "Mail Person"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainTopicPage",
+      "label": "Brain Topic"
+     },
+     {
+      "to": "page/MailPeek",
+      "label": "Mail Peek"
+     }
+    ],
+    "from": [
+     "page/MailComposer",
+     "page/MailReader",
+     "screen/mail"
+    ],
+    "files": [
+     "Sources/Mail/MailPeople.swift"
     ]
    },
    {
@@ -9743,6 +12627,126 @@
     ]
    },
    {
+    "id": "page/ClientPageView",
+    "label": "Clients › Client Page",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Page"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
+    "from": [
+     "page/ClientFeaturePage",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientAccessSheet",
+    "label": "Client Access (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Access"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClientFeaturePage",
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientAccessView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientFeaturePage",
+    "label": "Clients › Client Feature",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Feature"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     }
+    ],
+    "from": [
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientFeatureView.swift"
+    ]
+   },
+   {
+    "id": "page/IAFeedbackSheet",
+    "label": "IAFeedback (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "IAFeedback"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/ias",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/IAFeedbackSheet.swift"
+    ]
+   },
+   {
+    "id": "page/CourseBenchView",
+    "label": "A class › Course Bench",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Course Bench"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/CourseraSection.swift"
+    ]
+   },
+   {
     "id": "page/NotebookEntrySheet",
     "label": "Notebook Entry (over A class)",
     "group": "Opened over a page",
@@ -9787,13 +12791,772 @@
     ]
    },
    {
-    "id": "page/SpanishWriteView",
-    "label": "A class › Spanish Write",
+    "id": "page/TrySheet",
+    "label": "Try (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Try"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/TestLogForm",
+    "label": "Test Log Form (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Test Log Form"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TestLogForm.swift"
+    ]
+   },
+   {
+    "id": "page/TryEditSheet",
+    "label": "Try Edit (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Try Edit"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/KeptThing",
+    "label": "A class › Kept Thing",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Subjects",
      "a class",
+     "Kept Thing"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "screen/brainTopic",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/PersonOverview.swift"
+    ]
+   },
+   {
+    "id": "page/MathsPrepRedoView",
+    "label": "A class › Maths Prep Redo",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Maths Prep Redo"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/Maths/MathsPrepRedoView.swift"
+    ]
+   },
+   {
+    "id": "page/MistakesWalk",
+    "label": "A class › Mistakes Walk",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Mistakes Walk"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "page/MistakesGo",
+     "page/MistakesView",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/MistakesView.swift"
+    ]
+   },
+   {
+    "id": "page/PhysicsRunView",
+    "label": "A class › Physics Run",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Physics Run"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BookletPane",
+      "label": "Booklet Pane"
+     }
+    ],
+    "from": [
+     "page/MasteryView",
+     "page/MistakesGo",
+     "page/MistakesView",
+     "page/PhysicsPaper1View",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/PhysicsPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconWriteView",
+    "label": "A class › Study › Econ Write",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Econ Write"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EconHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconEssayView",
+    "label": "A class › Study › Econ Essay",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Econ Essay"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EconHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconDiagramView",
+    "label": "A class › Study › Econ Diagram",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Econ Diagram"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EconHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconDrillView",
+    "label": "A class › Study › Econ Drill",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Econ Drill"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EconHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishAddCardSheet",
+    "label": "Spanish Add Card (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Spanish Add Card"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/DeckView",
+     "page/ListenPaperPage",
+     "page/SpanishChatView",
+     "page/SpanishGuideView",
+     "page/SpanishHome",
+     "page/SpanishPaperView",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/AddCardSheet.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishFileSheet",
+    "label": "Spanish File (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Spanish File"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SpanishChatView",
+     "page/SpanishGuideView",
+     "page/SpanishHome",
+     "page/SpanishPaperView",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishParts.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishGuideView",
+    "label": "A class › Study › Spanish Guide",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Spanish Guide"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishChatView",
+      "label": "Spanish Chat"
+     },
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     },
+     {
+      "to": "page/SpanishFileSheet",
+      "label": "Spanish File"
+     }
+    ],
+    "from": [
+     "page/SpanishPaperView",
+     "page/SpanishTextTypesList",
+     "page/SpanishWriteView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishTextTypesView.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishPromptSheet",
+    "label": "Spanish Prompt (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Spanish Prompt"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SpanishHome",
+     "page/SpanishWritingList",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishWriting.swift"
+    ]
+   },
+   {
+    "id": "page/OralDetail",
+    "label": "A class › Study › Oral Detail",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Oral Detail"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/EnglishMdPage",
+      "label": "English Md"
+     }
+    ],
+    "from": [
+     "page/OralPracticePage",
+     "page/SpanishHome",
+     "screen/oralPage",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/OralAddSheet",
+    "label": "Oral Add (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Oral Add"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SpanishHome",
+     "screen/oralPage",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/ListenPaperPage",
+    "label": "A class › Study › Listen Paper",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Listen Paper"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     }
+    ],
+    "from": [
+     "page/ListenPage",
+     "page/SpanishHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/ListenPaperView.swift"
+    ]
+   },
+   {
+    "id": "page/ListenNewSheet",
+    "label": "Listen New (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Listen New"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ListenPage",
+     "page/SpanishHome",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Spanish/ListenViews.swift"
+    ]
+   },
+   {
+    "id": "page/ChemToolScreen",
+    "label": "A class › Study › Chem Tool Screen",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Chem Tool Screen"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ChemLabView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/StudyTools.swift"
+    ]
+   },
+   {
+    "id": "page/Physics1BView",
+    "label": "A class › Study › Physics1B",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Physics1B"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "page/PhysicsPaper1View",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/PhysicsPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/MistakesGo",
+    "label": "A class › Study › Mistakes Go",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Mistakes Go"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "page/PhysicsRunView",
+      "label": "Physics Run"
+     }
+    ],
+    "from": [
+     "page/CramView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/MistakesView.swift"
+    ]
+   },
+   {
+    "id": "page/ReviewView",
+    "label": "Review (over A class › Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Review"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/CramView",
+     "page/DeckView",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/ReviewView.swift"
+    ]
+   },
+   {
+    "id": "page/StickyEditor",
+    "label": "Sticky Editor (over Sticky notes)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Sticky notes",
+     "Sticky Editor"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/CaptureSheet",
+      "label": "Capture"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/stickyNotes"
+    ],
+    "files": [
+     "Sources/Sticky/StickyNotesView.swift"
+    ]
+   },
+   {
+    "id": "page/TimelapsePlayer",
+    "label": "Timelapse Player (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Smart Home",
+     "Timelapse Player"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/PrinterCameraSetup",
+    "label": "Printer Camera Setup (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Smart Home",
+     "Printer Camera Setup"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "screen/printer",
+     "screen/second"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/BrandPage",
+    "label": "Money › Brand",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Brand"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/money"
+    ],
+    "files": [
+     "Sources/Money/BrandsView.swift"
+    ]
+   },
+   {
+    "id": "page/ToneSheet",
+    "label": "Tone (over Voice)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/voice"
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
+    ]
+   },
+   {
+    "id": "page/ReportPage",
+    "label": "Reports › Report",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/reports"
+    ],
+    "files": [
+     "Sources/Reports/ReportPage.swift"
+    ]
+   },
+   {
+    "id": "page/StudioAskSheet",
+    "label": "Studio Ask (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Studio/StudioSets.swift"
+    ]
+   },
+   {
+    "id": "page/MsgSetup",
+    "label": "Msg Setup (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Messages/MessagesView.swift"
+    ]
+   },
+   {
+    "id": "page/FocusModesSheet",
+    "label": "Focus Modes (over Notifications)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Notifications",
+     "Focus Modes"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/FocusModesEditor",
+      "label": "Focus Modes Editor"
+     }
+    ],
+    "from": [
+     "screen/notices"
+    ],
+    "files": [
+     "Sources/Notices/FocusModesView.swift"
+    ]
+   },
+   {
+    "id": "page/LaptopChatReader",
+    "label": "Earlier Conversations (over Today) › Laptop Chat Reader",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Earlier Conversations",
+     "Laptop Chat Reader"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/EarlierConversations"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeChatView.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishWriteView",
+    "label": "Inbox › Spanish Home › Spanish Write",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Check and tutor",
      "Spanish Write"
     ],
     "presses": 3,
@@ -9826,8 +13589,7 @@
     ],
     "from": [
      "page/SpanishHome",
-     "screen/studyPage",
-     "screen/subject"
+     "page/SpanishWritingList"
     ],
     "files": [
      "Sources/Spanish/SpanishWriting.swift"
@@ -9835,12 +13597,12 @@
    },
    {
     "id": "page/SpanishSessionView",
-    "label": "A class › Spanish Session",
+    "label": "Inbox › Spanish Home › Spanish Session",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
-     "Subjects",
-     "a class",
+     "Study",
+     "Check and tutor",
      "Spanish Session"
     ],
     "presses": 3,
@@ -9866,314 +13628,20 @@
     "from": [
      "page/SpanishHome",
      "page/SpanishWriteView",
-     "screen/studyPage",
-     "screen/subject"
+     "page/SpanishWritingList"
     ],
     "files": [
      "Sources/Spanish/SpanishSessionView.swift"
     ]
    },
    {
-    "id": "page/SpanishTextTypesList",
-    "label": "A class › Spanish Text Types List",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Spanish Text Types List"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     }
-    ],
-    "from": [
-     "page/SpanishHome",
-     "screen/studyPage",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishTextTypesView.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishAddCardSheet",
-    "label": "Spanish Add Card (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Spanish Add Card"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/DeckView",
-     "page/SpanishChatView",
-     "page/SpanishGuideView",
-     "page/SpanishHome",
-     "page/SpanishHost",
-     "page/SpanishPaperView",
-     "page/SpanishSessionView",
-     "page/SpanishWriteView",
-     "screen/studyPage",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Spanish/AddCardSheet.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishFileSheet",
-    "label": "Spanish File (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Spanish File"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/SpanishChatView",
-     "page/SpanishGuideView",
-     "page/SpanishHome",
-     "page/SpanishHost",
-     "page/SpanishPaperView",
-     "page/SpanishSessionView",
-     "page/SpanishWriteView",
-     "screen/studyPage",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishParts.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishPaperView",
-    "label": "A class › Study › Spanish Paper",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Study",
-     "Spanish Paper"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
-     },
-     {
-      "to": "page/SpanishGuideView",
-      "label": "Spanish Guide"
-     }
-    ],
-    "from": [
-     "page/SpanishHome",
-     "screen/studyPage"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishPaperView.swift"
-    ]
-   },
-   {
-    "id": "page/OralDetail",
-    "label": "Spanish › Oral practice › Oral Detail",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Oral",
-     "Oral Detail"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/EnglishMdPage",
-      "label": "English Md"
-     }
-    ],
-    "from": [
-     "page/OralPracticePage",
-     "page/SpanishHome",
-     "screen/oralPage"
-    ],
-    "files": [
-     "Sources/Spanish/OralViews.swift"
-    ]
-   },
-   {
-    "id": "page/OralAddSheet",
-    "label": "Oral Add (over Spanish › Oral practice)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Oral",
-     "Oral Add"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/SpanishHome",
-     "screen/oralPage"
-    ],
-    "files": [
-     "Sources/Spanish/OralViews.swift"
-    ]
-   },
-   {
-    "id": "page/PrinterCameraSetup",
-    "label": "Printer Camera Setup (over Printer)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Settings",
-     "Smart Home",
-     "Printer Camera Setup"
-    ],
-    "presses": 4,
-    "viaLink": true,
-    "from": [
-     "screen/printer"
-    ],
-    "files": [
-     "Sources/Printer/PrinterScreen.swift"
-    ]
-   },
-   {
-    "id": "page/TimelapsePlayer",
-    "label": "Timelapse Player (over Printer)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Settings",
-     "Smart Home",
-     "Timelapse Player"
-    ],
-    "presses": 4,
-    "viaLink": true,
-    "from": [
-     "screen/printer"
-    ],
-    "files": [
-     "Sources/Printer/PrinterScreen.swift"
-    ]
-   },
-   {
-    "id": "page/BrandPage",
-    "label": "Money › Brand",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Money",
-     "Brand"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/money"
-    ],
-    "files": [
-     "Sources/Money/BrandsView.swift"
-    ]
-   },
-   {
-    "id": "page/ReportPage",
-    "label": "Reports › Report",
-    "group": "Opened from a page",
-    "how": null,
-    "presses": null,
-    "from": [
-     "screen/reports"
-    ],
-    "files": [
-     "Sources/Reports/ReportPage.swift"
-    ]
-   },
-   {
-    "id": "page/FocusModesEditor",
-    "label": "Focus Modes Editor (over Notifications)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Notifications",
-     "Focus Modes Editor"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/notices"
-    ],
-    "files": [
-     "Sources/Notices/FocusModesView.swift"
-    ]
-   },
-   {
-    "id": "page/LaptopChatReader",
-    "label": "Earlier Conversations (over Today) › Laptop Chat Reader",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Earlier Conversations",
-     "Laptop Chat Reader"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EarlierConversations"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/ReviewView",
-    "label": "Review (over Inbox › Deck)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Deck",
-     "Review"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/CramView",
-     "page/DeckView"
-    ],
-    "files": [
-     "Sources/Study/ReviewView.swift"
-    ]
-   },
-   {
     "id": "page/EnglishQuoteFinder",
-    "label": "English Quote Finder (over Inbox › English Home)",
+    "label": "English Quote Finder (over Inbox › Map)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
      "Study",
-     "English Home",
+     "Map",
      "English Quote Finder"
     ],
     "presses": 3,
@@ -10187,12 +13655,12 @@
    },
    {
     "id": "page/EnglishP1TextPage",
-    "label": "Inbox › English Home › English P1Text",
+    "label": "Inbox › Map › English P1Text",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "English Home",
+     "Map",
      "English P1Text"
     ],
     "presses": 3,
@@ -10212,12 +13680,12 @@
    },
    {
     "id": "page/EnglishMdPage",
-    "label": "Inbox › English Home › English Md",
+    "label": "Inbox › Map › English Md",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "English Home",
+     "Map",
      "English Md"
     ],
     "presses": 3,
@@ -10233,12 +13701,12 @@
    },
    {
     "id": "page/EnglishP1AddText",
-    "label": "English P1Add Text (over Inbox › English Home)",
+    "label": "English P1Add Text (over Inbox › Map)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
      "Study",
-     "English Home",
+     "Map",
      "English P1Add Text"
     ],
     "presses": 3,
@@ -10252,12 +13720,12 @@
    },
    {
     "id": "page/EnglishTermsPage",
-    "label": "Inbox › English Home › English Terms",
+    "label": "Inbox › Map › English Terms",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "English Home",
+     "Map",
      "English Terms"
     ],
     "presses": 3,
@@ -10271,12 +13739,12 @@
    },
    {
     "id": "page/EnglishGuidePage",
-    "label": "Inbox › English Home › English Guide",
+    "label": "Inbox › Map › English Guide",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "English Home",
+     "Map",
      "English Guide"
     ],
     "presses": 3,
@@ -10290,12 +13758,12 @@
    },
    {
     "id": "page/EnglishEssayPage",
-    "label": "Inbox › English Home › English Essay",
+    "label": "Inbox › Map › English Essay",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "English Home",
+     "Map",
      "English Essay"
     ],
     "presses": 3,
@@ -10310,12 +13778,12 @@
    },
    {
     "id": "page/EnglishWritePage",
-    "label": "Inbox › English Home › English Write",
+    "label": "Inbox › Map › English Write",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "English Home",
+     "Map",
      "English Write"
     ],
     "presses": 3,
@@ -10336,243 +13804,6 @@
     ],
     "files": [
      "Sources/English/EnglishWriteViews.swift"
-    ]
-   },
-   {
-    "id": "page/EconWriteView",
-    "label": "Inbox › Econ Home › Econ Write",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Econ Home",
-     "Econ Write"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EconHome"
-    ],
-    "files": [
-     "Sources/Study/EconPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/EconEssayView",
-    "label": "Inbox › Econ Home › Econ Essay",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Econ Home",
-     "Econ Essay"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EconHome"
-    ],
-    "files": [
-     "Sources/Study/EconPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/EconDiagramView",
-    "label": "Inbox › Econ Home › Econ Diagram",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Econ Home",
-     "Econ Diagram"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EconHome"
-    ],
-    "files": [
-     "Sources/Study/EconPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/EconDrillView",
-    "label": "Inbox › Econ Home › Econ Drill",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Econ Home",
-     "Econ Drill"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/EconHome"
-    ],
-    "files": [
-     "Sources/Study/EconPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/MathsPrepRedoView",
-    "label": "Inbox › Maths Prep Home › Maths Prep Redo",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Maths Prep Home",
-     "Maths Prep Redo"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/MathsPrepHome"
-    ],
-    "files": [
-     "Sources/Study/Maths/MathsPrepRedoView.swift"
-    ]
-   },
-   {
-    "id": "page/PhysicsRunView",
-    "label": "Inbox › Physics Paper1 › Physics Run",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Physics Paper1",
-     "Physics Run"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/BookletPane",
-      "label": "Booklet Pane"
-     }
-    ],
-    "from": [
-     "page/PhysicsPaper1View"
-    ],
-    "files": [
-     "Sources/Study/PhysicsPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/Physics1BView",
-    "label": "Inbox › Physics Paper1 › Physics1B",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Physics Paper1",
-     "Physics1B"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     }
-    ],
-    "from": [
-     "page/PhysicsPaper1View"
-    ],
-    "files": [
-     "Sources/Study/PhysicsPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/MistakesWalk",
-    "label": "Inbox › Mistakes › Mistakes Walk",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Mistakes",
-     "Mistakes Walk"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     }
-    ],
-    "from": [
-     "page/MistakesGo",
-     "page/MistakesView"
-    ],
-    "files": [
-     "Sources/Study/MistakesView.swift"
-    ]
-   },
-   {
-    "id": "page/MistakesGo",
-    "label": "Inbox › Cram › Mistakes Go",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Cram",
-     "Mistakes Go"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/MistakesWalk",
-      "label": "Mistakes Walk"
-     },
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     }
-    ],
-    "from": [
-     "page/CramView"
-    ],
-    "files": [
-     "Sources/Study/MistakesView.swift"
-    ]
-   },
-   {
-    "id": "page/SpanishChatView",
-    "label": "Spanish Chat (over Inbox › Spanish Guide)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Spanish Guide",
-     "Spanish Chat"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
-      "to": "page/SpanishFileSheet",
-      "label": "Spanish File"
-     },
-     {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
-     }
-    ],
-    "from": [
-     "page/SpanishGuideView"
-    ],
-    "files": [
-     "Sources/Spanish/SpanishChatView.swift"
     ]
    },
    {
@@ -10641,13 +13872,33 @@
     ]
    },
    {
+    "id": "page/MailPeek",
+    "label": "Mail Person (over Mail) › Mail Peek",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Mail",
+     "Mail Person",
+     "Mail Peek"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/MailPersonSheet"
+    ],
+    "files": [
+     "Sources/Mail/MailPeople.swift"
+    ]
+   },
+   {
     "id": "page/BookletPane",
-    "label": "Booklet Pane (over Inbox › Physics Paper1 › Physics Run)",
+    "label": "Booklet Pane (over A class › Physics Run)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
-     "Study",
-     "Physics Paper1",
+     "Subjects",
+     "a class",
      "Physics Run",
      "Booklet Pane"
     ],
@@ -10658,6 +13909,84 @@
     ],
     "files": [
      "Sources/Study/BookletPane.swift"
+    ]
+   },
+   {
+    "id": "page/SpanishChatView",
+    "label": "Spanish Chat (over A class › Study › Spanish Guide)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Spanish Guide",
+     "Spanish Chat"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpanishAddCardSheet",
+      "label": "Spanish Add Card"
+     },
+     {
+      "to": "page/SpanishFileSheet",
+      "label": "Spanish File"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     }
+    ],
+    "from": [
+     "page/SpanishGuideView"
+    ],
+    "files": [
+     "Sources/Spanish/SpanishChatView.swift"
+    ]
+   },
+   {
+    "id": "page/CaptureSheet",
+    "label": "Capture (over Sticky Editor (over Sticky notes))",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Sticky notes",
+     "Sticky Editor",
+     "Capture"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/StickyEditor"
+    ],
+    "files": [
+     "Sources/Common/CaptureSheet.swift"
+    ]
+   },
+   {
+    "id": "page/FocusModesEditor",
+    "label": "Focus Modes Editor (over Focus Modes (over Notifications))",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Notifications",
+     "Focus Modes",
+     "Focus Modes Editor"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/FocusModesSheet"
+    ],
+    "files": [
+     "Sources/Notices/FocusModesView.swift"
     ]
    },
    {

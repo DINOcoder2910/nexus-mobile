@@ -21,6 +21,8 @@ final class NexusStore {
 
     /// The last edit, for the undo bar.
     var toast: Toast?
+    /// Sheets up in this window that show the undo bar themselves (SheetUndoBar): the window's own stays away meanwhile.
+    var sheetBars = 0
     /// An edit's Actions log line being written (NexusStore+Actions.swift), by its bar, so the bar's Undo marks it undone there.
     @ObservationIgnored var recorded: [UUID: Task<String?, Never>] = [:]
     /// An edit that could not be made, shown as an alert.
@@ -106,6 +108,8 @@ final class NexusStore {
         var record = false
         /// Open the board's tutor panel once it has arrived (Learn's "Work it out with the tutor on a board", LearnWeb.swift).
         var tutor = false
+        /// The bank's questions this one is among: Previous and Next question on the board (BoardController+Run.swift).
+        var run: QuestionRun? = nil
     }
 
     struct Toast: Identifiable, Equatable {
@@ -171,7 +175,8 @@ final class NexusStore {
         })
         observers.append(nc.addObserver(forName: Self.readAgain, object: nil, queue: .main) { [weak self] n in
             guard let self, (n.object as AnyObject?) !== self else { return }
-            reloadIfChanged()
+            // (files no task screen reads may have come: a recording, a deck)
+            if !reloadIfChanged() { filesRead += 1 }
         })
         observers.append(nc.addObserver(forName: Self.folderChanged, object: nil, queue: .main) { [weak self] n in
             guard let self, (n.object as AnyObject?) !== self else { return }
@@ -179,6 +184,14 @@ final class NexusStore {
             folder = url; pickedFolder = picked
             reload()
         })
+    }
+
+    /// A store of made-up tasks for the Parts gallery (PartsGallery.swift): it reads no folder and follows no other store.
+    init(example: Snapshot) {
+        folder = example.root
+        pickedFolder = false
+        today = Days.today()
+        snapshot = example
     }
 
     deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }
@@ -215,11 +228,15 @@ final class NexusStore {
     /// Reads the folder again (after an edit, on coming back to the app, or when the files changed underneath).
     func reload() { reload(fresh: true) }
 
+    /// The folder read again after this window's own edit of the tasks: nothing but task files changed.
+    private func tasksWritten() { reload(fresh: true, tasksOnly: true) }
+
     /// `fresh`: read the files even when another store just read them at the same fingerprint (after this store's own edit, which
     /// may not move a file's size or time); otherwise the shared read is taken.
-    private func reload(fresh: Bool, stamp known: String? = nil) {
+    private func reload(fresh: Bool, stamp known: String? = nil, tasksOnly: Bool = false) {
         let t0 = Date()
         readCount += 1
+        if !tasksOnly { filesRead += 1 }
         today = Days.today()
         let got = Self.sharedRead(folder, fresh: fresh, stamp: known)
         snapshot = got.0
@@ -232,7 +249,9 @@ final class NexusStore {
         onReload?()
     }
 
-    @ObservationIgnored private var readCount = 0
+    /// Goes up at each read of the folder but the one after this window's own task edit, so what only follows other files (the
+    /// notebooks, the languages' study, the decks, how many recordings wait) isn't looked at again for every tick.
+    private(set) var filesRead = 0
 
     /// The last read of the folder, shared by every store (each window has one, and the app one more): after a change each store
     /// used to read and parse every task file again on the main thread, one after the other (three reads in a row in his iPad's
@@ -257,7 +276,7 @@ final class NexusStore {
     /// removed. The sidebar and a notebook's page asked for them on every redraw, and with many notebooks (a OneNote import) reading
     /// them is a walk of hundreds of folders on the main thread (the Nov 14 freeze after coming back to the app).
     func notebooks() -> [Notebook] {
-        let key = "\(folder.path)|\(notebooksVersion)|\(readCount)"
+        let key = "\(folder.path)|\(notebooksVersion)|\(filesRead)"
         if let c = treeCache, c.key == key { return c.tree }
         let tree = Notebook.list(folder)
         treeCache = (key, tree)
@@ -267,11 +286,27 @@ final class NexusStore {
     /// Cheap check for another writer; reloads only when something changed. True when the files changed.
     @discardableResult
     func reloadIfChanged() -> Bool {
-        let now = DataFolder.fingerprint(folder)
+        take(DataFolder.fingerprint(folder))
+    }
+
+    /// `reloadIfChanged` with the files looked at off the main thread, for the look every few seconds while the app is open. A read
+    /// made meanwhile (an edit here) is newer than what was looked at: then this look is dropped.
+    @MainActor
+    func lookForChanges() async -> Bool {
+        let root = folder, reads = readCount
+        let now = await Task.detached(priority: .utility) { DataFolder.fingerprint(root) }.value
+        guard root == folder, reads == readCount else { return false }
+        return take(now)
+    }
+
+    private func take(_ now: String) -> Bool {
         let changed = now != fingerprint
         if changed || Days.today() != today { reload(fresh: false, stamp: now) }
         return changed
     }
+
+    /// Every read of the folder, of any kind.
+    @ObservationIgnored private var readCount = 0
 
     func useFolder(_ url: URL) {
         do { try FolderAccess.pick(url) } catch { problem = "Couldn't keep access to that folder: \(error.localizedDescription)"; return }
@@ -321,8 +356,10 @@ final class NexusStore {
     private func perform(_ make: (TaskEditor, Snapshot) throws -> Change) {
         do {
             let c = try make(editor, snapshot)
-            reload()
-            didWrite()
+            tasksWritten()
+            // (the files named: sync then looks at those only and the shared backend takes in those only. Unnamed, every tick made
+            // both go over the whole folder: `Backend.reload` in his iPad's freeze reports, Dec 21 2026)
+            didWrite(touched: c.paths)
             toast = Toast(message: c.message, change: c, offerParent: c.offerParent)
             recordAction(c)
         } catch {
@@ -345,6 +382,13 @@ final class NexusStore {
     func setPlan(_ t: NexusTask, _ plan: [PlanEntry]) { perform { try $0.setPlan(t, plan, in: $1) } }
     /// Moves a planned day (the Planner's drag); `from` nil adds the day.
     func move(_ t: NexusTask, from: String?, to: String) { perform { try $0.move(t, from: from, to: to, in: $1) } }
+    /// Even out: every move as one step (the Planner's Even out the week), with one Undo.
+    func evenOut(_ moves: [WeekPlan.Move]) {
+        let plans = WeekPlan.plans(after: moves).filter { canEdit($0.task) }
+        guard !plans.isEmpty else { toast = Toast(message: "Nothing here can move: it has a time, or no day before its deadline has room"); return }
+        let what: String = plans.count == 1 ? "Moved \"\(plans[0].task.text)\" to a day with room" : "Moved \(plans.count) tasks to days with room"
+        perform { try $0.setPlans(plans, in: $1, message: what) }
+    }
     /// Gives a task a time on a day (planning it that day), or takes the time off (nil): Today's day card.
     func setTime(_ t: NexusTask, on day: String, _ time: String?) {
         var p = t.plan.filter { $0.day != day }
@@ -432,8 +476,8 @@ final class NexusStore {
                     }
                 }
             }
-            reload()
-            didWrite()
+            tasksWritten()
+            didWrite(touched: c.paths)
             // every add's bar (Added.swift): where it went, Open, and the change's own Undo
             let place = parent.map { "“\($0.text)”" } ?? self.workstream(workstream)?.name ?? "the Inbox"
             var bar = Toast(message: Added.words(title, place), change: c)
@@ -491,7 +535,7 @@ final class NexusStore {
             do {
                 try FolderAccess.write(folder.appendingPathComponent(copy), text)
                 reload()
-                didWrite()
+                didWrite(touched: [copy])
                 let name = (copy as NSString).lastPathComponent
                 return TextSaveNote(message: "This file changed on another device while you were editing, so it was left as it is. Your version is saved beside it as “\(name)”.", kept: true)
             } catch {
@@ -501,7 +545,7 @@ final class NexusStore {
         do {
             try FolderAccess.write(url, text)
             reload()
-            didWrite()
+            didWrite(touched: [rel])
             toast = Toast(message: message, change: Change(file: rel, before: before, after: text, message: message))
             return nil
         } catch {
@@ -519,7 +563,7 @@ final class NexusStore {
         do {
             let c = try make(workstreamEditor, snapshot)
             reload()
-            didWrite(listChanged: list)
+            didWrite(listChanged: list, touched: list ? nil : c.paths)
             toast = Toast(message: c.message, change: c)
             recordAction(c)
             return true
@@ -558,7 +602,7 @@ final class NexusStore {
         let was = toast?.id
         do { try editor.undo(c); markRecordedUndone(was); toast = Toast(message: "Undone") } catch { problem = "\(error)" }
         reload()
-        didWrite(listChanged: c.moved != nil || c.created)
+        didWrite(listChanged: c.moved != nil || c.created, touched: c.created ? nil : c.paths)
     }
 
     func tickOfferedParent() {

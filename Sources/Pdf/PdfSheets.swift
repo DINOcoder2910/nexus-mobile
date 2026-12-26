@@ -33,7 +33,7 @@ struct PdfCommentSheet: View {
                     Section("Replies") {
                         ForEach(m.replies) { r in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(r.text).font(.nx(.subheadline))
+                                Text(written: r.text).font(.nx(.subheadline))
                                 Text([r.author, Self.when(r.at)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Kit.muted)
                             }
                             .accessibilityIdentifier("pdf-reply-row")
@@ -158,6 +158,8 @@ struct PdfTextBoxSheet: View {
 /// Sign: draw a signature (the Pencil or a finger), type it, or take a picture of one; it is kept on this device for next time.
 struct PdfSignSheet: View {
     @Environment(\.dismiss) private var dismiss
+    /// signing with a digital ID instead (PdfDigital.swift)
+    var digital: (() -> Void)?
     let done: (Data) -> Void
     enum Way: String, CaseIterable, Identifiable { case draw, type, picture; var id: String { rawValue } }
     @State private var way: Way = .draw
@@ -217,6 +219,12 @@ struct PdfSignSheet: View {
                     Text("On white paper works best.").font(.nx(.caption)).foregroundStyle(Kit.muted)
                 }
                 Toggle("Keep it for next time", isOn: $keep)
+                if let digital {
+                    Button(action: digital) { Label("With a digital ID…", systemImage: "key") }
+                        .softButton().accessibilityIdentifier("pdf-sign-digital")
+                    Text("A drawn signature is a picture. A digital one shows who signed, and shows it when the PDF is changed after.")
+                        .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
                 Spacer(minLength: 0)
             }
             .padding(16)

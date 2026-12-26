@@ -1,4 +1,4 @@
-// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeParts,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
+// covers: Sources/Claude/**, Sources/Calendar/CalendarClaude.swift, NC/{ClaudeChat,ClaudeDo,ClaudeParts,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
 import XCTest
 
 /// Claude on the iPad (Nov 16 2026): Plan with Claude on Today, the conversation as the column beside a screen and as its own screen,
@@ -58,8 +58,7 @@ final class ClaudeChatUITests: XCTestCase {
         sleep(2)
         shot("claude-ipad-column-empty")
 
-        input.tap()
-        input.typeText("What's in my Inbox? Give the field trip form a deadline.")
+        writeWords("What's in my Inbox? Give the field trip form a deadline.", in: "claude-input", app)
         app.buttons["claude-send"].firstMatch.tap()
         // the simulator's on-screen keyboard (a real iPad usually has its keyboard attached): put it away for the screenshots
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
@@ -81,8 +80,7 @@ final class ClaudeChatUITests: XCTestCase {
         column.tap()
         let input = el("claude-input")
         XCTAssertTrue(input.waitForExistence(timeout: 10), "the Claude column didn't open")
-        input.tap()
-        input.typeText("How did my week go?")
+        writeWords("How did my week go?", in: "claude-input", app)
         app.buttons["claude-send"].firstMatch.tap()
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
         if hide.waitForExistence(timeout: 2) { hide.tap() }
@@ -171,5 +169,52 @@ final class ClaudeChatUITests: XCTestCase {
         XCTAssertTrue(chatText.waitForExistence(timeout: 10), "the laptop chat didn't open")
         XCTAssertTrue(chatText.label.contains("Plan the physics homework"), "the laptop chat reads \(chatText.label)")
         shot("claude-ipad-laptop-chat")
+    }
+
+    /// the keyboard was put away by `ask`
+    private var keysHidden = false
+
+    /// Types a message and sends it, once Claude has finished the last one.
+    func ask(_ words: String) {
+        let input = el("claude-input")
+        XCTAssertTrue(input.waitForExistence(timeout: 10), "the conversation didn't open")
+        let send = app.buttons["claude-send"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 20), "Claude is still busy")
+        writeWords(words, in: "claude-input", app, keysHidden: keysHidden)
+        send.tap()
+        let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
+        if hide.waitForExistence(timeout: 2) { hide.tap(); keysHidden = true }
+    }
+
+    func says(_ words: String) -> Bool {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: 30)
+    }
+
+    /// Dec 23: Claude ticks a task at once, its card has Undo, and Undo puts the task back; a calendar event waits for Accept.
+    func testClaudeActsWithUndo() {
+        launch()
+        let column = app.buttons["claude-column"].firstMatch
+        XCTAssertTrue(column.waitForExistence(timeout: 15), "no Claude button in the toolbar")
+        column.tap()
+        ask("Tick the redox worksheet")
+        let undo = app.buttons["change-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 40), "ticking the task gave no card with Undo")
+        XCTAssertTrue(says("is ticked"), "Claude didn't hear that it worked")
+        XCTAssertFalse(app.buttons["change-accept"].firstMatch.exists, "a task change asked for Accept")
+        sleep(1)
+        shot("claude-ipad-did")
+        undo.tap()
+        XCTAssertTrue(el("change-undone").waitForExistence(timeout: 15), "Undo didn't put it back")
+        shot("claude-ipad-did-undone")
+        ask("Is the redox worksheet still open?")
+        XCTAssertTrue(says("it is still open"), "the task isn't open again after Undo")
+
+        ask("Put the dentist in my calendar tomorrow at 3")
+        XCTAssertTrue(app.buttons["change-accept"].firstMatch.waitForExistence(timeout: 30), "the event doesn't wait for Accept")
+        XCTAssertTrue(says("on the card"), "Claude didn't finish")
+        sleep(1)
+        shot("claude-ipad-did-event")
+        app.buttons["change-reject"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["change-accept"].firstMatch.waitForNonExistence(timeout: 10), "Reject left the event waiting")
     }
 }

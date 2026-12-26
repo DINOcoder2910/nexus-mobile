@@ -69,6 +69,18 @@ class ChecklistLookTests: XCTestCase {
         sleep(1)
     }
 
+    /// Slides the list up until `e` stands clear of its foot: the look-alikes card and the days before can put it below the screen, where
+    /// the list builds no row.
+    func slideTasks(to e: XCUIElement) -> Bool {
+        let list = el("tasks")
+        for _ in 0..<12 {
+            if e.waitForExistence(timeout: 1), e.isHittable, e.frame.maxY < app.windows.firstMatch.frame.maxY - 110 { return true }
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7))
+            from.press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        return e.exists && e.isHittable
+    }
+
     /// The panel's ⋯ for the n-th subtask line, then one of its choices.
     func menu(_ n: Int, _ choice: String) {
         let m = all("check-menu").element(boundBy: n)
@@ -99,7 +111,7 @@ class ChecklistLookTests: XCTestCase {
         // the physics sheet's panel: its PDF, and its checklist
         openTasks()
         let card = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Physics HW sheet")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 5), "no Physics HW sheet card")
+        XCTAssertTrue(slideTasks(to: card), "no Physics HW sheet card")
         card.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the panel didn't open")
         XCTAssertTrue(el("panel-write-on").waitForExistence(timeout: 5), "no Write on it for the sheet the task points at")

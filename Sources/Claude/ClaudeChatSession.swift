@@ -3,7 +3,7 @@ import NexusCore
 
 /// One line of a conversation as the screen shows it.
 struct ChatItem: Identifiable, Codable, Equatable {
-    enum Kind: String, Codable { case user, claude, lookup, change, note }
+    enum Kind: String, Codable { case user, claude, lookup, change, note, did }
     enum State: String, Codable { case pending, accepted, rejected, failed, undone, stale }
 
     var id = UUID()
@@ -24,12 +24,23 @@ struct ChatItem: Identifiable, Codable, Equatable {
     var auto = false
     /// A note that offers Try again.
     var retry = false
+    /// Something Claude did in Nexus (`did`, ClaudeDo): where ("Tasks"), what takes it back, and for a calendar change its events and the
+    /// tool to run on Accept. All optional, so a conversation kept by an older version still reads.
+    var area: String?
+    var undo: ClaudeDo.Undo?
+    var rows: [String]?
+    var tool: String?
+    var input: String?
+
+    /// A card waiting for Accept or Reject.
+    var waits: Bool { (kind == .change || kind == .did) && state == .pending }
 }
 
 /// A conversation with Claude (the laptop's Claude panel). There are a few, by key, as on the laptop: `main`, opened from the sidebar, the
 /// Claude button and Plan with Claude, and `apps` for Applications. Each keeps its messages, its model and its plan-mode session, and is
-/// shared by every window. A turn goes round until Claude stops asking to look things up (at most 6 rounds); edits and new files wait as
-/// cards for Accept or Reject; the next message tells Claude what was decided. It is kept on the device (Application Support), never in
+/// shared by every window. A turn goes round until Claude stops looking things up and doing things (at most ClaudeChat.maxRounds);
+/// what it does in Nexus (ClaudeDo: tasks, the second brain, web tabs) runs at once and shows as a card with Undo; edits, new files and
+/// calendar changes wait as cards for Accept or Reject; the next message tells Claude what was decided. It is kept on the device (Application Support), never in
 /// the data folder.
 @MainActor
 @Observable
@@ -60,6 +71,11 @@ final class ClaudeConversation {
     @ObservationIgnored private var accepted: [String] = []
     @ObservationIgnored private var rejected: [String] = []
     @ObservationIgnored private var failed: [String] = []
+    @ObservationIgnored private var undone: [String] = []
+    /// what the last round's tools answered when the turn broke off before Claude read it: goes with the next message
+    @ObservationIgnored private var unread = ""
+    /// cards whose Accept or Undo is running
+    private var working: Set<UUID> = []
     @ObservationIgnored private var lastPrompt: (shown: String, prompt: String)?
 
     init(key: String) {
@@ -69,7 +85,7 @@ final class ClaudeConversation {
     }
 
     var isEmpty: Bool { items.isEmpty }
-    var pendingCount: Int { items.filter { $0.kind == .change && $0.state == .pending }.count }
+    var pendingCount: Int { items.filter(\.waits).count }
     /// A short name for the conversation (its first message).
     var title: String { items.first { $0.kind == .user }.map { String($0.text.prefix(60)) } ?? "New conversation" }
 
@@ -104,11 +120,12 @@ final class ClaudeConversation {
         } : nil
         let ctx = ClaudeChat.context(looking: looking, today: store.today, now: Self.clock(), workstreams: ws, inboxOpen: first ? p.openCount(nil) : nil,
                                      freeIds: ClaudeChat.freeIds(4, taken: Set(s.tasks.keys)), extra: context?())
-        let decided = ClaudeChat.decisions(accepted: accepted, rejected: rejected, failed: failed)
-        accepted = []; rejected = []; failed = []
+        let decided = ClaudeChat.decisions(accepted: accepted, rejected: rejected, failed: failed, undone: undone)
+        accepted = []; rejected = []; failed = []; undone = []
         var blocks: [ClaudeBlock] = []
         for d in pics { blocks.append(.image(mediaType: "image/jpeg", base64: d.base64EncodedString())) }
-        blocks.append(.text(ctx + decided + prompt))
+        blocks.append(.text(ctx + decided + unread + prompt))
+        unread = ""
         history.append(ClaudeMessage(role: "user", content: blocks))
         busy = true
         status = plan == nil ? "Thinking" : "Working on your day"
@@ -131,7 +148,7 @@ final class ClaudeConversation {
     func clear() {
         guard !busy else { return }
         if !items.isEmpty { ClaudeArchive.add(key: key, file: file()) }
-        items = []; history = []; sessionId = nil; accepted = []; rejected = []; failed = []; draft = ""; lastPrompt = nil
+        items = []; history = []; sessionId = nil; accepted = []; rejected = []; failed = []; undone = []; unread = ""; draft = ""; lastPrompt = nil
         bump(); save()
     }
 
@@ -152,12 +169,17 @@ final class ClaudeConversation {
         let ws = ClaudeChat.Workspace(root: store.folder, read: FolderAccess.read)
         let rules = (try? FolderAccess.read(store.folder.appendingPathComponent(ClaudeRules.file))).flatMap { $0.isEmpty ? nil : $0 }
         // Settings › Claude chat › Answers with Nexus parts (on unless turned off): the ```ui words in the prompt
-        let system = ClaudeChat.system(rules: rules, device: Device.name, parts: UserDefaults.standard.object(forKey: "claude.parts") as? Bool ?? true)
+        let system = ClaudeChat.system(rules: rules, device: Device.name, parts: UserDefaults.standard.object(forKey: "claude.parts") as? Bool ?? true,
+                                       acts: plan == nil, tabs: ClaudeHands.hasTabs)
         let historyBefore = history.count - 1
         var retriedEdits = false
-        for round in 0..<6 {
+        // what ran in this turn, for the next message when the turn breaks off (Try again must not do it twice)
+        var ran: [String] = []
+        for round in 0..<ClaudeChat.maxRounds {
             streaming = ""
-            let req = ClaudeRequest(model: model, system: system, messages: Self.trimmed(history), maxTokens: 4096, sessionId: sessionId)
+            var req = ClaudeRequest(model: model, system: system, messages: Self.trimmed(history), maxTokens: 4096, sessionId: sessionId)
+            // (planning a day writes to the plan by itself, so it stays on the Plan / API switch)
+            if plan == nil { req.part = "ask" }
             let reply: ClaudeReply
             do {
                 reply = try await Self.ask(req) { [weak self] piece in
@@ -166,6 +188,7 @@ final class ClaudeConversation {
             } catch {
                 // the turn's messages go, so Try again starts clean
                 if history.count > historyBefore { history.removeSubrange(historyBefore...) }
+                accepted += ran.filter { !undone.contains($0) }
                 items.append(ChatItem(kind: .note, text: (error as? ClaudeError)?.message ?? error.localizedDescription, retry: true))
                 return
             }
@@ -174,6 +197,7 @@ final class ClaudeConversation {
             streaming = ""
             var lookups: [ClaudeChat.Action] = []
             var unusable: [ChatItem] = []
+            var results: [String] = []
             for piece in ClaudeChat.parse(reply.text) {
                 switch piece {
                 case .text(let t):
@@ -181,6 +205,13 @@ final class ClaudeConversation {
                 case .action(let a) where a.isLookup:
                     lookups.append(a)
                     items.append(ChatItem(kind: .lookup, text: a.label))
+                case .action(.act(let tool, let json)):
+                    if reply.stopped || Task.isCancelled { failed.append("\(tool) (stopped before it ran)"); continue }
+                    if plan != nil { results.append(ClaudeDo.result(tool, "Not while planning the day: use <edit>.")); continue }
+                    status = ClaudeDo.line(tool, json)
+                    let (text, did) = await act(tool, json)
+                    results.append(ClaudeDo.result(tool, text))
+                    if let did { ran.append(did) }
                 case .action(let a):
                     let path = a.path ?? ""
                     let pr = ws.propose(a, id: UUID().uuidString, takenIds: ClaudeChat.idsOutside(path, in: store.snapshot))
@@ -200,13 +231,45 @@ final class ClaudeConversation {
             }
             bump()
             if reply.stopped { items.append(ChatItem(kind: .note, text: "Stopped.")); return }
-            if lookups.isEmpty && (unusable.isEmpty || retriedEdits) { return }
-            if round == 5 { items.append(ChatItem(kind: .note, text: "Claude looked things up six times without finishing; ask again to go on.")); return }
+            if lookups.isEmpty && results.isEmpty && (unusable.isEmpty || retriedEdits) { return }
             if !unusable.isEmpty { retriedEdits = true }
-            var answers = lookups.map { ws.answer($0) }
+            var answers = results + lookups.map { ws.answer($0) }
             answers += unusable.map { "<result of=\"edit \($0.path ?? "")\">\nNot usable: \($0.problem ?? "")\n</result>" }
-            status = lookups.first.map { Self.doing($0) } ?? "Trying the change again"
+            status = lookups.first.map { Self.doing($0) } ?? (results.isEmpty ? "Trying the change again" : "Thinking")
+            let stopped = Task.isCancelled
+            if stopped || round == ClaudeChat.maxRounds - 1 {
+                unread = answers.joined(separator: "\n\n") + "\n\n"
+                items.append(ChatItem(kind: .note, text: stopped ? "Stopped." : "Claude went round twelve times without finishing; ask again to go on."))
+                return
+            }
             history.append(.user(answers.joined(separator: "\n\n")))
+        }
+    }
+
+    /// Runs one do tag: a look-up shows as its line, a change that ran as a card with Undo, a calendar change as a card that waits. The
+    /// answer is what Claude is told, and what was done (nil when nothing changed).
+    private func act(_ tool: String, _ json: String) async -> (text: String, did: String?) {
+        do {
+            if ClaudeDo.asks.contains(tool) {
+                let p = try await AppServices.calendar.claudeProposal(tool, try ClaudeDo.input(json))
+                var item = ChatItem(kind: .did, text: p.words, state: .pending)
+                item.area = "Calendar"; item.rows = p.rows; item.tool = tool; item.input = json
+                items.append(item)
+                bump()
+                return ("On a card, waiting for his Accept: \(p.words): \(p.rows.joined(separator: "; "))", nil)
+            }
+            let done = try await ClaudeHands.run(tool, json)
+            if let c = done.card {
+                var item = ChatItem(kind: .did, text: c.words, state: .accepted)
+                item.area = c.area; item.undo = c.undo
+                items.append(item)
+            } else if ClaudeDo.reads.contains(tool) {
+                items.append(ChatItem(kind: .lookup, text: ClaudeDo.line(tool, json)))
+            }
+            bump(); save()
+            return (done.text, done.card?.words)
+        } catch {
+            return ("It didn't work: \(error)", nil)
         }
     }
 
@@ -222,6 +285,7 @@ final class ClaudeConversation {
         case .list(let p): return "Looking in " + (p.isEmpty ? "the data folder" : p)
         case .search(let q): return "Searching for “\(q)”"
         case .edit(let p, _, _), .write(let p, _): return "Writing a change to " + p
+        case .act(let tool, let json): return ClaudeDo.line(tool, json)
         }
     }
 
@@ -242,6 +306,7 @@ final class ClaudeConversation {
     // MARK: deciding
 
     func accept(_ id: UUID) {
+        if items.contains(where: { $0.id == id && $0.kind == .did }) { Task { await acceptEvent(id) }; return }
         guard let i = items.firstIndex(where: { $0.id == id }), items[i].state == .pending, let path = items[i].path else { return }
         let store = AppServices.store
         if let why = store.snapshot.readOnlyReason { fail(i, why); return }
@@ -277,14 +342,55 @@ final class ClaudeConversation {
     func reject(_ id: UUID) {
         guard let i = items.firstIndex(where: { $0.id == id }), items[i].state == .pending else { return }
         items[i].state = .rejected
-        rejected.append(items[i].path ?? "")
+        rejected.append(items[i].path ?? ([items[i].text] + (items[i].rows ?? [])).joined(separator: "; "))
         bump(); save()
     }
 
-    func acceptAll() { for it in items where it.kind == .change && it.state == .pending { accept(it.id) } }
+    func acceptAll() { for it in items where it.waits { accept(it.id) } }
+
+    /// An accepted calendar change, made: its card then says what it did, with Undo.
+    private func acceptEvent(_ id: UUID) async {
+        guard !working.contains(id), let it = items.first(where: { $0.id == id }), it.state == .pending, let tool = it.tool else { return }
+        working.insert(id)
+        defer { working.remove(id); bump(); save() }
+        do {
+            let made = try await AppServices.calendar.claudeMake(tool, try ClaudeDo.input(it.input ?? ""))
+            guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+            items[i].state = .accepted
+            items[i].undo = ClaudeDo.Undo(calendar: made.undo)
+            items[i].text = made.words
+            if tool != "calendar_add" || (it.rows?.count ?? 0) < 2 { items[i].rows = nil }
+            accepted.append(made.words)
+        } catch {
+            guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+            items[i].state = .failed
+            items[i].problem = "\(error)"
+            failed.append("\(it.text): \(error)")
+        }
+    }
+
+    /// Takes back something Claude did. When it can't, the card says why and keeps its Undo.
+    private func undoDid(_ id: UUID) async {
+        guard !working.contains(id), let it = items.first(where: { $0.id == id }), it.state == .accepted, let u = it.undo else { return }
+        working.insert(id)
+        defer { working.remove(id); bump(); save() }
+        do {
+            let kept = try await ClaudeHands.undo(u)
+            guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+            items[i].state = .undone
+            items[i].problem = kept
+            items[i].undo = nil
+            accepted.removeAll { $0 == it.text }
+            undone.append(it.text)
+        } catch {
+            guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+            items[i].problem = "\(error)"
+        }
+    }
 
     /// Puts an accepted change back, if the file still holds what it wrote (a new file is removed).
     func undo(_ id: UUID) {
+        if items.contains(where: { $0.id == id && $0.kind == .did }) { Task { await undoDid(id) }; return }
         guard let i = items.firstIndex(where: { $0.id == id }), items[i].state == .accepted, let path = items[i].path else { return }
         let store = AppServices.store
         let url = store.folder.appendingPathComponent(path)
@@ -357,7 +463,9 @@ final class ClaudeConversation {
     private func load() {
         guard !ClaudeDemo.active, let d = try? Data(contentsOf: url), var f = try? JSONDecoder().decode(File.self, from: d) else { return }
         // a change left waiting when the app closed can't be accepted any more (the file may have changed)
-        for i in f.items.indices where f.items[i].kind == .change && f.items[i].state == .pending {
+        for i in f.items.indices where f.items[i].waits {
+            // (a calendar change is worked out again on Accept, so it still can be)
+            if f.items[i].kind == .did { continue }
             f.items[i].state = .stale; f.items[i].problem = "Not decided before Nexus closed; ask Claude again."
         }
         apply(f)

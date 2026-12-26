@@ -65,6 +65,9 @@ class HideFiltersTests: XCTestCase {
         launch(dark: dark)
         goTasks()
         XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
+        // the filters are one panel (Dec 23 2026): the places, the tags, the order
+        XCTAssertTrue(el("tasks-filter").waitForExistence(timeout: 8), "no Filter")
+        el("tasks-filter").tap()
         XCTAssertTrue(el("subject-chips").waitForExistence(timeout: 8), "no subject chips")
 
         // Hide… a place: its tasks leave the list, a struck-through chip stays
@@ -74,6 +77,9 @@ class HideFiltersTests: XCTestCase {
         let first = starts("hide-ws-")
         XCTAssertTrue(first.waitForExistence(timeout: 4), "Hide… lists no places")
         first.tap()
+        sleep(1)
+        shot("hide-panel-\(mode)")
+        el("filter-done").tap()
         sleep(1)
         let hidden = starts("chip-hidden-ws-")
         XCTAssertTrue(hidden.waitForExistence(timeout: 4), "no struck-through chip for the hidden place")
@@ -103,13 +109,7 @@ class HideFiltersTests: XCTestCase {
             XCTAssertTrue(el("lens-Done").waitForExistence(timeout: 4), "the Done tab didn't come back")
         }
 
-        // the struck chip shows the place again (on the iPhone the chips are one line that slides, and it stands at the end)
-        if phone {
-            let line = el("subject-chips")
-            var slides = 0
-            // (by frames: asking whether a chip off the screen can be tapped is an error of its own)
-            while hidden.frame.maxX > line.frame.maxX && slides < 8 { line.swipeLeft(velocity: .slow); slides += 1; sleep(1) }
-        }
+        // the struck chip shows the place again
         hidden.tap()
         sleep(1)
         XCTAssertFalse(starts("chip-hidden-ws-").exists, "still hidden after a tap on its chip")
