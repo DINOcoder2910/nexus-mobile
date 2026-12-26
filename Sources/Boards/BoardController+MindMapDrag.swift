@@ -78,6 +78,7 @@ extension BoardController {
             content.items[i] = d.start.with("x", .number(d.start.x + Double(dx))).with("y", .number(d.start.y + Double(dy)))
             mapView(d.item)?.frame.origin = CGPoint(x: CGFloat(content.items[i].x) + offset.x, y: CGFloat(content.items[i].y) + offset.y)
             paintLinks()
+            arrowsMoved([d.item])
             return
         }
         ghost.transform = CGAffineTransform(translationX: dx, y: dy)

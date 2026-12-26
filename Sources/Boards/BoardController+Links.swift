@@ -234,7 +234,7 @@ extension BoardController {
         defer { CATransaction.commit() }
         let o = linkOverlay
         o.begin()
-        let all = linkItems
+        let all = linkItems.filter { !BoardArrows.isArrow($0) } // (an arrow draws itself: BoardController+Arrows.swift)
         let vis = view.bounds
         let now = Date()
         links.flash = links.flash.filter { $0.value > now }

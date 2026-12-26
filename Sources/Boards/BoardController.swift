@@ -117,6 +117,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let cards = CardsOnBoard()
     /// the tinted boxes that group things (BoardController+Sections.swift)
     let sections = SectionsOnBoard()
+    /// the links drawn as arrows (BoardController+Arrows.swift)
+    let arrows = ArrowsOnBoard()
     /// the mind maps (BoardController+MindMap.swift)
     let maps = MindMapsOnBoard()
     var strokeCount = 0
@@ -261,6 +263,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         view.insertSubview(overWorld, aboveSubview: canvas)
         setUpCards()
         setUpSections()
+        setUpArrows()
 
         if !openInBackground() { load() }
         canvas.delegate = self
@@ -409,6 +412,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         if presentedViewController == nil {
             endWriting()
             endMapTyping()
+            endArrowNaming(keep: true)
             closeCardEditor()
             writingPane?.close()
         }
@@ -607,6 +611,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         placeBlankCovers()
         cardsDrawn()
         drawSections()
+        drawArrows()
         showSelection()
         updateContentSize()
         syncWorld()
@@ -616,13 +621,14 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     func showSelection() {
         mapsFollowSelection()
+        placeArrowTools()
         guard let id = selected, let it = content.items.first(where: { $0.id == id }) else {
             selection.isHidden = true
             placeSectionTools()
             return
         }
         placeSectionTools()
-        if BoardSections.isSection(it) { selection.isHidden = true; return } // (its own handles)
+        if BoardSections.isSection(it) || BoardLinks.isLink(it) { selection.isHidden = true; return } // (their own handles)
         selection.isHidden = MindMap.isMap(it) // (its picked node has a ring instead)
         selection.resizable = it.type != "pdf" && !readOnly
         selection.show(box(of: it).offsetBy(dx: offset.x, dy: offset.y), zoom: canvas.zoomScale)
@@ -673,6 +679,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         writing?.place()
         cardsFollowView()
         sectionsFollowView()
+        arrowsFollowView()
         placeMapTools()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
@@ -704,6 +711,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         for v in itemViews.values { (v as? TextBlockView)?.setRenderScale(z) }
         sharpenCards()
         sharpenSections()
+        sharpenArrows()
         sharpenMaps()
     }
 
@@ -740,6 +748,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             if inkTrail.count > 40 { inkTrail.removeFirst(inkTrail.count - 40) }
         }
         noteInk()
+        arrowInkChanged()
         // (each look at `drawing.strokes` makes a list of every stroke on the board: once here, not five times a stroke)
         var strokes = canvas.drawing.strokes
         let landed = strokes.count == strokeCount + 1

@@ -70,7 +70,7 @@ extension BoardController {
         return BoardSections.Thing(id: it.id, box: s)
     }
 
-    private var sectionThings: [BoardSections.Thing] {
+    var sectionThings: [BoardSections.Thing] {
         content.items.compactMap { BoardSections.isSection($0) ? sectionThing($0) : nil }
     }
 
@@ -316,7 +316,7 @@ extension BoardController {
     // MARK: with the hand
 
     /// The finger draws here: it never takes a section.
-    private var fingerDraws: Bool { canvas.drawingGestureRecognizer.isEnabled && canvas.drawingPolicy == .anyInput }
+    var fingerDraws: Bool { canvas.drawingGestureRecognizer.isEnabled && canvas.drawingPolicy == .anyInput }
 
     /// A title's place on the board; a finger's reach round it is added by `sectionTab(at:)`.
     func tabRect(_ it: BoardItem) -> CGRect {
@@ -393,7 +393,7 @@ extension BoardController {
             guard let i = content.items.firstIndex(where: { $0.id == it.id }) else { return true }
             let b = g.state == .cancelled || g.state == .failed ? BoardSections.box(from) : BoardSections.resized(BoardSections.box(from), edge, Double(dx), Double(dy))
             content.items[i] = it.with("x", .number(b.x0)).with("y", .number(b.y0)).with("w", .number(b.w)).with("h", .number(b.h))
-            if !over { drawSection(content.items[i]); placeSectionTools(); return true }
+            if !over { drawSection(content.items[i]); placeSectionTools(); arrowsMoved([it.id]); return true }
             rebuildItems()
             guard b != BoardSections.box(from) else { return true }
             growThenUndo { [weak self] in self?.registerItemsUndo(before, "Resize") }

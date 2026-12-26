@@ -245,7 +245,7 @@ extension BoardController {
         for (id, card) in cards.views {
             if card.setNear(reach.intersects(card.frame)) { textSizes[id] = card.frame.size; moved = true }
         }
-        if moved { showSelection() }
+        if moved { showSelection(); arrowsAgain() }
     }
 
     /// The heights of the cards away from the view, a few at a time so the board never waits for them.
@@ -261,7 +261,7 @@ extension BoardController {
                 if v.measure() { self.textSizes[id] = v.frame.size; moved = true }
                 if CFAbsoluteTimeGetCurrent() > end { break }
             }
-            if moved { self.showSelection(); self.paintLinks() }
+            if moved { self.showSelection(); self.paintLinks(); self.arrowsAgain() }
             if self.cards.views.values.contains(where: { !$0.parts.measured }) { self.measureCards() } else { self.updateContentSize() }
         }
     }
@@ -273,6 +273,7 @@ extension BoardController {
         defer { cards.move?.raised() }
         CardLook.forgetLayouts()
         for (id, v) in cards.views { if let s = v.shown { v.update(s, again: true); textSizes[id] = v.frame.size } }
+        arrowsAgain()
     }
 
     func sharpenCards() {
@@ -509,7 +510,7 @@ final class CardsSpoken: UIView {
                 out.append(e)
             }
             kept = now
-            return out + board.sourceSpoken(in: self) + board.sectionSpoken(in: self) + board.mapSpoken(in: self)
+            return out + board.sourceSpoken(in: self) + board.sectionSpoken(in: self) + board.arrowSpoken(in: self) + board.mapSpoken(in: self)
         }
         set {}
     }

@@ -109,6 +109,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         let t = pan.translation(in: canvas)
         let now = boardPoint(pan)
         let start = CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
+        if let arrow = arrowPanShouldBegin(start) { return arrow } // BoardController+ArrowMaking.swift
         if let section = sectionPanShouldBegin(start) { return section } // BoardController+Sections.swift
         guard !readOnly, let id = selected, let it = content.items.first(where: { $0.id == id }) else { return false }
         if MindMap.isMap(it) { return mapPanShouldBegin(at: start) }
@@ -140,6 +141,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         if recordingTap(p) { return }
         if links.mode { linkTapped(p); return }
         if sectionTapped(p) { return }
+        if arrowTapped(p) { return }
         if cardFootTapped(p) { return }
         guard let it = hitItem(p, pdf: false) else { selected = nil; return }
         tapItem(it, at: p)
@@ -175,6 +177,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
 
     @objc func panned(_ g: UIPanGestureRecognizer) {
         if links.mode || links.band != nil { linkPanned(g); return }
+        if arrowPanned(g) { return }
         if sectionPanned(g) { return }
         if maps.drag != nil || (g.state == .began && selectedMap != nil) { mapPanned(g); return }
         let z = canvas.zoomScale
@@ -316,7 +319,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         guard let md = content.texts[id], md.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               content.items.contains(where: { $0.id == id }) else { return }
         if selected == id { selected = nil }
-        content.items.removeAll { $0.id == id }
+        content.items.removeAll { goesWith(id, $0) }
         content.texts[id] = nil
         rebuildItems()
         changed()
@@ -339,6 +342,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             InsertChoice(title: "Text", symbol: "textformat") { [weak self] in self?.insertText() },
             InsertChoice(title: "Card", symbol: "note.text") { [weak self] in self?.pickCard() },
             InsertChoice(title: "Section", symbol: "square.dashed") { [weak self] in self?.insertSection() },
+            InsertChoice(title: "Arrow", symbol: "arrow.triangle.branch") { [weak self] in self?.insertArrow() },
             InsertChoice(title: "Mind map", symbol: "point.3.connected.trianglepath.dotted") { [weak self] in self?.insertMindMap() },
             InsertChoice(title: "Paste a link", symbol: "link") { [weak self] in self?.pasteLink() },
             InsertChoice(title: "Image…", symbol: "photo") { [weak self] in self?.pickImage() },

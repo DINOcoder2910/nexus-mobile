@@ -93,7 +93,7 @@ extension BoardController {
         if let it = content.items.first(where: { $0.id == id }) {
             // a block with drafts is never removed for being empty: another draft may hold its words
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, BlockDrafts.list(it).isEmpty {
-                content.items.removeAll { $0.id == id }
+                content.items.removeAll { goesWith(id, $0) }
                 content.texts[id] = nil
                 // a new block left empty just goes, as on the laptop
                 if !w.startText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { undoStep("Delete text") }
@@ -181,7 +181,7 @@ extension BoardController {
 
     func deleteBlock(_ id: String) {
         guard let w = writing, w.id == id else {
-            changeItems("Delete") { c in c.items.removeAll { $0.id == id }; c.texts[id] = nil }
+            changeItems("Delete") { c in c.items.removeAll { goesWith(id, $0) }; c.texts[id] = nil }
             return
         }
         let before = w.before
@@ -190,7 +190,7 @@ extension BoardController {
         w.editorView.removeFromSuperview()
         w.tabs.removeFromSuperview()
         w.releaseRich()
-        content.items.removeAll { $0.id == id }
+        content.items.removeAll { goesWith(id, $0) }
         content.texts[id] = nil
         registerItemsUndo(before, "Delete text")
         rebuildItems()

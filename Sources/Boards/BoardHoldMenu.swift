@@ -70,6 +70,11 @@ extension BoardController: UIEditMenuInteractionDelegate {
         if overSectionTitle(p), let t = sectionTab(at: p) {
             selected = t.item.id
             holdTarget = .menu(sectionMenu(t.item))
+        } else if let id = arrowAt(p) {
+            selected = id
+            let rows: [UIMenuElement] = arrowMenu(id)
+            guard !rows.isEmpty else { return }
+            holdTarget = .menu(rows)
         } else if let it = hitItem(p, pdf: true) {
             selected = it.id
             if let n = MindMap.isMap(it) ? mapSpot(it, at: p) : nil { pick(n.spot.id, in: it.id) }

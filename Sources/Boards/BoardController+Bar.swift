@@ -139,6 +139,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
     func toolChanged() {
         if BoardTools.shared.tool != .lasso { clearLassoPick() }
         cancelSectionDrawer()
+        cancelArrowDrawer()
         applyTool()
         bar.refresh()
         quickRing.refresh()

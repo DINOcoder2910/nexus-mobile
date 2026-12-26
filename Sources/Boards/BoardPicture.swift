@@ -121,7 +121,7 @@ actor BoardPictures {
     /// Something on `r` that only the board's views can draw. A typed block's height is known once it is laid out, so one that starts
     /// anywhere above in the same column counts.
     private static func needsView(_ it: BoardItem, _ r: CGRect) -> Bool {
-        if it.type == "pdf" || it.type == "tape" || it.type == "mark" || BoardLinks.isLink(it) { return false }
+        if it.type == "pdf" || it.type == "tape" || it.type == "mark" || (BoardLinks.isLink(it) && !BoardArrows.isArrow(it)) { return false }
         var b = boardBox(it)
         if it.type == "text" || it.type == BoardCards.type { b.size.height = 4000 }
         return b.insetBy(dx: -8, dy: -8).intersects(r)

@@ -165,7 +165,7 @@ extension BoardController {
     private func liftedCard(at p: CGPoint) -> BoardItem? {
         let z: CGFloat = canvas.zoomScale
         let q = CGPoint(x: p.x / z - offset.x, y: p.y / z - offset.y)
-        guard !overSectionTitle(q), let it = hitItem(q, pdf: false), BoardCards.isCard(it) else { return nil }
+        guard !overSectionTitle(q), !onArrowDot(q), let it = hitItem(q, pdf: false), BoardCards.isCard(it) else { return nil }
         return it
     }
 
@@ -218,6 +218,7 @@ extension BoardController {
         if BoardCards.linesUp(s.guides, since: was) { m.felt() }
         moveLanding(dx: x - m.start.x, dy: y - m.start.y)
         drawCardLines(m)
+        arrowsMoved([m.id])
         showSelection()
         paintLinks()
     }

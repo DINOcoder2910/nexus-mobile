@@ -106,6 +106,7 @@ extension BoardController {
         for v in d.views { v.view.transform = v.was.concatenating(move) }
         moveLanding(dx: Double(dx), dy: Double(dy))
         if content.items.contains(where: BoardLinks.isLink) { paintLinks() }
+        arrowsMoved(d.ids, ink: d.strokes)
     }
 
     /// Let go (`keep`), or called off. What moved, when it did: one step of Undo is in by then.
@@ -123,6 +124,7 @@ extension BoardController {
         guard keep, mx != 0 || my != 0 else {
             if dirty { changed() }
             paintLinks()
+            arrowsMoved(d.ids, ink: d.strokes)
             return nil
         }
         syncStrokes()
@@ -193,6 +195,7 @@ extension BoardController {
                 v.transform = v.transform.concatenating(CGAffineTransform(translationX: by.x, y: by.y))
             }
         }
+        glideArrows(from, 0.2)
         CardMove.animate(0.2, { for v in views { v.view.transform = v.was } })
     }
 }

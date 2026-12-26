@@ -188,6 +188,7 @@ extension BoardController {
             noteInk()
             sectionsRead(firstLook: false)
             drawSections()
+            drawArrows()
         }
         readTook = r.took
         HangWatch.note("board: the rest of \(path)'s ink in, \(Int(r.took * 1000)) ms after opening began")

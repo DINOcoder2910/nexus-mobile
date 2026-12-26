@@ -34,6 +34,7 @@ extension BoardController {
     func insertSection() {
         guard !readOnly else { toast("This board is read-only"); return }
         if cancelSectionDrawer() { return }
+        cancelArrowDrawer()
         view.window?.endEditing(true)
         selected = nil
         clearLassoPick()
@@ -97,6 +98,7 @@ extension BoardController {
             // only to look: nothing is written
             if on { sections.peeked.remove(id) } else { sections.peeked.insert(id) }
             drawSections()
+            drawArrows()
             return
         }
         changeSection(id, on ? "Fold" : "Open") { $0.with("fold", on ? .bool(true) : nil) }

@@ -39,6 +39,7 @@ enum BoardExport {
         cg.fill(page)
         // the sections' boxes are under everything, printouts too (their titles come with the things)
         b.drawSectionBoxes(rect, in: cg, k: k)
+        b.drawArrowLines(rect, in: cg, k: k)
         // printouts, part by part: a page Insert space opened is two parts with room between them, each its slice of the page at
         // the page's own shape (drawing the page into its whole frame stretched it over the room: the question bank's pictures)
         for p in b.pdfs.values where !b.isFoldedAway(p.item.id) {
@@ -64,7 +65,8 @@ enum BoardExport {
         b.pdfLayer.isHidden = true
         b.selection.isHidden = true
         b.showSectionBoxes(false)
-        defer { b.showSectionBoxes(true) }
+        b.showArrowLines(false)
+        defer { b.showSectionBoxes(true); b.showArrowLines(true) }
         cg.saveGState()
         cg.scaleBy(x: k, y: k)
         cg.translateBy(x: -(rect.minX + b.offset.x), y: -(rect.minY + b.offset.y))
