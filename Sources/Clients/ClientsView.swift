@@ -202,6 +202,7 @@ struct ClientPageView: View {
         case .access(let c): ClientAccessView(client: c, pushed: pushed)
         case .updates(let c): ClientUpdatesView(client: c, pushed: pushed)
         case .board(let c, let news): ClientBoardView(client: c, news: news, pushed: pushed, go: go)
+        case .map(let c): ClientMapView(client: c, pushed: pushed, go: go)
         }
     }
 }

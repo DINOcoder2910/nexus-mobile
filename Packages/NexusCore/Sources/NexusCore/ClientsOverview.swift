@@ -69,6 +69,7 @@ extension ClientPerson {
     public var lastWords: String {
         if off { return "Switched off" }
         guard let last else { return "No messages yet" }
+        if let t = last.tryout { return ClientDraft.line(last.from == .me ? t.sent : t.said + (last.text.isEmpty ? "" : ": " + last.text)) }
         let text = ClientDraft.line(last.text)
         if last.from == .me { return "You: \(text)" }
         return last.kind == .feedback ? "Feedback: \(text)" : text

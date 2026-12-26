@@ -2,14 +2,17 @@ import NexusCore
 import SwiftUI
 
 /// A client's overview, opened by its name in the list as on the laptop: its people with the ones who need him first and what each has,
-/// then where its requests, board, invitations and updates stand, each opening its own page. What is left to set up, making codes and sending stay on the laptop.
+/// then where its requests, board, invitations, updates and the map of its app stand, each opening its own page. What is left to set up, making codes and sending stay on the laptop.
 struct ClientOverviewView: View {
     let client: String
     let pushed: Bool
     /// opens a page in the overview's place (the iPad)
     let go: (ClientPage) -> Void
 
+    @Environment(NexusStore.self) private var store
     @State private var lib = ClientsLibrary.shared
+    /// where its map stands ("6 screens, 2 shared parts"), when the laptop has made one
+    @State private var map: String?
     @State private var all = false
     /// on the iPhone a page comes over the overview, so Back is the overview again
     @State private var over: ClientPage?
@@ -33,12 +36,21 @@ struct ClientOverviewView: View {
                         Text(c.access.line).foregroundStyle(c.access.asks.isEmpty ? Kit.muted : Kit.ink)
                     }
                     line("arrow.down.to.line", "Updates", "client-overview-updates", { show(.updates(client: c.id)) }) { updates(c) }
+                    if let map {
+                        line("map", "Map", "client-overview-map", { show(.map(client: c.id)) }) { Text(map).foregroundStyle(Kit.muted) }
+                    }
                 }
             } else {
                 LoadingNote(what: "Reading this client", rows: 3).bareRow()
             }
         }
         .contentMargins(.bottom, 80, for: .scrollContent)
+        .task(id: lib.version) {
+            let data = store.folder
+            let c = client
+            let got = await Task.detached(priority: .userInitiated) { Clients.map(of: c, in: data)?.words }.value
+            if !Task.isCancelled { map = got }
+        }
         .modifier(ClientBar(pushed: pushed, title: lib.list?[client]?.name ?? ""))
         .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { over = $0 }).id(p) }
     }

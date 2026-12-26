@@ -125,6 +125,7 @@ struct ClientRequestsView: View {
                 text(why)
             }
         }
+        if let t = r.tryout { tried(t) }
         if let l = laptop(r) { Text(l).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("client-request-laptop") }
         FlowRow(spacing: 8) {
             ForEach(r.people) { p in
@@ -199,6 +200,48 @@ struct ClientRequestsView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// who can try the change before it goes live, and what they said
+    private func tried(_ t: ClientTryout) -> some View {
+        let names: String = ClientWords.names(t.people.map(\.name))
+        // one line says it for all of them when nobody has opened it for days
+        let shown: [ClientTryout.Person] = t.state == .sent && t.untriedDays == nil ? t.people : t.heard
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "macwindow").accessibilityHidden(true)
+                Text(tryoutHead(t, names))
+            }
+            .font(.nx(.subheadline, .semibold)).foregroundStyle(t.state == .failed ? Theme.soon : Kit.ink)
+            if t.state == .failed, let why = t.why { text(why) }
+            if let days = t.untriedDays {
+                Text("Nobody has opened it in \(days) days").font(.nx(.subheadline)).foregroundStyle(Theme.soon)
+                    .accessibilityIdentifier("client-tryout-untried")
+            }
+            ForEach(shown) { p in
+                VStack(alignment: .leading, spacing: 2) {
+                    FlowRow(spacing: 8) {
+                        Text(p.words).font(.nx(.subheadline)).foregroundStyle(p.say == .good || p.say == .wrong ? Kit.ink : Kit.muted)
+                        if let d = p.date { Text(ClientWords.when(d)).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+                    }
+                    if !p.text.isEmpty { text(p.text) }
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("client-tryout-\(t.state.rawValue)")
+    }
+
+    private func tryoutHead(_ t: ClientTryout, _ names: String) -> String {
+        let who: String = names.isEmpty ? "them" : names
+        switch t.state {
+        case .making: return "Getting it ready for \(who) to try"
+        case .sent: return "Out for \(who) to try" + (t.date.map { ", " + ClientWords.short($0) } ?? "")
+        case .ended: return "The try-out has ended"
+        case .failed: return "It couldn't go out to try"
+        case .other: return "A try-out for \(who)"
+        }
+    }
+
     private func text(_ t: String) -> some View {
         Text(t).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
     }
@@ -207,7 +250,16 @@ struct ClientRequestsView: View {
     private func laptop(_ r: ClientRequest) -> String? {
         guard r.group == .look else { return nil }
         switch r.state {
-        case .ready: return "Try it and ship it on your laptop."
+        case .ready:
+            guard r.canTry else { return "Try it and ship it on your laptop." }
+            switch r.tryout?.state {
+            case .making?: return nil
+            case .sent?:
+                if r.tryout?.liked == true { return "Put it live from your laptop." }
+                let wrong: Bool = r.tryout?.heard.contains { $0.say == .wrong } ?? false
+                return wrong ? "Ask for a change from your laptop." : "Ship it from your laptop when you are ready."
+            default: return "Try it, send it to them to try, or ship it, from your laptop."
+            }
         case .stuck: return "Pick it up on your laptop."
         case .asked: return r.needsFix ? "Start it on your laptop." : "Answer from your laptop."
         default: return nil

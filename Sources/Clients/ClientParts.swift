@@ -132,7 +132,7 @@ struct ClientBar: ViewModifier {
     }
 }
 
-/// What someone sent with their words: a picture shows, any other file is its name. A tap opens it full size.
+/// What someone sent with their words: a picture shows, colours they tried are swatches, any other file is its name. A tap opens it full size.
 struct ClientFiles: View {
     @Environment(NexusStore.self) private var store
     var files: [ClientFile]
@@ -142,6 +142,8 @@ struct ClientFiles: View {
         ForEach(files) { f in
             if f.isPicture {
                 ClientPicture(url: store.folder.appendingPathComponent(f.path), name: f.name, preview: $preview)
+            } else if f.isColours {
+                ClientColours(url: store.folder.appendingPathComponent(f.path), preview: $preview)
             } else {
                 Button { preview = store.folder.appendingPathComponent(f.path) } label: {
                     Label(f.name, systemImage: "doc").font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent).multilineTextAlignment(.leading)
@@ -150,6 +152,54 @@ struct ClientFiles: View {
                 .accessibilityIdentifier("client-file")
             }
         }
+    }
+}
+
+/// The colours someone tried on their own app: each as it was beside as they want it.
+private struct ClientColours: View {
+    let url: URL
+    @Binding var preview: URL?
+    @State private var tried: ClientTriedColours?
+
+    var body: some View {
+        Group {
+            if let tried {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(tried.dark ? "Colours they want, in dark" : "Colours they want").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.muted)
+                    ForEach(tried.list) { c in row(c) }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("client-colours")
+            } else {
+                Button { preview = url } label: {
+                    Label("Colours they want", systemImage: "paintpalette").font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        // read again when a sync brings it
+        .task(id: ClientsLibrary.shared.version) {
+            guard tried == nil else { return }
+            let at = url
+            let text = await Task.detached(priority: .userInitiated) { try? String(contentsOf: at, encoding: .utf8) }.value
+            tried = text.flatMap { ClientTriedColours($0) }
+        }
+    }
+
+    private func row(_ c: ClientTriedColours.One) -> some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 0) {
+                Color(uiColor: Theme.uiColor(c.was))
+                Color(uiColor: Theme.uiColor(c.now))
+            }
+            .frame(width: 24, height: 24)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(Kit.muted.opacity(0.35), lineWidth: 1))
+            Text(c.name).font(.nx(.subheadline, .medium))
+            Text(c.now).font(.nx(.footnote)).foregroundStyle(Kit.muted).monospacedDigit()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(c.name), from \(c.was) to \(c.now)")
     }
 }
 

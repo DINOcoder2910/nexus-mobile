@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift, NC/ClientsTryout.swift, NC/ClientsMap.swift
 import XCTest
 import UIKit
 
@@ -193,6 +193,105 @@ class ClientsTests: XCTestCase {
         for _ in 0..<4 where !(asha.exists && asha.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeDown() }
     }
 
+    /// The map of the app: a card for each screen, a piece opened, the shared parts, and a screen's open request.
+    func testTheMap() {
+        launch(dark: false, ["-NexusTestClientsTry", "-NexusTestClientsBoard"])
+        map()
+        // its request, from the card
+        for _ in 0..<8 where !clear(button("client-map-request")) { drag(up: false) }
+        press("client-map-request", "no open request on a screen")
+        XCTAssertTrue(words("What Claude changed").waitForExistence(timeout: 10), "the request didn't open")
+    }
+
+    func testTheMapDark() {
+        launch(dark: true, ["-NexusTestClientsTry", "-NexusTestClientsBoard"])
+        map()
+    }
+
+    private func map() {
+        // Nexus Community comes first in the list, so Northgate is below the screen (on the iPad in the list's own column)
+        openClients("mila")
+        reachClear(button("client-name-northgate"), x: phone ? 0.6 : 0.38)
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        let row = button("client-overview-map")
+        reachClear(row)
+        XCTAssertTrue(row.label.contains("6 screens, 2 shared parts"), "the row doesn't say what the map has: \(row.label)")
+        shot("40-overview-map")
+        row.tap()
+        XCTAssertTrue(piece("client-map-screen-orders").waitForExistence(timeout: 10), "the map didn't open")
+        XCTAssertTrue(words("Asha asked for it").exists, "it doesn't say who asked for Orders")
+        shot("41-map")
+        press("client-map-piece-table", "no Table on Orders")
+        XCTAssertTrue(app.staticTexts["Screens that have it"].firstMatch.waitForExistence(timeout: 8), "the piece didn't open")
+        XCTAssertTrue(app.staticTexts["A list to sort, filter and search"].firstMatch.exists, "it doesn't say what the piece is for")
+        shot("42-map-piece")
+        press("client-piece-done", "no Done")
+        XCTAssertTrue(button("client-piece-done").waitForNonExistence(timeout: 8), "the piece didn't close")
+        let table = piece("client-map-shared-table")
+        // on the iPad the map is the column at the right: a drag in the middle would scroll the list of clients
+        let foot = app.windows.firstMatch.frame.maxY - (phone ? 90 : 60)
+        for _ in 0..<14 where !(table.exists && table.frame.maxY < foot) { drag(up: true, x: phone ? 0.5 : 0.75) }
+        XCTAssertTrue(table.exists && table.frame.maxY < foot, "the shared parts didn't scroll into view")
+        XCTAssertTrue(words("version 1, behind").exists, "it doesn't say Northgate is behind")
+        XCTAssertTrue(words("New in version 2").exists, "it doesn't say what is new")
+        shot("43-map-shared")
+    }
+
+    private func clear(_ e: XCUIElement) -> Bool {
+        let h = app.windows.firstMatch.frame.height
+        return e.exists && e.frame.midY > h * 0.2 && e.frame.midY < h * 0.8
+    }
+
+    /// Changes out to try: the talk's quiet lines, then a request in each state.
+    func testTheTryouts() {
+        launch(dark: false, ["-NexusTestClientsTry"])
+        tryouts()
+    }
+
+    func testTheTryoutsDark() {
+        launch(dark: true, ["-NexusTestClientsTry"])
+        tryouts()
+    }
+
+    private func tryouts() {
+        openClients()
+        press("client-person-asha", "Asha isn't in the list")
+        let line = app.descendants(matching: .any).matching(identifier: "client-talk-tryout")
+        XCTAssertTrue(line.firstMatch.waitForExistence(timeout: 12), "no quiet line for what went out to try")
+        let wrong = line.matching(NSPredicate(format: "label CONTAINS %@", "Asha tried it: not right")).firstMatch
+        // the drafts under the talk are long
+        for _ in 0..<10 where !clear(wrong) { drag(up: false) }
+        XCTAssertTrue(wrong.label.contains("It still prints the page of all branches first."), "her words aren't in the line: \(wrong.label)")
+        shot("44-tryout-talk")
+        wrong.tap()
+        XCTAssertTrue(piece("client-tryout-sent").waitForExistence(timeout: 12), "the line didn't open its request")
+        XCTAssertTrue(app.staticTexts["Asha: not right"].firstMatch.exists, "it doesn't say it isn't right")
+        shot("45-tryout-wrong")
+        for (title, state, says, name) in [
+            ("Dates the short way", "making", "Getting it ready for Asha to try", "46-tryout-making"),
+            ("Wider names in the list", "sent", "Asha: looks good", "47-tryout-good"),
+            ("Phone numbers to press", "failed", "The pages couldn't be made from this change.", "48-tryout-failed"),
+            ("Low stock in red", "sent", "Nobody has opened it in 4 days", "49-tryout-untried"),
+            ("Totals with two decimals", "ended", "The try-out has ended", "50-tryout-ended"),
+        ] {
+            let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'client-request-' AND label CONTAINS %@", title)).firstMatch
+            // the list goes back to its top first: the one before may stand above or below
+            let list = app.collectionViews.element(boundBy: app.collectionViews.count - 1)
+            for _ in 0..<5 where !row.exists { list.swipeDown() }
+            reachClear(row)
+            XCTAssertTrue(row.exists, "no request \(title)")
+            row.tap()
+            let said = app.staticTexts[says].firstMatch
+            // the one above it closed, so it may have moved up
+            if !said.waitForExistence(timeout: 3) { list.swipeDown() }
+            reachClear(said)
+            XCTAssertTrue(said.exists, "\(title) doesn't say: \(says)")
+            XCTAssertTrue(piece("client-tryout-" + state).exists, "\(title) isn't \(state)")
+            shot(name)
+        }
+    }
+
     /// The Community's board: the asks by votes, the news with Claude's draft changed here, a request that is on it, and who has beta updates.
     func testTheBoard() {
         launch(dark: false, ["-NexusTestClientsBoard"])
@@ -310,9 +409,9 @@ class ClientsTests: XCTestCase {
     }
 
     /// Scrolls what Activity is in: the sheet, or the column at the right of a wide window.
-    private func drag(up: Bool) {
+    private func drag(up: Bool, x at: CGFloat = 0.5) {
         let w = app.windows.firstMatch
-        let x = piece("client-activity").exists ? (piece("client-activity").frame.midX - w.frame.minX) / w.frame.width : 0.5
+        let x = piece("client-activity").exists ? (piece("client-activity").frame.midX - w.frame.minX) / w.frame.width : at
         w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.75 : 0.5))
             .press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.5 : 0.75)))
     }
@@ -440,13 +539,13 @@ class ClientsTests: XCTestCase {
 
     /// A row to press: dragged slowly until it stands clear of the bars at the top and the foot. A swipe goes on by itself and can stop
     /// with the row half under the navigation bar, where it reads as hittable and the tap lands on the bar.
-    private func reachClear(_ e: XCUIElement) {
+    private func reachClear(_ e: XCUIElement, x: CGFloat = 0.6) {
         let w = app.windows.firstMatch
         let middle = w.frame.minY + w.frame.height * 0.2 ... w.frame.minY + w.frame.height * 0.8
         for _ in 0..<10 where !(e.exists && middle.contains(e.frame.midY)) {
             let down = e.exists && e.frame.midY < middle.lowerBound
-            let from = w.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: down ? 0.4 : 0.65))
-            let to = w.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: down ? 0.6 : 0.4))
+            let from = w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: down ? 0.4 : 0.65))
+            let to = w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: down ? 0.6 : 0.4))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
     }
@@ -509,6 +608,7 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["What Claude changed"].firstMatch.waitForExistence(timeout: 8), "the request didn't open in place")
         XCTAssertTrue(app.staticTexts["client-request-laptop"].firstMatch.waitForExistence(timeout: 5), "it doesn't say where to ship it")
         XCTAssertFalse(app.buttons["Ship it"].exists, "nothing ships from here")
+        XCTAssertTrue(piece("client-colours").waitForExistence(timeout: 8), "the colours she tried don't show")
         shot("5-request")
         let chat = button("client-open-chat")
         reachClear(chat)
