@@ -62,13 +62,13 @@ public struct BarLayout: Codable, Equatable, Sendable {
     public static func standard(phone: Bool) -> BarLayout {
         BarLayout(top: Row(on: ["page", "zoom", "undo", "redo", "record", "sit", "markscheme", "booklet", "tutor"],
                            off: ["tools", "syllabus", "read", "link", "links",
-                                 "image", "pdf", "scan", "question", "cards", "blank", "newpage", "ruler", "ring"]),
+                                 "card", "image", "pdf", "scan", "question", "cards", "blank", "newpage", "ruler", "ring"]),
                   draw: phone ? Row(on: ["pen", "highlighter", "eraser", "lasso", "text", "shapes", "hand"], off: ["pencil", "space"])
                               : Row(on: ["hand", "pen", "pencil", "highlighter", "eraser", "lasso", "shapes", "text", "space"], off: []))
     }
 
     /// Off the bar, these are where they always were (Insert's and View's rows), so the menu doesn't list them again.
-    public static let elsewhere: Set<String> = ["image", "pdf", "scan", "question", "cards", "blank", "newpage", "ruler", "ring"]
+    public static let elsewhere: Set<String> = ["card", "image", "pdf", "scan", "question", "cards", "blank", "newpage", "ruler", "ring"]
 
     /// A layout as saved, mended for this version of the app; the standard one for nothing or nonsense.
     public static func read(_ data: Data?, phone: Bool) -> BarLayout {

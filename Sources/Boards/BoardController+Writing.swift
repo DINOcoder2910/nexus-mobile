@@ -366,6 +366,7 @@ extension BoardController {
     }
 
     @objc private func relayMaths() {
+        cardsMathDrawn()
         rebuildItems()
         if let w = writing {
             w.restyle()

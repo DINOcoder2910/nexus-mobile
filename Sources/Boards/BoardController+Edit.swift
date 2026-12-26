@@ -108,7 +108,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     /// The item under a board point, top layer first (typed text, shapes, images, then PDF printouts if asked).
     func hitItem(_ p: CGPoint, pdf: Bool) -> BoardItem? {
         let z = canvas.zoomScale
-        let order = ["text": 0, "shape": 1, "image": 2, "tool": 2, "pdf": 3]
+        let order = ["text": 0, "card": 0, "shape": 1, "image": 2, "tool": 2, "pdf": 3]
         let items = content.items.filter { !BoardLinks.isLink($0) && (pdf || $0.type != "pdf") }.sorted { (order[$0.type] ?? 9, $1.id) < (order[$1.type] ?? 9, $0.id) }
         return items.first { box(of: $0).insetBy(dx: -6 / z, dy: -6 / z).contains(p) }
     }
@@ -122,6 +122,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         let p = boardPoint(g)
         if recordingTap(p) { return }
         if links.mode { linkTapped(p); return }
+        if cardFootTapped(p) { return }
         guard let it = hitItem(p, pdf: false) else { selected = nil; return }
         tapItem(it, at: p)
     }
@@ -131,6 +132,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     func tapItem(_ it: BoardItem, at p: CGPoint) {
         if it.type == "mark" { selected = nil; openMark(it.id); return }
         if it.type == "tape", selected != it.id { togglePeek(it.id); return }
+        if BoardCards.isCard(it) { tapCard(it, at: p); return }
         if it.type == "text", !readOnly {
             if let v = itemViews[it.id] as? TextBlockView,
                let line = v.taskLine(at: CGPoint(x: p.x - it.x, y: p.y - it.y)),
@@ -205,6 +207,8 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         case "text":
             let w0 = it.w ?? Double(d.startSize.width)
             return it.with("w", .number(max(60, (w0 + dx).rounded())))
+        case BoardCards.type:
+            return resizedCard(d, dx, dy)
         case "tool":
             let w0 = Double(d.startSize.width), h0 = Double(d.startSize.height)
             return it.with("w", .number(max(ToolCatalog.minW, (w0 + dx).rounded()))).with("h", .number(max(ToolCatalog.minH, (h0 + dy).rounded())))
@@ -240,6 +244,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
 
     @objc func deleteSelected() {
         guard let id = selected else { return }
+        if cards.views[id] != nil { removeCard(id); return }
         selected = nil
         changeItems("Delete") { c in
             c.items.removeAll { $0.id == id || BoardLinks.side($0, on: id) != nil } // its links go with it
@@ -269,6 +274,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
 
     /// Typing in a block, in place (BoardController+Writing.swift).
     func edit(_ it: BoardItem) {
+        if BoardCards.isCard(it) { openCardEditor(it.id); return }
         beginWriting(it)
     }
 
@@ -298,6 +304,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     func insertChoices() -> [InsertChoice] {
         var out: [InsertChoice] = [
             InsertChoice(title: "Text", symbol: "textformat") { [weak self] in self?.insertText() },
+            InsertChoice(title: "Card", symbol: "note.text") { [weak self] in self?.pickCard() },
             InsertChoice(title: "Image…", symbol: "photo") { [weak self] in self?.pickImage() },
             InsertChoice(title: "PDF printout…", symbol: "doc.richtext") { [weak self] in self?.pickPdf() },
         ]

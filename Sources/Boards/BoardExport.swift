@@ -64,7 +64,7 @@ enum BoardExport {
         cg.saveGState()
         cg.scaleBy(x: k, y: k)
         cg.translateBy(x: -(rect.minX + b.offset.x), y: -(rect.minY + b.offset.y))
-        b.world.layer.render(in: cg)
+        b.cardsForPicture(rect.offsetBy(dx: b.offset.x, dy: b.offset.y)) { b.world.layer.render(in: cg) }
         cg.restoreGState()
         b.pdfLayer.isHidden = hidPdf
         b.selection.isHidden = hidSel

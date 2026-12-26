@@ -152,7 +152,7 @@ extension BoardController {
                 let cg = ctx.cgContext
                 cg.scaleBy(x: k, y: k)
                 cg.translateBy(x: -rect.minX, y: -rect.minY)
-                world.layer.render(in: cg)
+                cardsForPicture(rect) { world.layer.render(in: cg) }
             }
         }
         return img
