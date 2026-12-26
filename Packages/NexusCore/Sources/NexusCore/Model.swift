@@ -195,6 +195,8 @@ public struct Workstream: Identifiable, Hashable {
     public var group: String
     /// minutes a week the user means to give it (workstream.yaml `week_goal`, set on the laptop's Time screen); nil when none
     public var weekGoal: Int? = nil
+    /// the client it is the project of (workstream.yaml `client`, a folder in clients/; ClientProject); nil when none
+    public var client: String? = nil
     public var tasksFile: String { folder + "/tasks.yaml" }
     public var parked: Bool { status == "parked" }
     public var finished: Bool { status == "done" }

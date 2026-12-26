@@ -1329,6 +1329,13 @@ enum TestHooks {
         ClientPresses.shared.reset()
         #endif
         var files: [String: String] = ClientsSample.files(now: now)
+        // its own project; `-NexusTestClientsNoProject`: none yet
+        for p in store.snapshot.workstreams.values where p.client == ClientsSample.client || p.folder == "projects/\(ClientsSample.client)" {
+            try? fm.removeItem(at: store.folder.appendingPathComponent(p.folder))
+        }
+        if !ProcessInfo.processInfo.arguments.contains("-NexusTestClientsNoProject") {
+            files.merge(ClientsSample.project(today: store.today)) { a, _ in a }
+        }
         // `-NexusTestClientsBoard`: Nexus Community too, a client with a board
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsBoard") {
             files.merge(ClientsSample.boardFiles(now: now)) { a, _ in a }

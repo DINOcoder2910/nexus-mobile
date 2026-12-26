@@ -1652,12 +1652,52 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/money",
+      "label": "Money"
      }
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/client",
+    "label": "Client",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Client"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/money",
+      "label": "Money"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Clients/ClientOverviewView.swift"
+    ]
    },
    {
     "id": "screen/subject",
@@ -1680,6 +1720,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/client",
+      "label": ""
      },
      {
       "to": "screen/browser",
@@ -2768,6 +2812,9 @@
      }
     ],
     "from": [
+     "page/ClientPageView",
+     "screen/client",
+     "screen/clients",
      "screen/subject"
     ],
     "files": [
@@ -5454,9 +5501,18 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/money",
+      "label": "Money"
      }
     ],
     "from": [
+     "screen/client",
      "screen/clients"
     ],
     "files": [
@@ -5483,6 +5539,27 @@
     ]
    },
    {
+    "id": "page/NotebookEntrySheet",
+    "label": "Notebook Entry (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Notebook Entry"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ClientPageView",
+     "screen/client",
+     "screen/clients",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
     "id": "page/CourseBenchView",
     "label": "A class › Course Bench",
     "group": "Opened from a page",
@@ -5498,24 +5575,6 @@
     ],
     "files": [
      "Sources/Study/CourseraSection.swift"
-    ]
-   },
-   {
-    "id": "page/NotebookEntrySheet",
-    "label": "Notebook Entry (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "a class",
-     "Notebook Entry"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Screens/NotebookEntrySheet.swift"
     ]
    },
    {
@@ -8343,12 +8402,53 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/money",
+      "label": "Money"
      }
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/client",
+    "label": "Client",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Client"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/money",
+      "label": "Money"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Clients/ClientOverviewView.swift"
+    ]
    },
    {
     "id": "screen/subject",
@@ -8372,6 +8472,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/client",
+      "label": ""
      },
      {
       "to": "screen/browser",
@@ -9467,6 +9571,9 @@
      }
     ],
     "from": [
+     "page/ClientPageView",
+     "screen/client",
+     "screen/clients",
      "screen/subject"
     ],
     "files": [
@@ -12196,9 +12303,18 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
+      "to": "screen/money",
+      "label": "Money"
      }
     ],
     "from": [
+     "screen/client",
      "screen/clients"
     ],
     "files": [
@@ -12226,6 +12342,28 @@
     ]
    },
    {
+    "id": "page/NotebookEntrySheet",
+    "label": "Notebook Entry (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Notebook Entry"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClientPageView",
+     "screen/client",
+     "screen/clients",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
     "id": "page/CourseBenchView",
     "label": "A class › Course Bench",
     "group": "Opened from a page",
@@ -12242,25 +12380,6 @@
     ],
     "files": [
      "Sources/Study/CourseraSection.swift"
-    ]
-   },
-   {
-    "id": "page/NotebookEntrySheet",
-    "label": "Notebook Entry (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Notebook Entry"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Screens/NotebookEntrySheet.swift"
     ]
    },
    {

@@ -167,6 +167,7 @@ struct SubjectPage: View {
                 // questions and messages on the right, above the notebooks and decisions (the laptop's project page does the same)
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) {
+                        clientRow(w)
                         courseraPart(w)
                         project(w, .main)
                         if w.kind == "class" { asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { asks(w); nextUp(w); studyCard(w); spanishCard(w) }
@@ -183,6 +184,7 @@ struct SubjectPage: View {
                 .padding(.bottom, 28)
             } else {
                 VStack(alignment: .leading, spacing: 22) {
+                    clientRow(w)
                     courseraPart(w)
                     project(w)
                     if w.kind == "class" {
@@ -242,40 +244,33 @@ struct SubjectPage: View {
     }
 
     private func cardHead(_ title: String, link: String?, action: (() -> Void)? = nil) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
-            Spacer()
-            if let link, let action {
-                Button(link, action: action).font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent).buttonStyle(.borderless)
-            }
-        }
-    }
-
-    /// The subject's next tasks: planned soonest, then due soonest, then the file's order.
-    private func next(_ w: Workstream) -> [NexusTask] {
-        let open = store.planning.open.filter { $0.shows(in: w.id) }
-        func when(_ t: NexusTask) -> String { ([t.plannedDays.min(), t.due].compactMap { $0 }.min()) ?? "9999" }
-        return Array(open.sorted { (when($0), $0.order) < (when($1), $1.order) }.prefix(3))
+        SubjectCardHead(title: title, link: link, action: action)
     }
 
     private func nextUp(_ w: Workstream) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardHead("Next up", link: "All") { withAnimation(Kit.spring) { tab.wrappedValue = .tasks } }
-            let list = next(w)
-            VStack(spacing: 0) {
-                if list.isEmpty {
-                    Text("Nothing open here.").font(.nx(.callout)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity, alignment: .leading).padding(16)
+        SubjectNextUp(workstream: w) { withAnimation(Kit.spring) { tab.wrappedValue = .tasks } }
+    }
+
+    /// a client's project: the row that opens the client (Clients; the client's overview shows this project's parts)
+    @ViewBuilder
+    private func clientRow(_ w: Workstream) -> some View {
+        if let c = ClientProject.client(of: w, among: ClientsLibrary.shared.clients, in: store.snapshot) {
+            Button { go(.client(c.id)) } label: {
+                HStack(spacing: 12) {
+                    ClientTile(client: c)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.name).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
+                        Text("Its people, requests and updates").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint)
                 }
-                ForEach(Array(list.enumerated()), id: \.element.id) { i, t in
-                    if i > 0 { Kit.line.frame(height: 1).padding(.leading, 52) }
-                    TaskRow(task: t, showWorkstream: false)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                        .onTapGesture { store.openTaskId = t.id }
-                }
+                .padding(12)
+                .contentShape(Rectangle())
+                .kitSurface()
             }
-            .kitSurface()
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("subject-client")
         }
     }
 
@@ -385,24 +380,7 @@ struct SubjectPage: View {
     }
 
     private func filesCard(_ w: Workstream) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardHead("Files", link: "All") { withAnimation(Kit.spring) { tab.wrappedValue = .files } }
-            Button { withAnimation(Kit.spring) { tab.wrappedValue = .files } } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "folder").font(.system(size: 18)).foregroundStyle(Kit.muted)
-                        .frame(width: 38, height: 38).background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(w.folder.components(separatedBy: "/").last ?? w.folder).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
-                        Text(w.folder).font(.nx(.caption)).foregroundStyle(Kit.muted)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint)
-                }
-                .padding(12)
-                .kitSurface()
-            }
-            .buttonStyle(.plain)
-        }
+        SubjectFilesCard(workstream: w) { withAnimation(Kit.spring) { tab.wrappedValue = .files } }
     }
 
     /// The sites pinned to this class in the Nexus Browser (nexus-bookmarks.yaml, as on the laptop's subject page): a tap opens

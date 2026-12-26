@@ -349,7 +349,7 @@ struct ProjectLogRow: View {
         let l = entry
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(Days.relative(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                Text(TimeWords.dayName(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
                 if let k = l.kind { kindChip(k) }
                 Spacer(minLength: 0)

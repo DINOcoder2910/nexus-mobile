@@ -120,6 +120,7 @@ public enum DataFolder {
                                         color: TaskFile.string(cfg["color"]), status: TaskFile.string(cfg["status"]) ?? "active",
                                         aliases: TaskFile.list(cfg["aliases"]), folder: folder, group: g)
                     ws.weekGoal = TaskFile.string(cfg["week_goal"]).flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+                    ws.client = TaskFile.string(cfg["client"]).map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
                     return ws
                 }) else {
                     s.problems.append(Problem(file: folder + "/workstream.yaml", message: "does not parse")); continue
