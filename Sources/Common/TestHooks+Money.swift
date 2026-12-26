@@ -20,6 +20,8 @@ extension TestHooks {
             try? FolderAccess.write(store.folder.appendingPathComponent("applications/\(id)/workstream.yaml"), "id: \(id)\nname: \(name)\nkind: school\nstatus: active\napplying: true\n\(more)")
             try? FolderAccess.write(store.folder.appendingPathComponent("applications/\(id)/tasks.yaml"), "tasks: []\n")
         }
+        // (the Money tests before this one leave earnings in the simulator's folder, and side income counts towards what pays)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(MoneyInSection.file))
         try? FolderAccess.write(store.folder.appendingPathComponent(UniMoney.file), """
             spending:
               - {id: s1, date: \(inMonth(3)), amount: 62.4, currency: USD, what: groceries, category: food}

@@ -44,7 +44,8 @@ struct UniversityView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Kit.page)
-        .scrollDismissesKeyboard(.interactively)
+        // reading on puts the keyboard away: left up, it hid half the page, and a menu picked lower down jumped back up to its box
+        .scrollDismissesKeyboard(.immediately)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: store.snapshot.loadedAt) { await load() }
         .task { AppsData.shared.loadDB() }

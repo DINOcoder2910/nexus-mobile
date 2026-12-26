@@ -6,6 +6,8 @@ import NexusCore
 /// from Nexus PDF (a PDF shared into Nexus opens there). Claude reads it, he checks every fact on this page with the page it came from,
 /// and Make the course writes the subject with its units, deadlines, exams and grading; one Undo takes it all back.
 struct SyllabusView: View {
+    /// this page is one of the stack's path (`Screen.syllabus`), not pushed by a plain link (Courses on the iPhone)
+    var inPath = false
     @Environment(NexusStore.self) private var store
     @Environment(\.pushPage) private var pushPage
     @Environment(\.selectScreen) private var selectScreen
@@ -54,8 +56,8 @@ struct SyllabusView: View {
     private func make() {
         Task {
             guard let id = await work.make(store) else { return }
-            // (as Start on Courses: on the iPad a page of the stack's path, on the iPhone pushed here)
-            if let pushPage, !Device.isPhone { pushPage(.studyPage(id)) } else { made = id }
+            // a page of the stack's path where this one is, so Undo's way back here takes it off (an item pushed over a path page stayed)
+            if inPath, let pushPage { pushPage(.studyPage(id)) } else { made = id }
         }
     }
 

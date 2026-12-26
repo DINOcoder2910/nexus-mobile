@@ -109,7 +109,11 @@ class UniversityMoneyTests: XCTestCase {
 
     func testTheSchoolsAndWhatPays() {
         openBudget()
-        if phone { app.swipeDown(); usleep(500_000) }
+        if phone {
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the cursor waits in the box")
+            app.swipeUp(velocity: .slow)
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "reading on puts the keyboard away")
+        }
         let cheap = app.buttons["uni-offer-northfield"].firstMatch, dear = app.buttons["uni-offer-harbour"].firstMatch
         reveal(cheap)
         XCTAssertTrue(cheap.exists && dear.exists, "both offers")
