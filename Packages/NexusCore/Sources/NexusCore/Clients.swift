@@ -102,6 +102,7 @@ public struct ClientLast: Equatable, Sendable {
     /// 160 characters at most.
     public var text: String
     public var state: ClientTalkItem.Sending?
+    public var tryout: ClientTalkItem.Tryout?
     public var date: Date? { Clients.date(at) }
 }
 
@@ -220,8 +221,8 @@ public struct ClientFile: Equatable, Sendable, Identifiable {
 /// One item of a person's talk.
 public struct ClientTalkItem: Equatable, Sendable, Identifiable {
     public enum From: String, Equatable, Sendable { case me, them }
-    /// Feedback is about a place in their app; anything else is read as a message.
-    public enum Kind: String, Equatable, Sendable { case message, feedback }
+    /// Feedback is about a place in their app; `tryout` is a change that went out to try, or what they said of one; anything else is read as a message.
+    public enum Kind: String, Equatable, Sendable { case message, feedback, tryout }
     /// Where a message of his stands: waiting to go, sent, or on their computer.
     public enum Sending: String, Equatable, Sendable { case waiting, sent, got }
     /// A request it went into.
@@ -229,6 +230,15 @@ public struct ClientTalkItem: Equatable, Sendable, Identifiable {
         public var id: String
         public var title: String
         public var state: ClientRequest.State
+    }
+    /// The try-out a `tryout` item is about.
+    public struct Tryout: Equatable, Sendable {
+        public var id: String
+        public var title: String
+        /// The request it is for.
+        public var work: String?
+        /// What they said of it (theirs only).
+        public var say: ClientTryout.Say?
     }
     public var id: String
     public var from: From
@@ -244,6 +254,8 @@ public struct ClientTalkItem: Equatable, Sendable, Identifiable {
     public var why: String?
     public var unread: Bool
     public var requests: [Request]
+    /// Always there on a `tryout` item.
+    public var tryout: Tryout?
     public var date: Date? { Clients.date(at) }
     /// "Orders › Total", where in their app it is about.
     public var place: String? { let p = [screen, part].compactMap { $0 }; return p.isEmpty ? nil : p.joined(separator: " › ") }
@@ -366,6 +378,10 @@ public struct ClientRequest: Equatable, Sendable, Identifiable {
     public var answered: Bool
     public var version: String?
     public var fix: Fix?
+    /// The change sent out to try, the newest one.
+    public var tryout: ClientTryout?
+    /// The laptop can send its fix out to try: only an app that had a try-out before is known to take one, for which apps do is in the code beside the laptop.
+    public var canTry = false
     public var group: Group
     /// Where it stands, as its row says it (the laptop's `standing`).
     public var status: String
@@ -438,10 +454,10 @@ public enum Clients {
     }
 
     /// What a client's people asked for (nil: no such client).
-    public static func requests(of client: String, in data: URL) -> ClientRequests? {
+    public static func requests(of client: String, in data: URL, now: Date = Date()) -> ClientRequests? {
         guard let f = Folder(data: data, client: client) else { return nil }
         // the newest change first, then by where each stands
-        let rows = f.requests().sorted { a, b in
+        let rows = f.requests(now).sorted { a, b in
             let (x, y) = (max(ms(a.changedAt), ms(a.at)), max(ms(b.changedAt), ms(b.at)))
             return x == y ? after(a.id, b.id) : x > y
         }
@@ -637,7 +653,7 @@ public enum Clients {
     }
 
     /// One client's folder, for one reading.
-    private struct Folder {
+    struct Folder {
         let id: String
         let dir: URL
         let head: JSONValue
@@ -727,7 +743,7 @@ public enum Clients {
             let talk = self.talk(pid), seen = self.seen(pid)
             let last = talk.last { ClientTalkItem.From(rawValue: str($0, "from")) != nil }.map { x in
                 ClientLast(from: str(x, "from") == "me" ? .me : .them, at: str(x, "at"), kind: .init(rawValue: str(x, "kind")) ?? .message,
-                           text: clip(str(x, "text"), 160), state: .init(rawValue: str(x, "state")))
+                           text: clip(str(x, "text"), 160), state: .init(rawValue: str(x, "state")), tryout: tryoutOf(x))
             }
             let computers = devices.map { d -> ClientComputer in
                 let st = d.said, os = osOf(str(st, "os")), version = str(st, "version"), new = newest(updates, os, for: pid)
@@ -773,8 +789,15 @@ public enum Clients {
                 let id = str(x, "id")
                 return ClientTalkItem(id: id, from: from, at: str(x, "at"), kind: .init(rawValue: str(x, "kind")) ?? .message, text: str(x, "text"),
                                       screen: some(x, "screen"), part: some(x, "part"), version: some(x, "version"), files: files(x),
-                                      state: .init(rawValue: str(x, "state")), why: some(x, "why"), unread: isUnread(x, seen), requests: from == .them ? into[id] ?? [] : [])
+                                      state: .init(rawValue: str(x, "state")), why: some(x, "why"), unread: isUnread(x, seen), requests: from == .them ? into[id] ?? [] : [], tryout: tryoutOf(x))
             }
+        }
+
+        /// what a talk's `tryout` line is about
+        func tryoutOf(_ x: JSONValue) -> ClientTalkItem.Tryout? {
+            guard str(x, "kind") == ClientTalkItem.Kind.tryout.rawValue else { return nil }
+            let t = x["tryout"]
+            return .init(id: str(t, "id"), title: str(t, "title"), work: some(t, "work"), say: .init(rawValue: str(t, "say")))
         }
 
         /// every draft that can be read, by its time, then its id, the oldest first
@@ -798,11 +821,14 @@ public enum Clients {
             return out
         }
 
-        func requests() -> [ClientRequest] {
+        func requests(_ now: Date) -> [ClientRequest] {
             // Whether Claude can change this app is known only on the laptop, so the client's own setting decides what `asked` waits for.
             let alone = ClientLoop.Fix(rawValue: str(head["loop"], "fix")) == .auto
             var talks: [String: [JSONValue]] = [:]
-            return work().map { w in
+            let work = self.work()
+            let tries = work.contains { some($0["tryout"], "id") != nil }
+            return work.map { w in
+                let tryout = ClientTryout(w["tryout"], name: name, now: now)
                 let state = ClientRequest.State(rawValue: str(w, "state")) ?? .asked
                 let needsFix = w["needsFix"]?.bool == true, answered = w["answered"]?.bool == true, version = some(w, "version")
                 let items = w["items"]?.array ?? []
@@ -814,6 +840,8 @@ public enum Clients {
                     let talk = talks[p] ?? self.talk(p)
                     talks[p] = talk
                     guard let m = talk.first(where: { str($0, "id") == str(i, "id") }), !words.contains(where: { $0.person == p && $0.item == str(i, "id") }) else { continue }
+                    // what they said of the try-out that is out stands with it, not a second time here
+                    if let t = tryoutOf(m), t.id == tryout?.id { continue }
                     words.append(.init(person: p, name: name(p), item: str(m, "id"), at: str(m, "at"), text: str(m, "text"), screen: some(m, "screen"), part: some(m, "part"),
                                        version: some(m, "version"), files: files(m)))
                 }
@@ -835,7 +863,7 @@ public enum Clients {
                 }
                 return ClientRequest(id: str(w, "id"), at: str(w, "at"), changedAt: some(w, "changedAt") ?? str(w, "at"), kind: .init(rawValue: str(w, "kind")) ?? .change, title: str(w, "title"),
                                      what: str(w, "what"), needsFix: needsFix, people: askers, words: words, state: state, why: some(w, "why"), answered: answered,
-                                     version: version, fix: fix, group: group, status: status)
+                                     version: version, fix: fix, tryout: tryout, canTry: tries && fix?.made == true, group: group, status: status)
             }
         }
     }

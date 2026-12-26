@@ -1195,6 +1195,10 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsBoard") {
             files.merge(ClientsSample.boardFiles(now: now)) { a, _ in a }
         }
+        // `-NexusTestClientsTry`: a try-out in each state and the map of the app
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsTry") {
+            files.merge(ClientsSample.tryoutFiles(now: now)) { _, b in b }
+        }
         for (path, text) in files {
             let url = store.folder.appendingPathComponent(path)
             try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
