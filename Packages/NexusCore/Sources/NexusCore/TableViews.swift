@@ -45,7 +45,8 @@ public enum TableViews {
     }
 
     /// The file with this view in it: one whose id is there is replaced where it stands, one without an id (or deleted elsewhere) is added.
-    public static func save(_ text: String?, id: String?, name: String, look: TableLook) throws -> (text: String, view: TableSavedView) {
+    /// `known`: the columns this screen has. What an existing view says of another device's columns stays in it, and so does how it is laid out.
+    public static func save(_ text: String?, id: String?, name: String, look: TableLook, known: [String: TableKind]? = nil) throws -> (text: String, view: TableSavedView) {
         let doc = try read(text)
         var list = doc["views"]?.array ?? []
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -55,11 +56,44 @@ public enum TableViews {
         let id = id ?? newId(name, list)
         let at = list.firstIndex { $0["id"]?.string == id }
         var out: [(String, JSONValue)] = [("id", .string(id)), ("name", .string(name))] + (look.json().object ?? [])
+        if let at, let known { out = keeping(list[at], in: .object(out), known).object ?? out }
         if let at { out += (list[at].object ?? []).filter { !fields.contains($0.0) } }
         let view = JSONValue.object(out)
         if let at { list[at] = view } else { list.append(view) }
         if list.count > 200 { throw Problem("This list has as many views as it can hold. Delete one first.") }
         return (written(doc, list), TableSavedView(id: id, name: name, raw: view))
+    }
+
+    /// Whether a view speaks of a column this screen doesn't have (one of the laptop's only).
+    public static func hasUnknown(_ raw: JSONValue, _ known: [String: TableKind]) -> Bool {
+        func gone(_ v: JSONValue) -> Bool { v["col"]?.string.map { known[$0] == nil } ?? false }
+        let rules = raw["filter"]?["rules"]?.array ?? []
+        return rules.contains { gone($0) || ($0["rules"]?.array ?? []).contains(where: gone) } || (raw["sort"]?.array ?? []).contains(where: gone) || (raw["group"]?.array ?? []).contains(where: gone)
+    }
+
+    private static func keeping(_ old: JSONValue, in new: JSONValue, _ known: [String: TableKind]) -> JSONValue {
+        func gone(_ v: JSONValue) -> Bool { v["col"]?.string.map { known[$0] == nil } ?? false }
+        var out = new
+        for key in ["sort", "group"] {
+            let extra = (old[key]?.array ?? []).filter(gone)
+            if !extra.isEmpty { out = out.setting(key, .array((out[key]?.array ?? []) + extra)) }
+        }
+        let cols = (old["cols"]?.array ?? []).filter { $0.string.map { known[$0] == nil } ?? false }
+        if !cols.isEmpty { out = out.setting("cols", .array((out["cols"]?.array ?? []) + cols)) }
+        let calc = (old["calc"]?.object ?? []).filter { known[$0.0] == nil }
+        if !calc.isEmpty { out = out.setting("calc", .object((out["calc"]?.object ?? []) + calc)) }
+        if out["layout"] == nil, let l = old["layout"] { out = out.setting("layout", l) }
+        if out["by"] == nil, let b = old["by"], b.string.map({ known[$0] == nil }) ?? false { out = out.setting("by", b) }
+        // a condition of its own is added again; a group he left as it was takes back what this screen couldn't show of it
+        var rules = out["filter"]?["rules"]?.array ?? []
+        for r in old["filter"]?["rules"]?.array ?? [] {
+            if gone(r) { rules.append(r) }
+            guard let inner = r["rules"]?.array, inner.contains(where: gone) else { continue }
+            let shown = TableRules.clean(.object([("filter", .object([("rules", .array([r]))]))]), kinds: known).filter.json["rules"]?.array?.first
+            if shown == nil { rules.append(r) } else if let i = rules.firstIndex(where: { $0 == shown }) { rules[i] = r }
+        }
+        if let f = out["filter"] { out = out.setting("filter", f.setting("rules", .array(rules))) }
+        return out
     }
 
     /// The file with only this view's name changed: whatever else it holds stays as it is, also a column this app doesn't know.

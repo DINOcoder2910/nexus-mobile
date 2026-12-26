@@ -201,6 +201,26 @@ final class TableRulesTests: XCTestCase {
         XCTAssertThrowsError(try TableViews.drop("{ broken", id: "a"))
     }
 
+    /// a view that speaks of columns only the laptop has: changed here, that part stays in the file
+    func testAnotherDevicesColumnsStay() throws {
+        let known = Dictionary(uniqueKeysWithValues: columns.map { ($0.id, $0.kind) })
+        let file = #"{"views":[{"id":"a","name":"A","layout":"table","filter":{"join":"all","rules":[{"col":"cost","op":"gt","v":1},{"col":"paid","op":"checked"},{"join":"any","rules":[{"col":"cost","op":"lt","v":9},{"col":"what","op":"has","v":"x"}]}]},"sort":[{"col":"cost","dir":"asc"}],"group":[],"cols":["what","cost"],"calc":{"cost":"sum"}}]}"#
+        let raw = try XCTUnwrap(TableViews.list(file).first).raw
+        XCTAssertTrue(TableViews.hasUnknown(raw, known))
+        var look = view(raw)
+        XCTAssertEqual(look.filter.rules.count, 2)
+        look.sort = [TableSort("due")]
+        look.cols = ["what", "due"]
+        let got = try TableViews.save(file, id: "a", name: "A", look: look, known: known).view.raw
+        XCTAssertEqual(plain(got["cols"]), #"["what","due","cost"]"#)
+        XCTAssertEqual(got["layout"]?.string, "table")
+        XCTAssertEqual(got["calc"]?["cost"]?.string, "sum")
+        XCTAssertEqual(got["sort"]?.array?.compactMap { $0["col"]?.string }, ["due", "cost"])
+        XCTAssertEqual(got["filter"]?["rules"]?.array?.count, 3)
+        XCTAssertEqual(got["filter"]?["rules"]?.array?[1]["rules"]?.array?.count, 2, "the group takes back the condition it couldn't show")
+        XCTAssertFalse(TableViews.hasUnknown(look.json(), known))
+    }
+
     func testPagesThatCanBe() {
         XCTAssertEqual(TableViews.path("ideas"), "views/ideas.json")
         for bad in ["tasks", "", "-a", "a/b", "Ideas", "con", "com1", "../x"] { XCTAssertNil(TableViews.path(bad), bad) }
