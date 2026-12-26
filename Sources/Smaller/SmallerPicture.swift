@@ -82,7 +82,9 @@ enum SmallerPicture {
         if to == .jpeg, let h = Smaller.JpegHead(d), h.quality < Smaller.floor { return (d, false) }
         guard let s = CGImageSourceCreateWithData(d as CFData, nil), let back = planes(try decoded(s), whole: was.whole) else { return (d, false) }
         let alike = was.same(as: back)
-        TestHooks.smallerNote("q\(q) same \(alike), light \(Smaller.alike(was.w, was.h, was.y, back.y)), shapes \(was.w)x\(was.h)/\(back.w)x\(back.h)")
+        // (the light of eight bands, top to bottom, on each side: which one is wrong, and where)
+        func bands(_ y: [UInt8]) -> [Int] { (0..<8).map { i in let part = y[y.count * i / 8..<y.count * (i + 1) / 8]; return part.reduce(0) { $0 + Int($1) } / max(1, part.count) } }
+        TestHooks.smallerNote("q\(q) same \(alike), light \(Smaller.alike(was.w, was.h, was.y, back.y)), bands \(bands(was.y))/\(bands(back.y))")
         return (d, alike)
     }
 
@@ -245,9 +247,9 @@ enum SmallerPicture {
         c.interpolationQuality = .none
         for y in stride(from: 0, to: h, by: tall) {
             let rows = min(tall, h - y)
-            guard let part = img.cropping(to: CGRect(x: 0, y: y, width: w, height: rows)) else { return false }
-            // (a context's first row in memory is its top one, and its zero is at the bottom)
-            c.draw(part, in: CGRect(x: 0, y: c.height - rows, width: w, height: rows))
+            // (the whole picture, moved so that row y lands on top, and the rest cut off: a context's first row in memory is its top
+            // one, and its zero is at the bottom. Pieces cut out with `cropping` measured as mostly black on one side of a JPEG)
+            c.draw(img, in: CGRect(x: 0, y: c.height + y - h, width: w, height: h))
             let p = UnsafeBufferPointer(start: mem.assumingMemoryBound(to: UInt8.self), count: c.bytesPerRow * rows)
             if !use(p, rows, c.bytesPerRow) { return true }
         }
