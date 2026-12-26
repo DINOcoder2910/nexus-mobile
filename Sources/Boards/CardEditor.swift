@@ -17,6 +17,8 @@ final class CardEditing {
     let titleFirst: Bool
 
     @ObservationIgnored private(set) var note: CardNote
+    /// what the title and the words were when what is typed now began: a save says so, and only what was typed since is his change
+    @ObservationIgnored private var base: (title: String, text: String)
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private var going: Task<Void, Never>
     @ObservationIgnored private var pause: Task<Void, Never>?
@@ -26,6 +28,7 @@ final class CardEditing {
 
     init(_ n: CardNote, color: CardColor?, titleFirst: Bool, folder: URL, after: Task<Void, Never>) {
         note = n
+        base = (title: n.title, text: n.text)
         title = n.title
         text = n.text
         self.color = color
@@ -38,10 +41,11 @@ final class CardEditing {
 
     func typed() {
         pause?.cancel()
-        pause = Task { [weak self] in
+        // (held on to until then: the board may be gone before the pause is over)
+        pause = Task {
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled else { return }
-            self?.save()
+            self.save()
         }
     }
 
@@ -55,15 +59,27 @@ final class CardEditing {
             await before.value
             defer { hold.end() }
             let title: String = self.title, text: String = self.text, was: CardNote = self.note
-            if Self.bare(title) == Self.bare(was.title), Self.bare(text) == Self.bare(was.text) { return }
+            let base: (title: String, text: String) = self.base
+            // (a title he didn't touch isn't sent: it would undo another device's new one)
+            let named: String? = Self.bare(title) == Self.bare(base.title) ? nil : title
+            if named == nil, Self.bare(text) == Self.bare(base.text) { return }
             let r: Result<CardNote, Error> = await Task.detached(priority: .userInitiated) {
-                Result { try SharedBackend.shared.saveCard(was, title: title, text: text, was: was.text, folder: folder) }
+                Result { try SharedBackend.shared.saveCard(was, title: named, text: text, was: base.text, folder: folder) }
             }.value
             switch r {
             case .success(let saved):
                 self.note = saved
-                // (another device's change came in with it, and nothing was typed meanwhile)
-                if Self.bare(saved.text) != Self.bare(text), self.text == text { self.text = saved.text }
+                self.base = (title: title, text: text)
+                // Another device's change came in with it. Nothing typed meanwhile: it shows here. Else what is typed still began from
+                // the words sent, and the next save merges it in again.
+                if Self.bare(saved.text) != Self.bare(text), self.text == text {
+                    self.text = saved.text
+                    self.base.text = saved.text
+                }
+                if named == nil, !saved.title.isEmpty, Self.bare(saved.title) != Self.bare(title), self.title == title {
+                    self.title = saved.title
+                    self.base.title = saved.title
+                }
                 self.onSaved?(saved, was.path)
             case .failure(let e):
                 self.onProblem?(BoardController.cardProblem(e))
@@ -294,7 +310,10 @@ extension BoardController {
         let card: CardEditing = p.card
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             let last: Task<Void, Never> = card.save()
-            self?.cards.saving = last
+            guard let self else { return }
+            // (something else may have begun to save meanwhile, a tick say: what waits, waits for both)
+            let before: Task<Void, Never> = self.cards.saving
+            self.cards.saving = Task { await before.value; await last.value }
         }
         if !readOnly { canvas.becomeFirstResponder() }
     }
