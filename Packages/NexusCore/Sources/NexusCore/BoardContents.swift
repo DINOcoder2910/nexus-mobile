@@ -93,18 +93,19 @@ public enum BoardContents {
         return hit ?? most
     }
 
-    /// What a text block is called: its heading or its bold first line, else its first words.
-    public static func blockTitle(_ md: String) -> String {
+    /// What a text block is called: its heading or its bold first line (`head`), else its first words.
+    public static func called(_ md: String) -> (text: String, head: Bool)? {
         for raw in md.components(separatedBy: "\n") {
             let line: String = raw.trimmingCharacters(in: .whitespaces), said: String = BoardCards.plain(line.replacingOccurrences(of: "==", with: ""))
             if said.isEmpty { continue }
             let bold: Bool = line.count > 4 && line.hasPrefix("**") && line.hasSuffix("**")
-            if line.range(of: #"^#{1,6}\s"#, options: .regularExpression) != nil || bold { return said }
+            if line.range(of: #"^#{1,6}\s"#, options: .regularExpression) != nil || bold { return (said, true) }
             let words: [Substring] = said.split(whereSeparator: \.isWhitespace)
-            return words.prefix(7).joined(separator: " ") + (words.count > 7 ? "…" : "")
+            return (words.prefix(7).joined(separator: " ") + (words.count > 7 ? "…" : ""), false)
         }
-        return ""
+        return nil
     }
+    public static func blockTitle(_ md: String) -> String { called(md)?.text ?? "" }
 
     // MARK: focus
 

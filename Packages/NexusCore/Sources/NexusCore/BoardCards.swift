@@ -251,16 +251,34 @@ public enum BoardCards {
         public init(vertical: Bool, at: Double, from: Double, to: Double) { self.vertical = vertical; self.at = at; self.from = from; self.to = to }
     }
 
+    /// The lines of a moved box that may stop somewhere: all of them, or those of the side it is sized by.
+    public struct Sides: OptionSet, Sendable {
+        public let rawValue: Int
+        public init(rawValue: Int) { self.rawValue = rawValue }
+        public static let left = Sides(rawValue: 1), midX = Sides(rawValue: 2), right = Sides(rawValue: 4)
+        public static let top = Sides(rawValue: 8), midY = Sides(rawValue: 16), bottom = Sides(rawValue: 32)
+        public static let all: Sides = [.left, .midX, .right, .top, .midY, .bottom]
+    }
+
     /// A box being dragged, eased onto its neighbours' edges, middles, or the usual gap from one it stands beside, when it is within
-    /// `reach` of them (board units: a few screen points over the zoom). Only the nearest of each direction counts.
-    public static func snap(_ b: Box, to others: [Box], reach: Double) -> (dx: Double, dy: Double, guides: [Guide]) {
+    /// `reach` of them (board units: a few screen points over the zoom). Only the nearest of each direction counts. `can`: the sides
+    /// that move, when it is being sized. `grid`: where nothing is in reach, it goes by this many units.
+    public static func snap(_ b: Box, to others: [Box], reach: Double, can: Sides = .all, grid: Double? = nil) -> (dx: Double, dy: Double, guides: [Guide]) {
         var bestX: (d: Double, at: Double, o: Box)?, bestY: (d: Double, at: Double, o: Box)?
+        let l: Bool = can.contains(.left), r: Bool = can.contains(.right), t: Bool = can.contains(.top), f: Bool = can.contains(.bottom)
         for o in others {
             let level = b.y < o.maxY && b.maxY > o.y, above = b.x < o.maxX && b.maxX > o.x
-            var xs: [(Double, Double)] = [(b.x, o.x), (b.x + b.w / 2, o.x + o.w / 2), (b.maxX, o.maxX)]
-            var ys: [(Double, Double)] = [(b.y, o.y), (b.y + b.h / 2, o.y + o.h / 2), (b.maxY, o.maxY)]
-            if level { xs += [(b.x, o.maxX + gap), (b.maxX, o.x - gap)] }
-            if above { ys += [(b.y, o.maxY + gap), (b.maxY, o.y - gap)] }
+            var xs: [(Double, Double)] = [], ys: [(Double, Double)] = []
+            if l { xs.append((b.x, o.x)) }
+            if can.contains(.midX) { xs.append((b.x + b.w / 2, o.x + o.w / 2)) }
+            if r { xs.append((b.maxX, o.maxX)) }
+            if t { ys.append((b.y, o.y)) }
+            if can.contains(.midY) { ys.append((b.y + b.h / 2, o.y + o.h / 2)) }
+            if f { ys.append((b.maxY, o.maxY)) }
+            if level && l { xs.append((b.x, o.maxX + gap)) }
+            if level && r { xs.append((b.maxX, o.x - gap)) }
+            if above && t { ys.append((b.y, o.maxY + gap)) }
+            if above && f { ys.append((b.maxY, o.y - gap)) }
             for (mine, theirs) in xs {
                 let d = theirs - mine
                 if abs(d) <= reach, abs(d) < abs(bestX?.d ?? .infinity) { bestX = (d, theirs, o) }
@@ -270,11 +288,15 @@ public enum BoardCards {
                 if abs(d) <= reach, abs(d) < abs(bestY?.d ?? .infinity) { bestY = (d, theirs, o) }
             }
         }
-        let m = b.moved(bestX?.d ?? 0, bestY?.d ?? 0)
+        func onGrid(_ v: Double) -> Double { grid.map { (v / $0).rounded() * $0 - v } ?? 0 }
+        let dx: Double = bestX?.d ?? (l ? onGrid(b.x) : r ? onGrid(b.maxX) : 0)
+        let dy: Double = bestY?.d ?? (t ? onGrid(b.y) : f ? onGrid(b.maxY) : 0)
+        // (where it lies then: sized, only that side went)
+        let x0: Double = b.x + (l ? dx : 0), x1: Double = b.maxX + (r ? dx : 0), y0: Double = b.y + (t ? dy : 0), y1: Double = b.maxY + (f ? dy : 0)
         var guides: [Guide] = []
-        if let x = bestX { guides.append(Guide(vertical: true, at: x.at, from: min(m.y, x.o.y), to: max(m.maxY, x.o.maxY))) }
-        if let y = bestY { guides.append(Guide(vertical: false, at: y.at, from: min(m.x, y.o.x), to: max(m.maxX, y.o.maxX))) }
-        return (bestX?.d ?? 0, bestY?.d ?? 0, guides)
+        if let x = bestX { guides.append(Guide(vertical: true, at: x.at, from: min(y0, x.o.y), to: max(y1, x.o.maxY))) }
+        if let y = bestY { guides.append(Guide(vertical: false, at: y.at, from: min(x0, y.o.x), to: max(x1, y.o.maxX))) }
+        return (dx, dy, guides)
     }
 
     public enum Layout: String, CaseIterable, Sendable {
