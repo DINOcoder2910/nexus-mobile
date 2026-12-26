@@ -209,7 +209,9 @@ class ClientsTests: XCTestCase {
     }
 
     private func map() {
-        openClients()
+        // Nexus Community comes first in the list, so on the iPhone Northgate is below the screen
+        openClients("mila")
+        if phone { reachClear(button("client-name-northgate")) }
         press("client-name-northgate", "the client's name isn't a button")
         XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
         let row = button("client-overview-map")
