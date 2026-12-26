@@ -503,6 +503,8 @@ struct MailAvatar: View {
 /// back and hands its words to `reopen` for the composer.
 struct MailPendingBar: View {
     var reopen: (MailBox.Draft) -> Void
+    /// room under it; the iPhone's tab bar unless said (a sheet has none)
+    var foot: CGFloat? = nil
     @State private var mail = MailService.shared
     @Environment(NexusStore.self) private var store
     var body: some View {
@@ -515,7 +517,7 @@ struct MailPendingBar: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .background(Color.black.opacity(0.85), in: Capsule())
-            .padding(.horizontal, 24).padding(.bottom, Device.isPhone ? 90 : 12)
+            .padding(.horizontal, 24).padding(.bottom, foot ?? (Device.isPhone ? 90 : 12))
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
@@ -523,8 +525,10 @@ struct MailPendingBar: View {
     private func undo(_ p: MailPending) async {
         withAnimation(Kit.snap) { mail.pending = nil }
         do {
-            let v = try await mail.call("mailUnsend", [("id", .string(p.id))])
-            reopen(MailBox.unsent(v))
+            let v = try await mail.call("mailUnsend", [("id", .string(p.id))] + p.boxArgs)
+            var back = MailBox.unsent(v)
+            back.box = p.box
+            reopen(back)
             store.toast = .init(message: p.later ? "Not scheduled: back in the composer" : "Not sent: back in the composer")
             await mail.refresh()
         } catch { store.toast = .init(message: (error as? MailError)?.words ?? error.localizedDescription) }
@@ -1143,6 +1147,10 @@ struct MailComposer: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if !draft.from.isEmpty {
+                        Text("From " + draft.from).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                            .padding(.vertical, 8).accessibilityIdentifier("mail-from")
+                    }
                     MailPeopleLine(label: "To", line: $draft.to, id: "mail-to", move: put, more: showCc ? nil : { withAnimation(Kit.snap) { showCc = true } })
                     if showCc || !draft.cc.isEmpty { MailPeopleLine(label: "Cc", line: $draft.cc, id: "mail-cc", move: put) }
                     if showCc || !draft.bcc.isEmpty { MailPeopleLine(label: "Bcc", line: $draft.bcc, id: "mail-bcc", move: put) }
@@ -1167,7 +1175,7 @@ struct MailComposer: View {
                 }
             }
             .onChange(of: photo) { _, item in Task { await addPhoto(item) } }
-            .task { if !draft.bcc.isEmpty { showCc = true }; if let v = try? await mail.call("mailTemplates", []) { templates = MailBox.templates(v) } }
+            .task { if !draft.bcc.isEmpty { showCc = true }; if let v = try? await mail.call("mailTemplates", boxArgs) { templates = MailBox.templates(v) } }
             // files dragged in from the Files app (the picker sometimes opens empty on iPadOS 26)
             .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { add($0) } }
             .navigationTitle(title)
@@ -1321,6 +1329,11 @@ struct MailComposer: View {
         let everyone: [String] = MailBox.addresses(draft.to) + MailBox.addresses(draft.cc) + MailBox.addresses(draft.bcc)
         if everyone.isEmpty { error = "Add who it goes to first."; return }
         if let bad = everyone.first(where: { !MailBox.isAddress($0) }) { error = "\(bad) isn't an email address."; return }
+        if !sure, !draft.box.isEmpty, Queries.stillAddressed(draft.body) {
+            worryAt = at
+            worry = "The first line still says who it is for. Send with that line in it?"
+            return
+        }
         if !sure, let w = MailBox.sendWorry(kind: draft.kind, subject: draft.subject, body: draft.body, files: draft.files.count) { worryAt = at; worry = w; return }
         busy = true
         defer { busy = false }
@@ -1332,7 +1345,7 @@ struct MailComposer: View {
             if let q = v["queued"]?.string {
                 let when = v["at"]?.number ?? 0
                 let later = v["later"]?.bool ?? (at != nil)
-                withAnimation(Kit.snap) { mail.queued(MailPending(id: q, at: when, later: later, thread: thread)) }
+                withAnimation(Kit.snap) { mail.queued(MailPending(id: q, at: when, later: later, thread: thread, box: draft.box)) }
                 await mail.refresh()
                 mail.changed()
                 sent?()
@@ -1340,7 +1353,7 @@ struct MailComposer: View {
                 return
             }
             // answered: Duet's label comes off the conversation, as on the laptop
-            if !thread.isEmpty, let flag = mail.status.flagId {
+            if draft.box.isEmpty, !thread.isEmpty, let flag = mail.status.flagId {
                 _ = try? await mail.call("mailModify", [("id", .string(thread)), ("remove", .array([.string(flag)]))])
             }
             await mail.refresh()
@@ -1367,6 +1380,8 @@ struct MailComposer: View {
     }
 
     private func argsList(_ v: JSONValue) -> [(String, JSONValue)] { v.object ?? [] }
+    /// a project's own mailbox (Queries), for the asks that aren't the message itself
+    private var boxArgs: [(String, JSONValue)] { draft.box.isEmpty ? [] : [("box", .string(draft.box))] }
 
     /// The words as the mail's HTML part beside the plain text (the laptop's mailHtml): bold, lists and tables look as they did in the box.
     private func withHtml(_ args: [(String, JSONValue)]) -> [(String, JSONValue)] {

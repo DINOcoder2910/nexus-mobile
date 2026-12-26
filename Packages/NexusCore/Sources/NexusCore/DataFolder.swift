@@ -218,6 +218,7 @@ public enum DataFolder {
         let out: [(String, Date)] = FolderScan.files(root.path + "/" + folder).compactMap { f in
             let rel = folder + "/" + f.path
             if rel.hasSuffix("/tasks.yaml") || rel.hasSuffix("/workstream.yaml") { return nil }
+            if SyncPaths.isPrivate(rel) { return nil }
             return (rel, Date(timeIntervalSince1970: f.changed))
         }
         return out.sorted { $0.1 > $1.1 }

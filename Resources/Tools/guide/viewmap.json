@@ -1918,6 +1918,10 @@
       "label": "Practice"
      },
      {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     },
+     {
       "to": "screen/money",
       "label": "Money"
      },
@@ -5331,6 +5335,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "page/QueryPersonView",
      "screen/brainTopic",
      "screen/mail",
      "screen/subject"
@@ -5619,6 +5624,30 @@
     ],
     "files": [
      "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/QueryPersonView",
+    "label": "Query Person (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Query Person"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueryPersonView.swift"
     ]
    },
    {
@@ -8766,6 +8795,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
      },
      {
       "to": "screen/money",
@@ -12224,6 +12257,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "page/QueryPersonView",
      "screen/brainTopic",
      "screen/mail",
      "screen/subject"
@@ -12524,6 +12558,31 @@
     ],
     "files": [
      "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/QueryPersonView",
+    "label": "Query Person (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Query Person"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueryPersonView.swift"
     ]
    },
    {

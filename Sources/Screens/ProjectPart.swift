@@ -31,6 +31,8 @@ struct ProjectPart: View {
     @State private var writing = false
     /// a stopped timer's Notebook entry for this project (NotebookAsk): the sheet opens with it filled in
     @State private var asked: NotebookAsk.Ask?
+    /// the people who write to the project's own mailbox, when it has one (Sources/Queries)
+    @State private var queries = QueriesModel.shared
 
     private var questions: [NexusTask] {
         let s = store.snapshot
@@ -40,6 +42,7 @@ struct ProjectPart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             if part != .side { standingCard }
+            if part != .side && queries.shows(workstream.id) { QueriesCard(project: workstream.id) }
             if part != .side && hasBuild {
                 Button { pushPage?(.workshop(workstream.id)) } label: { Label("Its Workshop page", systemImage: "cube") }
                     .font(.nx(.subheadline, .medium))
@@ -74,6 +77,8 @@ struct ProjectPart: View {
             canLog = await Task.detached(priority: .utility) { SharedBackend.shared.knows("projLog", folder: folder) }.value
             takeAsk()
         }
+        // asked while the page shows; on a view that is always there, since the answer decides whether the section shows
+        .task(id: workstream.id) { if part != .side { await QueriesModel.shared.watch(workstream.id) } }
         .onChange(of: NotebookAsk.shared.pending) { _, _ in takeAsk() }
         .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream, ask: asked).environment(store) }
     }

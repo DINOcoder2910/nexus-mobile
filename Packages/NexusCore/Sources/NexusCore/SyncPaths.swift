@@ -30,9 +30,17 @@ public enum SyncPaths {
     /// True when a relative path is skipped: inside an ignored folder, or an ignored file name.
     public static func isIgnored(_ path: String) -> Bool {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        if parts.dropLast().contains(where: isIgnoredFolder) { return true }
+        if parts.dropLast().contains(where: isIgnoredFolder) || isPrivate(path) { return true }
         guard let name = parts.last else { return true }
         return isIgnoredName(name)
+    }
+
+    /// The people who write to a project (`projects/<folder>/queries/`, nexus enquiries.rs): strangers' details, so this device never
+    /// keeps them. Its page asks the G14 for them each time (Queries), and nothing here (search, Files, Spotlight, Claude) can find
+    /// them. Only this side leaves them out: the laptop and the hub sync them.
+    public static func isPrivate(_ path: String) -> Bool {
+        let parts = path.lowercased().split(separator: "/")
+        return parts.count > 2 && parts[0] == "projects" && parts[2] == "queries"
     }
 
     /// A safe protocol path: relative, `/`-separated, NFC, no empty, `.` or `..` segment, no backslash, control character or
