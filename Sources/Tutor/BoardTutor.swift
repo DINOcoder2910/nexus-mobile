@@ -327,6 +327,7 @@ final class BoardTutor {
         req.maxTokens = 16000 // (a drawing it writes itself is a page of code)
         req.effort = "low"
         req.sessionId = s.planResume
+        req.part = "explain"
 
         // the reply: read as it streams, said and drawn in order
         let reader = LockedReader()

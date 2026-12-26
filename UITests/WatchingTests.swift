@@ -84,6 +84,11 @@ class WatchingTests: XCTestCase {
         el("watch-big").tap()
         press(app.webViews.buttons["To the end"].firstMatch, "the page didn't come back from Big player")
         XCTAssertTrue(waitLabel(el("watch-next-in"), "Episode 5 in", 5), "nothing says the next episode starts")
+        // nothing of the app's own lies over Stay (the + on the iPhone, the feedback button on the iPad: Dec 26 2026)
+        for id in ["phone-add", "feedback-button"] {
+            let over = app.buttons[id].firstMatch
+            if over.exists { XCTAssertFalse(over.frame.intersects(el("watch-stay").frame), "\(id) covers Stay") }
+        }
         shot("watching-next-\(tag)")
         press(el("watch-play-now"), "no Play now")
         XCTAssertTrue(waitLabel(el("watch-line"), "Episode 5", 20), "Play now didn't go to episode 5")

@@ -77,8 +77,8 @@ struct MasteryView: View {
                 Spacer(minLength: 8)
                 level(u)
             }
-            // what each tool knows, one line that wraps
-            HStack(spacing: 6) {
+            // what each tool knows, on as many lines as it takes (one line cut the words short on the iPhone)
+            FlowRow(spacing: 6) {
                 if let s = MasteryMap.statusWord[u.status] { chip(s) }
                 if let felt = MasteryMap.feltWords(u) {
                     Label("felt hard", systemImage: "flag.fill")
@@ -95,7 +95,6 @@ struct MasteryView: View {
                 chip(MasteryMap.ago(u.days))
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
             if u.lessons > 0 || u.questions > 0 {
                 HStack(spacing: 10) {
                     if u.lessons > 0, let w = store.workstream(workstreamId) {
