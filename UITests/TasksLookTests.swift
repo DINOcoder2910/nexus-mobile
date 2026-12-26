@@ -1,4 +1,4 @@
-// covers: @tasks, @rustcore
+// covers: @tasks, @rustcore, NC/{TaskTable,TaskViews}.swift
 import XCTest
 import UIKit
 

@@ -42,8 +42,19 @@ struct BrowserLibrary: View {
     /// sites of a day shown whole ("day|site")
     @State private var whole: Set<String> = []
     private var history: BrowserHistory { .shared }
+    /// History as a table (HistoryTable) or by day: this device keeps which
+    @State private var table = TableState.of("web-history")
+    @State private var kept = HistoryRows()
 
     var body: some View {
+        Group {
+            if page == .history && table.asTable { historyTable } else { days }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("browser-library")
+    }
+
+    private var days: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
                 head
@@ -54,8 +65,6 @@ struct BrowserLibrary: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("browser-library")
     }
 
     // MARK: the top
@@ -74,7 +83,15 @@ struct BrowserLibrary: View {
             }
             places
             search
+            if page == .history && !history.visits.isEmpty { look }
         }
+    }
+
+    private var look: some View {
+        KitSwitch(items: [(false, "Days"), (true, "Table")], selection: Binding(get: { table.asTable }, set: { table.asTable = $0 }))
+            .fixedSize()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("browser-history-look")
     }
 
     private var title: some View {
@@ -163,6 +180,30 @@ struct BrowserLibrary: View {
     private var hairline: some View { Kit.line.frame(height: 1).padding(.leading, 52) }
 
     // MARK: History
+
+    /// The pages in the one table (DataTable; the laptop's Table there, Dec 26 2026): its views, filter, order and groups. Search is the
+    /// library's own box.
+    private var historyTable: some View {
+        let views = HistoryTable.views.map { TablePageView(id: $0.id, name: $0.name, look: $0.look, empty: $0.empty) }
+        let spec = TableSpec<HistoryTable.Row>(page: "web-history", one: "page", many: "pages", columns: HistoryTable.columns, views: views,
+                                               open: { open($0.visit.url) }, ownHead: true)
+        let rows = kept.of(history.visits, query)
+        return DataTable(spec, rows: rows) {
+            SwiftUI.Section { tableHead(rows.isEmpty).bareRow() }
+        } lead: {
+            tableHead(rows.isEmpty)
+        } menu: { r in
+            visitMenu(r.visit)
+        } row: { r in
+            visitRow(r.visit, under: false)
+        }
+    }
+    private func tableHead(_ none: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            head
+            if none { nothing("No pages yet. The ones you open here show up, newest first.") }
+        }
+    }
 
     @ViewBuilder private var historyDays: some View {
         let found = query.isEmpty ? history.visits : history.visits.filter { WebHistory.matches(query, [$0.title, $0.url]) }
@@ -357,4 +398,16 @@ struct BrowserLibrary: View {
 private extension WebHistory.Day {
     var highlightsId: String { "highlights " + day }
     var laterId: String { "later " + day }
+}
+
+/// History's rows for the table, made again only when the pages or the search change.
+@MainActor
+private final class HistoryRows {
+    private var visits: [WebHistory.Visit] = [], query = "", rows: [HistoryTable.Row] = []
+    func of(_ v: [WebHistory.Visit], _ q: String) -> [HistoryTable.Row] {
+        if v == visits && q == query { return rows }
+        (visits, query) = (v, q)
+        rows = (q.isEmpty ? v : v.filter { WebHistory.matches(q, [$0.title, $0.url]) }).map { HistoryTable.Row($0) }
+        return rows
+    }
 }
