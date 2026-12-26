@@ -41,7 +41,8 @@ final class TokenUseTests: XCTestCase {
         app.openSettingsSection("usage")
         let link = app.buttons["usage.tokens"].firstMatch
         _ = link.waitForExistence(timeout: 10)
-        for _ in 0..<14 where !(link.exists && link.isHittable) { app.swipeUp() }
+        // clear of the foot: a drag that starts on the screen's bottom edge leaves the app for the app switcher
+        for _ in 0..<14 where !(link.exists && link.isHittable && link.frame.maxY < app.frame.height - 80) { app.swipeUp() }
         XCTAssertTrue(link.exists, "Settings › Usage has no Where every token went")
         // isHittable is true for a row cut by the screen's foot, and a tap at its middle then lands off screen (Dec 11, first run):
         // drag it up under the Settings bar first, taking both points from elements

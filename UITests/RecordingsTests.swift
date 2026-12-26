@@ -1,4 +1,4 @@
-// covers: Sources/Recordings/**, NC/{Recording,Recordings,RecordingUpdate,RecordingTrack,RecordingMarks,SpeechJoin,WavRepair,ClassPage}.swift, Sources/Tutor/BoardRecorder.swift
+// covers: Sources/Recordings/**, NC/{Recording,Recordings,RecordingUpdate,RecordingTrack,RecordingMarks,SpeechJoin,WavRepair,ClassPage}.swift, Sources/Tutor/BoardRecorder.swift, NC/{Recording,Recordings,RecordingUpdate,CallCoach,SpeechJoin,WavRepair,ClassPage}.swift
 import XCTest
 import UIKit
 
@@ -329,6 +329,53 @@ class RecordingsTests: XCTestCase {
         shot("rec-12-live-buttons")
         app.buttons["rec-stop"].firstMatch.tap()
         XCTAssertTrue(app.buttons["rec-start-class"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")
+    }
+
+    /// Coach in Live help: off at first; on, the fresh plan is picked, what they asked has its answer, a warning, the want ticks, and
+    /// the lines before fold under Earlier.
+    func testCallCoach() {
+        launch(["-NexusCoachDemo"])
+        openRecordings()
+        let start = app.buttons["rec-start-meeting"].firstMatch
+        reveal(start)
+        start.tap()
+        XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "recording didn't start")
+        let coach = app.descendants(matching: .any)["live-coach"].firstMatch
+        XCTAssertTrue(coach.waitForExistence(timeout: 10), "no Coach switch in Live help")
+        XCTAssertFalse(app.otherElements["live-coach-card"].firstMatch.exists, "Coach is on at a new recording")
+        reveal(coach)
+        shot("rec-coach-1-off")
+        coach.tap()
+        let answer = app.staticTexts["live-coach-answer"].firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 20), "no answer to what they asked")
+        XCTAssertEqual(app.staticTexts["live-coach-asked"].firstMatch.label, "They asked: the price")
+        XCTAssertEqual(app.descendants(matching: .any)["live-coach-plan"].firstMatch.label, "Plan: Website price", "the fresh plan isn't picked")
+        shot("rec-coach-2-asked")
+        // their next line: a warning, and the line to say in its place
+        let watch = app.staticTexts["live-coach-watch"].firstMatch
+        XCTAssertTrue(watch.waitForExistence(timeout: 40), "no warning")
+        XCTAssertTrue(app.staticTexts["live-coach-say"].firstMatch.exists, "no line to say")
+        shot("rec-coach-3-warning")
+        // they agree: the plan's want ticks and the warning goes
+        XCTAssertTrue(watch.waitForNonExistence(timeout: 40), "the warning stayed after the next line")
+        let want = app.descendants(matching: .any)["live-coach-want"].firstMatch
+        reveal(want)
+        XCTAssertEqual(want.value as? String, "Agreed", "the want isn't ticked")
+        let earlier = app.buttons["live-coach-earlier"].firstMatch
+        reveal(earlier)
+        XCTAssertFalse(app.staticTexts["live-coach-old"].firstMatch.exists, "Earlier isn't folded")
+        earlier.tap()
+        XCTAssertTrue(app.staticTexts["live-coach-old"].firstMatch.waitForExistence(timeout: 5), "Earlier shows nothing")
+        shot("rec-coach-4-agreed")
+        // off: the card goes, Live help stays
+        reveal(coach)
+        coach.tap()
+        XCTAssertTrue(app.otherElements["live-coach-card"].firstMatch.waitForNonExistence(timeout: 5), "Coach off, its card stayed")
+        XCTAssertTrue(app.buttons["live-catchup"].firstMatch.exists, "Live help went with Coach")
+        let stop = app.buttons["rec-stop"].firstMatch
+        reveal(stop)
+        stop.tap()
+        XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")
     }
 
     /// The recording chip's half here (Dec 15): the card shows a live level; on another screen the pill has the level and Mark,

@@ -125,7 +125,8 @@ public enum SpanishCards {
 
     /// Many plain cards at once (a Quizlet set copied in, Dec 21 2026): the same lines `addCardText` writes for each, with tags as
     /// given, but the deck read once and the cards put in together, so a set of a thousand terms doesn't read the file a thousand times.
-    public static func addPlainCards(_ text: String, _ cards: [(front: String, back: String)], tags: [String] = [], from: String = "", day: String? = nil) throws -> (text: String, ids: [String]) {
+    /// `tight`: the tags without a space inside the brackets, as the laptop's Rust writes them.
+    public static func addPlainCards(_ text: String, _ cards: [(front: String, back: String)], tags: [String] = [], from: String = "", day: String? = nil, tight: Bool = false) throws -> (text: String, ids: [String]) {
         if cards.isEmpty { return (text, []) }
         let src = text.isEmpty ? "cards: []\n" : text
         let parsed = try YValue.parse(src)
@@ -139,7 +140,10 @@ public enum SpanishCards {
             taken.append(id)
             ids.append(id)
             var fields: [String] = ["id: \(SpanishYAML.scalar(id))", "front: \(SpanishYAML.scalar(c.front.trimmed))", "back: \(SpanishYAML.scalar(c.back.trimmed))"]
-            if !clean.isEmpty { fields.append("tags: [ \(clean.map(SpanishYAML.scalar).joined(separator: ", ")) ]") }
+            if !clean.isEmpty {
+                let list = clean.map(SpanishYAML.scalar).joined(separator: ", ")
+                fields.append(tight ? "tags: [\(list)]" : "tags: [ \(list) ]")
+            }
             if !from.trimmed.isEmpty { fields.append("from: \(SpanishYAML.scalar(from.trimmed))") }
             if let day, !day.isEmpty { fields.append("added: \(SpanishYAML.scalar(day))") }
             blocks.append(fields)
