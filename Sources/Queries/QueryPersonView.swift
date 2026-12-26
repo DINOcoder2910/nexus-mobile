@@ -3,9 +3,10 @@ import UIKit
 import NexusCore
 
 /// One person who wrote to a project (QueriesCard): their words, how to reach them, and a follow-up drafted for each way they left, to
-/// change in place. He sends every one himself: Open in Mail is the composer from the project's mailbox with nobody in To, and Open in
-/// Messages and Open in WhatsApp only open those apps with the words in them. Nexus can't see texts, so he says "I sent it" and "They
-/// replied" here; each can be undone from the bar at the foot.
+/// change in place. He sends every one himself: Send sends the email to them from the project's mailbox, with Undo (Open in Mail is
+/// the same email in the composer, for files, other people or later); Open in Messages and Open in WhatsApp only open those apps
+/// with the words in them. Nexus can't see texts, so he says "I sent it" and "They replied" here; each can be undone from the bar
+/// at the foot.
 struct QueryPersonView: View {
     let project: String
     let id: String
@@ -28,6 +29,10 @@ struct QueryPersonView: View {
     @State private var busy = false
     @State private var note: Note?
     @State private var compose: MailCompose?
+    /// an email on its way: no second Send until their page has caught up
+    @State private var going = false
+    /// before Send: a gap left in the words, a file mentioned, no subject
+    @State private var worry: String?
     @State private var askCountry = false
     @State private var country = ""
     @FocusState private var writing: Bool
@@ -70,11 +75,15 @@ struct QueryPersonView: View {
         } message: {
             Text("It came without its country code. This \(Device.name) uses the code for this project's other numbers written that way.")
         }
+        .alert(worry ?? "", isPresented: Binding(get: { worry != nil }, set: { if !$0 { worry = nil } })) {
+            Button("Send anyway") { send(sure: true) }
+            Button("Go back", role: .cancel) {}
+        }
         .onChange(of: writing) { _, on in if !on { keep() } }
         .onChange(of: phase) { _, now in if now != .active { keep() } }
         .onDisappear { keep() }
         // a mail sent from here: the page says so once the G14 has seen it in Sent
-        .onChange(of: mail.version) { _, _ in Task { await model.load(project) } }
+        .onChange(of: mail.version) { _, _ in Task { await model.load(project); if mail.pending == nil { going = false } } }
         .task(id: note?.id) {
             guard let n = note, n.sent == nil else { return }
             try? await Task.sleep(for: .seconds(15))
@@ -270,6 +279,13 @@ struct QueryPersonView: View {
         })
         return VStack(alignment: .leading, spacing: 8) {
             if c == .email {
+                HStack(spacing: 8) {
+                    Text("To").foregroundStyle(Kit.muted)
+                    Text(Queries.toLine(p)).foregroundStyle(Kit.ink).lineLimit(1).truncationMode(.middle)
+                }
+                .font(.nx(.subheadline))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("query-to")
                 TextField("Subject", text: subject)
                     .font(.nx(.body, .medium))
                     .focused($writing)
@@ -305,10 +321,15 @@ struct QueryPersonView: View {
             switch c {
             case .email:
                 if connected {
-                    Button { email() } label: { Label("Open in Mail", systemImage: "envelope") }
+                    Button { send() } label: { Label(going ? "Sending…" : "Send", systemImage: "paperplane") }
                         .buttonStyle(.kitPrimary)
-                        .disabled(busy || empty)
-                        .accessibilityHint("The composer opens with nobody in To. You add who it goes to and press Send.")
+                        .disabled(busy || empty || going)
+                        .accessibilityHint("Sends it from the project's mailbox. You can undo it for a few seconds.")
+                        .accessibilityIdentifier("query-send")
+                    Button { email() } label: { Label("Open in Mail", systemImage: "envelope") }
+                        .buttonStyle(.kit)
+                        .disabled(busy || empty || going)
+                        .accessibilityHint("The same email in the composer, to add files or people or send it later.")
                         .accessibilityIdentifier("query-email")
                 }
             case .sms:
@@ -379,6 +400,7 @@ struct QueryPersonView: View {
     private var foot: some View {
         if mail.pending != nil {
             MailPendingBar(reopen: { d in
+                going = false
                 var back = d
                 back.from = model.pages[project]?.mailbox?.address ?? ""
                 compose = MailCompose(draft: back)
@@ -456,7 +478,30 @@ struct QueryPersonView: View {
         }
     }
 
-    /// The composer from the project's mailbox, with nobody in To, Cc or Bcc.
+    /// Send, right here: his words saved first, then the email to them from the project's mailbox.
+    private func send(sure: Bool = false) {
+        writing = false
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                try await model.save(project, id, .email)
+                let d = try await model.mail(project, id)
+                if !sure {
+                    if let g = Queries.gap(d.body) { worry = "There is still a gap to fill: \(g)"; return }
+                    if let w = MailBox.sendWorry(kind: d.kind, subject: d.subject, body: d.body, files: 0) { worry = w; return }
+                }
+                note = nil
+                going = true
+                try await model.send(d)
+            } catch {
+                going = false
+                note = Note(words: "Not sent: " + QueriesModel.words(error))
+            }
+        }
+    }
+
+    /// The same email in the composer, for files, other people or a later time.
     private func email() {
         writing = false
         busy = true

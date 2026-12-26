@@ -5,7 +5,7 @@ import UIKit
 /// A project's queries on the iPad (this class) and the iPhone (QueriesPhoneTests): the sample's Nexus project with a pretend mailbox
 /// and four invented people (-NexusTestQueries, Sources/Queries/QueriesFake.swift). The page opens by the link a notice has
 /// (nexus://project/nexus); a person's words, contacts and drafts; Messages and WhatsApp with the words filled in (nothing really
-/// opens); "I sent it" with Undo; the composer with nobody in To; dark, and no connection. "queries-…" / "phone-queries-…" screenshots.
+/// opens); "I sent it" with Undo; the email sent from their page with Undo, the composer with them in To; dark, and no connection. "queries-…" / "phone-queries-…" screenshots.
 class QueriesTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -176,39 +176,34 @@ class QueriesTests: XCTestCase {
         XCTAssertTrue(link().hasPrefix("https://wa.me/12025550117?text="), "with the country before it: \(link())")
     }
 
-    /// The composer from the project's mailbox: nobody in To, the first line says who; Send asks about that line; Undo brings it back
+    /// The email on their page: who it goes to, Send right there, Undo into the composer with them in To; and Open in Mail
     func testQueryEmail() {
         launch()
         openPerson("q0000000000a1")
         let email = app.buttons["Email"].firstMatch
         reveal(email, in: "query-status")
         email.tap()
-        press("query-email")
+        let send = el("query-send")
+        reveal(send, in: "query-status")
+        XCTAssertTrue(el("query-to").label.contains("asha@example.com"), "who it goes to isn't shown: \(el("query-to").label)")
+        shot("queries-email")
+        send.tap()
+        let undo = el("mail-undo-send")
+        XCTAssertTrue(undo.waitForExistence(timeout: 8), "no Undo after Send")
+        shot("queries-email-sending")
+        undo.tap()
         let to = app.textFields["mail-to"].firstMatch
-        XCTAssertTrue(to.waitForExistence(timeout: 15), "the composer didn't open")
-        XCTAssertEqual((to.value as? String) ?? "", "", "To must be empty")
+        XCTAssertTrue(to.waitForExistence(timeout: 15), "Undo didn't bring the words back in the composer")
+        XCTAssertTrue(((to.value as? String) ?? "").contains("asha@example.com"), "with them in To")
         XCTAssertFalse(el("mail-cc").exists, "nobody in Cc")
         XCTAssertEqual(el("mail-from").label, "From hello@project.example")
         let body = app.textViews["mail-body"].firstMatch
-        XCTAssertTrue(((body.value as? String) ?? "").hasPrefix("To: Asha Sample <asha@example.com>"), "the first line says who it is for")
+        XCTAssertFalse(((body.value as? String) ?? "").contains("Move this to the To field"), "only the words")
         sleep(1)
         shot("queries-composer")
-        // nothing goes with nobody in To
+        // from the composer it goes the same way
         el("mail-send").tap()
-        XCTAssertTrue(el("mail-send-error").waitForExistence(timeout: 5), "Send went on with nobody in To")
-        to.tap()
-        to.typeText("asha@example.com")
-        el("mail-send").tap()
-        let anyway = app.buttons["Send anyway"].firstMatch
-        XCTAssertTrue(anyway.waitForExistence(timeout: 8), "Send didn't ask about the line that says who it is for")
-        shot("queries-composer-asks")
-        anyway.tap()
-        let undo = el("mail-undo-send")
         XCTAssertTrue(undo.waitForExistence(timeout: 8), "no Undo send in the person's page")
-        undo.tap()
-        XCTAssertTrue(to.waitForExistence(timeout: 10), "Undo didn't bring the composer back")
-        XCTAssertTrue(((to.value as? String) ?? "").contains("asha@example.com"), "with what he wrote")
-        XCTAssertEqual(el("mail-from").label, "From hello@project.example", "still from the project's mailbox")
     }
 
     func testQueriesDarkAndOffline() {
