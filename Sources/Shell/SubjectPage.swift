@@ -207,6 +207,7 @@ struct SubjectPage: View {
     private func courseraPart(_ w: Workstream) -> some View {
         if let o = coursera, o.id == w.id {
             CourseraSection(outline: o, workstream: w, go: go, study: { withAnimation(Kit.spring) { tab.wrappedValue = .study } })
+        }
     }
 
     /// An IA's Overview: its feedback first (IAPage.swift), then what's next, its questions, notebooks and files.

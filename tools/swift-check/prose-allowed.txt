@@ -64,3 +64,12 @@ MyVoiceView.swift:voice-ask | an ask to Claude
 #   PdfEditSheets.swift:The words | the PDF's own words, drawn as typed
 #   PdfAllTools.swift:Words to black out, a comma between them | matched to the PDF's words
 #   RecordingsView.swift:rec-wait-add | a person and a task, read by the capture parser
+# ---- joined before this rule saw their branches (Dec 26): owed WrittenField
+QueryPersonView.swift:query-call-note | owed WrittenField
+QueryPersonView.swift:query-words | owed WrittenField
+LiveCoach.swift:live-coach-goal | owed WrittenField
+TestLogForm.swift:testlog-ask | owed WrittenField
+TrySheet.swift:trial-note | owed WrittenField
+TrySheet.swift:trial-edit-note | owed WrittenField
+TrySheet.swift:trial-why | owed WrittenField
+TranslateSheet.swift:tr-reply | owed WrittenField
