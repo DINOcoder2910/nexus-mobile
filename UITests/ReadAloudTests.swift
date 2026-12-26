@@ -29,8 +29,7 @@ class ReadAloudTests: XCTestCase {
         // (long enough that it is still being read when Pause is pressed; the box is the text editor, a web view)
         writeWords("Reading ".appending(String(repeating: "these words aloud takes a good while to finish and ", count: 4)) + "stop", in: "feedback-input", app)
         XCTAssertTrue(boxHolds("stop", in: "feedback-input", app), "the words didn't reach the box")
-        app.webViews["feedback-input"].firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 16)).doubleTap()
-        XCTAssertTrue(selectAll(), "no Select All")
+        selectAllInEditor(app.webViews["feedback-input"].firstMatch)
         readIt("box")
         // every voice and the speed, over the bar; another voice goes on reading
         app.buttons["Voice and speed"].firstMatch.tap()
@@ -85,7 +84,7 @@ class ReadAloudTests: XCTestCase {
             _ = typed.waitForExistence(timeout: 5)
         }
         XCTAssertTrue(typed.exists, "the words didn't reach the editor")
-        // (two taps pick a word, or only bring the cursor's menu: Select All is in both)
+        // (two taps pick a word, whose menu has no Select All in an editor, or only bring the cursor's menu, which has it)
         body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 14)).doubleTap()
         selectAll()
         readIt("editor")
@@ -190,6 +189,17 @@ class ReadAloudTests: XCTestCase {
             usleep(500_000)
         }
         return false
+    }
+
+    /// Every word in the text editor (a web view), with the menu open. An editor's menu has Select All only while nothing is picked,
+    /// so a press puts the cursor down first; the keyboard's own Select All stands in when that menu doesn't come.
+    private func selectAllInEditor(_ editor: XCUIElement) {
+        let words = editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 16))
+        words.press(forDuration: 1.2)
+        let all = app.menuItems["Select All"].firstMatch
+        if all.waitForExistence(timeout: 4) { all.tap() } else { app.typeKey("a", modifierFlags: .command) }
+        // (a tap on picked words opens their menu, when it isn't open already)
+        if !app.menuItems["Copy"].firstMatch.waitForExistence(timeout: 4) { words.tap() }
     }
 
     private func stopIt() {
