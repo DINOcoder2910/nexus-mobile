@@ -166,9 +166,9 @@ struct Sidebar: View {
         // the study decks: read with the folder (their due count is the Study row's number)
         .task(id: store.filesRead) { await StudyLibrary.shared.refreshSoon(store) }
         // the Spanish workstreams (the Spanish row), read with the folder too
-        .task(id: store.filesRead) { SpanishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { await SpanishLibrary.shared.refreshSoon(store) }
         // the English workstreams (Study's English link), read with the folder too
-        .task(id: store.filesRead) { EnglishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { await EnglishLibrary.shared.refreshSoon(store) }
         // the Claude row's count: what today's brief says needs you (Sources/Claude/ClaudeNow.swift)
         .task(id: store.snapshot.loadedAt) { await ClaudeNow.shared.ensure(store) }
         // Clients' row and its count
