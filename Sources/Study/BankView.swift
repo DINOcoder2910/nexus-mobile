@@ -18,6 +18,7 @@ struct BankTarget: Hashable, Identifiable {
 /// last two weeks and not all done, each with how much of it is written on and done), Tests and Mistakes. One paper's bank (`paper`)
 /// has no tabs: the paper, then its questions. A question opens on its own page (BankQuestionView). A paper not sorted yet has Sort it, and
 /// one with no markscheme Write a markscheme: both run here on the laptop's own backend (BankLibrary), as everything it shows does.
+/// The questions are cards, or since Dec 26 2026 a table (`table`), under the same filters.
 struct BankView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
@@ -34,6 +35,11 @@ struct BankView: View {
     /// every question shown in full (the default), or one line each; the ones folded or opened against that
     @AppStorage("bank.full") private var full = true
     @State private var against: Set<String> = []
+    /// the questions as "cards" or in the one "table"; there, the rows' version, their cells, and on a narrow screen the ones opened
+    @AppStorage("bank.look") private var look = "cards"
+    @State private var rowsAt = 0
+    @State private var cells = BankCells()
+    @State private var opened: Set<String> = []
     /// each question's markscheme part under it
     @AppStorage("bank.markschemes") private var showMs = false
     /// finding papers (the practice sheet finder's filters, and where each is from), their order, and all of them shown
@@ -66,6 +72,8 @@ struct BankView: View {
     /// Each subject's papers' filters and order, kept while the app runs.
     nonisolated(unsafe) private static var paperFilters: [String: PaperFilter] = [:]
     nonisolated(unsafe) private static var paperOrders: [String: String] = [:]
+    /// each list whose table opened this run on the view it was left on (settle)
+    nonisolated(unsafe) private static var settled: Set<String> = []
     /// the orders bank.rs knows, as the laptop's Bank.tsx names them
     static let orderNames: [(id: String, label: String)] = [("", "Paper order"), ("origin", "Where it's from"), ("number", "Question number"), ("unit", "Unit"), ("recent", "Last worked on"), ("added", "Newest added")]
     /// the papers' orders, as the laptop's Bank.tsx names them: their folder, where they're from, their first unit, A–Z
@@ -123,7 +131,7 @@ struct BankView: View {
         .onChange(of: store.openBoard?.path) { _, _ in opening = nil }
         .onChange(of: filter) { _, f in lib.filters[listKey] = f }
         // filters set from outside (Study block, Practise now) while it is already here
-        .onChange(of: lib.filters[listKey]) { _, f in if let f, f != filter { filter = f } }
+        .onChange(of: lib.filters[listKey]) { _, f in if let f, f != filter { leaveView(); filter = f } }
         .onChange(of: pf) { _, f in Self.paperFilters[workstreamId] = f }
         .onChange(of: pOrder) { _, o in Self.paperOrders[workstreamId] = o }
         // a board opened from the list closed (the iPhone, where the list stays under it): its new ink shows
@@ -159,20 +167,25 @@ struct BankView: View {
             let got = await lib.questions(workstreamId, f, order: order, folder: store.folder)
             if !Task.isCancelled {
                 rows = got
+                rowsAt += 1
                 lib.shownRows[listKey] = (ask, got)
             }
         }
         .toolbar {
             if listsQuestions { ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Picker("Order", selection: Binding(get: { order }, set: { order = $0; Self.orders[workstreamId] = $0 })) {
-                        ForEach(Self.orderNames, id: \.id) { o in Text(o.label).tag(o.id) }
+                    Picker("Order", selection: Binding(get: { order }, set: { setOrder($0) })) {
+                        ForEach(orderChoices, id: \.id) { o in Text(o.label).tag(o.id) }
                     }
                 } label: { Label("Order", systemImage: "arrow.up.arrow.down") }
                 .accessibilityIdentifier("bank-order")
             } }
         }
     }
+
+    private func setOrder(_ o: String) { order = o; Self.orders[workstreamId] = o }
+    /// (Units mixed is the laptop's: here while a view of his has it on)
+    private var orderChoices: [(id: String, label: String)] { order == "mixed" ? Self.orderNames + [(id: "mixed", label: "Units mixed")] : Self.orderNames }
 
     /// One paper's page, or the tabs and what the picked one holds.
     @ViewBuilder private func place(_ b: BankLibrary.Bank?) -> some View {
@@ -182,7 +195,7 @@ struct BankView: View {
                 switch tab {
                 case .practise:
                     BankPractise(workstreamId: workstreamId, open: showSet, browse: { browse($0) }, papers: { lib.tabs[workstreamId] = .papers })
-                case .questions: list(b).id("questions")
+                case .questions: questionsPage(b).id("questions")
                 case .papers: list(b).id("papers")
                 case .tests: MathsPrepHome(workstreamId: workstreamId, embedded: true)
                 case .mistakes: MistakesView(workstreamId: workstreamId, practise: showSet)
@@ -190,8 +203,13 @@ struct BankView: View {
             }
             .background(Kit.page)
         } else {
-            list(b)
+            questionsPage(b)
         }
+    }
+
+    /// The questions, as cards or as a table.
+    @ViewBuilder private func questionsPage(_ b: BankLibrary.Bank?) -> some View {
+        if let b, look == "table" { table(b) } else { list(b) }
     }
 
     /// "4,085 questions from 61 papers"
@@ -205,6 +223,7 @@ struct BankView: View {
     private func browse(_ unit: String) {
         var f = BankFilter()
         f.unit = unit
+        leaveView()
         filter = f
         lib.preset(workstreamId, f)
     }
@@ -341,12 +360,7 @@ struct BankView: View {
     /// What is on the page: one paper and its questions, or the picked tab's papers or questions.
     @ViewBuilder
     private func content(_ b: BankLibrary.Bank) -> some View {
-        if let problem = b.problem {
-            ProblemNote(what: "The question bank did not open whole.", safe: "Your papers and marks are as they were.", details: problem) {
-                lib.refresh(workstreamId, store: store)
-            }
-            .bareRow()
-        }
+        problemNote(b)
         if let paper {
             thisPaper(b, paper)
             questions(b)
@@ -357,19 +371,32 @@ struct BankView: View {
         }
     }
 
+    @ViewBuilder private func problemNote(_ b: BankLibrary.Bank) -> some View {
+        if let problem = b.problem {
+            ProblemNote(what: "The question bank did not open whole.", safe: "Your papers and marks are as they were.", details: problem) {
+                lib.refresh(workstreamId, store: store)
+            }
+            .bareRow()
+        }
+    }
+
     @ViewBuilder
     private func thisPaper(_ b: BankLibrary.Bank, _ paper: String) -> some View {
         Section {
             ForEach(b.papers.filter { $0.path == paper }) { p in paperRow(p, origins: b.origins) }
-            Button { making = true } label: {
-                Label("Make a test from this paper", systemImage: "doc.badge.plus").font(.nx(.callout, .medium))
-            }
-            .tint(Theme.accent)
-            .accessibilityIdentifier("bank-make-test")
-            .sheet(isPresented: $making) {
-                TestMakerView(workstreamId: workstreamId, start: [paper]) { key in openTest = key }
-            }
+            makeTest(paper)
         } header: { SectionTitle(title: "This paper") }
+    }
+
+    private func makeTest(_ paper: String) -> some View {
+        Button { making = true } label: {
+            Label("Make a test from this paper", systemImage: "doc.badge.plus").font(.nx(.callout, .medium))
+        }
+        .tint(Theme.accent)
+        .accessibilityIdentifier("bank-make-test")
+        .sheet(isPresented: $making) {
+            TestMakerView(workstreamId: workstreamId, start: [paper]) { key in openTest = key }
+        }
     }
 
     @ViewBuilder
@@ -430,7 +457,7 @@ struct BankView: View {
             filters(b)
                 .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
             if rows.isEmpty {
-                Text(b.papers.contains(where: \.sorted) ? "No question matches." : "Once the laptop has sorted a paper, its questions show here, each with its unit, type, marks and how much you have written.")
+                Text(noQuestions(b))
                     .font(.nx(.callout)).foregroundStyle(.secondary)
             } else {
                 practiseRow(b)
@@ -448,6 +475,135 @@ struct BankView: View {
                     .accessibilityIdentifier("bank-q-head-" + g.key)
             }
         }
+    }
+
+    private func noQuestions(_ b: BankLibrary.Bank) -> String {
+        b.papers.contains(where: \.sorted) ? "No question matches." : "Once the laptop has sorted a paper, its questions show here, each with its unit, type, marks and how much you have written."
+    }
+
+    // MARK: the Table look
+
+    /// Table (the laptop's BankTable.tsx, Dec 26 2026): the questions the filters leave, in the one table (DataTable) with its own views,
+    /// filter, order and groups; a narrow screen has them as cards of one line. Its saved views are the bank's (NexusCore BankViews).
+    private func table(_ b: BankLibrary.Bank) -> some View {
+        let made = cells.of(rows, rowsAt)
+        return DataTable(tableSpec(b), rows: made.rows) {
+            problemNote(b)
+            if let paper { thisPaper(b, paper) }
+            SwiftUI.Section {
+                tableHead(b).listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+            } header: { SectionTitle(title: "Questions", count: rows.count) }
+        } lead: {
+            VStack(alignment: .leading, spacing: 10) {
+                problemNote(b)
+                tableHead(b)
+                if let paper { makeTest(paper) }
+            }
+        } menu: { r in
+            tableMenu(r)
+        } row: { r in
+            tableRow(r, made)
+        }
+        .accessibilityElement(children: .contain)
+        .onAppear { settle() }
+    }
+
+    private func tableHead(_ b: BankLibrary.Bank) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            filters(b)
+            if rows.isEmpty {
+                Text(noQuestions(b)).font(.nx(.callout)).foregroundStyle(Kit.muted)
+            } else {
+                practiseRow(b).buttonStyle(.borderless)
+            }
+        }
+    }
+
+    @ViewBuilder private func tableRow(_ c: BankTable.Row, _ made: BankCells) -> some View {
+        if let r = made.row(c.id) {
+            BankQuestionCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: !opened.contains(r.id), showMs: showMs,
+                             fold: { if opened.contains(r.id) { opened.remove(r.id) } else { opened.insert(r.id) } },
+                             open: { show(BankTarget(paper: r.paper, q: r.q)) })
+                .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 8, trailing: 10))
+        }
+    }
+
+    @ViewBuilder private func tableMenu(_ r: BankTable.Row) -> some View {
+        Button { show(BankTarget(paper: r.paper, q: r.q)) } label: { Label("Open", systemImage: "arrow.up.right") }
+        Divider()
+        ForEach(BankTable.marks) { m in
+            let on = r.mark == m.id
+            Button { lib.mark(store, workstreamId, paper: r.paper, q: r.q, on ? nil : m.id) } label: {
+                if on { Label(m.name, systemImage: "checkmark") } else { Text(m.name) }
+            }
+            .disabled(!lib.canWrite(store))
+        }
+    }
+
+    /// Where this list's table stands: a paper's own page keeps its place apart from the subject's.
+    private var tableOf: String { paper == nil ? workstreamId : listKey }
+
+    private func tableSpec(_ b: BankLibrary.Bank) -> TableSpec<BankTable.Row> {
+        let units = b.units.map { TableOption($0.code, $0.code + " " + $0.title) }
+        let papers = Dictionary(b.papers.map { ($0.path, $0.title) }, uniquingKeysWith: { $1 })
+        let origins = Dictionary(b.origins.map { ($0.key, $0.label) }, uniquingKeysWith: { $1 })
+        let columns = BankTable.columns(units: units, papers: papers, origins: origins)
+        let kinds = Dictionary(columns.map { ($0.id, $0.kind) }, uniquingKeysWith: { $1 })
+        let views = BankTable.views.map { TablePageView(id: $0.id, name: $0.name, look: $0.look, empty: $0.empty) }
+        let subject = workstreamId, now = viewFilters
+        let keeping = TableKeeping(
+            path: BankViews.path, blank: BankViews.blank,
+            list: { BankViews.tables($0, subject: subject) },
+            saveNew: { text, name, look in try BankViews.save(text, name: name, filters: now, subject: subject, look: look, known: kinds) },
+            update: { text, id, look in
+                let name = BankViews.list(text, subject: subject).first { $0.id == id }?.name ?? ""
+                return try BankViews.save(text, id: id, name: name, filters: now, subject: subject, look: look, known: kinds).text
+            },
+            rename: { text, id, name in try TableViews.rename(text, id: id, name: name) },
+            drop: { text, id in try TableViews.drop(text, id: id) },
+            pressed: { pressed($0) })
+        return TableSpec(page: BankViews.page, one: "question", many: "questions", columns: columns, views: views, of: tableOf,
+                         open: { show(BankTarget(paper: $0.paper, q: $0.q)) }, ownHead: true, keeping: keeping)
+    }
+
+    // MARK: saved views
+
+    /// the filters and the order on now, as a view has them
+    private var viewFilters: [String: String] {
+        var f = filter.forView
+        f["sort"] = order
+        return f
+    }
+
+    /// one of his views pressed over the table: its filters come with it, and one of the Cards goes back to those
+    private func pressed(_ id: String) {
+        let url = store.folder.appendingPathComponent(BankViews.path)
+        if let v = BankViews.list(try? FolderAccess.read(url), subject: workstreamId).first(where: { $0.id == id }) { apply(v) }
+    }
+
+    private func apply(_ v: TableSavedView) {
+        let f = BankViews.filters(v.raw), inTable = BankViews.isTable(v.raw)
+        filter = BankFilter.ofView(f)
+        setOrder(f["sort"] ?? "")
+        // (set before the table shows, so it isn't taken for a view left from before)
+        Self.settled.insert(tableOf)
+        TableState.of(BankViews.page, tableOf).go(inTable ? v.id : BankTable.views[0].id)
+        look = inTable ? "table" : "cards"
+    }
+
+    /// The table remembers the view it was left on and the bank not its filters, so the first time in a run the two are put together: the
+    /// view's filters come on, or with filters asked for already (Practise now), and on one paper's page, the table starts in order.
+    private func settle() {
+        guard Self.settled.insert(tableOf).inserted else { return }
+        let state = TableState.of(BankViews.page, tableOf)
+        guard !state.current.isEmpty, !BankTable.views.contains(where: { $0.id == state.current }) else { return }
+        if paper == nil && !filter.any { pressed(state.current) } else { leaveView() }
+    }
+
+    /// other filters were asked for than those of the view he is on: the table goes back to the bank's own first view
+    private func leaveView() {
+        let state = TableState.of(BankViews.page, tableOf)
+        if !BankTable.views.contains(where: { $0.id == state.current }) { state.go(BankTable.views[0].id) }
     }
 
     private func practiseRow(_ b: BankLibrary.Bank) -> some View {
@@ -841,12 +997,42 @@ struct BankView: View {
                 .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
                 if paper == nil { HStack(spacing: 8) { sortAllButton(b) } }
             }
+            looks
             BankFilterBar(idPrefix: "bank-f", presets: questionPresets(), lists: questionLists(b), all: $filter.all, match: $filter.match,
                           added: $filter.added, addedFrom: $filter.addedFrom, addedTo: $filter.addedTo, or: $filter.or, not: $filter.not, setKeys: filter.setKeys,
-                          chips: srcChips(b, $filter.src) + marksChips(), openAll: { bigQ = true }) {
+                          chips: srcChips(b, $filter.src) + marksChips() + rareChips(), openAll: { bigQ = true }) {
                 filter = BankFilter(find: filter.find)
             }
         }
+    }
+
+    /// Cards or Table, and his saved views (the table's own strip has them while there are rows)
+    private var looks: some View {
+        HStack(spacing: 8) {
+            Picker("Look", selection: $look) {
+                Text("Cards").tag("cards")
+                Text("Table").tag("table")
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .accessibilityIdentifier("bank-look")
+            Spacer(minLength: 8)
+            if look != "table" || rows.isEmpty {
+                BankViewsMenu(subject: workstreamId, table: look == "table", filters: viewFilters, apply: { apply($0) })
+            }
+        }
+    }
+
+    /// a chip for each filter only a view of the laptop's sets
+    private func rareChips() -> [BankBarChip] {
+        func words(_ v: String, _ names: [String: String]) -> String { v.split(separator: "|").map { names[String($0)] ?? String($0) }.joined(separator: ", ") }
+        var out: [BankBarChip] = []
+        if !filter.syllabus.isEmpty {
+            out.append(BankBarChip(id: "syllabus", label: words(filter.syllabus, ["old": "Old syllabus", "none": "No syllabus"])) { filter.syllabus = "" })
+        }
+        if !filter.use.isEmpty { out.append(BankBarChip(id: "use", label: words(filter.use, ["test": "Tests", "practice": "Practice"])) { filter.use = "" }) }
+        if !filter.ibdp.isEmpty { out.append(BankBarChip(id: "ibdp", label: words(filter.ibdp, ["yes": "IB", "no": "Not IB"])) { filter.ibdp = "" }) }
+        return out
     }
 
     /// a chip for each single paper or exam paper picked in All filters (the Source pill shows the places)

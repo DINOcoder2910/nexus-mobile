@@ -1637,6 +1637,13 @@ enum TestHooks {
         ]))
         try? FolderAccess.write(store.folder.appendingPathComponent(chem + "/study/questions.yaml"), questions)
         try? FolderAccess.write(store.folder.appendingPathComponent(chem + "/study/question-marks.yaml"), marks)
+        // a view saved on the laptop, of its Table look: one type of question, the hardest first; and every test starts on the cards
+        try? FolderAccess.write(store.folder.appendingPathComponent(BankViews.path), #"""
+        {"format": "nexus-views/1", "views": [{"id": "my-structured", "name": "Structured ones", "sort": [{"col": "difficulty", "dir": "desc"}], "cols": ["q", "unit", "difficulty", "marks"],
+          "calc": {"marks": "sum"}, "layout": "table", "filter": {"join": "all", "rules": [{"col": "bank:type", "op": "any", "v": ["structured"]}]}}]}
+
+        """#)
+        UserDefaults.standard.removeObject(forKey: "bank.look")
         // a paper not sorted yet and with no markscheme: Sort it and Write a markscheme run here (the check never taps them: no Claude)
         try? FolderAccess.writeData(store.folder.appendingPathComponent(sheets + "/06 Reactivity 2 — Kinetics/Kinetics — HL test, 30 mk [2025]/Kinetics test.pdf"), SampleFolder.pdf([
             "Kinetics HL test", "1. Define the rate of a reaction. [1]", "2. Explain why a catalyst increases the rate of a reaction. [2]",
