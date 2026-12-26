@@ -2,7 +2,8 @@ import SwiftUI
 import NexusCore
 
 /// The English screen (the laptop's Study › English for a workstream with `study/english/works.yaml`), on the iPad and the iPhone:
-/// - Quotes: the bank, found by words, work, theme and character (the Quotes deck itself is in Memorise, as on the laptop)
+/// - Quotes: the bank as the one table (DataTable, page "english-quotes"): in the books' order, by theme, the ones to learn, filtered by
+///   work, theme, character or anything else (the Quotes deck itself is in Memorise, as on the laptop)
 /// - Map: each theme and character across the Nights or chapters, by how many quotes there are; a square opens its quotes
 /// - Skills: next steps, every skill's standing with how to get better and the evidence from your writing, the focus (up to three)
 /// - Paper 1: the unseen texts beside their guides, a plan clock, annotating on a board, the plans Claude checked (EnglishPaper1Views)
@@ -14,7 +15,6 @@ struct EnglishHome: View {
     let workstreamId: String
     @Environment(NexusStore.self) private var store
     @State private var tab = Tab.quotes
-    @State private var filter = English.Filter()
     var lib: EnglishLibrary { .shared }
 
     enum Tab: String, CaseIterable, Identifiable { case quotes = "Quotes", map = "Map", paper1 = "Paper 1", types = "Types", skills = "Skills", essays = "Essays"; var id: String { rawValue }
@@ -40,8 +40,8 @@ struct EnglishHome: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
             .accessibilityIdentifier("english-tabs")
             switch tab {
-            case .quotes: EnglishQuotes(workstreamId: workstreamId, d: d, filter: $filter)
-            case .map: EnglishMap(d: d) { f in filter = f; tab = .quotes }
+            case .quotes: EnglishQuotes(workstreamId: workstreamId, d: d)
+            case .map: EnglishMap(d: d) { f in EnglishQuotes.show(f, workstreamId, d); tab = .quotes }
             case .paper1: EnglishPaper1List(workstreamId: workstreamId, d: d)
             case .types: EnglishTypesList(workstreamId: workstreamId, d: d)
             case .skills: EnglishSkills(workstreamId: workstreamId, d: d)
@@ -66,72 +66,105 @@ private func shortTitle(_ d: EnglishLibrary.Data, _ id: String) -> String {
 
 // MARK: Quotes
 
+/// The quote bank (the laptop's English.tsx; its columns and views in NexusCore EnglishTable, so a view saved on one is on the other).
 struct EnglishQuotes: View {
     let workstreamId: String
     let d: EnglishLibrary.Data
-    @Binding var filter: English.Filter
+    @State private var table: TableState
     @State private var adding = false
+    @State private var card: English.Quote?
+
+    init(workstreamId: String, d: EnglishLibrary.Data) {
+        self.workstreamId = workstreamId
+        self.d = d
+        _table = State(initialValue: TableState.of("english-quotes", workstreamId))
+    }
 
     var body: some View {
-        let shown = English.filter(d.quotes, filter)
-        let work = d.home.works.first { $0.id == filter.work }
-        let themes = work.map(\.themes) ?? unique(d.home.works.flatMap(\.themes))
-        let characters = work.map(\.characters) ?? unique(d.home.works.flatMap(\.characters))
-        List {
+        let rows = English.inOrder(d.quotes, d.home.works)
+        let spec = Self.spec(workstreamId, d, rows) { card = $0 }
+        // (with no quotes the note says it all)
+        DataTable(spec, rows: rows, loaded: !rows.isEmpty) {
             Section {
-                TextField("Find a quote", text: $filter.words)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .accessibilityIdentifier("english-find")
-                HStack(spacing: 8) {
-                    pick("Work", value: filter.work, all: d.home.works.map { ($0.id, $0.title) }) { filter.work = $0; filter.theme = ""; filter.character = "" }
-                    pick("Theme", value: filter.theme, all: themes.map { ($0, $0) }) { filter.theme = $0 }
-                    pick("Character", value: filter.character, all: characters.map { ($0, $0) }) { filter.character = $0 }
-                    Spacer(minLength: 0)
-                    if !filter.isEmpty { Button("Clear") { filter = .init() }.font(.nx(.callout)).buttonStyle(.borderless) }
-                }
-                Button { adding = true } label: { Label("Add quotes", systemImage: "plus.magnifyingglass") }
-                    .accessibilityIdentifier("english-add-quotes")
+                if !rows.isEmpty { find(spec) }
+                add
             } footer: {
-                Text(filter.isEmpty ? "\(d.quotes.count) quotes in your bank. Add quotes finds them in your copy of the book, by its words or with Claude; Learn it puts one in Memorise's Quotes deck."
-                     : "\(shown.count) of \(d.quotes.count) quotes")
+                Text("\(d.quotes.count) quotes in your bank. Add quotes finds them in your copy of the book, by its words or with Claude; Learn it puts one in Memorise's Quotes deck.")
             }
             if let e = d.quotesError { Text(e).foregroundStyle(Theme.late).font(.nx(.callout)) }
-            if d.quotes.isEmpty {
-                EmptyNote(title: "No quotes yet", detail: "Add quotes finds them in your copy of the book, so every quote is word for word.", icon: "quote.opening")
-            } else if shown.isEmpty {
-                Text("None match.").foregroundStyle(.secondary)
-            }
-            ForEach(shown) { q in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(q.text).font(.nx(.body))
-                    Text([shortTitle(d, q.work), q.place, q.page.isEmpty ? "" : "p. \(q.page)", q.speaker].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.nx(.caption)).foregroundStyle(.secondary)
-                    if !(q.themes + q.characters).isEmpty {
-                        EnglishChips(items: q.themes + q.characters)
-                    }
-                    if !q.note.isEmpty { Text(q.note).font(.nx(.callout)).foregroundStyle(.secondary) }
-                }
+            if d.quotes.isEmpty { none }
+        } lead: {
+            HStack(spacing: 14) { find(spec); add }
+            if d.quotes.isEmpty { none }
+        } menu: { q in
+            Button { UIPasteboard.general.string = q.text } label: { Label("Copy the quote", systemImage: "doc.on.doc") }
+        } row: { q in
+            quote(q)
                 .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("english-quote")
-            }
         }
         .scrollDismissesKeyboard(.immediately)
         .sheet(isPresented: $adding) { EnglishQuoteFinder(workstreamId: workstreamId) }
-    }
-
-    private func pick(_ label: String, value: String, all: [(String, String)], set: @escaping (String) -> Void) -> some View {
-        Menu {
-            Button("Any \(label.lowercased())") { set("") }
-            ForEach(all, id: \.0) { item in Button(item.1) { set(item.0) } }
-        } label: {
-            Chip(text: value.isEmpty ? label : (all.first { $0.0 == value }?.1 ?? value), icon: "line.3.horizontal.decrease", color: value.isEmpty ? .secondary : Theme.accent, strong: !value.isEmpty)
+        // a row of the table look, whole
+        .sheet(item: $card) { q in
+            ScrollView { quote(q).frame(maxWidth: .infinity, alignment: .leading).padding(24) }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .accessibilityIdentifier("english-quote-card")
         }
-        .accessibilityIdentifier("english-filter-\(label)")
     }
 
-    private func unique(_ xs: [String]) -> [String] { var seen = Set<String>(); return xs.filter { seen.insert($0).inserted } }
+    private static func spec(_ id: String, _ d: EnglishLibrary.Data, _ rows: [English.Quote], open: ((English.Quote) -> Void)? = nil) -> TableSpec<English.Quote> {
+        TableSpec(page: "english-quotes", one: "quote", many: "quotes",
+                  columns: English.columns(rows, d.home.works),
+                  views: English.views.map { TablePageView(id: $0.id, name: $0.name, look: $0.look, empty: $0.empty) },
+                  of: id, findPrompt: "Find a quote", ownFind: true,
+                  find: { q, words in !English.filter([q], .init(words: words)).isEmpty }, open: open)
+    }
+
+    /// A square of the map: only its quotes, in the books' order.
+    static func show(_ f: English.Filter, _ id: String, _ d: EnglishLibrary.Data) {
+        let table = TableState.of("english-quotes", id), spec = spec(id, d, English.inOrder(d.quotes, d.home.works))
+        table.q = f.words
+        table.go("all")
+        table.reset(spec)
+        var look = table.look(spec)
+        look.filter = English.rules(f)
+        table.set(look, spec)
+    }
+
+    /// Find, and one tap back to every quote (from what he looked for, or a square of the map).
+    private func find(_ spec: TableSpec<English.Quote>) -> some View {
+        HStack(spacing: 8) {
+            TextField("Find a quote", text: Binding(get: { table.q }, set: { table.q = $0 }))
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .submitLabel(.search)
+                .accessibilityIdentifier("english-find")
+            if !table.q.isEmpty || table.isChanged(spec) {
+                Button("Clear") { table.q = ""; table.reset(spec) }.font(.nx(.callout)).buttonStyle(.borderless)
+            }
+        }
+    }
+    private var add: some View {
+        Button { adding = true } label: { Label("Add quotes", systemImage: "plus.magnifyingglass") }
+            .accessibilityIdentifier("english-add-quotes")
+    }
+    private var none: some View {
+        EmptyNote(title: "No quotes yet", detail: "Add quotes finds them in your copy of the book, so every quote is word for word.", icon: "quote.opening")
+    }
+
+    private func quote(_ q: English.Quote) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(q.text).font(.nx(.body))
+            Text([shortTitle(d, q.work), q.place, q.page.isEmpty ? "" : "p. \(q.page)", q.speaker].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.nx(.caption)).foregroundStyle(.secondary)
+            if !(q.themes + q.characters).isEmpty {
+                EnglishChips(items: q.themes + q.characters)
+            }
+            if !q.note.isEmpty { Text(q.note).font(.nx(.callout)).foregroundStyle(.secondary) }
+        }
+    }
 }
 
 /// tags in rows that wrap
