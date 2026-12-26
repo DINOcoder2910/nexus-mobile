@@ -333,7 +333,9 @@ final class RecordingService: NSObject {
             listening = true
             demoLive = Task {
                 try? await Task.sleep(for: .seconds(2))
-                if help {
+                if help && LiveCoach.demoActive {
+                    self.heard(self.elapsed, LiveCoach.demoLines[0])
+                } else if help {
                     self.heard(self.elapsed, "Ayaan, Virginia Tech ka acceptance rate kya hai?")
                     self.heard(self.elapsed, "Send me your activities list by Friday.")
                 } else {

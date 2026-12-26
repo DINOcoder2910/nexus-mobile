@@ -76,7 +76,7 @@ struct ClientsView: View {
                     let to = ClientPage.person(client: c.id, person: p.id)
                     Button { open = to } label: { person(p, of: c) }
                         .buttonStyle(.plain)
-                        .modifier(PickedRow(on: beside && open == to))
+                        .modifier(PickedRow(on: beside && (open == to || isBuilds(of: c, by: p.id))))
                         .accessibilityIdentifier("client-person-\(p.id)")
                 }
                 Button { open = .requests(client: c.id, open: nil) } label: { requests(c) }
@@ -93,6 +93,12 @@ struct ClientsView: View {
                     .buttonStyle(.plain)
                     .modifier(PickedRow(on: beside && open == .access(client: c.id)))
                     .accessibilityIdentifier("client-access-\(c.id)")
+                if c.hasBuilds {
+                    Button { open = .builds(client: c.id, person: nil, open: nil) } label: { builds(c) }
+                        .buttonStyle(.plain)
+                        .modifier(PickedRow(on: beside && isBuilds(of: c, by: nil)))
+                        .accessibilityIdentifier("client-builds-\(c.id)")
+                }
                 Button { open = .updates(client: c.id) } label: { updates(c) }
                     .buttonStyle(.plain)
                     .modifier(PickedRow(on: beside && open == .updates(client: c.id)))
@@ -110,6 +116,11 @@ struct ClientsView: View {
 
     private func isBoard(of c: Client) -> Bool {
         if case .board(let id, _)? = open { return id == c.id }
+        return false
+    }
+
+    private func isBuilds(of c: Client, by person: String?) -> Bool {
+        if case .builds(let id, let who, _)? = open { return id == c.id && who == person }
         return false
     }
 
@@ -132,13 +143,14 @@ struct ClientsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(p.name).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                    CoDeveloperMark(person: p)
                     Spacer(minLength: 4)
                     if let at = p.last?.date { Text(ClientWords.short(at)).font(.nx(.caption)).foregroundStyle(Kit.muted) }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     ClientSaid(person: p).lineLimit(2)
                     Spacer(minLength: 4)
-                    if p.unread > 0 { ClientCount(n: p.unread, words: "unread") }
+                    if p.toLook > 0 { ClientCount(n: p.toLook, words: p.toLookWords) }
                 }
             }
         }
@@ -163,6 +175,12 @@ struct ClientsView: View {
         let sub: String? = failed == 0 ? nil : failed == 1 ? "One change didn't go through" : "\(failed) changes didn't go through"
         return line(c.access.byCode ? "lock" : "link", c.access.title, sub) {
             if n > 0 { ClientCount(n: n, words: "asking to come in") }
+        }
+    }
+
+    private func builds(_ c: Client) -> some View {
+        line("terminal", "Builds", nil) {
+            if c.newBuilds > 0 { ClientCount(n: c.newBuilds, words: "new") }
         }
     }
 
@@ -203,6 +221,7 @@ struct ClientPageView: View {
         case .updates(let c): ClientUpdatesView(client: c, pushed: pushed)
         case .board(let c, let news): ClientBoardView(client: c, news: news, pushed: pushed, go: go)
         case .map(let c): ClientMapView(client: c, pushed: pushed, go: go)
+        case .builds(let c, let who, let one): ClientBuildsView(client: c, person: who, first: one, pushed: pushed, go: go)
         }
     }
 }

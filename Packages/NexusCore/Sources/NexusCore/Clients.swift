@@ -8,7 +8,8 @@ import Foundation
 // THE RULE HERE: nothing in this file, or built on it, sends anything to a client. The laptop alone holds the keys, sends, and writes
 // `talk.jsonl`, `updates.jsonl`, `work.jsonl`, `status.json` and `client.json`; the iPad and iPhone never write those. They write
 // small files, each given back here as a path and its text for the app to put through its own backend: `<person>/seen.json` (he has
-// read up to here) and `<person>/drafts/<id>.json` (a reply that waits for him to send it from the laptop), and remove only drafts.
+// read up to here), `<person>/drafts/<id>.json` (a reply that waits for him to send it from the laptop) and
+// `builds/<person>/<key>/read.json` (he has looked at what they built, ClientsBuilds.swift), and remove only drafts.
 // Where there is a board, `news-draft.json` is one more draft of that kind (ClientsBoard.swift).
 //
 // A DRAFT is `{text, original?, why, by, at}`, one file each, its id the file's name (`<13-digit ms>-<6 hex>`, as talk ids are). `by` is
@@ -27,7 +28,7 @@ public struct ClientList: Equatable, Sendable {
     public init(clients: [Client] = []) { self.clients = clients }
     /// Messages he hasn't read, over all clients.
     public var unread: Int { clients.reduce(0) { $0 + $1.unread } }
-    /// Unread messages, fixes ready to look at and fixes that are stuck, over all clients.
+    /// Unread messages, new builds, fixes ready to look at and fixes that are stuck, over all clients.
     public var badge: Int { clients.reduce(0) { $0 + $1.badge } }
     public subscript(id: String) -> Client? { clients.first { $0.id == id } }
 }
@@ -54,8 +55,8 @@ public struct Client: Equatable, Sendable, Identifiable {
     /// What the laptop has ready to send. Nil when it says nothing.
     public var ready: ClientReady?
     public var unread: Int { people.reduce(0) { $0 + $1.unread } }
-    /// unread words, people asking to come in, and fixes that wait on him
-    public var badge: Int { unread + access.asks.count + requests.ready + requests.stuck }
+    /// unread words, new builds, people asking to come in, and fixes that wait on him
+    public var badge: Int { unread + newBuilds + access.asks.count + requests.ready + requests.stuck }
 }
 
 /// The client's own colours, as `#RRGGBB` (nil: Nexus's accent).
@@ -92,6 +93,9 @@ public struct ClientPerson: Equatable, Sendable, Identifiable {
     /// How many replies wait for him to send them, and whether any of them is Claude's.
     public var drafts: Int
     public var claudeDraft: Bool
+    /// What they build Nexus with, while they are in; nil for someone who isn't a co-developer.
+    public var build: ClientBuildLevel?
+    public var builds: ClientBuildCounts
     /// "Draft ready", "3 drafts"; nil for none.
     public var draftWords: String? { drafts == 0 ? nil : drafts == 1 ? "Draft ready" : "\(drafts) drafts" }
 }
@@ -225,8 +229,21 @@ public struct ClientFile: Equatable, Sendable, Identifiable {
 /// One item of a person's talk.
 public struct ClientTalkItem: Equatable, Sendable, Identifiable {
     public enum From: String, Equatable, Sendable { case me, them }
-    /// Feedback is about a place in their app; `tryout` is a change that went out to try, or what they said of one; anything else is read as a message.
-    public enum Kind: String, Equatable, Sendable { case message, feedback, tryout }
+    /// Feedback is about a place in their app, `tryout` is a change that went out to try (or what they said of one), a build is something
+    /// a co-developer made (or his answer to it); anything else is read as a message.
+    public enum Kind: String, Equatable, Sendable { case message, feedback, tryout, build }
+    /// The build a line of that kind is about, to open it by.
+    public struct Build: Equatable, Sendable {
+        public var key: String
+        public var round: Int
+        /// How many changes: those they sent, or those his answer is about.
+        public var changes: Int
+        /// What he decided, by the change's id; empty on theirs.
+        public var answers: [String: ClientBuildChange.State]
+        public var starting: Bool
+        /// From someone who isn't a co-developer.
+        public var unasked: Bool
+    }
     /// Where a message of his stands: waiting to go, sent, or on their computer.
     public enum Sending: String, Equatable, Sendable { case waiting, sent, got }
     /// A request it went into.
@@ -260,6 +277,7 @@ public struct ClientTalkItem: Equatable, Sendable, Identifiable {
     public var requests: [Request]
     /// Always there on a `tryout` item.
     public var tryout: Tryout?
+    public var build: Build?
     public var date: Date? { Clients.date(at) }
     /// "Orders › Total", where in their app it is about.
     public var place: String? { let p = [screen, part].compactMap { $0 }; return p.isEmpty ? nil : p.joined(separator: " › ") }
@@ -694,7 +712,18 @@ public enum Clients {
         func talk(_ person: String) -> [JSONValue] { Self.lines(file(person, "talk.jsonl")).filter { !str($0, "id").isEmpty } }
         func seen(_ person: String) -> String { str(Self.object(file(person, "seen.json")), "last") }
         func work() -> [JSONValue] { Self.lines(dir.appendingPathComponent("work.jsonl")).filter { !str($0, "id").isEmpty && ClientRequest.State(rawValue: str($0, "state")) != nil } }
-        func isUnread(_ x: JSONValue, _ seen: String) -> Bool { str(x, "from") == "them" && (after(str(x, "id"), seen) || x["late"]?.bool == true) }
+        /// (a build counts in Builds, once, and not here too; one that isn't new there, as nobody asked for it, is a message like any other)
+        func isUnread(_ x: JSONValue, _ seen: String) -> Bool {
+            guard str(x, "from") == "them", after(str(x, "id"), seen) || x["late"]?.bool == true else { return false }
+            return str(x, "kind") != "build" || x["build"]?["unasked"]?.bool == true
+        }
+        func buildOf(_ x: JSONValue) -> ClientTalkItem.Build? {
+            guard str(x, "kind") == "build", let b = x["build"], b.object != nil else { return nil }
+            var answers: [String: ClientBuildChange.State] = [:]
+            for (id, v) in b["changes"]?.object ?? [] { answers[id] = v.string.flatMap { ClientBuildChange.State(rawValue: $0) } }
+            return ClientTalkItem.Build(key: str(b, "key"), round: whole(b, "round") ?? 0, changes: whole(b, "changes") ?? answers.count, answers: answers,
+                                        starting: b["starting"]?.bool == true, unasked: b["unasked"]?.bool == true)
+        }
         func name(_ person: String) -> String { people.first { $0.id == person }.map { some($0.head, "name") ?? person } ?? person }
 
         /// the files that are inside this client's folder; a path that would lead out of it is left out
@@ -724,13 +753,14 @@ public enum Clients {
             let devices = people.map { (person: $0.id, all: self.devices($0.id)) }
             let updates = self.updates(devices)
             let look = head["look"], loop = head["loop"]
+            let access = self.access()
             let work = self.work().compactMap { ClientRequest.State(rawValue: str($0, "state")) }
             let counts = ClientRequestCounts(ready: work.filter { $0 == .ready }.count, stuck: work.filter { $0 == .stuck }.count,
                                              open: work.filter { ![.shipped, .sent, .closed].contains($0) }.count)
             return Client(id: id, name: some(head, "name") ?? id, app: str(head, "app"), appName: str(head, "appName"),
                           look: ClientLook(main: some(look, "main"), second: some(look, "second")),
                           loop: ClientLoop(read: loop?["read"]?.bool != false, fix: ClientLoop.Fix(rawValue: str(loop, "fix")) ?? .ask),
-                          people: zip(people, devices).map { p, d in person(p.id, p.head, d.all, updates) }, updates: updates,
+                          people: zip(people, devices).map { p, d in person(p.id, p.head, d.all, updates, level(access[p.id])) }, updates: updates,
                           newestMac: newest(updates, .macos), newestWindows: newest(updates, .windows), requests: counts,
                           access: ClientAccess(client: id, head: head, access: Self.object(dir.appendingPathComponent("access.json")), came: Self.object(dir.appendingPathComponent("came.json")),
                                                features: Self.object(dir.appendingPathComponent("features.json"))),
@@ -744,12 +774,15 @@ public enum Clients {
                                work: self.work(), people: people.map { $0.id }, beta: beta)
         }
 
-        func person(_ pid: String, _ p: JSONValue, _ devices: [(id: String, said: JSONValue)], _ updates: [ClientUpdate]) -> ClientPerson {
+        func person(_ pid: String, _ p: JSONValue, _ devices: [(id: String, said: JSONValue)], _ updates: [ClientUpdate],
+                    _ level: ClientBuildLevel?) -> ClientPerson {
             let drafts = self.drafts(pid)
             let talk = self.talk(pid), seen = self.seen(pid)
-            let last = talk.last { ClientTalkItem.From(rawValue: str($0, "from")) != nil }.map { x in
-                ClientLast(from: str(x, "from") == "me" ? .me : .them, at: str(x, "at"), kind: .init(rawValue: str(x, "kind")) ?? .message,
-                           text: clip(str(x, "text"), 160), state: .init(rawValue: str(x, "state")), tryout: tryoutOf(x))
+            let last = talk.last { ClientTalkItem.From(rawValue: str($0, "from")) != nil }.map { x -> ClientLast in
+                // (an answer about a build is a line for each thing said: on the one line of a row they need a stop between them)
+                let words: String = str(x, "kind") == "build" ? str(x, "text").replacingOccurrences(of: "\n", with: ". ") : str(x, "text")
+                return ClientLast(from: str(x, "from") == "me" ? .me : .them, at: str(x, "at"), kind: .init(rawValue: str(x, "kind")) ?? .message,
+                           text: clip(words, 160), state: .init(rawValue: str(x, "state")), tryout: tryoutOf(x))
             }
             let computers = devices.map { d -> ClientComputer in
                 let st = d.said, os = osOf(str(st, "os")), version = str(st, "version"), new = newest(updates, os, for: pid)
@@ -761,7 +794,7 @@ public enum Clients {
             }
             return ClientPerson(id: pid, name: some(p, "name") ?? pid, role: str(p, "role"), added: str(p, "added"), off: p["off"]?.bool == true,
                                 unread: talk.filter { isUnread($0, seen) }.count, last: last, computers: computers,
-                                drafts: drafts.count, claudeDraft: drafts.contains { !$0.mine })
+                                drafts: drafts.count, claudeDraft: drafts.contains { !$0.mine }, build: level, builds: buildCounts(pid, talk))
         }
 
         func atLeast(_ have: String, _ v: String) -> Bool { Clients.version(have) != nil && compareVersions(have, v) >= 0 }
@@ -795,7 +828,7 @@ public enum Clients {
                 let id = str(x, "id")
                 return ClientTalkItem(id: id, from: from, at: str(x, "at"), kind: .init(rawValue: str(x, "kind")) ?? .message, text: str(x, "text"),
                                       screen: some(x, "screen"), part: some(x, "part"), version: some(x, "version"), files: files(x),
-                                      state: .init(rawValue: str(x, "state")), why: some(x, "why"), unread: isUnread(x, seen), requests: from == .them ? into[id] ?? [] : [], tryout: tryoutOf(x))
+                                      state: .init(rawValue: str(x, "state")), why: some(x, "why"), unread: isUnread(x, seen), requests: from == .them ? into[id] ?? [] : [], tryout: tryoutOf(x), build: buildOf(x))
             }
         }
 

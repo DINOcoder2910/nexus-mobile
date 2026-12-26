@@ -774,7 +774,7 @@ private struct PdfSplitTool: View {
             tab.notice = "\(touched.count) PDFs made beside it"
         } else {
             for (k, d) in parts.prefix(20).enumerated() {
-                if let doc = PDFDocument(data: d) { NexusPdf.shared.open(made: doc, name: "\(name) (part \(k + 1)).pdf", root: tab.root) }
+                if PDFDocument(data: d) != nil { NexusPdf.shared.open(made: d, name: "\(name) (part \(k + 1)).pdf", root: tab.root) }
             }
             tab.notice = parts.count > 20 ? "The first 20 of \(parts.count) parts opened" : "\(parts.count) parts opened"
         }
