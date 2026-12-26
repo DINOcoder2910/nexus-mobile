@@ -62,7 +62,7 @@ public enum BankViews {
         return .object((v.object ?? []).filter { $0.0 != "filter" && $0.0 != "layout" } + (filter.map { [("filter", $0)] } ?? []))
     }
     public static func tables(_ text: String?, subject: String) -> [TableSavedView] {
-        list(text, subject: subject).map { TableSavedView(id: $0.id, name: $0.name, raw: table($0.raw)) }
+        list(text, subject: subject).map { TableSavedView(id: $0.id, name: $0.name, raw: table($0.raw), whole: $0.raw) }
     }
 
     // MARK: writing

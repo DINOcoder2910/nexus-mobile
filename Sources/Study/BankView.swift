@@ -561,7 +561,13 @@ struct BankView: View {
             },
             rename: { text, id, name in try TableViews.rename(text, id: id, name: name) },
             drop: { text, id in try TableViews.drop(text, id: id) },
-            pressed: { pressed($0) })
+            pressed: { pressed($0) },
+            differs: { v in
+                let f = BankViews.filters(v.whole ?? v.raw)
+                var was = BankFilter.ofView(f).forView
+                was["sort"] = f["sort"]
+                return was.filter { !$0.value.isEmpty } != now.filter { !$0.value.isEmpty }
+            })
         return TableSpec(page: BankViews.page, one: "question", many: "questions", columns: columns, views: views, of: tableOf,
                          open: { show(BankTarget(paper: $0.paper, q: $0.q)) }, ownHead: true, keeping: keeping)
     }

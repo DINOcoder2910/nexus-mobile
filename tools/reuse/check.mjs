@@ -54,7 +54,7 @@ const RULES = [
       'Sources/Studio/StudioComments.swift': 'a comment on a design, done or not: no task',
     },
     debt: {
-      'Sources/Screens/TasksView.swift': [1, 'SubtaskList, the steps under a row: PanelChecklist or TaskRow(compact:)'],
+      'Sources/Screens/TasksView.swift': [2, 'SubtaskList, the steps under a row: PanelChecklist or TaskRow(compact:); the ring in the Table look is one cell of a DataTable, not a row, and stays'],
       'Sources/Screens/TodayParts.swift': [1, 'a key date\'s card, or a repeat in the day\'s line'],
       'Sources/Screens/HomeView.swift': [1, 'Home\'s next task card: TaskRow(size: .card)'],
       'Sources/Screens/ClassCard.swift': [1, 'a class\'s homework: a circle of its own, no Undo of a repeat\'s day'],

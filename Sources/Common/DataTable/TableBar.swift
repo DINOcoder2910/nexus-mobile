@@ -82,6 +82,12 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
         .accessibilityIdentifier("table-view-\(id)")
     }
 
+    /// The view as it was saved, with the page's own filters it came with.
+    private func undo() {
+        state.reset(spec)
+        if let mine = state.savedNow(spec) { spec.keeping?.pressed(mine.id) }
+    }
+
     private var more: some View {
         let mine = state.savedNow(spec), changed = state.isChanged(spec)
         return Menu {
@@ -89,7 +95,7 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
                 if let mine { Button { state.saveChanges(spec, store) } label: { Label("Save changes to “\(mine.name)”", systemImage: "checkmark") }.accessibilityIdentifier("table-view-update") }
             }
             Button { name = ""; naming = true } label: { Label(changed ? "Save as a new view…" : "New view like this…", systemImage: "plus") }.accessibilityIdentifier("table-view-new")
-            if changed { Button { state.reset(spec) } label: { Label("Undo what I changed here", systemImage: "arrow.uturn.backward") }.accessibilityIdentifier("table-view-reset") }
+            if changed { Button { undo() } label: { Label("Undo what I changed here", systemImage: "arrow.uturn.backward") }.accessibilityIdentifier("table-view-reset") }
             if let mine {
                 Divider()
                 Button { name = mine.name; renaming = mine } label: { Label("Rename…", systemImage: "pencil") }.accessibilityIdentifier("table-view-rename-open")
@@ -174,7 +180,7 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     if state.isChanged(spec) {
-                        ToolbarItem(placement: .cancellationAction) { Button("Reset") { state.reset(spec) }.accessibilityIdentifier("table-sheet-reset") }
+                        ToolbarItem(placement: .cancellationAction) { Button("Reset") { undo() }.accessibilityIdentifier("table-sheet-reset") }
                     }
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = false }.accessibilityIdentifier("table-sheet-done") }
                 }

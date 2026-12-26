@@ -9,6 +9,8 @@ public struct TableSavedView: Equatable, Identifiable {
     public var name: String
     /// the view as the file has it: TableRules.clean makes it safe for a table's columns
     public var raw: JSONValue
+    /// where the page's file says more of it than the table is told (the question bank's own filters)
+    public var whole: JSONValue?
 }
 
 public enum TableViews {

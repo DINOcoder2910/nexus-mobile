@@ -21,6 +21,8 @@ struct TableKeeping {
     let rename: (_ text: String?, _ id: String, _ name: String) throws -> String
     let drop: (_ text: String?, _ id: String) throws -> String
     let pressed: (String) -> Void
+    /// the page's own filters are other than this view's, so there is something to save though the table is as it was
+    var differs: ((TableSavedView) -> Bool)?
 }
 
 /// What a DataTable is told: its page (a plain slug, the same as the laptop's, since views/<page>.json is shared), its columns with the
@@ -115,7 +117,11 @@ final class TableState {
         look.shut = shut[id] ?? look.shut
         return look
     }
-    func isChanged<Row>(_ spec: TableSpec<Row>) -> Bool { changed[at(spec)].map { !TableRules.same($0, base(spec)) } ?? false }
+    func isChanged<Row>(_ spec: TableSpec<Row>) -> Bool {
+        if let now = changed[at(spec)], !TableRules.same(now, base(spec)) { return true }
+        guard let differs = spec.keeping?.differs, let mine = savedNow(spec) else { return false }
+        return differs(mine)
+    }
 
     func set<Row>(_ look: TableLook, _ spec: TableSpec<Row>) { changed[at(spec)] = look }
     func reset<Row>(_ spec: TableSpec<Row>) { changed[at(spec)] = nil }

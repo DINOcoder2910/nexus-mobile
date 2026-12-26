@@ -31,6 +31,7 @@ final class BankViewsTests: XCTestCase {
         XCTAssertEqual(look.filter.rules.count, 2, "the table's own rules, without the bank's")
         XCTAssertEqual(look.sort, [TableSort("difficulty", desc: true)])
         XCTAssertNil(look.layout)
+        XCTAssertEqual(BankViews.tables(laptop, subject: "chem")[0].whole.map(BankViews.filters), ["unit": "R1.1|R1.2", "sort": "mixed"], "the bank's own filters are there to compare with")
     }
 
     func testSavingAgainKeepsWhatThisAppDoesntKnow() throws {
