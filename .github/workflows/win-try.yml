@@ -1,0 +1,38 @@
+name: win-try
+# A program of nexus's (private) tried on a throwaway Windows computer, for the reason laptop-mac.yml on main gives. This log is public: step
+# numbers only. What happened leaves as one file sealed to the key below. Only on this branch; written by hand for one try.
+on:
+  push:
+    branches: ["claude/project-thread-diuubc"]
+permissions:
+  contents: read
+concurrency: { group: win-try, cancel-in-progress: true }
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { include: [{ n: 1, part: "on,back,walls" }, { n: 2, part: "fail" }, { n: 3, part: "cut" }] } }
+    steps:
+      # (not actions/checkout: it writes the commit's title into this public log)
+      - name: The version asked for
+        shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          REF: fcda516a4feaa88b3742cdc221ca69c9f57d6507
+        run: |
+          k="$RUNNER_TEMP/deploy"; k="${k//\\//}"; umask 077; printf '%s\n' "$DEPLOY_KEY" > "$k"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$k.hosts"
+          export GIT_SSH_COMMAND="ssh -i '$k' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$k.hosts'" ok=1
+          git init -q nexus > /dev/null 2>&1
+          for i in 1 2 3; do git -C nexus fetch -q --no-tags --depth=1 git@github.com:DINOcoder2910/nexus.git "$REF" > /dev/null 2>&1 && ok=0 && break; sleep 5; done
+          rm -f "$k" "$k.hosts"
+          [ $ok = 0 ] && git -C nexus checkout -q --detach FETCH_HEAD > /dev/null 2>&1 || { echo "FAIL the version could not be fetched"; exit 1; }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Try
+        shell: bash
+        working-directory: nexus
+        run: MSYS_NO_PATHCONV=1 node tools/client-ci.mjs run --what machine --only "${{ matrix.part }}" --to "FF+mpQHl2Llykr7lKpMnJR4hytVezWJ2Po+MTg0gBF4=" --out ../sealed.bin 2> /dev/null
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "sealed-${{ matrix.n }}", path: sealed.bin, retention-days: 1, if-no-files-found: ignore }
