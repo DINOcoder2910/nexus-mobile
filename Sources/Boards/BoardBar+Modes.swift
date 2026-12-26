@@ -128,12 +128,10 @@ extension BoardBar {
             t.accessibilityIdentifier = "board-tabs"
             lead.addArrangedSubview(t)
         }
+        // (‹ 3 of 12 › goes in below, once what fits is known)
         // (not on a printout's board: its page and zoom pills and paper buttons fill the row, and the arrows pushed the zoom pill
         // off it, Dec 5 train 2 PdfZoomTests; its pages are still in the title menu and on ⌃⇟ / ⌃⇞)
-        if !folded && !tight && b.pdfs.isEmpty, let nav = pageArrows(b) {
-            nav.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
-            lead.addArrangedSubview(nav)
-        }
+        let arrows = !folded && b.pdfs.isEmpty ? pageArrows(b) : nil
         topRow.addArrangedSubview(lead)
 
         let trail = UIStackView()
@@ -144,6 +142,12 @@ extension BoardBar {
             trail.addArrangedSubview(icon("arrow.uturn.forward", "Redo") { [weak b] in b?.redo() })
         }
         b.extraBarButtons().forEach { trail.addArrangedSubview($0) }
+        needs = folded ? nil : topNeeds(b, lead: lead, trail: trail, arrows: arrows)
+        fit = fitNow
+        if fit == .wide, let arrows {
+            arrows.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
+            lead.addArrangedSubview(arrows)
+        }
         // tight (a pane beside): the board menu goes in "Draw ▾" with the name's menu, since the buttons fill the row
         if !(tight && !readOnly && !folded) { trail.addArrangedSubview(menuButton("ellipsis.circle", "Board menu", b.boardMenu())) }
 
@@ -182,8 +186,8 @@ extension BoardBar {
         even.priority = .init(200)
         even.isActive = true
         // the page and zoom pills sit in the top row, so the row under it keeps its room for the tools, colours and sizes;
-        // when the bar is tight (a pane beside) they go to the right of the row under it instead
-        if !readOnly && !tight {
+        // when they leave the name no room (the sidebar or a pane beside) they go to the right of the row under it instead
+        if !readOnly && fit == .wide {
             if !b.pdfs.isEmpty {
                 pagePill.menu = b.pageMenu()
                 trail.insertArrangedSubview(pagePill, at: 0)
@@ -197,6 +201,7 @@ extension BoardBar {
         guard !readOnly else {
             toolRow.addArrangedSubview(label("Read only"))
             toolRow.addArrangedSubview(spacer())
+            if fit == .snug, let arrows { rightStack.addArrangedSubview(arrows) }
             rightStack.addArrangedSubview(zoomPill)
             toolRow.addArrangedSubview(rightStack)
             updatePills()
@@ -227,7 +232,8 @@ extension BoardBar {
             toolRow.addArrangedSubview(rowScroll)
             toolRow.addArrangedSubview(spacer())
         }
-        if tight {
+        if fit != .wide {
+            if fit == .snug, let arrows { rightStack.addArrangedSubview(arrows) }
             if !b.pdfs.isEmpty {
                 pagePill.menu = b.pageMenu()
                 rightStack.addArrangedSubview(pagePill)
@@ -238,6 +244,27 @@ extension BoardBar {
         rightStack.addArrangedSubview(icon("chevron.up", "Fold the bar") { [weak self] in self?.setFolded(true) })
         toolRow.addArrangedSubview(rightStack)
         updatePills()
+    }
+
+    /// What the open bar's top row needs, measured on the buttons it is about to show (their number changes with the board: a paper's
+    /// markscheme, Syllabus, the data booklet). The zoom counts as "100%" and a page's digits as 0, so zooming moves nothing.
+    private func topNeeds(_ b: BoardController, lead: UIView, trail: UIView, arrows: UIView?) -> BoardBarFit.Needs {
+        func wide(_ v: UIView) -> Double { Double(v.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width) }
+        func words(_ s: String, _ font: UIFont) -> Double { Double((s as NSString).size(withAttributes: [.font: font]).width.rounded(.up)) }
+        let boardMenu = wide(menuButton("ellipsis.circle", "Board menu", UIMenu(children: [])))
+        var fixed = wide(lead) + wide(trail) + boardMenu + 5 * Double(topRow.spacing)
+        var movable = arrows.map(wide) ?? 0
+        if !b.readOnly {
+            modePill.translatesAutoresizingMaskIntoConstraints = false
+            fixed += wide(modePill)
+            let digits = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+            movable += words("100%", digits) + 20 // (the pill's own insets)
+            if !b.pdfs.isEmpty {
+                let page = b.pageLabel.isEmpty ? "—" : String(b.pageLabel.map { $0.isNumber ? "0" : $0 })
+                movable += words(page, digits) + 20
+            }
+        }
+        return .init(fixed: fixed, movable: movable, name: words(b.boardName, UIFont.nx(16, .semibold)) + 8, nameStays: b.readOnly)
     }
 
     func titleConfig(_ b: BoardController) -> UIButton.Configuration {

@@ -10,6 +10,7 @@ struct UndoBar: View {
             HStack(spacing: 14) {
                 Text(toast.offerParent.flatMap { store.task($0) }.map { "All subtasks done. Tick “\($0.text)” too?" } ?? toast.message)
                     .lineLimit(2)
+                    .accessibilityIdentifier("undo-bar-words")
                 Spacer(minLength: 8)
                 if toast.offerParent != nil {
                     Button("Tick it") { store.tickOfferedParent() }.fontWeight(.semibold)
@@ -56,7 +57,20 @@ struct UndoBar: View {
 /// came or went made the whole window again, and a ⋯ menu's open submenu closed under his finger (Colour, PR 168 run 9).
 struct SlidingUndoBar: View {
     @Environment(NexusStore.self) private var store
-    var body: some View { ZStack(alignment: .bottom) { UndoBar() }.animation(.snappy, value: store.toast) }
+    var body: some View { ZStack(alignment: .bottom) { if store.sheetBars == 0 { UndoBar() } }.animation(.snappy, value: store.toast) }
+}
+
+/// The Undo bar at a sheet's foot, in place of the window's: on the iPad a sheet leaves the window's foot in view, so the same words
+/// showed on the sheet and again behind it. `covered`: another sheet, with a bar of its own, is over this one.
+struct SheetUndoBar: ViewModifier {
+    var covered = false
+    @Environment(NexusStore.self) private var store
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom) { ZStack(alignment: .bottom) { if !covered { UndoBar() } }.animation(.snappy, value: store.toast) }
+            .onAppear { store.sheetBars += 1 }
+            .onDisappear { store.sheetBars = max(0, store.sheetBars - 1) }
+    }
 }
 
 /// What stands at the window's foot (feedback, the running timer, the iPhone's +) moves up while the Undo bar shows.
