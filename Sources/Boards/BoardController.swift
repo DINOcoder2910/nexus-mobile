@@ -618,6 +618,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             lastZoomLabel = zl
             title = page.isEmpty ? boardName : boardName + " · " + page
             bar.updatePills()
+            bar.fitPills()
         }
         writing?.place()
         paintLinks()

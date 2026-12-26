@@ -64,6 +64,9 @@ final class BoardBar: UIView {
     var overflow: [String] = []
     /// The width the top row was last built for.
     var fitted: CGFloat = 0
+    /// What the top row's buttons were given and took when it was last built, those in the menu too (BoardBar+Layout.swift).
+    var trailRoom = 0.0
+    var trailWidths: [(id: String, width: Double)] = []
     /// The last page place worked out for the page arrows (BoardBar+Modes pageArrows): board, when, "3 of 12"
     static var placeCache: (path: String, at: Date, place: (at: Int, of: Int)?)?
     private let line = UIView()
