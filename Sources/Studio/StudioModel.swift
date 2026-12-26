@@ -263,6 +263,7 @@ final class StudioModel {
     func takeBack(_ ask: StudioTongueAsk) {
         guard let store, let entry else { return }
         let all: [StudioTongueAsk] = entry.notes.waiting(like: ask, entry.film)
+        TestTrace.note("STUDIO take back \(ask.id): \(all.count) waiting")
         guard !all.isEmpty else { return }
         add(all.map { StudioLine.gone($0.id, device: BoardLog.device) }, store)
         Task { await tune() }
