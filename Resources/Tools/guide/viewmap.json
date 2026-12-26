@@ -1288,11 +1288,16 @@
       "label": "Zip"
      },
      {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
       "to": "screen/latex",
       "label": ""
      }
     ],
     "from": [
+     "screen/books",
      "screen/subject"
     ],
     "files": [
@@ -1756,6 +1761,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
      },
      {
       "to": "screen/latex",
@@ -3182,6 +3191,56 @@
     "files": [
      "Sources/Writing/LatexView.swift"
     ]
+   },
+   {
+    "id": "screen/books",
+    "label": "Books",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/book",
+      "label": "Open"
+     },
+     {
+      "to": "screen/files",
+      "label": "Show in Files"
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Books/BooksView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/book",
+    "label": "Book",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Book"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/books",
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Books/BookView.swift"
+    ],
+    "goAnywhere": true
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -8256,11 +8315,16 @@
       "label": "Zip"
      },
      {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
       "to": "screen/latex",
       "label": ""
      }
     ],
     "from": [
+     "screen/books",
      "screen/subject"
     ],
     "files": [
@@ -8734,6 +8798,10 @@
      {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
      },
      {
       "to": "screen/latex",
@@ -10173,6 +10241,57 @@
     "files": [
      "Sources/Writing/LatexView.swift"
     ]
+   },
+   {
+    "id": "screen/books",
+    "label": "Books",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/book",
+      "label": "Open"
+     },
+     {
+      "to": "screen/files",
+      "label": "Show in Files"
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Books/BooksView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/book",
+    "label": "Book",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Book"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/books",
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Books/BookView.swift"
+    ],
+    "goAnywhere": true
    },
    {
     "id": "page/EveningShutdownSheet",
