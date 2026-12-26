@@ -96,6 +96,8 @@ struct WhatsNewRow: View {
 struct WhatsNewView: View {
     var closes = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(NexusStore.self) private var store
+    @State private var g14 = G14PartsLook()
     @State private var fresh: Set<String> = []
     @State private var showAll = false
 
@@ -122,8 +124,11 @@ struct WhatsNewView: View {
             }
             Section {
                 onRows
+                G14PartsRows(look: g14)
             } header: {
                 Text("What you’re on").font(.nx(.subheadline, .semibold)).foregroundStyle(.secondary)
+            } footer: {
+                Text(G14Parts.autoWords(g14.settings.auto)).accessibilityIdentifier("g14parts-auto-says")
             }
             if g.isEmpty {
                 Text("Nothing new on the \(WhatsNew.deviceName) in the last \(WhatsNew.days) days.").foregroundStyle(.secondary)
@@ -146,6 +151,8 @@ struct WhatsNewView: View {
         .navigationTitle("What's new")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showAll) { FeaturesView() }
+        // closer while something is on its way
+        .task(id: g14.moving) { await g14.follow(store) }
         .toolbar {
             if closes { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("whatsnew-done") } }
         }
@@ -157,7 +164,8 @@ struct WhatsNewView: View {
     }
 
     /// What you're on (Dec 11, as the laptop's Roadmap › Ships side panel): this device's build and the day it was made, a newer build
-    /// waiting on the G14 for Sideloadly, and what the laptop and the other devices run (their files in devices/, DeviceLinkService).
+    /// waiting on the G14 for Sideloadly, and what the laptop and the other devices run (their files in devices/, DeviceLinkService);
+    /// then the G14's parts, each with its version and an Update (G14PartsRows, Dec 24).
     @ViewBuilder private var onRows: some View {
         let newest = AppServices.sync.newestBuild
         let mine = LivePresence.build

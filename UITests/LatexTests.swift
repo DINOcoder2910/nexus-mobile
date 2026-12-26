@@ -1,0 +1,108 @@
+// covers: Sources/Writing/LatexView.swift, Sources/Common/WebPageHost.swift, Sources/Shell/IAPage.swift, NC/LatexPage.swift
+import XCTest
+import UIKit
+
+/// The LaTeX editor (Dec 24 2026) on the Maths IA's draft (-NexusTestIAs): it opens from the IA's page, a word typed in it is there
+/// when it is opened again, and the PDF the G14 made (made up in TestHooks+Latex) shows. It skips itself while the built core or the
+/// app has no editor. Screenshots "pad-latex-…" (iPad) and "phone-latex-…" (iPhone).
+class LatexTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+        app.launchArguments = ["-NexusTestIAs"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.offered(timeout: 5) { sample.tap() }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        ask.answerIfAsked()
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "sample data didn't open on Today")
+    }
+
+    func shot(_ name: String) {
+        let full = (phone ? "phone-latex-" : "pad-latex-") + name
+        print("UISTEP \(Date().timeIntervalSince1970) \(full)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = full
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    var web: XCUIElement { app.webViews["latex-web"].firstMatch }
+
+    /// The box the draft is written in, the largest one on the page (a find box is smaller).
+    var draft: XCUIElement { web.textViews.firstMatch }
+
+    func holds(_ words: String) -> XCUIElement {
+        let has = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)
+        let line = web.staticTexts.matching(has).firstMatch
+        return line.waitForExistence(timeout: 15) ? line : web.textViews.matching(has).firstMatch
+    }
+
+    /// From the Maths IA's page.
+    func openDraft() throws {
+        let row = app.buttons["ia-latex"].firstMatch
+        if phone { for _ in 0..<4 where !row.exists { app.swipeUp() } }
+        try XCTSkipUnless(row.waitForExistence(timeout: 10), "the built core can't read a LaTeX IA yet")
+        // the way to Overleaf is a button of its own only once the draft opens here
+        try XCTSkipUnless(app.buttons["ia-overleaf"].firstMatch.waitForExistence(timeout: 5), "the built core has no LaTeX editor yet (latexPack): rebuild it from a nexus main with it")
+        row.tap()
+        try XCTSkipIf(el("latex-failed").waitForExistence(timeout: 2), "this build carries no latex.html yet: sh tools/latex/copy.sh ../nexus")
+        XCTAssertTrue(web.waitForExistence(timeout: 10), "the LaTeX editor didn't open")
+        XCTAssertTrue(draft.waitForExistence(timeout: 30), "the draft isn't on the page")
+    }
+
+    func testWriteAndSeeThePdf() throws {
+        app.openGoAnywhere()
+        let field = app.textFields["go-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "Go anywhere didn't open")
+        field.tap()
+        field.typeText("ias")
+        let place = app.buttons["go-p-ias"].firstMatch
+        XCTAssertTrue(place.waitForExistence(timeout: 8), "Go anywhere doesn't list IAs")
+        place.tap()
+        let maths = app.buttons["ias-card-maths-ia"].firstMatch
+        XCTAssertTrue(maths.waitForExistence(timeout: 10), "the IAs page has no Maths IA")
+        maths.tap()
+        XCTAssertTrue(el("ia-question").waitForExistence(timeout: 10), "the Maths IA's page didn't open")
+
+        try openDraft()
+        let line = holds("A cone.")
+        XCTAssertTrue(line.exists, "the draft's words aren't on the page")
+        sleep(1)
+        shot("open")
+
+        line.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "a tap in the draft brought no keyboard")
+        app.typeText("Zebra")
+        XCTAssertTrue(holds("Zebra").exists, "the word typed isn't in the draft")
+        shot("typing")
+
+        // straight back: the last word is saved on the way out
+        app.navigationBars.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label IN {'Back', 'Maths IA'}")).firstMatch.tap()
+        XCTAssertTrue(web.waitForNonExistence(timeout: 10), "Back didn't leave the editor")
+        try openDraft()
+        XCTAssertTrue(holds("Zebra").exists, "the word typed is gone after opening the draft again")
+
+        // the PDF beside the draft, or behind its button where there is no room for both
+        let made = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'volume of a cone'")).firstMatch
+        if !made.waitForExistence(timeout: 15) {
+            let pdf = web.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'PDF'")).firstMatch
+            XCTAssertTrue(pdf.waitForExistence(timeout: 5), "nothing leads to the PDF")
+            pdf.tap()
+        }
+        XCTAssertTrue(made.waitForExistence(timeout: 30), "the PDF from the G14 doesn't show")
+        sleep(1)
+        shot("pdf")
+    }
+}
+
+final class LatexPhoneTests: LatexTests {
+    override class var forPhone: Bool { true }
+}

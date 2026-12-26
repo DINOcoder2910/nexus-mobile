@@ -235,7 +235,7 @@ struct LearnWebView: UIViewRepresentable {
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
         cfg.setURLSchemeHandler(context.coordinator, forURLScheme: LearnBridge.scheme)
-        let weak = WeakLearnMessages(context.coordinator)
+        let weak = WeakPageMessages(context.coordinator)
         cfg.userContentController.add(weak, name: "nexus")
         cfg.userContentController.add(weak, name: "nexusLearn")
         let web = WKWebView(frame: .zero, configuration: cfg)
@@ -300,11 +300,8 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
             if let m = message.body as? [String: Any] { onHost?(m) }
             return
         }
-        guard let d = message.body as? [String: Any], let id = d["id"] as? Int, let cmd = d["cmd"] as? String else { return }
-        var args: [(String, JSONValue)] = []
-        if let a = d["args"], let data = try? JSONSerialization.data(withJSONObject: a), let v = try? JSONValue.parse(String(decoding: data, as: UTF8.self)) {
-            args = v.object ?? []
-        }
+        guard let (id, cmd, a) = WebPageHost.ask(message) else { return }
+        let args = a.object ?? []
         let folder = self.folder
         // the backend answers one call at a time and may read much: off the main thread
         Task.detached {
@@ -313,7 +310,7 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
                 let v = try SharedBackend.shared.call(cmd, args, folder: folder)
                 answer = (v.text, nil)
             } catch {
-                answer = ("null", (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+                answer = ("null", WebPageHost.words(error))
             }
             await MainActor.run {
                 self.reply(id, answer.0, answer.1)
@@ -323,8 +320,7 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
     }
 
     private func reply(_ id: Int, _ json: String, _ err: String?) {
-        let e = err.map { JSONValue.string($0).text } ?? "undefined"
-        web?.evaluateJavaScript("window.__nexusReply && __nexusReply(\(id), \(json), \(e))") { [weak self] _, _ in
+        web?.evaluateJavaScript(WebPageHost.reply(id, json, err)) { [weak self] _, _ in
             self?.onReady?()
             self?.onReady = nil
         }
@@ -354,7 +350,7 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
             // only what is inside the data folder
             if file.path.hasPrefix(folder.standardizedFileURL.path + "/") {
                 data = try? Data(contentsOf: file)
-                type = Self.mime(file.pathExtension)
+                type = WebPageHost.mime(file.pathExtension)
             }
         }
         guard let data else {
@@ -375,22 +371,4 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
         let own = Bundle.main.url(forResource: "learn", withExtension: "html", subdirectory: "Tools").flatMap { try? Data(contentsOf: $0) }
         return LivePage.pick(file: folder?.appendingPathComponent(".nexus-tools/learn.html"), own: own)
     }
-
-    static func mime(_ ext: String) -> String {
-        switch ext.lowercased() {
-        case "mp4", "m4v": return "video/mp4"
-        case "mov": return "video/quicktime"
-        case "png": return "image/png"
-        case "jpg", "jpeg": return "image/jpeg"
-        case "svg": return "image/svg+xml"
-        case "webm": return "video/webm"
-        default: return "application/octet-stream"
-        }
-    }
-}
-
-private final class WeakLearnMessages: NSObject, WKScriptMessageHandler {
-    weak var target: WKScriptMessageHandler?
-    init(_ t: WKScriptMessageHandler) { target = t }
-    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { target?.userContentController(c, didReceive: m) }
 }

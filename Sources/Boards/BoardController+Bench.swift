@@ -25,7 +25,7 @@ extension BoardController {
     /// One save at a time with the main thread free between them (a UI test can't read the screen while the app is busy), once
     /// the board's tiles have been made in the background as on any board just opened.
     private func runSaveBench(_ label: UILabel) {
-        var times: [Double] = []
+        var times: [Double] = [], all: [Double] = [], left = 0
         let base = visibleBoard
         var waited = 0
         func start() {
@@ -49,19 +49,27 @@ extension BoardController {
             d.strokes.append(PKStroke(ink: PKInk(.pen, color: .black), path: PKStrokePath(controlPoints: pts, creationDate: Date())))
             canvas.drawing = d
             dirty = true
+            // the save as it runs after writing (BoardController+Save.swift): what it keeps the main thread, and the Pencil, waiting
             let t0 = CACurrentMediaTime()
-            saveNow()
+            saveInBackground()
             times.append((CACurrentMediaTime() - t0) * 1000)
             label.text = "save bench: \(i + 1) of 10 saves, waiting"
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { save(i + 1) }
+            func next() {
+                guard saveJob == nil else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { next() }; return }
+                all.append((CACurrentMediaTime() - t0) * 1000)
+                // left to do on the main thread after all (words, another device's ink): that isn't what this measures
+                if dirty { left += 1; saveNow() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { save(i + 1) }
+            }
+            next()
         }
         func done() {
             let sorted = times.sorted()
             let median = sorted[sorted.count / 2], worst = sorted.last ?? 0
             var read = readTook.map { String(format: "read in the background in %.1f s; ", $0) } ?? "read on the main thread; "
             if let f = firstLookTook { read = String(format: "first look (%d strokes) in %.1f s, ", firstLookCount, f) + read }
-            label.text = read + String(format: "save bench, %d strokes (tiles ready after %.1f s): a save takes %.0f ms (median), %.0f ms at worst",
-                                       canvas.drawing.strokes.count, Double(waited) * 0.5, median, worst)
+            label.text = read + String(format: "save bench, %d strokes (tiles ready after %.1f s): a save holds the Pencil up %.0f ms (median), %.0f ms at worst, and is done after %.0f ms (median); %d not in the background",
+                                       canvas.drawing.strokes.count, Double(waited) * 0.5, median, worst, all.sorted()[all.count / 2], left)
         }
         start()
     }

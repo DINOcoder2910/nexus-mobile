@@ -7,6 +7,8 @@ import NexusCore
 /// everywhere. $0.21 this month") shows under the slider that was tapped for a few seconds.
 struct ClaudeModeChip: View {
     var small = false
+    /// The part of Nexus it stands beside (Engines.parts): with a pick of its own the switch wouldn't move it, so the pick shows instead.
+    var part: String?
     private var account: ClaudeAccount { .shared }
     @State private var mine = false
     @State private var askKey = false
@@ -14,13 +16,24 @@ struct ClaudeModeChip: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            HStack(spacing: 0) {
-                choice(.plan, "Plan", "your Claude plan, included")
-                choice(.api, "API", "your API key, paid per use")
+            if let part, let pick = EnginePicks.shared.picks[part] {
+                Text(Engines.words(pick))
+                    .font((small ? Font.caption2 : Font.caption).weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, small ? 7 : 9)
+                    .frame(height: small ? 20 : 24)
+                    .foregroundStyle(Theme.claude)
+                    .background(Capsule().fill(Theme.claudeTint))
+                    .accessibilityIdentifier("claude-mode-pick")
+            } else {
+                HStack(spacing: 0) {
+                    choice(.plan, "Plan", "your Claude plan, included")
+                    choice(.api, "API", "your API key, paid per use")
+                }
+                .padding(2)
+                .background(Capsule().fill(Theme.claudeTint))
+                .animation(.easeOut(duration: 0.14), value: account.mode)
             }
-            .padding(2)
-            .background(Capsule().fill(Theme.claudeTint))
-            .animation(.easeOut(duration: 0.14), value: account.mode)
             Button { settings = true } label: {
                 Image(systemName: "gearshape")
                     .font((small ? Font.caption2 : Font.caption).weight(.semibold))

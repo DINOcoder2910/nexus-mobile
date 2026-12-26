@@ -504,7 +504,7 @@ extension BoardController {
         if !readOnly {
             var c = links.mode ? UIButton.Configuration.tinted() : UIButton.Configuration.plain()
             c.image = UIImage(systemName: "link", withConfiguration: size)
-            let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.toggleLinkMode() })
+            let b = BarButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.toggleLinkMode() })
             b.accessibilityLabel = links.mode ? "Link mode on" : "Link mode"
             b.isSelected = links.mode
             // colour only while link mode is on, as every button of the bar
@@ -513,7 +513,7 @@ extension BoardController {
         }
         var m = UIButton.Configuration.plain()
         m.image = UIImage(systemName: "point.3.connected.trianglepath.dotted", withConfiguration: size)
-        let mb = UIButton(configuration: m)
+        let mb = BarButton(configuration: m)
         mb.menu = linksMenu()
         mb.showsMenuAsPrimaryAction = true
         mb.accessibilityLabel = "Links"
