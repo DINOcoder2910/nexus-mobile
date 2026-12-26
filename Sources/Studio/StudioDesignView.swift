@@ -1,3 +1,4 @@
+import AVFoundation
 import NexusCore
 import SwiftUI
 import UIKit
@@ -10,6 +11,10 @@ final class StudioDesignState {
     enum Phase: Equatable { case opening, open, failed(String) }
     var phase: Phase = .opening
     var title = ""
+    /// what was shared; nil until the room has said
+    var kind: StudioRooms.Kind?
+    /// "this design", "this film"
+    var word: String { (kind ?? .design).word }
     /// who else is in it, when the page tells
     var here: [String] = []
     var unsent = false
@@ -26,7 +31,7 @@ final class StudioDesignState {
     var heard = ""
 }
 
-/// A shared design or deck in its editor, the laptop's own page (Resources/Tools/studio-design.html, built from nexus
+/// A shared design or deck in its editor, or a film to watch and comment on (the page picks which by the room's `kind`), the laptop's own page (Resources/Tools/studio-design.html, built from nexus
 /// desktop/src/studio/link/app.tsx) in a web view. The page never reaches the internet: it asks the app, through one handler named
 /// `studio` (nexus docs/studio.md "On the iPad and iPhone" › "Designs"), and the app carries only the relay's routes for this one room
 /// (StudioRooms.mayAsk), with this device's own sign-in, which the page never sees.
@@ -38,6 +43,8 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
     private let room: String
     /// nil: opened by a link, by someone who isn't in Messages here
     private var key: Data?
+    /// the key a visitor's page was handed with the link, only to tell a film from a design
+    private var visiting: Data?
     private var dark = false
     private var began = false
     private var closed = false
@@ -84,7 +91,8 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
         web.isInspectable = MessagesService.test
         web.accessibilityIdentifier = "design-web"
         let known: StudioRooms.Room? = StudioRoomsService.shared.rooms.first { $0.id == target.room }
-        state.title = known?.title ?? "Design"
+        state.kind = StudioRoomsService.shared.kind(target.room)
+        state.title = known?.title ?? (state.kind.map { $0 == .film ? "Film" : "Design" } ?? "Studio")
         state.link = known?.link
         if case .link(let l) = target { state.link = l.url }
     }
@@ -123,6 +131,8 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
             return
         }
         guard !Task.isCancelled, !closed else { return }
+        if let kind = rooms.kind(room) { state.kind = kind }
+        sound()
         await load()
     }
 
@@ -135,11 +145,27 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
         let html: String? = await read.value
         guard !closed else { return }
         guard let html else {
-            state.phase = .failed("The design page is missing from this version of Nexus.")
+            state.phase = .failed("The page for it is missing from this version of Nexus.")
             return
         }
         loading = true
         web.loadHTMLString(html, baseURL: URL(string: StudioDesignPage.base))
+    }
+
+    /// A film is heard with the silent switch on, as his own films are (StudioModel.play). A recording going on keeps the sound as it has it.
+    private func sound() {
+        guard state.kind == .film, !RecordingService.shared.isRecording else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
+    }
+
+    /// What was shared, from the relay's answers to the page, when the list didn't know: a link pressed by someone it is new to.
+    private func learn(_ answer: [String: Any]) {
+        guard state.kind == nil, let said = answer["json"] as? [String: Any] else { return }
+        if key == nil, visiting == nil, case .link(let l) = target, let wrap = said["wrap"] as? String { visiting = StudioRooms.key(link: l, wrap: wrap) }
+        guard let k = key ?? visiting, let about = said["room"] as? [String: Any], let head = about["head"] as? String,
+              let kind = StudioRooms.kind(room: room, head: head, key: k) else { return }
+        state.kind = kind
+        sound()
     }
 
     func look(dark on: Bool) {
@@ -194,6 +220,7 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
         asks = [:]
         web.navigationDelegate = nil
         web.stopLoading()
+        web.pauseAllMediaPlayback(completionHandler: nil)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "studio", contentWorld: .page)
         StudioDesignBox.closed(self)
         close()
@@ -297,6 +324,7 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
             }
             if let self {
                 self.asks[id] = nil
+                self.learn(answer)
                 if let fake = MessagesService.shared.fake { self.state.heard = fake.rooms.heard.joined(separator: "\n") }
             }
             reply(answer, nil)
@@ -412,7 +440,7 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
     private func failed(_ error: Error) {
         // (a navigation this page refused reports itself as a failure: the design is still there)
         guard !closed, state.phase == .opening else { return }
-        state.phase = .failed("The design page couldn't start: \(error.localizedDescription)")
+        state.phase = .failed("The page couldn't start: \(error.localizedDescription)")
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
@@ -447,7 +475,7 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
         let now = Date()
         deaths = deaths.filter { now.timeIntervalSince($0) < 60 } + [now]
         if deaths.count > 3 {
-            state.phase = .failed("This design is too much for this \(Device.name) at the moment. Close other apps, or open it on your laptop.")
+            state.phase = .failed("This \(state.word) is too much for this \(Device.name) at the moment. Close other apps, or open it on your laptop.")
             return
         }
         state.notice = state.unsent ? "The page had to start again. Your last change may not have reached the others." : "The page had to start again."
@@ -556,7 +584,7 @@ struct StudioDesignView: View {
             StudioWeb(web: page.web)
             switch state.phase {
             case .opening:
-                LoadingNote(what: "Opening the design", now: true, page: true)
+                LoadingNote(what: state.kind.map { "Opening the \($0.word)" } ?? "Opening it", now: true, page: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity).background(Kit.page)
                     .accessibilityIdentifier("design-opening")
             case .failed(let words):

@@ -143,6 +143,18 @@ class StudioDesignPadTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists, "nothing was left unsent")
     }
 
+    /// (only its row: the page the app carries shows a film once it is the one that knows films)
+    func testASharedFilmInTheList() {
+        launch(["-NexusTestSharedFilm"])
+        let film = app.buttons.matching(identifier: "design-row").matching(NSPredicate(format: "label CONTAINS 'Our summer film'")).firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 25), "the shared film isn't listed")
+        XCTAssertTrue(film.label.contains("Film from Kyra"), "it doesn't say it is a film, and whose: \(film.label)")
+        XCTAssertTrue(film.label.contains("you can comment"), "it doesn't say what he may do: \(film.label)")
+        let deck = app.buttons.matching(identifier: "design-row").matching(NSPredicate(format: "label CONTAINS 'Winter show'")).firstMatch
+        XCTAssertTrue(deck.label.contains("Deck from Kyra"), "the deck beside it isn't one any more: \(deck.label)")
+        shot("designs-list-film")
+    }
+
     func testDark() {
         launch(["-NexusTestDark"])
         openFromTheListDark()

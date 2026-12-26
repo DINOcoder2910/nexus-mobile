@@ -1037,7 +1037,7 @@ private struct MailMessageCard: View {
                     .accessibilityIdentifier("mail-text")
                 // (an email's words aren't links here: a shared design in them gets its own way in)
                 if let l = StudioRooms.found(in: m.text) {
-                    Button { StudioDesignBox.open(.link(l)) } label: { Label("Open the design", systemImage: "rectangle.on.rectangle.angled") }
+                    Button { StudioDesignBox.open(.link(l)) } label: { Label(StudioDesignBox.words(l), systemImage: "rectangle.on.rectangle.angled") }
                         .buttonStyle(KitButtonStyle(kind: .tone, small: true))
                         .accessibilityIdentifier("mail-design")
                 }

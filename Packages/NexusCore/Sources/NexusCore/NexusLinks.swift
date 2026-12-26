@@ -94,7 +94,7 @@ public enum NexusLinkTarget: Equatable, Sendable {
         case .schoolMail: return "School mail"
         case .calendar: return "Open the Calendar on that day"
         case .file: return "Open the file it came from"
-        case .design: return "Open the design"
+        case .design: return "Open the shared design or film"
         case .place(let p): return "Open \(p)"
         }
     }

@@ -3,7 +3,8 @@ import NexusCore
 
 /// The pretend relay's rooms (hub/src/rooms.rs) for the UI tests: a deck of three pages Kyra shares, sealed with a room key that is
 /// wrapped for this device alone, as her laptop would, so the real page opens real seals. She opens what is sent to her: after the
-/// first change she changes the line under the title, and she answers the first comment. `-NexusTestRelayOffline`: nobody answers.
+/// first change she changes the line under the title, and she answers the first comment. `-NexusTestSharedFilm`: a film of hers in the
+/// list too, which he may comment on. `-NexusTestRelayOffline`: nobody answers.
 @MainActor
 final class MsgRoomsFake {
     static let room = "5d0c0ffee0ddba11"
@@ -27,6 +28,7 @@ final class MsgRoomsFake {
     private var ids: [String: Int] = [:]
     private var files: [String: Data] = [:]
     private var grant: JSONValue?
+    private var filmGrant: JSONValue?
     private var changed = false
     private var answered = false
     /// what she opened, for the tests: "edit …", "note …"
@@ -75,6 +77,18 @@ final class MsgRoomsFake {
         return .object(fields)
     }
 
+    private static let film = "f1100ffee0ddba11"
+    private func aboutFilm(me: String, device: String, pub: String) -> JSONValue {
+        let id: String = Self.film
+        if filmGrant == nil, let g = StudioRooms.grant(room: id, key: key, secret: kyra, device: "kdev", to: [(device, pub)]) {
+            filmGrant = g.setting("dev", .string("kdev")).setting("key", g["keys"]?[device]).setting("keys", nil)
+        }
+        let head: JSONValue = .object([("title", .string("Our summer film")), ("kind", .string("film")), ("by", .string("Kyra"))])
+        let members: JSONValue = .object([("kyra", .string("edit")), (me, .string("suggest"))])
+        return about(me: me, device: device, pub: pub).setting("id", .string(id)).setting("role", .string("suggest")).setting("members", members)
+            .setting("head", .string(StudioRooms.shut(key, id, "head", head) ?? "")).setting("grant", filmGrant ?? .null).setting("here", .array([]))
+    }
+
     private func number(_ path: String, _ name: String) -> Double {
         let items: [URLQueryItem] = URLComponents(string: "x:/" + path)?.queryItems ?? []
         return Double(items.first { $0.name == name }?.value ?? "") ?? 0
@@ -92,7 +106,9 @@ final class MsgRoomsFake {
         let b: JSONValue = body.flatMap { try? JSONValue.parse(String(decoding: $0, as: UTF8.self)) } ?? .null
         switch route {
         case "rooms":
-            return out(.object([("rooms", .array([about(me: me, device: device, pub: pub)]))]))
+            var all: [JSONValue] = [about(me: me, device: device, pub: pub)]
+            if ProcessInfo.processInfo.arguments.contains("-NexusTestSharedFilm") { all.append(aboutFilm(me: me, device: device, pub: pub)) }
+            return out(.object([("rooms", .array(all))]))
         case "room_open":
             guard b["room"]?.string == Self.room, b["auth"]?.string == Self.link.auth else {
                 throw no(410, "This link doesn't open anything any more. Ask whoever sent it for a new one.")
