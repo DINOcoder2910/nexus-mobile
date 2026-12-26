@@ -115,6 +115,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let live = LiveState()
     /// the cards on it: their notes, their views (BoardController+Cards.swift)
     let cards = CardsOnBoard()
+    /// the mind maps (BoardController+MindMap.swift)
+    let maps = MindMapsOnBoard()
     var strokeCount = 0
     /// The stroke you wrote last (board coordinates) and when: the tutor's point and ask (circle something, then ask about "this").
     var lastStroke: (box: CGRect, at: Date, asked: Bool)?
@@ -390,7 +392,12 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         if action == #selector(UIResponderStandardEditActions.paste(_:)) { return canPasteLink }
         return super.canPerformAction(action, withSender: sender)
     }
-    override func paste(_ sender: Any?) { pasteFromKeys() }
+    override func paste(_ sender: Any?) { if selectedMap != nil { pasteBranches() } else { pasteFromKeys() } }
+
+    // a letter with a mind map's node picked (MindMapTools.swift)
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !mapTakesPress(presses) { super.pressesBegan(presses, with: event) }
+    }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
@@ -398,6 +405,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         sourceStop()
         if presentedViewController == nil {
             endWriting()
+            endMapTyping()
             closeCardEditor()
             writingPane?.close()
         }
@@ -461,6 +469,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     func box(of it: BoardItem) -> CGRect {
         if it.type == "pdf", let p = pdfs[it.id] { return p.box }
+        if MindMap.isMap(it), let b = mapBox(it) { return b }
         if it.type == "mark" { return markBoxes[it.id] ?? CGRect(x: it.x, y: it.y, width: MarkView.size, height: MarkView.size) }
         return boardBox(it, textSize: textSizes[it.id])
     }
@@ -566,6 +575,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
                 v.frame.origin = CGPoint(x: it.x + offset.x, y: it.y + offset.y)
             case BoardCards.type:
                 drawCard(it)
+            case MindMap.type:
+                drawMap(it)
             case "mark":
                 break // placed below, once the blocks they sit on are laid out
             case "tape":
@@ -590,11 +601,12 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     func showSelection() {
+        mapsFollowSelection()
         guard let id = selected, let it = content.items.first(where: { $0.id == id }) else {
             selection.isHidden = true
             return
         }
-        selection.isHidden = false
+        selection.isHidden = MindMap.isMap(it) // (its picked node has a ring instead)
         selection.resizable = it.type != "pdf" && !readOnly
         selection.show(box(of: it).offsetBy(dx: offset.x, dy: offset.y), zoom: canvas.zoomScale)
         world.bringSubviewToFront(selection)
@@ -643,6 +655,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         }
         writing?.place()
         cardsFollowView()
+        placeMapTools()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
         placeLassoGrips()
@@ -672,6 +685,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         let z = canvas.zoomScale
         for v in itemViews.values { (v as? TextBlockView)?.setRenderScale(z) }
         sharpenCards()
+        sharpenMaps()
     }
 
     /// Something near the left or top edge: move everything right or down and scroll by the same amount, so nothing moves on screen.
@@ -757,7 +771,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         return canvas.isTracking || g == .began || g == .changed
     }
 
-    @objc func saveNowSelector() { HangWatch.note("board: app resigning active, saving"); saveOpenCard(); saveNow(); BoardTools.shared.saveShared() }
+    @objc func saveNowSelector() { HangWatch.note("board: app resigning active, saving"); saveOpenCard(); endMapTyping(); saveNow(); BoardTools.shared.saveShared() }
 
     /// The data folder, for the pens file (NexusCore Pens): only a board of the data folder itself, not a tutor replay's or a copy's.
     var pensRoot: URL? { store?.folder == root ? root : nil }

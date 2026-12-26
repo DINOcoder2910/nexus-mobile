@@ -234,7 +234,7 @@ extension BoardController {
     }
 
     /// Cards, blocks and pictures: what lines up, and what can be set out.
-    private static func setsOut(_ it: BoardItem) -> Bool { BoardCards.isCard(it) || it.type == "text" || it.type == "image" }
+    private static func setsOut(_ it: BoardItem) -> Bool { BoardCards.isCard(it) || it.type == "text" || it.type == "image" || MindMap.isMap(it) }
     private static func cardBox(_ r: CGRect) -> BoardCards.Box {
         BoardCards.Box(x: Double(r.minX), y: Double(r.minY), w: Double(r.width), h: Double(r.height))
     }

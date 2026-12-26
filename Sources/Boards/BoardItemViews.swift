@@ -21,6 +21,9 @@ func boardBox(_ it: BoardItem, textSize: CGSize? = nil) -> CGRect {
         // (until its note is read and laid out: about a title and two lines)
         let s = textSize ?? CGSize(width: max(BoardCards.minWidth, it.w ?? BoardCards.width), height: BoardCards.isFolded(it) ? 44 : it.h ?? 110)
         return CGRect(x: x, y: y, width: s.width, height: s.height)
+    case MindMap.type:
+        let b = MindMap.bounds(it)
+        return CGRect(x: b.x, y: b.y, width: b.w, height: b.h)
     case "tool":
         return CGRect(x: x, y: y, width: max(ToolCatalog.minW, it.w ?? 480), height: max(ToolCatalog.minH, it.h ?? 360))
     default:
