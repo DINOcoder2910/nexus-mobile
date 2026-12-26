@@ -84,4 +84,45 @@ final class BoardCardsTests: XCTestCase {
         XCTAssertEqual(["a", "b", "c", "d"].map { grid[$0]?.x }, [0, 348, 348, 348])
         XCTAssertEqual(["a", "b", "c", "d"].map { grid[$0]?.y }, [0, 0, 128, 256])
     }
+
+    // MARK: a finger on a card (BoardCardTouch.swift)
+
+    func testACornerDragged() {
+        let c = BoardItem(id: "a", type: "card", x: 0, y: 0, fields: [("w", .number(320))])
+        func drag(_ it: BoardItem, _ dx: Double, _ dy: Double) -> BoardItem {
+            BoardCards.resized(it, from: (w: 320, h: 200), by: dx, dy, words: { w in 64_000 / w })
+        }
+        XCTAssertEqual(drag(c, 40, 5).w, 360)
+        XCTAssertNil(drag(c, 40, 5).h, "as tall as its words while it is only made wider")
+        XCTAssertEqual(drag(c, 0, -80).h, 120)
+        XCTAssertNil(drag(c, 0, 60).h, "past its words it is as tall as they are")
+        XCTAssertEqual(drag(c, -900, -900).w, BoardCards.minWidth)
+        XCTAssertEqual(drag(c, -900, -900).h, BoardCards.minHeight)
+        let cut: BoardItem = c.with("h", .number(120))
+        XCTAssertNil(drag(cut, 0, 0).h, "its words fit again")
+        let folded: BoardItem = cut.with("fold", .bool(true))
+        XCTAssertEqual(drag(folded, 10, 90).h, 120, "a folded card keeps the height it unfolds to")
+    }
+
+    func testATickedLine() {
+        let n = CardNote(id: "a", path: "brain/a.md", title: "Half equations", text: "\n- [ ] one\n- [x] two\n")
+        XCTAssertEqual(BoardCards.ticked(n, line: 0), "\n- [x] one\n- [x] two\n")
+        XCTAssertEqual(BoardCards.ticked(n, line: 1), "\n- [ ] one\n- [ ] two\n")
+        XCTAssertNil(BoardCards.ticked(n, line: 5))
+        XCTAssertEqual(BoardCards.ticks(n.text)?.done, 1)
+        XCTAssertEqual(BoardCards.ticks(n.text)?.all, 2)
+        XCTAssertNil(BoardCards.ticks("- a bullet"))
+        let quoted = CardNote(id: "b", path: "brain/b.md", title: "Redox is both", text: "> Redox is both.\n\n- [ ] learn it")
+        XCTAssertEqual(BoardCards.ticked(quoted, line: 0), "> Redox is both.\n\n- [x] learn it", "the passage isn't drawn: the lines start after it")
+    }
+
+    func testNamesAndPlaces() {
+        XCTAssertEqual(BoardCards.fileTitle("../../../brain/2026-12-26 Winkler method.md"), "Winkler method")
+        XCTAssertEqual(BoardCards.fileTitle(nil), "Untitled")
+        XCTAssertEqual(BoardCards.blockWords(CardNote(id: "a", path: "a.md", title: "Redox", text: "words")), "## Redox\n\nwords\n")
+        let there = [BoardItem(id: "a", type: "card", x: 100, y: 100), BoardItem(id: "b", type: "card", x: 128, y: 128)]
+        let p = BoardCards.free(104, 96, among: there)
+        XCTAssertEqual(p.x, 160)
+        XCTAssertEqual(p.y, 152)
+    }
 }
