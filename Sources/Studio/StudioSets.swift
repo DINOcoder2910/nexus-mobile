@@ -173,14 +173,19 @@ private struct StudioAskSheet: View {
                     Text(kind == .launch ? "Your laptop makes a storyboard first. It comes here for your yes before the film is made."
                                          : "Your laptop makes the ads from the shop’s own pages and photos. They come here for you to choose from.")
                         .font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
-                    Button { ask() } label: {
-                        Text("Ask your laptop").font(.nx(.headline, .semibold)).frame(maxWidth: .infinity, minHeight: 34)
-                    }
-                    .mainButton()
-                    .disabled(address == nil)
-                    .accessibilityIdentifier("studio-ask-send")
                 }
                 .padding(16)
+            }
+            // held at the foot, so on the iPad it stands on the keyboard and not under it
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button { ask() } label: {
+                    Text("Ask your laptop").font(.nx(.headline, .semibold)).frame(maxWidth: .infinity, minHeight: 34)
+                }
+                .mainButton()
+                .disabled(address == nil)
+                .accessibilityIdentifier("studio-ask-send")
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(Kit.page)
             }
             .background(Kit.page)
             .navigationTitle("New").navigationBarTitleDisplayMode(.inline)
