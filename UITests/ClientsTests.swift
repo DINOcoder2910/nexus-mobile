@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift, NC/ClientsTryout.swift, NC/ClientsMap.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift, NC/ClientsTryout.swift, NC/ClientsMap.swift, NC/ClientsProject.swift, Sources/Shell/SubjectParts.swift, Sources/Screens/ProjectPart.swift
 import XCTest
 import UIKit
 
@@ -191,6 +191,68 @@ class ClientsTests: XCTestCase {
         if phone { shot("11-overview-lower") }
         let asha = button("client-overview-person-asha")
         for _ in 0..<4 where !(asha.exists && asha.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeDown() }
+    }
+
+    /// Its own project's parts in the overview: a task ticked there, the project's page, and that page's row back to the client.
+    func testItsProject() {
+        launch(dark: false)
+        openClients()
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        let opens = button("client-project-open")
+        reachClear(opens)
+        XCTAssertTrue(opens.exists, "no Open its project")
+        let tick = button("next-up-tick-ngt1")
+        reachClear(tick)
+        XCTAssertTrue(tick.exists, "the project's task isn't in the overview")
+        shot("20-its-project")
+        tick.tap()
+        XCTAssertTrue(tick.waitForNonExistence(timeout: 10), "the ticked task is still open")
+        XCTAssertTrue(button("next-up-tick-ngt2").exists, "the tick took another task too")
+        for (id, what) in [("project-standing", "where it stands"), ("project-log-entry", "its log"), ("project-brief", "its brief"), ("decision", "its decision")] {
+            let part = piece(id)
+            for _ in 0..<8 where !part.exists { dragUp() }
+            XCTAssertTrue(part.exists, "no \(what) in the overview")
+            if id == "project-log-entry" { shot("21-its-project-log") }
+        }
+        reachClear(button("subject-files"))
+        XCTAssertTrue(button("subject-files").exists, "no files in the overview")
+        shot("22-its-project-lower")
+        for _ in 0..<12 where !(opens.exists && opens.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeDown() }
+        reachClear(opens)
+        opens.tap()
+        let row = button("subject-client")
+        XCTAssertTrue(row.waitForExistence(timeout: 12), "the project's page didn't open, or has no row for its client")
+        XCTAssertTrue(piece("project-standing").exists, "it isn't the project's page")
+        shot("23-project-page")
+        row.tap()
+        XCTAssertTrue(button("client-overview-person-ravi").waitForExistence(timeout: 12), "the row didn't open the client")
+        shot("24-client-from-project")
+    }
+
+    /// A client without a project: one quiet row starts it, and its parts stand there.
+    func testStartingItsProject() {
+        launch(dark: true, ["-NexusTestClientsNoProject"])
+        openClients()
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        let start = button("client-project-start")
+        reachClear(start)
+        XCTAssertTrue(start.exists, "no row to start its project")
+        XCTAssertFalse(button("client-project-open").exists, "it has a project already")
+        shot("25-no-project")
+        start.tap()
+        XCTAssertTrue(button("client-project-open").waitForExistence(timeout: 12), "the project didn't start")
+        reachClear(button("next-up-add"))
+        XCTAssertTrue(button("next-up-add").exists, "no way to add a task to it")
+        shot("26-started")
+    }
+
+    /// a slow drag up the page's middle right, which is the overview on both devices
+    private func dragUp() {
+        let w = app.windows.firstMatch
+        w.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7))
+            .press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
     /// The map of the app: a card for each screen, a piece opened, the shared parts, and a screen's open request.

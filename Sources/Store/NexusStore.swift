@@ -576,6 +576,10 @@ final class NexusStore {
         performWs(list: true) { ed, s in let (c, made) = try ed.create(group: group, name: name, in: s); id = made; return c }
         return id
     }
+    /// A client's own project (ClientProject), started from its overview; Undo on the bar.
+    func startProject(for c: Client) {
+        performWs(list: true) { try $0.createProject(client: c.id, named: c.name, in: $1).0 }
+    }
     func renameWorkstream(_ w: Workstream, to name: String) { performWs { try $0.rename(w, to: name, in: $1) } }
     func moveWorkstream(_ w: Workstream, to group: String) { performWs(list: true) { try $0.move(w, to: group, in: $1) } }
     func parkWorkstream(_ w: Workstream, _ on: Bool) { performWs { try $0.park(w, on, in: $1) } }

@@ -2,7 +2,8 @@ import NexusCore
 import SwiftUI
 
 /// A client's overview, opened by its name in the list as on the laptop: its people with the ones who need him first and what each has,
-/// then where its requests, board, invitations, updates and the map of its app stand, each opening its own page. What is left to set up, making codes and sending stay on the laptop.
+/// then where its requests, board, invitations, updates and the map of its app stand, each opening its own page, then its own project's
+/// parts as that project's page shows them (ClientProject; the same views), or a row that starts one. What is left to set up, making codes and sending stay on the laptop.
 struct ClientOverviewView: View {
     let client: String
     let pushed: Bool
@@ -10,6 +11,9 @@ struct ClientOverviewView: View {
     let go: (ClientPage) -> Void
 
     @Environment(NexusStore.self) private var store
+    @Environment(\.pushPage) private var pushPage
+    /// its project's Add a decision and Change
+    @State private var actions = WorkstreamActions()
     @State private var lib = ClientsLibrary.shared
     /// where its map stands ("6 screens, 2 shared parts"), when the laptop has made one
     @State private var map: String?
@@ -40,6 +44,21 @@ struct ClientOverviewView: View {
                         line("map", "Map", "client-overview-map", { show(.map(client: c.id)) }) { Text(map).foregroundStyle(Kit.muted) }
                     }
                 }
+                if let w = ClientProject.of(c, in: store.snapshot) {
+                    project(w)
+                } else if store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                    Section {
+                        Button { store.startProject(for: c) } label: {
+                            Label("Keep next steps, notes and files here", systemImage: "plus")
+                                .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Starts a project for this client")
+                        .accessibilityIdentifier("client-project-start")
+                    }
+                }
             } else {
                 LoadingNote(what: "Reading this client", rows: 3).bareRow()
             }
@@ -51,8 +70,34 @@ struct ClientOverviewView: View {
             let got = await Task.detached(priority: .userInitiated) { Clients.map(of: c, in: data)?.words }.value
             if !Task.isCancelled { map = got }
         }
+        .workstreamPrompts(actions, store: store)
         .modifier(ClientBar(pushed: pushed, title: lib.list?[client]?.name ?? ""))
         .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { over = $0 }).id(p) }
+    }
+
+    // MARK: its project
+
+    @ViewBuilder private func project(_ w: Workstream) -> some View {
+        Section {
+            line("hammer", "Open its project", "client-project-open", { openProject(w, .overview) }) {
+                Text(w.parked ? "\(w.name), parked" : w.name).foregroundStyle(Kit.muted)
+            }
+        }
+        part { SubjectNextUp(workstream: w, most: 6, adds: true) { openProject(w, .tasks) } }
+        part { ProjectPart(workstream: w) }
+        part { ProjectBriefCard(workstream: w) }
+        part { DecisionsCard(workstream: w, actions: actions) }
+        part { SubjectFilesCard(workstream: w) { pushPage?(.files(w.folder)) } }
+    }
+
+    /// One part in a row of its own. A list row with a plain Button in it is pressed as a whole: borderless keeps each button to itself.
+    private func part<P: View>(@ViewBuilder _ p: () -> P) -> some View {
+        Section { p().buttonStyle(.borderless).padding(.vertical, 4).bareRow() }
+    }
+
+    private func openProject(_ w: Workstream, _ tab: SubjectPage.Tab) {
+        SubjectNav.shared.tabs[w.id] = tab
+        pushPage?(.subject(w.id))
     }
 
     private func show(_ p: ClientPage) {
@@ -155,5 +200,24 @@ struct ClientOverviewView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
+    }
+}
+
+/// The overview as a page of the stack's path (`Screen.client`): from a client's project, and from the iPhone's list.
+struct ClientOverviewPage: View {
+    let client: String
+    @Environment(NexusStore.self) private var store
+    @State private var lib = ClientsLibrary.shared
+
+    var body: some View {
+        Group {
+            if let all = lib.list, all[client] == nil {
+                EmptyNote(title: "This client is not in the folder", detail: "It may have been taken out on the laptop.", icon: "questionmark.folder")
+            } else {
+                ClientOverviewView(client: client, pushed: true, go: { _ in })
+            }
+        }
+        .task(id: store.snapshot.loadedAt) { await lib.load(store.folder) }
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
     }
 }

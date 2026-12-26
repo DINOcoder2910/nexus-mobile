@@ -9,6 +9,7 @@ struct ClientsView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var lib = ClientsLibrary.shared
     @State private var open: ClientPage?
+    @Environment(\.pushPage) private var pushPage
 
     private var beside: Bool { sizeClass != .compact }
 
@@ -52,6 +53,12 @@ struct ClientsView: View {
         }
     }
 
+    /// Beside the list on the iPad. On the iPhone it is a page of the stack's own path, so that its project can open on top of it: a page
+    /// added to the path over one pushed by an item is not safe (docs/ci-lessons.md, Dec 1 and 2).
+    private func overview(_ c: Client) {
+        if !beside, let pushPage { pushPage(.client(c.id)) } else { open = .overview(client: c.id) }
+    }
+
     private func page(_ p: ClientPage, pushed: Bool) -> some View {
         ClientPageView(page: p, pushed: pushed, go: { open = $0 }).id(p)
     }
@@ -67,7 +74,7 @@ struct ClientsView: View {
                 LoadingNote(what: "Reading your clients", rows: 3).bareRow()
             }
             ForEach(lib.clients) { c in
-                Button { open = .overview(client: c.id) } label: { head(c) }
+                Button { overview(c) } label: { head(c) }
                     .buttonStyle(.plain)
                     .modifier(PickedRow(on: beside && open == .overview(client: c.id)))
                     .accessibilityHint("Opens its overview")
