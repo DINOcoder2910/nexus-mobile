@@ -3,7 +3,7 @@ import Foundation
 /// The people who write to a side project's own mailbox (Dec 22 2026, the laptop's desktop/backend/src/enquiries.rs and
 /// screens/Queries.tsx), as the project's page shows them: what they asked, how to reach them, a follow-up drafted for each way they
 /// left, and where it stands. The answers come from the G14 through the hub's mail door (`queries`, `queryDo`, `queryUndo`); nothing
-/// here can send: an email opens in the composer with nobody in To, and SMS and WhatsApp are links with the words in them.
+/// here can send: an email is made out to the person, for his own press of Send, and SMS and WhatsApp are links with the words in them.
 public enum Queries {
     public enum Channel: String, CaseIterable, Sendable {
         case email, sms, whatsapp
@@ -358,13 +358,31 @@ public enum Queries {
 
     // MARK: email
 
-    /// The composer's start for their email, from the project's mailbox. To and Cc are always empty, whatever the answer holds (his
-    /// rule: he puts in who it goes to himself); the words' first line says who it is for.
+    /// Who their email goes to, as a To line: the name without anything that could put someone else there (it was typed on a website).
+    public static func toLine(_ p: Person) -> String {
+        let name = String(p.name.filter { !"<>,;\"".contains($0) && !$0.isNewline }).trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? p.email : "\(name) <\(p.email)>"
+    }
+
+    /// A gap the draft leaves for what only he knows ("[price]"), as it stands there; nil when there is none.
+    public static func gap(_ body: String) -> String? {
+        guard let r = body.range(of: "\\[[^\\]\n]{2,60}\\](?!\\()", options: .regularExpression) else { return nil }
+        return String(body[r])
+    }
+
+    /// Their email from the project's mailbox, for Send on their page or for the composer: to them and nobody else, whatever the
+    /// answer holds (Dec 26, his ask: he is on that person's page, so who it is for is no question).
     public static func mail(_ p: Person, on page: Page) -> MailBox.Draft? {
-        guard let c = p.compose, let b = page.mailbox, b.connected else { return nil }
+        guard let c = p.compose, !p.email.isEmpty, let b = page.mailbox, b.connected else { return nil }
         var d = MailBox.Draft(kind: .new)
         d.subject = c.subject
         d.body = c.body
+        // (a G14 from before Dec 26 still puts who it is for on the first line)
+        if stillAddressed(d.body) {
+            let rest = d.body.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).dropFirst().first.map(String.init) ?? ""
+            d.body = String(rest.drop(while: { $0.isNewline }))
+        }
+        d.to = toLine(p)
         d.threadId = c.threadId
         d.inReplyTo = c.inReplyTo
         d.references = c.references

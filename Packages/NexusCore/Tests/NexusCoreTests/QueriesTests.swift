@@ -46,20 +46,27 @@ final class QueriesTests: XCTestCase {
         XCTAssertFalse(Queries.page(.null).shows)
     }
 
-    func testAnEmailNeverHasARecipient() throws {
+    func testAnEmailIsToThePersonAndNobodyElse() throws {
         let p = try page()
         let d = try XCTUnwrap(Queries.mail(p.people[1], on: p))
-        XCTAssertEqual(d.to, "", "even if an answer held one")
-        XCTAssertEqual(d.cc, "")
-        XCTAssertTrue(d.body.hasPrefix("To: Asha Sample <asha@example.com>."))
+        XCTAssertEqual(d.to, "Asha Sample <asha@example.com>")
+        XCTAssertEqual(d.cc, "", "even if an answer held one")
+        XCTAssertEqual(d.body, "Hi Asha", "an older G14's first line is taken off")
         XCTAssertEqual(d.box, "sorter")
         XCTAssertEqual(d.from, "hello@project.example")
         XCTAssertEqual(d.args["box"]?.string, "sorter")
-        XCTAssertEqual(d.args["to"]?.string, "")
+        XCTAssertEqual(d.args["to"]?.string, "Asha Sample <asha@example.com>")
         XCTAssertEqual(d.args["threadId"]?.string, "t1")
         XCTAssertNil(d.args["from"], "shown only")
         XCTAssertNil(MailBox.Draft(kind: .new).args["box"], "his own mail says no box")
-        XCTAssertTrue(Queries.stillAddressed(d.body))
+        var sly = p.people[1]
+        sly.name = "Eve, x@evil.example;\n"
+        XCTAssertEqual(Queries.toLine(sly), "Eve x@evil.example <asha@example.com>", "a name typed on a website puts nobody else in To")
+        sly.name = " "
+        XCTAssertEqual(Queries.toLine(sly), "asha@example.com")
+        XCTAssertEqual(Queries.gap("They cost [the price] each"), "[the price]")
+        XCTAssertNil(Queries.gap("See [our page](https://example.com)"), "a link isn't a gap")
+        XCTAssertTrue(Queries.stillAddressed("To: Asha <asha@example.com>. Move this to the To field and delete this line.\n\nHi"))
         XCTAssertFalse(Queries.stillAddressed("Hi Asha\nTo: you, delete this line"))
         XCTAssertNil(Queries.mail(p.people[2], on: p), "no address")
         var away = p
