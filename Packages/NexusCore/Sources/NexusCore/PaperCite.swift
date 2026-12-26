@@ -3,7 +3,7 @@ import Foundation
 /// A research library paper (Dec 11 2026, the laptop's papers.rs + Library.tsx, Roadmap i5zfjxh8) and its reference in APA 7 or
 /// MLA 9 as the laptop's papercite.ts writes it. Authors are kept as "Family, Given", so there is no name guessing here. BibTeX comes
 /// from the backend (`paperBib`), as on the laptop.
-public struct LibraryPaper: Identifiable, Equatable, Sendable {
+public struct LibraryPaper: Identifiable, Hashable, Sendable {
     public var id: String
     public var type: String
     public var title: String
@@ -42,9 +42,11 @@ public struct LibraryPaper: Identifiable, Equatable, Sendable {
 
     /// the doi.org link, else its own
     public var link: String { doi.isEmpty ? url : "https://doi.org/\(doi)" }
+    /// the authors' family names
+    public var families: [String] { authors.map { PaperCite.split($0).0 } }
     /// "Family, Family & Family" with the year, for the list
     public var byline: String {
-        let fam = authors.map { PaperCite.split($0).0 }
+        let fam = families
         let who = fam.count > 2 ? "\(fam[0]) et al." : fam.joined(separator: " & ")
         return [who, year, journal.isEmpty ? publisher : journal].filter { !$0.isEmpty }.joined(separator: " · ")
     }

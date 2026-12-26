@@ -64,6 +64,8 @@ public enum English {
         public var themes, characters, techniques: [String]
         /// in the Quotes deck (the laptop's Learn it; on unless `learn: false`)
         public var learn: Bool
+        /// the day it was added, when the file says
+        public var added: String? = nil
     }
 
     /// quotes.yaml's `quotes:` list. Throws a message in words when the file doesn't parse.
@@ -75,7 +77,8 @@ public enum English {
             let learn: Bool = { if case .bool(false)? = q["learn"] { return false }; return true }()
             return Quote(id: q["id"]?.str ?? "", work: q["work"]?.str ?? "", text: text, place: q["where"]?.str ?? "", page: q["page"]?.str ?? "",
                          speaker: q["speaker"]?.str ?? "", note: q["note"]?.str ?? "", cue: q["cue"]?.str ?? "",
-                         themes: q["themes"]?.strings ?? [], characters: q["characters"]?.strings ?? [], techniques: q["techniques"]?.strings ?? [], learn: learn)
+                         themes: q["themes"]?.strings ?? [], characters: q["characters"]?.strings ?? [], techniques: q["techniques"]?.strings ?? [], learn: learn,
+                         added: q["added"]?.str)
         }
     }
 

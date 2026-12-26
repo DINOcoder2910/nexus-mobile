@@ -1078,6 +1078,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/SessionsView",
+      "label": "Sessions"
+     },
+     {
       "to": "page/FocusSetupView",
       "label": "Focus Setup"
      },
@@ -3306,6 +3310,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/SessionsView",
      "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
@@ -4784,6 +4789,30 @@
     ],
     "files": [
      "Sources/Screens/FeaturesView.swift"
+    ]
+   },
+   {
+    "id": "page/SessionsView",
+    "label": "Time › Sessions",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Time",
+     "Sessions"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/time"
+    ],
+    "files": [
+     "Sources/Time/SessionsView.swift"
     ]
    },
    {
@@ -7757,6 +7786,10 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/SessionsView",
+      "label": "Sessions"
+     },
+     {
       "to": "page/FocusSetupView",
       "label": "Focus Setup"
      },
@@ -10006,6 +10039,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/SessionsView",
      "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
@@ -11497,6 +11531,31 @@
     ],
     "files": [
      "Sources/Screens/FeaturesView.swift"
+    ]
+   },
+   {
+    "id": "page/SessionsView",
+    "label": "Time › Sessions",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Time",
+     "Sessions"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/time"
+    ],
+    "files": [
+     "Sources/Time/SessionsView.swift"
     ]
    },
    {

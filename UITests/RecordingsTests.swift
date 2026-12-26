@@ -303,7 +303,7 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "back on Recordings, no Stop")
         app.buttons["rec-stop"].firstMatch.tap()
         XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")
-        let ready = app.staticTexts["Ready to review"].firstMatch
+        let ready = app.descendants(matching: .any)["table-group-status=review"].firstMatch
         XCTAssertTrue(ready.waitForExistence(timeout: 20), "the new recording isn't ready to review")
         shot("rec-8-after-stop")
     }

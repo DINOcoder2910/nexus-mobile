@@ -1,4 +1,4 @@
-// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,ExamReadiness,PracticeView,StudyViews,UnitsUpdate}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
+// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,ExamReadiness,PracticeView,StudyViews,UnitsUpdate}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudySheetsTable,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
 import XCTest
 
 /// Study on the iPad (Nov 16 2026): a chemistry workstream's Study page (units, Memorise, tools, the practice sheets beside them), a
@@ -184,9 +184,21 @@ final class StudyPadTests: XCTestCase {
         if search.waitForExistence(timeout: 5) {
             search.tap(); search.typeText("hess"); sleep(1)
             shot("pad-study-sheets-search")
-            app.buttons["Clear filters"].firstMatch.tap()
+            tap("study-sheets-clear", "Find has no Clear")
             sleep(1)
         }
+        // the one table's views and columns (DataTable)
+        let noms = app.buttons["table-view-noms"].firstMatch
+        XCTAssertTrue(noms.waitForExistence(timeout: 5), "the sheets have no views")
+        noms.tap(); sleep(1)
+        XCTAssertTrue(noms.isSelected, "No markscheme wasn't picked")
+        shot("pad-study-sheets-no-markscheme")
+        app.buttons["table-view-unit"].firstMatch.tap()
+        app.tableLook("Table")
+        XCTAssertTrue(el("table-head-marks").waitForExistence(timeout: 8), "the table look has no Marks column")
+        shot("pad-study-sheets-table")
+        app.tableLook("List")
+        sleep(1)
 
         tap("study-theme-R1", "no R1 theme row", in: app.collectionViews.firstMatch)
         sleep(1)

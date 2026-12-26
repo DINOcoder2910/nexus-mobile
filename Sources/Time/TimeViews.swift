@@ -429,6 +429,12 @@ struct TimeView: View {
             numbers(days: days, per: per, shown: shown, today: today, now: now)
             pictures(all, shown: shown, today: today, now: now)
             sessions(days: days, shown: shown, today: today, now: now)
+            if !all.isEmpty {
+                Section {
+                    NavigationLink { SessionsView() } label: { Label("Every session", systemImage: "tablecells") }
+                        .accessibilityIdentifier("time-sessions")
+                }
+            }
             Section {
                 NavigationLink { FocusSetupView() } label: {
                     Label("Focus on this \(Device.isPhone ? "iPhone" : "iPad")", systemImage: "moon.circle")
@@ -669,28 +675,8 @@ struct TimeView: View {
             Text(shown > today ? "That day is still to come." : "Nothing tracked that day.").font(.nx(.callout)).foregroundStyle(.secondary)
         }
         ForEach(list) { e in
-            let canResume = tracker.canResume(e, store: store)
-            HStack(spacing: 10) {
-                Button { sheet = .change(e) } label: { SessionLine(entry: e, showDay: false) }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("session-row")
-                // Resume: the same task or subject timed again from now (the laptop's Time screen has it too)
-                if canResume {
-                    Button { tracker.resume(e, store: store) } label: {
-                        HStack(spacing: 4) { Image(systemName: "play.fill").imageScale(.small); Text("Resume") }.font(.nx(.caption)).lineLimit(1).fixedSize()
-                    }
-                    .softButton().controlSize(.small).tint(Theme.accent)
-                    .accessibilityLabel("Resume \(tracker.title(e, in: store.snapshot))")
-                    .accessibilityIdentifier("session-resume")
-                }
-            }
-            .padding(.vertical, roomy ? 4 : 0)
-            .swipeActions { Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") } }
-            .contextMenu {
-                if canResume { Button { tracker.resume(e, store: store) } label: { Label("Resume", systemImage: "play") } }
-                Button { sheet = .change(e) } label: { Label("Change its times", systemImage: "clock") }
-                Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") }
-            }
+            SessionRow(entry: e, showDay: false) { sheet = .change(e) }
+                .padding(.vertical, roomy ? 4 : 0)
         }
     }
 

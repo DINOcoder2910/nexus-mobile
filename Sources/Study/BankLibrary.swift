@@ -583,15 +583,18 @@ struct BankFilter: Equatable, Hashable {
     var src = "", marks = "", or = ""
     /// the filters on Except: everything but what's picked ("unit|origin"; his Dec 14 "everything except these units")
     var not = ""
+    /// what only a view saved on the laptop sets here: the paper's syllabus, tests or practice, IB or not (each a chip to take off)
+    var syllabus = "", use = "", ibdp = ""
     var any: Bool { !"\(find)\(picked)".isEmpty }
     /// every pick list's value together (empty when nothing is picked but maybe the words)
-    var picked: String { "\(unit)\(type)\(command)\(mark)\(written)\(difficulty)\(origin)\(src)\(marks)\(level)\(paperNo)\(worked)\(gdc)\(pace)\(markedBefore)\(addedFrom)\(addedTo)" }
+    var picked: String { "\(unit)\(type)\(command)\(mark)\(written)\(difficulty)\(origin)\(src)\(marks)\(level)\(paperNo)\(worked)\(gdc)\(pace)\(markedBefore)\(addedFrom)\(addedTo)\(syllabus)\(use)\(ibdp)" }
     /// the filters set, by the key And / Or goes on (Source's places and single papers are one filter, Added's days one)
     var setKeys: [String] {
         [("unit", unit), ("type", type), ("command", command), ("mark", mark), ("written", written), ("difficulty", difficulty), ("origin", origin + src),
          ("marks", marks), ("level", level), ("paperNo", paperNo), ("worked", worked), ("gdc", gdc), ("pace", pace), ("markedBefore", markedBefore),
-         ("added", addedFrom + addedTo)].filter { !$0.1.isEmpty }.map(\.0)
+         ("added", addedFrom + addedTo)].filter { !$0.1.isEmpty }.map(\.0) + rare.map(\.key)
     }
+    private var rare: [(key: String, value: String)] { [(key: "syllabus", value: syllabus), (key: "use", value: use), (key: "ibdp", value: ibdp)].filter { !$0.value.isEmpty } }
     /// how many filters are set (And / Or shows from two)
     var setCount: Int { setKeys.count }
     /// the Or filters, Match any from before meaning every one
@@ -602,7 +605,30 @@ struct BankFilter: Equatable, Hashable {
                                        ("worked", worked), ("gdc", gdc), ("pace", pace), ("markedBefore", markedBefore),
                                        ("addedFrom", addedFrom), ("addedTo", addedTo), ("all", self.all), ("match", match),
                                        ("src", src), ("marks", marks), ("or", or), ("not", not)]
-        return all.filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
+        return (all + rare.map { ($0.key, $0.value) }).filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
+    }
+
+    // MARK: a saved view (NexusCore BankViews)
+
+    /// each filter by the laptop's name for it
+    private static var named: [(String, WritableKeyPath<BankFilter, String>)] {
+        let first: [(String, WritableKeyPath<BankFilter, String>)] = [("find", \.find), ("unit", \.unit), ("type", \.type), ("command", \.command), ("mark", \.mark),
+                                                                      ("written", \.written), ("difficulty", \.difficulty), ("origin", \.origin), ("level", \.level)]
+        let then: [(String, WritableKeyPath<BankFilter, String>)] = [("paperNo", \.paperNo), ("syllabus", \.syllabus), ("use", \.use), ("worked", \.worked), ("gdc", \.gdc),
+                                                                     ("ibdp", \.ibdp), ("markedBefore", \.markedBefore), ("pace", \.pace), ("added", \.added)]
+        let last: [(String, WritableKeyPath<BankFilter, String>)] = [("addedFrom", \.addedFrom), ("addedTo", \.addedTo), ("all", \.all), ("match", \.match), ("src", \.src),
+                                                                     ("marks", \.marks), ("or", \.or), ("not", \.not)]
+        return first + then + last
+    }
+    var forView: [String: String] {
+        var out: [String: String] = [:]
+        for (k, at) in Self.named { out[k] = self[keyPath: at] }
+        return out
+    }
+    static func ofView(_ v: [String: String]) -> BankFilter {
+        var f = BankFilter()
+        for (k, at) in named { f[keyPath: at] = v[k] ?? "" }
+        return f
     }
 }
 
@@ -691,6 +717,8 @@ struct BankRow: Identifiable, Equatable {
     var group: String?
     /// the day it went into the bank (marked on a board: that day; else its paper's), YYYY-MM-DD
     var added: String?
+    /// it as a row of the Table look
+    let cells: BankTable.Row
     var id: String { paper + "#" + q }
 
     static func == (a: BankRow, b: BankRow) -> Bool {
@@ -700,6 +728,7 @@ struct BankRow: Identifiable, Equatable {
     }
 
     init(_ v: JSONValue) {
+        cells = BankTable.Row(v)
         paper = v["paper"]?.string ?? ""
         q = v["q"]?.string ?? ""
         title = v["title"]?.string ?? ""

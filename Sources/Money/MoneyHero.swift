@@ -2,8 +2,6 @@ import NexusCore
 import SwiftUI
 
 extension MoneyMap.Stream {
-    /// its row's name in the list, apart from its mark's
-    var rowKey: String { "row-" + id }
     /// the step in words: a parent's is his to ask for
     var step: String { who == "parent" ? "Ask a parent: \(next)" : next }
 

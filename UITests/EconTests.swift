@@ -1,4 +1,4 @@
-// covers: Sources/Study/{EconPaper1,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Study/{EconPaper1,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/{SharedBackend,GradesTable}.swift, @rustcore
 import XCTest
 
 /// Economics' Paper 1 prep and a class's Schoology grades on the iPad (Dec 3 2026), as the laptop's Study › Economics and its
@@ -255,7 +255,7 @@ final class EconTests: XCTestCase {
         shot("pad-grades-open-\(mode)")
 
         // if Schoology has it wrong: fix the score (shown in its place, "your fix"), Undo on the bar; then hide it and show it again
-        let list = app.collectionViews["grades"].exists ? app.collectionViews["grades"].firstMatch : app.collectionViews.firstMatch
+        let list = app.collectionViews.element(boundBy: app.collectionViews.count - 1) // (the first is the sidebar)
         tap("gr-fix", "no box for the real score", in: list)
         el("gr-fix").typeText("7")
         // train 3 run 5: the 7 was typed before the box had the keyboard and Save saved nothing: type it again if it isn't there
@@ -294,12 +294,25 @@ final class EconTests: XCTestCase {
         // then put the keyboard away (return ends the empty score box's editing) so Hide it isn't under it
         if app.keyboards.count > 0 { app.typeText("\n"); sleep(1) }
         tap("gr-hide", "no Hide it", in: list)
-        XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
+        // the one table has a view for the hidden ones while there are any
+        let hidden = app.buttons["table-view-hidden"].firstMatch
+        for _ in 0..<4 where !hidden.waitForExistence(timeout: 3) { list.swipeDown() }
+        XCTAssertTrue(hidden.exists, "no view of the hidden ones")
         // the list redraws a moment after the note (train 4 run 11; train 11 run 2: over 10 s on a Mac running 3 classes at once): wait for the row to go
         XCTAssertTrue(app.staticTexts["Unit 3 test (macro)"].firstMatch.waitForNonExistence(timeout: 25), "the hidden item is still listed")
         shot("pad-grades-hidden-\(mode)")
-        tap("gr-hidden", "no Show for the hidden ones", in: list)
+        tap("table-view-hidden", "no Hidden view to open", in: list)
         tap("gr-show", "no Show it again", in: list)
-        XCTAssertTrue(el("gr-hidden").waitForNonExistence(timeout: 10), "Show it again left it hidden")
+        XCTAssertTrue(hidden.waitForNonExistence(timeout: 10), "Show it again left it hidden")
+        // weakest first, then the table look and an item's box from it
+        tap("table-view-weakest", "no Weakest first", in: list)
+        shot("pad-grades-weakest-\(mode)")
+        app.tableLook("Table")
+        XCTAssertTrue(el("table-head-percent").waitForExistence(timeout: 8), "the table look has no Percent column")
+        shot("pad-grades-table-\(mode)")
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-row-'")).firstMatch.tap()
+        XCTAssertTrue(el("grades-box-done").waitForExistence(timeout: 8), "a row of the table didn't open the item")
+        shot("pad-grades-table-item-\(mode)")
+        tap("grades-box-done", "no Done on the item")
     }
 }

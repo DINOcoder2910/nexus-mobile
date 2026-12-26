@@ -1,4 +1,4 @@
-// covers: Sources/English/**, NC/English.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift, Sources/Claude/BackendClaude.swift
+// covers: Sources/English/**, NC/{English,EnglishTable}.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift, Sources/Claude/BackendClaude.swift
 import XCTest
 
 /// English on the iPad with the demo (-NexusEnglishDemo: an English workstream in the sample data with quotes, feedback, a focus and a
@@ -102,6 +102,19 @@ final class EnglishPadTests: XCTestCase {
         shot("pad-english-found")
         app.buttons["Clear"].firstMatch.tap()
         sleep(1)
+
+        // the one table's views: each theme with its quotes, then the books' order again
+        let theme = app.buttons["table-view-theme"].firstMatch
+        XCTAssertTrue(theme.waitForExistence(timeout: 5), "the quote bank has no views")
+        theme.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'table-group-themes='")).firstMatch.waitForExistence(timeout: 5), "By theme has no headings")
+        shot("pad-english-by-theme")
+        app.buttons["table-view-all"].firstMatch.tap()
+        app.tableLook("Table")
+        XCTAssertTrue(el("table-head-work").waitForExistence(timeout: 8), "the table look has no Work column")
+        shot("pad-english-table")
+        app.tableLook("List")
+        XCTAssertTrue(el("english-quote").waitForExistence(timeout: 8), "List didn't come back")
 
         // quotes added here from the copy of the book (Dec 4: no laptop needed): its words looked up, then Claude (the demo's) finding
         // some, each checked word for word against the copy, and one kept

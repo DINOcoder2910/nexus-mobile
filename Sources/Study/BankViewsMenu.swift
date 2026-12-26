@@ -1,0 +1,98 @@
+import SwiftUI
+import NexusCore
+
+/// The question bank's Views (Dec 26 2026, the laptop's Views menu): its filters, order and look saved under a name. They are the data
+/// folder's `views/question-bank.json` (NexusCore BankViews), so a view saved on the laptop is here and one saved here is on the laptop.
+/// In the Table look its strip of views stands in this one's place: the same views.
+struct BankViewsMenu: View {
+    @Environment(NexusStore.self) private var store
+    let subject: String
+    /// the table is on (with no rows it has no strip)
+    let table: Bool
+    /// what is on now, for a view to keep
+    let filters: [String: String]
+    let apply: (TableSavedView) -> Void
+    @State private var views: [TableSavedView] = []
+    @State private var naming = false
+    @State private var name = ""
+    @State private var problem: String?
+
+    var body: some View {
+        Menu {
+            if views.isEmpty { Text("Save the filters and the order you have on now. Your other devices get them too.") }
+            ForEach(views) { v in
+                Button(v.name) { apply(v) }.accessibilityIdentifier("bank-view")
+            }
+            Divider()
+            Button { name = ""; naming = true } label: { Label("Save this view…", systemImage: "plus") }
+                .accessibilityIdentifier("bank-view-save")
+            if !views.isEmpty {
+                Menu {
+                    ForEach(views) { v in Button(v.name, role: .destructive) { forget(v) } }
+                } label: { Label("Forget", systemImage: "trash") }
+                .accessibilityIdentifier("bank-view-forget")
+            }
+        } label: {
+            Label(views.isEmpty ? "Views" : "Views \(views.count)", systemImage: "bookmark").font(.nx(.subheadline))
+        }
+        .softButton().tint(Theme.accent).fixedSize()
+        .accessibilityIdentifier("bank-views")
+        .alert("Name this view", isPresented: $naming) {
+            TextField("Name", text: $name).accessibilityIdentifier("bank-view-name")
+            Button("Save") { save() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Couldn't change the views", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(problem ?? "") }
+        // read again whenever the folder changes (sync brought the laptop's views)
+        .task(id: store.snapshot.loadedAt) { await load() }
+    }
+
+    private func load() async {
+        let url = store.folder.appendingPathComponent(BankViews.path), subject = subject
+        views = await Task.detached(priority: .utility) { BankViews.list(try? FolderAccess.read(url), subject: subject) }.value
+    }
+
+    private func save() {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return }
+        let look: TableLook? = table ? TableLook() : nil
+        write("Saved the view “\(n)”") { try BankViews.save($0, name: n, filters: filters, subject: subject, look: look).text }
+    }
+    private func forget(_ v: TableSavedView) {
+        write("Deleted the view “\(v.name)”") { try TableViews.drop($0, id: v.id) }
+    }
+
+    /// Reads the file again, changes it and writes it, with Undo on the bar. One that is there and can't be read is never written over.
+    private func write(_ message: String, _ make: (String?) throws -> String) {
+        do {
+            let url = store.folder.appendingPathComponent(BankViews.path)
+            if store.snapshot.readOnlyReason == nil, !FileManager.default.fileExists(atPath: url.path) { try FolderAccess.write(url, BankViews.blank) }
+            let before = try FolderAccess.read(url)
+            let after = try make(before)
+            if let note = store.writeText(BankViews.path, after, base: before, message: message) { problem = note.message; return }
+            views = BankViews.list(after, subject: subject)
+        } catch let e as TableViews.Problem {
+            problem = e.description
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+}
+
+/// The questions as the table's rows, made once each time they are read: the table sees the same list, so a redraw compares nothing.
+final class BankCells {
+    private var at = -1
+    private var byId: [String: BankRow] = [:]
+    private(set) var rows: [BankTable.Row] = []
+
+    func of(_ list: [BankRow], _ version: Int) -> BankCells {
+        if at == version { return self }
+        at = version
+        rows = list.map(\.cells)
+        byId = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        return self
+    }
+    func row(_ id: String) -> BankRow? { byId[id] }
+}

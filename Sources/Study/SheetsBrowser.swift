@@ -3,41 +3,51 @@ import QuickLook
 import NexusCore
 
 /// Practice sheets: the sheets folder as the laptop's Study tab lists it (StudySheets: one sheet per sheet folder, its paper, markscheme
-/// and marked copies), searched and filtered by unit, kind, syllabus, markscheme and level, sorted by unit folder, title, marks or pages.
-/// A sheet opens its paper; its other files open from their own buttons. The iPad shows the filters as a bar (`embedded`, beside the
-/// rest of Study); the iPhone has a search field and a Filter menu.
+/// and marked copies), as the one table (DataTable, page "sheets", its columns and views in NexusCore StudySheetsTable): under its unit
+/// folders, A to Z, by marks or without a markscheme, filtered and sorted by anything. A sheet opens its paper; its other files open from
+/// their own buttons, and a unit on a row filters by it. On the iPad it stands beside the rest of Study with its name and Find over it
+/// (`embedded`); the iPhone has it as a page.
 struct SheetsBrowser: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String
-    @Binding var filter: StudySheets.Filter
     var embedded = false
+    /// only one unit's to begin with ("Show them in Practice sheets"): a place of its own, so the whole list stays as he left it
+    var unit: String?
 
-    @AppStorage("studySheetSort") private var sort = "unit"
+    @State private var table: TableState
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
+
+    init(workstreamId: String, embedded: Bool = false, unit: String? = nil) {
+        self.workstreamId = workstreamId
+        self.embedded = embedded
+        self.unit = unit
+        _table = State(initialValue: TableState.of("sheets", Self.place(workstreamId, unit)))
+    }
+    private static func place(_ id: String, _ unit: String?) -> String { unit.map { "\(id)/\($0)" } ?? id }
 
     private var study: StudyLibrary.Study? { StudyLibrary.shared.study(workstreamId) }
 
     var body: some View {
         let all = study?.sheets.sheets ?? []
-        let list = StudySheets.sort(StudySheets.filter(all, filter), by: sort)
-        Group {
-            if embedded {
-                VStack(spacing: 0) {
-                    bar(all, shown: list.count)
-                    Divider()
-                    content(all, list)
-                }
-            } else {
-                content(all, list)
-                    .searchable(text: $filter.q, prompt: "Search sheets")
-                    .toolbar {
-                        ToolbarItemGroup(placement: .primaryAction) {
-                            filterMenu(all)
-                            sortMenu
-                        }
-                    }
+        let spec = spec
+        VStack(spacing: 0) {
+            if embedded { head(all.count) }
+            // (with no sheets the note says it all)
+            DataTable(spec, rows: all, loaded: !all.isEmpty) {
+                if all.isEmpty { Section { none.listRowBackground(Color.clear) } }
+            } lead: {
+                if all.isEmpty { none }
+            } menu: { _ in
+                EmptyView()
+            } row: { s in
+                SheetRow(sheet: s, root: store.folder, onUnit: { only(unit: $0) }, workstreamId: workstreamId) { open($0) }
             }
+        }
+        .onAppear {
+            guard let unit, !table.isChanged(spec) else { return }
+            if table.at(spec) != "unit" { table.go("unit") }
+            only(unit: unit)
         }
         .quickLookPreview($preview)
         .pdfPage($pdf)
@@ -45,174 +55,65 @@ struct SheetsBrowser: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    @ViewBuilder
-    private func content(_ all: [StudySheets.Sheet], _ list: [StudySheets.Sheet]) -> some View {
-        List {
-            if all.isEmpty {
-                Section {
-                    EmptyNote(title: "No sheets yet", detail: "Upload a sheet, or file them in \(study?.config.sheets ?? "files") on the laptop.", icon: "doc.on.doc")
-                        .listRowBackground(Color.clear)
-                }
-            } else if list.isEmpty {
-                Section {
-                    VStack(spacing: 10) {
-                        Text("No sheet matches these filters.").foregroundStyle(.secondary)
-                        Button("Clear filters") { filter = .init() }
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 20)
-                    .listRowBackground(Color.clear)
-                }
-            } else if sort == "unit" {
-                ForEach(groups(list), id: \.key) { g in
-                    Section {
-                        ForEach(g.sheets) { row($0) }
-                    } header: {
-                        Text(g.label).font(.nx(.subheadline, .semibold)).textCase(nil)
-                    }
-                }
-            } else {
-                Section {
-                    ForEach(list) { row($0) }
-                } header: {
-                    if !embedded { countText(all.count, list.count) }
-                }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .accessibilityIdentifier("study-sheets-list")
+    private var spec: TableSpec<StudySheets.Sheet> {
+        TableSpec(page: "sheets", one: "sheet", many: "sheets",
+                  columns: StudySheets.columns(study?.sheets.groups ?? [], units: unitNames),
+                  views: StudySheets.views.map { TablePageView(id: $0.id, name: $0.name, look: $0.look, empty: $0.empty) },
+                  of: Self.place(workstreamId, unit), findPrompt: "Search sheets", ownFind: embedded,
+                  find: { StudySheets.found($0, $1) },
+                  open: { SheetRow.openFirst($0, store) { open($0) } })
     }
 
-    private func row(_ s: StudySheets.Sheet) -> some View {
-        SheetRow(sheet: s, root: store.folder, onUnit: { filter.unit = $0 }, workstreamId: workstreamId) { PdfOpen.route($0, root: store.folder, pdf: $pdf, preview: $preview) }
-    }
-
-    private func countText(_ total: Int, _ shown: Int) -> some View {
-        Text(shown == total ? sheetCount(total) : "\(shown) of \(total) sheets").textCase(nil)
-    }
-
-    /// The sheets under their unit folders, in the order they come.
-    private func groups(_ list: [StudySheets.Sheet]) -> [(key: String, label: String, sheets: [StudySheets.Sheet])] {
-        var out: [(key: String, label: String, sheets: [StudySheets.Sheet])] = []
-        for s in list {
-            let k = s.group?.path ?? ""
-            if let i = out.firstIndex(where: { $0.key == k }) { out[i].sheets.append(s) }
-            else { out.append((k, s.group?.label ?? "Not in a unit folder", [s])) }
+    /// The units' names from units.yaml, for the ones the sheets carry.
+    private var unitNames: [String: String] {
+        var out: [String: String] = [:]
+        for t in study?.themes ?? [] {
+            out[t.code] = t.name.sub
+            for u in t.units { out[u.code] = u.title }
         }
         return out
     }
 
-    // MARK: the filters
+    private var none: some View {
+        EmptyNote(title: "No sheets yet", detail: "Upload a sheet, or file them in \(study?.config.sheets ?? "files") on the laptop.", icon: "doc.on.doc")
+    }
 
-    /// The iPad's bar: search, a menu for each filter (showing what it is set to), sort, the count.
-    private func bar(_ all: [StudySheets.Sheet], shown: Int) -> some View {
+    private func open(_ url: URL) { PdfOpen.route(url, root: store.folder, pdf: $pdf, preview: $preview) }
+
+    /// Only one unit's sheets: the condition on the units, in place of the one there was.
+    private func only(unit code: String) {
+        let spec = spec
+        var look = table.look(spec)
+        look.filter = StudySheets.only(unit: code, look.filter, in: study?.sheets.sheets ?? [])
+        table.set(look, spec)
+    }
+
+    /// Over the iPad's list: its name, how many, and Find.
+    private func head(_ total: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Text("Practice sheets").font(.nx(.title3, .semibold))
-                countText(all.count, shown).font(.nx(.callout)).foregroundStyle(.secondary)
+                Text(sheetCount(total)).font(.nx(.callout)).foregroundStyle(.secondary)
                 Spacer()
-                if !filter.isEmpty { Button("Clear filters") { filter = .init() }.font(.nx(.callout)) }
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search sheets", text: $filter.q)
+                TextField("Search sheets", text: Binding(get: { table.q }, set: { table.q = $0 }))
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("study-sheets-search")
-                if !filter.q.isEmpty {
-                    Button { filter.q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain).accessibilityLabel("Clear")
+                if !table.q.isEmpty {
+                    Button { table.q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain).accessibilityLabel("Clear").accessibilityIdentifier("study-sheets-clear")
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    chipMenu(label(unitOptions(all), filter.unit, "Any unit"), on: !filter.unit.isEmpty) { picker("Unit", $filter.unit, unitOptions(all)) }
-                    chipMenu(label(kindOptions(all), filter.kind, "Any kind"), on: !filter.kind.isEmpty) { picker("Kind", $filter.kind, kindOptions(all)) }
-                    chipMenu(label(Self.eraOptions, filter.era, "Any syllabus"), on: !filter.era.isEmpty) { picker("Syllabus", $filter.era, Self.eraOptions) }
-                    chipMenu(label(Self.msOptions, filter.ms, "Markscheme: any"), on: !filter.ms.isEmpty) { picker("Markscheme", $filter.ms, Self.msOptions) }
-                    chipMenu(label(Self.levelOptions, filter.level, "HL or SL"), on: !filter.level.isEmpty) { picker("Level", $filter.level, Self.levelOptions) }
-                    chipMenu("Sort: " + (StudySheets.sorts.first { $0.id == sort }?.label.lowercased() ?? "unit folder"), on: false) { sortPicker }
-                }
-            }
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
         .background(Kit.page)
     }
-
-    private func chipMenu<C: View>(_ text: String, on: Bool, @ViewBuilder _ content: () -> C) -> some View {
-        Menu { content() } label: {
-            HStack(spacing: 4) {
-                Text(text).lineLimit(1)
-                Image(systemName: "chevron.down").imageScale(.small)
-            }
-            .font(.nx(.callout, on ? .semibold : .regular))
-            .foregroundStyle(on ? Theme.accent : .primary)
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(on ? Theme.accent.opacity(0.14) : Kit.hover, in: Capsule())
-        }
-    }
-
-    /// The iPhone's Filter menu: every filter as a submenu, and Clear.
-    private func filterMenu(_ all: [StudySheets.Sheet]) -> some View {
-        Menu {
-            Menu("Unit") { picker("Unit", $filter.unit, unitOptions(all)) }
-            Menu("Kind") { picker("Kind", $filter.kind, kindOptions(all)) }
-            Menu("Syllabus") { picker("Syllabus", $filter.era, Self.eraOptions) }
-            Menu("Markscheme") { picker("Markscheme", $filter.ms, Self.msOptions) }
-            Menu("Level") { picker("Level", $filter.level, Self.levelOptions) }
-            if !filter.isEmpty { Button("Clear filters", role: .destructive) { filter = .init() } }
-        } label: {
-            Label("Filter", systemImage: filter.count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-        }
-        .accessibilityIdentifier("study-sheets-filter")
-    }
-
-    private var sortMenu: some View {
-        Menu { sortPicker } label: { Label("Sort", systemImage: "arrow.up.arrow.down") }
-    }
-
-    private var sortPicker: some View {
-        Picker("Sort", selection: $sort) {
-            ForEach(StudySheets.sorts, id: \.id) { Text($0.label).tag($0.id) }
-        }
-    }
-
-    private func picker(_ title: String, _ value: Binding<String>, _ options: [(id: String, label: String)]) -> some View {
-        Picker(title, selection: value) {
-            ForEach(options, id: \.id) { Text($0.label).tag($0.id) }
-        }
-    }
-
-    private func label(_ options: [(id: String, label: String)], _ value: String, _ none: String) -> String {
-        value.isEmpty ? none : options.first { $0.id == value }?.label ?? value
-    }
-
-    /// The units of units.yaml by theme, else every code the sheets carry.
-    private func unitOptions(_ all: [StudySheets.Sheet]) -> [(id: String, label: String)] {
-        var out: [(id: String, label: String)] = [("", "Any unit")]
-        let themes = study?.themes ?? []
-        if !themes.isEmpty {
-            for t in themes {
-                out.append((t.code, t.code + (t.name.sub.map { " " + $0 } ?? "")))
-                for u in t.units { out.append((u.code, u.code + (u.title.isEmpty ? "" : " " + u.title))) }
-            }
-        } else {
-            let codes = Set(all.flatMap(\.codes)).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
-            out += codes.map { ($0, $0) }
-        }
-        return out
-    }
-
-    private func kindOptions(_ all: [StudySheets.Sheet]) -> [(id: String, label: String)] {
-        // the kinds there are, one picked on a label (a past paper, a markscheme, notes) among them
-        let picked = Array(Set(all.map(\.kind)).subtracting(StudySheets.kinds)).sorted()
-        return [("", "Any kind")] + (StudySheets.kinds + picked).filter { k in all.contains { $0.kind == k } }.map { ($0, $0) }
-    }
-
-    static let eraOptions: [(id: String, label: String)] = [("", "Any syllabus"), ("2025", "2025 syllabus"), ("pre-2025", "Before 2025"), ("unknown", "Not marked")]
-    static let msOptions: [(id: String, label: String)] = [("", "Markscheme: any"), ("with", "Has a markscheme"), ("none", "No markscheme"), ("only", "Markscheme only")]
-    static let levelOptions: [(id: String, label: String)] = [("", "HL or SL"), ("HL", "HL"), ("SL", "SL")]
 }
 
 /// One sheet: its title (opens the paper), its kind and facts, syllabus and markscheme, the units it covers (each narrows the list
@@ -320,15 +221,17 @@ struct SheetRow: View {
     }
 
     /// The sheet's paper as a PDF (nil for a markscheme-only sheet or a Word paper).
-    private var paperPDF: String? {
+    private var paperPDF: String? { Self.paperPDF(sheet) }
+    private static func paperPDF(_ sheet: StudySheets.Sheet) -> String? {
         sheet.files.first { $0.role == "paper" && $0.path.lowercased().hasSuffix(".pdf") }?.path
     }
 
     /// The sheet opened: its paper on its board (every paper is a board, Dec 14 2026), else its first file.
-    private func openFirst() {
-        if let paper = paperPDF, store.madeBoard(pdf: paper) != nil || store.snapshot.readOnlyReason == nil { store.writeOn(pdf: paper); return }
+    private func openFirst() { Self.openFirst(sheet, store, open) }
+    static func openFirst(_ sheet: StudySheets.Sheet, _ store: NexusStore, _ open: (URL) -> Void) {
+        if let paper = paperPDF(sheet), store.madeBoard(pdf: paper) != nil || store.snapshot.readOnlyReason == nil { store.writeOn(pdf: paper); return }
         guard let f = sheet.files.first(where: { $0.role == "paper" }) ?? sheet.files.first else { return }
-        open(root.appendingPathComponent(f.path))
+        open(store.folder.appendingPathComponent(f.path))
     }
 
     /// The codes, a theme left out when one of its units is there.

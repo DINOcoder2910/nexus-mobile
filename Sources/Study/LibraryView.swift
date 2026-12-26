@@ -2,53 +2,36 @@ import SwiftUI
 import NexusCore
 
 /// Research library on the iPad and iPhone (Dec 11 2026, the laptop's Library.tsx; Roadmap i5zfjxh8): the papers, articles, books and
-/// pages kept for an IA, the EE or a paper (papers/library.json, the laptop's backend papers.rs through SharedBackend), found by
-/// words or a tag, each with its reading status, notes and abstract, cited in APA or MLA (PaperCite) or BibTeX (`paperBib`) with one
+/// pages kept for an IA, the EE or a paper (papers/library.json, the laptop's backend papers.rs through SharedBackend), as the one
+/// table (DataTable: its views, filter, order and groups, shared with the laptop), each with its reading status, notes and abstract, cited in APA or MLA (PaperCite) or BibTeX (`paperBib`) with one
 /// press to copy. Adding (a DOI, arXiv, BibTeX, Save from the Browser) stays on the laptop for now.
 struct LibraryView: View {
     @Environment(NexusStore.self) private var store
     @State private var papers: [LibraryPaper] = []
     @State private var tags: [String] = []
-    @State private var tag = ""
-    @State private var find = ""
+    @State private var fors: [String] = []
+    @State private var table = TableState.of("library")
+    @State private var opened: LibraryPaper?
     @State private var loaded = false
 
     var body: some View {
-        List {
-            if !tags.isEmpty {
-                Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            chip("All", on: tag.isEmpty) { tag = "" }
-                            ForEach(tags, id: \.self) { t in chip(t, on: tag == t) { tag = tag == t ? "" : t } }
-                        }
-                    }
-                }
-            }
-            Section {
-                ForEach(shown) { p in
-                    NavigationLink { PaperPage(paper: p, changed: { Task { await load() } }) } label: { row(p) }
-                        .accessibilityIdentifier("lib-paper-\(p.id)")
-                }
-                if loaded && shown.isEmpty {
-                    Text(papers.isEmpty ? "No papers yet. Add them on the laptop's Research library: a DOI, an arXiv link, BibTeX, or Save from the Browser."
-                                        : "No paper has that.")
-                        .font(.nx(.callout)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("lib-none")
-                }
-            } footer: {
-                if !papers.isEmpty { Text("\(papers.count) in papers/library.json, with library.bib beside it for Overleaf or Zotero.") }
-            }
+        DataTable(spec, rows: papers, loaded: loaded) { } menu: { p in
+            Button { copy(PaperCite.apa(p), "APA") } label: { Label("Copy the APA reference", systemImage: "quote.opening") }
+            Button { copy(PaperCite.mla(p), "MLA") } label: { Label("Copy the MLA reference", systemImage: "quote.opening") }
+            Button { Task { await copyBib(ids: [p.id], what: "the entry") } } label: { Label("Copy BibTeX", systemImage: "doc.on.doc") }
+        } row: { p in
+            NavigationLink { PaperPage(paper: p, changed: { Task { await load() } }) } label: { row(p) }
+                .accessibilityIdentifier("lib-paper-\(p.id)")
         }
-        .listStyle(.insetGrouped)
         .navigationTitle("Research library")
-        .searchable(text: $find, prompt: "Find a paper")
+        .navigationDestination(item: $opened) { p in PaperPage(paper: p, changed: { Task { await load() } }) }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { Task { await copyBib(ids: shown.map(\.id), what: tag.isEmpty && find.isEmpty ? "the library" : "these papers") } } label: {
-                    Label("Copy BibTeX", systemImage: "doc.on.doc")
-                }
-                .disabled(shown.isEmpty)
+                Button {
+                    let shown = table.shown(spec, papers)
+                    Task { await copyBib(ids: shown.map(\.id), what: shown.count == papers.count ? "the library" : "these papers") }
+                } label: { Label("Copy BibTeX", systemImage: "doc.on.doc") }
+                .disabled(papers.isEmpty)
                 .accessibilityIdentifier("lib-copy-bib")
             }
         }
@@ -56,15 +39,45 @@ struct LibraryView: View {
         .refreshable { await load() }
     }
 
-    private var shown: [LibraryPaper] {
-        let words: [String] = find.lowercased().split(separator: " ").map(String.init)
-        var out: [LibraryPaper] = []
-        for p in papers {
-            if !tag.isEmpty && !p.tags.contains(tag) { continue }
-            let text: String = [p.title, p.authors.joined(separator: " "), p.journal, p.year, p.tags.joined(separator: " "), p.forWhat, p.notes].joined(separator: " ").lowercased()
-            if words.allSatisfy({ text.contains($0) }) { out.append(p) }
-        }
-        return out
+    /// The laptop's page "library" (its Library.tsx): the same views and column ids, so a view saved on one is on the other. Its
+    /// "Has a PDF" isn't here: the iPad isn't told of it.
+    private var spec: TableSpec<LibraryPaper> {
+        typealias C = DataColumn<LibraryPaper>
+        func some(_ s: String) -> TableValue { s.isEmpty ? .none : .text(s) }
+        let reads = [TableOption("to read", "To read"), TableOption("reading", "Reading", mark: "orange"), TableOption("read", "Read", mark: "green")]
+        let kinds = ["article": "Article", "book": "Book", "online": "Web page", "misc": "Other", "inproceedings": "Conference paper", "incollection": "Chapter",
+                     "phdthesis": "Thesis", "mastersthesis": "Thesis", "techreport": "Report"]
+        let unread = TableFilter(rules: [.one(TableCondition(col: "read", op: "any", v: .list([.text("to read"), .text("reading")])))])
+        let columns: [C] = [
+            C("title", "Title", .text, width: 340) { some($0.title) },
+            C("authors", "Authors", .text, width: 170) { some($0.families.joined(separator: ", ")) },
+            C("year", "Year", .number, width: 80) { Double($0.year).flatMap { $0 == 0 ? nil : .number($0) } ?? .none },
+            C("for", "For", .choice, options: fors.map { TableOption($0, $0) }, none: "Not for anything yet", width: 140) { some($0.forWhat) },
+            C("read", "Read", .choice, options: reads, width: 110) { some($0.read) },
+            C("tags", "Tags", .many, options: tags.map { TableOption($0, $0) }, none: "No tags", width: 150) { .many($0.tags) },
+            C("cite", "Cite", .text, hide: true, width: 150) { some([$0.families.first ?? "", $0.year].filter { !$0.isEmpty }.joined(separator: ", ")) },
+            C("journal", "Journal, book or site", .text, hide: true, width: 180) { some($0.journal) },
+            C("type", "Kind", .choice, hide: true, width: 130, label: { [kinds[$0.type] ?? $0.type] }) { some($0.type) },
+            C("notes", "Notes", .text, hide: true, width: 280) { some($0.notes) },
+            C("added", "Added", .date, hide: true, width: 120) { some($0.day) },
+        ]
+        let views: [TablePageView] = [TablePageView(id: "all", name: "All"), TablePageView(id: "unread", name: "To read", look: TableLook(filter: unread), empty: "Nothing left to read."),
+            TablePageView(id: "for", name: "By piece of work", look: TableLook(group: [TableGroup("for")]))]
+        return TableSpec(
+            page: "library", one: "source", many: "sources",
+            columns: columns, views: views,
+            findPrompt: "Find a paper", find: { p, q in Self.found(p, q) }, open: { opened = $0 },
+            empty: "No papers yet. Add them on the laptop's Research library: a DOI, an arXiv link, BibTeX, or Save from the Browser.")
+    }
+
+    private static func found(_ p: LibraryPaper, _ q: String) -> Bool {
+        let text: String = [p.title, p.authors.joined(separator: " "), p.journal, p.year, p.tags.joined(separator: " "), p.forWhat, p.notes].joined(separator: " ").lowercased()
+        return q.lowercased().split(separator: " ").allSatisfy { text.contains($0) }
+    }
+
+    private func copy(_ text: String, _ style: String) {
+        UIPasteboard.general.string = text
+        store.toast = .init(message: "Copied the \(style) reference")
     }
 
     private func row(_ p: LibraryPaper) -> some View {
@@ -79,16 +92,6 @@ struct LibraryView: View {
         .padding(.vertical, 2)
     }
 
-    private func chip(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
-            Text(t).font(.nx(.caption, .semibold)).padding(.horizontal, 10).padding(.vertical, 5)
-                .background(on ? Kit.selected : Kit.hover, in: Capsule())
-                .foregroundStyle(Kit.ink)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("lib-tag-\(t)")
-    }
-
     private func load() async {
         let folder = store.folder
         guard let v = try? await Task.detached(priority: .userInitiated, operation: { try SharedBackend.shared.call("papers", folder: folder) }).value else {
@@ -97,6 +100,7 @@ struct LibraryView: View {
         }
         papers = (v["papers"]?.array ?? []).map(LibraryPaper.init)
         tags = (v["tags"]?.array ?? []).compactMap { $0.string ?? $0["tag"]?.string }
+        fors = v["fors"]?.array?.compactMap(\.string) ?? Set(papers.map(\.forWhat).filter { !$0.isEmpty }).sorted()
         loaded = true
     }
 

@@ -1,4 +1,4 @@
-// covers: Sources/Study/LibraryView.swift, NC/PaperCite.swift, Sources/Study/StudyViews.swift, Sources/Study/PageSources.swift
+// covers: Sources/Common/DataTable/**, Sources/Study/LibraryView.swift, NC/PaperCite.swift, Sources/Study/StudyViews.swift, Sources/Study/PageSources.swift
 import XCTest
 import UIKit
 
@@ -85,12 +85,11 @@ class LibraryPadTests: XCTestCase {
         XCTAssertTrue(app.buttons["lib-paper-atkins2018physical"].firstMatch.exists, "the library doesn't list the seeded book")
         shot("list")
 
-        // a tag narrows it
-        let ia = app.buttons["lib-tag-IA"].firstMatch
-        XCTAssertTrue(ia.waitForExistence(timeout: 5), "no IA tag")
-        ia.tap()
+        // a tag narrows it: the table's filter (more of the table itself is in DataTableTests)
+        app.addTableCondition("tags", "table-option-IA", phone: phone)
         XCTAssertTrue(app.buttons["lib-paper-atkins2018physical"].firstMatch.waitForNonExistence(timeout: 5), "the IA tag still lists the textbook")
-        ia.tap()
+        app.buttons["table-chip-off-0"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["lib-paper-atkins2018physical"].firstMatch.waitForExistence(timeout: 5), "taking the condition off didn't bring the textbook back")
 
         // the paper's page: its APA reference and reading status with Undo
         article.tap()

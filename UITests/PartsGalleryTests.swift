@@ -17,7 +17,7 @@ final class PartsGalleryTests: XCTestCase {
 /// Both classes' work: the app opens on the first part's page, Next goes through the rest.
 enum PartPictures {
     /// the twins, in the order Part.all has them (Sources/Screens/PartsGallery.swift)
-    static let names = ["Button", "Seg", "Switch", "DateField", "Icon", "Chip", "FromChip", "Section", "Card", "Made", "Empty",
+    static let names = ["Button", "Seg", "Switch", "DateField", "Icon", "Chip", "FromChip", "Section", "Card", "DataTable", "Made", "Empty",
                         "TaskLine", "Subtasks", "TaskTimer", "Toast", "Tile", "CaptureBox"]
 
     static func take(_ test: XCTestCase, device: String, dark: Bool) {

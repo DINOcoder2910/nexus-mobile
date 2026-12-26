@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,BankViewsMenu,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/{MasteryMap,BankViews,BankTable}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -455,6 +455,52 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-f-added").label.contains("Last week"), "the Added pill doesn't say Last week: \(el("bank-f-added").label)")
         shot("pad-bank-filters-added")
         tap("bank-f-clear", "no Clear beside the questions' filters")
+    }
+
+    /// The Table look: the filters over the one table, a view of its own, one saved on the laptop, which brings its filter, and one saved
+    /// here with the filters on now.
+    func testQuestionBank7TheTable() {
+        openBank()
+        bankTab("questions")
+        let look = app.segmentedControls["bank-look"].firstMatch
+        XCTAssertTrue(look.waitForExistence(timeout: 8), "no Cards | Table switch")
+        XCTAssertTrue(look.buttons["Cards"].isSelected, "the bank doesn't open on the cards")
+        look.buttons["Table"].tap()
+        let unit = app.buttons["table-view-unit"].firstMatch
+        XCTAssertTrue(unit.waitForExistence(timeout: 10), "the Table look has no views of its own")
+        XCTAssertTrue(el("bank-find").exists && el("bank-f-type").exists, "Find or the filters went with it")
+        XCTAssertFalse(el("bank-views").exists, "the Views menu stands beside the table's strip")
+        XCTAssertTrue(el("table-head-difficulty").waitForExistence(timeout: 5), "no Difficulty column")
+        shot("pad-bank-table")
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-row-'"))
+        let all = rows.count
+        let laptops = app.buttons["table-view-my-structured"].firstMatch
+        XCTAssertTrue(laptops.waitForExistence(timeout: 8), "the laptop's view isn't in the strip")
+        laptops.tap()
+        sleep(2)
+        XCTAssertTrue(el("bank-f-type").label.contains("Structured"), "the laptop's view didn't bring its filter: \(el("bank-f-type").label)")
+        XCTAssertTrue(laptops.isSelected, "he isn't on the view he pressed")
+        XCTAssertTrue(rows.count > 0 && rows.count < all, "the view leaves \(rows.count) of \(all) questions")
+        shot("pad-bank-table-laptop-view")
+        app.buttons["table-views-more"].firstMatch.tap()
+        app.pickInMenu("table-view-new")
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "nothing asks for the view's name")
+        name.typeText("Mine")
+        app.alerts.buttons["Save"].firstMatch.tap()
+        let mine = app.buttons["table-view-my-mine"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 10), "the new view isn't in the strip")
+        look.buttons["Cards"].tap()
+        // the filters stay with the look changed, and the Cards' menu has the same views
+        XCTAssertTrue(el("bank-views").waitForExistence(timeout: 8), "no Views menu over the cards")
+        XCTAssertTrue(el("bank-f-type").label.contains("Structured"), "the filter went with the table")
+        el("bank-views").tap()
+        let saved = app.buttons["Mine"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "the table's view isn't among the bank's views")
+        saved.tap()
+        XCTAssertTrue(mine.waitForExistence(timeout: 8) && mine.isSelected, "the view didn't open the table on itself")
+        look.buttons["Cards"].tap() // (the look is remembered)
+        XCTAssertTrue(el("bank-views").waitForExistence(timeout: 8), "the cards didn't come back")
     }
 
     func testQuestionBank5Orders() {

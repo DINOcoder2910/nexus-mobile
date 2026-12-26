@@ -1,4 +1,4 @@
-// covers: Sources/Money/*.swift, Sources/Common/TestHooks+Money.swift, NC/MoneyMap.swift, Sources/Screens/ProjectPart.swift, NC/SampleFolder.swift
+// covers: Sources/Money/*.swift, Sources/Common/TestHooks+Money.swift, NC/{MoneyMap,MoneyTable}.swift, Sources/Screens/ProjectPart.swift, NC/SampleFolder.swift
 import XCTest
 import UIKit
 
@@ -110,8 +110,8 @@ class MoneyPadTests: XCTestCase {
         XCTAssertEqual(el("money-earned").label.contains("$12"), true, "the sum doesn't say what is left: \(el("money-earned").label)")
     }
 
-    /// fourteen streams on their verdicts: what to do now, a mark that opens its row, the table narrowed to Claude's, and dark.
-    /// Last by name: its streams stay in the sample folder the other tests share.
+    /// fourteen streams on their verdicts: what to do now, a mark that opens its row, the table's view of Claude's, and dark.
+    /// The testWithStreams ones are last by name: their streams stay in the sample folder the other tests share.
     func testWithStreams() {
         openMoney()
         XCTAssertTrue(el("money-now-websites-for-shops-you-know").waitForExistence(timeout: 10), "the step worth most doesn't lead")
@@ -123,8 +123,8 @@ class MoneyPadTests: XCTestCase {
         let notes = el("money-notes-packs")
         XCTAssertTrue(notes.waitForExistence(timeout: 8), "the mark didn't open its row")
         shot("streams-3-row")
-        let claudes = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude ' AND label MATCHES 'Claude [0-9]+'")).firstMatch
-        XCTAssertTrue(up(to: claudes), "no Claude in the table's switch")
+        let claudes = app.buttons["table-view-claude"].firstMatch
+        XCTAssertTrue(up(to: claudes), "no With Claude among the table's views")
         claudes.tap()
         XCTAssertTrue(el("money-stream-guides").waitForExistence(timeout: 5), "Claude's streams aren't in its list")
         XCTAssertFalse(el("money-stream-market-app").exists, "his own stream is in Claude's list")
@@ -138,9 +138,40 @@ class MoneyPadTests: XCTestCase {
         shot("streams-5-dark")
     }
 
+    /// The one table: Done and cut is a view of it; a filter of his own on the iPhone and the iPad; the iPad's table look, where a row
+    /// opens the stream with its notes. (A `-NexusTest…` launch starts on the first view, as the list, and keeps neither.)
+    func testWithStreamsTable() {
+        openMoney()
+        let gone = app.buttons["table-view-gone"].firstMatch
+        XCTAssertTrue(down(to: gone), "no Done and cut among the table's views")
+        gone.tap()
+        XCTAssertTrue(el("money-stream-resale").waitForExistence(timeout: 6), "the cut stream isn't under Done and cut")
+        XCTAssertFalse(el("money-stream-market-app").exists, "an open stream is under Done and cut")
+        shot("table-1-gone")
+        app.buttons["table-view-open"].firstMatch.tap()
+        XCTAssertTrue(el("money-stream-resale").waitForNonExistence(timeout: 6), "a cut stream is under Current")
+        app.addTableCondition("tier", "table-option-watch", phone: phone)
+        XCTAssertTrue(el("money-stream-diagrams").waitForExistence(timeout: 6), "the Watch streams aren't listed")
+        XCTAssertFalse(el("money-stream-market-app").exists, "a Check first stream is listed under Watch")
+        shot("table-2-watch")
+        guard !phone else { return }
+        app.tableLook("Table")
+        XCTAssertTrue(el("table-head-worth").waitForExistence(timeout: 8), "no Could bring column")
+        let row = app.buttons["table-row-row-diagrams"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the filter didn't come along to the table")
+        XCTAssertFalse(el("table-tick-row-diagrams").exists, "a stream has a task's ring")
+        shot("table-3-look")
+        row.tap()
+        XCTAssertTrue(el("money-notes-diagrams").waitForExistence(timeout: 6), "a row of the table doesn't open its stream")
+        shot("table-4-stream")
+        app.buttons["money-sheet-done"].firstMatch.tap()
+        app.tableLook("List")
+        XCTAssertTrue(down(to: el("money-stream-diagrams")), "the list didn't come back")
+    }
+
     /// slow swipes until it is on the page (a list has only the rows near the screen)
     func down(to e: XCUIElement) -> Bool {
-        for _ in 0..<8 {
+        for _ in 0..<10 {
             if e.waitForExistence(timeout: 2) && e.isHittable { return true }
             page().swipeUp(velocity: .slow)
         }
