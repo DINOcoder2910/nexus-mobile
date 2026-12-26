@@ -51,7 +51,8 @@ enum ReadAloudAnywhere {
     private static func addRow(to builder: any UIMenuBuilder, for responder: UIResponder) {
         guard builder.system == .context, builder.menu(for: rowId) == nil else { return }
         let from = UIResponder.nxFirst ?? responder
-        guard !hasOwn(from), hasWords(from) else { return }
+        // (a book's page has a bar of its own over picked words, Read aloud in it)
+        guard !BookWebView.reading(from), !hasOwn(from), hasWords(from) else { return }
         let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in readSelection(from) }
         var rows: [UIMenuElement] = [read, translateRow { translateSelection(from) }]
         // (after Read aloud: an iPhone's bar fits one of the two beside Copy, and this long one would push Read aloud behind the arrow)

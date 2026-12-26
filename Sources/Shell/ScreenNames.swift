@@ -45,6 +45,7 @@ extension Screen {
         case "history": return .history
         case "notices": return .notices
         case "money": return .money
+        case "books": return .books
         case "library": return .library
         case "voice": return .voice
         case "studio": return .studio("")

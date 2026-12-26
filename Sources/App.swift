@@ -300,6 +300,12 @@ enum Screen: Hashable, Codable {
     case ias
     /// The LaTeX editor on a project folder, a .tex or a .bib (Sources/Writing/LatexView.swift)
     case latex(String)
+    /// Books: the shelf (Sources/Books/BooksView.swift), and a book in the reader: its .epub, a highlight's id or a place in it to open at
+    case books, book(String, String?, String?)
+}
+
+extension Screen {
+    var isBook: Bool { if case .book = self { true } else { false } }
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -360,7 +366,7 @@ struct RootView: View {
         @Bindable var store = store
         shell
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
-        .statusBarHidden(store.openBoard?.solve == true)
+        .statusBarHidden(store.openBoard?.solve == true || (Device.isPhone && BookQuiet.shared.on))
         .background {
             AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.roomBeside) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: { CmdClickWatch.clear(); runShortcut($0) })
@@ -527,6 +533,13 @@ struct RootView: View {
         if url.isFileURL {
             // a PDF opened in Nexus from another app (Files › Share › Nexus, Open in…): Nexus PDF, the file edited where it is
             if PdfOpen.isPDF(url) { NexusPdf.shared.open(url, root: store.folder, scoped: true); return }
+            // a book handed over the same way: into Books, and open
+            if BookPage.opens(url.lastPathComponent) {
+                BookAdd.handed(url, store: store) { rel in
+                    if Device.isPhone { screen = .book(rel, nil, nil) } else { PagePushes.ask(.book(rel, nil, nil)) }
+                }
+                return
+            }
             guard SharedSound.isSound(url) else { return }
             store.openTaskId = nil
             screen = .recordings
@@ -638,6 +651,7 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        case "books": screen = .books
         case "voice": screen = .voice
         // Your tools, or one of them (the toast when Claude has made one)
         case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
@@ -1230,7 +1244,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .brainHub, .brainTopic, .brainMap: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .brainHub, .brainTopic, .brainMap, .book: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1295,6 +1309,8 @@ struct RootView: View {
         case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
         case .ias: return "IAs (each IA's feedback, words and dates: ia.yaml and ia-docs.json in its folder)"
         case .latex(let path): return "the LaTeX editor on \(path)"
+        case .books: return "Books (every .epub in the folder; highlights in \(BookPage.notes)/)"
+        case .book(let path, _, _): return "the book \(path)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1514,6 +1530,8 @@ struct RootView: View {
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
             case .ias: IAsView(go: go)
             case .latex(let path): LatexView(path: path)
+            case .books: BooksView(go: go)
+            case .book(let path, let mark, let at): BookView(path: path, mark: mark, at: at)
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) }
                 else if id == IntroCourse.id { IntroCoursePage(at: at) }
@@ -1823,7 +1841,8 @@ private extension View {
                         .accessibilityIdentifier("tabs-unfold")
                 }
             }
-            if s != .claude && store.snapshot.isDataFolder {
+            // (a book has Ask Claude in its own bar, about the words picked in it)
+            if s != .claude && !s.isBook && store.snapshot.isDataFolder {
                 ToolbarItem(placement: .topBarTrailing) {
                     let claude = ClaudeChatSession.shared
                     Button {
