@@ -24,6 +24,8 @@ enum StudioFormSeen {
 /// "Forms" on Studio's page: each form and quiz with its picture, how many answered, and how many from its link are new.
 struct StudioFormsPart: View {
     let forms: [StudioFormEntry]
+    /// his last looks, read again each time the page comes back: a form he has just opened has nothing new
+    @State private var seen: [String: Double] = [:]
 
     var body: some View {
         if !forms.isEmpty {
@@ -31,12 +33,13 @@ struct StudioFormsPart: View {
                 StudioHead(title: "Forms")
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: Device.isPhone ? 300 : 250, maximum: 420), spacing: 16, alignment: .top)], alignment: .leading, spacing: 20) {
                     ForEach(forms) { f in
-                        NavigationLink(value: Screen.studio(f.id)) { StudioFormTile(entry: f, fresh: f.fresh(seenHere: StudioFormSeen.at(f.id))) }
+                        NavigationLink(value: Screen.studio(f.id)) { StudioFormTile(entry: f, fresh: f.fresh(seenHere: seen[f.id] ?? StudioFormSeen.at(f.id))) }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("studio-form-\(f.id)")
                     }
                 }
             }
+            .onAppear { seen = Dictionary(forms.map { ($0.id, StudioFormSeen.at($0.id)) }, uniquingKeysWith: { a, _ in a }) }
         }
     }
 }

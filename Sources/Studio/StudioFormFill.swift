@@ -127,8 +127,9 @@ final class StudioFormSheet: NSObject, WKScriptMessageHandlerWithReply, WKNaviga
     /// Somebody has filled something in that isn't kept. A page that is gone has nothing to lose.
     func begun() async -> Bool {
         guard opened, failed == nil else { return false }
-        let said: Any? = try? await web.evaluateJavaScript("!!(window.__formApp && window.__formApp.begun())")
-        return said as? Bool ?? false
+        return await withCheckedContinuation { (told: CheckedContinuation<Bool, Never>) in
+            web.evaluateJavaScript("!!(window.__formApp && window.__formApp.begun())") { (said: Any?, _: Error?) in told.resume(returning: said as? Bool ?? false) }
+        }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {

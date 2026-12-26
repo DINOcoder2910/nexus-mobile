@@ -1,4 +1,4 @@
-import CoreImage.CIFilterBuiltins
+import CoreImage
 import NexusCore
 import SwiftUI
 import UIKit
@@ -191,7 +191,6 @@ struct StudioFormView: View {
                 .accessibilityIdentifier("form-way")
             switch way {
             case .all:
-                // (an id of its own: a question's can be the same as an answer's)
                 ForEach(page.cards) { c in
                     if c.head == true { StudioHead(title: c.ask).padding(.top, 8) } else { StudioFormCard(card: c, open: { open($0, page) }) }
                 }
@@ -465,9 +464,9 @@ private struct StudioFormCode: View {
     }
 
     static func picture(_ url: String) -> UIImage? {
-        let f = CIFilter.qrCodeGenerator()
-        f.message = Data(url.utf8)
-        f.correctionLevel = "M"
+        guard let f = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        f.setValue(Data(url.utf8), forKey: "inputMessage")
+        f.setValue("M", forKey: "inputCorrectionLevel")
         guard let small = f.outputImage, let cg = CIContext().createCGImage(small, from: small.extent) else { return nil }
         return UIImage(cgImage: cg)
     }

@@ -13,6 +13,14 @@ public struct StudioFormPage: Decodable, Equatable, Sendable {
         /// how long the bar is, 0 to 1
         public var wide: Double
         public var right: Bool
+
+        public init(name: String, n: Double, share: String, wide: Double, right: Bool) {
+            self.name = name
+            self.n = n
+            self.share = share
+            self.wide = wide
+            self.right = right
+        }
     }
     public struct Grid: Decodable, Equatable, Sendable {
         public struct Row: Decodable, Equatable, Sendable {
