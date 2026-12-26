@@ -35,6 +35,7 @@ final class BoardCardsPadTests: XCTestCase {
         wait(for: [expectation(for: read, evaluatedWith: card("Redox"))], timeout: 15)
         // on both boards: counted after the notes
         wait(for: [expectation(for: NSPredicate(format: "value CONTAINS 'On 2 boards'"), evaluatedWith: card("Oxidation states"))], timeout: 15)
+        app.putSidebarAway()
     }
 
     /// Touch and hold, then a row of the menu.
@@ -225,5 +226,26 @@ final class BoardCardsPadTests: XCTestCase {
         XCTAssertEqual(under.minY - over.maxY, 28 * over.width / 320, accuracy: 1.5, "not the usual gap: \(over), \(under)")
         XCTAssertTrue(app.buttons["lasso-set-out"].firstMatch.exists, "the pick is gone")
         shot("pad-cards-set-out")
+    }
+}
+
+extension XCUIApplication {
+    /// The iPad's sidebar floats over a board's left and takes the taps there: put away with the bar's Sidebar button, so a test's
+    /// touches land on the board.
+    func putSidebarAway() {
+        let width: CGFloat = windows.firstMatch.frame.width
+        func close() -> CGFloat {
+            let all = buttons.matching(NSPredicate(format: "label == 'Close the board'")).allElementsBoundByIndex
+            return all.first { $0.exists && $0.frame.width > 0 }?.frame.minX ?? 0
+        }
+        for _ in 0..<3 {
+            let was: CGFloat = close()
+            guard was > width * 0.15 else { return }
+            let sides = buttons.matching(identifier: "Sidebar").allElementsBoundByIndex.filter { $0.exists }
+            guard let side = sides.max(by: { $0.frame.minX < $1.frame.minX }) else { return }
+            side.tap()
+            sleep(2)
+            if close() < was - 100 { return } // (away: another tap would bring it back)
+        }
     }
 }
