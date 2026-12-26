@@ -99,6 +99,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLongPdf") { longPdf(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLibrary") { library(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestIAs") { ias(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestBooks") { books(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSnip") { snip(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
