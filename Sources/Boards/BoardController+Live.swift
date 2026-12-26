@@ -196,6 +196,7 @@ extension BoardController {
 
     /// After a save that merged the laptop's work: its strokes onto the canvas, its words into the blocks.
     func afterReconcile(_ r: LiveBoard.Reconciled) {
+        let held = ledger.heldBack
         if !r.mergedTiles.isEmpty {
             shifting = true
             canvas.drawing = ledger.drawing(content.strokes, offset: offset)
@@ -204,6 +205,11 @@ extension BoardController {
             shifting = false
         }
         if !r.mergedTiles.isEmpty || !r.mergedTexts.isEmpty || !r.drafts.isEmpty { rebuildItems(); paintPresence() }
+        if ledger.heldBack != held {
+            // the laptop opened or shut a fold: the Undo steps from before have the ink as it was then, without what was hidden
+            canvas.undoManager?.removeAllActions()
+            inkTrail = []
+        }
         if let d = r.drafts.first {
             tell("The same lines of a block changed on \(d.replacingOccurrences(of: "From ", with: "").components(separatedBy: " ").dropLast().joined(separator: " ")) at the same time. Yours stay; theirs are kept as the draft \"\(d)\".")
         }

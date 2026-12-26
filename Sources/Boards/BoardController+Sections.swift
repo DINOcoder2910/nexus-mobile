@@ -243,6 +243,8 @@ extension BoardController {
             sections.heldInk = held
             ledger.heldBack = held
             redrawStrokes()
+            // (what the ink was before lacks what was hidden then: putting that back once the fold is open would erase it)
+            inkTrail = []
         }
         sections.inkKey = key
     }
