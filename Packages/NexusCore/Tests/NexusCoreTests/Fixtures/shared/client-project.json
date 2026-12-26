@@ -1,0 +1,15 @@
+{
+  "about": "Which project is a client's own (docs/clients.md, Its project). A project whose workstream.yaml says `client: <the client's id>` is; the first by id when several do. When none says so, one under projects/ named as the client is (spaces at the ends and capitals aside) and saying no client of its own. A parked project counts. Nothing outside projects/ ever does. `gives`: the project's id or null.",
+  "client": { "id": "northgate", "name": "Northgate" },
+  "cases": [
+    { "name": "the one that says so", "projects": [{ "id": "orders", "name": "Orders app", "folder": "projects/orders", "client": "northgate" }], "gives": "orders" },
+    { "name": "what it says wins over a name", "projects": [{ "id": "northgate", "name": "Northgate", "folder": "projects/northgate" }, { "id": "orders", "name": "Orders app", "folder": "projects/orders", "client": "northgate" }], "gives": "orders" },
+    { "name": "by its name", "projects": [{ "id": "ng", "name": " northgate ", "folder": "projects/ng" }], "gives": "ng" },
+    { "name": "a longer name is another project", "projects": [{ "id": "ng-report", "name": "Northgate report", "folder": "projects/ng-report" }], "gives": null },
+    { "name": "the name, but another client's", "projects": [{ "id": "ng", "name": "Northgate", "folder": "projects/ng", "client": "harbour" }], "gives": null },
+    { "name": "two say so: the first by id", "projects": [{ "id": "b", "name": "B", "folder": "projects/b", "client": "northgate" }, { "id": "a", "name": "A", "folder": "projects/a", "client": "northgate" }], "gives": "a" },
+    { "name": "not a class or a college of that name", "projects": [{ "id": "northgate", "name": "Northgate", "folder": "applications/northgate" }], "gives": null },
+    { "name": "a parked one still is", "projects": [{ "id": "ng", "name": "Northgate", "folder": "projects/ng", "parked": true }], "gives": "ng" },
+    { "name": "none", "projects": [], "gives": null }
+  ]
+}

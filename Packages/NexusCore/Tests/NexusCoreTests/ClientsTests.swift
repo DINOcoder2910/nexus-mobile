@@ -76,6 +76,59 @@ final class ClientsTests: XCTestCase {
 
     // MARK: the invented client the UI tests use
 
+    /// shared/client-project.json: which project is a client's own.
+    func testWhichProjectIsAClients() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil)).appendingPathComponent("shared/client-project.json")
+        let c = try JSONValue.parse(String(contentsOf: url, encoding: .utf8))
+        let id = try XCTUnwrap(c["client"]?["id"]?.string), name = try XCTUnwrap(c["client"]?["name"]?.string)
+        let all = try XCTUnwrap(c["cases"]?.array)
+        XCTAssertFalse(all.isEmpty)
+        for x in all {
+            let projects: [Workstream] = (x["projects"]?.array ?? []).map { p in
+                let folder = p["folder"]?.string ?? ""
+                var w = Workstream(id: p["id"]?.string ?? "", name: p["name"]?.string ?? "", kind: "project", color: nil,
+                                   status: p["parked"] == .bool(true) ? "parked" : "active", aliases: [], folder: folder,
+                                   group: folder.components(separatedBy: "/")[0])
+                w.client = p["client"]?.string
+                return w
+            }
+            XCTAssertEqual(ClientProject.of(client: id, named: name, in: projects)?.id, x["gives"]?.string, x["name"]?.string ?? "")
+        }
+    }
+
+    /// The sample's project is read from its files as Northgate's, with its parts.
+    func testTheSamplesProject() throws {
+        try put(ClientsSample.files(now: Date(timeIntervalSince1970: 1_772_600_000)))
+        try put("nexus.yaml", "nexus: 2\n")
+        try put(ClientsSample.project(today: "2026-03-04"))
+        let s = DataFolder.load(data)
+        XCTAssertTrue(s.problems.isEmpty, "\(s.problems)")
+        let c = try XCTUnwrap(Clients.all(in: data)["northgate"])
+        let w = try XCTUnwrap(ClientProject.of(c, in: s))
+        XCTAssertEqual([w.id, w.client, w.kind], ["northgate", "northgate", "project"])
+        XCTAssertEqual(ClientProject.client(of: w, among: [c], in: s)?.id, "northgate")
+        XCTAssertEqual(s.tasks.values.filter { $0.workstream == w.id }.count, 3)
+        let notes = try XCTUnwrap(DataFolder.text(data, w.folder + "/notes.md"))
+        XCTAssertEqual(Projects.briefStart(notes), ["## What it is", "One app for the branches' orders, on Mac and Windows.", "## Still open", "- Who may see every branch"])
+        XCTAssertEqual(WorkstreamText.decisions(notes).count, 1)
+        XCTAssertEqual(Projects.log(folder: w.folder, files: DataFolder.files(data, in: w.folder).map { $0.path }) { DataFolder.text(self.data, $0) }.map(\.title), ["Call with Asha", "First version sent"])
+    }
+
+    /// Starting one writes `client:` in its workstream.yaml, also in a folder without any project yet, and never a second.
+    func testStartingAProject() throws {
+        try put(ClientsSample.files(now: Date(timeIntervalSince1970: 1_772_600_000)))
+        try put("nexus.yaml", "nexus: 2\n")
+        try put("classes/physics/workstream.yaml", "id: physics\nname: Physics\n")
+        let c = try XCTUnwrap(Clients.all(in: data)["northgate"])
+        let editor = WorkstreamEditor(root: data)
+        XCTAssertNil(ClientProject.of(c, in: DataFolder.load(data)))
+        let (_, id) = try editor.createProject(client: c.id, named: c.name, in: DataFolder.load(data))
+        XCTAssertEqual(DataFolder.text(data, "projects/northgate/workstream.yaml"), "id: northgate\nname: Northgate\nkind: project\nclient: northgate\nstatus: active\n")
+        let s = DataFolder.load(data)
+        XCTAssertEqual(ClientProject.of(c, in: s)?.id, id)
+        XCTAssertThrowsError(try editor.createProject(client: c.id, named: c.name, in: s))
+    }
+
     func testTheSample() throws {
         let now = Date(timeIntervalSince1970: 1_772_600_000)
         try put(ClientsSample.files(now: now))
