@@ -24,6 +24,8 @@ func boardBox(_ it: BoardItem, textSize: CGSize? = nil) -> CGRect {
     case MindMap.type:
         let b = MindMap.bounds(it)
         return CGRect(x: b.x, y: b.y, width: b.w, height: b.h)
+    case BoardOnBoard.type:
+        return CGRect(x: x, y: y, width: max(60, it.w ?? BoardOnBoard.usual.w), height: max(60, it.h ?? BoardOnBoard.usual.h))
     case "tool":
         return CGRect(x: x, y: y, width: max(ToolCatalog.minW, it.w ?? 480), height: max(ToolCatalog.minH, it.h ?? 360))
     default:

@@ -119,6 +119,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let sections = SectionsOnBoard()
     /// the mind maps (BoardController+MindMap.swift)
     let maps = MindMapsOnBoard()
+    /// the boards on this board (BoardController+BoardOnBoard.swift)
+    let boards = BoardsOnBoard()
     var strokeCount = 0
     /// The stroke you wrote last (board coordinates) and when: the tutor's point and ask (circle something, then ask about "this").
     var lastStroke: (box: CGRect, at: Date, asked: Bool)?
@@ -261,6 +263,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         view.insertSubview(overWorld, aboveSubview: canvas)
         setUpCards()
         setUpSections()
+        setUpBoards()
 
         if !openInBackground() { load() }
         canvas.delegate = self
@@ -590,6 +593,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
                 break // drawn below, once everything that can be in one is laid out
             case MindMap.type:
                 drawMap(it)
+            case BoardOnBoard.type:
+                drawBoard(it)
             case "mark":
                 break // placed below, once the blocks they sit on are laid out
             case "tape":
@@ -607,6 +612,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         placeBlankCovers()
         cardsDrawn()
         drawSections()
+        lookAtBoards()
         showSelection()
         updateContentSize()
         syncWorld()
@@ -616,6 +622,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     func showSelection() {
         mapsFollowSelection()
+        defer { placeBoardTools() }
         guard let id = selected, let it = content.items.first(where: { $0.id == id }) else {
             selection.isHidden = true
             placeSectionTools()
@@ -674,6 +681,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         cardsFollowView()
         sectionsFollowView()
         placeMapTools()
+        placeBoardTools()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
         placeLassoGrips()
@@ -705,6 +713,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         sharpenCards()
         sharpenSections()
         sharpenMaps()
+        sharpenBoards()
     }
 
     /// Something near the left or top edge: move everything right or down and scroll by the same amount, so nothing moves on screen.

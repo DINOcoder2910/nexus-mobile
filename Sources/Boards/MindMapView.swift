@@ -13,7 +13,7 @@ enum MindMapLook {
         var corner: CGFloat
         var font: UIFont { UIFont.nx(size, weight) }
     }
-    static func level(_ n: Int) -> Level {
+    nonisolated static func level(_ n: Int) -> Level {
         switch n {
         case 0: return Level(size: 19, weight: .semibold, line: 25, side: 19, top: 11, corner: 14)
         case 1: return Level(size: 15.5, weight: .semibold, line: 21, side: 13, top: 7, corner: 9)
@@ -23,12 +23,12 @@ enum MindMapLook {
 
     // MARK: colours
 
-    private static let hues: [String: String] = [
+    private nonisolated static let hues: [String: String] = [
         "yellow": "#E2B007", "green": "#3FA45B", "blue": "#3D7BE0", "pink": "#DE5C9D", "orange": "#E8833A", "purple": "#8A63D2",
         "red": "#D9483B", "grey": "#77776F",
     ]
-    static func hue(_ name: String?) -> UIColor { BlockLook.rgb(hues[name ?? ""] ?? "#8A8A82") }
-    static func mix(_ a: UIColor, _ share: CGFloat, _ b: UIColor) -> UIColor {
+    nonisolated static func hue(_ name: String?) -> UIColor { BlockLook.rgb(hues[name ?? ""] ?? "#8A8A82") }
+    nonisolated static func mix(_ a: UIColor, _ share: CGFloat, _ b: UIColor) -> UIColor {
         var p: (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0), q: (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
         a.getRed(&p.0, green: &p.1, blue: &p.2, alpha: &p.3)
         b.getRed(&q.0, green: &q.1, blue: &q.2, alpha: &q.3)
@@ -38,19 +38,19 @@ enum MindMapLook {
         let bl: CGFloat = p.2 * share + q.2 * rest
         return UIColor(red: r, green: g, blue: bl, alpha: 1)
     }
-    private static let night = BlockLook.rgb("#1C1C1E")
-    static func solid(_ name: String?, dark: Bool) -> UIColor { dark ? mix(hue(name), 0.28, night) : mix(hue(name), 0.17, .white) }
-    static func line(_ name: String?, dark: Bool) -> UIColor {
+    private nonisolated static let night = BlockLook.rgb("#1C1C1E")
+    nonisolated static func solid(_ name: String?, dark: Bool) -> UIColor { dark ? mix(hue(name), 0.28, night) : mix(hue(name), 0.17, .white) }
+    nonisolated static func line(_ name: String?, dark: Bool) -> UIColor {
         if name == nil { return BlockLook.rgb(dark ? "#6F6F6A" : "#B5B5AE") }
         return dark ? mix(hue(name), 0.55, night) : mix(hue(name), 0.48, .white)
     }
-    static func ink(_ name: String?, level: Int, dark: Bool) -> UIColor {
+    nonisolated static func ink(_ name: String?, level: Int, dark: Bool) -> UIColor {
         if level == 0, name == nil { return dark ? night : .white }
         let c: UIColor = dark ? mix(hue(name), 0.42, .white) : mix(hue(name), 0.58, .black)
         return level < 2 ? c : mix(c, 0.45, BlockLook.rgb(dark ? "#E9E9E6" : "#1B1B1B"))
     }
     /// nil: a node of the third level on stands on the paper
-    static func back(_ name: String?, level: Int, card: Bool, dark: Bool) -> UIColor? {
+    nonisolated static func back(_ name: String?, level: Int, card: Bool, dark: Bool) -> UIColor? {
         if card { return CardLook.back(nil, dark: dark) }
         if level == 0, name == nil { return BlockLook.rgb(dark ? "#EDEDEA" : "#2B2B2E") }
         return level < 2 ? solid(name, dark: dark) : nil
@@ -323,7 +323,7 @@ final class MindMapView: UIView {
         CATransaction.commit()
     }
 
-    static func path(_ l: MindMap.Line) -> CGPath {
+    nonisolated static func path(_ l: MindMap.Line) -> CGPath {
         let p = CGMutablePath()
         for s in l.strokes {
             switch s {
