@@ -7,7 +7,11 @@ import Foundation
 
 public struct CardProp: Equatable, Identifiable {
     public enum Kind: String, CaseIterable, Sendable { case text, number, date, choice, many, yesno, link, card }
-    public struct Option: Equatable { public let name: String, color: String }
+    public struct Option: Equatable, Identifiable {
+        public let name: String, color: String
+        public var id: String { name }
+        public init(name: String, color: String) { self.name = name; self.color = color }
+    }
     public let name: String, kind: Kind
     public let options: [Option]
     public var id: String { name }
@@ -148,7 +152,7 @@ public struct CardLibrary: Equatable {
         Dictionary((v["words"]?.object ?? []).compactMap { p in p.1.string.map { (p.0, $0) } }, uniquingKeysWith: { $1 })
     }
 
-    static func same(_ a: String, _ b: String) -> Bool { a == b || a.lowercased() == b.lowercased() }
+    public static func same(_ a: String, _ b: String) -> Bool { a == b || a.lowercased() == b.lowercased() }
     public func tag(_ name: String) -> CardTag? { tags.first { Self.same($0.name, name) } }
     public func card(_ id: String) -> LibraryCard? { cards.first { $0.id == id || $0.path == id } }
 
