@@ -192,12 +192,11 @@ class ReadAloudTests: XCTestCase {
     }
 
     /// Every word in the text editor (a web view), with the menu open. An editor's menu has Select All only while nothing is picked,
-    /// so a press puts the cursor down first; the keyboard's own Select All stands in when that menu doesn't come.
+    /// so a press puts the cursor down first (an iPhone has it behind that menu's arrow).
     private func selectAllInEditor(_ editor: XCUIElement) {
         let words = editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 16))
         words.press(forDuration: 1.2)
-        let all = app.menuItems["Select All"].firstMatch
-        if all.waitForExistence(timeout: 4) { all.tap() } else { app.typeKey("a", modifierFlags: .command) }
+        XCTAssertTrue(selectAll(), "no Select All in the cursor's menu")
         // (a tap on picked words opens their menu, when it isn't open already)
         if !app.menuItems["Copy"].firstMatch.waitForExistence(timeout: 4) { words.tap() }
     }
