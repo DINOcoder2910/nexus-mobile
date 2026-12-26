@@ -141,6 +141,17 @@ class QueriesTests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.98)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         XCTAssertTrue(pad.waitForNonExistence(timeout: 5), "the number pad stayed up")
+        // (the page can come to rest short of its end after the pad goes: the button was 51 points higher than it settles at and the
+        // tap did nothing. A drag takes it to its end; then wait for the button to hold still)
+        let page = app.scrollViews.containing(NSPredicate(format: "identifier == %@", "query-status")).firstMatch
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.6))
+            .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        var last = CGRect.null, looks = 0
+        while el("query-call-save").frame != last && looks < 10 {
+            last = el("query-call-save").frame
+            Thread.sleep(forTimeInterval: 0.5)
+            looks += 1
+        }
         press("query-call-save")
         waitNote("Logged a call")
         XCTAssertTrue(el("query-status").label.contains("Called today"), "her status: \(el("query-status").label)")
