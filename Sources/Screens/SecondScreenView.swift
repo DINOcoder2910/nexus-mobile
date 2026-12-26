@@ -68,7 +68,7 @@ struct SecondScreenView: View {
         .eventSheet($eventSheet, store: cal)
         // the saved views again whenever the folder changes (one changed or forgotten on the laptop)
         .task(id: store.snapshot.loadedAt) {
-            if case .success(let v) = await TaskViewsMenu.saved(store.folder) { views = v } else if views == nil { views = [] }
+            views = await TaskViewsMenu.saved(store.folder)
         }
         .task {
             while !Task.isCancelled {

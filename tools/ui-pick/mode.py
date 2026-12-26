@@ -18,11 +18,11 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 INTEL, ARM = 'macos-26-intel', 'macos-latest'
 
-ONLY = re.compile(r'\[ui-only:\s*([A-Za-z0-9_+]*Tests)\]')
+ONLY = re.compile(r'\[ui-only:\s*([A-Za-z0-9_+, ]*Tests)\s*\]')
 
 
 def decide(event, branch, message='', only=''):
-    name = only or (ONLY.search(message).group(1) if event == 'push' and ONLY.search(message) else '')
+    name = only or (re.sub(r'[+, ]+', '+', ONLY.search(message).group(1)) if event == 'push' and ONLY.search(message) else '')
     if name:
         # fresh: run it even when it already passed; weekly: a tour asked for by name is run
         return dict(mode='ui', pick='only', only=name, light='no', fresh='yes', weekly='yes')

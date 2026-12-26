@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebCarry.swift, NC/WebHistory.swift, NC/WebLists.swift
+// covers: Sources/Web/**, NC/WebCarry.swift, NC/WebHistory.swift, NC/WebLists.swift, NC/HistoryTable.swift
 import XCTest
 
 /// The Browser's new tab and library of Dec 23 2026 (the laptop's Start.tsx and Library.tsx), on BrowserTests' files with a made
@@ -153,6 +153,27 @@ class BrowserLookTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after clearing")
         undo.tap()
         XCTAssertTrue(waitLabel(count, "10 pages"), "Undo didn't bring the history back: \(count.label)")
+    }
+
+    /// History as a table: by site, then the library's own search over it, and back to the days.
+    func testHistoryTable() {
+        open()
+        reach(el("browser-door-history"), "no History door")
+        el("browser-door-history").tap()
+        XCTAssertTrue(el("browser-history-look").waitForExistence(timeout: 8), "History has no Days | Table switch")
+        el("browser-history-look").buttons["Table"].firstMatch.tap()
+        let site = app.buttons["table-view-site"].firstMatch
+        XCTAssertTrue(site.waitForExistence(timeout: 8), "the table has no views")
+        shot("library-history-table")
+        site.tap()
+        XCTAssertTrue(el("table-group-site=rsc.org").waitForExistence(timeout: 5), "it isn't grouped by site")
+        let search = el("browser-library-search")
+        search.tap()
+        search.typeText("khan")
+        XCTAssertTrue(el("table-group-site=rsc.org").waitForNonExistence(timeout: 5), "the search kept what doesn't match")
+        shot("library-history-table-search")
+        el("browser-history-look").buttons["Days"].firstMatch.tap()
+        XCTAssertTrue(el("browser-history-row").waitForExistence(timeout: 5), "the days didn't come back")
     }
 
     func waitLabel(_ e: XCUIElement, _ words: String) -> Bool {

@@ -1,4 +1,4 @@
-// covers: Sources/Study/AllPapersView.swift, NC/AllPapers.swift, Sources/Study/ExamsView.swift
+// covers: Sources/Study/AllPapersView.swift, NC/{AllPapers,AllPapersTable}.swift, Sources/Study/ExamsView.swift
 import XCTest
 import UIKit
 
@@ -81,6 +81,21 @@ class AllPapersTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "All papers lists no paper of Chemistry's bank")
         sleep(1)
         shot("all-papers")
+        // the one table's views: Not started, and back to every paper by its subject
+        let fresh = app.buttons["table-view-fresh"].firstMatch
+        XCTAssertTrue(fresh.waitForExistence(timeout: 5), "All papers has no views")
+        fresh.tap()
+        XCTAssertFalse(el("table-group-place=now").waitForExistence(timeout: 2), "Not started still has Working on")
+        shot("all-papers-not-started")
+        app.buttons["table-view-subject"].firstMatch.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "By subject didn't bring the papers back")
+        if !phone {
+            app.tableLook("Table")
+            XCTAssertTrue(el("table-head-questions").waitForExistence(timeout: 8), "the table look has no Questions column")
+            shot("all-papers-table")
+            app.tableLook("List")
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "List didn't come back")
+        }
         XCTAssertTrue(reach(row), "the first paper is off the screen")
         row.tap()
         XCTAssertTrue(el("bank-make-test").waitForExistence(timeout: 20), "the row didn't open its paper in the bank")
