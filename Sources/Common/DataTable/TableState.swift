@@ -23,6 +23,16 @@ struct TableKeeping {
     let pressed: (String) -> Void
     /// the page's own filters are other than this view's, so there is something to save though the table is as it was
     var differs: ((TableSavedView) -> Bool)?
+    var elsewhere: Elsewhere?
+
+    /// Views that are no file this app writes itself (the card library's, which the backend keeps in a tag's file): the text the rest of
+    /// this works on is made and taken here, and the page's own store puts Undo on the bar. `path` and `blank` are then not used.
+    struct Elsewhere {
+        /// another number when they changed, so the table reads them again
+        let turn: Int
+        let read: () -> String
+        let write: (_ text: String, _ message: String, NexusStore) -> Void
+    }
 }
 
 /// What a DataTable is told: its page (a plain slug, the same as the laptop's, since views/<page>.json is shared), its columns with the
@@ -166,6 +176,11 @@ final class TableState {
     // MARK: views/<page>.json
 
     func load<Row>(_ folder: URL, _ spec: TableSpec<Row>) async {
+        if let keeping = spec.keeping, let own = keeping.elsewhere {
+            let got = keeping.list(own.read())
+            if got != saved { saved = got }
+            return
+        }
         guard let path = spec.keeping?.path ?? TableViews.path(page) else { return }
         let url = folder.appendingPathComponent(path)
         let text = await Task.detached(priority: .utility) { try? FolderAccess.read(url) }.value
@@ -184,6 +199,13 @@ final class TableState {
 
     private func write(_ store: NexusStore, _ keeping: TableKeeping?, _ message: String, _ make: (String?) throws -> String) {
         do {
+            if let keeping, let own = keeping.elsewhere {
+                if let why = store.snapshot.readOnlyReason { problem = why; return }
+                let after = try make(own.read())
+                saved = keeping.list(after)
+                own.write(after, message, store)
+                return
+            }
             let (path, before) = try text(store, keeping)
             let after = try make(before)
             if let note = store.writeText(path, after, base: before ?? "", message: message) { problem = note.message; return }

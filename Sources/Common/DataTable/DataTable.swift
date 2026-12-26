@@ -69,6 +69,7 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: Vie
         .modifier(TableFind(on: !spec.ownHead && !spec.ownFind, q: Binding(get: { state.q }, set: { state.q = $0 }), prompt: spec.findPrompt))
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task(id: store.snapshot.loadedAt) { await state.load(store.folder, spec) } // (sync brought the laptop's views)
+        .onChange(of: spec.keeping?.elsewhere?.turn) { Task { await state.load(store.folder, spec) } }
         .alert("Couldn't change the views", isPresented: Binding(get: { state.problem != nil }, set: { if !$0 { state.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(state.problem ?? "") }

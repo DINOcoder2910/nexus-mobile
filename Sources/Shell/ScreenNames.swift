@@ -47,6 +47,8 @@ extension Screen {
         case "money": return .money
         case "books": return .books
         case "library": return .library
+        case "cards": return .cards(.all)
+        case "dayPage": return .dayPage(store.today)
         case "voice": return .voice
         case "studio": return .studio("")
         case "second": return .second

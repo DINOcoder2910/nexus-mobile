@@ -302,6 +302,8 @@ enum Screen: Hashable, Codable {
     case latex(String)
     /// Books: the shelf (Sources/Books/BooksView.swift), and a book in the reader: its .epub, a highlight's id or a place in it to open at
     case books, book(String, String?, String?)
+    /// The card library: all the cards, one tag's, or those without a tag; a card by its id; a day's page by its day (Sources/Cards)
+    case cards(CardsPlace), card(String), dayPage(String)
 }
 
 extension Screen {
@@ -488,6 +490,7 @@ struct RootView: View {
         }
         .task {
             AppServices.start()
+            CardStore.shared.use(store)
             if router.front == nil { router.front = windowId }
             if case .board(let path)? = start { store.openBoard = .init(path: path) }
             else if case .screen(let s)? = start { screen = s }
@@ -1244,7 +1247,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .brainHub, .brainTopic, .brainMap, .book: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .brainHub, .brainTopic, .brainMap, .book, .cards, .card, .dayPage: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1311,6 +1314,14 @@ struct RootView: View {
         case .latex(let path): return "the LaTeX editor on \(path)"
         case .books: return "Books (every .epub in the folder; highlights in \(BookPage.notes)/)"
         case .book(let path, _, _): return "the book \(path)"
+        case .cards(let place):
+            switch place {
+            case .all: return "the card library (every card: brain/)"
+            case .tag(let t): return "the cards tagged \(t) (brain/tags/\(t).json has its properties and views)"
+            case .untagged: return "the cards without a tag (brain/)"
+            }
+        case .card(let id): return "the card \(s.feedbackName(store)) (\(CardStore.shared.cardOf(id)?.path ?? id))"
+        case .dayPage(let day): return "the page of \(day) (journal/\(day).md)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1541,6 +1552,9 @@ struct RootView: View {
             case .brainHub(let key): BrainHubPage(key: key, go: go)
             case .brainTopic(let name): BrainTopicScreen(name: name)
             case .brainMap(let key): BrainMapPage(focus: key)
+            case .cards(let place): CardLibraryPage(place: place, go: go).id(place)
+            case .card(let id): CardPage(id: id, go: go).id(id)
+            case .dayPage(let day): DayPage(day: day, go: go).id(day)
             }
         }
     }
