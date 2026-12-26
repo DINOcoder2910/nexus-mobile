@@ -84,7 +84,7 @@ final class SyllabusWork {
             store.toast = .init(message: said, action: .init(label: "Undo", testId: "toast-undo-action", run: { [self] in
                 guard Self.bin(folder, store) else { return }
                 source = kept; form = f; same = was
-                if let u = URL(string: "nexus://syllabus") { UIApplication.shared.open(u) }
+                WindowRouter.shared.link = URL(string: "nexus://syllabus")
             }))
             return id
         } catch {

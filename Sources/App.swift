@@ -605,6 +605,8 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        // the syllabus's review (Undo of Make the course, the open PDF's Make a course from it), over the pages opened from it
+        case "syllabus": if Device.isPhone { screen = .syllabus } else { openOnTop(.syllabus) }
         // nexus://budget: the box for what he just spent
         case "budget": screen = .budget
         case "voice": screen = .voice

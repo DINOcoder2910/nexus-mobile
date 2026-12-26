@@ -37,6 +37,8 @@ struct SyllabusView: View {
         .navigationTitle("From a syllabus")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $made) { id in StudyPage(workstreamId: id) }
+        // Undo of Make the course brings the review back: the course's own page, pushed from here, goes
+        .onChange(of: work.form != nil) { _, back in if back { made = nil } }
         .toolbar {
             if work.form != nil {
                 ToolbarItem(placement: .primaryAction) {
@@ -267,7 +269,7 @@ struct SyllabusView: View {
             }
         case .text, .number, .time:
             let number = f.kind == .number
-            TextField(f.kind == .time ? "18:00" : "", text: Binding(get: { x.text(f.key) }, set: { put(p, x, f.key, number ? Self.number($0) : .string($0)) }), axis: f.key == "text" ? .vertical : .horizontal)
+            TextField(f.kind == .time ? "18:00" : "", text: Binding(get: { now(p, x).text(f.key) }, set: { put(p, x, f.key, number ? Self.number($0) : .string($0)) }), axis: f.key == "text" ? .vertical : .horizontal)
                 .textFieldStyle(.kit).keyboardType(f.kind == .text ? .default : .numbersAndPunctuation).submitLabel(.done).autocorrectionDisabled()
                 .frame(maxWidth: f.kind == .text ? .infinity : 96)
                 .accessibilityLabel(f.label)
@@ -275,6 +277,8 @@ struct SyllabusView: View {
         }
     }
 
+    /// the entry as it is this moment: a box that read the row as it was last drawn put the old words back between two quick keys
+    private func now(_ p: SyllabusForm.Part, _ x: SyllabusForm.Entry) -> SyllabusForm.Entry { work.form?[p.key].first { $0.id == x.id } ?? x }
     private func put(_ p: SyllabusForm.Part, _ x: SyllabusForm.Entry, _ k: String, _ v: JSONValue) { work.form?.change(p.key, x.id) { $0.set(k, v) } }
     /// a number once it reads as one; "2." stays as typed until it does
     private static func number(_ t: String) -> JSONValue {
@@ -308,6 +312,6 @@ struct PdfTSyllabus: View {
         SyllabusWork.shared.read(.init(name: tab.url.lastPathComponent, data: data), folder: store.folder)
         close()
         NexusPdf.shared.shown = false
-        if let u = URL(string: "nexus://syllabus") { UIApplication.shared.open(u) }
+        WindowRouter.shared.link = URL(string: "nexus://syllabus")
     }
 }
