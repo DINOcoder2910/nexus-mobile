@@ -37,6 +37,13 @@ final class StudioModel {
     /// changes with each cut, undone or not
     private(set) var cuts = 0
 
+    /// he is writing a new comment: a press on the picture points at something in it instead of playing
+    var writing = false
+    /// what the comment he is writing points at
+    var pointed: StudioSpot?
+    /// the comment he went to last
+    private var chosen: String?
+
     let player = AVPlayer()
     /// The strip on screen: it moves with the film, between two frames too, without the screen being drawn again.
     @ObservationIgnored weak var strip: StudioStripView?
@@ -97,6 +104,15 @@ final class StudioModel {
     var canWrite: Bool {
         guard let store else { return false }
         return store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
+    }
+
+    /// What to mark in the picture: where the comment being written points, or the one he picked while its picture is the one showing.
+    var pin: StudioSpot? {
+        guard !playing, peek == nil else { return nil }
+        if writing, let pointed { return pointed }
+        guard let chosen, let n = entry?.notes.notes.first(where: { $0.id == chosen }), let spot = n.spot else { return nil }
+        let at = whereIs(n)
+        return !at.out && at.now == now ? spot : nil
     }
 
     // MARK: reading
@@ -295,6 +311,8 @@ final class StudioModel {
         // a recording going on keeps the sound as it has it
         if !RecordingService.shared.isRecording { try? AVAudioSession.sharedInstance().setCategory(.playback) }
         if now >= time.total - 1 { seek(0) }
+        chosen = nil
+        pointed = nil
         playing = true
         player.play()
     }
@@ -452,9 +470,9 @@ final class StudioModel {
 
     // MARK: what is said
 
-    func say(_ text: String, at sent: Int, to: StudioNote? = nil) {
+    func say(_ text: String, at sent: Int, spot: StudioSpot? = nil, to: StudioNote? = nil) {
         guard let film, let store else { return }
-        add([StudioLine.note(text, at: sent, film: film, to: to?.id, by: BoardLog.device, device: BoardLog.device)], store)
+        add([StudioLine.note(text, at: sent, film: film, spot: spot, to: to?.id, by: BoardLog.device, device: BoardLog.device)], store)
     }
 
     func change(_ n: StudioNote, text: String) {
@@ -505,6 +523,7 @@ final class StudioModel {
     func go(to n: StudioNote) {
         pause()
         seek(whereIs(n).now)
+        chosen = n.id
     }
 
     /// Adds lines to this device's own notes, the one file here it writes.

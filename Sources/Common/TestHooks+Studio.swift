@@ -36,7 +36,13 @@ extension TestHooks {
         film("studio-harbour.mp4", "harbour/film-h1.mp4")
         film("studio-harbour-under.m4a", "harbour/under-h1.m4a")
         put("harbour/film.json", #"{"v":1,"id":"harbour","project":"harbour","name":"One day on the water","device":"Duo","rev":"h1","at":"\#(sent(2))","w":1280,"h":720,"fps":30,"frames":360,"size":443249,"clips":[{"id":"c1","kind":"video","track":"v1","main":true,"start":0,"dur":90,"name":"Morning harbour"},{"id":"c2","kind":"video","track":"v1","main":true,"start":90,"dur":90,"name":"Out past the light"},{"id":"c3","kind":"video","track":"v1","main":true,"start":180,"dur":90,"name":"Home by dusk"},{"id":"c4","kind":"video","track":"v1","main":true,"start":270,"dur":90,"name":"Goodnight"},{"id":"m1","kind":"audio","track":"a1","start":0,"dur":360,"name":"Slow tide","runs":true}],"markers":[]}"#)
-        put("harbour/notes/duo.jsonl", #"{"id":"duo1","t":"note","at":"\#(sent(1.5))","device":"Duo","rev":"h1","f":220,"clip":"c3","off":40,"text":"The sun is nearly gone here. Start a little earlier?","by":"me"}"# + "\n")
+        var said: String = #"{"id":"duo1","t":"note","at":"\#(sent(1.5))","device":"Duo","rev":"h1","f":220,"clip":"c3","off":40,"text":"The sun is nearly gone here. Start a little earlier?","by":"me"}"# + "\n"
+
+        // (`-NexusTestStudioFriend`: what the laptop writes down of a friend the film is shared with, pointing at something)
+        if args.contains("-NexusTestStudioFriend") {
+            said += #"{"id":"kyra1","t":"note","at":"\#(sent(1))","device":"Duo","rev":"h1","f":130,"clip":"c2","off":40,"x":0.25,"y":0.75,"text":"Who is that on the left?","by":"Kyra","from":"room"}"# + "\n"
+        }
+        put("harbour/notes/duo.jsonl", said)
 
         film("studio-story.mp4", "story/film-s1.mp4")
         put("story/film.json", #"{"v":1,"id":"story","project":"harbour","cut":"story","name":"Sail with us","device":"Duo","rev":"s1","at":"\#(sent(26))","w":720,"h":1280,"fps":30,"frames":150,"size":175405,"clips":[{"id":"s1","kind":"video","track":"v1","main":true,"start":0,"dur":75,"name":"Sail with us"},{"id":"s2","kind":"video","track":"v1","main":true,"start":75,"dur":75,"name":"Saturday"}],"markers":[]}"#)

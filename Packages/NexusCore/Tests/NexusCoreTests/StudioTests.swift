@@ -256,6 +256,53 @@ final class StudioTests: XCTestCase {
         XCTAssertEqual(told.place(rev: "r1", frame: 105, clip: "b", off: 5), 105, "that part is gone: as far into its clip as it was")
     }
 
+    func testAFriendsCommentAndWhereItPoints() throws {
+        // as the laptop writes it down: the friend's line, their other words, their answer to his
+        let laptop = #"{"id":"k1","t":"note","at":"2026-12-22T10:00:00.000Z","device":"Duo","rev":"r1","f":130,"clip":"b","off":30,"x":0.25,"y":1,"text":"Who is this?","by":"Kyra","from":"room"}"# + "\n"
+            + #"{"id":"k2","t":"edit","at":"2026-12-22T10:01:00.000Z","device":"Duo","of":"k1","text":"Who is that?","by":"Kyra","from":"room"}"# + "\n"
+        let n = try XCTUnwrap(StudioNotes(files: [laptop, StudioLine.done("k1", true, device: "iPad", now: day(9))]).notes.first)
+        XCTAssertTrue(n.friend)
+        XCTAssertEqual(n.by, "Kyra")
+        XCTAssertEqual(n.text, "Who is that?")
+        XCTAssertTrue(n.done, "he can tick it")
+        XCTAssertEqual(n.spot, StudioSpot(x: 0.25, y: 1))
+        // half a spot, one outside the picture, or words where a number goes: a comment without one
+        for bad in [#""x":0.5"#, #""x":1.2,"y":0.5"#, #""x":0.5,"y":-0.1"#, #""x":"0.5","y":0.5"#, #""x":null,"y":0.5"#, #""from":7"#] {
+            let m = try XCTUnwrap(StudioNotes(files: [#"{"id":"a","t":"note","at":"x","rev":"r1","f":1,\#(bad),"text":"Hm"}"#]).notes.first, bad)
+            XCTAssertNil(m.spot, bad)
+            XCTAssertFalse(m.friend, bad)
+        }
+    }
+
+    func testANewCommentPointsAndIsSaidAgainWhole() throws {
+        let spot = try XCTUnwrap(StudioSpot(x: 1.0 / 3, y: 0.5))
+        let line = StudioLine.note("Here", at: 130, film: film(), spot: spot, by: "iPad", device: "iPad", now: day(0), id: "n1")
+        XCTAssertEqual(line, #"{"id":"n1","t":"note","at":"\#(DropFolder.stamp(day(0)))","device":"iPad","rev":"r1","f":130,"clip":"b","off":30,"x":0.3333,"y":0.5,"text":"Here","by":"iPad"}"# + "\n")
+        var n = try XCTUnwrap(StudioNotes(files: [line]).notes.first)
+        XCTAssertEqual(n.spot, spot)
+        XCTAssertFalse(n.friend)
+        n.from = "room"
+        let again = try XCTUnwrap(StudioNotes(files: [StudioLine.again(n, device: "iPad", now: day(1), id: "n2")]).notes.first)
+        XCTAssertEqual(again.spot, spot)
+        XCTAssertTrue(again.friend)
+    }
+
+    func testASpotOnAPictureWithBlackRoundIt() throws {
+        // 1280 by 720 in a square: 400 by 225, with 87.5 of black over and under
+        let f = film()
+        let mid = try XCTUnwrap(StudioSpot.pressed(100, 200, film: f, width: 400, height: 400))
+        XCTAssertEqual(mid, StudioSpot(x: 0.25, y: 0.5))
+        let at = try XCTUnwrap(mid.place(film: f, width: 400, height: 400))
+        XCTAssertEqual(at.x, 100, accuracy: 0.1)
+        XCTAssertEqual(at.y, 200, accuracy: 0.1)
+        XCTAssertNil(StudioSpot.pressed(100, 80, film: f, width: 400, height: 400), "the black isn't the picture")
+        // black beside it
+        let wide = try XCTUnwrap(StudioSpot(x: 0, y: 1)?.place(film: f, width: 2280, height: 720))
+        XCTAssertEqual(wide.x, 500, accuracy: 0.1)
+        XCTAssertEqual(wide.y, 720, accuracy: 0.1)
+        XCTAssertNil(StudioSpot.pressed(0, 0, film: f, width: 0, height: 0))
+    }
+
     func testTheFolder() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("studio-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }

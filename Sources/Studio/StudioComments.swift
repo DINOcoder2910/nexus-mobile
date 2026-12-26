@@ -104,7 +104,7 @@ private struct StudioCommentRow: View {
 
     private func who(_ n: StudioNote) -> String {
         // (every device here is his own: which one it was says more than "me")
-        var out: String = n.by.isEmpty || n.by == "me" ? n.device : n.by
+        var out: String = n.friend ? (n.by.isEmpty ? "A friend" : n.by) : n.by.isEmpty || n.by == "me" ? n.device : n.by
         if let d = n.date { out += " · \(MadeAgo.ago(d, now: Date()))" }
         if n.edited { out += " · edited" }
         return out
@@ -114,10 +114,13 @@ private struct StudioCommentRow: View {
         if model.canWrite {
             Menu {
                 Button { start(.answer(top ?? n)) } label: { Label("Answer", systemImage: "arrowshape.turn.up.left") }
-                Button { start(.edit(n)) } label: { Label("Edit", systemImage: "pencil") }
-                Button(role: .destructive) {
-                    if let top { model.deleteAnswer(n, of: top) } else { model.delete(n) }
-                } label: { Label("Delete", systemImage: "trash") }
+                // (a friend's words are theirs: he answers them or ticks them off)
+                if !n.friend {
+                    Button { start(.edit(n)) } label: { Label("Edit", systemImage: "pencil") }
+                    Button(role: .destructive) {
+                        if let top { model.deleteAnswer(n, of: top) } else { model.delete(n) }
+                    } label: { Label("Delete", systemImage: "trash") }
+                }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).foregroundStyle(Kit.muted)
                     .frame(width: 44, height: 44)
@@ -154,6 +157,7 @@ struct StudioCommentBox: View {
                         .accessibilityIdentifier("studio-say-cancel")
                 }
             }
+            if writing { pointing }
             HStack(alignment: .bottom, spacing: 8) {
                 TextField(prompt, text: $text, axis: .vertical)
                     .textFieldStyle(.kit)
@@ -181,11 +185,34 @@ struct StudioCommentBox: View {
             model.pause()
             at = model.sentNow
         }
+        .onChange(of: writing) { _, on in
+            model.writing = on
+            if !on { model.pointed = nil }
+        }
         .onChange(of: typing) { _, t in
             if case .edit(let n) = t { text = n.text } else { text = "" }
         }
         // (moved on through the film with the words half typed: they are about where it is now)
         .onChange(of: model.now) { _, _ in if at != nil { at = model.sentNow } }
+    }
+
+    private var writing: Bool { typing == .new && (focus.wrappedValue || !empty) }
+
+    /// That he can point, and the way to take it back.
+    private var pointing: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "scope").font(.system(size: 13, weight: .medium)).foregroundStyle(model.pointed == nil ? Kit.faint : Theme.accent)
+                .accessibilityHidden(true)
+            Text(model.pointed == nil ? "Press the picture to point at something in it." : "Points at the spot you pressed.")
+                .font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("studio-point")
+            Spacer(minLength: 8)
+            if model.pointed != nil {
+                Button("Don’t point") { model.pointed = nil }.font(.nx(.footnote, .semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
+                    .accessibilityIdentifier("studio-point-off")
+            }
+        }
+        .frame(minHeight: 32)
     }
 
     private var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -212,7 +239,7 @@ struct StudioCommentBox: View {
         let words: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
         switch typing {
-        case .new: model.say(words, at: at ?? model.sentNow)
+        case .new: model.say(words, at: at ?? model.sentNow, spot: model.pointed)
         case .answer(let n): model.say(words, at: model.whereIs(n).sent, to: n)
         case .edit(let n): model.change(n, text: words)
         }

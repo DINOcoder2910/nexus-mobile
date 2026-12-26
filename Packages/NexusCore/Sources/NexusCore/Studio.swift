@@ -548,6 +548,10 @@ public struct StudioNote: Equatable, Sendable, Identifiable {
     public var at: String
     public var done = false
     public var edited = false
+    /// "room": a friend's, said where the film is shared and written here by the laptop, which also takes what he answers back to them
+    public var from: String?
+    /// what it points at in the picture, when it points
+    public var spot: StudioSpot?
     /// the answers, oldest first
     public var answers: [StudioNote] = []
 
@@ -557,6 +561,50 @@ public struct StudioNote: Equatable, Sendable, Identifiable {
     }
 
     public var date: Date? { DropFolder.date(at) }
+    /// A friend said it, so its words aren't his to change.
+    public var friend: Bool { from == "room" }
+}
+
+/// A place in a film's picture, 0 to 1 from its top left, whatever size it is shown at.
+public struct StudioSpot: Equatable, Sendable {
+    public let x: Double
+    public let y: Double
+
+    /// nil when it isn't in the picture. Kept to a ten-thousandth, finer than any screen.
+    public init?(x: Double, y: Double) {
+        guard x.isFinite, y.isFinite, x >= 0, x <= 1, y >= 0, y <= 1 else { return nil }
+        self.x = (x * 10_000).rounded() / 10_000
+        self.y = (y * 10_000).rounded() / 10_000
+    }
+
+    /// Of a comment's line: both numbers, or no spot.
+    init?(_ line: JSONValue) {
+        guard let x = line["x"]?.number, let y = line["y"]?.number else { return nil }
+        self.init(x: x, y: y)
+    }
+
+    var fields: [(String, JSONValue)] { [("x", .number(x)), ("y", .number(y))] }
+
+    /// Where the picture is in a view of this size: as large as fits, in the middle, with black beside or over and under it.
+    static func picture(_ film: StudioFilm, _ width: Double, _ height: Double) -> (x: Double, y: Double, w: Double, h: Double)? {
+        guard film.width > 0, film.height > 0, width > 0, height > 0 else { return nil }
+        let by: Double = min(width / Double(film.width), height / Double(film.height))
+        let w: Double = Double(film.width) * by
+        let h: Double = Double(film.height) * by
+        return ((width - w) / 2, (height - h) / 2, w, h)
+    }
+
+    /// The spot under a press on a view of this size; nil on the black round the picture.
+    public static func pressed(_ x: Double, _ y: Double, film: StudioFilm, width: Double, height: Double) -> StudioSpot? {
+        guard let p = picture(film, width, height) else { return nil }
+        return StudioSpot(x: (x - p.x) / p.w, y: (y - p.y) / p.h)
+    }
+
+    /// Where it is in a view of this size.
+    public func place(film: StudioFilm, width: Double, height: Double) -> (x: Double, y: Double)? {
+        guard let p = StudioSpot.picture(film, width, height) else { return nil }
+        return (p.x + x * p.w, p.y + y * p.h)
+    }
 }
 
 /// Every device's lines about a film, taken together.
@@ -602,6 +650,8 @@ public struct StudioNotes: Equatable, Sendable {
                 let off: Int? = v["off"]?.number == nil ? nil : StudioFilm.whole(v["off"])
                 said[l.id] = StudioNote(id: l.id, rev: v["rev"]?.string ?? "", frame: StudioFilm.whole(v["f"]), clip: v["clip"]?.string, off: off,
                                         text: text, by: v["by"]?.string ?? "", device: v["device"]?.string ?? "", at: l.at)
+                said[l.id]?.from = v["from"]?.string
+                said[l.id]?.spot = StudioSpot(v)
                 order.append(l.id)
                 if let to = v["to"]?.string, to != l.id { answers[l.id] = to }
             case "gone":
@@ -670,13 +720,14 @@ public enum StudioLine {
         return s
     }
 
-    /// A comment at a frame of the film sent, held to the main clip there. `to`: an answer to that one.
-    public static func note(_ text: String, at frame: Int, film: StudioFilm, to: String? = nil, by: String, device: String, now: Date = Date(), id: String = newId()) -> String {
+    /// A comment at a frame of the film sent, held to the main clip there. `to`: an answer to that one. `spot`: what it points at.
+    public static func note(_ text: String, at frame: Int, film: StudioFilm, spot: StudioSpot? = nil, to: String? = nil, by: String, device: String, now: Date = Date(), id: String = newId()) -> String {
         var o: [(String, JSONValue)] = [("rev", .string(film.rev)), ("f", .number(Double(frame)))]
         if let m = film.mainClip(at: frame) {
             o.append(("clip", .string(m.clip.id)))
             o.append(("off", .number(Double(m.off))))
         }
+        if let spot { o += spot.fields }
         o.append(("text", .string(text)))
         o.append(("by", .string(by)))
         if let to { o.append(("to", .string(to))) }
@@ -688,8 +739,10 @@ public enum StudioLine {
         var o: [(String, JSONValue)] = [("rev", .string(n.rev)), ("f", .number(Double(n.frame)))]
         if let clip = n.clip { o.append(("clip", .string(clip))) }
         if let off = n.off { o.append(("off", .number(Double(off)))) }
+        if let spot = n.spot { o += spot.fields }
         o.append(("text", .string(n.text)))
         o.append(("by", .string(n.by)))
+        if let from = n.from { o.append(("from", .string(from))) }
         if let to { o.append(("to", .string(to))) }
         return line("note", o, device, now, id)
     }

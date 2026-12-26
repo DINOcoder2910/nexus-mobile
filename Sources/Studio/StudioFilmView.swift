@@ -113,14 +113,24 @@ struct StudioFilmView: View {
         StudioScreen(model: model, attached: !full)
             .aspectRatio(CGFloat(film.width) / CGFloat(max(1, film.height)), contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: Device.isPhone && film.width > film.height ? 0 : Kit.controlRadius, style: .continuous))
-            .contentShape(Rectangle())
-            .onTapGesture { model.toggle() }
+            .overlay {
+                GeometryReader { g in
+                    Color.clear.contentShape(Rectangle()).onTapGesture { p in pressed(p, g.size, film) }
+                }
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(film.name)
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(model.playing ? "Stops the film" : "Plays the film")
             .accessibilityIdentifier("studio-screen")
             .accessibilityAction { model.toggle() }
+            .overlay { StudioPin(model: model, film: film) }
+    }
+
+    /// A press on the picture plays or stops; while he writes a comment about the picture standing there it points.
+    private func pressed(_ p: CGPoint, _ size: CGSize, _ film: StudioFilm) {
+        guard model.writing, !model.playing else { model.toggle(); return }
+        if let spot = StudioSpot.pressed(Double(p.x), Double(p.y), film: film, width: Double(size.width), height: Double(size.height)) { model.pointed = spot }
     }
 
     // MARK: under the film
@@ -262,8 +272,9 @@ struct StudioFilmView: View {
         if TestHooks.studio, let e = model.edit {
             let cut: String = e.ranges.map { "\($0.a)-\($0.b)" }.joined(separator: " ")
             let saved: String = StudioEdit(film: e.film, notes: StudioShelf.notes(id, store.folder)).ranges.map { "\($0.a)-\($0.b)" }.joined(separator: " ")
-            let said: Int = model.entry?.notes.notes.count ?? 0
-            Text("cuts \(cut) saved \(saved) comments \(said)").font(.system(size: 2)).opacity(0.02).allowsHitTesting(false)
+            let said: [StudioNote] = model.entry?.notes.notes ?? []
+            let spots: String = said.compactMap { $0.spot.map { "\($0.x),\($0.y)" } }.joined(separator: " ")
+            Text("cuts \(cut) saved \(saved) comments \(said.count) spots \(spots)").font(.system(size: 2)).opacity(0.02).allowsHitTesting(false)
                 .accessibilityIdentifier("studio-lines")
         }
     }
@@ -382,6 +393,28 @@ struct StudioScreen: View {
     }
 }
 
+/// The mark on the picture where a comment points. (Its own view: it follows the film as it plays.)
+private struct StudioPin: View {
+    let model: StudioModel
+    let film: StudioFilm
+
+    var body: some View {
+        GeometryReader { g in
+            if let at = model.pin?.place(film: film, width: Double(g.size.width), height: Double(g.size.height)) {
+                Circle().fill(Theme.accent)
+                    .overlay { Circle().strokeBorder(.white, lineWidth: 3) }
+                    .frame(width: 24, height: 24)
+                    .shadow(color: .black.opacity(0.5), radius: 3)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("What the comment points at")
+                    .accessibilityIdentifier("studio-pin")
+                    .position(x: CGFloat(at.x), y: CGFloat(at.y))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 private struct StudioPlayerLayer: UIViewRepresentable {
     let player: AVPlayer?
 
@@ -418,6 +451,7 @@ private struct StudioFullScreen: View {
                 .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { shown.toggle() } }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(model.film?.name ?? "Film")
+            if let film = model.film { StudioPin(model: model, film: film).ignoresSafeArea() }
             if shown, let film = model.film { over(film) }
         }
         .statusBarHidden(!shown)

@@ -22,8 +22,8 @@ class StudioPadTests: XCTestCase {
         super.tearDown()
     }
 
-    func start(_ films: String, dark: Bool = false) {
-        app.launchArguments = ["-NexusTestStudio", films] + (dark ? ["-NexusTestDark"] : [])
+    func start(_ films: String, dark: Bool = false, friend: Bool = false) {
+        app.launchArguments = ["-NexusTestStudio", films] + (dark ? ["-NexusTestDark"] : []) + (friend ? ["-NexusTestStudioFriend"] : [])
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
@@ -156,6 +156,66 @@ class StudioPadTests: XCTestCase {
         let was: String = time.label
         sleep(2)
         XCTAssertNotEqual(time.label, was, "it doesn't play")
+    }
+
+    /// a friend's comment points at something in the picture, and so can his
+    func testAFriendsCommentPointsAndSoDoesHis() {
+        start(Bundle(for: StudioPadTests.self).bundlePath, friend: true)
+        openStudio()
+        let film = app.buttons["studio-film-harbour"].firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 12), "the film isn't in the list")
+        film.tap()
+        XCTAssertTrue(app.buttons["studio-piece-c1@0"].firstMatch.waitForExistence(timeout: 15), "the film didn't open")
+        sleep(2)
+        let screen = el("studio-screen"), pin = el("studio-pin")
+        XCTAssertFalse(pin.exists, "a pin before any comment was picked")
+        let hers = app.buttons["studio-comment-kyra1"].firstMatch
+        XCTAssertTrue(hers.waitForExistence(timeout: 6), "her comment isn't there")
+        XCTAssertTrue(hers.label.contains("Kyra"), "it doesn't say who said it: \(hers.label)")
+        if phone { app.swipeUp() }
+        // her words are hers: only Answer
+        app.buttons["studio-comment-more-kyra1"].firstMatch.tap()
+        let answer = app.buttons["Answer"].firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 5), "no Answer for a friend's comment")
+        XCTAssertFalse(app.buttons["Edit"].firstMatch.exists, "a friend's words can be changed")
+        XCTAssertFalse(app.buttons["Delete"].firstMatch.exists, "a friend's comment can be deleted")
+        answer.tap()
+        let cancel = app.buttons["studio-say-cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "no box for the answer")
+        sleep(1)
+        cancel.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard stays")
+        hers.tap()
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "no pin where her comment points")
+        if phone { app.swipeDown() }
+        sleep(1)
+        let box = screen.frame
+        XCTAssertEqual(pin.frame.midX, box.minX + box.width * 0.25, accuracy: 4, "the pin isn't where she pointed, across")
+        XCTAssertEqual(pin.frame.midY, box.minY + box.height * 0.75, accuracy: 4, "the pin isn't where she pointed, down")
+        shot("11-friend-pin")
+
+        // his own: written, and the picture pressed
+        let say = el("studio-say")
+        say.tap()
+        XCTAssertTrue(app.staticTexts["studio-point"].firstMatch.waitForExistence(timeout: 5), "it doesn't say that he can point")
+        say.typeText("Crop this out")
+        sleep(1)
+        screen.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)).tap()
+        XCTAssertTrue(app.buttons["studio-point-off"].firstMatch.waitForExistence(timeout: 5), "the press on the picture didn't point")
+        XCTAssertEqual(app.buttons["studio-play"].firstMatch.label, "Play", "the press played the film")
+        shot("12-pointing")
+        app.buttons["studio-say-send"].firstMatch.tap()
+        says("studio-lines", "comments 3", "the comment wasn't written")
+        let line: String = app.staticTexts["studio-lines"].firstMatch.label
+        let spots: [String] = (line.components(separatedBy: " spots ").last ?? "").components(separatedBy: " ")
+        XCTAssertEqual(spots.count, 2, "the notes file doesn't have both spots: \(line)")
+        XCTAssertTrue(spots.contains { $0.hasPrefix("0.6") || $0.hasPrefix("0.59") }, "his spot isn't where he pressed: \(line)")
+
+        // not writing any more: a press plays, and no pin stays over a film that plays
+        sleep(1)
+        screen.tap()
+        XCTAssertTrue(pin.waitForNonExistence(timeout: 5), "the pin stays while it plays")
+        XCTAssertEqual(app.buttons["studio-play"].firstMatch.label, "Stop", "a press on the picture doesn't play it any more")
     }
 
     func testAVerticalFilmAndNoneAtAll() {
