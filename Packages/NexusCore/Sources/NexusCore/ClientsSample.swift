@@ -160,6 +160,104 @@ public enum ClientsSample {
         ], [picture])
     }
 
+    // MARK: changes out to try, and the map
+
+    /// Beside `files`, in their place where both have one (`-NexusTestClientsTry`): Northgate with a try-out in each state (getting ready,
+    /// opened and liked, not right with words, unopened for 4 days, ended, couldn't go out) and the map of its app: six screens, two shared parts.
+    public static func tryoutFiles(now: Date) -> [String: String] {
+        let base = "\(Clients.folder)/\(client)"
+        let day = 1440.0
+        let was = files(now: now)
+        func at(_ minutes: Double) -> JSONValue { .string(Clients.stamp(now.addingTimeInterval(-minutes * 60), TimeZone(secondsFromGMT: 0) ?? .current)) }
+        func id(_ minutes: Double, _ end: String) -> String { String(format: "%013lld-", Int64((now.timeIntervalSince1970 - minutes * 60) * 1000)) + end }
+        func o(_ pairs: (String, JSONValue)...) -> JSONValue { .object(pairs) }
+        func s(_ t: String) -> JSONValue { .string(t) }
+        func all(_ t: [String]) -> JSONValue { .array(t.map { .string($0) }) }
+        func adding(_ rel: String, _ more: [JSONValue]) -> String { (was["\(base)/\(rel)"] ?? "") + more.map { $0.text + "\n" }.joined() }
+
+        // out to try
+        func said(_ say: String, _ minutes: Double, _ text: String? = nil) -> JSONValue {
+            let v = o(("say", s(say)), ("at", at(minutes)))
+            return text.map { v.setting("text", s($0)) } ?? v
+        }
+        func tryout(_ id: String, _ state: String, _ title: String, _ note: String, _ people: [String], _ minutes: Double, _ said: [(String, JSONValue)] = []) -> JSONValue {
+            o(("id", s(id)), ("state", s(state)), ("title", s(title)), ("note", s(note)), ("for", all(people)), ("at", at(minutes)), ("round", num(1)), ("said", .object(said)))
+        }
+        func work(_ id: String, _ items: [(String, String)], _ minutes: Double, _ title: String, _ what: String, _ tryout: JSONValue, state: String = "ready") -> JSONValue {
+            let fix = o(("commit", s("9c8b7a6")), ("title", s(title)), ("summary", s(what)), ("reply", s("")), ("files", all(["src/orders/List.tsx"])), ("checks", s("The app's checks passed")))
+            return o(("id", s(id)), ("at", at(minutes + 60)), ("kind", s("change")), ("title", s(title)), ("what", s(what)), ("needsFix", .bool(true)),
+                     ("items", .array(items.map { o(("person", s($0.0)), ("id", s($0.1))) })), ("state", s(state)), ("changedAt", at(minutes)), ("fix", fix), ("tryout", tryout))
+        }
+        func sent(_ id: String, _ minutes: Double, _ title: String, _ note: String, _ work: String) -> JSONValue {
+            o(("id", s(id)), ("from", s("me")), ("at", at(minutes)), ("kind", s("tryout")), ("text", s("\(title)\n\n\(note)")), ("state", s("got")), ("tryout", o(("id", s(id)), ("title", s(title)), ("work", s(work)))))
+        }
+        func answer(_ id: String, _ minutes: Double, _ of: String, _ title: String, _ work: String, _ say: String, _ text: String? = nil) -> JSONValue {
+            let v = o(("id", s(id)), ("from", s("them")), ("at", at(minutes)), ("kind", s("tryout")), ("version", s("1.2.0")), ("tryout", o(("id", s(of)), ("title", s(title)), ("work", s(work)), ("say", s(say)))))
+            return text.map { v.setting("text", s($0)) } ?? v
+        }
+        let wide = id(9, "c10001"), print = id(8, "c10002"), quiet = id(4 * day, "c10003"), old = id(5 * day, "c10004"), broken = id(20, "c10005"), making = id(2, "c10006")
+        let good = id(4, "c20001"), wrong = id(3, "c20002"), low = id(40, "c20003")
+        let wideTitle = "Wider names in the list", printTitle = "Print one branch"
+        let printNote = "The printed page now has only the branch you picked."
+        let requests = [
+            work("w-making", [(asha, "gone")], 2, "Dates the short way", "Dates in the list read 5 Dec.", tryout(making, "making", "Dates the short way", "", [asha], 2)),
+            work("w-good", [(asha, "gone"), (ravi, "gone")], 9, wideTitle, "Long store names fit on one line.",
+                 tryout(wide, "sent", wideTitle, "The names have more room now.", [asha, ravi], 9, [(asha, said("good", 4)), (ravi, said("opened", 5))])),
+            work("w-wrong", [(asha, wrong)], 8, printTitle, "Printing takes the branch that is picked.",
+                 tryout(print, "sent", printTitle, printNote, [asha], 8, [(asha, said("wrong", 3, tryoutWords))])),
+            work("w-quiet", [(ravi, low)], 4 * day, "Low stock in red", "A store that runs low stands out.", tryout(quiet, "sent", "Low stock in red", "", [ravi], 4 * day)),
+            work("w-failed", [(ravi, "gone")], 20, "Phone numbers to press", "A store's number starts a call.",
+                 tryout(broken, "failed", "Phone numbers to press", "", [ravi], 20).setting("why", s("The pages couldn't be made from this change."))),
+            work("w-ended", [(asha, "gone")], 5 * day, "Totals with two decimals", "Every total shows two decimals.",
+                 tryout(old, "ended", "Totals with two decimals", "", [asha], 5 * day, [(asha, said("good", 5 * day - 90))]), state: "shipped"),
+        ]
+        let ashaMore = [
+            sent(wide, 9, wideTitle, "The names have more room now.", "w-good"), sent(print, 8, printTitle, printNote, "w-wrong"),
+            answer(good, 4, wide, wideTitle, "w-good", "good"), answer(wrong, 3, print, printTitle, "w-wrong", "wrong", tryoutWords),
+        ]
+        let raviMore = [
+            o(("id", s(low)), ("from", s("them")), ("at", at(40)), ("kind", s("feedback")), ("text", s("Which stores are running low?")), ("screen", s("stock-levels")), ("version", s("1.2.0"))),
+            sent(wide, 9, wideTitle, "The names have more room now.", "w-good"),
+        ]
+
+        // the map
+        func screen(_ id: String, _ name: String, _ what: String, _ parts: [String], _ opens: [String], feature: Bool = false, asked: JSONValue? = nil) -> JSONValue {
+            let v = o(("id", s(id)), ("name", s(name)), ("for", s(what)), ("from", s(feature ? "feature" : "basics")), ("files", all(["web/\(id).js"])), ("parts", all(parts)), ("opens", all(opens)))
+            return asked.map { v.setting("asked", $0) } ?? v
+        }
+        func asked(_ who: String, _ when: String, _ words: String) -> JSONValue { o(("who", s(who)), ("when", s(when)), ("words", s(words))) }
+        func part(_ id: String, _ name: String, _ what: String, _ screens: [String], _ more: (String, JSONValue)...) -> JSONValue {
+            .object([("id", s(id)), ("name", s(name)), ("for", s(what)), ("files", all(["web/\(id).js"])), ("screens", all(screens))] + more)
+        }
+        let map = o(("format", num(1)), ("client", s(client)), ("app", s("Northgate Orders")), ("screens", .array([
+            screen("orders", "Orders", "Every order, by branch, with its total", ["table", "total", "export"], ["stores", "customers"], asked: asked("Asha", "2026-10-06", "I want to open one page in the morning and see what came in.")),
+            screen("stores", "Stores", "Who runs each store and how to reach them", ["table"], ["orders"], asked: asked("Ravi", "2026-10-20", "")),
+            screen("customers", "Customers", "What each customer ordered before", ["table", "chart"], ["orders"]),
+            screen("charts", "Charts", "Sales by month and by store", ["chart"], ["stores"], feature: true, asked: asked("Asha", "2026-11-12", "Can I see the months next to each other?")),
+            screen("stock-levels", "Stock levels", "What each store has left", ["table"], [], feature: true),
+            screen("settings", "Settings", "Text size, language and backups", [], []),
+        ])), ("parts", .array([
+            part("table", "Table", "A list to sort, filter and search", ["orders", "stores", "customers", "stock-levels"], ("shared", s("table"))),
+            part("total", "Total", "Adds up the branch that is picked", ["orders"]),
+            part("export", "Excel export", "Saves the list as an Excel file", ["orders"]),
+            part("chart", "Chart", "Bars and lines, with the numbers under your finger", ["customers", "charts"], ("shared", s("chart"))),
+            part("search", "Search", "Finds an order, a store or a customer from anywhere", [], ("everywhere", .bool(true))),
+        ])))
+        func shared(_ id: String, _ name: String, _ what: String, _ uses: JSONValue, _ newest: Int, _ news: String) -> JSONValue {
+            o(("id", s(id)), ("name", s(name)), ("for", s(what)), ("from", s(client)), ("uses", uses), ("newest", num(newest)), ("what", s(news)))
+        }
+        let kept = o(("map", map), ("parts", .array([
+            shared("chart", "Chart", "Bars and lines, with the numbers under your finger", o((client, num(1))), 1, "The first one"),
+            shared("table", "Table", "A list to sort, filter and search", o((community, num(2)), (client, num(1))), 2, "Long lists open faster"),
+        ])), ("at", at(30)))
+
+        return ["\(base)/work.jsonl": adding("work.jsonl", requests), "\(base)/\(asha)/talk.jsonl": adding("\(asha)/talk.jsonl", ashaMore),
+                "\(base)/\(ravi)/talk.jsonl": adding("\(ravi)/talk.jsonl", raviMore), "\(base)/map.json": kept.pretty + "\n"]
+    }
+
+    /// What Asha says isn't right.
+    public static let tryoutWords = "It still prints the page of all branches first."
+
     // MARK: a client with a board
 
     public static let community = Clients.community
