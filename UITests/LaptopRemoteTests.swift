@@ -37,7 +37,7 @@ class LaptopRemoteTests: XCTestCase {
 
     func reveal(_ e: XCUIElement) {
         var swipes = 0
-        while !shown(e) && swipes < 16 { app.swipeUp(velocity: .slow); swipes += 1 }
+        while !shown(e) && swipes < 16 { app.slideOpenList(); swipes += 1 }
     }
 
     func openSettings() {
@@ -80,6 +80,7 @@ class LaptopRemoteTests: XCTestCase {
         if sample.waitForExistence(timeout: 15) { sample.tap() }
         _ = app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 15)
         openSettings()
+        app.openSettingsSection("laptop")
 
         let open = el("laptop-remote-open")
         reveal(open)

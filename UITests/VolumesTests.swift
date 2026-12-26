@@ -63,8 +63,8 @@ class VolumesTests: XCTestCase {
             settings.tap()
         }
         let home = app.descendants(matching: .any)["settings-smarthome"].firstMatch
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "no Smart home in Settings")
-        home.tap()
+        app.openSettingsSection("smarthome")
+        if !app.navigationBars["Smart home"].firstMatch.waitForExistence(timeout: 5), home.exists { home.tap() }
         XCTAssertTrue(app.textFields["smarthome-key-id"].firstMatch.waitForExistence(timeout: 10), "Smart home didn't open")
     }
 

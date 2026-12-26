@@ -57,17 +57,7 @@ class WhatRunsWherePadTests: XCTestCase {
             XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings icon at the sidebar's foot")
             settings.tap()
         }
-        let part = app.buttons["settings-part-Claude"].firstMatch
-        XCTAssertTrue(part.waitForExistence(timeout: 10), "Settings has no Claude part")
-        // (asking a chip past the edge whether it can be tapped stops the test: its place says it, and the strip is dragged by a point)
-        let window = app.windows.firstMatch.frame
-        let y = app.buttons["settings-part-Devices"].firstMatch.frame.midY
-        for _ in 0..<4 where !window.insetBy(dx: 12, dy: 0).contains(part.frame) || part.frame.isEmpty {
-            let on = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
-            on.withOffset(CGVector(dx: window.width * 0.8, dy: y - window.minY))
-                .press(forDuration: 0.05, thenDragTo: on.withOffset(CGVector(dx: window.width * 0.3, dy: y - window.minY)), withVelocity: .default, thenHoldForDuration: 0.1)
-        }
-        part.tap()
+        app.openSettingsSection("claude")
     }
 
     func testEachPartPicksItsEngine() {

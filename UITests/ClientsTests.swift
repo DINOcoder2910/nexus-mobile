@@ -609,6 +609,15 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(id) on the page")
     }
 
+    /// A row of the people's list: with six people the client's own rows start under its foot.
+    private func inList(_ id: String) {
+        let person = button("client-person-asha")
+        let x = phone || !person.exists ? 0.5 : person.frame.midX / app.frame.width
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75)), high = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.55))
+        let b = button(id)
+        for _ in 0..<6 where !(b.exists && b.isHittable) { low.press(forDuration: 0.05, thenDragTo: high) }
+    }
+
     // MARK: what the co-developers built
 
     /// Home's Needs you names what co-developers sent, and opens Builds.
@@ -661,6 +670,7 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(labelled("client-person-sam", "Co-developer").waitForExistence(timeout: 8), "the list doesn't mark Sam")
         XCTAssertTrue(labelled("client-person-sam", "2 new builds").exists, "Sam's new builds aren't counted")
         XCTAssertFalse(labelled("client-person-asha", "Co-developer").exists, "Asha isn't one")
+        inList("client-builds-northgate")
         XCTAssertTrue(labelled("client-builds-northgate", "2 new").exists, "Builds has no count")
         shot("builds-1-list")
 

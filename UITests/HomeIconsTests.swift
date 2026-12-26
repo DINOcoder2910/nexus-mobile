@@ -29,10 +29,7 @@ class HomeIconsTests: XCTestCase {
 
     func testChooseAndAdd() {
         XCTAssertTrue(app.goStraight(to: "settings", until: app.navigationBars["Settings"]), "Settings didn't open")
-        // This app is the part with the icons, a short page
-        let part = app.buttons["settings-part-This app"].firstMatch
-        XCTAssertTrue(part.waitForExistence(timeout: 10), "no This app in Settings")
-        part.tap()
+        app.openSettingsSection("homeicons")
         let row = app.buttons["settings-homeicons"].firstMatch
         _ = row.waitForExistence(timeout: 5)
         for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
