@@ -20,6 +20,8 @@ final class CardStore {
     enum Title: Equatable { case now(String), gone, unread }
 
     @ObservationIgnored private weak var store: NexusStore?
+    /// the data it was last told to read (an editor that makes a card has no store of its own)
+    var data: NexusStore? { store }
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var watching = 0
