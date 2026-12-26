@@ -152,12 +152,30 @@ class WorkshopTests: XCTestCase {
         XCTAssertFalse(el("log-photo-waiting").exists, "it no longer waits")
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: strip)], timeout: 20), .completed, "the new photo joins the strip")
         shot("log-photos")
+        XCTAssertLessThan(orange(), 0.015, "the wheel is small on the page")
         strip.element(boundBy: 2).tap()
-        let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 15), "the photo full size")
-        sleep(1)
+        // Quick Look's bar and Done are in its own process, out of XCTest's reach (docs/ci-lessons.md, Nov 22): the screen itself says
+        // that the photo fills it, and a swipe down closes it
+        for _ in 0..<15 where orange() < 0.02 { sleep(1) }
+        XCTAssertGreaterThan(orange(), 0.02, "the photo full size")
         shot("photo-full")
-        done.tap()
+        app.swipeDown(velocity: .fast)
+        for _ in 0..<10 where orange() > 0.015 { sleep(1) }
+        XCTAssertLessThan(orange(), 0.015, "back on the page")
+        XCTAssertTrue(strip.firstMatch.isHittable, "the strip is there again")
+    }
+
+    /// how much of the screen is the orange of the photographed wheel (0 to 1)
+    private func orange() -> Double {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return 0 }
+        let w = 200, h = 200
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        guard let c = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var n = 0
+        for i in stride(from: 0, to: px.count, by: 4) where px[i] > 200 && px[i + 1] > 90 && px[i + 1] < 165 && px[i + 2] < 100 { n += 1 }
+        return Double(n) / Double(w * h)
     }
 
     /// a part he asked to have changed: Claude's version beside the old one, kept with Undo; and a new one asked for

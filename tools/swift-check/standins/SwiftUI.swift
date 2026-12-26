@@ -488,6 +488,7 @@ extension View {
   nonisolated public func scrollTargetBehavior(_ v: ScrollTargetBehaviorX) -> some View { M2() }
   nonisolated public func scrollPosition<I: Hashable>(id: Binding<I?>, anchor: UnitPoint? = nil) -> some View { M2() }
   nonisolated public func defaultScrollAnchor(_ v: UnitPoint?) -> some View { M2() }
+  nonisolated public func defaultScrollAnchor(_ v: UnitPoint?, for role: ScrollAnchorRole) -> some View { M2() }
   nonisolated public func navigationTitle(_ s: LocalizedStringKey) -> some View { M2() }
   @_disfavoredOverload nonisolated public func navigationTitle<S: StringProtocol>(_ s: S) -> some View { M2() }
   nonisolated public func navigationBarTitleDisplayMode(_ s: NavigationBarItem.TitleDisplayMode) -> some View { M2() }
@@ -703,3 +704,5 @@ extension View {
 }
 extension UIColor { public convenience init(_ color: Color) { self.init(white: 0, alpha: 1) } }
 public enum PopoverAttachmentAnchor { case rect(Anchor<CGRect>.Source), point(UnitPoint) }
+
+public struct ScrollAnchorRole: Hashable, Sendable { public static let initialOffset = Self(), sizeChanges = Self(), alignment = Self() }

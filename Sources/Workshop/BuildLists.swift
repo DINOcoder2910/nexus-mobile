@@ -368,6 +368,7 @@ struct BuildLog: View {
     @State private var log: [Projects.LogEntry]?
     @State private var text = ""
     @State private var kind = "progress"
+    @FocusState private var typing: Bool
     /// photos to go with the line, not saved yet
     @State private var photos: [UIImage] = TestHooks.logPhotos
     @State private var saving = false
@@ -377,7 +378,7 @@ struct BuildLog: View {
     var body: some View {
         List(plain: true) {
             VStack(alignment: .leading, spacing: 8) {
-                TextField("Log a step", text: $text, axis: .vertical).lineLimit(1...4).textFieldStyle(.kit).accessibilityIdentifier("build-log-box")
+                TextField("Log a step", text: $text, axis: .vertical).lineLimit(1...4).textFieldStyle(.kit).focused($typing).accessibilityIdentifier("build-log-box")
                 if !photos.isEmpty { PhotosWaiting(photos: $photos) }
                 HStack {
                     Picker("What kind of entry", selection: $kind) {
@@ -427,6 +428,8 @@ struct BuildLog: View {
                 let r = try await store.workshop("projLog", args)
                 text = ""
                 photos = []
+                // the keyboard stood over what was just logged
+                typing = false
                 store.reload()
                 store.didWrite(listChanged: true)
                 let undo = r["undo"]

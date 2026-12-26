@@ -70,10 +70,21 @@ struct LogPhotoStrip: View {
                         }
                     }
                 }
-                .defaultScrollAnchor(.trailing)
+                .modifier(NewestInSight())
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .quickLookPreview($shown, in: urls)
+        }
+    }
+}
+
+/// The strip opens at its newest photo; one that fits starts at the left, under its title.
+private struct NewestInSight: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.defaultScrollAnchor(.trailing).defaultScrollAnchor(.leading, for: .alignment)
+        } else {
+            content.defaultScrollAnchor(.trailing)
         }
     }
 }
