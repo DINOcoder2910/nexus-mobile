@@ -43,12 +43,12 @@ extension TestHooks {
     }
 
     /// something like a photo: soft light and a little grain
-    private static func photo(_ w: Int, _ h: Int) -> UIImage {
+    private static func photo(_ w: Int, _ h: Int, grain most: UInt32 = 9) -> UIImage {
         var r: UInt32 = 7
         var px = [UInt8](repeating: 255, count: w * h * 4)
         for y in 0..<h { for x in 0..<w {
             r = r &* 1_664_525 &+ 1_013_904_223
-            let grain = Int((r >> 24) % 9), i = (y * w + x) * 4
+            let grain = Int((r >> 24) % most), i = (y * w + x) * 4
             px[i] = UInt8(40 + x * 180 / w + grain); px[i + 1] = UInt8(200 - y * 120 / h + grain); px[i + 2] = UInt8(90 + (x + y) * 100 / (w + h) + grain)
         } }
         guard let p = CGDataProvider(data: Data(px) as CFData),
@@ -59,14 +59,15 @@ extension TestHooks {
 
     /// a photo written far heavier than it needs, with the layer an iPhone adds for HDR screens
     private static var brightPhoto: Data? {
-        guard let img = photo(1600, 1200).cgImage else { return nil }
+        // (faint grain at the top quality: clearly heavier than it needs, whatever the encoder keeps of the grain)
+        guard let img = photo(1600, 1200, grain: 4).cgImage else { return nil }
         let w = 400, h = 300, out = NSMutableData()
         let layer: [CFString: Any] = [
             kCGImageAuxiliaryDataInfoData: Data((0..<(w * h)).map { UInt8($0 % w * 255 / w) }) as CFData,
             kCGImageAuxiliaryDataInfoDataDescription: [kCGImagePropertyWidth: w, kCGImagePropertyHeight: h, kCGImagePropertyBytesPerRow: w, kCGImagePropertyPixelFormat: Int(kCVPixelFormatType_OneComponent8)] as [CFString: Any],
         ]
         guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(dest, img, [kCGImageDestinationLossyCompressionQuality: 0.99] as CFDictionary)
+        CGImageDestinationAddImage(dest, img, [kCGImageDestinationLossyCompressionQuality: 1.0] as CFDictionary)
         CGImageDestinationAddAuxiliaryDataInfo(dest, kCGImageAuxiliaryDataTypeHDRGainMap, layer as CFDictionary)
         return CGImageDestinationFinalize(dest) ? out as Data : nil
     }
@@ -93,7 +94,22 @@ extension TestHooks {
         writer.add(eye)
         guard writer.startWriting() else { return }
         writer.startSession(atSourceTime: .zero)
+        // (grain made once for each of the eight blocks' colours and copied in a run at a time: a pixel at a time, a Debug build took
+        // minutes over the film and the test never saw it)
         var r: UInt32 = 7
+        var grains: [[UInt32]] = []
+        for part in 0..<8 {
+            var run = [UInt32](repeating: 0, count: 4096)
+            for i in run.indices {
+                r = r &* 1_664_525 &+ 1_013_904_223
+                let block: UInt32 = UInt32(part) * 22, grain: UInt32 = (r >> 24) % 40
+                let v: UInt32 = 30 + block + grain
+                let g: UInt32 = v / 2 + 40, blue: UInt32 = 200 - v / 2
+                let rgb: UInt32 = (v << 16) | (g << 8) | blue
+                run[i] = rgb | 0xFF00_0000
+            }
+            grains.append(run)
+        }
         for n in 0..<frames {
             while !eye.isReadyForMoreMediaData, writer.status == .writing { try? await Task.sleep(nanoseconds: 5_000_000) }
             var made: CVPixelBuffer?
@@ -101,15 +117,16 @@ extension TestHooks {
             CVPixelBufferLockBaseAddress(b, [])
             if let base = CVPixelBufferGetBaseAddress(b)?.assumingMemoryBound(to: UInt32.self) {
                 let row = CVPixelBufferGetBytesPerRow(b) / 4
-                for y in 0..<h { for x in 0..<w {
-                    r = r &* 1_664_525 &+ 1_013_904_223
-                    let part: Int = (x / 80 + y / 80 * 3 + n / 4) % 8
-                    let block: UInt32 = UInt32(part) * 22, grain: UInt32 = (r >> 24) % 40
-                    let v: UInt32 = 30 + block + grain
-                    let g: UInt32 = v / 2 + 40, blue: UInt32 = 200 - v / 2
-                    let rgb: UInt32 = (v << 16) | (g << 8) | blue
-                    base[y * row + x] = rgb | 0xFF00_0000
-                } }
+                for y in 0..<h {
+                    for col in 0..<w / 80 {
+                        let part = (col + y / 80 * 3 + n / 4) % 8
+                        r = r &* 1_664_525 &+ 1_013_904_223
+                        let from = Int(r >> 16) % (4096 - 80)
+                        grains[part].withUnsafeBufferPointer { g in
+                            if let start = g.baseAddress { (base + y * row + col * 80).update(from: start + from, count: 80) }
+                        }
+                    }
+                }
             }
             CVPixelBufferUnlockBaseAddress(b, [])
             give.append(b, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: 30))

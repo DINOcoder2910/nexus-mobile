@@ -42,6 +42,10 @@ struct SidePaneScreen: View {
     let screen: SideScreen
     let close: () -> Void
 
+    private var closer: some View {
+        Button(action: close) { Image(systemName: "xmark") }.accessibilityLabel("Close this pane")
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -51,10 +55,20 @@ struct SidePaneScreen: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: close) { Image(systemName: "xmark") }
-                        .accessibilityLabel("Close this pane")
+                if screen != .today {
+                    ToolbarItem(placement: .topBarLeading) { closer }
                 }
+            }
+        }
+        // Today shows no bar in here (Dec 26: the pane had nothing to close it with), so its close button has a line of its own
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if screen == .today {
+                HStack {
+                    closer.buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                    Spacer()
+                }
+                .padding(.horizontal, 12).padding(.top, 4)
+                .background(Kit.page)
             }
         }
     }

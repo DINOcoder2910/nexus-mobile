@@ -94,7 +94,8 @@ class SecondScreenPrintPadTests: XCTestCase {
 
         // under a timer: still there, smaller than the clock
         let start = el("next-start")
-        if phone { for _ in 0..<4 where !start.isHittable { app.swipeDown(velocity: .slow) } }
+        // (Next up is far above the camera: swipe up to it from wherever the page was left, before looking further down)
+        if phone { for _ in 0..<12 where !(start.exists && start.isHittable) { app.swipeDown(velocity: .slow) } }
         scrollTo(start)
         if start.exists {
             start.tap()

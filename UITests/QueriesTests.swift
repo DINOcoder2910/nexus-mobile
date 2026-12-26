@@ -209,7 +209,9 @@ class QueriesTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 8), "no Undo send in the person's page")
         undo.tap()
         XCTAssertTrue(to.waitForExistence(timeout: 10), "Undo didn't bring the composer back")
-        XCTAssertTrue(((to.value as? String) ?? "").contains("asha@example.com"), "with what he wrote")
+        // (the address he typed comes back as a chip on the To line)
+        let back = app.buttons.matching(NSPredicate(format: "identifier == 'mail-to-chip' AND label CONTAINS ', asha@example.com'")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5) || ((to.value as? String) ?? "").contains("asha@example.com"), "with what he wrote")
         XCTAssertEqual(el("mail-from").label, "From hello@project.example", "still from the project's mailbox")
     }
 
