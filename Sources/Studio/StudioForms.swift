@@ -2,8 +2,8 @@ import NexusCore
 import SwiftUI
 import UIKit
 
-/// When he last looked at a form's answers on this device, by its folder. The laptop keeps its own look in share.json, beside the key its
-/// answers open with, so the app never writes there.
+/// When he last looked at a form's answers on this device, by its folder. The laptop says in form.json when he
+/// last looked there; the app never writes that file.
 enum StudioFormSeen {
     private static let key = "studio-form-seen"
 

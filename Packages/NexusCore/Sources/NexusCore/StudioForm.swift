@@ -1,13 +1,14 @@
 import Foundation
 
-/// A form or quiz from Studio as it is in `Studio/<folder>/`: `form.json` (its questions), `answers.json` (what was answered) and
-/// `share.json` (its link). What the answers come to is the laptop's own code (StudioFormCore); here is only what needs no rule of a
-/// form: which there are, how many answers are new, and putting one more answer in. `share.json` also holds the key the link's answers
-/// open with: it is never kept in a value here, shown, logged or written.
+/// A form or quiz from Studio as the laptop keeps it here, in `Studio/<id>/` (nexus docs/studio.md "Forms: `<data>/Studio/<id>/`"):
+/// `form.json` (the form, its project's name and its link), `answers.json` (what was answered) and the form's files, all written by the
+/// laptop alone; and `here/<device>.jsonl`, the answers filled in on each device, which that device alone adds to. The laptop takes those
+/// into its own answers; until it has, they are shown together with them. What the answers come to is the laptop's own code
+/// (StudioFormCore); here is only what needs no rule of a form.
 public struct StudioFormEntry: Equatable, Sendable, Identifiable {
     public enum Link: Equatable, Sendable {
         case none
-        /// there is a file, and it can't be read
+        /// form.json says there is one, and not where
         case broken
         /// `seen`: when he last looked at the answers on the laptop, in milliseconds
         case at(url: String, on: Bool, seen: Double)
@@ -37,14 +38,14 @@ public struct StudioFormEntry: Equatable, Sendable, Identifiable {
 public struct StudioFormFiles: Equatable, Sendable {
     public var entry: StudioFormEntry
     public var form: String
-    /// nil: nobody has answered yet
+    /// the laptop's answers with those it hasn't taken yet; nil: nobody has answered
     public var answers: String?
 }
 
 public enum StudioForms {
-    public struct Broken: LocalizedError {
+    public struct NotKept: LocalizedError {
         public init() {}
-        public var errorDescription: String? { "this form’s answers can’t be read on this device, so nothing was written over them." }
+        public var errorDescription: String? { "nothing can be added to this form on this device." }
     }
 
     /// Every form in the data folder, the one changed last first.
@@ -54,7 +55,7 @@ public enum StudioForms {
         return names.sorted().compactMap { read($0, root)?.entry }.sorted { $0.changed > $1.changed }
     }
 
-    /// A project's folder is named as he named it, spaces and all; nothing in it may lead out of Studio/.
+    /// Its folder is named by the laptop; nothing in it may lead out of Studio/.
     static func isFolder(_ id: String) -> Bool {
         !id.isEmpty && !id.hasPrefix(".") && !id.contains("/") && !id.contains("\\") && !id.contains("\0")
     }
@@ -64,8 +65,8 @@ public enum StudioForms {
         return root.appendingPathComponent(Studio.folder, isDirectory: true).appendingPathComponent(id, isDirectory: true)
     }
 
-    /// "Studio/Club survey/answers.json".
-    public static func answersPath(_ id: String) -> String { "\(Studio.folder)/\(id)/answers.json" }
+    /// "Studio/f1a2b3/here/ipad.jsonl": this device's own file, the only one of a form it writes.
+    public static func herePath(_ id: String, device: String) -> String { "\(Studio.folder)/\(id)/here/\(BoardHistory.deviceSlug(device)).jsonl" }
 
     public static func isForm(_ id: String, _ root: URL) -> Bool {
         guard let dir = folder(id, root) else { return false }
@@ -75,10 +76,12 @@ public enum StudioForms {
     public static func read(_ id: String, _ root: URL) -> StudioFormFiles? {
         guard let dir = folder(id, root), isForm(id, root) else { return nil }
         // a form.json that can't be read is still a form: its screen says so
-        let form: String = text(dir.appendingPathComponent("form.json")) ?? ""
+        let doc: JSONValue? = text(dir.appendingPathComponent("form.json")).flatMap { try? JSONValue.parse($0) }
+        let form: String = doc?["form"]?.object != nil ? (doc?["form"]?.text ?? "") : ""
         let file = dir.appendingPathComponent("answers.json")
         let there: Bool = FileManager.default.fileExists(atPath: file.path)
-        let answers: String? = there ? (text(file) ?? "") : nil
+        let mine = hereFiles(dir)
+        let answers: String? = together(there ? (text(file) ?? "") : nil, mine.flatMap { lines(text($0) ?? "") })
         var count: Int? = 0
         var came: [Double] = []
         if let answers {
@@ -91,11 +94,12 @@ public enum StudioForms {
         }
         let fm = FileManager.default
         let thumb = dir.appendingPathComponent("thumb.jpg")
-        let changed: [Date] = ["form.json", "answers.json"].compactMap { f in
-            (try? fm.attributesOfItem(atPath: dir.appendingPathComponent(f).path))?[.modificationDate] as? Date
+        let changed: [Date] = ([dir.appendingPathComponent("form.json"), file] + mine).compactMap { (u: URL) -> Date? in
+            (try? fm.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date
         }
-        let entry = StudioFormEntry(id: id, name: name(dir) ?? id, changed: changed.max() ?? .distantPast,
-                                    picture: fm.fileExists(atPath: thumb.path) ? thumb : nil, count: count, came: came, link: link(dir))
+        let name: String = doc?["project"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let entry = StudioFormEntry(id: id, name: name.isEmpty ? "A form" : name, changed: changed.max() ?? .distantPast,
+                                    picture: fm.fileExists(atPath: thumb.path) ? thumb : nil, count: count, came: came, link: link(doc?["link"]))
         return StudioFormFiles(entry: entry, form: form, answers: answers)
     }
 
@@ -104,40 +108,66 @@ public enum StudioForms {
         return String(decoding: d, as: UTF8.self)
     }
 
-    /// What the project calls itself, when that isn't its folder's name.
-    private static func name(_ dir: URL) -> String? {
-        guard let t = text(dir.appendingPathComponent("studio.json")), let v = try? JSONValue.parse(t),
-              let n = v["name"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty else { return nil }
-        return n
-    }
-
     /// The answers in the file that are whole enough to count, as the laptop's code counts them.
     static func list(_ text: String) -> [JSONValue]? {
         guard let v = try? JSONValue.parse(text), let l = v["list"]?.array else { return nil }
         return l.filter { $0["id"]?.string != nil && $0["at"]?.number != nil && $0["a"]?.object != nil }
     }
 
-    /// Only what may be shown leaves the file: the address people open, whether it takes answers, and when he last looked.
-    static func link(_ dir: URL) -> StudioFormEntry.Link {
-        let file = dir.appendingPathComponent("share.json")
-        guard FileManager.default.fileExists(atPath: file.path) else { return .none }
-        guard let t = text(file), let v = try? JSONValue.parse(t), let form = v["form"]?.string, let secret = v["secret"]?.string,
-              matches(form, "^[0-9a-f]{16}$"), matches(secret, "^[A-Za-z0-9_-]{43}$") else { return .broken }
-        return .at(url: "\(StudioRooms.site)/form#\(form).\(secret)", on: v["on"]?.bool == true, seen: v["seen"]?.number ?? 0)
+    /// The address people open, whether it takes answers, and when he last looked at the answers on the laptop.
+    static func link(_ v: JSONValue?) -> StudioFormEntry.Link {
+        guard let v, v.object != nil else { return .none }
+        guard let url = v["url"]?.string, url.hasPrefix("https://"), URL(string: url) != nil else { return .broken }
+        return .at(url: url, on: v["on"]?.bool == true, seen: v["seen"]?.number ?? 0)
     }
 
-    private static func matches(_ s: String, _ pattern: String) -> Bool { s.range(of: pattern, options: .regularExpression) != nil }
+    /// Every device's file of answers filled in there (a conflict copy or a file still coming is nobody's).
+    private static func hereFiles(_ dir: URL) -> [URL] {
+        let here = dir.appendingPathComponent("here", isDirectory: true)
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: here.path)) ?? []
+        return names.filter { $0.hasSuffix(".jsonl") && !$0.hasPrefix(".") && !$0.contains("(conflict") }.sorted().map { here.appendingPathComponent($0) }
+    }
 
-    /// answers.json with one more answer at its end; everything already in it stays as it is, and an answer that is there already is not
-    /// put in twice. `text` is the file as it is now (nil: there is none). A file that can't be read is left alone.
-    public static func adding(_ answer: String, to text: String?) throws -> String {
-        guard let new = try? JSONValue.parse(answer), let id = new["id"]?.string, !id.isEmpty, new["at"]?.number != nil, new["a"]?.object != nil else { throw Broken() }
-        let one: JSONValue = new.setting("from", .string("here"))
-        guard let text else { return JSONValue.object([("v", .number(1)), ("list", .array([one]))]).text + "\n" }
-        guard let v = try? JSONValue.parse(text), var l = v["list"]?.array else { throw Broken() }
-        if l.contains(where: { $0["id"]?.string == id }) { return text }
-        l.append(one)
-        return v.setting("list", .array(l)).text + "\n"
+    /// The answers in a device's file; a line that is only partly here is left for later.
+    static func lines(_ text: String) -> [JSONValue] {
+        text.split(separator: "\n").compactMap { (l: Substring) -> JSONValue? in
+            guard let v = try? JSONValue.parse(String(l)), isAnswer(v) else { return nil }
+            return v
+        }
+    }
+
+    private static func isAnswer(_ v: JSONValue) -> Bool { v["id"]?.string?.isEmpty == false && v["at"]?.number != nil && v["a"]?.object != nil }
+
+    /// The laptop's answers.json with the lines it hasn't taken yet, each answer once. `gone` in it are lines it took and he then deleted
+    /// (or that were no answer to this form): they stay away. A file that can't be read stays as it is, so that is said.
+    static func together(_ text: String?, _ lines: [JSONValue]) -> String? {
+        guard !lines.isEmpty else { return text }
+        var list: [JSONValue] = []
+        var had: Set<String> = []
+        var file: JSONValue = .object([("v", .number(1))])
+        if let text {
+            guard let v = try? JSONValue.parse(text), let l = v["list"]?.array else { return text }
+            file = v
+            list = l
+            for x in l { if let id = x["id"]?.string { had.insert(id) } }
+            for x in v["gone"]?.array ?? [] { if let id = x.string { had.insert(id) } }
+        }
+        let before: Int = list.count
+        for l in lines {
+            guard let id = l["id"]?.string, had.insert(id).inserted else { continue }
+            list.append(l.setting("from", .string("here")))
+        }
+        if list.count == before { return text }
+        return file.setting("list", .array(list)).text + "\n"
+    }
+
+    /// One person's answer as a line of this device's file: its id, when, how long it took and what they said.
+    public static func line(_ answer: String) throws -> String {
+        guard let v = try? JSONValue.parse(answer), isAnswer(v), let id = v["id"], let at = v["at"], let a = v["a"] else { throw NotKept() }
+        var out: [(String, JSONValue)] = [("id", id), ("at", at)]
+        if let secs = v["secs"], secs.number != nil { out.append(("secs", secs)) }
+        out.append(("a", a))
+        return JSONValue.object(out).text + "\n"
     }
 
     /// The kinds of file a form shows, and what a page calls them; nothing else of the project is handed to the page.

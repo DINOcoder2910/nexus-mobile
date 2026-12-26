@@ -52,11 +52,13 @@ final class StudioFormModel {
         return (files.form, got)
     }
 
-    /// One person's answer into answers.json as it is at this moment, whatever came in while they were filling it in.
+    /// One person's answer, added to this device's own file, the one file of a form it writes. The laptop takes it from there.
     func keep(_ answer: String) throws {
-        guard let store, canWrite else { throw StudioForms.Broken() }
-        let rel: String = StudioForms.answersPath(id)
-        try FolderAccess.change(store.folder.appendingPathComponent(rel)) { (had: String?) throws -> String in try StudioForms.adding(answer, to: had) }
+        guard let store, canWrite else { throw StudioForms.NotKept() }
+        let rel: String = StudioForms.herePath(id, device: BoardLog.device)
+        let file: URL = store.folder.appendingPathComponent(rel)
+        let line: String = try StudioForms.line(answer)
+        try FolderAccess.append(file, (StudioShelf.endsOpen(file) ? "\n" : "") + line)
         store.didWrite(touched: [rel])
     }
 }

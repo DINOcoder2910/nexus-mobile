@@ -81,7 +81,7 @@ class StudioFormPadTests: XCTestCase {
 
     func testAnswersAndLink() {
         start()
-        let tile = open("Club survey")
+        let tile = open("f-club")
         XCTAssertTrue(tile.label.contains("8 answers") && tile.label.contains("4 new answers"), "its card says: \(tile.label)")
         sleep(1)
         shot("1-page")
@@ -125,13 +125,13 @@ class StudioFormPadTests: XCTestCase {
 
         // looked at, they are not new any more
         back()
-        let again = open("Club survey")
+        let again = open("f-club")
         XCTAssertFalse(again.label.contains("new answer"), "still new after he looked: \(again.label)")
     }
 
     func testFillItIn() {
         start()
-        open("Circuits quiz").tap()
+        open("f-quiz").tap()
         XCTAssertTrue(button("form-fill").waitForExistence(timeout: 12), "no Fill it in")
         XCTAssertTrue(any("form-link-line").label.contains("Not shared yet"), any("form-link-line").label)
         shot("7-quiz")
@@ -169,25 +169,25 @@ class StudioFormPadTests: XCTestCase {
 
     func testNoneAndBrokenInDark() {
         start(["-NexusTestDark"])
-        open("Not asked yet").tap()
+        open("f-none").tap()
         XCTAssertTrue(any("form-none").waitForExistence(timeout: 12), "no words for a form nobody answered")
         XCTAssertTrue(button("form-fill").exists)
         shot("11-none-dark")
         back()
-        let broken = open("Half a file")
+        let broken = open("f-half")
         XCTAssertTrue(broken.label.contains("can’t be read"), broken.label)
         broken.tap()
         XCTAssertTrue(any("form-answers-broken").waitForExistence(timeout: 12), "a broken file isn't said")
-        XCTAssertFalse(button("form-fill").exists, "it would write over a file it can't read")
+        XCTAssertFalse(button("form-fill").exists, "it takes answers for a form whose answers can't be read")
         back()
-        open("Club survey").tap()
+        open("f-club").tap()
         XCTAssertTrue(any("form-count").waitForExistence(timeout: 12))
         shot("12-answers-dark")
     }
 
     func testLargeText() {
         start(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
-        open("Club survey").tap()
+        open("f-club").tap()
         XCTAssertTrue(any("form-count").waitForExistence(timeout: 12))
         shot("13-large-text")
         reach(any("form-card-come"), "no results at large text")

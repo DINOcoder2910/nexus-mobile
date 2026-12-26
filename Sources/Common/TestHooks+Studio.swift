@@ -77,27 +77,28 @@ extension TestHooks {
     }
 
     /// `-NexusTestStudioForms <folder>` (UITests/StudioForm, StudioFormTests): a survey with a link and new answers, a quiz without one,
-    /// one nobody has answered, and one whose answers can't be read. The link leads nowhere and its key is a word.
+    /// one nobody has answered, and one whose answers can't be read. The link leads nowhere.
     private static func studioForms(_ store: NexusStore, _ root: URL, from: URL) {
         let fm = FileManager.default
         StudioFormSeen.forget()
         func put(_ rel: String, _ text: String) { try? FolderAccess.write(root.appendingPathComponent(rel), text) }
         func copy(_ name: String, _ rel: String) { try? fm.copyItem(at: from.appendingPathComponent(name), to: root.appendingPathComponent(rel)) }
-        func form(_ folder: String, _ name: String, answered: Bool) {
+        func form(_ folder: String, _ project: String, _ name: String, answered: Bool, link: String = "null") {
             do {
                 try fm.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
-                try fm.copyItem(at: from.appendingPathComponent("studioform-\(name).json"), to: root.appendingPathComponent("\(folder)/form.json"))
+                let form: String = try String(contentsOf: from.appendingPathComponent("studioform-\(name).json"), encoding: .utf8)
+                put("\(folder)/form.json", "{\"v\":1,\"project\":\"\(project)\",\"form\":\(form),\"at\":1798000000000,\"link\":\(link)}")
             } catch { store.problem = "The test's form isn't readable: \(error.localizedDescription)" }
             copy("studioform-\(name).jpg", "\(folder)/thumb.jpg")
             if answered { copy("studioform-\(name)-answers.json", "\(folder)/answers.json") }
         }
-        form("Club survey", "club", answered: true)
         // (he last looked after the first four of its eight answers)
-        put("Club survey/share.json", #"{"v":1,"form":"0123456789abcdef","secret":"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ","key":"none","on":true,"at":1798000000000,"seen":1798010800000}"#)
-        form("Circuits quiz", "quiz", answered: true)
-        form("Not asked yet", "club", answered: false)
-        form("Half a file", "quiz", answered: false)
-        put("Half a file/answers.json", "{\"v\":1,\"list\":[")
+        form("f-club", "Club survey", "club", answered: true,
+             link: #"{"url":"https://nexus.halfsoldered.com/form#0123456789abcdef.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ","on":true,"seen":1798010800000}"#)
+        form("f-quiz", "Circuits quiz", "quiz", answered: true)
+        form("f-none", "Not asked yet", "club", answered: false)
+        form("f-half", "Half a file", "quiz", answered: false)
+        put("f-half/answers.json", "{\"v\":1,\"list\":[")
         store.reload()
     }
 }
