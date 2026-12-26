@@ -29,7 +29,7 @@ struct SyncSettings: View {
         Section {
             LabeledContent("Hub address") {
                 TextField("Hub address", text: Binding(get: { sync.hubAddress }, set: { sync.setHubAddress($0) }),
-                          prompt: Text("http://100.x.y.z:8743"))
+                          prompt: Text(verbatim: "http://100.x.y.z:8743"))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
