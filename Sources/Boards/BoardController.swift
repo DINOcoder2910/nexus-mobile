@@ -93,7 +93,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var pdfs: [String: PdfPrintout] = [:]
     var itemViews: [String: UIView] = [:]
     var textSizes: [String: CGSize] = [:]
-    var selected: String? { didSet { showSelection(); updateBar(); paintLinks() } }
+    var selected: String? { didSet { sectionPicked(oldValue); showSelection(); updateBar(); paintLinks() } }
 
     var offset = CGPoint(x: 1200, y: 1200)
     let pad: CGFloat = 1200
@@ -115,6 +115,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let live = LiveState()
     /// the cards on it: their notes, their views (BoardController+Cards.swift)
     let cards = CardsOnBoard()
+    /// the tinted boxes that group things (BoardController+Sections.swift)
+    let sections = SectionsOnBoard()
     var strokeCount = 0
     /// The stroke you wrote last (board coordinates) and when: the tutor's point and ask (circle something, then ask about "this").
     var lastStroke: (box: CGRect, at: Date, asked: Bool)?
@@ -256,6 +258,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         overWorld.isUserInteractionEnabled = false
         view.insertSubview(overWorld, aboveSubview: canvas)
         setUpCards()
+        setUpSections()
 
         if !openInBackground() { load() }
         canvas.delegate = self
@@ -426,6 +429,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         loadProblem = r.problem
         stamps = r.stamps
         ledger = r.ledger
+        sectionsRead(firstLook: r.firstLook)
         offset = r.offset
         shifting = true
         canvas.drawing = r.drawing
@@ -460,6 +464,13 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     func box(of it: BoardItem) -> CGRect {
+        let b: CGRect = restingBox(of: it)
+        // (on the move with others: where it is now)
+        if let d = moverDrag, d.ids.contains(it.id) { return b.offsetBy(dx: d.by.x, dy: d.by.y) }
+        return b
+    }
+
+    private func restingBox(of it: BoardItem) -> CGRect {
         if it.type == "pdf", let p = pdfs[it.id] { return p.box }
         if it.type == "mark" { return markBoxes[it.id] ?? CGRect(x: it.x, y: it.y, width: MarkView.size, height: MarkView.size) }
         return boardBox(it, textSize: textSizes[it.id])
@@ -566,6 +577,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
                 v.frame.origin = CGPoint(x: it.x + offset.x, y: it.y + offset.y)
             case BoardCards.type:
                 drawCard(it)
+            case BoardSections.type:
+                break // drawn below, once everything that can be in one is laid out
             case "mark":
                 break // placed below, once the blocks they sit on are laid out
             case "tape":
@@ -582,6 +595,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         markTextOnPages()
         placeBlankCovers()
         cardsDrawn()
+        drawSections()
         showSelection()
         updateContentSize()
         syncWorld()
@@ -592,8 +606,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     func showSelection() {
         guard let id = selected, let it = content.items.first(where: { $0.id == id }) else {
             selection.isHidden = true
+            placeSectionTools()
             return
         }
+        placeSectionTools()
+        if BoardSections.isSection(it) { selection.isHidden = true; return } // (its own handles)
         selection.isHidden = false
         selection.resizable = it.type != "pdf" && !readOnly
         selection.show(box(of: it).offsetBy(dx: offset.x, dy: offset.y), zoom: canvas.zoomScale)
@@ -643,6 +660,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         }
         writing?.place()
         cardsFollowView()
+        sectionsFollowView()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
         placeLassoGrips()
@@ -672,6 +690,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         let z = canvas.zoomScale
         for v in itemViews.values { (v as? TextBlockView)?.setRenderScale(z) }
         sharpenCards()
+        sharpenSections()
     }
 
     /// Something near the left or top edge: move everything right or down and scroll by the same amount, so nothing moves on screen.
@@ -732,6 +751,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             if !growIfNeeded(b) { updateContentSize(b) }
         }
         changed()
+        if landed, !sections.shut.isEmpty, let k = strokes.last {
+            // written where a folded section is: it opens, or the new ink would be hidden with the rest
+            let b: CGRect = k.renderBounds.offsetBy(dx: -offset.x, dy: -offset.y)
+            DispatchQueue.main.async { [weak self] in self?.openFold(at: CGPoint(x: b.midX, y: b.midY)) }
+        }
     }
 
     // MARK: saving

@@ -35,7 +35,7 @@ import NexusCore
         "booklet": ("Data booklet", "book.pages"), "tutor": ("Tutor", "sparkles"), "tools": ("Study tools", "flask"),
         "syllabus": ("Syllabus", "list.bullet.rectangle"), "read": ("Read aloud", "speaker.wave.2"),
         "link": ("Link things", "link"), "links": ("Show links", "point.3.connected.trianglepath.dotted"),
-        "card": ("Card", "note.text"), "image": ("Image", "photo"), "pdf": ("PDF printout", "doc.richtext"), "scan": ("Scan a handout", "doc.viewfinder"),
+        "card": ("Card", "note.text"), "section": ("Section", "square.dashed"), "image": ("Image", "photo"), "pdf": ("PDF printout", "doc.richtext"), "scan": ("Scan a handout", "doc.viewfinder"),
         "question": ("Mark as question", "questionmark.circle"), "cards": ("Picture cards", "rectangle.on.rectangle.angled"),
         "blank": ("Blank out", "eraser"), "newpage": ("New page", "doc.badge.plus"), "cards-panel": ("Cards", "rectangle.stack"), "ruler": ("Ruler", "ruler"),
         "ring": ("Quick ring", "circle.circle"),
@@ -71,6 +71,7 @@ extension BoardController {
         case "image": return insert("Image")
         case "pdf": return insert("PDF printout")
         case "card": return insert("Card")
+        case "section": return insert("Section")
         case "scan": return insert("Scan a handout")
         case "question": return insert("Mark as question")
         case "cards": return insert("Picture cards")

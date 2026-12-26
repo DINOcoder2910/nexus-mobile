@@ -236,6 +236,7 @@ extension BoardController {
         if let id = selected, !st.items.contains(where: { $0.id == id }) { selected = nil }
         shifting = true
         canvas.drawing = ledger.drawing(st.strokes, offset: offset)
+        sections.inkKey = nil
         strokeCount = canvas.drawing.strokes.count
         shifting = false
         noteInk()
@@ -250,6 +251,7 @@ extension BoardController {
         shifting = true
         canvas.drawing = PKDrawing(strokes: pk)
         shifting = false
+        sections.allOpen = true // (the film shows what folds would hide)
         if itemsChanged {
             content.items = items
             content.texts = texts

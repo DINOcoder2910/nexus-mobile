@@ -254,6 +254,7 @@ extension BoardController {
     func redrawStrokes() {
         shifting = true
         canvas.drawing = ledger.drawing(content.strokes, offset: offset)
+        sections.inkKey = nil
         strokeCount = canvas.drawing.strokes.count
         shifting = false
         noteInk()

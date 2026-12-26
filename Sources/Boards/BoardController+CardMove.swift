@@ -165,7 +165,7 @@ extension BoardController {
     private func liftedCard(at p: CGPoint) -> BoardItem? {
         let z: CGFloat = canvas.zoomScale
         let q = CGPoint(x: p.x / z - offset.x, y: p.y / z - offset.y)
-        guard let it = hitItem(q, pdf: false), BoardCards.isCard(it) else { return nil }
+        guard !overSectionTitle(q), let it = hitItem(q, pdf: false), BoardCards.isCard(it) else { return nil }
         return it
     }
 
@@ -187,6 +187,7 @@ extension BoardController {
         guard !readOnly, cards.move == nil, let v = cards.views[it.id] else { return }
         if selected != it.id { selected = it.id }
         cards.move = CardMove(it, view: v, grab: grab, finger: finger, board: self)
+        beginLanding(landingThings(items: [it.id]), moving: [it.id])
         moveCard(to: finger)
     }
 
@@ -215,6 +216,7 @@ extension BoardController {
             m.place(at: at)
         }
         if BoardCards.linesUp(s.guides, since: was) { m.felt() }
+        moveLanding(dx: x - m.start.x, dy: y - m.start.y)
         drawCardLines(m)
         showSelection()
         paintLinks()
@@ -288,6 +290,7 @@ extension BoardController {
         guard let m = cards.move else { return }
         cards.move = nil
         m.flat()
+        defer { endLanding(keep: false) } // (called off, or where it was)
         guard let i = content.items.firstIndex(where: { $0.id == m.id }) else { m.end(); return }
         var it: BoardItem = content.items[i]
         if keep {
@@ -303,6 +306,7 @@ extension BoardController {
         guard it.x != m.start.x || it.y != m.start.y else { return }
         growThenUndo { [weak self] in self?.registerItemsUndo(m.before, "Move") }
         changed()
+        endLanding(keep: keep)
     }
 
     /// The board grows if something is near its top or left edge now, then `register` puts the change's Undo step in. Growing drops every

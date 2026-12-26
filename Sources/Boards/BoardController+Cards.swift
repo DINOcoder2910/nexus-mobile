@@ -501,7 +501,7 @@ final class CardsSpoken: UIView {
             var out: [Spoken] = []
             var now: [String: Spoken] = [:]
             for it in board.cardItems.sorted(by: { ($0.y, $0.x) < ($1.y, $1.x) }) {
-                guard let v = board.cards.views[it.id], v.near else { continue }
+                guard let v = board.cards.views[it.id], v.near, !board.sections.away.contains(it.id) else { continue }
                 let e: Spoken = kept[it.id] ?? Spoken(accessibilityContainer: self)
                 e.board = board
                 e.id = it.id
@@ -509,7 +509,7 @@ final class CardsSpoken: UIView {
                 out.append(e)
             }
             kept = now
-            return out + board.sourceSpoken(in: self)
+            return out + board.sourceSpoken(in: self) + board.sectionSpoken(in: self)
         }
         set {}
     }

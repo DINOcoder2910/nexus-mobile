@@ -67,7 +67,10 @@ extension BoardController: UIEditMenuInteractionDelegate {
     /// Touch and hold: pick what is there and show its menu; nothing on empty board.
     func showHoldMenu(_ g: UIGestureRecognizer) {
         let p = boardPoint(g)
-        if let it = hitItem(p, pdf: true) {
+        if overSectionTitle(p), let t = sectionTab(at: p) {
+            selected = t.item.id
+            holdTarget = .menu(sectionMenu(t.item))
+        } else if let it = hitItem(p, pdf: true) {
             selected = it.id
             holdTarget = .item(it.id)
         } else if let ink = inkCluster(at: p) {

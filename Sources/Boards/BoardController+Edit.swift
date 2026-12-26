@@ -105,11 +105,12 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         if g.name == "cardLift" { return !readOnly && !palmQuiet && writing == nil && cards.move == nil }
         guard g.name == "itemPan", let pan = g as? UIPanGestureRecognizer else { return true }
         if links.mode { return linkPanShouldBegin(pan) }
-        guard !readOnly, let id = selected, let it = content.items.first(where: { $0.id == id }) else { return false }
         let z = canvas.zoomScale
         let t = pan.translation(in: canvas)
         let now = boardPoint(pan)
         let start = CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
+        if let section = sectionPanShouldBegin(start) { return section } // BoardController+Sections.swift
+        guard !readOnly, let id = selected, let it = content.items.first(where: { $0.id == id }) else { return false }
         let b = box(of: it)
         if it.type != "pdf", hypot(start.x - (b.maxX + 4 / z), start.y - (b.maxY + 4 / z)) < 24 / z { return true }
         return b.insetBy(dx: -8 / z, dy: -8 / z).contains(start)
@@ -119,7 +120,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     func hitItem(_ p: CGPoint, pdf: Bool) -> BoardItem? {
         let z = canvas.zoomScale
         let order = ["text": 0, "card": 0, "shape": 1, "image": 2, "tool": 2, "pdf": 3]
-        let items = content.items.filter { !BoardLinks.isLink($0) && (pdf || $0.type != "pdf") }.sorted { (order[$0.type] ?? 9, $1.id) < (order[$1.type] ?? 9, $0.id) }
+        let items = content.items.filter { !BoardLinks.isLink($0) && !BoardSections.isSection($0) && !sections.away.contains($0.id) && (pdf || $0.type != "pdf") }.sorted { (order[$0.type] ?? 9, $1.id) < (order[$1.type] ?? 9, $0.id) }
         return items.first { box(of: $0).insetBy(dx: -6 / z, dy: -6 / z).contains(p) }
     }
 
@@ -132,6 +133,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         let p = boardPoint(g)
         if recordingTap(p) { return }
         if links.mode { linkTapped(p); return }
+        if sectionTapped(p) { return }
         if cardFootTapped(p) { return }
         guard let it = hitItem(p, pdf: false) else { selected = nil; return }
         tapItem(it, at: p)
@@ -166,6 +168,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
 
     @objc func panned(_ g: UIPanGestureRecognizer) {
         if links.mode || links.band != nil { linkPanned(g); return }
+        if sectionPanned(g) { return }
         let z = canvas.zoomScale
         switch g.state {
         case .began:
@@ -177,12 +180,14 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             let resize = it.type != "pdf" && hypot(start.x - (b.maxX + 4 / z), start.y - (b.maxY + 4 / z)) < 24 / z
             if !resize, BoardCards.isCard(it) { beginCardMove(it, grab: start, finger: g.location(in: view)); return }
             drag = Drag(id: id, resize: resize, start: it, startSize: textSizes[id] ?? b.size, before: (content.items, content.texts))
+            if !resize { beginLanding(landingThings(items: [id]), moving: [id]) }
         case .changed:
             if cards.move != nil { moveCard(to: g.location(in: view)); return }
             guard let d = drag, let i = content.items.firstIndex(where: { $0.id == d.id }) else { return }
             let t = g.translation(in: canvas)
             let dx = Double(t.x / z), dy = Double(t.y / z)
             content.items[i] = d.resize ? resized(d, dx, dy) : d.start.with("x", .number(d.start.x + dx)).with("y", .number(d.start.y + dy))
+            if !d.resize { moveLanding(dx: dx, dy: dy) }
             if !d.resize, d.start.type == "pdf" { movePageBlocks(of: d.id, from: d.before.0, dx: dx, dy: dy) }
             rebuildItems()
         case .ended, .cancelled, .failed:
@@ -199,6 +204,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             followInkMarks() // ink attached to the block's words moves with it
             growIfNeeded()
             changed()
+            endLanding(keep: g.state == .ended)
         default:
             break
         }
@@ -239,6 +245,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         rebuildItems()
         growIfNeeded()
         changed()
+        if !sections.away.isEmpty { openFolds(over: Set(content.items.map(\.id)).subtracting(before.0.map(\.id))) }
     }
 
     func registerItemsUndo(_ snap: ([BoardItem], [String: String]), _ name: String) {
@@ -318,6 +325,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         var out: [InsertChoice] = [
             InsertChoice(title: "Text", symbol: "textformat") { [weak self] in self?.insertText() },
             InsertChoice(title: "Card", symbol: "note.text") { [weak self] in self?.pickCard() },
+            InsertChoice(title: "Section", symbol: "square.dashed") { [weak self] in self?.insertSection() },
             InsertChoice(title: "Paste a link", symbol: "link") { [weak self] in self?.pasteLink() },
             InsertChoice(title: "Image…", symbol: "photo") { [weak self] in self?.pickImage() },
             InsertChoice(title: "PDF printout…", symbol: "doc.richtext") { [weak self] in self?.pickPdf() },

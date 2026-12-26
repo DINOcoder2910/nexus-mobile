@@ -221,6 +221,7 @@ final class BoardRecorder {
         current = nil
         hidden = nil
         for v in board.itemViews.values { v.isHidden = false }
+        board.drawSections() // (what a folded section hides stays away)
         board.shifting = true
         board.canvas.drawing = board.ledger.drawing(board.content.strokes, offset: board.offset)
         board.strokeCount = board.canvas.drawing.strokes.count

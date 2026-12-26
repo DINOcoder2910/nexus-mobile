@@ -350,6 +350,9 @@ final class PdfPrintout {
         }
     }
 
+    /// Its pages as drawn, for moving them as they are.
+    var pieces: [UIView] { views.map(\.outer) }
+
     func remove() {
         closeUpWork?.cancel()
         dropCloseUps()
