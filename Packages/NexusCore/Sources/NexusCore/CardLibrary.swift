@@ -114,6 +114,11 @@ public enum CardsPlace: Hashable, Codable, Sendable {
     }
 }
 
+extension CardsPlace {
+    /// a card is dropped here and gets this tag
+    public var tag: String? { if case .tag(let t) = self { return t }; return nil }
+}
+
 /// One command to the backend that changes cards, tags or views.
 public struct CardCommand: Equatable {
     public let cmd: String
@@ -175,6 +180,7 @@ public struct CardLibrary: Equatable {
                     if let at { if empty { cards[i].props.remove(at: at) } else { cards[i].props[at].value = value } } else if !empty { cards[i].props.append((name: name, value: value)) }
                 }
             }
+        case "brainRemove": cards.removeAll { $0.id == a["id"]?.string }
         case "viewSave", "viewRemove":
             let name = a["tag"]?.string ?? "", at = tags.firstIndex { Self.same($0.name, name) }
             if !name.isEmpty && at == nil { return }
@@ -201,7 +207,9 @@ public struct CardUndoStep: Equatable {
     var now: JSONValue
 
     public static func read(_ answer: JSONValue) -> [CardUndoStep] {
-        (answer["undo"]?.array ?? []).compactMap { u in u["path"]?.string.map { CardUndoStep(path: $0, text: u["text"] ?? .null, now: u["now"] ?? .null) } }
+        // (`brainRemove` answers the file it took away: nothing is there now)
+        if answer["undo"] == nil, let p = answer["path"]?.string, let t = answer["text"], t.string != nil { return [CardUndoStep(path: p, text: t, now: .null)] }
+        return (answer["undo"]?.array ?? []).compactMap { u in u["path"]?.string.map { CardUndoStep(path: $0, text: u["text"] ?? .null, now: u["now"] ?? .null) } }
     }
     /// Several changes' undos as one: a file changed twice goes back to before the first, checked against what the last one wrote.
     public static func join(_ lists: [[CardUndoStep]]) -> [CardUndoStep] {
