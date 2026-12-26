@@ -145,8 +145,8 @@ final class BoardSplitController: UIViewController {
     }
 
     /// A PDF in the second pane, from its start or from a page and how far down it (a markscheme at a question's answer).
-    func showPDF(_ url: URL, title: String, at: (page: Int, y: Double)? = nil) {
-        show(PdfPaneController(url: url, title: title, at: at, onClose: { [weak self] in self?.closeSide() }))
+    func showPDF(_ url: URL, title: String, at: (page: Int, y: Double)? = nil, card: CardNote? = nil) {
+        show(PdfPaneController(url: url, title: title, at: at, card: card, onClose: { [weak self] in self?.closeSide() }))
     }
 
     /// Today or the Calendar in the second pane (the app's own screen, with its own navigation).
@@ -196,11 +196,14 @@ final class PdfPaneController: UIViewController {
     let start: (page: Int, y: Double)?
     private let pdf = PDFView()
     private var went = false
+    /// the card it was opened from: its words are lit for a moment
+    private let card: CardNote?
 
-    init(url: URL, title: String, at start: (page: Int, y: Double)? = nil, onClose: @escaping () -> Void) {
+    init(url: URL, title: String, at start: (page: Int, y: Double)? = nil, card: CardNote? = nil, onClose: @escaping () -> Void) {
         self.url = url
         self.onClose = onClose
         self.start = start
+        self.card = card
         super.init(nibName: nil, bundle: nil)
         self.title = title
     }
@@ -211,6 +214,19 @@ final class PdfPaneController: UIViewController {
         guard !went, let s = start, pdf.bounds.height > 0 else { return }
         went = true
         go(page: s.page, y: s.y)
+        if let card { light(card, page: s.page) }
+    }
+
+    /// The passage a card was made from, brought into view and lit (as PdfCards.show does in Nexus PDF).
+    private func light(_ c: CardNote, page: Int) {
+        guard let p = pdf.document?.page(at: page), let text = p.string,
+              let r = PdfHighlight.range(of: BoardCards.quoteOf(c.text), in: text), let sel = p.selection(for: r) else { return }
+        sel.color = Kit.ui.accent.withAlphaComponent(0.4)
+        DispatchQueue.main.async { [pdf] in
+            pdf.go(to: sel)
+            pdf.highlightedSelections = [sel]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { pdf.highlightedSelections = nil }
+        }
     }
 
     /// To a page (from 0) and how far down it (0 to 1): the line there a little under the top
