@@ -42,7 +42,9 @@ class TranslateTests: XCTestCase {
     /// Scrolls the sheet until `id` can be tapped.
     private func reach(_ id: String) -> XCUIElement {
         let x = el(id)
-        for _ in 0..<8 where !(x.exists && x.isHittable) { app.collectionViews.allElementsBoundByIndex.last?.swipeUp(velocity: .slow) }
+        // (by points in the middle of the window, where the sheet is: "the last list" isn't always the sheet's)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        for _ in 0..<10 where !(x.exists && x.isHittable) { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1) }
         XCTAssertTrue(x.waitForExistence(timeout: 5), "no \(id)")
         return x
     }
@@ -138,18 +140,16 @@ class TranslateTests: XCTestCase {
         let button = app.buttons["feedback-button"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15), "no App feedback button")
         button.tap()
-        let field = app.textFields["feedback-input"].exists ? app.textFields["feedback-input"] : app.textViews["feedback-input"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "the feedback sheet didn't open")
-        field.tap()
-        field.typeText("Thanks")
-        field.press(forDuration: 1.0)
-        let all = app.menuItems["Select All"].firstMatch
-        if all.waitForExistence(timeout: 5) { all.tap() }
+        XCTAssertTrue(wordsBox("feedback-input", app).waitForExistence(timeout: 10), "the feedback sheet didn't open")
+        // (the box is the text editor, a web view: two taps pick its one word, with the menu)
+        writeWords("Thanks", in: "feedback-input", app)
+        XCTAssertTrue(boxHolds("Thanks", in: "feedback-input", app), "the word didn't reach the box")
+        app.webViews["feedback-input"].firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: 16)).doubleTap()
         // the row of menu items has the first few; its arrow opens them all as a list, where they are buttons (as ReadAloudTests)
         let named = NSPredicate(format: "label == 'Translate in Nexus'")
         var row = app.menuItems.matching(named).firstMatch
         if !row.waitForExistence(timeout: 3) {
-            for more in [app.buttons["Show more items"].firstMatch, app.menuItems["Show more items"].firstMatch] where more.exists && more.isHittable { more.tap(); break }
+            app.tapEditMenuArrow()
             if !row.waitForExistence(timeout: 2) { row = app.buttons.matching(named).firstMatch; _ = row.waitForExistence(timeout: 2) }
         }
         shot("menu")
