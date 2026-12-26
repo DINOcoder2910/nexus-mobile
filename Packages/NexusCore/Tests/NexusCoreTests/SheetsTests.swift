@@ -45,7 +45,6 @@ final class SheetsTests: XCTestCase {
             XCTAssertEqual(f.level, s(want["level"]), name)
             XCTAssertEqual(f.kind, s(want["kind"]), name)
         }
-        for r in rows("kindOf") { XCTAssertEqual(StudySheets.kindOf(s(r[0])!, s(r[1])!), s(r[2]), "\(r)") }
         for r in rows("fileRole") { XCTAssertEqual(StudySheets.fileRole(s(r[0])!), s(r[1]), s(r[0])!) }
         for r in rows("unitOfFolder") {
             let u = StudySheets.unitOfFolder(s(r[0])!)
@@ -54,7 +53,6 @@ final class SheetsTests: XCTestCase {
         for r in rows("codesIn") { XCTAssertEqual(StudySheets.codesIn(s(r[0])!), strs(r[1]), s(r[0])!) }
         for r in rows("codesFromTitle") { XCTAssertEqual(StudySheets.codesFromTitle(s(r[0])!), strs(r[1]), s(r[0])!) }
         for r in rows("stemOf") { XCTAssertEqual(StudySheets.stemOf(s(r[0])!), s(r[1]), s(r[0])!) }
-        for r in rows("splitTop") { XCTAssertEqual(StudySheets.splitTop(s(r[0])!), strs(r[1]), s(r[0])!) }
         for r in rows("safeName") { XCTAssertEqual(StudySheets.safeName(s(r[0])!), s(r[1]), s(r[0])!) }
         for r in rows("sheetFolderName") {
             let p = r[0]

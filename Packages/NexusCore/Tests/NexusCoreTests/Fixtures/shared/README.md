@@ -50,6 +50,9 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 - `capture-project/cases.json`: an idea or a Keep from the capture box goes to a project's log when its words name the project, and asks
   which project when it is about a talk, a meeting or "the project" and names none (`renderer/src/ideas.js` `captureProject`, NexusCore
   `Ideas.captureProject`). Both capture cases are also the core's (`ideas.rs`), which is what NexusCore calls.
+- `study/cases.json`: a memorize deck read and asked, typed answers, review.yaml read and written back byte for byte (a damaged one is
+  refused, never read as empty), units and the practice sheets: what `renderer/src/studydeck.js` and `studysheets.js` answer (written
+  once from them), the core's `study/` too, which NexusCore's Study*.swift call.
 - `ideas/cases.json`: nexus-ideas.yaml read, written back byte for byte, each edit, what a screen shows, the prompt for sorting a batch,
   Claude's answer put on the list and a conflict copy folded in: what `renderer/src/ideas.js` answers (written once from it), the core's
   `ideas.rs` too, which NexusCore's `Ideas.swift` calls. `"@big"` as a text is `lists.big`; no `written` means nothing changes.
