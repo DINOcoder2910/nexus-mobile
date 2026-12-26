@@ -83,6 +83,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         if pdfAppCheck { pdfApp(store); return }
+        if pdfCardsCheck { pdfCards(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestWorkshop") { workshopBuild(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPrinter") { printerFiles(store); return }
         if myToolsDemo { myTools(store); return }
