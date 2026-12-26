@@ -38,7 +38,7 @@ import NexusCore
         "card": ("Card", "note.text"), "section": ("Section", "square.dashed"), "mindmap": ("Mind map", "point.3.connected.trianglepath.dotted"),
         "board": ("Board", "rectangle.on.rectangle"), "image": ("Image", "photo"), "pdf": ("PDF printout", "doc.richtext"), "scan": ("Scan a handout", "doc.viewfinder"),
         "question": ("Mark as question", "questionmark.circle"), "cards": ("Picture cards", "rectangle.on.rectangle.angled"),
-        "blank": ("Blank out", "eraser"), "newpage": ("New page", "doc.badge.plus"), "cards-panel": ("Cards", "rectangle.stack"), "ruler": ("Ruler", "ruler"),
+        "blank": ("Blank out", "eraser"), "newpage": ("New page", "doc.badge.plus"), "cards-panel": ("Cards", "rectangle.stack"), "contents": ("Contents", "list.bullet"), "minimap": ("Minimap", "map"), "ruler": ("Ruler", "ruler"),
         "ring": ("Quick ring", "circle.circle"),
     ]
 
@@ -80,6 +80,8 @@ extension BoardController {
         case "cards": return insert("Picture cards")
         case "blank": return insert("Blank out")
         case "newpage": return insert("New page")
+        case "contents": return extraButton("list.bullet", "Contents", tinted: contentsList != nil) { [weak self] in self?.toggleBoardContents() }
+        case "minimap": return Device.isPhone ? nil : extraButton("map", "Minimap", tinted: BoardMinimap.on) { [weak self] in self?.flipMinimap() }
         case "cards-panel":
             return readOnly ? nil : extraButton("rectangle.stack", "Cards", tinted: cards.list != nil) { [weak self] in self?.toggleCardsList() }
         case "ruler":

@@ -121,6 +121,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let maps = MindMapsOnBoard()
     /// the boards on this board (BoardController+BoardOnBoard.swift)
     let boards = BoardsOnBoard()
+    /// finding your way (BoardContentsPanel.swift, BoardMinimap.swift)
+    var contentsList: BoardContentsList?
+    var minimap: BoardMinimap?
     var strokeCount = 0
     /// The stroke you wrote last (board coordinates) and when: the tutor's point and ask (circle something, then ask about "this").
     var lastStroke: (box: CGRect, at: Date, asked: Bool)?
@@ -613,6 +616,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         cardsDrawn()
         drawSections()
         lookAtBoards()
+        minimap?.changed()
         showSelection()
         updateContentSize()
         syncWorld()
@@ -682,6 +686,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         sectionsFollowView()
         placeMapTools()
         placeBoardTools()
+        minimap?.follow()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
         placeLassoGrips()
@@ -694,8 +699,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         defer { scrolling = false }
         syncWorld()
     }
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow(); runSeen() } }
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow(); runSeen() }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow(); runSeen(); contentsLook() } }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow(); runSeen(); contentsLook() }
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { markschemeFollow() }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { syncWorld(); showSelection() }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {

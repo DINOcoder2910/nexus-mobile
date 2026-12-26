@@ -103,6 +103,8 @@ extension BoardController {
         if !pdfs.isEmpty {
             view.append(UIMenu(title: pageLabel.isEmpty ? "Pages" : pageLabel, image: UIImage(systemName: "doc.text"), children: pageMenu().children))
         }
+        view.append(contentsAction())
+        if !Device.isPhone { view.append(minimapAction()) }
         if !readOnly {
             view.append(cardsListAction())
             view.append(UIAction(title: "Ruler", image: UIImage(systemName: "ruler"), state: canvas.isRulerActive ? .on : .off) { [weak self] _ in self?.toggleRuler() })
