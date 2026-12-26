@@ -97,6 +97,11 @@ class BooksTests: XCTestCase {
             shot("more")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7)).tap()
             sleep(1)
+            // (the tap that closes the menu reaches the page too, and a tap on the page puts the bars away: another brings them back)
+            if !app.buttons["book-contents"].firstMatch.exists {
+                web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+                XCTAssertTrue(app.buttons["book-contents"].firstMatch.waitForExistence(timeout: 5), "a tap on the page didn't bring the bars back")
+            }
         }
 
         // Contents: its button lights and it leads to a chapter
