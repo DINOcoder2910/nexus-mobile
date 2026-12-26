@@ -26,7 +26,7 @@ final class StudyWatchCoreTests: XCTestCase {
     }
 
     func testWhatCounts() {
-        let w = watch([entry("p1", 0, 25), entry("study:nexus", 30, 40), entry("study:", 40, 45), entry("n1", 50, 90), entry("i1", 50, 90), entry("gone", 50, 90)], now: 200)
+        let w = watch([entry("p1", 0, 25), entry("study:physics-hl", 30, 40), entry("study:nexus", 50, 90), entry("study:", 40, 45), entry("n1", 50, 90), entry("i1", 50, 90), entry("gone", 50, 90)], now: 200)
         XCTAssertEqual(w.seconds, 40 * 60)
         XCTAssertEqual(w.n, 1.6, accuracy: 1e-9)
         XCTAssertEqual(w.step, 2)

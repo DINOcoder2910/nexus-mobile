@@ -75,7 +75,11 @@ public struct StudyWatch: Equatable {
     }
 
     public static func counts(_ e: TimeLog.Entry, in s: Snapshot) -> Bool {
-        if e.task.hasPrefix(TimeLog.studyPrefix) { return true }
+        // (a timer on a project itself is `study:<project>` too, and doesn't count; only words does)
+        if e.task.hasPrefix(TimeLog.studyPrefix) {
+            guard let w = s.workstreams[String(e.task.dropFirst(TimeLog.studyPrefix.count))] else { return true }
+            return w.kind == "class"
+        }
         guard let w = s.tasks[e.task]?.workstream else { return false }
         return s.workstreams[w]?.kind == "class"
     }
