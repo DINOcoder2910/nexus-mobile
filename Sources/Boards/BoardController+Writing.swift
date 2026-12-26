@@ -281,15 +281,21 @@ extension BoardController {
     // MARK: the Writing view and find (next)
 
     /// The Writing view: the block full screen, with its headings down the side and its word count. The same block on the board.
+    /// With something beside the board (Side by side, another tab) it keeps to the board's own pane.
     func openWritingView(_ id: String) {
         endWriting()
-        guard let it = content.items.first(where: { $0.id == id }) else { return }
+        guard writingPane == nil, let it = content.items.first(where: { $0.id == id }) else { return }
         loadDraftFiles(id)
         let session = WritingSession(board: self, item: it, fullscreen: true)
         writingFull = session
         syncStrokes()
         session.beforeStrokes = content.strokes
         let vc = WritingViewController(session: session)
+        if let split, split.sharesWidth {
+            writingPane = vc
+            split.cover(vc, over: self)
+            return
+        }
         vc.modalPresentationStyle = .fullScreen
         present(vc, animated: true)
     }

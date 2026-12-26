@@ -296,6 +296,10 @@ enum Screen: Hashable, Codable {
     /// The linked Brain (Sources/Ideas/BrainLinked.swift, BrainMap.swift): a hub's page by its key, a person's or topic's page by its
     /// name, and the map of everything linked, opened on a thing by its key ("" the whole of it)
     case brainHub(String), brainTopic(String), brainMap(String)
+    /// IAs: every Internal Assessment side by side, its feedback, words and dates (Sources/Screens/IAsView.swift)
+    case ias
+    /// The LaTeX editor on a project folder, a .tex or a .bib (Sources/Writing/LatexView.swift)
+    case latex(String)
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -335,6 +339,9 @@ struct RootView: View {
     @State private var subjectsPath: [Screen] = []
     @State private var morePath: [Screen] = []
     @State private var quickOpen = false
+    /// This window has put back what was open last time, and a link that came before that (.onOpenURL).
+    @State private var started = false
+    @State private var linkAtStart: URL?
     /// The iPad's tabs (NexusTabs.swift, Dec 15 2026), and the tab whose place is being picked (its pages and board follow it).
     @State private var tabs = NavTabs()
     @State private var pendingTab: NavTab?
@@ -438,7 +445,8 @@ struct RootView: View {
         }
         // the Live Activity's links (nexus://task/<id>, nexus://recordings, nexus://snap; NexusLive), and the laptop's links to
         // places in Nexus (a board, a recording, an idea, a school, a subject; NexusCore NexusLinkTarget)
-        .onOpenURL { url in openLink(url) }
+        // (as the app starts, a link waits until the tabs and the board of last time are back, or they came over the place it opened)
+        .onOpenURL { url in if started || url.isFileURL { openLink(url) } else { linkAtStart = url } }
         // every email opens in Mail (Dec 21 2026): a Gmail link any screen opens (a task's From, a notice, Claude's memory, a chat's
         // link) goes to the conversation in Mail; anything else, and Gmail when Mail isn't set up, the system opens (MailLinks)
         .environment(\.openURL, OpenURLAction { url in WrittenOpen.open(url, store: store) ? .handled : .systemAction })
@@ -486,7 +494,12 @@ struct RootView: View {
             else if start == nil, store.openBoard == nil, let path = LastBoard.toReopen(store.folder) { store.openBoard = .init(path: path) }
             // the board is gone (renamed or deleted on another device), or another tab came back: the sidebar as always
             if store.openBoard == nil, columns == .detailOnly { columns = .all }
+            started = true
             answerRouter()
+            if let url = linkAtStart {
+                linkAtStart = nil
+                openLink(url)
+            }
             InkBoardMove.runIfNeeded(store)
             TestHooks.run(store)
             RecordingDemo.atStart(store)
@@ -553,6 +566,12 @@ struct RootView: View {
             let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
             if kind == "school" { screen = .school(id) } else { screen = .workstream(id) }
             return
+        case .project(let id)?:
+            // someone wrote to a side project's mailbox (Queries): its page, on the overview that shows them
+            guard store.workstream(id) != nil else { return }
+            SubjectNav.shared.tabs[id] = .overview
+            screen = .subject(id)
+            return
         case .whatsapp?:
             store.toast = .init(message: "WhatsApp chats open in Nexus on the laptop.")
             return
@@ -575,6 +594,24 @@ struct RootView: View {
             return
         default:
             break
+        }
+        // a place: what is open over the page goes first (a task beside the page stays, as when a place is picked in the sidebar;
+        // sheets with words you haven't sent, Capture and Say it, stay up over the place)
+        var place = false
+        if let host = url.host, case .place? = Launcher.link(host) { place = true }
+        let before = screen
+        if place {
+            pendingTab = nil
+            quickOpen = false
+            store.goAnywhere = false
+            if store.taskOpenAs.shown(roomBeside: store.roomBeside) != .side { store.openTaskId = nil }
+        }
+        // the place already picked, under a board or pages opened from it: back to its first page, since `screen` doesn't change
+        defer {
+            if place, let now = screen, now == before {
+                toFirstPage()
+                if Device.isPhone { showOnPhone(now); screen = nil }
+            }
         }
         switch url.host {
         case "task":
@@ -675,6 +712,7 @@ struct RootView: View {
                     }
                     .overlay(alignment: .trailing) { dockAndFloat(geo.size) }
                     .modifier(TabDropPage(tabs: tabs, place: placeTab))
+                    .environment(\.besideTab, tabs.tab(tabs.beside) != nil)
                 }
             }
         }
@@ -1255,6 +1293,8 @@ struct RootView: View {
         case .studio(let id): return id.isEmpty ? "Studio (launch films, ads and films kept on this device: Studio/)" : "a film, launch film or ad set in Studio (Studio/\(id)/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
+        case .ias: return "IAs (each IA's feedback, words and dates: ia.yaml and ia-docs.json in its folder)"
+        case .latex(let path): return "the LaTeX editor on \(path)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1472,6 +1512,8 @@ struct RootView: View {
             case .studio(let id): if id.isEmpty { StudioView() } else { StudioOpen(id: id) }
             case .library: LibraryView()
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
+            case .ias: IAsView(go: go)
+            case .latex(let path): LatexView(path: path)
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) }
                 else if id == IntroCourse.id { IntroCoursePage(at: at) }
