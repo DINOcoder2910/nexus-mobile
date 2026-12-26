@@ -42,7 +42,8 @@
       "NC/{Board,BoardFit,Shapes,Tools,TextLook,BlockFacts}.swift"
     ],
     "boardbar": [
-      "Sources/Boards/{BoardBar,BoardBar+Compact,BoardBar+Modes,PhoneToolPill,BoardController+Bar}.swift"
+      "Sources/Boards/{BoardBar,BoardBar+Compact,BoardBar+Modes,PhoneToolPill,BoardController+Bar}.swift",
+      "NC/BoardBarFit.swift"
     ],
     "notebooks": [
       "Sources/Shell/{NotebooksList,NotebookTreeModel,NotebookPage,SubjectPage}.swift",

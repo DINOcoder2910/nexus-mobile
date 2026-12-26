@@ -36,13 +36,18 @@ final class BoardBar: UIView {
         }
     }
     private lazy var middleHeight = middleRow.heightAnchor.constraint(equalToConstant: 0)
-    /// Wide but not wide enough for everything in one top row (a board beside a second pane, the markscheme or a clean PDF):
-    /// the page and zoom pills move to the right of the row under it, and "Draw ▾" stands in for the name and the switch.
-    var tight = false { didSet { if tight != oldValue { refresh() } } }
+    /// How much the top row holds (NexusCore BoardBarFit): everything; snug (a board beside the sidebar, or many buttons), where the
+    /// page arrows and the page and zoom pills are in the row under it so the board's name can be read; or tight (beside a second
+    /// pane, the markscheme or a clean PDF), where "Draw ▾" stands in for the name and the switch too.
+    var fit = BoardBarFit.wide
+    var tight: Bool { fit == .tight }
+    /// the board's width, and the top row's own inside the safe area
+    private var widths = (board: 0.0, row: 0.0)
+    /// what the top row's items took when it was last built (nil: folded, or not built yet)
+    var needs: BoardBarFit.Needs?
     /// room for the tabs' button too (the sidebar closed); narrower, it is only in the board's menu
     var roomy = false { didSet { if roomy != oldValue { refresh() } } }
     static let roomyWidth: CGFloat = 1000
-    static let tightWidth: CGFloat = 780 // under a portrait iPad (820, 834), over a board beside a pane (about 700)
 
     weak var board: BoardController?
     var dark = false { didSet { if dark != oldValue { refresh() } } }
@@ -328,6 +333,14 @@ final class BoardBar: UIView {
         guard !compact, modePill.window != nil, modePill.bounds.width > 360 else { return }
         refresh()
     }
+
+    /// The board's width changed (a turn, the sidebar, a pane beside): the rows are built again only when what fits did.
+    func setWidths(board: CGFloat, row: CGFloat) {
+        widths = (Double(board), Double(row))
+        if !compact && fitNow != fit { refresh() }
+    }
+
+    var fitNow: BoardBarFit { BoardBarFit.pick(board: widths.board, row: widths.row, needs: needs) }
 
     /// Builds the rows again from the board's state (a tool, colour or selection changed).
     func refresh() {
