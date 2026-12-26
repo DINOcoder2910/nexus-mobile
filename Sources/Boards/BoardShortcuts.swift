@@ -68,7 +68,7 @@ extension BoardController {
         switch id {
         case "board.close", "board.zoomIn", "board.zoomOut", "board.zoomReset": return true
         case "board.contents": return !pdfs.isEmpty
-        case "board.edit": return !readOnly && selectedItem?.type == "text"
+        case "board.edit": return !readOnly && (selectedItem?.type == "text" || selectedItem?.type == BoardCards.type)
         case "board.delete", "board.deselect": return !readOnly && selected != nil
         default: return !readOnly
         }
@@ -96,6 +96,7 @@ extension BoardController {
         case "board.lasso": selectTool(.lasso)
         case "board.lastTool", "gesture.lastTool": tools?.last()
         case "board.addText": insertText()
+        case "board.addCard": pickCard()
         case "board.addImage": pickImage()
         case "board.addPdf": pickPdf()
         case "board.addRect": insertShape("rect")

@@ -113,6 +113,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var saveWork: DispatchWorkItem?
     var poll: Timer?
     let live = LiveState()
+    /// the cards on it: their notes, their views (BoardController+Cards.swift)
+    let cards = CardsOnBoard()
     var strokeCount = 0
     /// The stroke you wrote last (board coordinates) and when: the tutor's point and ask (circle something, then ask about "this").
     var lastStroke: (box: CGRect, at: Date, asked: Bool)?
@@ -128,7 +130,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// The Writing view when it is open in this board's own pane (Side by side), not over the whole screen.
     weak var writingPane: WritingViewController?
     /// Something is open over the board: a sheet, or the Writing view in its pane.
-    var covered: Bool { presentedViewController != nil || writingPane != nil }
+    var covered: Bool { presentedViewController != nil || cards.panel != nil || writingPane != nil }
     /// Where each comment's bubble is drawn (board units), for taps and selection.
     var markBoxes: [String: CGRect] = [:]
     /// The user's tasks, for "Add a Nexus task" from typed words.
@@ -253,6 +255,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         overWorld.layer.position = .zero
         overWorld.isUserInteractionEnabled = false
         view.insertSubview(overWorld, aboveSubview: canvas)
+        setUpCards()
 
         if !openInBackground() { load() }
         canvas.delegate = self
@@ -335,6 +338,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         layOutBar()
         layOutTutorPanel()
         layOutSitStrip()
+        cards.panel?.place()
         // the Tools panel follows resizes that aren't turns (the Side by side divider, the sidebar), but not while it slides in or out
         if let p = toolPanel, p.view.transform == .identity, p.view.frame != toolPanelFrame { placeToolPanel() }
         if !didFirstLayout && !opening {
@@ -385,6 +389,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         HangWatch.note("board: view will disappear")
         if presentedViewController == nil {
             endWriting()
+            closeCardEditor()
             writingPane?.close()
         }
         cancelSpaceDrag()
@@ -505,8 +510,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     /// Brings the item views in line with `content.items` (made, moved, removed).
     func rebuildItems() {
+        askForCards()
         let ids = Set(content.items.map(\.id))
         for (id, v) in itemViews where !ids.contains(id) { v.removeFromSuperview(); itemViews[id] = nil; textSizes[id] = nil }
+        dropTurnedViews()
         for (id, p) in pdfs where !ids.contains(id) { p.remove(); pdfs[id] = nil }
         for it in content.items.sorted(by: { $0.id < $1.id }) {
             switch it.type {
@@ -546,6 +553,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
                 v.setRenderScale(canvas.zoomScale)
                 textSizes[it.id] = v.frame.size
                 v.frame.origin = CGPoint(x: it.x + offset.x, y: it.y + offset.y)
+            case BoardCards.type:
+                drawCard(it)
             case "mark":
                 break // placed below, once the blocks they sit on are laid out
             case "tape":
@@ -561,6 +570,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         for it in content.items where it.type == "mark" { placeMark(it) }
         markTextOnPages()
         placeBlankCovers()
+        cardsDrawn()
         showSelection()
         updateContentSize()
         syncWorld()
@@ -620,6 +630,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             bar.updatePills()
         }
         writing?.place()
+        cardsFollowView()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
         placeLassoGrips()
@@ -648,6 +659,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     func sharpenText() {
         let z = canvas.zoomScale
         for v in itemViews.values { (v as? TextBlockView)?.setRenderScale(z) }
+        sharpenCards()
     }
 
     /// Something near the left or top edge: move everything right or down and scroll by the same amount, so nothing moves on screen.
@@ -733,7 +745,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         return canvas.isTracking || g == .began || g == .changed
     }
 
-    @objc func saveNowSelector() { HangWatch.note("board: app resigning active, saving"); saveNow(); BoardTools.shared.saveShared() }
+    @objc func saveNowSelector() { HangWatch.note("board: app resigning active, saving"); saveOpenCard(); saveNow(); BoardTools.shared.saveShared() }
 
     /// The data folder, for the pens file (NexusCore Pens): only a board of the data folder itself, not a tutor replay's or a copy's.
     var pensRoot: URL? { store?.folder == root ? root : nil }
