@@ -12,7 +12,11 @@ extension View {
 private struct PdfHost: ViewModifier {
     @Bindable private var pdf = NexusPdf.shared
     func body(content: Content) -> some View {
-        content.fullScreenCover(isPresented: $pdf.shown) { PdfAppView() }
+        content.fullScreenCover(isPresented: $pdf.shown, onDismiss: {
+            let after = pdf.afterClose
+            pdf.afterClose = nil
+            after?()
+        }) { PdfAppView() }
     }
 }
 
@@ -58,6 +62,7 @@ struct PdfAppView: View {
         } message: { Text(pdf.problem ?? "") }
         .sheet(isPresented: $pdf.making) { PdfMakeSheet() }
         .pdfRequestHost()
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
     }
 
     private var tabsRow: some View {
@@ -210,8 +215,12 @@ struct PdfTabView: View {
             if let draft = tab.form { PdfFieldsPanel(tab: tab, draft: draft, close: { fieldsSheet = false }).presentationDetents([.medium, .large]) }
         }
         .sheet(isPresented: Binding(get: { sideSheet && !wide && tab.form == nil }, set: { sideSheet = $0 })) {
-            PdfSide(tab: tab, pane: $side).presentationDetents([.medium, .large])
+            PdfSide(tab: tab, pane: $side)
+                .modifier(PdfCardSheets(cards: tab.cards, front: true))
+                .modifier(SheetUndoBar())
+                .presentationDetents([.medium, .large])
         }
+        .modifier(PdfCardsHost(tab: tab, covered: sideSheet && !wide && tab.form == nil, uncover: { sideSheet = false }))
         .sheet(item: Binding(get: { sheetAsk }, set: { asked = $0 })) { a in askSheet(a) }
         .sheet(item: paneShown) { p in
             switch p {
@@ -233,7 +242,7 @@ struct PdfTabView: View {
         }
         .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images)
         .onChange(of: photoItem) { _, item in placePhoto(item) }
-        .onChange(of: tab.tool) { _, _ in picked = nil }
+        .onChange(of: tab.tool) { _, _ in picked = nil; tab.cards.picked = nil }
         .onAppear { if tab.dirty == false { tab.refreshUndo() } }
         .overlay(alignment: .top) { PdfEditStatus(tab: tab).padding(.top, 96) }
         .overlay(alignment: .top) {
@@ -370,9 +379,12 @@ struct PdfTabView: View {
     private var bars: some View {
         if let sel = picked, tab.tool == .select {
             // the names where they fit in one line; the iPhone has the marks as pictures (six names there broke in mid-word)
-            ViewThatFits(in: .horizontal) {
-                wordsBar(sel, icons: false)
-                wordsBar(sel, icons: true)
+            VStack(spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    wordsBar(sel, icons: false)
+                    wordsBar(sel, icons: true)
+                }
+                if tab.cards.on, let light = PdfLights.of(sel, in: tab.doc) { PdfCardButtons(tab: tab, light: light, done: clearPicked) }
             }
             .softButton()
             .font(.nx(.subheadline))
@@ -381,14 +393,24 @@ struct PdfTabView: View {
             .accessibilityElement(children: .contain)
         } else if let pick = tab.pickedPicture, tab.tool == .edit, tab.editKind == .content {
             PdfPictureBar(tab: tab, pick: pick)
+        } else if let l = tab.cards.picked, tab.cards.on, tab.tool == .select {
+            PdfCardButtons(tab: tab, light: l)
+                .softButton()
+                .font(.nx(.subheadline))
+                .padding(8)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Kit.menuRadius))
+                .accessibilityElement(children: .contain)
         } else if let m = tab.selectedMark, tab.tool == .select {
-            HStack(spacing: 10) {
-                Text(m.name).font(.nx(.subheadline, .semibold)).accessibilityIdentifier("pdf-picked-name")
-                if m.kind != .stamp || m.img == nil {
-                    PdfColours(color: Binding(get: { m.color }, set: { c in var n = m; n.color = c; tab.change(n, name: "Colour") }))
+            VStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    Text(m.name).font(.nx(.subheadline, .semibold)).accessibilityIdentifier("pdf-picked-name")
+                    if m.kind != .stamp || m.img == nil {
+                        PdfColours(color: Binding(get: { m.color }, set: { c in var n = m; n.color = c; tab.change(n, name: "Colour") }))
+                    }
+                    Button { asked = .note(m.id) } label: { Label("Comment", systemImage: "text.bubble") }.accessibilityIdentifier("pdf-picked-comment")
+                    Button(role: .destructive) { tab.remove(m.id) } label: { Label("Delete", systemImage: "trash") }.accessibilityIdentifier("pdf-picked-delete")
                 }
-                Button { asked = .note(m.id) } label: { Label("Comment", systemImage: "text.bubble") }.accessibilityIdentifier("pdf-picked-comment")
-                Button(role: .destructive) { tab.remove(m.id) } label: { Label("Delete", systemImage: "trash") }.accessibilityIdentifier("pdf-picked-delete")
+                if tab.cards.on, let light = PdfLights.of(m) { PdfCardButtons(tab: tab, light: light) }
             }
             .softButton()
             .padding(8)

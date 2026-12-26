@@ -17,6 +17,8 @@ final class NexusPdf {
     /// the tab in front; nil shows the start page
     var activeId: UUID?
     var problem: String?
+    /// what follows once Nexus PDF is closed (the board it was opened from comes back, PdfCards.openSource)
+    @ObservationIgnored var afterClose: (() -> Void)?
     /// Make a PDF is open (PdfMake.swift)
     var making = false
 
@@ -185,6 +187,9 @@ final class PdfTab: Identifiable {
     /// made here, with no file of its own yet
     var unsaved = false
     var startPage: Int?
+    /// the card whose words are lit once the page shows (PdfCards.swift)
+    var startCard: CardNote?
+    @ObservationIgnored lazy var cards = PdfCards(self)
 
     let undo = UndoManager()
     var canUndo = false
@@ -432,6 +437,8 @@ final class PdfTab: Identifiable {
     func mark(_ sel: PDFSelection, as style: PdfTextStyle, color: String? = nil) {
         guard let d = doc, !held({ [weak self] t in if t === self { t.mark(sel, as: style, color: color) } }) else { return }
         let c = color ?? colors[.highlight] ?? "#ffd54f"
+        // (the lines of one highlight have the same second on them: PdfLights.joined)
+        let now = Date()
         undo.beginUndoGrouping()
         defer { undo.endUndoGrouping(); refreshUndo() }
         for p in sel.pages {
@@ -445,6 +452,7 @@ final class PdfTab: Identifiable {
                     a.color = PdfMarkAnnotation.ui(c).withAlphaComponent(0.5)
                     a.contents = nil
                     a.userName = PdfMark.me
+                    a.modificationDate = now
                     addPlain(a, on: p, name: "Highlight")
                 }
             } else {
