@@ -98,10 +98,12 @@ class StudioPadTests: XCTestCase {
         // into the film by the strip, then a frame on
         let strip = app.buttons["studio-piece-c2@90"].firstMatch
         let grip = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: -60, dy: 0)))
+        // (held first, as a finger rests on a clip: it still moves the strip and doesn't pick the clip)
+        grip.press(forDuration: 0.4, thenDragTo: grip.withOffset(CGVector(dx: -60, dy: 0)))
         sleep(1)
         let time = app.staticTexts["studio-time"].firstMatch
         XCTAssertFalse(time.label.hasPrefix("0:00.0"), "the strip didn't move the film: \(time.label)")
+        XCTAssertFalse(app.buttons["studio-remove"].firstMatch.isEnabled, "the drag picked the clip it began on")
         app.buttons["studio-on"].firstMatch.tap()
 
         // a comment there
