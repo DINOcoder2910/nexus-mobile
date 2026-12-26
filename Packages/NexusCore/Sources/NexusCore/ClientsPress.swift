@@ -295,6 +295,8 @@ public struct ClientPressed: Codable, Equatable, Sendable, Identifiable {
     /// what he sent, so a refused one is there to change and send again: a message's words, a change he asked for, a note; and a title
     public var text: String?
     public var title: String?
+    /// his note on a post
+    public var note: String?
     /// the draft a message was, or "draft" for the news draft
     public var draft: String?
     /// what he did to a request
@@ -335,7 +337,7 @@ public struct ClientPressed: Codable, Equatable, Sendable, Identifiable {
         case .update(_, let f, _, let t, let n): (kind, title, text, systems) = (.update, t, n, f.keys.map(\.rawValue).sorted())
         case .offer: kind = .offer
         case .stop: kind = .stop
-        case .post(_, _, let t, let x, _): (kind, title, text) = (.post, t, x)
+        case .post(_, _, let t, let x, let n): (kind, title, text, note) = (.post, t, x, n)
         case .drop: kind = .drop
         case .news(let t, let x, let d): (kind, title, text, draft) = (.news, t, x, d ? "draft" : nil)
         }

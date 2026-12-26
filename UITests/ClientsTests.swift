@@ -1,10 +1,10 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift, NC/ClientsTryout.swift, NC/ClientsMap.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift, NC/ClientsTryout.swift, NC/ClientsMap.swift, NC/ClientsReady.swift, NC/ClientsColours.swift
 import XCTest
 import UIKit
 
 /// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a client's overview, a person's talk, several
-/// drafts (opened, edited, reverted, put away and put back), a new reply, a request opened in place and its chat, the updates. Nothing here can go to a client: the page
-/// has no Send. Screenshots are "clients-…" (iPad) and "phone-clients-…" (iPhone), in light and dark.
+/// drafts (opened, edited, reverted, put away and put back), a new reply, a request opened in place and its chat, the updates. Unpaired, nothing here can go to a client: the page
+/// has no Send. Paired (the simulator's stand-in laptop), he sends, ships and posts, and reads why one was refused. Screenshots are "clients-…" (iPad) and "phone-clients-…" (iPhone), in light and dark.
 class ClientsTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -519,6 +519,106 @@ class ClientsTests: XCTestCase {
         shot("27-refused")
         press("client-press-read", "no OK")
         XCTAssertFalse(words("Changed on the laptop since").waitForExistence(timeout: 2), "it stays after OK")
+    }
+
+    // MARK: sending and shipping from here
+
+    /// Paired, and back at the list.
+    private func paired(_ row: String = "client-requests-northgate") {
+        openClients()
+        pair()
+        if !button(row).waitForExistence(timeout: 3) || !button(row).isHittable { back() }
+    }
+
+    /// A menu's choice: its row is found by its words.
+    private func choose(_ words: String, in menu: String) {
+        reachClear(button(menu))
+        press(menu, "no \(menu)")
+        let row = app.buttons[words].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no \(words) in the menu")
+        row.tap()
+    }
+
+    /// A reply goes, waits for the laptop, and is in the talk once; a draft goes too. Ravi's is refused, and his words are back to edit.
+    func testSendAReply() {
+        launch(dark: false)
+        paired("client-person-asha")
+        openAsha()
+        let box = piece("client-reply")
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "no reply box")
+        XCTAssertTrue(button("client-draft-send").waitForExistence(timeout: 5), "no Send on the draft")
+        box.tap()
+        app.typeText("It is on its way")
+        shot("30-reply")
+        press("client-reply-send", "no Send on the reply")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 5), "it doesn't wait for the laptop")
+        shot("31-sending")
+        XCTAssertTrue(piece("client-press-waits").waitForNonExistence(timeout: 15), "the laptop's answer didn't come through")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "It is on its way")).count, 1, "the message shows once")
+        shot("32-sent")
+        reachClear(button("client-draft-send"))
+        press("client-draft-send", "no Send on the draft")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 5), "the draft doesn't wait for the laptop")
+        XCTAssertTrue(piece("client-press-waits").waitForNonExistence(timeout: 15), "the draft wasn't sent")
+        back()
+        press("client-person-ravi", "Ravi isn't in the list")
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "no reply box for Ravi")
+        box.tap()
+        app.typeText("Bigger text comes next week")
+        press("client-reply-send", "no Send on the reply to Ravi")
+        XCTAssertTrue(words("can't take messages yet").waitForExistence(timeout: 15), "it doesn't say why it was refused")
+        shot("33-refused")
+        press("client-press-again-words", "no Edit again")
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "no reply box after Edit again")
+        XCTAssertEqual(box.value as? String, "Bigger text comes next week", "his words aren't back")
+        shot("34-back-to-edit")
+    }
+
+    /// A fix ships after a line that says what it does; one that is stuck starts again.
+    func testShipAFix() {
+        launch(dark: false)
+        paired()
+        press("client-requests-northgate", "no Requests row")
+        press("client-request-ready", "no fix to look at")
+        XCTAssertTrue(piece("client-request-next").waitForExistence(timeout: 8), "it doesn't say what Ship it does")
+        reachClear(button("client-do-ship"))
+        XCTAssertGreaterThanOrEqual(button("client-do-ship").frame.height, 44)
+        shot("35-ship")
+        choose("Ask for a change", in: "client-request-more")
+        XCTAssertTrue(wordsBox("client-change-text", app).waitForExistence(timeout: 8), "nowhere to say what should change")
+        shot("36-change")
+        press("client-change-cancel", "no Cancel")
+        reachClear(button("client-do-ship"))
+        press("client-do-ship", "no Ship it")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 5), "it doesn't wait for the laptop")
+        shot("37-shipping")
+        XCTAssertTrue(button("client-request-shipping").waitForExistence(timeout: 15), "it isn't shipping")
+        shot("38-shipped")
+    }
+
+    /// A ready version goes to everyone, with the title he changed; then he stops one that went.
+    func testSendAnUpdate() {
+        launch(dark: true)
+        paired("client-updates-northgate")
+        press("client-updates-northgate", "no Updates row")
+        XCTAssertTrue(piece("client-ready").waitForExistence(timeout: 10), "nothing ready to send")
+        shot("39-ready")
+        press("client-ready-send", "no Send on the ready version")
+        let title = app.textFields["client-send-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 8), "the sheet didn't open")
+        XCTAssertEqual(piece("client-send-summary").label, "1.4.0 for Mac and Windows goes to everyone with Northgate Orders.")
+        shot("40-send-update")
+        press("client-to-everyone", "no Everyone")
+        XCTAssertFalse(button("client-send-go").isEnabled, "it can go to nobody")
+        press("client-to-asha", "Asha can't be picked")
+        XCTAssertTrue(piece("client-send-summary").label.contains("goes to Asha"), piece("client-send-summary").label)
+        press("client-send-go", "no Send the update")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 8), "it doesn't wait for the laptop")
+        shot("41-update-waits")
+        XCTAssertTrue(piece("client-ready").waitForNonExistence(timeout: 15), "it is still there to send")
+        shot("42-update-sent")
+        choose("Stop offering", in: "client-version-more-macos")
+        XCTAssertTrue(words("Taken back").waitForExistence(timeout: 15), "the offer didn't stop")
     }
 
     private func piece(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }

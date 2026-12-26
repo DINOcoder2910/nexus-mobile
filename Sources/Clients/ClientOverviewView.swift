@@ -2,7 +2,7 @@ import NexusCore
 import SwiftUI
 
 /// A client's overview, opened by its name in the list as on the laptop: its people with the ones who need him first and what each has,
-/// then where its requests, board, invitations, updates and the map of its app stand, each opening its own page. What is left to set up, making codes and sending stay on the laptop.
+/// then where its requests, board, invitations, updates and the map of its app stand, each opening its own page. What is left to set up stays on the laptop.
 struct ClientOverviewView: View {
     let client: String
     let pushed: Bool
