@@ -10,14 +10,14 @@ concurrency: { group: win-try, cancel-in-progress: true }
 jobs:
   try:
     runs-on: windows-latest
-    timeout-minutes: 170
+    timeout-minutes: 40
     steps:
       # (not actions/checkout: it writes the commit's title into this public log)
       - name: The version asked for
         shell: bash
         env:
           DEPLOY_KEY: ${{ secrets.NEXUS_DEPLOY_KEY }}
-          REF: a24f965a06aa9711bfefaa2e6906ffbb246e8833
+          REF: 5ade588b83dfca04a66efa83980140178d983100
         run: |
           k="$RUNNER_TEMP/deploy"; k="${k//\\//}"; umask 077; printf '%s\n' "$DEPLOY_KEY" > "$k"
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$k.hosts"
@@ -31,7 +31,7 @@ jobs:
       - name: Try
         shell: bash
         working-directory: nexus
-        run: MSYS_NO_PATHCONV=1 node tools/client-ci.mjs run --what machine --only "on,fail" --to "Y0VlfhokUbXN7sPz4A7IggmpUonKKV4+Q+QJsiFRbAY=" --out ../sealed.bin 2> /dev/null
+        run: MSYS_NO_PATHCONV=1 node tools/client-ci.mjs run --what machine --only "walls" --to "qOJ4B56eSUunEyDcGq1T5KLp4AimmiJDA8ok0PmdBFo=" --out ../sealed.bin 2> /dev/null
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: sealed-try, path: sealed.bin, retention-days: 1, if-no-files-found: ignore }
