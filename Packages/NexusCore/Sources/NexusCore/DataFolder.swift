@@ -195,11 +195,12 @@ public enum DataFolder {
                 }
                 continue
             }
+                // (an IA's two files too, IAs.swift: the laptop reading its Docs again shows here)
             for b in FolderScan.items(dir) {
                 if b.name == "group.yaml" { stamp(dir, b.name); continue }
                 guard b.isFolder, !b.name.hasSuffix(".board") else { continue }
                 parts.append("//" + b.name)
-                for name in ["workstream.yaml", "tasks.yaml"] { stamp(dir + "/" + b.name, name) }
+                for name in ["workstream.yaml", "tasks.yaml", IA.file, IA.docsFile] { stamp(dir + "/" + b.name, name) }
             }
         }
         return parts.joined(separator: "|")

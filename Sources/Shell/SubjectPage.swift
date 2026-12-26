@@ -26,6 +26,8 @@ struct SubjectPage: View {
     @State private var mistakes: MistakeStack.Stack?
     /// a Coursera course's outline (CourseraSection); nil for every other subject, and on a core without it
     @State private var coursera: CourseraOutline?
+    /// an IA's Add feedback, open
+    @State private var iaSheet: IASheetStart?
 
     enum Tab: String, Hashable { case overview, tasks, notebooks, study, grades, files }
 
@@ -62,7 +64,7 @@ struct SubjectPage: View {
                 .padding(.top, 4)
             Group {
                 switch tab.wrappedValue {
-                case .overview: overview(w)
+                case .overview: if IA.kind(w) != nil { iaOverview(w) } else { overview(w) }
                 case .tasks: WorkstreamView(workstreamId: w.id, inPage: true)
                 case .notebooks: notebooksTab(w)
                 case .study: StudyPage(workstreamId: w.id)
@@ -94,12 +96,14 @@ struct SubjectPage: View {
                     Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Text("Review \(due)") }
                         .buttonStyle(.kitPrimary)
                 }
+                if IA.kind(w) != nil { IAAddButton { iaSheet = IASheetStart(workstream: w.id) } }
                 // the workstream's menu (the laptop's ⋯ on a subject page)
                 Menu { WorkstreamMenu(workstream: w, actions: wsActions) } label: { Label("Workstream", systemImage: "ellipsis.circle") }
                     .accessibilityIdentifier("ws-menu")
             }
         }
         .workstreamPrompts(wsActions, store: store)
+        .sheet(item: $iaSheet) { IAFeedbackSheet(start: $0) }
         .onAppear {
             // a workstream made from here opens in the sidebar (which steps inside it) on the iPad; pushed on the iPhone's tab
             wsActions.made = { id in if let selectScreen { selectScreen(.subject(id)) } else { go(.subject(id)) } }
@@ -203,6 +207,20 @@ struct SubjectPage: View {
     private func courseraPart(_ w: Workstream) -> some View {
         if let o = coursera, o.id == w.id {
             CourseraSection(outline: o, workstream: w, go: go, study: { withAnimation(Kit.spring) { tab.wrappedValue = .study } })
+    }
+
+    /// An IA's Overview: its feedback first (IAPage.swift), then what's next, its questions, notebooks and files.
+    private func iaOverview(_ w: Workstream) -> some View {
+        IAOverview(workstream: w, sheet: $iaSheet) {
+            nextUp(w)
+            ProjectPart(workstream: w, part: size == .regular ? .main : .all, plain: true)
+        } side: {
+            PageSources(name: w.name, go: go)
+            if size == .regular { ProjectPart(workstream: w, part: .side, plain: true) }
+            notebooksCard(w)
+            DecisionsCard(workstream: w, actions: wsActions)
+            filesCard(w)
+            sitesCard(w)
         }
     }
 

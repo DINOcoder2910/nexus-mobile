@@ -296,6 +296,10 @@ enum Screen: Hashable, Codable {
     /// The linked Brain (Sources/Ideas/BrainLinked.swift, BrainMap.swift): a hub's page by its key, a person's or topic's page by its
     /// name, and the map of everything linked, opened on a thing by its key ("" the whole of it)
     case brainHub(String), brainTopic(String), brainMap(String)
+    /// IAs: every Internal Assessment side by side, its feedback, words and dates (Sources/Screens/IAsView.swift)
+    case ias
+    /// The LaTeX editor on a project folder, a .tex or a .bib (Sources/Writing/LatexView.swift)
+    case latex(String)
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -1289,6 +1293,8 @@ struct RootView: View {
         case .studio(let id): return id.isEmpty ? "Studio (launch films, ads and films kept on this device: Studio/)" : "a film, launch film or ad set in Studio (Studio/\(id)/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
+        case .ias: return "IAs (each IA's feedback, words and dates: ia.yaml and ia-docs.json in its folder)"
+        case .latex(let path): return "the LaTeX editor on \(path)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1506,6 +1512,8 @@ struct RootView: View {
             case .studio(let id): if id.isEmpty { StudioView() } else { StudioOpen(id: id) }
             case .library: LibraryView()
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
+            case .ias: IAsView(go: go)
+            case .latex(let path): LatexView(path: path)
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) }
                 else if id == IntroCourse.id { IntroCoursePage(at: at) }

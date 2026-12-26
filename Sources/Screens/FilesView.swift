@@ -207,7 +207,7 @@ struct FilesView: View {
         guard let rel = store.fileOpen else { return }
         store.fileOpen = nil
         let url = store.folder.appendingPathComponent(rel)
-        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else { show(url) }
+        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else if LatexPage.opens(rel) { openTex(rel) } else { show(url) }
     }
 
     /// a 3D model on its page (ModelPage), anything else in Quick Look
@@ -221,7 +221,15 @@ struct FilesView: View {
         // a PDF opens on its page (Write on it, its markscheme, what it goes with), anything else in Quick Look
         if PdfOpen.isPDF(e.url) { pdf = PdfOpen(path: e.rel); return }
         if e.ext == "zip" { zip = e; return }
+        if LatexPage.opens(e.rel) { openTex(e.rel); return }
         show(e.url)
+    }
+
+    /// A .tex or .bib in the LaTeX editor; Quick Look when this build's core has none.
+    private func openTex(_ rel: String) {
+        Task { @MainActor in
+            if await LatexHere.shared.look(store.folder) { go(.latex(rel)) } else { preview = store.folder.appendingPathComponent(rel) }
+        }
     }
 
     private func rename(_ e: FileEntry, to want: String) {
