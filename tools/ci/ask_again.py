@@ -5,7 +5,7 @@
 
 GitHub is short of arm64 Macs: it drops a job that found none after 15 to 70 minutes ("not acquired by Runner"), and the check then
 stood failed until somebody re-ran it (Dec 21 to 23 2026: trains lost most of a day). This looks once at every branch's newest check,
-and where one that runs UI tests ended with a dropped job in the last 3 hours it re-runs what didn't pass, up to 12 times. A check that passed, was cancelled (a
+a push's or one started by hand (Run workflow), and where one that runs UI tests ended with a dropped job in the last 3 hours it re-runs what didn't pass, up to 12 times. A check that passed, was cancelled (a
 newer push, or by hand) or failed only for real is left alone. A Mac whose tests really failed isn't used again for them: ui-check.yml's
 first ui step sees that this asked, not a person, and ends the job at once. --dry: says what it would do and asks nothing."""
 import argparse
@@ -14,6 +14,8 @@ import subprocess
 import time
 
 TRIES, HOURS = 12, 3
+# (Sunday's run of every test isn't asked for again: nobody waits for it)
+EVENTS = ('push', 'workflow_dispatch')
 
 
 def dropped(jobs):
@@ -61,8 +63,10 @@ def main():
     ap.add_argument('--dry', action='store_true')
     a = ap.parse_args()
     base = f'repos/{a.repo}/actions'
-    got = api(f'{base}/workflows/ui-check.yml/runs?event=push&per_page=100')
-    for run in newest((got or {}).get('workflow_runs') or []):
+    runs = []
+    for event in EVENTS:
+        runs += (api(f'{base}/workflows/ui-check.yml/runs?event={event}&per_page=100') or {}).get('workflow_runs') or []
+    for run in newest(runs):
         if run['status'] != 'completed' or run['conclusion'] != 'failure':
             continue
         jobs = (api(f'{base}/runs/{run["id"]}/jobs?per_page=50') or {}).get('jobs')
