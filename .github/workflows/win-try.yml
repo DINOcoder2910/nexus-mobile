@@ -17,7 +17,7 @@ jobs:
         shell: bash
         env:
           DEPLOY_KEY: ${{ secrets.NEXUS_DEPLOY_KEY }}
-          REF: 5ade588b83dfca04a66efa83980140178d983100
+          REF: 2eea9a410656f1fd7d51124b27c948ce84687396
         run: |
           k="$RUNNER_TEMP/deploy"; k="${k//\\//}"; umask 077; printf '%s\n' "$DEPLOY_KEY" > "$k"
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$k.hosts"
