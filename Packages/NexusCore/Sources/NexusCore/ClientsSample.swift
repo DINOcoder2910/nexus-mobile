@@ -36,6 +36,7 @@ public enum ClientsSample {
         let hello = id(2 * day, "a10001"), total = id(180, "a10003"), excel = id(12, "a10005")
         let slow = id(day + 60, "b20001"), stores = id(9 * day, "b20000")
         let picture = "\(base)/\(asha)/files/\(total)-0.png"
+        let colours = "\(base)/\(asha)/files/\(total)-1.txt"
 
         func said(_ id: String, _ minutes: Double, _ text: String, _ more: (String, JSONValue)...) -> JSONValue {
             .object([("id", s(id)), ("from", s("them")), ("at", s(at(minutes))), ("kind", s("message")), ("text", s(text))] + more)
@@ -53,7 +54,7 @@ public enum ClientsSample {
             said(hello, 2 * day, "Good morning. The new search is much faster, thank you."),
             wrote("a10002", 2 * day - 20, "Good to hear. Tell me if anything looks off.", "got"),
             said(total, 180, "The total here counts every branch, not only mine.", ("version", s("1.2.0"))).setting("kind", s("feedback"))
-                .setting("screen", s("Orders")).setting("part", s("Total")).setting("files", .array([o(("name", s("orders.png")), ("path", s(picture)))])),
+                .setting("screen", s("Orders")).setting("part", s("Total")).setting("files", .array([o(("name", s("orders.png")), ("path", s(picture))), o(("name", s("colours.txt")), ("path", s(colours)))])),
             wrote("a10004", 170, "I see it, looking now.", "sent"),
             said(excel, 12, "Could the orders also go out to Excel?"),
         ]
@@ -147,6 +148,7 @@ public enum ClientsSample {
                                             update("1.3.0", "windows", "Your stores first", "The stores you look after are at the top.", 3 * day)]),
             "\(base)/work.jsonl": lines(requests),
             "\(base)/\(asha)/talk.jsonl": lines(ashaTalk),
+            colours: "Colours tried on the light look. Nothing in the app was changed.\n\nMain buttons  --go  #0f6690  #1f8a4c\n+  --go-h  #0b5377  #19713e\nPage  --bg  #ffffff  #fbf7ef\n",
             "\(base)/\(asha)/seen.json": o(("last", s(total)), ("at", s(at(175)))).text,
             "\(base)/\(asha)/drafts/\(id(11, "d10001")).json": draft(draftText, "Asha reported the total and asked for Excel. It promises no day.", "loop", 11),
             "\(base)/\(asha)/drafts/\(id(10, "d10002")).json": draft(editedText, "She may still be reading the wrong total.", "loop", 10, original: editedOriginal),
