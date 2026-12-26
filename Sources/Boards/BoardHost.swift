@@ -26,6 +26,7 @@ struct BoardHost: UIViewControllerRepresentable {
         vc.onTabs = onTabs
         vc.focusEnd = target.focusEnd
         vc.solving = target.solve
+        vc.run = target.run
         vc.recordOnOpen = target.record
         vc.tutorOnOpen = target.tutor
         // the board in its own navigation, with room for a second pane beside it (Side by side)
