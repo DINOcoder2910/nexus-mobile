@@ -27,9 +27,18 @@ class ReadAloudTests: XCTestCase {
         button.tap()
         XCTAssertTrue(wordsBox("feedback-input", app).waitForExistence(timeout: 10), "the feedback sheet didn't open")
         // (long enough that it is still being read when Pause is pressed; the box is the text editor, a web view)
-        writeWords("Reading ".appending(String(repeating: "these words aloud takes a good while to finish and ", count: 4)) + "stop", in: "feedback-input", app)
-        XCTAssertTrue(boxHolds("stop", in: "feedback-input", app), "the words didn't reach the box")
-        selectAllInEditor(app.webViews["feedback-input"].firstMatch)
+        let editor = app.webViews["feedback-input"].firstMatch
+        if phone {
+            // one very long word: two taps pick it whole, with its menu. (An iPhone's press puts the cursor down and brings no menu, so
+            // there is no Select All to press.)
+            writeWords(String(repeating: "readingaloudtakesagoodwhile", count: 6) + "stop", in: "feedback-input", app)
+            XCTAssertTrue(boxHolds("stop", in: "feedback-input", app), "the words didn't reach the box")
+            editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 16)).doubleTap()
+        } else {
+            writeWords("Reading ".appending(String(repeating: "these words aloud takes a good while to finish and ", count: 4)) + "stop", in: "feedback-input", app)
+            XCTAssertTrue(boxHolds("stop", in: "feedback-input", app), "the words didn't reach the box")
+            selectAllInEditor(editor)
+        }
         readIt("box")
         // every voice and the speed, over the bar; another voice goes on reading
         app.buttons["Voice and speed"].firstMatch.tap()
@@ -192,7 +201,7 @@ class ReadAloudTests: XCTestCase {
     }
 
     /// Every word in the text editor (a web view), with the menu open. An editor's menu has Select All only while nothing is picked,
-    /// so a press puts the cursor down first (an iPhone has it behind that menu's arrow).
+    /// so a press puts the cursor down first (the iPad's; an iPhone's press brings no menu).
     private func selectAllInEditor(_ editor: XCUIElement) {
         let words = editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 16))
         words.press(forDuration: 1.2)
