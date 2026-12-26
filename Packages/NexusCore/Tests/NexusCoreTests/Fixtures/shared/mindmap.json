@@ -1,0 +1,584 @@
+{
+ "about": "Mind maps on a board (docs/data-format.md, Mind map). `layouts`: where each node goes from the root's top left corner, [x, y, colour, how many its fold hides]; a node is `size` by its level (the last one from level 2 on: width 60 + 20 x level). `steps`: where an arrow key goes (null: nowhere). `drops`: where a branch let go at a point lands (null: a map of its own). `lists`: an outline as branches, [text, [branches]] or text. `colors`: each first-level branch's colour.",
+ "root": {
+  "id": "r",
+  "text": "r",
+  "kids": [
+   {
+    "id": "a",
+    "text": "a",
+    "kids": [
+     {
+      "id": "a1",
+      "text": "a1"
+     },
+     {
+      "id": "a2",
+      "text": "a2",
+      "kids": [
+       {
+        "id": "a21",
+        "text": "a21"
+       },
+       {
+        "id": "a22",
+        "text": "a22"
+       },
+       {
+        "id": "a23",
+        "text": "a23"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b",
+    "text": "b",
+    "kids": [
+     {
+      "id": "b1",
+      "text": "b1"
+     },
+     {
+      "id": "b2",
+      "text": "b2"
+     }
+    ],
+    "fold": true
+   },
+   {
+    "id": "c",
+    "text": "c"
+   }
+  ]
+ },
+ "layouts": [
+  {
+   "way": "right",
+   "spots": {
+    "r": [0, 0, null, 0],
+    "a": [216, -80, "blue", 0],
+    "a1": [336, -110, "blue", 0],
+    "a2": [336, -42, "blue", 0],
+    "a21": [468, -74, "blue", 0],
+    "a22": [468, -42, "blue", 0],
+    "a23": [468, -10, "blue", 0],
+    "b": [216, 38, "green", 2],
+    "c": [216, 94, "orange", 0]
+   },
+   "box": [0, -110, 588, 128],
+   "lines": ["M160 24C188 24 188 -63 216 -63", "M296 -63C316 -63 316 -97 336 -97", "M296 -63C316 -63 316 -29 336 -29", "M436 -29C452 -29 452 -61 468 -61", "M436 -29C452 -29 452 -29 468 -29", "M436 -29C452 -29 452 3 468 3", "M160 24C188 24 188 55 216 55", "M160 24C188 24 188 111 216 111"]
+  },
+  {
+   "way": "down",
+   "spots": {
+    "r": [0, 0, null, 0],
+    "a": [-123, 92, "blue", 0],
+    "a1": [-101, 134, "blue", 0],
+    "a2": [-101, 168, "blue", 0],
+    "a21": [-79, 202, "blue", 0],
+    "a22": [-79, 236, "blue", 0],
+    "a23": [-79, 270, "blue", 0],
+    "b": [69, 92, "green", 2],
+    "c": [203, 92, "orange", 0]
+   },
+   "box": [-123, 0, 283, 296],
+   "lines": ["M80 48C80 70 -83 70 -83 92", "M-112 126L-112 139C-112 144 -109 147 -104 147L-101 147", "M-112 126L-112 173C-112 178 -109 181 -104 181L-101 181", "M-90 194L-90 207C-90 212 -87 215 -82 215L-79 215", "M-90 194L-90 241C-90 246 -87 249 -82 249L-79 249", "M-90 194L-90 275C-90 280 -87 283 -82 283L-79 283", "M80 48C80 70 109 70 109 92", "M80 48C80 70 243 70 243 92"]
+  }
+ ],
+ "steps": [
+  {
+   "way": "right",
+   "from": "r",
+   "key": "ArrowLeft",
+   "to": null
+  },
+  {
+   "way": "right",
+   "from": "r",
+   "key": "ArrowRight",
+   "to": "b"
+  },
+  {
+   "way": "right",
+   "from": "r",
+   "key": "ArrowUp",
+   "to": "a"
+  },
+  {
+   "way": "right",
+   "from": "r",
+   "key": "ArrowDown",
+   "to": "c"
+  },
+  {
+   "way": "right",
+   "from": "a",
+   "key": "ArrowLeft",
+   "to": "r"
+  },
+  {
+   "way": "right",
+   "from": "a",
+   "key": "ArrowRight",
+   "to": "a1"
+  },
+  {
+   "way": "right",
+   "from": "a",
+   "key": "ArrowUp",
+   "to": "a1"
+  },
+  {
+   "way": "right",
+   "from": "a",
+   "key": "ArrowDown",
+   "to": "b"
+  },
+  {
+   "way": "right",
+   "from": "a22",
+   "key": "ArrowLeft",
+   "to": "a2"
+  },
+  {
+   "way": "right",
+   "from": "a22",
+   "key": "ArrowRight",
+   "to": null
+  },
+  {
+   "way": "right",
+   "from": "a22",
+   "key": "ArrowUp",
+   "to": "a21"
+  },
+  {
+   "way": "right",
+   "from": "a22",
+   "key": "ArrowDown",
+   "to": "a23"
+  },
+  {
+   "way": "right",
+   "from": "b",
+   "key": "ArrowLeft",
+   "to": "r"
+  },
+  {
+   "way": "right",
+   "from": "b",
+   "key": "ArrowRight",
+   "to": null
+  },
+  {
+   "way": "right",
+   "from": "b",
+   "key": "ArrowUp",
+   "to": "a"
+  },
+  {
+   "way": "right",
+   "from": "b",
+   "key": "ArrowDown",
+   "to": "c"
+  },
+  {
+   "way": "right",
+   "from": "c",
+   "key": "ArrowLeft",
+   "to": "r"
+  },
+  {
+   "way": "right",
+   "from": "c",
+   "key": "ArrowRight",
+   "to": null
+  },
+  {
+   "way": "right",
+   "from": "c",
+   "key": "ArrowUp",
+   "to": "b"
+  },
+  {
+   "way": "right",
+   "from": "c",
+   "key": "ArrowDown",
+   "to": null
+  },
+  {
+   "way": "down",
+   "from": "r",
+   "key": "ArrowLeft",
+   "to": null
+  },
+  {
+   "way": "down",
+   "from": "r",
+   "key": "ArrowRight",
+   "to": null
+  },
+  {
+   "way": "down",
+   "from": "r",
+   "key": "ArrowUp",
+   "to": null
+  },
+  {
+   "way": "down",
+   "from": "r",
+   "key": "ArrowDown",
+   "to": "b"
+  },
+  {
+   "way": "down",
+   "from": "a",
+   "key": "ArrowLeft",
+   "to": null
+  },
+  {
+   "way": "down",
+   "from": "a",
+   "key": "ArrowRight",
+   "to": "b"
+  },
+  {
+   "way": "down",
+   "from": "a",
+   "key": "ArrowUp",
+   "to": "r"
+  },
+  {
+   "way": "down",
+   "from": "a",
+   "key": "ArrowDown",
+   "to": "a1"
+  },
+  {
+   "way": "down",
+   "from": "a22",
+   "key": "ArrowLeft",
+   "to": "a2"
+  },
+  {
+   "way": "down",
+   "from": "a22",
+   "key": "ArrowRight",
+   "to": "b"
+  },
+  {
+   "way": "down",
+   "from": "a22",
+   "key": "ArrowUp",
+   "to": "a21"
+  },
+  {
+   "way": "down",
+   "from": "a22",
+   "key": "ArrowDown",
+   "to": "a23"
+  },
+  {
+   "way": "down",
+   "from": "b",
+   "key": "ArrowLeft",
+   "to": "a"
+  },
+  {
+   "way": "down",
+   "from": "b",
+   "key": "ArrowRight",
+   "to": "c"
+  },
+  {
+   "way": "down",
+   "from": "b",
+   "key": "ArrowUp",
+   "to": "r"
+  },
+  {
+   "way": "down",
+   "from": "b",
+   "key": "ArrowDown",
+   "to": null
+  },
+  {
+   "way": "down",
+   "from": "c",
+   "key": "ArrowLeft",
+   "to": "b"
+  },
+  {
+   "way": "down",
+   "from": "c",
+   "key": "ArrowRight",
+   "to": null
+  },
+  {
+   "way": "down",
+   "from": "c",
+   "key": "ArrowUp",
+   "to": "r"
+  },
+  {
+   "way": "down",
+   "from": "c",
+   "key": "ArrowDown",
+   "to": null
+  }
+ ],
+ "drops": [
+  {
+   "way": "right",
+   "at": [20, 20],
+   "dragged": [],
+   "to": {
+    "parent": "r",
+    "before": "b",
+    "bar": [216, -6, 80, 4]
+   }
+  },
+  {
+   "way": "right",
+   "at": [250, -60],
+   "dragged": ["c"],
+   "to": {
+    "parent": "r",
+    "before": "b",
+    "bar": [216, -6, 80, 4]
+   }
+  },
+  {
+   "way": "right",
+   "at": [330, 60],
+   "dragged": ["a1"],
+   "to": {
+    "parent": "b",
+    "before": null,
+    "bar": [336, 53, 56, 4]
+   }
+  },
+  {
+   "way": "right",
+   "at": [225, 20],
+   "dragged": ["c"],
+   "to": {
+    "parent": "r",
+    "before": "b",
+    "bar": [216, -6, 80, 4]
+   }
+  },
+  {
+   "way": "right",
+   "at": [500, 500],
+   "dragged": [],
+   "to": null
+  },
+  {
+   "way": "down",
+   "at": [0, 90],
+   "dragged": ["a"],
+   "to": {
+    "parent": "r",
+    "before": "b",
+    "bar": [55, 92, 4, 34]
+   }
+  },
+  {
+   "way": "down",
+   "at": [300, 97],
+   "dragged": ["a21"],
+   "to": {
+    "parent": "r",
+    "before": null,
+    "bar": [293, 92, 4, 34]
+   }
+  },
+  {
+   "way": "down",
+   "at": [-160, 150],
+   "dragged": ["c"],
+   "to": {
+    "parent": "a",
+    "before": "a2",
+    "bar": [-101, 162, 100, 4]
+   }
+  }
+ ],
+ "lists": [
+  {
+   "text": "- a\n  - b\n  - c\n    - d\n- e",
+   "tree": [
+    [
+     "a",
+     [
+      "b",
+      [
+       "c",
+       ["d"]
+      ]
+     ]
+    ],
+    "e"
+   ]
+  },
+  {
+   "text": "Causes of X\n- one\n- two\n\nEffects\n1. three",
+   "tree": [
+    [
+     "Causes of X",
+     ["one", "two"]
+    ],
+    [
+     "Effects",
+     ["three"]
+    ]
+   ]
+  },
+  {
+   "text": "# Cell\n## Nucleus\n- DNA\n- RNA\n## Membrane\nphospholipids\n",
+   "tree": [
+    [
+     "Cell",
+     [
+      [
+       "Nucleus",
+       ["DNA", "RNA"]
+      ],
+      [
+       "Membrane",
+       ["phospholipids"]
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "one\n\ttwo\n\t\tthree\n\tfour",
+   "tree": [
+    [
+     "one",
+     [
+      [
+       "two",
+       ["three"]
+      ],
+      "four"
+     ]
+    ]
+   ]
+  },
+  {
+   "text": "- [ ] do it\n- [x] done\n---\n* **bold** H₂O",
+   "tree": ["do it", "done", "**bold** H₂O"]
+  }
+ ],
+ "colors": [
+  {
+   "name": "no colours",
+   "root": {
+    "id": "r",
+    "text": "r",
+    "kids": [
+     {
+      "id": "a",
+      "text": "a"
+     },
+     {
+      "id": "b",
+      "text": "b"
+     },
+     {
+      "id": "c",
+      "text": "c"
+     }
+    ]
+   },
+   "colors": {
+    "a": "blue",
+    "b": "green",
+    "c": "orange"
+   }
+  },
+  {
+   "name": "one picked is not given again",
+   "root": {
+    "id": "r",
+    "text": "r",
+    "kids": [
+     {
+      "id": "a",
+      "text": "a",
+      "color": "green"
+     },
+     {
+      "id": "b",
+      "text": "b"
+     },
+     {
+      "id": "c",
+      "text": "c"
+     }
+    ]
+   },
+   "colors": {
+    "a": "green",
+    "b": "blue",
+    "c": "orange"
+   }
+  },
+  {
+   "name": "more branches than colours",
+   "root": {
+    "id": "r",
+    "text": "r",
+    "kids": [
+     {
+      "id": "a",
+      "text": "a"
+     },
+     {
+      "id": "b",
+      "text": "b"
+     },
+     {
+      "id": "c",
+      "text": "c"
+     },
+     {
+      "id": "d",
+      "text": "d"
+     },
+     {
+      "id": "e",
+      "text": "e"
+     },
+     {
+      "id": "f",
+      "text": "f"
+     },
+     {
+      "id": "g",
+      "text": "g"
+     },
+     {
+      "id": "h",
+      "text": "h"
+     }
+    ]
+   },
+   "colors": {
+    "a": "blue",
+    "b": "green",
+    "c": "orange",
+    "d": "purple",
+    "e": "pink",
+    "f": "yellow",
+    "g": "red",
+    "h": "blue"
+   }
+  }
+ ]
+}
