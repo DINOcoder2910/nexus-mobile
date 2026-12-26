@@ -4,7 +4,7 @@ import NexusCore
 
 /// A card made here, so that undoing it takes its note out of the Brain again (and Redo puts it back).
 final class MadeCard {
-    let note: CardNote
+    var note: CardNote
     var gone: (path: String, text: String)?
     init(_ note: CardNote) { self.note = note }
 }

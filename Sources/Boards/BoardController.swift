@@ -387,6 +387,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         HangWatch.note("board: view will disappear")
+        sourceStop()
         if presentedViewController == nil {
             endWriting()
             closeCardEditor()

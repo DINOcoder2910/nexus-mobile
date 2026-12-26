@@ -44,6 +44,7 @@ enum CardLook {
         var look = BlockLook(field: wordSize)
         look.chem = true // (as in a board's text block)
         let l = BlockTextLayout(md: s, look: look, width: width, padding: .zero, minWidth: 24, wrap: width)
+        SourceFace.dress(l, s)
         layouts.setObject(l, forKey: k)
         heights.setObject(NSNumber(value: Double(l.size.height)), forKey: k)
         return l
@@ -224,7 +225,12 @@ final class BoardCardView: UIView {
             return p
         }
         var y: CGFloat = CardLook.top
-        if let pic = s.picture, pic.width > 0, pic.height > 0 {
+        if let h = SourceFace.height(s.note, width: inner) {
+            // something to watch, hear or read: its top (SourceCardFace.swift)
+            let r = CGRect(x: CardLook.side, y: y, width: inner, height: h)
+            p.picture = r
+            y = r.maxY + 10
+        } else if let pic = s.picture, pic.width > 0, pic.height > 0 {
             let r = CGRect(x: CardLook.side, y: y, width: inner, height: min(CardLook.maxPicture, inner * pic.height / pic.width))
             p.picture = r
             y = r.maxY + 10
@@ -252,7 +258,7 @@ final class BoardCardView: UIView {
             x += w + 8
         }
         if let n = s.note, !n.missing {
-            let from: String = n.sourceWords
+            let from: String = SourceCard.what(n) == nil ? n.sourceWords : "" // (its top says it)
             if !from.isEmpty { add(from, pad: 0, source: true) }
             for t in n.topics.prefix(3) { add(t, pad: 7, source: false) }
         }
@@ -315,6 +321,7 @@ final class BoardCardView: UIView {
     private func readPicture() {
         guard parts.picture != nil, let url = pictureURL, CardLook.keptPicture(url) == nil else { return }
         Task { [weak self] in
+            guard await SourcePictures.there(url) else { return }
             let img: UIImage? = await Task.detached(priority: .userInitiated) { CardLook.readPicture(url) }.value
             guard let img else { return }
             CardLook.keep(img, url)
@@ -363,7 +370,9 @@ private final class CardFace: UIView {
         let p: CardParts = card.parts
         ctx.saveGState()
         ctx.clip(to: CGRect(origin: .zero, size: p.size))
-        if let r = p.picture {
+        if let r = p.picture, let n = s.note, SourceCard.what(n) != nil {
+            SourceFace.draw(n, in: r, dark: s.dark, image: card.picture, ctx)
+        } else if let r = p.picture {
             ctx.saveGState()
             UIBezierPath(roundedRect: r, cornerRadius: 8).addClip()
             if let img = card.picture, img.size.width > 0, img.size.height > 0 {

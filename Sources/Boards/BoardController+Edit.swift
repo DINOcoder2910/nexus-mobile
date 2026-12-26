@@ -305,6 +305,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         var out: [InsertChoice] = [
             InsertChoice(title: "Text", symbol: "textformat") { [weak self] in self?.insertText() },
             InsertChoice(title: "Card", symbol: "note.text") { [weak self] in self?.pickCard() },
+            InsertChoice(title: "Paste a link", symbol: "link") { [weak self] in self?.pasteLink() },
             InsertChoice(title: "Image…", symbol: "photo") { [weak self] in self?.pickImage() },
             InsertChoice(title: "PDF printout…", symbol: "doc.richtext") { [weak self] in self?.pickPdf() },
         ]

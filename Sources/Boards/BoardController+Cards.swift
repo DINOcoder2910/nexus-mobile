@@ -24,6 +24,7 @@ final class CardsOnBoard {
     var saving: Task<Void, Never> = Task {}
     var made: [MadeCard] = []
     var panel: CardPanel?
+    let sources = SourcesOnBoard()
     let spoken = CardsSpoken(frame: .zero)
     var toast: UIView?
     nonisolated(unsafe) var observers: [NSObjectProtocol] = []
@@ -60,6 +61,7 @@ extension BoardController {
         cards.spoken.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.insertSubview(cards.spoken, aboveSubview: overWorld)
         guard !replay else { return }
+        setUpSourceDrop()
         let nc = NotificationCenter.default
         for name in [NexusStore.wrote, NexusStore.readAgain] {
             cards.observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] n in
@@ -188,7 +190,7 @@ extension BoardController {
     func drawCard(_ it: BoardItem) {
         let v: BoardCardView = cards.views[it.id] ?? BoardCardView(frame: .zero)
         if v.superview == nil { textLayer.addSubview(v); itemViews[it.id] = v; cards.views[it.id] = v }
-        v.pictureURL = cards.notes[it.id]?.pic.map { root.appendingPathComponent($0) }
+        v.pictureURL = SourcePictures.url(cards.notes[it.id], root)
         v.update(cardShown(it))
         v.setRenderScale(canvas.zoomScale)
         let at = CGPoint(x: it.x + offset.x, y: it.y + offset.y)
@@ -215,11 +217,13 @@ extension BoardController {
         for (id, v) in cards.views where itemViews[id] !== v { v.removeFromSuperview(); cards.views[id] = nil }
         if cards.count != cards.views.count { cards.count = cards.views.count; cards.countAgain = true }
         cardsFollowView()
+        readSourceBooks()
         measureCards()
     }
 
     /// The board scrolled or zoomed: the cards near what is on screen are drawn, the others are only their paper.
     func cardsFollowView() {
+        defer { sourceFollow() }
         guard !cards.views.isEmpty, !replay else { return }
         let v: CGRect = visibleBoard
         guard v.width > 0, v.height > 0 else { return }
@@ -298,6 +302,7 @@ extension BoardController {
         guard let v = cards.views[it.id], let n = cards.notes[it.id] else { selected = it.id; return }
         let q = CGPoint(x: p.x - it.x, y: p.y - it.y)
         if !readOnly, let line = v.taskLine(at: q), BoardCards.ticked(n, line: line) != nil { tickCard(it.id, line: line); return }
+        if sourceTap(it, n, v, at: q) { return }
         let reach: CGFloat = max(0, 22 / canvas.zoomScale - 9)
         if let s = v.parts.source, s.insetBy(dx: -8, dy: -min(reach, 14)).contains(q) { openCardSource(n); return }
         if selected == it.id, !readOnly, !n.missing { openCardEditor(it.id); return }
@@ -358,6 +363,7 @@ extension BoardController {
         guard let rel = n.sourceFile else { return }
         let url: URL = root.appendingPathComponent(rel)
         guard FileManager.default.fileExists(atPath: url.path) else { toast("That file isn't in your folder any more"); return }
+        if BookPage.opens(rel) { openBook(rel, mark: n.mark); return }
         if url.pathExtension.lowercased() == "pdf" {
             let title: String = url.deletingPathExtension().lastPathComponent
             let at: (page: Int, y: Double)? = n.page.map { (page: max(0, $0 - 1), y: 0) }
@@ -491,7 +497,7 @@ final class CardsSpoken: UIView {
                 out.append(e)
             }
             kept = now
-            return out
+            return out + board.sourceSpoken(in: self)
         }
         set {}
     }
