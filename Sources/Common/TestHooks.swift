@@ -100,6 +100,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLibrary") { library(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestIAs") { ias(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSnip") { snip(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestCards") { cardBoards(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
