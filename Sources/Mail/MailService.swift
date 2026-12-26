@@ -509,10 +509,6 @@ final class MailFake {
         case "mailTemplates":
             let one: JSONValue = .object([("name", .string("Absent today")), ("subject", .string("Absent today")), ("body", .string("Dear {name},\n\nI am ill today and will catch up on the notes."))])
             return .object([("items", .array([one]))])
-        case "mailPerson":
-            let who = arg("addr").lowercased()
-            let theirs = threads.filter { t in t.msgs.contains { $0.addr.lowercased() == who || $0.to.lowercased().contains(who) } }
-            return .object([("recent", .array(theirs.map { row($0) }))])
         case "mailContacts":
             let q = arg("q").lowercased()
             var hits: [JSONValue] = []
