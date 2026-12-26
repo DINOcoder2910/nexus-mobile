@@ -120,16 +120,16 @@ extension XCTestCase {
             if rest.exists { rest.tap() }
         } else { web.tap() }
         XCTAssertTrue(web.waitForExistence(timeout: 20), "the box \(id) did not open", file: file, line: line)
-        // the keyboard is up when the caret is in the page
-        // (`keysHidden`: the test put it away with its own key, and an iPad then keeps it down in every box, with only its small bar: the
-        // words arriving say the caret is there)
+        // the keyboard is up when the caret is in the page; once a test has put it away with its own key, an iPad keeps it down in every box,
+        // in the tests after it too, with only its small bar: then the words arriving say the caret is there
+        // (`keysHidden`: this test put it away, so there is no long wait for it)
         let up = app.keyboards.firstMatch.waitForExistence(timeout: keysHidden ? 3 : 20)
-        XCTAssertTrue(up || keysHidden, "no keyboard for \(id)", file: file, line: line)
+        XCTAssertTrue(up || UIDevice.current.userInterfaceIdiom == .pad, "no keyboard for \(id)", file: file, line: line)
         app.typeText(words)
         // the keys are sent faster than a busy Mac's page takes them: wait for the last word, or a button pressed next has half of them
         if let last = words.split(whereSeparator: \.isWhitespace).last, !words.hasSuffix("\n") {
             let there = boxHolds(String(last), in: id, app)
-            if keysHidden { XCTAssertTrue(there, "the words didn't reach \(id)", file: file, line: line) }
+            if !up { XCTAssertTrue(there, "no keyboard for \(id), and the words didn't reach it", file: file, line: line) }
         }
     }
 
