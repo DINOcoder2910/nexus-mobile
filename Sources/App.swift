@@ -274,6 +274,8 @@ enum Screen: Hashable, Codable {
     case history
     /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
     case money
+    /// Money › University, at the monthly budget (Sources/Money/UniversityView.swift; backend unimoney.rs)
+    case budget
     /// My writing voice: how he writes, a part per tone, and writing in it (Sources/Writing/MyVoiceView.swift; backend writingvoice.rs)
     case voice
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
@@ -601,6 +603,8 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        // nexus://budget: the box for what he just spent
+        case "budget": screen = .budget
         case "voice": screen = .voice
         // Your tools, or one of them (the toast when Claude has made one)
         case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
@@ -1247,6 +1251,7 @@ struct RootView: View {
             return store.workstream(id).map { "the Workshop build \($0.name) (\($0.folder)/build: its parts, print files and steps)" } ?? id
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
+        case .budget: return "Money › University (the monthly budget, what each school costs and what pays for it: income/university.yaml)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
         case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
@@ -1466,6 +1471,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
+            case .budget: MoneyView(part: .university, adding: true)
             case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .clients: ClientsView()

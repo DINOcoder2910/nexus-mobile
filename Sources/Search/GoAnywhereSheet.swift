@@ -584,6 +584,7 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
+        if s.isDataFolder { place("budget", "University budget", "creditcard", .budget, sub: "add what you spent, the month, what each school costs", also: "money spend spending spent expense university cost offers pays") }
         if s.isDataFolder {
             place("mytools", "Your tools", "square.grid.2x2", .mytools(""), sub: "small tools Claude makes for you on your own data", also: "make a tool build a tool custom tools my tools")
             for t in MyTools.shared.list { place("mytool-\(t.id)", t.name, t.symbol, .mytools(t.id), sub: "Your tools · \(t.about)") }

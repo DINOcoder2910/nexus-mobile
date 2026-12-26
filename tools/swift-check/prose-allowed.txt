@@ -42,6 +42,7 @@ ClientPersonView.swift:client-draft-box | a message a client reads as it was typ
 ClientPersonView.swift:client-reply | a message a client reads as it was typed
 HabitForm.swift:habit-form-unit | a unit (pages, minutes)
 MoneyIn.swift:income-what | what a sum was for, one line in the money log
+UniversityView.swift:uni-e-what | what a sum was for, a word or two in the budget
 MoneyStreamRow.swift:What is its next step? No next step | one plain line in money.yaml, in the row's own box
 FocusModesView.swift:focus-brief-\(m.modeId) | read by the small model as typed
 StudioComments.swift:studio-say | a comment on a film, kept as typed
