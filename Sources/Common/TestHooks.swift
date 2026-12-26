@@ -935,6 +935,10 @@ enum TestHooks {
             place.append(.object([("id", .string(t.id)), ("time", .string(time))]))
         }
         b.changed(nil)
+        // what the bed alarm told of last night (the card's line), in the first project that has a folder
+        if let p = store.snapshot.workstreams.values.filter({ $0.folder.hasPrefix("projects/") }).map(\.folder).sorted().first {
+            try? FolderAccess.write(root.appendingPathComponent("\(p)/wakes.jsonl"), "{\"day\":\"\(store.today)\",\"at\":\"07:50\",\"snoozes\":3,\"bed\":\"02:30\"}\n")
+        }
         _ = try? b.call("morningSet", [("by", .string("claude")), ("say", .string("A light day before the Chemistry paper: two blocks, then cards.")), ("place", .array(place))], folder: root)
         store.reload()
     }

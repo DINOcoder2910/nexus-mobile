@@ -15,6 +15,17 @@ public enum ClaudeDay {
         public let day: String
     }
 
+    /// Last night as the bed alarm told it (`morningGet`'s `night`; the laptop's desktop/src/claude/MorningPlan.tsx `nightLine`): "Up at 7:50am
+    /// · in bed 5h 20m · snoozed 3 times", only the parts it knew. Nil when it said nothing today.
+    public static func nightLine(_ n: JSONValue?) -> String? {
+        guard let up = DayOrder.minutes(n?["woke"]?.string) else { return nil }
+        var parts: [String] = ["Up at \(HomeSky.clock(up))"]
+        if let m = n?["mins"]?.number.map({ Int($0) }), m > 0 { parts.append("in bed \(HomeSky.dur(m))") }
+        let snoozes = Int(n?["snoozes"]?.number ?? 0)
+        if snoozes == 1 { parts.append("snoozed once") } else if snoozes > 1 { parts.append("snoozed \(snoozes) times") }
+        return parts.joined(separator: " · ")
+    }
+
     /// "6:44 PM, 11:14 PM", "every day, 7:30 AM" or "daily at 21:00" as 24-hour times. Words that say more than a clock time every day
     /// give none, so nothing is guessed.
     public static func clockTimes(_ when: String) -> [String] {

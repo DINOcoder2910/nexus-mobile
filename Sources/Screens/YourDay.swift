@@ -884,6 +884,10 @@ struct MorningPlanCard: View {
                 Text("by \(by)\(pre(" at ", d["at"]?.string))").font(.nx(.subheadline)).foregroundStyle(.secondary)
                 Spacer()
             }
+            // what the bed alarm said of last night, when it said anything
+            if let night = ClaudeDay.nightLine(DayLibrary.shared.morning?["night"]) {
+                Text(night).font(.nx(.subheadline)).foregroundStyle(.secondary).accessibilityIdentifier("morning-night")
+            }
             if let say = d["say"]?.string, !say.isEmpty { Text(written: say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
             VStack(spacing: 0) {
                 ForEach(Array(place.enumerated()), id: \.offset) { _, p in

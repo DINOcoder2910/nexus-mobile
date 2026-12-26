@@ -95,6 +95,14 @@ final class ClaudeDayTests: XCTestCase {
         XCTAssertEqual(ClaudeDay.next(briefs: [], autos: [], cloud: c?.jobs ?? [], now: at(23, 8), calendar: cal).map(\.name), ["B"])
     }
 
+    func testLastNightInOneLine() {
+        let night: [(String, JSONValue)] = [("woke", .string("07:50")), ("snoozes", .number(3)), ("bed", .string("02:30")), ("mins", .number(320)), ("short", .bool(true))]
+        XCTAssertEqual(ClaudeDay.nightLine(.object(night)), "Up at 7:50am · in bed 5h 20m · snoozed 3 times")
+        XCTAssertEqual(ClaudeDay.nightLine(.object([("woke", .string("07:00")), ("snoozes", .number(1)), ("mins", .null)])), "Up at 7am · snoozed once")
+        XCTAssertNil(ClaudeDay.nightLine(.null))
+        XCTAssertNil(ClaudeDay.nightLine(nil))
+    }
+
     func testDayNames() {
         XCTAssertEqual(ClaudeDay.dayName("2027-01-01", today: "2026-12-31"), "Tomorrow")
         XCTAssertEqual(ClaudeDay.dayName("2026-12-31", today: "2026-12-31"), "Today")
