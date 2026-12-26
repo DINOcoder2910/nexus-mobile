@@ -17,6 +17,8 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   says it, the status from the files, Claude's answer read into a proposal, `summary.md`, a filed task's note, `teaching.md`. The old app
   has no recordings, so the Rust core (`core/tests/shared.rs`) and NexusCore run it; `dev/unit-shared.mjs` only knows the folder.
 
+- `slipped.json`: what slipped, least late first (a passed deadline with nothing planned from today on, or planned only on earlier days): a data
+  folder's files, `today` and the list. The laptop's `plan.rs` and NexusCore `TodayPlan.slipped` run it.
 - `ias/cases.json`: an IA's page from its two files (`docs/data-format.md` "IAs"): which place each piece of feedback is in, the counts and
   the to-do list's groups. The laptop's `ias.rs` and NexusCore `IAs.swift` run it.
 - `parts/cases.json`: Claude's answers with Nexus parts (`desktop/src/claude/partslang.ts`, NexusCore `ClaudeParts.swift`): a reply cut into
@@ -71,8 +73,6 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   in words; `due`, the day a mail's words mean; `line`, where a time or a day stands on the line; `clusters`, those that share a place.
   How long ago is in minutes or days and a mail's time is a wall clock without a zone, so the answers hold in every time zone
   (`dev/unit-mail-needs.mjs` runs them in four).
-- `access.json`: who gets which Nexus (`docs/access.md`): what opens, what a grant gives, a check-in, when an invitation may be used, the
-  7-day card. Written by `core/examples/access_cases.rs`, run by `core/tests/access.rs`; the starter, the website and clients' apps run it too.
 
 - `memory-evidence/cases.json`: where each fact in Claude's memory came from (`docs/sync.md` "Claude's memory and its weekly tidy"; the
   backend's `claudemem.rs`, NexusCore `ClaudeMemory.swift`): `parse`, a topic file read as its facts with the source lines indented
