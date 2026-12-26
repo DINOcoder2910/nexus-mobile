@@ -1,0 +1,493 @@
+{
+ "rev": "7a3a0be2",
+ "total": {
+  "written": 7,
+  "sent": 5,
+  "replied": 2,
+  "good": 1,
+  "won": 0,
+  "paid": 0
+ },
+ "checked": "2026-12-10T05:10:00.000Z",
+ "emails": [
+  {
+   "id": "northvice",
+   "company": "Northvice Tools",
+   "to": "info@northvice.example",
+   "stream": "3d-product-pages-for-machine",
+   "offer": "3D product page",
+   "group": "chuck",
+   "test": "price-makers",
+   "price": 7500,
+   "subject": "Your swing clamp",
+   "why": "Their swing clamp page shows only the outside.",
+   "link": "https://sample.example/chuck",
+   "gmail": "https://mail.google.com/mail/#all/t-northvice",
+   "state": "talking",
+   "said": "Talking",
+   "tone": "good",
+   "sent": "2026-12-07T04:50:00.000Z",
+   "took": "4 h",
+   "next": {
+    "what": "Keep our promise: Their clamp in 3D, a day after the file",
+    "due": "2026-12-12"
+   },
+   "outcome": {
+    "said": "Talking"
+   },
+   "agreed": [
+    {
+     "by": "them",
+     "what": "Send the file of the clamp",
+     "due": "2026-12-11"
+    },
+    {
+     "by": "us",
+     "what": "Their clamp in 3D, a day after the file",
+     "due": "2026-12-12"
+    }
+   ],
+   "about": [
+    {
+     "name": "Picture",
+     "value": "one still"
+    },
+    {
+     "name": "Length",
+     "value": "130 words"
+    },
+    {
+     "name": "How it ends",
+     "value": "one question"
+    }
+   ],
+   "text": "Hi,\n\nI was reading your swing clamp page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the swing clamp like this within a day of getting its file. It’s ₹7,500, and you only pay once you’ve seen it working.\n\nShould I try it with the swing clamp?\n\nAli\nMumbai",
+   "talk": [
+    {
+     "from": "us",
+     "at": "2026-12-07T04:50:00.000Z",
+     "via": "email",
+     "words": "Hi,\n\nI was reading your swing clamp page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the swing clamp like this within a day of getting its file. It’s ₹7,500, and you only pay once you’ve seen it working.\n\nShould I try it with the swing clamp?\n\nAli\nMumbai"
+    },
+    {
+     "from": "them",
+     "at": "2026-12-07T08:20:00.000Z",
+     "via": "email",
+     "said": "Asked something",
+     "words": "Does it run on a tablet at our stall? There is no internet in the hall.",
+     "learned": "They would use it at a stall, not only on the site."
+    },
+    {
+     "from": "us",
+     "at": "2026-12-07T09:00:00.000Z",
+     "via": "email",
+     "words": "Yes. It opens from the tablet itself, so it needs no internet.\n\nAli"
+    },
+    {
+     "from": "them",
+     "at": "2026-12-08T05:30:00.000Z",
+     "via": "email",
+     "said": "Interested",
+     "words": "Good. We will send the file on Friday.",
+     "learned": "A straight answer the same day kept it going."
+    }
+   ]
+  },
+  {
+   "id": "ridgeline",
+   "company": "Ridgeline Gears",
+   "to": "info@ridgeline.example",
+   "stream": "3d-product-pages-for-machine",
+   "offer": "3D product page",
+   "group": "chuck",
+   "test": "price-makers",
+   "price": 15000,
+   "subject": "Your worm gearbox",
+   "why": "Their worm gearbox page shows only the outside.",
+   "link": "https://sample.example/chuck",
+   "gmail": "https://mail.google.com/mail/#all/t-ridgeline",
+   "state": "no",
+   "said": "Said no",
+   "tone": "no",
+   "sent": "2026-12-07T04:50:00.000Z",
+   "took": "26 h",
+   "about": [
+    {
+     "name": "Picture",
+     "value": "one still"
+    },
+    {
+     "name": "Length",
+     "value": "130 words"
+    },
+    {
+     "name": "How it ends",
+     "value": "one question"
+    }
+   ],
+   "text": "Hi,\n\nI was reading your worm gearbox page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the worm gearbox like this within a day of getting its file. It’s ₹15,000, and you only pay once you’ve seen it working.\n\nShould I try it with the worm gearbox?\n\nAli\nMumbai",
+   "talk": [
+    {
+     "from": "us",
+     "at": "2026-12-07T04:50:00.000Z",
+     "via": "email",
+     "words": "Hi,\n\nI was reading your worm gearbox page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the worm gearbox like this within a day of getting its file. It’s ₹15,000, and you only pay once you’ve seen it working.\n\nShould I try it with the worm gearbox?\n\nAli\nMumbai"
+    },
+    {
+     "from": "them",
+     "at": "2026-12-08T07:00:00.000Z",
+     "via": "email",
+     "said": "Said no",
+     "why": "price",
+     "words": "Too costly for us this year.",
+     "learned": "₹15,000 is over what this one pays."
+    }
+   ]
+  },
+  {
+   "id": "palmpress",
+   "company": "Palm Press",
+   "to": "info@palmpress.example",
+   "stream": "3d-product-pages-for-machine",
+   "offer": "3D product page",
+   "group": "chuck",
+   "test": "price-makers",
+   "price": 7500,
+   "subject": "Your power chuck",
+   "why": "Their power chuck page shows only the outside.",
+   "link": "https://sample.example/chuck",
+   "gmail": "https://mail.google.com/mail/#all/t-palmpress",
+   "state": "auto",
+   "said": "Automatic reply",
+   "tone": "out",
+   "sent": "2026-12-08T04:50:00.000Z",
+   "next": {
+    "what": "Write again when they are back",
+    "due": "2026-12-15"
+   },
+   "about": [
+    {
+     "name": "Picture",
+     "value": "one still"
+    },
+    {
+     "name": "Length",
+     "value": "130 words"
+    },
+    {
+     "name": "How it ends",
+     "value": "one question"
+    }
+   ],
+   "text": "Hi,\n\nI was reading your power chuck page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the power chuck like this within a day of getting its file. It’s ₹7,500, and you only pay once you’ve seen it working.\n\nShould I try it with the power chuck?\n\nAli\nMumbai",
+   "talk": [
+    {
+     "from": "us",
+     "at": "2026-12-08T04:50:00.000Z",
+     "via": "email",
+     "words": "Hi,\n\nI was reading your power chuck page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the power chuck like this within a day of getting its file. It’s ₹7,500, and you only pay once you’ve seen it working.\n\nShould I try it with the power chuck?\n\nAli\nMumbai"
+    },
+    {
+     "from": "them",
+     "at": "2026-12-08T04:51:00.000Z",
+     "via": "email",
+     "said": "Automatic reply",
+     "words": "I am away until 14 December. For orders write to sales@palmpress.example.",
+     "info": "Back on 14 December; sales@ for orders.",
+     "learned": "info@ reaches one person."
+    }
+   ]
+  },
+  {
+   "id": "delta",
+   "company": "Delta Spindles",
+   "to": "info@delta.example",
+   "stream": "3d-product-pages-for-machine",
+   "offer": "3D product page",
+   "group": "chuck",
+   "test": "price-makers",
+   "price": 15000,
+   "subject": "Your spindle",
+   "why": "Their spindle page shows only the outside.",
+   "link": "https://sample.example/chuck",
+   "gmail": "https://mail.google.com/mail/#all/t-delta",
+   "state": "bounce",
+   "said": "Bounced",
+   "tone": "bad",
+   "sent": "2026-12-08T04:50:00.000Z",
+   "next": {
+    "what": "Find an address that works",
+    "due": "2026-12-09"
+   },
+   "about": [
+    {
+     "name": "Picture",
+     "value": "one still"
+    },
+    {
+     "name": "Length",
+     "value": "130 words"
+    },
+    {
+     "name": "How it ends",
+     "value": "one question"
+    }
+   ],
+   "text": "Hi,\n\nI was reading your spindle page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the spindle like this within a day of getting its file. It’s ₹15,000, and you only pay once you’ve seen it working.\n\nShould I try it with the spindle?\n\nAli\nMumbai",
+   "talk": [
+    {
+     "from": "us",
+     "at": "2026-12-08T04:50:00.000Z",
+     "via": "email",
+     "words": "Hi,\n\nI was reading your spindle page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the spindle like this within a day of getting its file. It’s ₹15,000, and you only pay once you’ve seen it working.\n\nShould I try it with the spindle?\n\nAli\nMumbai"
+    },
+    {
+     "from": "them",
+     "at": "2026-12-08T04:52:00.000Z",
+     "via": "email",
+     "said": "Bounced",
+     "words": "Address not found",
+     "learned": "The address on their site is dead."
+    }
+   ]
+  },
+  {
+   "id": "orbit",
+   "company": "Orbit Chucks",
+   "to": "info@orbit.example",
+   "stream": "3d-product-pages-for-machine",
+   "offer": "3D product page",
+   "group": "chuck",
+   "test": "price-makers",
+   "price": 7500,
+   "subject": "Your pull back chuck",
+   "why": "Their pull back chuck page shows only the outside.",
+   "link": "https://sample.example/chuck",
+   "gmail": "https://mail.google.com/mail/#all/t-orbit",
+   "state": "sent",
+   "said": "No answer yet",
+   "tone": "out",
+   "sent": "2026-12-09T04:50:00.000Z",
+   "next": {
+    "what": "Decide on a second email",
+    "due": "2026-12-15"
+   },
+   "about": [
+    {
+     "name": "Picture",
+     "value": "one still"
+    },
+    {
+     "name": "Length",
+     "value": "130 words"
+    },
+    {
+     "name": "How it ends",
+     "value": "one question"
+    }
+   ],
+   "text": "Hi,\n\nI was reading your pull back chuck page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the pull back chuck like this within a day of getting its file. It’s ₹7,500, and you only pay once you’ve seen it working.\n\nShould I try it with the pull back chuck?\n\nAli\nMumbai",
+   "talk": [
+    {
+     "from": "us",
+     "at": "2026-12-09T04:50:00.000Z",
+     "via": "email",
+     "words": "Hi,\n\nI was reading your pull back chuck page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the pull back chuck like this within a day of getting its file. It’s ₹7,500, and you only pay once you’ve seen it working.\n\nShould I try it with the pull back chuck?\n\nAli\nMumbai"
+    }
+   ]
+  },
+  {
+   "id": "summit",
+   "company": "Summit Vices",
+   "to": "info@summit.example",
+   "stream": "3d-product-pages-for-machine",
+   "offer": "3D product page",
+   "group": "chuck",
+   "test": "price-makers",
+   "price": 15000,
+   "subject": "Your lock down vice",
+   "why": "Their lock down vice page shows only the outside.",
+   "link": "https://sample.example/chuck",
+   "state": "ready",
+   "said": "Not sent",
+   "tone": "none",
+   "planned": "2026-12-11",
+   "next": {
+    "what": "Send the email",
+    "due": "2026-12-11"
+   },
+   "about": [
+    {
+     "name": "Picture",
+     "value": "one still"
+    },
+    {
+     "name": "Length",
+     "value": "130 words"
+    },
+    {
+     "name": "How it ends",
+     "value": "one question"
+    }
+   ],
+   "text": "Hi,\n\nI was reading your lock down vice page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the lock down vice like this within a day of getting its file. It’s ₹15,000, and you only pay once you’ve seen it working.\n\nShould I try it with the lock down vice?\n\nAli\nMumbai"
+  },
+  {
+   "id": "sweethouse",
+   "company": "Sweet House",
+   "to": "info@sweethouse.example",
+   "stream": "festival-games-for-sweet-and",
+   "offer": "Kite game",
+   "group": "shops",
+   "price": 9999,
+   "subject": "Your gift box",
+   "why": "Their gift box page shows only the outside.",
+   "link": "https://sample.example/kites",
+   "state": "ready",
+   "said": "Not sent",
+   "tone": "none",
+   "planned": "2026-12-11",
+   "next": {
+    "what": "Send the email",
+    "due": "2026-12-11"
+   },
+   "about": [
+    {
+     "name": "Picture",
+     "value": "one still"
+    },
+    {
+     "name": "Length",
+     "value": "130 words"
+    },
+    {
+     "name": "How it ends",
+     "value": "one question"
+    }
+   ],
+   "text": "Hi,\n\nI was reading your gift box page. It shows the outside, but not how it works.\n\nI make 3D models that people can take apart in the browser. Here’s a generic sample:\nhttps://sample.example/chuck\n\nI could make the gift box like this within a day of getting its file. It’s ₹9,999, and you only pay once you’ve seen it working.\n\nShould I try it with the gift box?\n\nAli\nMumbai"
+  }
+ ],
+ "tests": [
+  {
+   "id": "price-makers",
+   "stream": "3d-product-pages-for-machine",
+   "question": "Do machine makers answer more at ₹7,500 than at ₹15,000?",
+   "by": "Price",
+   "guess": "₹7,500 gets more good replies.",
+   "decide": "Wait 10 working days after the last one. Call a price better only when the tool says likely.",
+   "hold": "picture, length, closing",
+   "opened": "2026-12-05T06:00:00.000Z",
+   "sure": "hint",
+   "says": "₹7,500 is ahead of ₹15,000: 1 of 3 against 0 of 1. About 73% likely to be truly better, where 50% is a coin toss. Too few to act on alone. 2 still have time to answer.",
+   "arms": [
+    {
+     "name": "₹7,500",
+     "sent": 3,
+     "planned": 0,
+     "bounced": 0,
+     "replied": 1,
+     "good": 1,
+     "won": 0,
+     "paid": 0,
+     "emails": [
+      "northvice",
+      "palmpress",
+      "orbit"
+     ]
+    },
+    {
+     "name": "₹15,000",
+     "sent": 1,
+     "planned": 1,
+     "bounced": 1,
+     "replied": 1,
+     "good": 0,
+     "won": 0,
+     "paid": 0,
+     "emails": [
+      "ridgeline",
+      "delta",
+      "summit"
+     ]
+    }
+   ]
+  }
+ ],
+ "compare": [
+  {
+   "by": "price",
+   "name": "Price",
+   "rows": [
+    {
+     "kind": "₹7,500",
+     "sent": 3,
+     "replied": 1,
+     "good": 1,
+     "won": 0,
+     "paid": 0
+    },
+    {
+     "kind": "₹15,000",
+     "sent": 1,
+     "replied": 1,
+     "good": 0,
+     "won": 0,
+     "paid": 0
+    }
+   ]
+  },
+  {
+   "by": "day",
+   "name": "Day sent",
+   "rows": [
+    {
+     "kind": "Monday",
+     "sent": 2,
+     "replied": 2,
+     "good": 1,
+     "won": 0,
+     "paid": 0
+    },
+    {
+     "kind": "Tuesday",
+     "sent": 1,
+     "replied": 0,
+     "good": 0,
+     "won": 0,
+     "paid": 0
+    },
+    {
+     "kind": "Wednesday",
+     "sent": 1,
+     "replied": 0,
+     "good": 0,
+     "won": 0,
+     "paid": 0
+    }
+   ]
+  }
+ ],
+ "lessons": [
+  {
+   "id": "L1",
+   "says": "Stalls need it to work without internet.",
+   "use": "say it runs offline.",
+   "sure": "hint",
+   "at": "2026-12-08T06:00:00.000Z",
+   "stream": "3d-product-pages-for-machine"
+  }
+ ],
+ "next": [
+  {
+   "id": "own-sample",
+   "try": "Make the sample from the company’s own public photos before writing.",
+   "why": "They see their product, not a made-up one."
+  },
+  {
+   "id": "short",
+   "try": "60 words against 130.",
+   "why": "Shorter did best in the research."
+  }
+ ]
+}

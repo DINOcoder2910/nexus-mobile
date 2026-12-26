@@ -37,9 +37,13 @@ public enum MoneyMap {
         public var quiet: Int
         public var late: Bool
         public var open: Bool
+        /// what Claude thinks of it, and the day that was written
+        public var think: String
+        public var thought: String
 
         public init(id: String, title: String, verdict: Verdict = .bet, rank: Int? = nil, state: String = "moving", who: String = "you", next: String = "",
-                    mins: Int? = nil, worth: Int? = nil, waits: String = "", kill: String = "", note: String = "", quiet: Int = 0, late: Bool = false, open: Bool = true) {
+                    mins: Int? = nil, worth: Int? = nil, waits: String = "", kill: String = "", note: String = "", quiet: Int = 0, late: Bool = false, open: Bool = true,
+                    think: String = "", thought: String = "") {
             self.id = id
             self.title = title
             self.verdict = verdict
@@ -55,6 +59,8 @@ public enum MoneyMap {
             self.quiet = quiet
             self.late = late
             self.open = open
+            self.think = think
+            self.thought = thought
         }
 
         /// it waits on his own move (a parent's step is his to ask)
@@ -224,6 +230,7 @@ extension MoneyMap.Stream {
         func whole(_ k: String) -> Int? { v[k]?.number.map { Int($0) } }
         self.init(id: text("id"), title: text("title"), verdict: MoneyMap.Verdict(rawValue: text("tier")) ?? .bet, rank: whole("rank"),
                   state: v["state"]?.string ?? "moving", who: v["who"]?.string ?? "you", next: text("next"), mins: whole("mins"), worth: whole("worth"),
-                  waits: text("waits"), kill: text("kill"), note: text("note"), quiet: whole("quiet") ?? 999, late: v["late"]?.bool == true, open: v["open"]?.bool != false)
+                  waits: text("waits"), kill: text("kill"), note: text("note"), quiet: whole("quiet") ?? 999, late: v["late"]?.bool == true, open: v["open"]?.bool != false,
+                  think: text("think"), thought: text("thought"))
     }
 }
