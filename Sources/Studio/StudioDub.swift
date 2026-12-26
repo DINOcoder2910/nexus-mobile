@@ -35,6 +35,8 @@ struct StudioLanguages: View {
     @AppStorage("studio.tongue") private var lang = "es"
     @State private var asking = false
     @State private var editing: String?
+    /// the line whose box goes as soon as the keyboard has gone
+    @State private var leaving: String?
     @State private var draft = ""
     @State private var size: PresentationDetent = .medium
     @FocusState private var typing: Bool
@@ -63,6 +65,12 @@ struct StudioLanguages: View {
             }
         }
         .frame(idealWidth: 420, idealHeight: 640)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in left() }
+        .task(id: leaving) {
+            // (a keyboard that never says it has gone)
+            guard leaving != nil, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            left()
+        }
         // (on the iPhone the film stays in sight, and can be played, over the half sheet)
         .presentationDetents([.medium, .large], selection: $size)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -213,6 +221,7 @@ struct StudioLanguages: View {
     private func words(_ l: StudioTongue.Line) -> some View {
         Button {
             draft = l.text
+            leaving = nil
             editing = l.id
         } label: {
             VStack(alignment: .leading, spacing: 1) {
@@ -241,12 +250,12 @@ struct StudioLanguages: View {
             HStack(spacing: 10) {
                 Button("Save") {
                     if clean != l.text { model.reword(l.id, wish, clean) }
-                    editing = nil
+                    leave()
                 }
                 .mainButton()
                 .disabled(clean.isEmpty)
                 .accessibilityIdentifier("studio-tongue-save")
-                Button("Cancel") { editing = nil }.softButton().accessibilityIdentifier("studio-tongue-cancel")
+                Button("Cancel") { leave() }.softButton().accessibilityIdentifier("studio-tongue-cancel")
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(theirs > 1 ? "Voice, all \(theirs) lines" : "Voice").font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityHidden(true)
@@ -263,6 +272,19 @@ struct StudioLanguages: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
+    }
+
+    /// Closes a line's box: the keyboard goes first, then the box. Both at once shrink the list from two sides, and on the iPhone the next
+    /// tap in it (Take back) did nothing though the button was in plain sight (why is not proven: docs/ci-lessons.md, Dec 26).
+    private func leave() {
+        typing = false
+        if KeyboardWatch.shared.up { leaving = editing } else { editing = nil }
+    }
+
+    private func left() {
+        guard let l = leaving else { return }
+        leaving = nil
+        if editing == l { editing = nil }
     }
 
     /// A line is said in one go: Return in the box is a space.
