@@ -8,12 +8,15 @@
 - every test file has a covers line, and every pattern in it (or in a group) matches a file, so a renamed file can't leave a
   test covering nothing;
 - the rules: full, none, a test file's own classes, iPad and iPhone classes apart."""
+import contextlib
+import io
 import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -267,6 +270,22 @@ class AskingAgain(unittest.TestCase):
         runs = [run(4, 'b', '03:00', '04:00'), run(3, 'a', '02:00', '04:30'), run(2, 'a', '01:00', '04:40'), run(1, 'c', '00:10', '00:50')]
         now = 1798088400  # 2026-12-24 05:00 UTC
         self.assertEqual(sorted(r['id'] for r in ask_again.newest(runs, now)), [3, 4])
+
+    def test_a_check_started_by_hand_is_asked_for_again_too(self):
+        run = {'id': 9, 'head_branch': 'a', 'status': 'completed', 'conclusion': 'failure', 'run_attempt': 1,
+               'created_at': '2026-12-26T07:37:00Z', 'updated_at': '9999-01-01T00:00:00Z'}
+        asked = []
+
+        def github(*args):
+            asked.append(args[-1])
+            if '/runs?' in args[-1]:
+                return {'workflow_runs': [run] if 'event=workflow_dispatch' in args[-1] else []}
+            return {'jobs': [self.GONE]} if '/jobs' in args[-1] else {}
+
+        with mock.patch.object(ask_again, 'api', github), mock.patch.object(sys, 'argv', ['ask_again.py', '--repo', 'o/r']), \
+                contextlib.redirect_stdout(io.StringIO()):
+            ask_again.main()
+        self.assertEqual(asked[-1], 'repos/o/r/actions/runs/9/rerun-failed-jobs')
 
     def test_no_job_waits_beside_a_check(self):
         flows = pathlib.Path(__file__).resolve().parents[2] / '.github' / 'workflows'
