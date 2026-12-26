@@ -26,6 +26,21 @@ enum SyllabusDemo {
 }
 
 extension TestHooks {
+    /// `-NexusTestTaught`: two university courses Nexus teaches from scratch, not started (LearnUniTests)
+    static func taughtCourses(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        for (id, name) in [("programming-in-python", "Programming in Python"), ("circuits-and-electronics", "Circuits and electronics")] {
+            let dir = store.folder.appendingPathComponent("classes/\(id)")
+            // (what a lesson kept in an earlier test of the same simulator)
+            try? FileManager.default.removeItem(at: dir)
+            try? FolderAccess.write(dir.appendingPathComponent("workstream.yaml"), "id: \(id)\nname: \(name)\nkind: class\ncolor: slate\nstatus: active\n")
+            try? FolderAccess.write(dir.appendingPathComponent("tasks.yaml"), "tasks: []\n")
+            try? FolderAccess.write(dir.appendingPathComponent("study/units.yaml"), "units:\n  - {code: '1.1', title: 'The first unit'}\n")
+        }
+        SharedBackend.shared.changed(nil)
+        store.reload()
+    }
+
     static func ownCourses(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         func d(_ n: Int) -> String { Days.add(store.today, n) }
