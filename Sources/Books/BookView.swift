@@ -79,7 +79,7 @@ struct BookView: View {
                 }
             }
             if can && narrow {
-                ToolBarItems {
+                ToolBarItems(plainMore: true) {
                     tool("Contents", "list.bullet", on: state.side == .toc, .contents)
                     tool("Text and page", "textformat.size", on: state.look, .look)
                 } claude: { } main: { } more: {
@@ -119,7 +119,8 @@ struct BookView: View {
         Button { remote.run(d) } label: { Label(name, systemImage: icon).modifier(BookLit(on: on)) }
             // (the bar draws a button in its tint, whatever its label says)
             .tint(on ? Theme.accent : Kit.ink)
-            .accessibilityAddTraits(on ? .isSelected : [])
+            // (a button in the bar doesn't pass "selected" on to VoiceOver, its name does)
+            .accessibilityLabel(on && d != .listen ? "\(name), open" : name)
             .accessibilityIdentifier("book-\(d.rawValue)")
     }
 
@@ -132,8 +133,7 @@ struct BookView: View {
             .modifier(BookLit(on: state.side == .marks))
         }
         .tint(state.side == .marks ? Theme.accent : Kit.ink)
-        .accessibilityLabel(marksName)
-        .accessibilityAddTraits(state.side == .marks ? .isSelected : [])
+        .accessibilityLabel(state.side == .marks ? "\(marksName), open" : marksName)
         .accessibilityIdentifier("book-marks")
     }
 

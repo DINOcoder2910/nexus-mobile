@@ -110,13 +110,16 @@ class BooksTests: XCTestCase {
         // (not the last chapter: at the book's end it is Read, and no longer under Continue reading)
         let pool = holds("The Pool of Tears")
         XCTAssertTrue(pool.waitForExistence(timeout: 10), "Contents doesn't list the chapters")
-        let lit = contents.isSelected
+        let open = expectation(for: NSPredicate(format: "label ENDSWITH ', open'"), evaluatedWith: contents)
+        wait(for: [open], timeout: 5)
         shot("contents")
         pool.tap()
         XCTAssertTrue(holds("opening out like the largest telescope").waitForExistence(timeout: 10), "a chapter in Contents didn't open")
         // (the iPad may keep Contents open beside the page)
         if holds("A Mad Tea-Party").exists && holds("A Mad Tea-Party").isHittable { contents.tap(); sleep(1) }
         turn()
+        // (the chapter is one page on the iPad, so there the turn is on into the next)
+        let place = holds("A Mad Tea-Party").exists ? "A Mad Tea-Party" : "The Pool of Tears"
         shot("turned")
 
         // back to the shelf: how far he is; and in again where he stopped
@@ -129,9 +132,7 @@ class BooksTests: XCTestCase {
         shot("shelf-begun")
         row.tap()
         try waitForBook()
-        XCTAssertTrue(holds("The Pool of Tears").waitForExistence(timeout: 10), "the book didn't open where he stopped")
-        // last, so that the rest is looked at whatever it says
-        XCTAssertTrue(lit, "Contents wasn't lit while it was open")
+        XCTAssertTrue(holds(place).waitForExistence(timeout: 10), "the book didn't open where he stopped (\(place))")
     }
 
     func testFromFiles() throws {
