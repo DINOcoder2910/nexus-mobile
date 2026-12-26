@@ -668,6 +668,8 @@ enum TestHooks {
     /// `-NexusTestEvenWeek` (after `-NexusTestPlanWeek`, whose two subjects it uses): two days far over their free time, and no goals
     /// for this week or the next (PlannerLookTests.testGoalsAndEvenOut).
     static func evenWeek(_ store: NexusStore) {
+        // BrowserTests' timetable (lessons all day, every day) stays in the simulator's sample folder: no day would have free time to move into
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(Timetable.file))
         let d = { (n: Int) in Days.add(store.today, n) }
         let file = store.folder.appendingPathComponent("classes/maths-aa-hl/tasks.yaml")
         guard let text = try? FolderAccess.read(file) else { return }
