@@ -193,6 +193,11 @@ final class TextBlockView: UIView {
     func taskLine(at point: CGPoint) -> Int? {
         chip == nil ? layout?.text.taskLine(at: point) : nil
     }
+
+    /// The card's chip under `point`, and its box (in this view's coordinates).
+    func card(at point: CGPoint) -> (ref: String, box: CGRect)? {
+        chip == nil ? layout?.text.card(at: point) : nil
+    }
 }
 
 /// A block's laid-out words and its size on the board.

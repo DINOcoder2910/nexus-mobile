@@ -152,6 +152,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     func tapItem(_ it: BoardItem, at p: CGPoint) {
         if it.type == "mark" { selected = nil; openMark(it.id); return }
         if it.type == "tape", selected != it.id { togglePeek(it.id); return }
+        if let hit = cardChip(at: p, on: it) { CardOpen.open(hit.ref, store: store); return }
         if BoardCards.isCard(it) { tapCard(it, at: p); return }
         if MindMap.isMap(it) { tapMap(it, at: p); return }
         if BoardOnBoard.isBoard(it) { tapBoard(it, at: p); return }
@@ -171,8 +172,21 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         selected = it.id
     }
 
+    /// The card's chip under a point of the board, in a block's or a card's words, and its box on the board.
+    func cardChip(at p: CGPoint, on it: BoardItem) -> (ref: String, box: CGRect)? {
+        let q = CGPoint(x: p.x - it.x, y: p.y - it.y)
+        let hit = (itemViews[it.id] as? TextBlockView)?.card(at: q) ?? cards.views[it.id]?.card(at: q)
+        return hit.map { ($0.ref, $0.box.offsetBy(dx: it.x, dy: it.y)) }
+    }
+
     @objc func longPressed(_ g: UILongPressGestureRecognizer) {
         guard g.state == .began, writing == nil, !links.mode else { return }
+        let p = boardPoint(g)
+        if let it = hitItem(p, pdf: false), let hit = cardChip(at: p, on: it) {
+            let z = canvas.zoomScale
+            CardOpen.look(hit.ref, from: canvas, box: hit.box.offsetBy(dx: offset.x, dy: offset.y).applying(CGAffineTransform(scaleX: z, y: z)), store: store)
+            return
+        }
         showHoldMenu(g) // BoardHoldMenu.swift
     }
 

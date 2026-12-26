@@ -599,7 +599,7 @@ struct BrainHubPage: View {
     private var notesPart: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Notes").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
-            Text((try? AttributedString(markdown: notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(notes))
+            Text(CardChips.markdown(notes))
                 .font(.nx(.callout)).textSelection(.enabled)
                 .accessibilityIdentifier("brain.hub.notes")
         }

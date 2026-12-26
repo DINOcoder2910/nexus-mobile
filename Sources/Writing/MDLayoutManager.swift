@@ -76,6 +76,7 @@ final class MDLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
         let chars = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
         storage.enumerateAttribute(BlockStyler.mathKey, in: chars, options: []) { value, range, _ in
             guard let box = value as? BlockStyler.MathBox, let r = mathRect(box, at: range.location) else { return }
+            if let chip = box.card { chip.draw(in: r.offsetBy(dx: origin.x, dy: origin.y)); return }
             box.picture()?.draw(in: r.offsetBy(dx: origin.x, dy: origin.y))
         }
         drawSpanish(in: chars, at: origin)
@@ -263,6 +264,19 @@ final class MDLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
         return out
     }
 
+    /// The card's chip under a point (container coordinates), and its box.
+    func card(at point: CGPoint) -> (ref: String, box: CGRect)? {
+        guard let storage = textStorage else { return nil }
+        var out: (ref: String, box: CGRect)?
+        storage.enumerateAttribute(BlockStyler.mathKey, in: NSRange(location: 0, length: storage.length), options: []) { value, range, stop in
+            guard let box = value as? BlockStyler.MathBox, let chip = box.card, let r = mathRect(box, at: range.location),
+                  r.insetBy(dx: -3, dy: -6).contains(point) else { return }
+            out = (chip.ref, r)
+            stop.pointee = true
+        }
+        return out
+    }
+
     /// The task line (0-based) whose checkbox is near a point (container coordinates), with room round it for a finger.
     func taskLine(at point: CGPoint) -> Int? {
         guard let storage = textStorage, let container = textContainers.first else { return nil }
@@ -301,7 +315,8 @@ final class BlockTextLayout {
         container.lineFragmentPadding = 0
         manager.addTextContainer(container)
         storage.addLayoutManager(manager)
-        let result = BlockStyler.style(storage, look: look, scale: scale, selection: nil)
+        let result = BlockStyler.style(storage, look: look, scale: scale, selection: nil,
+                                       room: ((width ?? wrap) - 2 * padding.x) * scale)
         manager.quoteStep = result.quoteStep
 
         var outer: CGFloat
@@ -363,6 +378,10 @@ final class BlockTextLayout {
     }
 
     /// The task line under a point (block coordinates), or nil.
+    func card(at point: CGPoint) -> (ref: String, box: CGRect)? {
+        manager.card(at: CGPoint(x: point.x - padding.x, y: point.y - padding.y)).map { ($0.ref, $0.box.offsetBy(dx: padding.x, dy: padding.y)) }
+    }
+
     func taskLine(at point: CGPoint) -> Int? {
         manager.taskLine(at: CGPoint(x: point.x - padding.x, y: point.y - padding.y))
     }

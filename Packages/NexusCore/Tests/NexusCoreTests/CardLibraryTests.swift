@@ -3,6 +3,12 @@ import XCTest
 
 /// The card library as data (CardLibrary.swift, CardNames.swift), against what the laptop's columns.ts, ids.ts and names.ts answer.
 final class CardLibraryTests: XCTestCase {
+    func testFirstLinesOfACard() {
+        let text = "# Redox\n\n## Why\n- [x] Electrons move\n> 1. quoted\n---\n![p](a.png)\n| - | - |\nLast **one**\nsix\nseven"
+        XCTAssertEqual(CardNames.firstLines(text, title: "Redox"), ["Why", "• Electrons move", "• quoted", "Last **one**", "six"])
+        XCTAssertEqual(CardNames.firstLines("", title: "x"), [])
+    }
+
     static let answer = #"""
     {"cards":[
       {"id":"a1","path":"brain/2026-12-01 Dune.md","title":"Dune","kind":"note","added":"2026-12-01 10:00","topics":["Novels"],"tags":["Book"],

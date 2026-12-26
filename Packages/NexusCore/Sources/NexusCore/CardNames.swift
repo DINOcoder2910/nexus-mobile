@@ -85,6 +85,28 @@ public enum CardNames {
     }
 }
 
+extension CardNames {
+    private static let leads: [(NSRegularExpression, String)] = [
+        (#"^(?:>\s*)+"#, ""), (#"^#{1,6}\s+"#, ""), (#"^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?"#, "• "), (#"!\[[^\]]*\]\([^)]*\)"#, ""),
+    ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
+    private static let empty = try! NSRegularExpression(pattern: #"^(?:[-*_]{3,}|```.*|\$\$|\|?[\s:|-]+\|?)$"#)
+
+    /// A card's first lines for a small look at it, without the marks of headings, lists and boxes, its pictures, or a heading that is
+    /// only its title again (nexus desktop/src/brain/quicklook.tsx firstLines).
+    public static func firstLines(_ text: String, title: String, most: Int = 5) -> [String] {
+        var out: [String] = []
+        for raw in text.components(separatedBy: "\n") {
+            var l = raw.trimmingCharacters(in: .whitespaces)
+            for (lead, with) in leads { l = lead.stringByReplacingMatches(in: l, range: NSRange(l.startIndex..., in: l), withTemplate: with) }
+            l = l.trimmingCharacters(in: .whitespaces)
+            if l.isEmpty || empty.firstMatch(in: l, range: NSRange(l.startIndex..., in: l)) != nil || (out.isEmpty && l == title) { continue }
+            out.append(l)
+            if out.count == most { break }
+        }
+        return out
+    }
+}
+
 /// `[Title](nexus-card:<id>)` in a note's words. The title there is the one the card had when it was mentioned.
 public struct CardLink: Equatable {
     public let title: String, id: String
