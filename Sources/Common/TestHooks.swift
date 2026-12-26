@@ -67,6 +67,8 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStudyWatch") { studyWatch(store, minutes: 160); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStudyWatchDone") { studyWatch(store, minutes: 360); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimeWeeks") { timeWeeks(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOrder") { dayOrder(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
@@ -1199,6 +1201,20 @@ enum TestHooks {
         }
         let folder = store.folder
         Task { @MainActor in await PaperJobsWatch.refresh(folder) }
+        store.reload()
+    }
+
+    /// `-NexusTestStudyWatch`: a study watch that counts since three days ago and two hours 40 minutes of studying yesterday (step 7);
+    /// `-NexusTestStudyWatchDone`: six hours, so it is finished. A folder of its own too (`-NexusTestFresh`).
+    static func studyWatch(_ store: NexusStore, minutes: Double) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        guard let (since, _) = TimeLog.dayRange(Days.add(store.today, -3)), let (yesterday, _) = TimeLog.dayRange(Days.add(store.today, -1)) else { return }
+        let from: Date = yesterday.addingTimeInterval(10 * 3600)
+        let e = TimeLog.Entry(task: "study:physics-hl", title: "Physics HL: study", start: TimeLog.stamp(from), end: TimeLog.stamp(from.addingTimeInterval(minutes * 60)))
+        let file: String = TimeLog.file(device: "laptop", start: from)
+        try? FolderAccess.write(store.folder.appendingPathComponent(file), TimeLog.append(nil, device: "laptop", e))
+        try? FolderAccess.write(store.folder.appendingPathComponent(StudyWatch.path), "from: \"\(TimeLog.stamp(since))\"\n")
+        SharedBackend.shared.changed([file, StudyWatch.path])
         store.reload()
     }
 

@@ -426,6 +426,7 @@ struct TimeView: View {
         return List {
             Section { header(days: days, per: per, today: today, now: now, all: all).listRowBackground(Color.clear).listRowSeparator(.hidden) }
             stage(all, now: now)
+            StudyWatchSection(now: now, wide: wide)
             numbers(days: days, per: per, shown: shown, today: today, now: now)
             pictures(all, shown: shown, today: today, now: now)
             sessions(days: days, shown: shown, today: today, now: now)
