@@ -6,17 +6,16 @@ import Foundation
 ///   any other sections), and the guide that fits a text's kind
 /// - the Paper 1 texts in `practice.yaml` (paper: 1), with their pictures, source and guiding question
 /// - the plans Claude checked, in `study/english/plans/`
+/// The laptop's own rules read them (SharedRules.english); the search, the order of the lists and what a text without a title is called are Swift's.
 public enum EnglishP1 {
     public static let typesDir = English.dir + "/text-types"
     public static let practice = English.dir + "/practice.yaml"
     public static let plans = English.dir + "/plans"
     public static let annotations = English.dir + "/annotations"
     /// the guides' groups, in the laptop's order ("other" is his own)
-    public static let groups: [(id: String, title: String)] = [("method", "The approach"), ("persuade", "Texts that persuade"), ("inform", "Texts that inform"),
-        ("personal", "Personal texts"), ("visual", "Visual texts"), ("literary", "Literary texts"), ("other", "Your own")]
+    public static let groups: [(id: String, title: String)] = English.facts.rows("typeGroups").compactMap { g in g.array.flatMap { $0.count == 2 ? (id: $0[0].asText, title: $0[1].asText) : nil } } + [("other", "Your own")]
     /// the laptop's own guides, in its order (his own come after, by name)
-    public static let order = ["approach", "advertisement", "opinion-column", "speech", "appeal", "news-article", "interview", "review", "guide", "blog",
-        "letter", "travel-writing", "memoir", "social-media", "infographic", "cartoon", "photograph", "website", "leaflet", "poem", "prose-fiction", "drama"]
+    public static let order = English.facts.saidAll("typeOrder")
 
     // MARK: the guides
 
@@ -46,89 +45,40 @@ public enum EnglishP1 {
         }
     }
 
-    static func bullet(_ l: String) -> String? {
-        let t = l.trimmingCharacters(in: .whitespaces)
-        for p in ["- ", "* "] where t.hasPrefix(p) { return String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces) }
-        return nil
-    }
+    private static func term(_ t: JSONValue) -> Term { Term(term: t.said("term"), what: t.said("what"), effect: t.said("effect")) }
 
-    static func term(_ l: String) -> Term? {
-        let parts = l.components(separatedBy: " · ").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let t = parts.first, !t.isEmpty else { return nil }
-        return Term(term: t, what: parts.count > 1 ? parts[1] : "", effect: parts.count > 2 ? parts[2...].joined(separator: " · ") : "")
-    }
-
-    public static func parse(slug: String, text raw: String) -> Guide {
-        var text = raw.replacingOccurrences(of: "\r\n", with: "\n")
-        if text.hasPrefix("\u{feff}") { text.removeFirst() }
-        var fm: YValue?
-        var body = text
-        if let parts = English.frontMatter(text) { fm = parts.0; body = parts.1 }
-        var secs: [(String, String)] = []
-        for l in body.components(separatedBy: "\n") {
-            if l.hasPrefix("## ") { secs.append((String(l.dropFirst(3)).trimmingCharacters(in: .whitespaces), "")) }
-            else if !secs.isEmpty { secs[secs.count - 1].1 += l + "\n" }
-        }
-        func sec(_ name: String) -> String { secs.first { $0.0.lowercased() == name.lowercased() }?.1 ?? "" }
-        var look: [LookGroup] = []
-        for l in sec("Look for").components(separatedBy: "\n") {
-            let t = l.trimmingCharacters(in: .whitespaces)
-            if t.hasPrefix("### ") { look.append(LookGroup(title: String(t.dropFirst(4)).trimmingCharacters(in: .whitespaces), items: [])) }
-            else if let b = bullet(l) {
-                if look.isEmpty { look.append(LookGroup(title: "", items: [])) }
-                look[look.count - 1].items.append(b)
-            }
-        }
-        let title = fm?["title"]?.str ?? ""
-        let group = fm?["group"]?.str ?? ""
-        let read: Set<String> = ["look for", "questions to ask", "terms"]
-        return Guide(slug: slug, title: title.isEmpty ? slug.replacingOccurrences(of: "-", with: " ") : title,
-                     group: groups.contains { $0.id == group && $0.id != "other" } ? group : "other",
-                     matches: fm?["matches"]?.strings ?? [],
-                     look: look.filter { !$0.items.isEmpty },
-                     questions: sec("Questions to ask").components(separatedBy: "\n").compactMap(bullet),
-                     terms: sec("Terms").components(separatedBy: "\n").compactMap(bullet).compactMap(term),
-                     sections: secs.filter { !read.contains($0.0.lowercased()) && !$0.1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                        .map { Section(title: $0.0, text: $0.1.trimmingCharacters(in: .whitespacesAndNewlines)) })
+    public static func parse(slug: String, text: String) -> Guide {
+        let g = English.rules.ask("guide", ["slug": .string(slug), "text": .string(text)])
+        return Guide(slug: slug, title: g.said("title"), group: g.said("group"), matches: g.saidAll("matches"),
+                     look: g.rows("look").map { LookGroup(title: $0.said("title"), items: $0.saidAll("items")) }, questions: g.saidAll("questions"),
+                     terms: g.rows("terms").map(term), sections: g.rows("sections").map { Section(title: $0.said("title"), text: $0.said("text")) })
     }
 
     /// in the laptop's order, then his own by name
     public static func sorted(_ gs: [Guide]) -> [Guide] {
         func rank(_ g: Guide) -> Int { order.firstIndex(of: g.slug) ?? Int.max }
-        return gs.sorted { rank($0) != rank($1) ? rank($0) < rank($1) : $0.slug < $1.slug }
-    }
-
-    static func fold(_ s: String) -> String {
-        s.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "&") }.joined(separator: " ")
+        return gs.sorted { rank($0) != rank($1) ? rank($0) < rank($1) : $0.slug + ".md" < $1.slug + ".md" }
     }
 
     /// The guide for a text's kind ("an advert for…", "Opinion column", "poem"): the one whose name for it is the kind itself, else
     /// the longest name found in the kind as whole words (the laptop's `guide_for`).
     public static func guideFor(_ kind: String, _ guides: [Guide]) -> Guide? {
-        let k = fold(kind)
-        guard !k.isEmpty else { return nil }
-        func names(_ g: Guide) -> [String] { g.matches.map(fold) + [fold(g.title)] }
-        if let g = guides.first(where: { names($0).contains(k) }) { return g }
-        let padded = " \(k) "
-        var best: (Int, Guide)?
-        for g in guides {
-            for m in names(g) where !m.isEmpty && padded.contains(" \(m) ") {
-                if best == nil || m.count > best!.0 { best = (m.count, g) }
-            }
-        }
-        return best?.1
+        let gs = guides.map { JSONValue.object([("slug", .string($0.slug)), ("title", .string($0.title)), ("matches", .texts($0.matches))]) }
+        guard let slug = English.rules.ask("guideFor", ["kind": .string(kind), "guides": .array(gs)]).string else { return nil }
+        return guides.first { $0.slug == slug }
     }
 
     /// Every term once, with the guides it is in, in the guides' order.
     public static func allTerms(_ guides: [Guide]) -> [Term] {
-        var out: [Term] = []
-        for g in guides {
-            for t in g.terms {
-                if let i = out.firstIndex(where: { $0.term.lowercased() == t.term.lowercased() }) { out[i].guides.append(g.title) }
-                else { var x = t; x.guides = [g.title]; x.group = g.group; out.append(x) }
-            }
+        let gs = guides.map { g -> JSONValue in
+            .object([("slug", .string(g.slug)), ("title", .string(g.title)), ("group", .string(g.group)),
+                     ("terms", .array(g.terms.map { .words(["term": $0.term, "what": $0.what, "effect": $0.effect]) }))])
         }
-        return out
+        return (English.rules.ask("terms", ["guides": .array(gs)]).array ?? []).map { t in
+            var x = term(t)
+            x.guides = t.saidAll("in"); x.group = t.said("group")
+            return x
+        }
     }
 
     public static func find(_ terms: [Term], _ words: String) -> [Term] {
@@ -146,45 +96,38 @@ public enum EnglishP1 {
         public var images: [String]
     }
 
-    /// practice.yaml's Paper 1 texts, newest first. Throws a message in words when the file doesn't parse.
+    /// practice.yaml's Paper 1 texts, the last added first. Throws a message in words when the file doesn't parse.
     public static func parseTexts(_ yaml: String) throws -> [Text] {
-        let v = try YValue.parse(yaml)
-        let ts: [Text] = (v["tasks"]?.list ?? []).compactMap { t in
-            guard Int(t["paper"]?.number ?? 0) == 1 else { return nil }
-            let passage = (t["passage"]?.str ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let images = t["images"]?.strings ?? []
+        try English.list(yaml, "tasks", "practice.yaml").reversed().compactMap { t in
+            guard t["paper"]?.number == 1 else { return nil }
+            let passage = t.said("passage").trimmed, images = t.saidAll("images"), title = t.said("title").trimmed
             guard !passage.isEmpty || !images.isEmpty else { return nil }
-            let lit: Bool = { if case .bool(true)? = t["literary"] { return true }; return false }()
-            let title = t["title"]?.str ?? ""
-            return Text(id: t["id"]?.str ?? "", title: title.isEmpty ? String(passage.prefix(50)) : title, kind: t["kind"]?.str ?? "",
-                        passage: passage, guiding: t["guiding"]?.str ?? "", source: t["source"]?.str ?? "", url: t["url"]?.str ?? "",
-                        added: t["added"]?.str ?? "", literary: lit, images: images)
+            return Text(id: t.said("id").trimmed, title: title.isEmpty ? unnamed(passage) : title, kind: t.said("kind").trimmed, passage: passage, guiding: t.said("guiding").trimmed,
+                        source: t.said("source").trimmed, url: t.said("url").trimmed, added: t.said("added").trimmed, literary: t["literary"]?.bool == true, images: images)
         }
-        return ts.enumerated().sorted { $0.element.added != $1.element.added ? $0.element.added > $1.element.added : $0.offset > $1.offset }.map(\.element)
     }
+    /// what a text without a title is called in the lists
+    static func unnamed(_ passage: String) -> String { String(passage.prefix(50)) }
 
     /// A Paper 2 question in practice.yaml (`paper: 2`, its words in `text`).
     public struct Question: Equatable, Sendable, Identifiable, Hashable {
         public var id, text, added: String
     }
 
-    /// practice.yaml's Paper 2 questions, newest first (none when the file doesn't parse).
+    /// practice.yaml's Paper 2 questions, the last added first (none when the file doesn't parse).
     public static func parseQuestions(_ yaml: String) -> [Question] {
-        guard let v = try? YValue.parse(yaml) else { return [] }
-        let qs: [Question] = (v["tasks"]?.list ?? []).compactMap { t in
-            guard Int(t["paper"]?.number ?? 0) == 2 else { return nil }
-            let text = (t["text"]?.str ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty, let id = t["id"]?.str, !id.isEmpty else { return nil }
-            return Question(id: id, text: text, added: t["added"]?.str ?? "")
+        ((try? English.list(yaml, "tasks", "practice.yaml")) ?? []).reversed().compactMap { t in
+            let text = t.said("text").trimmed, id = t.said("id").trimmed
+            guard t["paper"]?.number == 2, !text.isEmpty, !id.isEmpty else { return nil }
+            return Question(id: id, text: text, added: t.said("added").trimmed)
         }
-        return qs.enumerated().sorted { $0.element.added != $1.element.added ? $0.element.added > $1.element.added : $0.offset > $1.offset }.map(\.element)
     }
 
-    /// The board a text is annotated on: `<text id> <title>.board` under annotations/ (the laptop's name; the title made safe).
-    public static func boardName(_ t: Text) -> String {
-        let safe = t.title.map { "/\\:*?\"<>|".contains($0) ? " " : $0 }
-        let name = String(safe).split(separator: " ").joined(separator: " ")
-        return "\(t.id) \(String(name.prefix(60)).trimmingCharacters(in: .whitespaces)).board"
+    /// The board a text is annotated on: `<text id> <title>.board` under annotations/, the name the laptop looks for.
+    public static func boardName(_ t: Text) -> String { English.rules.text("boardName", ["task": task(t)]) }
+    /// a text as practice.yaml has it (one shown by its first words has no title there)
+    private static func task(_ t: Text) -> JSONValue {
+        .words(["id": t.id, "title": t.title == unnamed(t.passage) ? "" : t.title, "kind": t.kind, "passage": t.passage, "guiding": t.guiding])
     }
 
     /// An annotation board already made for the text, by laptop or iPad: a name in annotations/ that starts with its id.
@@ -192,13 +135,8 @@ public enum EnglishP1 {
         names.filter { $0.hasPrefix(t.id + " ") && $0.lowercased().hasSuffix(".board") }.sorted().first
     }
 
-    /// The text as a board's text block: the title, the guiding question, then the paragraphs.
-    public static func boardText(_ t: Text) -> String {
-        var l = ["**\(t.title)**"]
-        if !t.guiding.isEmpty { l.append("*\(t.guiding)*") }
-        l += t.passage.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        return l.joined(separator: "\n\n")
-    }
+    /// The text as a board's text block, as the laptop makes it: the title and kind, the guiding question, then the paragraphs.
+    public static func boardText(_ t: Text) -> String { English.rules.text("boardText", ["task": task(t)]) }
 
     // MARK: the plans Claude checked
 
@@ -211,9 +149,8 @@ public enum EnglishP1 {
     }
 
     public static func parsePlan(_ text: String, path: String) -> Plan? {
-        guard let parts = English.frontMatter(text) else { return nil }
-        let fm = parts.0
-        return Plan(path: path, task: fm["task"]?.str ?? "", written: fm["written"]?.str ?? "", verdict: fm["verdict"]?.str ?? "",
-                    minutes: fm["minutes"]?.number.map { Int($0) }, body: parts.1.trimmingCharacters(in: .whitespacesAndNewlines))
+        let p = English.rules.ask("plan", ["text": .string(text)])
+        guard p.object != nil else { return nil }
+        return Plan(path: path, task: p.said("task"), written: p.said("written"), verdict: p.said("verdict"), minutes: p.int("minutes"), body: p.said("body"))
     }
 }

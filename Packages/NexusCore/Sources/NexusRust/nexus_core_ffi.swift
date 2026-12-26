@@ -4476,6 +4476,63 @@ public func FfiConverterTypePlanWeekDay_lower(_ value: PlanWeekDay) -> RustBuffe
 /**
  * A rule's answer (JSON), or why there is none.
  */
+public struct RuleAnswer: Equatable, Hashable {
+    public var json: String
+    public var error: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(json: String, error: String?) {
+        self.json = json
+        self.error = error
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension RuleAnswer: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRuleAnswer: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RuleAnswer {
+        return
+            try RuleAnswer(
+                json: FfiConverterString.read(from: &buf), 
+                error: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RuleAnswer, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.json, into: &buf)
+        FfiConverterOptionString.write(value.error, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRuleAnswer_lift(_ buf: RustBuffer) throws -> RuleAnswer {
+    return try FfiConverterTypeRuleAnswer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRuleAnswer_lower(_ value: RuleAnswer) -> RustBuffer {
+    return FfiConverterTypeRuleAnswer.lower(value)
+}
+
+
+/**
+ * A rule's answer (JSON), or why there is none.
+ */
 public struct SpanishAnswer: Equatable, Hashable {
     public var json: String
     public var error: String?
@@ -9205,6 +9262,16 @@ public func planGaps(busy: [PlanSpan], from: UInt32, to: UInt32) -> [PlanSpan]  
     )
 })
 }
+public func rulesAsk(area: String, what: String, args: String) -> RuleAnswer  {
+    return try!  FfiConverterTypeRuleAnswer_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_rules_ask(
+        FfiConverterString.lower(area),
+        FfiConverterString.lower(what),
+        FfiConverterString.lower(args),uniffiCallStatus
+    )
+})
+}
 public func spanishAsk(what: String, args: String) -> SpanishAnswer  {
     return try!  FfiConverterTypeSpanishAnswer_lift(try! rustCall() {
         uniffiCallStatus in
@@ -9835,6 +9902,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_plan_gaps() != 33544) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_rules_ask() != 10190) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_spanish_ask() != 31124) {

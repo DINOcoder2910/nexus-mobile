@@ -107,7 +107,7 @@ final class EnglishPaper1Tests: XCTestCase {
         XCTAssertEqual(EnglishP1.boardName(ts[0]), "t-20261202-1 An appeal  clean water.board".replacingOccurrences(of: "  ", with: " "))
         XCTAssertEqual(EnglishP1.boardFor(ts[1], names: ["t-20261201-2 a-mayor-s-speech.board", "t-20261201-20 other.board"]), "t-20261201-2 a-mayor-s-speech.board")
         XCTAssertNil(EnglishP1.boardFor(ts[0], names: ["t-20261202-10 x.board"]))
-        XCTAssertEqual(EnglishP1.boardText(ts[1]), "**A mayor's speech**\n\n*How does the speaker unite the city?*\n\nFriends, we rebuild.\n\nTogether.")
+        XCTAssertEqual(EnglishP1.boardText(ts[1]), "**A mayor's speech** (speech)\n\n*How does the speaker unite the city?*\n\nFriends, we rebuild.  \nTogether.")
 
         let plan = EnglishP1.parsePlan("---\ntask: t-20261201-2\npaper: 1\nwritten: 2026-12-02\nminutes: 14\nverdict: strong\n---\n\n# A mayor's speech\n\n## Plan\nLine.\n", path: "p/2026-12-02 A mayor's speech.md")
         XCTAssertEqual(plan?.verdict, "strong")

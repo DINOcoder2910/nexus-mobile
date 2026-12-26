@@ -112,10 +112,10 @@ final class EnglishLibrary {
         var d = Data()
         if let h = English.parseWorks(read(root, base + English.works) ?? "") { d.home = h } else { d.worksError = "works.yaml doesn't read as YAML" }
         if let t = read(root, base + English.quotes) {
-            do { d.quotes = try English.parseQuotes(t) } catch { d.quotesError = "quotes.yaml: \(error)" }
+            do { d.quotes = try English.parseQuotes(t) } catch { d.quotesError = "\(error)" }
         }
         if let t = read(root, base + English.feedback) {
-            do { d.evidence = try English.parseFeedback(t) } catch { d.feedbackError = "feedback.yaml: \(error)" }
+            do { d.evidence = try English.parseFeedback(t) } catch { d.feedbackError = "\(error)" }
         }
         d.focus = English.parseFocus(read(root, base + English.skillsFile) ?? "")
         let dir = root.appendingPathComponent(base + English.essays)
@@ -133,7 +133,7 @@ final class EnglishLibrary {
             return g
         })
         if let t = read(root, base + EnglishP1.practice) {
-            do { d.texts = try EnglishP1.parseTexts(t) } catch { d.textsError = "practice.yaml: \(error)" }
+            do { d.texts = try EnglishP1.parseTexts(t) } catch { d.textsError = "\(error)" }
             d.questions = EnglishP1.parseQuestions(t)
         }
         d.plans = listed(EnglishP1.plans).filter { $0.lowercased().hasSuffix(".md") }.sorted(by: >).compactMap { n in
@@ -162,12 +162,12 @@ final class EnglishLibrary {
                 let ext = (p as NSString).pathExtension.isEmpty ? "png" : (p as NSString).pathExtension.lowercased()
                 let file = "files/text-\(i + 1).\(ext)"
                 try FolderAccess.writeData(board.appendingPathComponent(file), bytes)
-                let h = (Double(img.size.height) * 760 / max(1, Double(img.size.width))).rounded()
+                let h = (Double(img.size.height) * 760 / max(1, Double(img.size.width)) * 100).rounded() / 100
                 c.items.append(BoardItem(id: "text\(i + 1)", type: "image", x: 40, y: y, fields: [("src", .string(file)), ("w", .number(760)), ("h", .number(h))]))
-                y += h + 40
+                y += h + 30
             }
             if c.items.isEmpty {
-                c.items = [BoardItem(id: "textp", type: "text", x: 40, y: 40, fields: [("w", .number(760))])]
+                c.items = [BoardItem(id: "textp", type: "text", x: 40, y: 40, fields: [("w", .number(680)), ("size", .number(17))])]
                 c.texts["textp"] = EnglishP1.boardText(t)
             }
             _ = try BoardFiles.save(c, to: board, write: { u, text in try FolderAccess.write(u, text) })
@@ -192,11 +192,14 @@ final class EnglishLibrary {
         }
         let rel = w.folder + "/" + English.skillsFile
         do {
-            try FolderAccess.write(store.folder.appendingPathComponent(rel), English.focusText(next))
+            // (over a file that doesn't read nothing is written, as on the laptop)
+            let u = store.folder.appendingPathComponent(rel)
+            let old = FileManager.default.fileExists(atPath: u.path) ? try FolderAccess.read(u) : ""
+            try FolderAccess.write(u, English.focusText(next, over: old))
             byId[id, default: Data()].focus = next
             stamps[id] = Self.fingerprint(store.folder, w)
             store.didWrite(touched: [rel])
-        } catch {
+        } catch let e as SharedRules.Failure { problem = e.message } catch {
             problem = "Could not save the focus: \(error.localizedDescription)"
         }
     }

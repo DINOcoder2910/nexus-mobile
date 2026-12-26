@@ -994,6 +994,11 @@ uint32_t uniffi_nexus_core_ffi_fn_func_plan_est_min(RustBuffer est, RustCallStat
 RustBuffer uniffi_nexus_core_ffi_fn_func_plan_gaps(RustBuffer busy, uint32_t from, uint32_t to, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_RULES_ASK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_RULES_ASK
+RustBuffer uniffi_nexus_core_ffi_fn_func_rules_ask(RustBuffer area, RustBuffer what, RustBuffer args, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_SPANISH_ASK
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_SPANISH_ASK
 RustBuffer uniffi_nexus_core_ffi_fn_func_spanish_ask(RustBuffer what, RustBuffer args, RustCallStatus *_Nonnull out_status
@@ -1888,6 +1893,12 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_plan_est_min(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PLAN_GAPS
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PLAN_GAPS
 uint16_t uniffi_nexus_core_ffi_checksum_func_plan_gaps(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_RULES_ASK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_RULES_ASK
+uint16_t uniffi_nexus_core_ffi_checksum_func_rules_ask(void
     
 );
 #endif

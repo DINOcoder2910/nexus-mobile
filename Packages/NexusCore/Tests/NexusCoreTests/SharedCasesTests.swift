@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "ias", "ideas", "mail-needs", "memory-evidence", "order", "parts", "planning", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "spanish", "status", "study", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "english", "fsrs", "ias", "ideas", "mail-needs", "memory-evidence", "order", "parts", "planning", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "spanish", "status", "study", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
     }
 
     /// spanish/cases.json: every Spanish rule by name (SpanishRules; the laptop's backend shared_spanish.rs).
@@ -37,6 +37,17 @@ final class SharedCasesTests: XCTestCase {
         for x in all {
             let what = x["ask"]?.string ?? "", args = x["args"] ?? .null
             do { let got = try SpanishRules.attempt(what, args); XCTAssertEqual(got, x["expect"], "\(what) \(args.text.prefix(200))") }
+            catch { XCTAssertEqual("\(error)", x["expect"]?["error"]?.string, what) }
+        }
+    }
+
+    /// english/cases.json: every English rule by name (SharedRules.english; the laptop's backend shared_english.rs).
+    func testEnglish() throws {
+        let all = try cases("english")["cases"]?.array ?? []
+        XCTAssertGreaterThan(all.count, 20)
+        for x in all {
+            let what = x["ask"]?.string ?? "", args = x["args"] ?? .null
+            do { let got = try SharedRules.english.attempt(what, args); XCTAssertEqual(got, x["expect"], "\(what) \(args.text.prefix(200))") }
             catch { XCTAssertEqual("\(error)", x["expect"]?["error"]?.string, what) }
         }
     }

@@ -50,6 +50,9 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 - `capture-project/cases.json`: an idea or a Keep from the capture box goes to a project's log when its words name the project, and asks
   which project when it is about a talk, a meeting or "the project" and names none (`renderer/src/ideas.js` `captureProject`, NexusCore
   `Ideas.captureProject`). Both capture cases are also the core's (`ideas.rs`), which is what NexusCore calls.
+- `english/cases.json`: the laptop's English rules by name (`desktop/backend/src/shared_english.rs`: works, quotes and their deck, the skills,
+  essays, the text type guides, Paper 1 texts, plans and boards): the backend's Rust and, through `core/ffi/src/rules.rs`, NexusCore's
+  English.swift and EnglishPaper1.swift answer it; `NEXUS_WRITE_CASES=1 cargo test shared_cases` writes the answers again.
 - `spanish/cases.json`: the laptop's Spanish rules by name (`desktop/backend/src/shared_spanish.rs`: what Claude is asked and how its answers are
   read, the log and the numbers, prompts, marks, sessions, the profile, chats, guides, cards): the backend's Rust and, through
   `core/ffi/src/spanish.rs`, NexusCore's Spanish*.swift answer it; `NEXUS_WRITE_CASES=1 cargo test shared_cases` writes the answers again.

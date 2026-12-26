@@ -186,7 +186,7 @@ final class EnglishTests: XCTestCase {
         XCTAssertEqual(English.toggled(["a", "b"], "c"), ["a", "b", "c"])
         XCTAssertNil(English.toggled(["a", "b", "c"], "d"), "at most three")
         XCTAssertEqual(English.toggled(["a", "b", "c"], "b"), ["a", "c"])
-        XCTAssertEqual(English.parseFocus(English.focusText(["effects", "register"])), ["effects", "register"])
-        XCTAssertTrue(English.focusText([]).contains("focus: []"))
+        XCTAssertEqual(English.parseFocus(try English.focusText(["effects", "register"])), ["effects", "register"])
+        XCTAssertTrue(try English.focusText([]).contains("focus: []"))
     }
 }

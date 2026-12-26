@@ -1622,6 +1622,535 @@
       "expect": {
         "error": "no such Spanish rule: noSuchRule"
       }
+    },
+    {
+      "ask": "oralFacts",
+      "args": {},
+      "expect": {
+        "themes": [
+          {
+            "id": "identidades",
+            "es": "Identidades",
+            "en": "Identities",
+            "topics": [
+              "Atributos personales",
+              "Relaciones personales",
+              "Comer y beber",
+              "Bienestar físico"
+            ]
+          },
+          {
+            "id": "experiencias",
+            "es": "Experiencias",
+            "en": "Experiences",
+            "topics": [
+              "Rutina diaria",
+              "Ocio",
+              "Vacaciones",
+              "Festivales y celebraciones"
+            ]
+          },
+          {
+            "id": "ingenio",
+            "es": "Ingenio humano",
+            "en": "Human ingenuity",
+            "topics": [
+              "Transporte",
+              "Entretenimiento",
+              "Medios de comunicación",
+              "Tecnología"
+            ]
+          },
+          {
+            "id": "organizacion",
+            "es": "Organización social",
+            "en": "Social organization",
+            "topics": [
+              "Problemas sociales",
+              "Educación",
+              "El mundo laboral",
+              "El barrio"
+            ]
+          },
+          {
+            "id": "planeta",
+            "es": "Compartir el planeta",
+            "en": "Sharing the planet",
+            "topics": [
+              "El clima",
+              "La geografía física",
+              "El medio ambiente",
+              "Problemas globales"
+            ]
+          }
+        ],
+        "critMax": [
+          [
+            "A",
+            12
+          ],
+          [
+            "B1",
+            6
+          ],
+          [
+            "B2",
+            6
+          ],
+          [
+            "C",
+            6
+          ]
+        ],
+        "max": 30,
+        "maxConversation": 24
+      }
+    },
+    {
+      "ask": "toTheme",
+      "args": {
+        "raw": "Ingenio humano"
+      },
+      "expect": "ingenio"
+    },
+    {
+      "ask": "toTheme",
+      "args": {
+        "raw": "human ingenuity"
+      },
+      "expect": "ingenio"
+    },
+    {
+      "ask": "toTheme",
+      "args": {
+        "raw": "TECNOLOGIA"
+      },
+      "expect": "ingenio"
+    },
+    {
+      "ask": "toTheme",
+      "args": {
+        "raw": "el medio ambiente"
+      },
+      "expect": "planeta"
+    },
+    {
+      "ask": "toTheme",
+      "args": {
+        "raw": "social life"
+      },
+      "expect": "organizacion"
+    },
+    {
+      "ask": "toTheme",
+      "args": {
+        "raw": ""
+      },
+      "expect": ""
+    },
+    {
+      "ask": "toTheme",
+      "args": {
+        "raw": "cooking"
+      },
+      "expect": ""
+    },
+    {
+      "ask": "oralSettings",
+      "args": {
+        "text": ""
+      },
+      "expect": {
+        "preset": "missk",
+        "mode": "exam",
+        "source": "pick",
+        "showText": true,
+        "voice": "",
+        "teacher": "Miss K",
+        "tutor": "my tutor",
+        "tutorWeight": 0.5
+      }
+    },
+    {
+      "ask": "oralSettings",
+      "args": {
+        "text": "preset: ib\nmode: practice\nteacher: '  Ms Vega '\ntutor: Ana\ntutorWeight: 3\nsource: nobody\n"
+      },
+      "expect": {
+        "preset": "ib",
+        "mode": "practice",
+        "source": "pick",
+        "showText": true,
+        "voice": "",
+        "teacher": "Ms Vega",
+        "tutor": "Ana",
+        "tutorWeight": 1.0
+      }
+    },
+    {
+      "ask": "oralSettings",
+      "args": {
+        "text": "preset: ib: x"
+      },
+      "expect": {
+        "preset": "missk",
+        "mode": "exam",
+        "source": "pick",
+        "showText": true,
+        "voice": "",
+        "teacher": "Miss K",
+        "tutor": "my tutor",
+        "tutorWeight": 0.5
+      }
+    },
+    {
+      "ask": "oralImages",
+      "args": {
+        "text": "images:\n  - { file: fiesta.jpg, theme: Experiences, topic: Ocio, about: ' una plaza ' }\n  - { theme: planeta }\n"
+      },
+      "expect": [
+        {
+          "file": "fiesta.jpg",
+          "theme": "experiencias",
+          "topic": "Ocio",
+          "label": "",
+          "about": "una plaza",
+          "added": "",
+          "source": ""
+        }
+      ]
+    },
+    {
+      "ask": "oralImages",
+      "args": {
+        "text": ""
+      },
+      "expect": []
+    },
+    {
+      "ask": "oralImages",
+      "args": {
+        "text": "images: ["
+      },
+      "expect": {
+        "error": "images.yaml does not parse"
+      }
+    },
+    {
+      "ask": "oralLabel",
+      "args": {
+        "image": {
+          "theme": "experiencias",
+          "topic": "Ocio",
+          "label": ""
+        }
+      },
+      "expect": "Experiencias: Ocio"
+    },
+    {
+      "ask": "oralLabel",
+      "args": {
+        "image": {
+          "theme": "",
+          "topic": "Ocio",
+          "label": " "
+        }
+      },
+      "expect": "Ocio"
+    },
+    {
+      "ask": "oralLabel",
+      "args": {
+        "image": {
+          "theme": "planeta",
+          "topic": "",
+          "label": " Mi foto "
+        }
+      },
+      "expect": "Mi foto"
+    },
+    {
+      "ask": "parseOral",
+      "args": {
+        "text": "# a practice oral\nid: 2026-11-19 2010\nkind: full\npreset: ib\nmode: practice\nstarted: 2026-11-19T20:10:00\nimage: fiesta.jpg\ntheme: Experiencias\notherTheme: la tecnología\nnotes: \"  tres ideas  \"\nmarks: { A: 8, B1: 4, B2: 5, C: \"4.5\", total: 21.5 }\nsummary: Bien.\nmystery: kept\nsegments:\n  - { part: 1, file: part1.m4a, ms: 71000, heard: En la foto hay una fiesta. }\n  - { part: 2, ms: 3 }\nturns:\n  - { start: 0, end: 4.5, who: examiner, text: ¿Qué ves? }\n  - { start: 5, who: nobody, text: Veo una fiesta. }\nlistening: { talk: { mine: 0.6, me: 180 }, sounds: { r: [pero] }, ears: { said: true } }\n",
+        "id": "x"
+      },
+      "expect": {
+        "id": "2026-11-19 2010",
+        "kind": "full",
+        "by": "practice",
+        "title": "",
+        "recording": "",
+        "preset": "ib",
+        "mode": "practice",
+        "started": "2026-11-19T20:10:00",
+        "image": "fiesta.jpg",
+        "theme": "experiencias",
+        "otherTheme": "",
+        "notes": "tres ideas",
+        "given": null,
+        "marks": {
+          "A": 8.0,
+          "B1": 4.0,
+          "B2": 5.0,
+          "C": 4.5,
+          "total": 21.5
+        },
+        "model": "",
+        "summary": "Bien.",
+        "segments": [
+          {
+            "part": 1,
+            "file": "part1.m4a",
+            "ms": 71000.0,
+            "q": "",
+            "heard": "En la foto hay una fiesta.",
+            "said": ""
+          }
+        ],
+        "turns": [
+          {
+            "start": 0.0,
+            "end": 4.5,
+            "who": "examiner",
+            "text": "¿Qué ves?"
+          },
+          {
+            "start": 5.0,
+            "end": 0.0,
+            "who": "me",
+            "text": "Veo una fiesta."
+          }
+        ],
+        "skills": [],
+        "listening": {
+          "talk": {
+            "mine": 0.6,
+            "me": 180
+          },
+          "sounds": {
+            "r": [
+              "pero"
+            ]
+          },
+          "ears": {
+            "said": true
+          }
+        },
+        "waiting": "",
+        "from": ""
+      }
+    },
+    {
+      "ask": "parseOral",
+      "args": {
+        "text": "id: w\nkind: session\nby: tutor\ntitle: Con Ana\nrecording: recording.m4a\nstarted: 2026-11-20T18:00\ngiven:\n  A: 9\n  B1: 5\n  C: 4.5\n  comments: Muy bien.\n  points: [Habla más, '']\nwaiting: hear\nfrom: iPhone\n",
+        "id": "x"
+      },
+      "expect": {
+        "id": "w",
+        "kind": "session",
+        "by": "tutor",
+        "title": "Con Ana",
+        "recording": "recording.m4a",
+        "preset": "missk",
+        "mode": "exam",
+        "started": "2026-11-20T18:00",
+        "image": "",
+        "theme": "",
+        "otherTheme": "",
+        "notes": "",
+        "given": {
+          "comments": "Muy bien.",
+          "points": [
+            "Habla más"
+          ],
+          "A": 9.0,
+          "B1": 5.0,
+          "C": 4.5,
+          "total": 18.5,
+          "max": 24
+        },
+        "marks": null,
+        "model": "",
+        "summary": "",
+        "segments": [],
+        "turns": [],
+        "skills": [],
+        "listening": null,
+        "waiting": "hear",
+        "from": "iPhone"
+      }
+    },
+    {
+      "ask": "parseOral",
+      "args": {
+        "text": "kind: solo\nby: friend\n",
+        "id": "2026-11-21 0900"
+      },
+      "expect": {
+        "id": "2026-11-21 0900",
+        "kind": "full",
+        "by": "practice",
+        "title": "",
+        "recording": "",
+        "preset": "missk",
+        "mode": "exam",
+        "started": "",
+        "image": "",
+        "theme": "",
+        "otherTheme": "",
+        "notes": "",
+        "given": null,
+        "marks": null,
+        "model": "",
+        "summary": "",
+        "segments": [],
+        "turns": [],
+        "skills": [],
+        "listening": null,
+        "waiting": "",
+        "from": ""
+      }
+    },
+    {
+      "ask": "parseOral",
+      "args": {
+        "text": "- a list\n",
+        "id": "x"
+      },
+      "expect": null
+    },
+    {
+      "ask": "parseOral",
+      "args": {
+        "text": "id: [",
+        "id": "x"
+      },
+      "expect": null
+    },
+    {
+      "ask": "oralMark",
+      "args": {
+        "oral": {
+          "by": "teacher",
+          "kind": "full",
+          "given": {
+            "total": 18.5,
+            "max": 24
+          },
+          "marks": {
+            "total": 20
+          }
+        }
+      },
+      "expect": {
+        "total": 18.5,
+        "max": 24.0
+      }
+    },
+    {
+      "ask": "oralMark",
+      "args": {
+        "oral": {
+          "by": "tutor",
+          "kind": "session",
+          "given": null,
+          "marks": {
+            "total": 20
+          }
+        }
+      },
+      "expect": {
+        "total": 20.0,
+        "max": 30.0
+      }
+    },
+    {
+      "ask": "oralMark",
+      "args": {
+        "oral": {
+          "by": "practice",
+          "kind": "conversation",
+          "given": {
+            "total": 7,
+            "max": 10
+          },
+          "marks": {
+            "total": 15
+          }
+        }
+      },
+      "expect": {
+        "total": 15.0,
+        "max": 24.0
+      }
+    },
+    {
+      "ask": "oralMark",
+      "args": {
+        "oral": {
+          "by": "practice",
+          "kind": "full",
+          "given": null,
+          "marks": null
+        }
+      },
+      "expect": {
+        "total": null,
+        "max": null
+      }
+    },
+    {
+      "ask": "yamlRead",
+      "args": {
+        "text": "at: 2026-11-23T18:40:00\nlines: [t1, control]\nn: 2.5\n"
+      },
+      "expect": {
+        "at": "2026-11-23T18:40:00",
+        "lines": [
+          "t1",
+          "control"
+        ],
+        "n": 2.5
+      }
+    },
+    {
+      "ask": "yamlRead",
+      "args": {
+        "text": ""
+      },
+      "expect": null
+    },
+    {
+      "ask": "yamlRead",
+      "args": {
+        "text": "a: ["
+      },
+      "expect": {
+        "error": "the file does not parse"
+      }
+    },
+    {
+      "ask": "yamlText",
+      "args": {
+        "value": {
+          "id": "2026-11-23 1830",
+          "title": "a: b",
+          "n": 4.5,
+          "k": 9,
+          "no": "no",
+          "long": "one\ntwo",
+          "none": [],
+          "l": [
+            {
+              "part": 1,
+              "q": "¿Qué?"
+            }
+          ]
+        }
+      },
+      "expect": "id: 2026-11-23 1830\ntitle: \"a: b\"\nn: 4.5\nk: 9\nno: no\nlong: |-\n  one\n  two\nnone: []\nl:\n  - part: 1\n    q: ¿Qué?\n"
     }
   ]
 }
