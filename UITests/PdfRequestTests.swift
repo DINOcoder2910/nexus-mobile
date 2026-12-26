@@ -61,7 +61,9 @@ class PdfRequestTests: XCTestCase {
     func composer(_ to: String, _ words: String) {
         let line = app.textFields["mail-to"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 60), "the composer didn't open for \(to)")
-        XCTAssertTrue((line.value as? String ?? "").contains(to), "To is \(line.value ?? "")")
+        // who it goes to stands as a chip on the To line, not as the field's words
+        let chip = app.buttons.matching(NSPredicate(format: "identifier == 'mail-to-chip' AND label CONTAINS %@", to)).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "no chip for \(to) on the To line")
         XCTAssertTrue((app.textFields["mail-subject-field"].firstMatch.value as? String ?? "").hasPrefix(words))
         sleep(1)
     }

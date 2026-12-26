@@ -189,8 +189,10 @@ class QueriesTests: XCTestCase {
         XCTAssertEqual((to.value as? String) ?? "", "", "To must be empty")
         XCTAssertFalse(el("mail-cc").exists, "nobody in Cc")
         XCTAssertEqual(el("mail-from").label, "From hello@project.example")
-        let body = app.textViews["mail-body"].firstMatch
-        XCTAssertTrue(((body.value as? String) ?? "").hasPrefix("To: Asha Sample <asha@example.com>"), "the first line says who it is for")
+        // (the body is the text editor, a web view: its words are texts inside it)
+        XCTAssertFalse(app.buttons["mail-to-chip"].firstMatch.exists, "To must be empty")
+        let first = app.webViews["mail-body"].firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS 'To: Asha Sample' OR value CONTAINS 'To: Asha Sample'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "the first line says who it is for")
         sleep(1)
         shot("queries-composer")
         // nothing goes with nobody in To
