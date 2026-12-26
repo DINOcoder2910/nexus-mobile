@@ -529,6 +529,11 @@ struct RootView: View {
         }
     }
 
+    /// A page a chip opens, on top of what is showing.
+    private func showPage(_ s: Screen) {
+        if Device.isPhone { screen = s } else { PagePushes.ask(s) }
+    }
+
     /// A `nexus://` link, from the system (the Live Activity, an alert, a link tapped in another app) or from inside the app
     /// (WindowRouter.link): a place in Nexus opens over whatever is showing, the task panel closing first.
     private func openLink(_ url: URL) {
@@ -598,6 +603,12 @@ struct RootView: View {
             // the event a task prepares for: the Calendar on its day (CalendarView takes the day)
             store.calendarDay = day
             screen = .calendar
+            return
+        case .card(let id)?:
+            showPage(.card(id))
+            return
+        case .dayPage(let day)?:
+            showPage(.dayPage(day))
             return
         case .design(let link)?:
             // a shared design or deck, over whatever is showing (Sources/Studio/StudioDesigns.swift)

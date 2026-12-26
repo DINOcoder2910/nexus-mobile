@@ -387,7 +387,7 @@ struct ClaudeChatView: View {
     }
 
     static func markdown(_ s: String) -> AttributedString {
-        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+        CardChips.markdown(s)
     }
 }
 

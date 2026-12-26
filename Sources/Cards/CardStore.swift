@@ -7,6 +7,8 @@ import NexusCore
 @MainActor @Observable
 final class CardStore {
     static let shared = CardStore()
+    /// Posted when the titles were read or changed: what draws chips outside SwiftUI (a board, the editor's page) draws them again.
+    static let named = Notification.Name("NexusCardsNamed")
 
     /// nil until it is read
     private(set) var library: CardLibrary? { didSet { turn += 1 } }
@@ -125,7 +127,11 @@ final class CardStore {
 
     // MARK: names
 
-    private func setNames(_ list: [CardName]?) {
+    /// made here a moment ago: known before the folder's list has them
+    @ObservationIgnored private var fresh: [String: CardName] = [:]
+
+    private func setNames(_ read: [CardName]?) {
+        let list = read.map { all in fresh.values.filter { f in !all.contains { $0.id == f.id } } + all }
         var by: [String: CardName] = [:]
         for c in list ?? [] {
             by[c.id] = c
@@ -133,6 +139,22 @@ final class CardStore {
         }
         byRef = by
         names = list
+        NotificationCenter.default.post(name: Self.named, object: nil)
+    }
+
+    /// A new card with this title: its chip is in his words already, the card's file is made behind it. Taken back (Undo on the bar), or
+    /// not made after all, the title is gone again and the words take the chip's place (RichEditor+Cards.swift).
+    func make(id: String, title: String, _ store: NexusStore) {
+        fresh[id] = CardName(id: id, title: title, at: Date().timeIntervalSince1970 * 1000)
+        if let names { setNames(names) } else { needNames() }
+        let job = change([CardCommand("cardNew", [("title", .string(title)), ("id", .string(id))])], "New card “\(title)”", store)
+        Task {
+            let done = await job.value
+            fresh[id] = nil
+            // (not made: the list as read still has it here)
+            if done == nil { setNames(names?.filter { $0.id != id }) }
+            loadNames()
+        }
     }
     private func loadNames() {
         guard let store, store.snapshot.isDataFolder, let folder else { return }

@@ -79,7 +79,7 @@ struct PersonOverview<Side: View>: View {
             VStack(alignment: .leading, spacing: 12) {
                 if !notes.isEmpty {
                     Text("Remember").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
-                    Text((try? AttributedString(markdown: notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(notes))
+                    Text(CardChips.markdown(notes))
                         .font(.nx(.callout)).foregroundStyle(Kit.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)

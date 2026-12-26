@@ -40,6 +40,8 @@ html.dark #ed { --bg: #232321; --text: #ECECE8; --s1: #2A2A28; --s2: #33332F; --
 #ed .rt-comment, #ed .rt-marked { background: rgba(175, 82, 222, .16); border-radius: 2px; }
 #ed .rt-es { text-decoration: underline wavy #D93F3F; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
 #ed .rt-es-accent { text-decoration-color: #D98A1E; }
+#ed .rt-chip-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#ed .rt-chip-card.gone { background: none; }
 #ed .rt-chip { display: inline-block; padding: 0 .4em; border-radius: .6em; background: var(--code-back); font-size: .9em; }
 #ed .rt-unknown, #ed .rt-ink, #ed .rt-embed, #ed .rt-toc { padding: 4px 8px; border-radius: 4px; background: var(--code-back); color: var(--muted); font-size: .85em; }
 #ed .rt-ink::after { content: 'Handwriting (shown on the board)'; }
