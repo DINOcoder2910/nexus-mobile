@@ -1,4 +1,4 @@
-// covers: Sources/Money/*.swift, Sources/Common/TestHooks+Money.swift, NC/MoneyMap.swift, Sources/Screens/ProjectPart.swift, NC/SampleFolder.swift
+// covers: Sources/Money/*.swift, Sources/Common/TestHooks+Money.swift, NC/MoneyMap.swift, NC/MoneyTried.swift, Sources/Screens/ProjectPart.swift, NC/SampleFolder.swift
 import XCTest
 import UIKit
 
@@ -14,7 +14,10 @@ class MoneyPadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = name.contains("testWithStreams") ? ["-NexusTestMoney"] : []
+        app.launchArguments = name.contains("testWithStreams") || name.contains("testWithTried") ? ["-NexusTestMoney"] : []
+        if name.contains("testWithTried") {
+            app.launchEnvironment["NEXUS_TEST_MONEY_EMAILS"] = Bundle(for: MoneyPadTests.self).url(forResource: "money-emails", withExtension: "json")?.path ?? ""
+        }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
@@ -136,6 +139,78 @@ class MoneyPadTests: XCTestCase {
         openMoney()
         XCTAssertTrue(el("money-now").waitForExistence(timeout: 10), "Money isn't up in dark")
         shot("streams-5-dark")
+    }
+
+    /// What is being tried, on made-up companies: Experiments (the next steps, the test, what it shows), a stream's own page, Messages
+    /// narrowed to who wrote back, a conversation word for word, one not sent yet, and dark. After testWithStreams by name.
+    func testWithTried() {
+        openMoney()
+        part("Experiments")
+        XCTAssertTrue(el("money-totals").waitForExistence(timeout: 10), "Experiments doesn't say how many were sent")
+        XCTAssertTrue(app.staticTexts["Late"].firstMatch.waitForExistence(timeout: 5), "the late step isn't called late")
+        shot("tried-1-experiments")
+        let row = el("money-trying-3d-product-pages-for-machine")
+        XCTAssertTrue(down(to: row), "the stream isn't under What we're trying")
+        XCTAssertTrue(row.label.contains("5 sent, 1 good reply"), row.label)
+        shot("tried-2-trying")
+        row.tap()
+        XCTAssertTrue(el("money-think").waitForExistence(timeout: 10), "the stream's page doesn't say what Claude thinks")
+        shot("tried-3-stream")
+        XCTAssertTrue(down(to: el("money-happened")), "nothing under what happened")
+        shot("tried-4-stream-foot")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(down(to: el("money-company-ridgeline")), "the test doesn't name its companies")
+        shot("tried-5-test")
+        XCTAssertTrue(down(to: app.staticTexts["To try next"].firstMatch), "no ideas to try next")
+        shot("tried-6-foot")
+
+        part("Messages")
+        XCTAssertTrue(el("money-message-orbit").waitForExistence(timeout: 10), "Messages doesn't list the emails")
+        shot("tried-7-messages")
+        pick("Wrote back")
+        XCTAssertTrue(el("money-message-orbit").waitForNonExistence(timeout: 6), "one with no answer is under Wrote back")
+        let northvice = el("money-message-northvice")
+        XCTAssertTrue(northvice.waitForExistence(timeout: 5), "who wrote back isn't there")
+        northvice.tap()
+        XCTAssertTrue(el("money-state").waitForExistence(timeout: 10), "the conversation didn't open")
+        shot("tried-8-conversation")
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        pick("Not sent")
+        let summit = el("money-message-summit")
+        XCTAssertTrue(summit.waitForExistence(timeout: 8), "the one not sent isn't there")
+        summit.tap()
+        XCTAssertTrue(app.staticTexts["Not sent yet"].firstMatch.waitForExistence(timeout: 8), "its words aren't shown as not sent")
+        shot("tried-9-unsent")
+
+        app.terminate()
+        app.launchArguments = ["-NexusTestMoney", "-NexusTestDark"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up again")
+        openMoney()
+        part("Experiments")
+        XCTAssertTrue(el("money-totals").waitForExistence(timeout: 10), "Experiments isn't up in dark")
+        shot("tried-a-dark")
+    }
+
+    /// Money's own switch (the sidebar has a "Messages" of its own)
+    func part(_ name: String) {
+        let b = app.segmentedControls["money-part"].buttons[name]
+        XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(name) on Money")
+        b.tap()
+        // a tap while the page is still laying out is lost
+        if !b.isSelected { sleep(1); b.tap() }
+    }
+
+    /// one of Messages' own switch, or of the menu it is where its words don't fit
+    func pick(_ name: String) {
+        let which = el("money-which")
+        XCTAssertTrue(which.waitForExistence(timeout: 5), "no way to narrow Messages")
+        let b = which.buttons[name].firstMatch
+        if b.exists { b.tap(); return }
+        which.buttons.firstMatch.tap()
+        let item = app.buttons[name].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "no \(name)")
+        item.tap()
     }
 
     /// slow swipes until it is on the page (a list has only the rows near the screen)

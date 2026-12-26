@@ -12,6 +12,8 @@ struct MoneyStreamRow: View {
     let wide: Bool
     let press: () -> Void
     let talk: () -> Void
+    /// its own page: what is tried on it, what came of it, what Claude thinks
+    let page: () -> Void
     /// what changed: the backend's `moneyStream` with these
     let set: ([(String, JSONValue)]) -> Void
 
@@ -23,7 +25,16 @@ struct MoneyStreamRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if wide { columns } else { lines }
-            if on { notes }
+            if on {
+                notes
+                Button(action: page) {
+                    Label("Everything about it", systemImage: "chevron.right").font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 19)
+                .accessibilityIdentifier("money-page-\(s.id)")
+            }
         }
         .padding(.vertical, 4)
         .opacity(s.open ? 1 : 0.6)
@@ -128,6 +139,7 @@ struct MoneyStreamRow: View {
 
     private var menu: some View {
         Menu {
+            Button(action: page) { Label("Everything about it", systemImage: "doc.text.magnifyingglass") }
             if !s.next.isEmpty {
                 Button { set([("did", .bool(true))]) } label: { Label("Done with this step", systemImage: "checkmark") }
                 Button(action: talk) { Label("Talk it through with Claude", systemImage: "sparkles") }

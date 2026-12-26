@@ -5,7 +5,8 @@ import NexusCore
 /// docs/data-format.md "Money streams"): the one step to do now, every stream in a picture placed by its verdict and sized by what it
 /// could bring (MoneyHero), every stream in one table with its next step typed in place (MoneyStreamRow), what he threw into Money
 /// ideas waiting for Claude to weigh, what came in (MoneyIn.swift), and the brands. Done logs the step in Money ideas. The morning money run (the laptop's daily run
-/// through the connector) weighs, fills next steps and marks Reviewed.
+/// through the connector) weighs, fills next steps and marks Reviewed. Beside Streams, a switch goes to what is being tried on them
+/// (MoneyExperiments.swift) and every conversation about it (MoneyMessages.swift); a stream's row opens its own page (MoneyStreamPage.swift).
 struct MoneyView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dynamicTypeSize) private var type
@@ -23,13 +24,82 @@ struct MoneyView: View {
     @State private var brands: JSONValue?
     @State private var income: JSONValue?
     @State private var width: CGFloat = 0
+    @State private var part = MoneyPart.streams
+    @State private var book = MoneyBook()
+    /// the page pushed over this one: a stream's or a conversation
+    @State private var place: MoneyPlace?
+    /// the conversation beside Messages' list, with room for both
+    @State private var beside: MoneyPlace?
 
     private func lines(_ k: String) -> [JSONValue] { v?[k]?.array ?? [] }
     private func s(_ x: JSONValue, _ k: String) -> String { x[k]?.string ?? "" }
     private var earned: String? { MoneyMap.sums((income?["total"]?.object ?? []).compactMap { cur, n in n.number.map { (cur, $0) } }) }
     private var wide: Bool { width >= 720 && !type.isAccessibilitySize }
 
+    private var isSet: Bool { v?["broken"]?.string == nil && v?["project"]?["id"]?.string != nil && v?["set"]?.bool == true }
+
     var body: some View {
+        Group {
+            switch isSet ? part : .streams {
+            case .streams: streamsList
+            case .experiments: MoneyExperiments(book: book, today: store.today, colours: colours, open: { place = $0 })
+            case .messages: messagesPart
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) { if isSet { partSwitch } }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .safeAreaInset(edge: .bottom) {
+            // in sight wherever the row that failed is
+            if let problem { ProblemNote(what: problem).padding(.horizontal, 16).padding(.bottom, 8) }
+        }
+        .navigationTitle("Money")
+        .navigationDestination(item: $place) { p in
+            switch p {
+            case .stream(let id):
+                MoneyStreamPage(book: book, id: id, today: store.today, colour: colours[id], problem: problem,
+                                done: { Task { await set(id, [("did", .bool(true))]) } }, talk: talk)
+            case .email, .entry: MoneyConversation(book: book, place: p, today: store.today)
+            }
+        }
+        .task(id: store.snapshot.loadedAt) { await load() }
+        .refreshable { await load() }
+    }
+
+    private var partSwitch: some View {
+        Picker("Part of Money", selection: $part) {
+            Text("Streams").tag(MoneyPart.streams)
+            Text("Experiments").tag(MoneyPart.experiments)
+            Text("Messages").tag(MoneyPart.messages)
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("money-part")
+        .frame(maxWidth: 480)
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+    }
+
+    /// the list alone, or with room the conversation beside it
+    @ViewBuilder private var messagesPart: some View {
+        if width >= 760 && !type.isAccessibilitySize {
+            HStack(spacing: 0) {
+                MoneyMessages(book: book, today: store.today, on: beside, open: { beside = $0 }).frame(width: 340)
+                Rectangle().fill(Kit.line).frame(width: 1).ignoresSafeArea(edges: .bottom)
+                Group {
+                    if let beside {
+                        MoneyConversation(book: book, place: beside, today: store.today, titled: false).id(beside)
+                    } else {
+                        EmptyNote(title: "Pick a conversation", detail: "It opens here, word for word.", icon: "envelope").frame(maxHeight: .infinity).background(Kit.page)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            MoneyMessages(book: book, today: store.today, on: nil, open: { place = $0 })
+        }
+    }
+
+    private var streamsList: some View {
         ScrollViewReader { proxy in
             List {
                 if !loaded {
@@ -46,14 +116,6 @@ struct MoneyView: View {
             }
             .listStyle(.insetGrouped)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .safeAreaInset(edge: .bottom) {
-            // in sight wherever the row that failed is
-            if let problem { ProblemNote(what: problem).padding(.horizontal, 16).padding(.bottom, 8) }
-        }
-        .navigationTitle("Money")
-        .task(id: store.snapshot.loadedAt) { await load() }
-        .refreshable { await load() }
     }
 
     private var setUp: some View {
@@ -148,6 +210,7 @@ struct MoneyView: View {
     private func row(_ x: MoneyMap.Stream) -> some View {
         MoneyStreamRow(s: x, colour: colours[x.id], brands: brandNames(x.id), states: (v?["states"]?.array ?? []).compactMap(\.string), on: on == x.id, wide: wide,
                        press: { withAnimation(still ? nil : Kit.snap) { on = on == x.id ? nil : x.id } }, talk: { talk(x) },
+                       page: { place = .stream(x.id) },
                        set: { args in Task { await set(x.id, args) } })
     }
 
@@ -220,8 +283,13 @@ struct MoneyView: View {
             v = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("money", [], folder: folder) }.value
             streams = lines("streams").map { MoneyMap.Stream($0) }
             colours = MoneyMap.colours(streams)
+            book.streams = streams
             problem = nil
         } catch { problem = "Couldn't read the money streams: \(error.localizedDescription)" }
+        do {
+            book.tried = MoneyTried(try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("moneyTried", [], folder: folder) }.value)
+            book.problem = nil
+        } catch { book.problem = "Couldn't read what is being tried: \(error.localizedDescription)" }
         // a core built before brands.rs has no `brands`: the section stays away
         brands = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("brands", [], folder: folder) }.value
         // what came in so far is the ventures' own log (MoneyIn.swift)

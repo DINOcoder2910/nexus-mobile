@@ -23,7 +23,8 @@ extension TestHooks {
             "id: chat-apps, title: Chat apps, tier: watch, who: you",
             "id: resale, title: Book resale, tier: watch, state: cut, touched: \(d(-40))",
         ]
-        let yaml = "reviewed: \(store.today)\nstreams:\n" + streams.map { "  - { \($0) }\n" }.joined()
+        let tried = moneyTried(store)
+        let yaml = "reviewed: \(store.today)\nstreams:\n" + (streams + tried).map { "  - { \($0) }\n" }.joined()
         try? FolderAccess.write(store.folder.appendingPathComponent("projects/money-ideas/streams.yaml"), yaml)
         // two ventures of his own and what they brought in so far (Money in)
         let ventures: [(String, String, String)] = [("small-web-tools", "Small web tools", "tools"), ("study-packs", "Study packs", "packs")]
@@ -40,5 +41,33 @@ extension TestHooks {
             """)
         SharedBackend.shared.changed(nil)
         store.reload()
+    }
+
+    /// What is being tried (MoneyTests.testWithTried): `NEXUS_TEST_MONEY_EMAILS` is the made-up emails file (NexusCore's
+    /// Fixtures/money-emails.json), moved so that its Dec 11 2026 is today, with two streams they belong to and what happened on one.
+    private static func moneyTried(_ store: NexusStore) -> [String] {
+        guard let path = ProcessInfo.processInfo.environment["NEXUS_TEST_MONEY_EMAILS"], let text = try? String(contentsOfFile: path, encoding: .utf8) else { return [] }
+        func d(_ n: Int) -> String { Days.add(store.today, n) }
+        var moved = text
+        // by way of a mark, so a day moved is never moved again
+        let days = (1...31).map { String(format: "2026-12-%02d", $0) }
+        for day in days { moved = moved.replacingOccurrences(of: day, with: "@\(Days.between("2026-12-11", day))@") }
+        for day in days {
+            let n = Days.between("2026-12-11", day)
+            moved = moved.replacingOccurrences(of: "@\(n)@", with: d(n))
+        }
+        let folder = store.folder.appendingPathComponent("projects/money-ideas")
+        try? FolderAccess.write(folder.appendingPathComponent("emails.json"), moved)
+        try? FolderAccess.write(folder.appendingPathComponent("tried.yaml"), """
+            entries:
+              - {id: t1, stream: 3d-product-pages-for-machine, day: \(d(-6)), kind: made, text: Built the chuck sample people can take apart., link: "https://sample.example/chuck"}
+              - {id: t2, stream: 3d-product-pages-for-machine, day: \(d(-3)), kind: talk, text: Rang to ask if it works on a phone., with: Northvice Tools, from: them}
+              - {id: t3, stream: 3d-product-pages-for-machine, day: \(d(-2)), kind: result, text: The sample opens in two seconds on an old tablet.}
+
+            """)
+        return [
+            "id: 3d-product-pages-for-machine, title: 3D product pages for machine makers, tier: go, rank: 6, who: you, next: Send the last email of the price test, mins: 10, worth: 5000, touched: \(d(-1)), note: A machine people can take apart on the maker's own page, kill: twenty emails and no good reply, think: The one good reply came from a small maker. Worth ten more emails before deciding; the price is still a guess., thought: \(d(-1))",
+            "id: festival-games-for-sweet-and, title: Festival games for sweet shops, tier: check, rank: 4, who: claude, next: Finish the kite game, worth: 2500, touched: \(d(-2)), think: Shops buy late, thought: \(d(-2))",
+        ]
     }
 }

@@ -189,6 +189,9 @@ targets:
       - path: UITests/BankDemo
         type: folder
         buildPhase: resources
+      # made-up companies and their emails (MoneyTests), the NexusCore tests' own copy
+      - path: Packages/NexusCore/Tests/NexusCoreTests/Fixtures/money-emails.json
+        buildPhase: resources
     dependencies:
       - target: NexusMobile
     info:
