@@ -35,7 +35,8 @@ final class SourceCardsPhoneTests: XCTestCase {
         XCTAssertTrue(el("src-play", "Play Redox").waitForExistence(timeout: 40), "the board opened without its video")
         let hand = app.buttons["phone-tool-hand"].firstMatch
         XCTAssertTrue(hand.waitForExistence(timeout: 8), "no hand among the tools")
-        hand.tap()
+        // (the tool is kept from the test before; a tap on the one in hand opens its sheet over the board)
+        if !hand.isSelected { hand.tap() }
         sleep(1)
     }
 

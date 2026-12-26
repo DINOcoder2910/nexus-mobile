@@ -19,6 +19,8 @@ struct FilesView: View {
     @State private var entries: [FileEntry] = []
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
+    /// an .epub open on top of this folder, so Back is the folder (`go` from a folder's own page changes nothing on the iPad)
+    @State private var book: BookOpen?
     @State private var solid: ModelOpen?
     @State private var renaming: FileEntry?
     @State private var newName = ""
@@ -86,6 +88,7 @@ struct FilesView: View {
         .refreshable { reload() }
         .quickLookPreview($preview)
         .pdfPage($pdf)
+        .navigationDestination(item: $book) { BookView(path: $0.path) }
         .modelPage($solid)
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newName)
@@ -209,7 +212,7 @@ struct FilesView: View {
         guard let rel = store.fileOpen else { return }
         store.fileOpen = nil
         let url = store.folder.appendingPathComponent(rel)
-        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else if LatexPage.opens(rel) { openTex(rel) } else if BookPage.opens(rel) { go(.book(rel, nil, nil)) } else { show(url) }
+        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else if LatexPage.opens(rel) { openTex(rel) } else if BookPage.opens(rel) { book = BookOpen(path: rel) } else { show(url) }
     }
 
     /// a 3D model on its page (ModelPage), anything else in Quick Look
@@ -224,7 +227,7 @@ struct FilesView: View {
         if PdfOpen.isPDF(e.url) { pdf = PdfOpen(path: e.rel); return }
         if e.ext == "zip" { zip = e; return }
         if LatexPage.opens(e.rel) { openTex(e.rel); return }
-        if BookPage.opens(e.rel) { go(.book(e.rel, nil, nil)); return }
+        if BookPage.opens(e.rel) { book = BookOpen(path: e.rel); return }
         show(e.url)
     }
 

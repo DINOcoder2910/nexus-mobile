@@ -35,6 +35,20 @@ final class SourceCardsPadTests: XCTestCase {
         app.launch()
         XCTAssertTrue(el("board-card", "Redox reactions").waitForExistence(timeout: 40), "the board opened without its cards")
         XCTAssertTrue(el("src-play", "Play Redox").waitForExistence(timeout: 15), "the video has no Play")
+        hideSidebar()
+    }
+
+    /// The sidebar floats over the board in landscape: put away with the bar's Sidebar button (as in NewLookTests).
+    func hideSidebar() {
+        let width = app.windows.firstMatch.frame.width
+        for _ in 0..<4 {
+            let close = app.buttons.matching(NSPredicate(format: "label == 'Close the board'")).allElementsBoundByIndex.first { $0.exists && $0.frame.width > 0 }
+            guard let close, close.frame.minX > width * 0.1 else { return }
+            let sides = app.buttons.matching(identifier: "Sidebar").allElementsBoundByIndex.filter { $0.exists }
+            guard let side = sides.max(by: { $0.frame.minX < $1.frame.minX }) else { return }
+            side.tap()
+            sleep(2)
+        }
     }
 
     func testTheFourCards() {

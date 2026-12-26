@@ -3,6 +3,12 @@ import SwiftUI
 import UIKit
 import WebKit
 
+/// A book a page opens on top of itself.
+struct BookOpen: Identifiable, Hashable {
+    let path: String
+    var id: String { path }
+}
+
 /// The book reader on the iPad and iPhone: the laptop's own reader laid out for touch, in a web view, for any .epub of the data folder.
 /// The page is nexus `desktop/src/books/pad`, built into Resources/Tools/book.html; what they say to each other is BookPage.swift.
 /// Its commands are answered by the shared Rust backend (nexus books.rs), and each file one writes (Book highlights/<book>.md: his
@@ -111,6 +117,8 @@ struct BookView: View {
 
     private func tool(_ name: String, _ icon: String, on: Bool, _ d: BookPage.Do) -> some View {
         Button { remote.run(d) } label: { Label(name, systemImage: icon).modifier(BookLit(on: on)) }
+            // (the bar draws a button in its tint, whatever its label says)
+            .tint(on ? Theme.accent : Kit.ink)
             .accessibilityAddTraits(on ? .isSelected : [])
             .accessibilityIdentifier("book-\(d.rawValue)")
     }
@@ -123,6 +131,7 @@ struct BookView: View {
             }
             .modifier(BookLit(on: state.side == .marks))
         }
+        .tint(state.side == .marks ? Theme.accent : Kit.ink)
         .accessibilityLabel(marksName)
         .accessibilityAddTraits(state.side == .marks ? .isSelected : [])
         .accessibilityIdentifier("book-marks")

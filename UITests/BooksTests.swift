@@ -102,14 +102,15 @@ class BooksTests: XCTestCase {
         // Contents: its button lights and it leads to a chapter
         let contents = app.buttons["book-contents"].firstMatch
         contents.tap()
-        let tea = holds("A Mad Tea-Party")
-        XCTAssertTrue(tea.waitForExistence(timeout: 10), "Contents doesn't list the chapters")
+        // (not the last chapter: at the book's end it is Read, and no longer under Continue reading)
+        let pool = holds("The Pool of Tears")
+        XCTAssertTrue(pool.waitForExistence(timeout: 10), "Contents doesn't list the chapters")
         let lit = contents.isSelected
         shot("contents")
-        tea.tap()
-        XCTAssertTrue(holds("a table set out under a tree").waitForExistence(timeout: 10), "a chapter in Contents didn't open")
+        pool.tap()
+        XCTAssertTrue(holds("opening out like the largest telescope").waitForExistence(timeout: 10), "a chapter in Contents didn't open")
         // (the iPad may keep Contents open beside the page)
-        if holds("The Pool of Tears").exists && holds("The Pool of Tears").isHittable { contents.tap(); sleep(1) }
+        if holds("A Mad Tea-Party").exists && holds("A Mad Tea-Party").isHittable { contents.tap(); sleep(1) }
         turn()
         shot("turned")
 
@@ -123,7 +124,7 @@ class BooksTests: XCTestCase {
         shot("shelf-begun")
         row.tap()
         try waitForBook()
-        XCTAssertTrue(holds("March Hare").waitForExistence(timeout: 10), "the book didn't open where he stopped")
+        XCTAssertTrue(holds("The Pool of Tears").waitForExistence(timeout: 10), "the book didn't open where he stopped")
         // last, so that the rest is looked at whatever it says
         XCTAssertTrue(lit, "Contents wasn't lit while it was open")
     }

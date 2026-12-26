@@ -29,7 +29,8 @@ final class BoardCardsPhoneTests: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'Electrons move'"), evaluatedWith: card("Redox"))], timeout: 15)
         let hand = app.buttons["phone-tool-hand"].firstMatch
         XCTAssertTrue(hand.waitForExistence(timeout: 8), "no hand among the tools")
-        hand.tap()
+        // (the tool is kept from the test before; a tap on the one in hand opens its sheet over the board)
+        if !hand.isSelected { hand.tap() }
     }
 
     func testOpenAndChangeACard() {
