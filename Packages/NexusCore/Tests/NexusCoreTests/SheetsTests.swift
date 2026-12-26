@@ -139,11 +139,11 @@ final class SheetsTests: XCTestCase {
             case .failed(let why):
                 XCTAssertEqual(r[1].bool, false, text)
                 let want = s(r[2]) ?? ""
-                // the parser's own words differ (yaml vs Yams); the start is the laptop's
+                // (the core's own words for where it breaks off are its parser's; the start is the laptop's)
                 if want.hasPrefix("study/units.yaml does not parse") { XCTAssertTrue(why.hasPrefix("study/units.yaml does not parse"), why) } else { XCTAssertEqual(why, want) }
             }
         }
-        for (k, v) in g["themes"]?.object ?? [] { XCTAssertEqual(StudyUnits.themes[k], s(v), k) }
+        for (k, v) in g["themes"]?.object ?? [] { XCTAssertEqual(StudyUnits.themesOf([.init(code: k, title: "", status: "done", evidence: "", notes: "", sheets: [])]).first?.title, s(v), k) }
         XCTAssertEqual(StudyUnits.statuses.map(\.id), (g["status"]?.object ?? []).map(\.0))
         XCTAssertEqual(StudyUnits.statuses.map(\.label), (g["status"]?.object ?? []).compactMap { s($0.1) })
     }

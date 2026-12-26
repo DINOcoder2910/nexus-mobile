@@ -498,6 +498,97 @@ RustBuffer uniffi_nexus_core_ffi_fn_method_planindex_today(uint64_t ptr, RustBuf
 RustBuffer uniffi_nexus_core_ffi_fn_method_planindex_week(uint64_t ptr, RustBuffer clock, RustBuffer start, RustBuffer events, RustBuffer most, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_STUDYDECKCORE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_STUDYDECKCORE
+uint64_t uniffi_nexus_core_ffi_fn_clone_studydeckcore(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_STUDYDECKCORE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_STUDYDECKCORE
+void uniffi_nexus_core_ffi_fn_free_studydeckcore(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_CHOICES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_CHOICES
+RustBuffer uniffi_nexus_core_ffi_fn_method_studydeckcore_choices(uint64_t ptr, RustBuffer card, int8_t reverse, RustBuffer seed, uint32_t n, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_PRACTICE_OPTIONS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_PRACTICE_OPTIONS
+RustBuffer uniffi_nexus_core_ffi_fn_method_studydeckcore_practice_options(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_PRACTICE_ROUND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_PRACTICE_ROUND
+RustBuffer uniffi_nexus_core_ffi_fn_method_studydeckcore_practice_round(uint64_t ptr, RustBuffer level, RustBuffer ids, RustBuffer seed, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_SECTIONS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_SECTIONS
+RustBuffer uniffi_nexus_core_ffi_fn_method_studydeckcore_sections(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_SESSION_IDS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_SESSION_IDS
+RustBuffer uniffi_nexus_core_ffi_fn_method_studydeckcore_session_ids(uint64_t ptr, RustBuffer tag, int8_t reverse, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_TAGS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYDECKCORE_TAGS
+RustBuffer uniffi_nexus_core_ffi_fn_method_studydeckcore_tags(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_STUDYREVIEWCORE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_STUDYREVIEWCORE
+uint64_t uniffi_nexus_core_ffi_fn_clone_studyreviewcore(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_STUDYREVIEWCORE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_STUDYREVIEWCORE
+void uniffi_nexus_core_ffi_fn_free_studyreviewcore(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_STUDYREVIEWCORE_NEW
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_STUDYREVIEWCORE_NEW
+uint64_t uniffi_nexus_core_ffi_fn_constructor_studyreviewcore_new(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_CARD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_CARD
+RustBuffer uniffi_nexus_core_ffi_fn_method_studyreviewcore_card(uint64_t ptr, RustBuffer deck, int8_t reverse, RustBuffer card, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_CARDS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_CARDS
+RustBuffer uniffi_nexus_core_ffi_fn_method_studyreviewcore_cards(uint64_t ptr, RustBuffer deck, int8_t reverse, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_COPY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_COPY
+uint64_t uniffi_nexus_core_ffi_fn_method_studyreviewcore_copy(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_DECKS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_DECKS
+RustBuffer uniffi_nexus_core_ffi_fn_method_studyreviewcore_decks(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_SAME
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_SAME
+int8_t uniffi_nexus_core_ffi_fn_method_studyreviewcore_same(uint64_t ptr, uint64_t other, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_SET
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_SET
+void uniffi_nexus_core_ffi_fn_method_studyreviewcore_set(uint64_t ptr, RustBuffer deck, int8_t reverse, RustBuffer card, RustBuffer state, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_TEXT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_STUDYREVIEWCORE_TEXT
+RustBuffer uniffi_nexus_core_ffi_fn_method_studyreviewcore_text(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_CAPTURE_EST_TOKEN
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_CAPTURE_EST_TOKEN
 RustBuffer uniffi_nexus_core_ffi_fn_func_capture_est_token(int64_t minutes, RustCallStatus *_Nonnull out_status
@@ -876,6 +967,97 @@ uint32_t uniffi_nexus_core_ffi_fn_func_plan_est_min(RustBuffer est, RustCallStat
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PLAN_GAPS
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PLAN_GAPS
 RustBuffer uniffi_nexus_core_ffi_fn_func_plan_gaps(RustBuffer busy, uint32_t from, uint32_t to, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_CHECK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_CHECK
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_check(RustBuffer typed, RustBuffer answer, RustBuffer accept, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_COMING_BACK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_COMING_BACK
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_coming_back(RustBuffer ids, RustBuffer states, int64_t until_ms, RustBuffer queued, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_CONFIG
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_CONFIG
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_config(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_COUNTS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_COUNTS
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_counts(RustBuffer cards, int64_t now_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_DECK_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_DECK_READ
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_deck_read(RustBuffer text, RustBuffer file_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_FLIP_SIDE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_FLIP_SIDE
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_flip_side(RustBuffer card, RustBuffer show, RustBuffer seed, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_GRADED
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_GRADED
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_graded(RustBuffer card, uint8_t grade, int64_t now_ms, RustBuffer mode, uint32_t day_start, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_LEVELS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_LEVELS
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_levels(RustBuffer level, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_LOOKS_FORMULA
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_LOOKS_FORMULA
+int8_t uniffi_nexus_core_ffi_fn_func_study_looks_formula(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_NEW_TODAY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_NEW_TODAY
+uint32_t uniffi_nexus_core_ffi_fn_func_study_new_today(RustBuffer first_grades, RustBuffer today, int64_t now_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_PRACTICE_CHECK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_PRACTICE_CHECK
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_practice_check(RustBuffer typed, RustBuffer answer, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_QUEUE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_QUEUE
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_queue(RustBuffer ids, RustBuffer states, int64_t now_ms, uint32_t new_limit, int8_t all, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_REVIEW_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_REVIEW_READ
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_review_read(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_SIDE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_SIDE
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_side(RustBuffer card, int8_t reverse, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_STATUSES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_STATUSES
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_statuses(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_THEMES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_THEMES
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_themes(RustBuffer codes, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_TIME
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_TIME
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_time(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_UNITS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_UNITS
+RustBuffer uniffi_nexus_core_ffi_fn_func_study_units(RustBuffer text, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_NEXUS_CORE_FFI_RUSTBUFFER_ALLOC
@@ -1588,6 +1770,114 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_plan_gaps(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_CHECK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_CHECK
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_check(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_COMING_BACK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_COMING_BACK
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_coming_back(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_CONFIG
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_CONFIG
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_config(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_COUNTS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_COUNTS
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_counts(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_DECK_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_DECK_READ
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_deck_read(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_FLIP_SIDE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_FLIP_SIDE
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_flip_side(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_GRADED
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_GRADED
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_graded(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_LEVELS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_LEVELS
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_levels(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_LOOKS_FORMULA
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_LOOKS_FORMULA
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_looks_formula(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_NEW_TODAY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_NEW_TODAY
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_new_today(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_PRACTICE_CHECK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_PRACTICE_CHECK
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_practice_check(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_QUEUE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_QUEUE
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_queue(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_REVIEW_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_REVIEW_READ
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_review_read(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_SIDE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_SIDE
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_side(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_STATUSES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_STATUSES
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_statuses(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_THEMES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_THEMES
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_themes(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_TIME
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_TIME
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_time(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_UNITS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_STUDY_UNITS
+uint16_t uniffi_nexus_core_ffi_checksum_func_study_units(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_BACKEND_CALL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_BACKEND_CALL
 uint16_t uniffi_nexus_core_ffi_checksum_method_backend_call(void
@@ -1708,6 +1998,84 @@ uint16_t uniffi_nexus_core_ffi_checksum_method_planindex_week(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_CHOICES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_CHOICES
+uint16_t uniffi_nexus_core_ffi_checksum_method_studydeckcore_choices(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_PRACTICE_OPTIONS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_PRACTICE_OPTIONS
+uint16_t uniffi_nexus_core_ffi_checksum_method_studydeckcore_practice_options(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_PRACTICE_ROUND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_PRACTICE_ROUND
+uint16_t uniffi_nexus_core_ffi_checksum_method_studydeckcore_practice_round(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_SECTIONS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_SECTIONS
+uint16_t uniffi_nexus_core_ffi_checksum_method_studydeckcore_sections(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_SESSION_IDS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_SESSION_IDS
+uint16_t uniffi_nexus_core_ffi_checksum_method_studydeckcore_session_ids(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_TAGS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYDECKCORE_TAGS
+uint16_t uniffi_nexus_core_ffi_checksum_method_studydeckcore_tags(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_CARD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_CARD
+uint16_t uniffi_nexus_core_ffi_checksum_method_studyreviewcore_card(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_CARDS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_CARDS
+uint16_t uniffi_nexus_core_ffi_checksum_method_studyreviewcore_cards(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_COPY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_COPY
+uint16_t uniffi_nexus_core_ffi_checksum_method_studyreviewcore_copy(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_DECKS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_DECKS
+uint16_t uniffi_nexus_core_ffi_checksum_method_studyreviewcore_decks(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_SAME
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_SAME
+uint16_t uniffi_nexus_core_ffi_checksum_method_studyreviewcore_same(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_SET
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_SET
+uint16_t uniffi_nexus_core_ffi_checksum_method_studyreviewcore_set(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_TEXT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_STUDYREVIEWCORE_TEXT
+uint16_t uniffi_nexus_core_ffi_checksum_method_studyreviewcore_text(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_BACKEND_OPEN
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_BACKEND_OPEN
 uint16_t uniffi_nexus_core_ffi_checksum_constructor_backend_open(void
@@ -1723,6 +2091,12 @@ uint16_t uniffi_nexus_core_ffi_checksum_constructor_replyreader_new(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_PLANINDEX_NEW
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_PLANINDEX_NEW
 uint16_t uniffi_nexus_core_ffi_checksum_constructor_planindex_new(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_STUDYREVIEWCORE_NEW
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_STUDYREVIEWCORE_NEW
+uint16_t uniffi_nexus_core_ffi_checksum_constructor_studyreviewcore_new(void
     
 );
 #endif

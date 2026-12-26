@@ -90,49 +90,42 @@ public enum FSRS {
         }
     }
 
+    /// what decides where each of these cards stands
+    static func heads(_ ids: [String], _ states: [String: SRSCard]) -> [StudyHead?] {
+        ids.map { id in states[id].map { StudyHead(state: $0.state.core, due: $0.due) } }
+    }
+
     /// Due now, new (never seen), learning, and known (in review and not due).
     public static func counts(_ cardIds: [String], _ states: [String: SRSCard], _ now: Int64) -> Counts {
-        var c = Counts(total: cardIds.count)
-        for id in cardIds {
-            guard let s = states[id], s.state != .new else { c.new += 1; continue }
-            if s.due <= now { c.due += 1 } else if s.state == .review { c.known += 1 } else { c.learning += 1 }
-        }
-        return c
+        if cardIds.isEmpty { return Counts() }
+        let c = studyCounts(cards: heads(cardIds, states), nowMs: now)
+        return Counts(due: Int(c.due), new: Int(c.new), learning: Int(c.learning), known: Int(c.known), total: Int(c.total))
     }
 
     /// The session's first queue: the due cards (most overdue first), then up to `newLimit` new cards in deck order.
     public static func sessionQueue(_ cardIds: [String], _ states: [String: SRSCard], _ now: Int64, newLimit: Int = 20, all: Bool = false) -> [String] {
-        if all { return cardIds }
-        let due = cardIds.enumerated().filter { _, id in states[id].map { $0.state != .new && $0.due <= now } ?? false }
-            .sorted { a, b in let x = states[a.element]!.due, y = states[b.element]!.due; return x != y ? x < y : a.offset < b.offset }
-            .map(\.element)
-        let fresh = cardIds.filter { states[$0] == nil || states[$0]!.state == .new }.prefix(max(0, newLimit))
-        return due + fresh
+        studyQueue(ids: cardIds, states: heads(cardIds, states), nowMs: now, newLimit: UInt32(clamping: newLimit), all: all)
     }
 
     /// The cards due at or before `until` that are not in the queue and still learning (coming back within the session), soonest first.
     public static func comingBack(_ cardIds: [String], _ states: [String: SRSCard], _ until: Int64, _ queued: [String]) -> [String] {
-        let q = Set(queued)
-        return cardIds.enumerated().filter { _, id in
-            guard !q.contains(id), let s = states[id] else { return false }
-            return s.state != .new && s.state != .review && s.due <= until
-        }
-        .sorted { a, b in let x = states[a.element]!.due, y = states[b.element]!.due; return x != y ? x < y : a.offset < b.offset }
-        .map(\.element)
+        studyComingBack(ids: cardIds, states: heads(cardIds, states), untilMs: until, queued: queued)
     }
 
-    // MARK: helpers
-
-    /// A number as JavaScript's String(n) writes it ("3", "2.5").
-    static func jsNumber(_ x: Double) -> String {
-        if x == x.rounded(), abs(x) < 1e15 { return String(Int64(x)) }
-        return "\(x)"
+    /// The card (nil: never seen) after grade g at time now, with the grade in its log: what a session keeps.
+    static func graded(_ card: SRSCard?, _ grade: Int, _ now: Int64, mode: String) -> SRSCard {
+        RustCore.useZone(timeZone)
+        return SRSCard(studyGraded(card: card?.core, grade: UInt8(max(1, min(4, grade))), nowMs: now, mode: mode, dayStart: hour))
     }
 }
 
 /// One card's schedule in one direction (a line of study/review.yaml).
 public struct SRSCard: Equatable, Sendable {
-    public enum Phase: String, Sendable { case new, learning, review, relearning }
+    public enum Phase: String, Sendable {
+        case new, learning, review, relearning
+        var core: StudyPhase { switch self { case .new: return .new; case .learning: return .learning; case .review: return .review; case .relearning: return .relearning } }
+        init(_ p: StudyPhase) { switch p { case .new: self = .new; case .learning: self = .learning; case .review: self = .review; case .relearning: self = .relearning } }
+    }
     public var state: Phase = .new
     /// Milliseconds; 0 for none.
     public var due: Int64 = 0
@@ -155,5 +148,20 @@ public struct SRSCard: Equatable, Sendable {
 
     public init(state: Phase = .new, due: Int64 = 0, s: Double = 0, d: Double = 0, reps: Int = 0, lapses: Int = 0, last: Int64 = 0, log: [LogEntry] = []) {
         self.state = state; self.due = due; self.s = s; self.d = d; self.reps = reps; self.lapses = lapses; self.last = last; self.log = log
+    }
+}
+
+// MARK: to the core and back
+
+extension SRSCard {
+    /// A count as the file has it (a hand-written 2.5 or 1e300 is cut to what an Int holds).
+    private static func whole(_ x: Double) -> Int { x.isNaN ? 0 : Int(max(-1e15, min(1e15, x))) }
+    init(_ c: StudyCardState) {
+        self.init(state: Phase(c.state), due: c.due, s: c.s, d: c.d, reps: Self.whole(c.reps), lapses: Self.whole(c.lapses), last: c.last,
+                  log: c.log.map { LogEntry(at: $0.at, grade: Self.whole($0.grade), mode: $0.mode) })
+    }
+    var core: StudyCardState {
+        StudyCardState(state: state.core, due: due, s: s, d: d, reps: Double(reps), lapses: Double(lapses), last: last,
+                       log: log.map { StudyGraded(at: $0.at, grade: Double($0.grade), mode: $0.mode) })
     }
 }
