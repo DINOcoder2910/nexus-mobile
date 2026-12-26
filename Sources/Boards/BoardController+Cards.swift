@@ -25,7 +25,6 @@ final class CardsOnBoard {
     var made: [MadeCard] = []
     var panel: CardPanel?
     let spoken = CardsSpoken(frame: .zero)
-    var toast: UIView?
     /// a card in the hand (BoardController+CardMove.swift)
     var move: CardMove?
     /// the Cards panel, while it is open (CardsPanel.swift)
@@ -454,34 +453,9 @@ extension BoardController {
         }
     }
 
-    /// The board's toast with an Undo in it.
-    func cardToast(_ message: String, undo: @escaping () -> Void) {
-        cards.toast?.removeFromSuperview()
-        var c = UIButton.Configuration.filled()
-        c.baseBackgroundColor = UIColor(white: 0.12, alpha: 0.92)
-        c.baseForegroundColor = .white
-        c.cornerStyle = .capsule
-        c.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 18, bottom: 12, trailing: 18)
-        var words = AttributedString(message + "   ")
-        words.font = UIFont.nx(14)
-        var act = AttributedString("Undo")
-        act.font = UIFont.nx(14, .semibold)
-        words.append(act)
-        c.attributedTitle = words
-        let b = UIButton(configuration: c)
-        b.addAction(UIAction { [weak b] _ in b?.removeFromSuperview(); undo() }, for: .touchUpInside)
-        b.accessibilityLabel = message + ". Undo"
-        b.accessibilityIdentifier = "card-undo"
-        let wide: CGFloat = max(200, view.bounds.width - 32)
-        var size: CGSize = b.sizeThatFits(CGSize(width: wide, height: 200))
-        size.width = min(size.width, wide)
-        b.frame = CGRect(x: (view.bounds.width - size.width) / 2, y: topInset + 12, width: size.width, height: max(44, size.height))
-        view.addSubview(b)
-        cards.toast = b
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5 * TestSpeed.toastHold) { [weak b] in
-            guard let b else { return }
-            UIView.animate(withDuration: 0.3, delay: 0, options: [.allowUserInteraction]) { b.alpha = 0.02 } completion: { _ in b.removeFromSuperview() }
-        }
+    /// The app's own bar with what was done and an Undo.
+    func sayWithUndo(_ message: String, undo: @escaping @MainActor () -> Void) {
+        store?.toast = NexusStore.Toast(message: message, action: NexusStore.ToastAction(label: "Undo", testId: "card-undo", run: undo))
     }
 }
 
