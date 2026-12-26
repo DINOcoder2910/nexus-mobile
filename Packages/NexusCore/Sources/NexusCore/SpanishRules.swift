@@ -17,6 +17,10 @@ public enum SpanishRules {
     }
     static func text(_ what: String, _ args: KeyValuePairs<String, JSONValue>) -> String { ask(what, args).string ?? "" }
 
+    /// A small YAML file as its values (an empty one is null; one that doesn't parse throws), and values as the laptop's YAML writer writes them.
+    static func yaml(_ text: String) throws -> JSONValue { try attempt("yamlRead", .object([("text", .string(text))])) }
+    static func yamlText(_ v: JSONValue) -> String { text("yamlText", ["value": v]) }
+
     /// The skills, the groups, the profile's blocks, the criteria and the words Claude is told who it is: the same for every call.
     static let facts = ask("facts")
     static func pairs(_ key: String) -> [(String, String)] {

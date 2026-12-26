@@ -71,8 +71,8 @@ public enum Spanish {
     /// that skill's line gets it added under `skills:`, a missing one is written whole, and one that does not parse gives nil (left as it is).
     public static func setSkillStatus(_ text: String?, id: String, status: String) -> String? {
         guard isSkill(id), statusWords[status] != nil else { return text ?? serializeSkills(courseStatus) }
-        if let text, !text.trimmed.isEmpty, (try? YValue.parse(text)) == nil { return nil }
-        guard let text, (try? YValue.parse(text))?["skills"]?.list != nil else {
+        if let text, !text.trimmed.isEmpty, (try? SpanishRules.yaml(text)) == nil { return nil }
+        guard let text, (try? SpanishRules.yaml(text))?["skills"]?.array != nil else {
             var st = parseSkills(text); st[id] = status
             return serializeSkills(st)
         }

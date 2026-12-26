@@ -349,8 +349,8 @@ final class SpanishTests: XCTestCase {
 
     func testYAMLScalars() throws {
         for t in ["plain", "two words", "a: b", "#x", "- x", "-x", "yes", "12", "1.5", "2026-11-09", "x #y", "line\nbreak", " pad", "ends:", "¿Qué?", "\"q\"", "it's", "null", "[a]", "1:20", "", "@me", "tab\there"] {
-            let v = YValue.map([.init("k", .string(t))])
-            XCTAssertEqual(try YValue.parse(v.yaml)["k"], .string(t), t)
+            let v = SpanishRules.yamlText(.object([("k", .string(t))]))
+            XCTAssertEqual(try SpanishRules.yaml(v)["k"], .string(t), t)
         }
     }
 
