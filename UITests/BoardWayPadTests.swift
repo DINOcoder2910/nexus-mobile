@@ -34,6 +34,7 @@ final class BoardWayPadTests: XCTestCase {
         app.launch()
         XCTAssertTrue(section("Redox basics").waitForExistence(timeout: 40), "the board opened without its section")
         wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'Electrons move'"), evaluatedWith: card("Redox"))], timeout: 15)
+        app.putSidebarAway()
         app.buttons.matching(NSPredicate(format: "label == 'View'")).firstMatch.tap()
     }
     /// One of View › Options' switches.

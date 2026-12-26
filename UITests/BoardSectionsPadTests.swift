@@ -32,6 +32,7 @@ final class BoardSectionsPadTests: XCTestCase {
         XCTAssertTrue(card("Redox").waitForExistence(timeout: 40), "the board opened without its cards")
         wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'Electrons move'"), evaluatedWith: card("Redox"))], timeout: 15)
         XCTAssertTrue(section("Redox basics").waitForExistence(timeout: 8), "the board has no section")
+        app.putSidebarAway()
     }
 
     func button(_ label: String) -> XCUIElement {
