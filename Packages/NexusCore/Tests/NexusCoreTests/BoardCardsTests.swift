@@ -125,4 +125,39 @@ final class BoardCardsTests: XCTestCase {
         XCTAssertEqual(p.x, 160)
         XCTAssertEqual(p.y, 152)
     }
+
+    func testAFingerThatRestsLiftsACard() {
+        var quick = CardLift(x: 100, y: 100, at: 10)
+        XCTAssertEqual(quick.moved(x: 100, y: 103, at: 10.03), .waits)
+        XCTAssertEqual(quick.moved(x: 100, y: 109, at: 10.06), .scrolls)
+        // still, then off: nothing was heard of it while it lay
+        var rested = CardLift(x: 100, y: 100, at: 10)
+        XCTAssertEqual(rested.moved(x: 101, y: 100, at: 10.02), .waits)
+        XCTAssertEqual(rested.moved(x: 104, y: 100, at: 10.3), .waits, "a rolling fingertip isn't a move")
+        XCTAssertEqual(rested.moved(x: 109, y: 100, at: 10.32), .lifts)
+        // slowly from the start is a scroll too
+        var slow = CardLift(x: 0, y: 0, at: 0)
+        XCTAssertEqual(slow.moved(x: 0, y: 3, at: 0.1), .waits)
+        XCTAssertEqual(slow.moved(x: 0, y: 6, at: 0.19), .scrolls)
+    }
+
+    func testTheBoardScrollsNearItsEdges() {
+        XCTAssertEqual(BoardCards.edgePush(400, from: 100, to: 900), 0)
+        XCTAssertEqual(BoardCards.edgePush(900, from: 100, to: 900), 14)
+        XCTAssertEqual(BoardCards.edgePush(1000, from: 100, to: 900), 14, "past the edge is no faster")
+        XCTAssertEqual(BoardCards.edgePush(128, from: 100, to: 900), -7)
+        XCTAssertEqual(BoardCards.edgePush(5, from: 10, to: 10), 0)
+    }
+
+    func testLinedUpAgain() {
+        let a = BoardCards.Guide(vertical: true, at: 100, from: 0, to: 50)
+        let longer = BoardCards.Guide(vertical: true, at: 100, from: 0, to: 90)
+        let level = BoardCards.Guide(vertical: false, at: 100, from: 0, to: 50)
+        XCTAssertTrue(BoardCards.linesUp([a], since: []))
+        XCTAssertFalse(BoardCards.linesUp([longer], since: [a]))
+        XCTAssertTrue(BoardCards.linesUp([a, level], since: [a]))
+        XCTAssertFalse(BoardCards.linesUp([], since: [a]))
+        XCTAssertEqual(BoardCards.landed(10.456, linedUp: true), 10.46)
+        XCTAssertEqual(BoardCards.landed(10.456, linedUp: false), 10)
+    }
 }
