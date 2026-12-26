@@ -20,6 +20,9 @@ struct ClaudeChatView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
     @State private var showEarlier = false
+    /// every item of a long conversation is drawn, not only its newest
+    @State private var wholeTalk = false
+    private static let newest = 60
     @State private var camera = false
     @State private var photos = false
     @State private var photoItem: PhotosPickerItem?
@@ -136,9 +139,17 @@ struct ClaudeChatView: View {
     private func messages(_ c: ClaudeConversation) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                // (not lazy: with the keyboard up, a long message sent from the column is taller than the room left for it, and a lazy
+                // stack scrolled to its end then measured itself again and again: Nexus stood still for over 30 s (Dec 26 2026,
+                // WrittenWordsUITests). A long conversation draws its newest `newest` items, the rest behind a button)
+                VStack(alignment: .leading, spacing: 12) {
                     if c.isEmpty && !c.busy { emptyState(c) }
-                    ForEach(c.items) { item in row(item, c).id(item.id) }
+                    if !wholeTalk && c.items.count > Self.newest {
+                        Button("Show the \(c.items.count - Self.newest) earlier") { wholeTalk = true }
+                            .font(.nx(.callout)).buttonStyle(.borderless).frame(maxWidth: .infinity, minHeight: 44)
+                            .accessibilityIdentifier("claude-earlier-items")
+                    }
+                    ForEach(wholeTalk ? c.items : Array(c.items.suffix(Self.newest))) { item in row(item, c).id(item.id) }
                     if c.busy { working(c) }
                     Color.clear.frame(height: 1).id("end")
                 }

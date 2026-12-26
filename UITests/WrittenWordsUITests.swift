@@ -109,7 +109,7 @@ final class WrittenWordsPhoneTests: WrittenWordsUITests {
 /// Types into a WrittenField (Sources/Writing/WrittenField.swift): at rest it is a button with the id, and a tap makes the editor,
 /// `app.webViews[id]`, with the caret in it.
 extension XCTestCase {
-    func writeWords(_ words: String, in id: String, _ app: XCUIApplication, tap: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
+    func writeWords(_ words: String, in id: String, _ app: XCUIApplication, tap: Bool = true, keysHidden: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let web = app.webViews[id].firstMatch
         if !tap {
             // (the test pressed it itself: one of several with the same id)
@@ -121,10 +121,16 @@ extension XCTestCase {
         } else { web.tap() }
         XCTAssertTrue(web.waitForExistence(timeout: 20), "the box \(id) did not open", file: file, line: line)
         // the keyboard is up when the caret is in the page
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "no keyboard for \(id)", file: file, line: line)
+        // (`keysHidden`: the test put it away with its own key, and an iPad then keeps it down in every box, with only its small bar: the
+        // words arriving say the caret is there)
+        let up = app.keyboards.firstMatch.waitForExistence(timeout: keysHidden ? 3 : 20)
+        XCTAssertTrue(up || keysHidden, "no keyboard for \(id)", file: file, line: line)
         app.typeText(words)
         // the keys are sent faster than a busy Mac's page takes them: wait for the last word, or a button pressed next has half of them
-        if let last = words.split(whereSeparator: \.isWhitespace).last, !words.hasSuffix("\n") { _ = boxHolds(String(last), in: id, app) }
+        if let last = words.split(whereSeparator: \.isWhitespace).last, !words.hasSuffix("\n") {
+            let there = boxHolds(String(last), in: id, app)
+            if keysHidden { XCTAssertTrue(there, "the words didn't reach \(id)", file: file, line: line) }
+        }
     }
 
     /// Whether the open editor holds `words`: a web view's words are texts inside it, not its value.

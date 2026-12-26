@@ -684,8 +684,8 @@ struct RootView: View {
             if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store), shot: FeedbackPictures.screen()) }
                     .padding(.trailing, 20)
-                    // (above a page's own box at the foot: Studio's comment, whose send button it covered)
-                    .modifier(AboveUndoBar(rest: KeyboardWatch.shared.ownFoot ? 84 : 20, lifted: 84))
+                    // (above a page's own box at the foot: Studio's comment and the Claude column, whose send buttons it covered)
+                    .modifier(AboveUndoBar(rest: KeyboardWatch.shared.ownFoot || ClaudeChatSession.shared.presented != nil ? 84 : 20, lifted: 84))
             }
         }
         // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026); not over

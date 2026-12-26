@@ -171,16 +171,19 @@ final class ClaudeChatUITests: XCTestCase {
         shot("claude-ipad-laptop-chat")
     }
 
+    /// the keyboard was put away by `ask`
+    private var keysHidden = false
+
     /// Types a message and sends it, once Claude has finished the last one.
     func ask(_ words: String) {
         let input = el("claude-input")
         XCTAssertTrue(input.waitForExistence(timeout: 10), "the conversation didn't open")
         let send = app.buttons["claude-send"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 20), "Claude is still busy")
-        writeWords(words, in: "claude-input", app)
+        writeWords(words, in: "claude-input", app, keysHidden: keysHidden)
         send.tap()
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
-        if hide.waitForExistence(timeout: 2) { hide.tap() }
+        if hide.waitForExistence(timeout: 2) { hide.tap(); keysHidden = true }
     }
 
     func says(_ words: String) -> Bool {
