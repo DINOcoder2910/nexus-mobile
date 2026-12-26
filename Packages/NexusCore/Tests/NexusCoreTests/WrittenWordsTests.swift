@@ -62,7 +62,7 @@ final class WrittenWordsTests: XCTestCase {
     }
 
     func testWhatAPressOpens() {
-        XCTAssertEqual(WrittenWords.url("nexus-date:2026-12-26")?.absoluteString, "nexus://calendar/2026-12-26")
+        XCTAssertEqual(WrittenWords.url("nexus-date:2026-12-26")?.absoluteString, "nexus://day/2026-12-26")
         XCTAssertEqual(WrittenWords.url("nexus-task:t-1")?.absoluteString, "nexus://task/t-1")
         XCTAssertEqual(WrittenWords.url("nexus-place:Joe's, Fort")?.absoluteString, "https://www.google.com/maps/search/?api=1&query=Joe%27s%2C%20Fort")
         XCTAssertEqual(WrittenWords.url("https://a.org")?.absoluteString, "https://a.org")

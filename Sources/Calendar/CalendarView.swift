@@ -254,6 +254,8 @@ struct CalendarView: View {
                     ForEach(CalMode.available) { m in Text(m.label).tag(m.rawValue) }
                 }
                 Toggle("Show tasks and deadlines", isOn: Binding(get: { cal.showTasks }, set: { cal.showTasks = $0 }))
+                Button { PagePushes.ask(.dayPage(focus)) } label: { Label(focus == store.today ? "Today’s page" : "The page of \(TodayView.dayMonth(focus))", systemImage: "square.and.pencil") }
+                    .accessibilityIdentifier("calendar-day-page")
                 if cal.showTasks { StretchAddItem(board: stretches, today: store.today) }
             } label: {
                 HStack(spacing: 5) {
@@ -267,6 +269,11 @@ struct CalendarView: View {
             .accessibilityLabel(mode.label)
             .accessibilityIdentifier("calendar-view")
             if !compact {
+                if mode == .day {
+                    Button { PagePushes.ask(.dayPage(focus)) } label: { Label("Day’s page", systemImage: "square.and.pencil") }
+                        .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                        .accessibilityIdentifier("cal-day-page")
+                }
                 Button { sheet = .new(newEventStart()) } label: { Label("New event", systemImage: "plus") }
                     .buttonStyle(KitButtonStyle(kind: .primary, small: true))
             }

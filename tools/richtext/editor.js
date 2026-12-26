@@ -110,6 +110,7 @@ let heldChip = 0;
 }
 const open = (kind, ref) => {
   if (kind === 'card') { if (Date.now() - heldChip > 700) post({ t: 'cardOpen', ref }); heldChip = 0; return true; }
+  if (kind === 'date' && /^\d{4}-\d{2}-\d{2}/.test(ref)) { post({ t: 'open', day: ref.slice(0, 10) }); return true; }
   if (kind !== 'task') return false;
   post({ t: 'open', task: ref }); return true;
 };

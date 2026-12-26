@@ -87,13 +87,20 @@ enum CardOpen {
             store?.toast = .init(message: "This card is gone")
             return
         }
+        show(.card(id), url(id), store)
+    }
+    /// A day's page, by the same rule: a date chip's.
+    static func open(day: String, store: NexusStore?) { show(.dayPage(day), URL(string: "nexus://day/" + day), store) }
+
+    private static func show(_ page: Screen, _ link: URL?, _ store: NexusStore?) {
         if let store, let top = FilePicker.topController(), top.presentingViewController != nil {
-            let page = CardOverSheet(id: id, done: { [weak top] in top?.dismiss(animated: true) }).environment(store).tint(Theme.accent)
-            let host = UIHostingController(rootView: page)
+            let sheet = CardOverSheet(first: page, done: { [weak top] in top?.dismiss(animated: true) })
+                .environment(store).environment(AppServices.calendar).tint(Theme.accent)
+            let host = UIHostingController(rootView: sheet)
             host.modalPresentationStyle = .pageSheet
             top.present(host, animated: true)
         } else {
-            WindowRouter.shared.link = url(id)
+            WindowRouter.shared.link = link
         }
     }
     static func url(_ id: String) -> URL? { WrittenWords.url("nexus-card:" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id)) }
@@ -116,23 +123,33 @@ enum CardOpen {
     }
 }
 
-/// A card's page over an open sheet.
+/// A card's or a day's page over an open sheet.
 private struct CardOverSheet: View {
-    let id: String
+    let first: Screen
     let done: () -> Void
     @Environment(NexusStore.self) private var store
     @State private var path: [Screen] = []
 
     var body: some View {
         NavigationStack(path: $path) {
-            CardPage(id: id, go: go)
+            page(first)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done", action: done).accessibilityIdentifier("card-sheet-done") } }
-                .navigationDestination(for: Screen.self) { s in if case .card(let next) = s { CardPage(id: next, go: go) } }
+                .navigationDestination(for: Screen.self) { page($0) }
         }
     }
-    /// Another card opens here; any other place is behind the sheet, which goes.
+    @ViewBuilder private func page(_ s: Screen) -> some View {
+        switch s {
+        case .card(let id): CardPage(id: id, go: go)
+        case .dayPage(let day): DayPage(day: day, go: go)
+        default: EmptyView()
+        }
+    }
+    /// Another card or day opens here; any other place is behind the sheet, which goes.
     private func go(_ s: Screen) {
-        if case .card = s { path.append(s); return }
+        switch s {
+        case .card, .dayPage: path.append(s); return
+        default: break
+        }
         done()
         if Device.isPhone { store.openBoard = nil }
         PagePushes.ask(s)

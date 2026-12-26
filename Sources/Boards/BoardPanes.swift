@@ -42,8 +42,17 @@ struct SidePaneScreen: View {
     let screen: SideScreen
     let close: () -> Void
 
+    @Environment(NexusStore.self) private var store
+
+    /// What leads elsewhere from the day's page: the pane closes, and on an iPhone the board, which covers the tabs.
+    private func leave(_ s: Screen) {
+        close()
+        if Device.isPhone { store.openBoard = nil }
+        PagePushes.ask(s)
+    }
+
     private var closer: some View {
-        Button(action: close) { Image(systemName: "xmark") }.accessibilityLabel("Close this pane")
+        Button(action: close) { Image(systemName: "xmark") }.accessibilityLabel("Close this pane").accessibilityIdentifier("pane-close")
     }
 
     var body: some View {
@@ -52,6 +61,7 @@ struct SidePaneScreen: View {
                 switch screen {
                 case .today: TodayView()
                 case .calendar: CalendarView()
+                case .dayPage: DayPage(day: store.today, go: leave)
                 }
             }
             .toolbar {

@@ -71,6 +71,10 @@ struct TodayView: View {
         .toolbar {
             if Device.isPhone && store.snapshot.isDataFolder {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { PagePushes.ask(.dayPage(store.today)) } label: { Label("Today’s page", systemImage: "square.and.pencil") }
+                        .accessibilityIdentifier("today-page")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { PlanWithClaude.shared.start(store, calendar: cal) } label: { Label("Plan with Claude", systemImage: "sparkles") }
                             .disabled(PlanWithClaude.shared.running)
@@ -167,6 +171,11 @@ struct TodayView: View {
                 Spacer(minLength: 8)
                 if !Device.isPhone && store.snapshot.isDataFolder {
                     HStack(spacing: 8) {
+                        Button { PagePushes.ask(.dayPage(store.today)) } label: {
+                            if wide { Label("Today’s page", systemImage: "square.and.pencil") } else { Image(systemName: "square.and.pencil") }
+                        }
+                        .buttonStyle(.kit)
+                        .accessibilityLabel("Today’s page").accessibilityIdentifier("today-page")
                         Button { PlanWithClaude.shared.start(store, calendar: cal) } label: {
                             Label(PlanWithClaude.shared.running ? "Planning…" : "Plan my day", systemImage: "sparkles")
                         }
