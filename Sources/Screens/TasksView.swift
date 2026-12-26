@@ -3,6 +3,7 @@ import NexusCore
 
 /// Tasks, as the new laptop app has it (switch-over step 4b, Nov 21 2026; nexus `desktop/src/screens/Tasks.tsx`): every task, one lens
 /// at a time (All, Deadlines, Waiting on, No date, Slipped, Done, Someday), as cards or a list, narrowed by subject, tag and words.
+/// Since Dec 26 2026 also as a table (`table`).
 /// A card opens the task; its circle ticks it; its subtasks open in place (the count, or the checklist button to add one). The lenses
 /// are NexusCore TaskLenses, the same as the laptop's. The view, the grouping and the lens are remembered. On top stands the line of
 /// days (TaskDays, Dec 23 2026); a tab with nothing in it waits in More, and the filters are one panel with what is in use as chips.
@@ -112,19 +113,47 @@ struct TasksView: View {
         let on: TaskSpot? = line.isEmpty ? nil : spot?.onLine(today: p.today)
         let kept = pool.filter { t in keeps(t, words) && (on?.holds(TaskSpot.of(t, today: p.today)) ?? true) }
         let rows = shortFirst ? TaskLenses.shortestFirst(kept, estimate: { p.estimate($0) }) : kept
-        ScrollView {
+        let now = Listed(raw: raw, pool: pool, line: line, rows: rows, on: on, words: words)
+        Group {
+            if view == "table" { table(p, now) } else { page(p, now) }
+        }
+        // who answered a waiting task (WaitReplies): its card says "… replied"
+        .task { await WaitReplies.shared.look() }
+        .task(id: ShortcutCenter.shared.searchPending) {
+            // Search tasks (a key, Settings › Shortcuts): into Find once the screen is up
+            guard ShortcutCenter.shared.searchPending else { return }
+            ShortcutCenter.shared.searchPending = false
+            try? await Task.sleep(for: .milliseconds(250))
+            findFocused = true
+        }
+        .refreshable { store.reload() }
+        .sheet(isPresented: $tidy) { NavigationStack { TidyView(list: "tasks") } }
+        .navigationTitle(lens == .someday ? "Someday" : "Tasks")
+        .titleOnScroll(lens == .someday ? "Someday" : "Tasks")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// what the tab, the filters and Find leave now
+    private struct Listed { let raw: [NexusTask], pool: [NexusTask], line: [NexusTask], rows: [NexusTask]; let on: TaskSpot?; let words: [String] }
+
+    private func dayLine(_ p: Planning, _ l: Listed) -> some View {
+        TaskDays(rows: l.line, lit: Set(l.pool.map(\.id)), today: p.today, spot: l.on) { pick($0, l.pool, l.words, p.today) }
+    }
+    private func empty(_ l: Listed) -> some View { nothing(l.on, l.pool, l.raw, elsewhere: l.pool.contains { keeps($0, l.words) }) }
+
+    /// the cards or the list, under the line of days
+    private func page(_ p: Planning, _ l: Listed) -> some View {
+        let on = l.on, rows = l.rows
+        return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header(p)
-                if !line.isEmpty {
-                    TaskDays(rows: line, lit: Set(pool.map(\.id)), today: p.today, spot: on) { pick($0, pool, words, p.today) }
-                        .padding(.horizontal, Device.isPhone ? -16 : 0)
-                }
+                if !l.line.isEmpty { dayLine(p, l).padding(.horizontal, Device.isPhone ? -16 : 0) }
                 lensTabs(p)
-                toolbar(pool, raw)
-                used(on, pool, raw, rows.count)
+                toolbar(l.pool, l.raw)
+                used(on, l.pool, l.raw, rows.count)
                 if lens == .all && subjects.isEmpty && on == nil { LookAlikesCard(planning: p) }
                 if rows.isEmpty {
-                    nothing(on, pool, raw, elsewhere: pool.contains { keeps($0, words) })
+                    empty(l)
                 } else {
                     ForEach(groups(rows, p, on), id: \.key) { g in
                         VStack(alignment: .leading, spacing: 10) {
@@ -161,21 +190,61 @@ struct TasksView: View {
         }
         .background(Kit.page)
         .scrollDismissesKeyboard(.interactively)
-        // who answered a waiting task (WaitReplies): its card says "… replied"
-        .task { await WaitReplies.shared.look() }
-        .task(id: ShortcutCenter.shared.searchPending) {
-            // Search tasks (a key, Settings › Shortcuts): into Find once the screen is up
-            guard ShortcutCenter.shared.searchPending else { return }
-            ShortcutCenter.shared.searchPending = false
-            try? await Task.sleep(for: .milliseconds(250))
-            findFocused = true
-        }
-        .refreshable { store.reload() }
-        .sheet(isPresented: $tidy) { NavigationStack { TidyView(list: "tasks") } }
-        .navigationTitle(lens == .someday ? "Someday" : "Tasks")
-        .titleOnScroll(lens == .someday ? "Someday" : "Tasks")
-        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("tasks")
+    }
+
+    // MARK: the Table look
+
+    /// Table (the laptop's TaskTable.tsx, Dec 26 2026): the tasks the tab, the filters and Find leave, in the one table (DataTable) with
+    /// its own views, filter, order and groups. A narrow screen has them as rows. Its saved views are Tasks' own (views/tasks.json).
+    private func table(_ p: Planning, _ l: Listed) -> some View {
+        let s = store.snapshot
+        let list = l.rows.map { TaskTable.Row($0, in: s, today: p.today) }
+        return DataTable(tableSpec(list, p.today), rows: list) {
+            SwiftUI.Section { tableHead(p, l, days: true).bareRow() }
+        } lead: {
+            // (without the line of days: the rows need the height, and a day pressed on it is still among the chips)
+            tableHead(p, l, days: false)
+        } menu: { r in
+            TaskMenu(task: r.task)
+        } row: { r in
+            TaskListRow(task: r.task, lens: lens, open: $open, adding: $adding)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tasks")
+    }
+
+    private func tableHead(_ p: Planning, _ l: Listed, days: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header(p)
+            if days && !l.line.isEmpty { dayLine(p, l) }
+            lensTabs(p)
+            toolbar(l.pool, l.raw)
+            used(l.on, l.pool, l.raw, l.rows.count)
+            if l.rows.isEmpty { empty(l) }
+        }
+    }
+
+    private func tableSpec(_ rows: [TaskTable.Row], _ today: String) -> TableSpec<TaskTable.Row> {
+        let places = store.snapshot.groups.flatMap(\.workstreams).compactMap { store.workstream($0) }
+        let columns = TaskTable.columns(rows, places: places, today: today)
+        let kinds = Dictionary(columns.map { ($0.id, $0.kind) }, uniquingKeysWith: { $1 })
+        let views = TaskTable.views.map { TablePageView(id: $0.id, name: $0.name, look: $0.look) }
+        let keeping = TableKeeping(
+            path: TaskViewsFile.path, blank: TaskViewsFile.blank,
+            list: { TaskViewsFile.tables(TaskViewsFile.list($0)) },
+            saveNew: { text, name, look in try TaskViewsFile.saveTable(text, asView(name), look: look) },
+            update: { text, id, look in try TaskViewsFile.updateTable(text, id: id, asView(""), look: look, known: kinds).text },
+            rename: { text, id, name in try TaskViewsFile.rename(text, id: id, name: name) },
+            drop: { text, id in try TaskViewsFile.drop(text, id: id) },
+            pressed: { pressed($0) })
+        return TableSpec(page: "tasks", one: "task", many: "tasks", columns: columns, views: views, open: { store.open($0.task) }, ownHead: true, keeping: keeping)
+    }
+
+    /// one of his views pressed over the table: what it lists comes with it, and a view of the Cards or the List goes back to those
+    private func pressed(_ id: String) {
+        let url = store.folder.appendingPathComponent(TaskViewsFile.path)
+        if let v = TaskViewsFile.list(try? FolderAccess.read(url)).first(where: { $0.id == id }) { apply(v) }
     }
 
     // MARK: the header
@@ -317,6 +386,7 @@ struct TasksView: View {
         HStack(spacing: 0) {
             seg(view == "cards", "Cards") { view = "cards" }
             seg(view == "list", "List") { view = "list" }.accessibilityIdentifier("view-list")
+            seg(view == "table", "Table") { view = "table" }.accessibilityIdentifier("view-table")
         }
         .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).fixedSize()
     }
@@ -333,22 +403,26 @@ struct TasksView: View {
 
     /// Views: this lens, these filters and this look under a name, shared with the laptop (TaskViewsMenu, views/tasks.json)
     private var viewsMenu: some View {
-        TaskViewsMenu(current: { name in
-            TaskView(name: name, lens: lens, view: view, group: group, ws: subjects.sorted(), tags: tags.sorted(), short: shortFirst, hideWs: hideWs, hideTags: hideTags)
-        }, apply: { v in
-            withAnimation(Kit.snap) {
-                spot = nil
-                lens = v.lens
-                view = v.view
-                group = v.group
-                subjects = Set(v.ws)
-                tags = Set(v.tags)
-                shortFirst = v.short
-                hideWsRaw = v.hideWs.joined(separator: "|")
-                hideTagsRaw = v.hideTags.joined(separator: "|")
-                hideLensesRaw = hideLenses.filter { $0 != v.lens.laptopId }.joined(separator: "|")
-            }
-        })
+        TaskViewsMenu(current: { asView($0) }, apply: { v in withAnimation(Kit.snap) { apply(v) } })
+    }
+
+    private func asView(_ name: String) -> TaskView {
+        TaskView(name: name, lens: lens, view: view, group: group, ws: subjects.sorted(), tags: tags.sorted(), short: shortFirst, hideWs: hideWs, hideTags: hideTags)
+    }
+
+    private func apply(_ v: TaskView) {
+        spot = nil
+        lens = v.lens
+        view = v.view
+        // (By day and By subject are the Cards' and the List's: a view of the Table leaves them as he had them)
+        if v.view != "table" { group = v.group }
+        TableState.of("tasks").go(v.view == "table" ? v.id : TaskTable.views[0].id)
+        subjects = Set(v.ws)
+        tags = Set(v.tags)
+        shortFirst = v.short
+        hideWsRaw = v.hideWs.joined(separator: "|")
+        hideTagsRaw = v.hideTags.joined(separator: "|")
+        hideLensesRaw = hideLenses.filter { $0 != v.lens.laptopId }.joined(separator: "|")
     }
 
     /// Find, Filter, Views, how the tasks are grouped and drawn: one row everywhere. The two switches go into one menu on the iPhone
@@ -360,23 +434,23 @@ struct TasksView: View {
                     findField
                     filterButton(words: false)
                     lookMenu
-                    viewsMenu.labelStyle(.iconOnly)
+                    if view != "table" { viewsMenu.labelStyle(.iconOnly) } // (the table's own strip has them)
                 }
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) {
                         findField.frame(minWidth: 150, idealWidth: 150, maxWidth: 280)
                         filterButton(words: true)
-                        viewsMenu
+                        if view != "table" { viewsMenu }
                         Spacer(minLength: 4)
-                        grouping
+                        if view != "table" { grouping }
                         looks
                     }
                     HStack(spacing: 8) {
                         findField
                         filterButton(words: true)
                         lookMenu
-                        viewsMenu
+                        if view != "table" { viewsMenu }
                     }
                 }
             }
@@ -411,21 +485,24 @@ struct TasksView: View {
     /// How the list looks, on the iPhone and in a narrow window: cards or a list, grouped how, and (iPhone) Tidy up
     private var lookMenu: some View {
         Menu {
-            Picker("Group", selection: $group) {
-                Label("By day", systemImage: "calendar").tag("when")
-                Label("By subject", systemImage: "circle.grid.2x1").tag("subject")
-                Label("In order", systemImage: "arrow.down").tag("none")
+            if view != "table" {
+                Picker("Group", selection: $group) {
+                    Label("By day", systemImage: "calendar").tag("when")
+                    Label("By subject", systemImage: "circle.grid.2x1").tag("subject")
+                    Label("In order", systemImage: "arrow.down").tag("none")
+                }
             }
             Picker("Show as", selection: $view) {
                 Label("Cards", systemImage: "rectangle.grid.1x2").tag("cards")
                 Label("List", systemImage: "list.bullet").tag("list")
+                Label("Table", systemImage: "tablecells").tag("table")
             }
             if Device.isPhone {
                 Divider()
                 Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles") }.accessibilityIdentifier("tasks-tidy")
             }
         } label: {
-            Image(systemName: view == "list" ? "list.bullet" : "rectangle.grid.1x2")
+            Image(systemName: view == "list" ? "list.bullet" : view == "table" ? "tablecells" : "rectangle.grid.1x2")
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Kit.ink)
                 .frame(width: 44, height: 38)

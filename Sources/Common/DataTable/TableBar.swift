@@ -46,7 +46,7 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
         } message: { Text("Your other devices get it too.") }
         .alert("Rename the view", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $name).accessibilityIdentifier("table-view-rename")
-            Button("Rename") { if let v = renaming, !blank { state.rename(v, name, store) }; renaming = nil }
+            Button("Rename") { if let v = renaming, !blank { state.rename(v, name, spec, store) }; renaming = nil }
             Button("Cancel", role: .cancel) { renaming = nil }
         }
     }
@@ -70,7 +70,7 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
     }
     private func tab(_ id: String, _ name: String) -> some View {
         let on = state.at(spec) == id
-        return Button { withAnimation(Kit.snap) { state.go(id) } } label: {
+        return Button { withAnimation(Kit.snap) { state.go(id); spec.keeping?.pressed(id) } } label: {
             Text(name).font(.nx(.subheadline, on ? .semibold : .regular)).foregroundStyle(on ? Kit.ink : Kit.muted).lineLimit(1)
                 .padding(.horizontal, 12).frame(minHeight: 32)
                 .background(on ? Kit.selected : .clear, in: Capsule())
@@ -93,7 +93,7 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
             if let mine {
                 Divider()
                 Button { name = mine.name; renaming = mine } label: { Label("Rename…", systemImage: "pencil") }.accessibilityIdentifier("table-view-rename-open")
-                Button(role: .destructive) { state.drop(mine, store) } label: { Label("Delete “\(mine.name)”", systemImage: "trash") }.accessibilityIdentifier("table-view-delete")
+                Button(role: .destructive) { state.drop(mine, spec, store) } label: { Label("Delete “\(mine.name)”", systemImage: "trash") }.accessibilityIdentifier("table-view-delete")
                 if TableViews.hasUnknown(mine.raw, spec.kinds) { Text("Part of this view is for the laptop only.") }
             }
         } label: {
@@ -110,14 +110,17 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
             tool(.filter, "Filter", "line.3.horizontal.decrease", look.filter.rules.count) { TableFilterPanel(columns: spec.columns, ctx: got.ctx, filter: filter) }
             tool(.sort, "Sort", "arrow.up.arrow.down", look.sort.count) { TableSortPanel(columns: spec.columns, sort: bind(\.sort)) }
             tool(.group, "Group", "rectangle.grid.1x2", look.group.count) { TableGroupPanel(columns: spec.columns, group: bind(\.group), closeAll: closeAll) }
-            if state.asTable { tool(.columns, "Columns", "slider.horizontal.3", 0) { TableColumnsPanel(columns: spec.columns, cols: bind(\.cols)) } }
+            if state.asTable || spec.ownHead { tool(.columns, "Columns", "slider.horizontal.3", 0) { TableColumnsPanel(columns: spec.columns, cols: bind(\.cols)) } }
             Spacer(minLength: 8)
             count
-            KitSwitch(items: [(false, "List"), (true, "Table")], selection: Binding(get: { state.asTable }, set: { state.asTable = $0 }))
-                .fixedSize()
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("table-look")
+            if !spec.ownHead { looks }
         }
+    }
+    private var looks: some View {
+        KitSwitch(items: [(false, "List"), (true, "Table")], selection: Binding(get: { state.asTable }, set: { state.asTable = $0 }))
+            .fixedSize()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("table-look")
     }
     private func tool<P: View>(_ t: Tool, _ name: String, _ icon: String, _ n: Int, @ViewBuilder _ panel: @escaping () -> P) -> some View {
         Button { open = t } label: { Label(n > 0 ? "\(name) \(n)" : name, systemImage: icon).foregroundStyle(n > 0 ? Theme.accent : Kit.muted) }
