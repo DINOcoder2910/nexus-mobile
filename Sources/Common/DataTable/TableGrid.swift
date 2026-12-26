@@ -134,7 +134,7 @@ struct TableGrid<Row: Identifiable & Equatable, HoldMenu: View>: View where Row.
     }
 
     @ViewBuilder private func cell(_ r: Row, _ c: TableReady<Row>, first: Bool) -> some View {
-        if c.col.kind == .yesno {
+        if c.col.kind == .yesno, c.col.show?(r).isEmpty ?? true { // (one that is neither yes nor no is said in its words)
             if c.col.get(r) == .bool(true) { Image(systemName: "checkmark").font(.nx(.footnote, .semibold)).foregroundStyle(Theme.accent).accessibilityLabel(c.col.name) }
         } else {
             let words = TableRules.text(r, c, got.ctx)

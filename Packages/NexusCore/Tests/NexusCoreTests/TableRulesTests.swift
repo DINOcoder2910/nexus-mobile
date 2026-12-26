@@ -9,7 +9,8 @@ final class TableRulesTests: XCTestCase {
     var rows: [Row] = []
 
     override func setUpWithError() throws {
-        let dir = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil)).appendingPathComponent("shared/table-view.json")
+        let own = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil)).appendingPathComponent("shared/table-view.json")
+        let dir = ProcessInfo.processInfo.environment["NEXUS_TABLE_CASES"].map { URL(fileURLWithPath: $0) } ?? own // (the laptop's, before it is copied here)
         doc = try JSONValue.parse(String(contentsOf: dir, encoding: .utf8))
         rows = doc["rows"]?.array ?? []
         columns = (doc["columns"]?.array ?? []).map { c in
@@ -55,7 +56,7 @@ final class TableRulesTests: XCTestCase {
         for c in cases("shows") {
             let name = c["name"]?.string ?? ""
             let some = c["rows"]?.array?.compactMap(\.string)
-            let from = some.map { ids in rows.filter { ids.contains(id($0)) } } ?? rows
+            let from = some.map { ids in ids.compactMap { x in rows.first { id($0) == x } } } ?? rows
             let ctx = ctx(from), got = TableRules.look(from, view(c["view"]), ctx, q: c["search"]?.string ?? "")
             func said(_ g: TableSection<Row>) -> JSONValue {
                 var o: [(String, JSONValue)] = [("key", .string(g.key)), ("name", .string(g.name))]
@@ -85,12 +86,25 @@ final class TableRulesTests: XCTestCase {
     func testSums() throws {
         for c in cases("sums") {
             let some = c["rows"]?.array?.compactMap(\.string)
-            let from = some.map { ids in rows.filter { ids.contains(id($0)) } } ?? rows
+            let from = some.map { ids in ids.compactMap { x in rows.first { id($0) == x } } } ?? rows
             let ctx = ctx(from), col = try XCTUnwrap(ctx.by[c["col"]?.string ?? ""])
             let got = TableRules.calculate(from, col, c["calc"]?.string, ctx)
             let said: JSONValue = got.map { .object([("words", .string($0.words)), ("value", .string($0.value))]) } ?? .null
             XCTAssertEqual(plain(said), plain(c["expect"]), c["name"]?.string ?? "")
         }
+    }
+
+    func testNumbers() {
+        for c in cases("numbers") { XCTAssertEqual(TableRules.plainNumber(c["n"]?.number ?? .nan), c["expect"]?.string, c["name"]?.string ?? "") }
+    }
+
+    /// a value that doesn't fit its column: shown and found as words, empty to the filters
+    func testWordsOfAMisfitAreShownAndFound() throws {
+        let col = DataColumn<Row>("n", "Pages", .number, show: { $0["n"]?.string ?? "" }) { $0["n"]?.number.map { .number($0) } ?? .none }
+        let row = Row.object([("n", .string("about 300"))]), ctx = TableRules.ready([col], [row], today: "2026-12-26") { $0 }
+        XCTAssertEqual(TableRules.text(row, try XCTUnwrap(ctx.by["n"]), ctx), "about 300")
+        XCTAssertEqual(TableRules.look([row], TableLook(cols: ["n"]), ctx, q: "about").rows.count, 1)
+        XCTAssertEqual(TableRules.look([row], TableLook(filter: .init(rules: [.one(.init(col: "n", op: "filled"))])), ctx).rows.count, 0)
     }
 
     func rule(_ v: JSONValue?) -> TableRule? {
@@ -116,7 +130,7 @@ final class TableRulesTests: XCTestCase {
     func testHides() {
         for c in cases("hides") {
             let some = c["rows"]?.array?.compactMap(\.string)
-            let from = some.map { ids in rows.filter { ids.contains(id($0)) } } ?? rows
+            let from = some.map { ids in ids.compactMap { x in rows.first { id($0) == x } } } ?? rows
             let said: JSONValue
             switch TableRules.hiding(from, view(c["view"]), ctx(from), q: c["search"]?.string ?? "") {
             case .search: said = .object([("search", .bool(true))])

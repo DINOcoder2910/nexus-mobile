@@ -2,7 +2,7 @@ import Foundation
 
 // The thinking behind a table, with no screen in it (Dec 26 2026, the user's ask that every list is "full database quality with
 // filters and sorting and views"): what a filter lets through, the order, the groups, the sums, and a saved view made safe to use.
-// The laptop's half is nexus `clients/shared/table/1/logic.js`; both answer the cases of `dev/shared/table-view.json`
+// The laptop's half is nexus `clients/shared/table/2/logic.js`; both answer the cases of `dev/shared/table-view.json`
 // (TableRulesTests), so a view made on one device shows the same rows on the other.
 
 /// What a column holds. `text` words, `person` and `choice` one id, `date` YYYY-MM-DD, `number` a number, `many` ids, `yesno` true or false.
@@ -39,7 +39,8 @@ public struct DataColumn<Row>: Identifiable {
     public var options: [TableOption]?
     /// (a number's are how it is said: "9:30am", "1h 20m")
     public var label: ((Row) -> [String]?)?
-    /// what its cell says, where that is shorter than its choices' names (a question's units by their codes)
+    /// what its cell says, where that isn't its value as it is: shorter than its choices' names (a question's units by their codes), or
+    /// the words of one that doesn't fit the kind ("" = nothing of its own)
     public var show: ((Row) -> String)?
     /// how a number is said, in its cells and in the sums at the foot (an amount of money)
     public var say: ((Double) -> String)?
@@ -364,8 +365,12 @@ public enum TableRules {
     /// What a cell says, as words: for the search and a plain cell.
     public static func text<Row>(_ row: Row, _ c: TableReady<Row>, _ ctx: TableContext<Row>) -> String {
         let v = c.col.get(row)
+        // (asked first: a value that doesn't fit the column's kind is blank to its filters and still has words)
+        if let said = c.col.show?(row), !said.isEmpty { return said }
+        return plainText(v, row, c, ctx)
+    }
+    private static func plainText<Row>(_ v: TableValue, _ row: Row, _ c: TableReady<Row>, _ ctx: TableContext<Row>) -> String {
         if v.isBlank { return "" }
-        if let show = c.col.show { return show(row) }
         switch v {
         case .bool(let b): return b ? "Yes" : ""
         case .many(let l): return l.compactMap { c.option($0)?.name }.filter { !$0.isEmpty }.joined(separator: ", ")
@@ -375,11 +380,16 @@ public enum TableRules {
         }
     }
 
-    /// Every word he typed is somewhere in the columns shown.
+    /// The columns Find reads: every one with words in it, hidden or not, and what else is shown (a day, a number, a tick).
+    static func readable<Row>(_ view: TableLook, _ ctx: TableContext<Row>) -> [TableReady<Row>] {
+        ctx.by.values.filter { [.text, .choice, .person, .many].contains($0.col.kind) || view.cols.contains($0.col.id) }
+    }
+
+    /// Every word he typed is somewhere in these columns (what a cell shorter than its value leaves out, too).
     public static func found<Row>(_ row: Row, _ q: String, _ cols: [TableReady<Row>], _ ctx: TableContext<Row>) -> Bool {
         let words = q.lowercased().split(whereSeparator: \.isWhitespace)
         if words.isEmpty { return true }
-        let all = cols.map { text(row, $0, ctx) }.joined(separator: "\n").lowercased()
+        let all = cols.flatMap { c in c.col.show == nil ? [text(row, c, ctx)] : [text(row, c, ctx), plainText(c.col.get(row), row, c, ctx)] }.joined(separator: "\n").lowercased()
         return words.allSatisfy { all.contains($0) }
     }
 
@@ -525,7 +535,19 @@ public enum TableRules {
         }
     }
     /// JavaScript's Math.round: a half goes up
-    private static func round(_ n: Double, _ by: Double = 10) -> Double { (n * by + 0.5).rounded(.down) / by }
+    private static func round(_ n: Double, _ by: Double) -> Double { (n * by + 0.5).rounded(.down) / by }
+
+    /// A number with no words of its own: thousands apart, two decimals at most ("23,000", "2.33").
+    public static func plainNumber(_ n: Double) -> String {
+        let r = round(n, 100), parts = JSONValue.format(abs(r)).split(separator: ".", maxSplits: 1)
+        guard let whole = parts.first, whole.allSatisfy(\.isNumber) else { return JSONValue.format(r) }
+        var out = ""
+        for (i, c) in whole.enumerated() {
+            if i > 0, (whole.count - i) % 3 == 0 { out += "," }
+            out.append(c)
+        }
+        return (r < 0 ? "-" : "") + out + (parts.count > 1 ? ".\(parts[1])" : "")
+    }
 
     /// The answer as ("Average", "4.5"), or nil.
     public static func calculate<Row>(_ rows: [Row], _ c: TableReady<Row>, _ name: String?, _ ctx: TableContext<Row>) -> (words: String, value: String)? {
@@ -539,13 +561,13 @@ public enum TableRules {
         let has = vals.filter { !$0.isBlank }
         let nums: [Double] = has.compactMap { if case .number(let n) = $0 { return n }; return nil }.sorted()
         let total = nums.reduce(0, +), mid = nums.count / 2
-        func said(_ n: Double?) -> String { n.map { col.say?($0) ?? JSONValue.format($0) } ?? "" }
+        func said(_ n: Double?) -> String { n.map { col.say?($0) ?? plainNumber($0) } ?? "" }
         let dates = name == "earliest" || name == "latest" ? has.compactMap(\.words).sorted() : []
         let v: String
         switch name {
-        case "count": v = String(rows.count)
-        case "filled": v = String(has.count)
-        case "empty": v = String(vals.count - has.count)
+        case "count": v = plainNumber(Double(rows.count))
+        case "filled": v = plainNumber(Double(has.count))
+        case "empty": v = plainNumber(Double(vals.count - has.count))
         case "unique":
             var seen = Set<String>()
             for x in has {
@@ -557,10 +579,10 @@ public enum TableRules {
                 case .none: break
                 }
             }
-            v = String(seen.count)
-        case "sum": v = said(round(total))
-        case "average": v = nums.isEmpty ? "" : said(round(total / Double(nums.count)))
-        case "median": v = nums.isEmpty ? "" : said(round(nums.count % 2 == 1 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2))
+            v = plainNumber(Double(seen.count))
+        case "sum": v = said(total)
+        case "average": v = nums.isEmpty ? "" : said(total / Double(nums.count))
+        case "median": v = nums.isEmpty ? "" : said(nums.count % 2 == 1 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2)
         case "min": v = said(nums.first)
         case "max": v = said(nums.last)
         case "earliest": v = dates.first.map(ctx.day) ?? ""
@@ -574,7 +596,8 @@ public enum TableRules {
 
     public static func look<Row>(_ rows: [Row], _ view: TableLook, _ ctx: TableContext<Row>, q: String = "") -> TableShown<Row> {
         let cols = view.cols.compactMap { ctx.by[$0] }
-        let kept = sorted(rows.filter { passes($0, view.filter, ctx) && found($0, q, cols, ctx) }, view.sort, ctx)
+        let read = readable(view, ctx)
+        let kept = sorted(rows.filter { passes($0, view.filter, ctx) && found($0, q, read, ctx) }, view.sort, ctx)
         let groups = grouped(kept, view.group.filter { ctx.by[$0.col] != nil }, ctx)
         return TableShown(cols: cols, rows: kept, groups: groups, lines: lines(kept, groups, shut: view.shut))
     }
@@ -582,8 +605,8 @@ public enum TableRules {
     /// When nothing is left: the one condition, or the search, without which something would show; `all` when it takes several together.
     public static func hiding<Row>(_ rows: [Row], _ view: TableLook, _ ctx: TableContext<Row>, q: String = "") -> TableHiding? {
         if rows.isEmpty { return nil }
-        let cols = view.cols.compactMap { ctx.by[$0] }
-        func left(_ f: TableFilter, _ w: String) -> Bool { rows.contains { passes($0, f, ctx) && found($0, w, cols, ctx) } }
+        let read = readable(view, ctx)
+        func left(_ f: TableFilter, _ w: String) -> Bool { rows.contains { passes($0, f, ctx) && found($0, w, read, ctx) } }
         if !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && left(view.filter, "") { return .search }
         if !view.filter.any {
             for i in view.filter.rules.indices.reversed() {
