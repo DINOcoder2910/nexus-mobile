@@ -137,7 +137,7 @@ struct CardEditor: View {
                 }
             RichTextField(text: $card.text, placeholder: "Write, or / for blocks", minHeight: done == nil ? 72 : 200, size: 15, id: "card-words",
                           takesFocus: !card.titleFirst, maxHeight: done == nil ? card.room : nil, focus: $card.inWords)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 0)], alignment: .leading, spacing: 0) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 0)], alignment: .leading, spacing: 0) {
                 dot(nil)
                 ForEach(CardColor.allCases, id: \.self) { c in dot(c) }
             }
@@ -163,7 +163,7 @@ struct CardEditor: View {
             Circle().fill(fill)
                 .frame(width: 22, height: 22)
                 .overlay { Circle().strokeBorder(on ? Kit.ink : Kit.faint.opacity(0.5), lineWidth: on ? 2 : 1) }
-                .frame(width: 44, height: 44)
+                .frame(width: 40, height: 44) // (nine in a row on the iPhone)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
