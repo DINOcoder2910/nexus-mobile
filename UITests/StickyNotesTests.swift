@@ -66,7 +66,7 @@ class StickyNotesPadTests: XCTestCase {
         let text = app.textViews["sticky-text"].firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 8), "the new note didn't open")
         text.tap()
-        text.typeText("Buy milk\nCall Zen about the trip")
+        text.typeText("Buy milk\nCall Sam about the trip")
         app.buttons["sticky-sw-blue"].firstMatch.tap()
         sleep(1)
         shot("open")

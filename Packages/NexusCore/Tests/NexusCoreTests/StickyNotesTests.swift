@@ -51,7 +51,7 @@ final class StickyNotesTests: XCTestCase {
     }
 
     func testTypedTask() {
-        XCTAssertEqual(StickyNotes.typedTask("/task call Zen fri 5pm"), "call Zen fri 5pm")
+        XCTAssertEqual(StickyNotes.typedTask("/task call Sam fri 5pm"), "call Sam fri 5pm")
         XCTAssertEqual(StickyNotes.typedTask("- [ ] /Capture buy milk "), "buy milk")
         for no in ["/task", "/task  ", "/tasks a", "/taskcall", "do /task x", "task x"] { XCTAssertNil(StickyNotes.typedTask(no), no) }
     }
