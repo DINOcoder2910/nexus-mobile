@@ -62,6 +62,7 @@ final class SourceCardTests: XCTestCase {
         XCTAssertEqual((s as NSString).substring(with: m[1].link), "[4:32](#t=272)")
         XCTAssertTrue(SourceCard.moments("[a](#t=x) [b](https://c.example)").isEmpty)
         XCTAssertEqual(SourceCard.plainTimes(s), "é 1:14 Oxidation is **loss**\n4:32 Half")
+        XCTAssertEqual(BoardCards.plain("[1:14](#t=74) Oxidation is **loss**"), "1:14 Oxidation is loss")
         XCTAssertEqual(SourceCard.withLine("", "[0:05](#t=5)"), "[0:05](#t=5)")
         XCTAssertEqual(SourceCard.withLine("Words\n\n", "[0:05](#t=5)"), "Words\n\n[0:05](#t=5)")
         XCTAssertEqual(SourceCard.withLine("Words\n\n[0:02](#t=2) a\n", "[0:05](#t=5)"), "Words\n\n[0:02](#t=2) a\n[0:05](#t=5)")

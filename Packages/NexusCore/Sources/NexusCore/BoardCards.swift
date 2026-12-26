@@ -219,7 +219,7 @@ public enum BoardCards {
     }
     /// what a list shows of a card's words: no marks, no pictures, bullets as dots
     public static func plain(_ s: String) -> String {
-        var t = replace(s, #"!\[[^\]]*\]\([^)]*\)\s*"#, "")
+        var t = replace(SourceCard.plainTimes(s), #"!\[[^\]]*\]\([^)]*\)\s*"#, "")
         t = replace(t, #"[*_`#>]|\[[ xX]\]|\\"#, "")
         t = replace(t, #"^-\s+"#, "")
         t = replace(t, #"\s-\s+"#, " · ")

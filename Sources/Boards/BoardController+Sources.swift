@@ -80,7 +80,8 @@ extension BoardController {
     func sourceFollow() {
         guard let l = cards.sources.live else { return }
         guard let it = content.items.first(where: { $0.id == l.item }), let v = cards.views[l.item], let slot = v.sourceSlot,
-              SourceCard.what(cards.notes[l.item]) != nil, v.shown?.dark == paperView.dark else { l.end(); return }
+              SourceCard.what(cards.notes[l.item]) != nil, l.dark == paperView.dark else { l.end(); return }
+        l.backgroundColor = CardLook.back(it.string("color"), dark: l.dark)
         let z: CGFloat = canvas.zoomScale
         let o: CGPoint = viewPoint(board: CGPoint(x: it.x + slot.box.minX, y: it.y + slot.box.minY))
         l.place(CGRect(x: o.x, y: o.y, width: slot.box.width * z, height: slot.box.height * z), zoom: z)
@@ -105,15 +106,9 @@ extension BoardController {
 
     // MARK: a web address becomes a card
 
-    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        // (the canvas is asked first: ink it copied is its own to paste)
-        if action == #selector(UIResponderStandardEditActions.paste(_:)) { return !readOnly && (UIPasteboard.general.hasURLs || UIPasteboard.general.hasStrings) }
-        return super.canPerformAction(action, withSender: sender)
-    }
-    override func paste(_ sender: Any?) {
-        guard !readOnly, let u = Self.copiedLink() else { return }
-        addLink(u)
-    }
+    /// ⌘V, once the canvas has nothing of its own to paste (ink it copied).
+    var canPasteLink: Bool { !readOnly && (UIPasteboard.general.hasURLs || UIPasteboard.general.hasStrings) }
+    func pasteFromKeys() { if !readOnly, let u = Self.copiedLink() { addLink(u) } }
     private static func copiedLink() -> String? {
         if let t = SourceTest.copied { return SourceCard.linkOnly(t) }
         let b = UIPasteboard.general

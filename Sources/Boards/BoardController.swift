@@ -384,6 +384,13 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         }
     }
 
+    // ⌘V (BoardController+Sources.swift)
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(UIResponderStandardEditActions.paste(_:)) { return canPasteLink }
+        return super.canPerformAction(action, withSender: sender)
+    }
+    override func paste(_ sender: Any?) { pasteFromKeys() }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         HangWatch.note("board: view will disappear")

@@ -306,7 +306,7 @@ final class SourceLive: UIView {
     private let engine: any SourceEngine
     private let video: Bool
     private let canWrite: Bool
-    private let dark: Bool
+    let dark: Bool
     private var saved: Double
     private var ended = false
 
@@ -412,7 +412,7 @@ final class SourceLive: UIView {
             frameBox.backgroundColor = .black
             frameBox.layer.cornerRadius = 9
             frameBox.clipsToBounds = true
-            addSubview(frameBox)
+            addSubview(frameBox) // (last, so on top: the buttons under it are taller than their row and reach behind it)
             if let f = engine.film { frameBox.addSubview(f) }
             said.textAlignment = .center
             said.font = SourceLayout.byFont
@@ -568,8 +568,6 @@ final class SourceLive: UIView {
             badButton.frame = CGRect(x: max(0, p.width / 2 - 90), y: p.height / 2 - 6, width: min(180, p.width), height: 44)
             outButton.frame = CGRect(x: bounds.width - 40, y: l.by.midY - 22, width: 44, height: 44)
             by.frame = CGRect(x: 0, y: l.by.minY, width: max(0, l.note.minX - 4), height: l.by.height)
-            // (the row under the picture is lower than a finger: its buttons reach over the picture's edge, but the picture is on top)
-            bringSubviewToFront(frameBox)
             return
         }
         art.isHidden = l.picture == nil
