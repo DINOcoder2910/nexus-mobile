@@ -409,14 +409,14 @@ class ClientsTests: XCTestCase {
         // (with the G14 away her course's days are there already, under another time)
         let last = app.staticTexts.matching(identifier: "client-activity-last")
         XCTAssertTrue(last.matching(NSPredicate(format: "label BEGINSWITH %@", "Last here yesterday, 4:38 to 5:21 PM")).firstMatch.waitForExistence(timeout: 10), "it doesn't say when she was here last")
-        XCTAssertTrue(labelled("client-activity-fact", "Usually on").exists, "it doesn't say when she is usually on")
+        XCTAssertTrue(activityPart("client-activity-fact", "Usually on").exists, "it doesn't say when she is usually on")
         XCTAssertFalse(piece("client-activity-known").exists, "nothing is missing")
         shot("31-activity")
         // the newest day is open
-        let lesson = labelled("client-activity-line", "Constant acceleration")
+        let lesson = activityPart("client-activity-line", "Constant acceleration")
         XCTAssertTrue(lesson.waitForExistence(timeout: 5), "the day doesn't say which lesson she worked on")
         scroll(to: lesson)
-        XCTAssertTrue(labelled("client-activity-line", "Planner").label.contains("4 tasks ticked"), "nor what she did where")
+        XCTAssertTrue(activityPart("client-activity-line", "Planner").label.contains("4 tasks ticked"), "nor what she did where")
         shot("32-activity-day")
         let earlier = button("client-activity-earlier")
         scroll(to: earlier)
@@ -425,25 +425,25 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(gone(earlier), "there are more days still")
         XCTAssertGreaterThan(days.count, before, "no earlier day came")
         scroll(to: piece("client-activity-action"))
-        XCTAssertTrue(labelled("client-activity-place", "10-hour intro to physics").exists, "the course isn't among what she uses")
+        XCTAssertTrue(activityPart("client-activity-place", "10-hour intro to physics").exists, "the course isn't among what she uses")
         shot("33-activity-uses")
 
         openCourse()
-        XCTAssertTrue(labelled("client-activity-fact", "Last worked on").exists, "it doesn't say when she worked on it last")
+        XCTAssertTrue(activityPart("client-activity-fact", "Last worked on").exists, "it doesn't say when she worked on it last")
         shot("34-activity-course")
-        let graphs = labelled("client-course-lesson", "Motion as graphs")
+        let graphs = activityPart("client-course-lesson", "Motion as graphs")
         scroll(to: graphs)
         XCTAssertTrue(graphs.label.contains("8:27 PM"), graphs.label)
         graphs.tap()
         XCTAssertTrue(piece("client-course-sat").waitForExistence(timeout: 5), "the lesson doesn't open on each time")
         shot("35-activity-lesson")
-        let own = labelled("client-activity-line", "Constant acceleration")
+        let own = activityPart("client-activity-line", "Constant acceleration")
         scroll(to: own)
         XCTAssertTrue(last.firstMatch.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.firstMatch.label)
         shot("36-activity-course-day")
     }
 
-    private func labelled(_ id: String, _ words: String) -> XCUIElement {
+    private func activityPart(_ id: String, _ words: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
 
