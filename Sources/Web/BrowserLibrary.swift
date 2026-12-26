@@ -38,6 +38,7 @@ struct BrowserLibrary: View {
     let read: (WebLists.Kept) -> Void
     let close: () -> Void
     @State private var query = ""
+    @FocusState private var searching: Bool
     /// sites of a day shown whole ("day|site")
     @State private var whole: Set<String> = []
     private var history: BrowserHistory { .shared }
@@ -102,7 +103,7 @@ struct BrowserLibrary: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 2) {
                 ForEach(Page.allCases.filter { $0 == page || pages.contains($0) }) { p in
-                    Button { query = ""; go(p) } label: {
+                    Button { query = ""; searching = false; go(p) } label: {
                         Text(p.title).font(.nx(.subheadline, p == page ? .semibold : .regular)).foregroundStyle(p == page ? Kit.ink : Kit.muted)
                             .padding(.horizontal, 12).frame(minHeight: 34)
                             .background(p == page ? Kit.selected : .clear, in: Capsule())
@@ -121,6 +122,7 @@ struct BrowserLibrary: View {
             Image(systemName: "magnifyingglass").foregroundStyle(Kit.muted).accessibilityHidden(true)
             TextField("Search \(page.title.lowercased())", text: $query)
                 .textFieldStyle(.plain).font(.nx(.body)).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.search)
+                .focused($searching)
                 .accessibilityIdentifier("browser-library-search")
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint).frame(width: 44, height: 44).contentShape(Rectangle()) }
@@ -288,7 +290,7 @@ struct BrowserLibrary: View {
         let found = query.isEmpty ? lists.highlights : lists.highlights.filter { WebHistory.matches(query, [$0.title, $0.url, $0.text]) }
         let days = WebHistory.days(found, today: store.today, at: \.at, key: { WebCarry.pageKey($0.url) })
         if days.isEmpty { nothing("What you highlight on a page in the laptop's Browser shows here.") }
-        ForEach(days, id: \.day) { d in
+        ForEach(days, id: \.highlightsId) { d in
             VStack(alignment: .leading, spacing: 4) {
                 dayHead(d.label, d.count).frame(minHeight: 36, alignment: .leading)
                 VStack(spacing: 0) {
@@ -326,7 +328,7 @@ struct BrowserLibrary: View {
         let found = query.isEmpty ? lists.kept : lists.kept.filter { WebHistory.matches(query, [$0.title, $0.url, $0.text]) }
         let days = WebHistory.days(found, today: store.today, at: \.at, key: \.file)
         if days.isEmpty { nothing("A page's ⋯ › Read later keeps its words here.") }
-        ForEach(days, id: \.day) { d in
+        ForEach(days, id: \.laterId) { d in
             VStack(alignment: .leading, spacing: 4) {
                 dayHead(d.label, d.count).frame(minHeight: 36, alignment: .leading)
                 VStack(spacing: 0) {
@@ -348,4 +350,11 @@ struct BrowserLibrary: View {
             }
             .accessibilityIdentifier("browser-library-later-row")
     }
+}
+
+/// A day's id on its own page of the library: the pages share one lazy list, which kept a page's rows under the next page's name when
+/// both had the same day (Highlights' under Read later, Dec 26 2026, BrowserLookPhoneTests)
+private extension WebHistory.Day {
+    var highlightsId: String { "highlights " + day }
+    var laterId: String { "later " + day }
 }

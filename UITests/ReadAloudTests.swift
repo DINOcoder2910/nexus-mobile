@@ -180,9 +180,16 @@ class ReadAloudTests: XCTestCase {
     @discardableResult
     private func selectAll() -> Bool {
         let all = app.menuItems["Select All"].firstMatch
-        guard all.waitForExistence(timeout: 4) else { return false }
-        all.tap()
-        return true
+        if all.waitForExistence(timeout: 4) { all.tap(); return true }
+        // (an iPhone's row is short, and Read aloud can push Select All behind its arrow, which opens a list of buttons)
+        app.tapEditMenuArrow()
+        let listed = app.buttons["Select All"].firstMatch
+        for _ in 0..<8 {
+            if all.exists { all.tap(); return true }
+            if listed.exists { listed.tap(); return true }
+            usleep(500_000)
+        }
+        return false
     }
 
     private func stopIt() {

@@ -257,6 +257,10 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 5), "the start page didn't come back")
         // (Dec 23 2026) the bookmarks by folder are in the library, behind the start page's door
         let door = el("browser-door-bookmarks")
+        // (the doors are the foot of a lazy page: not there at all until an iPhone scrolls to them)
+        for _ in 0..<6 where !(door.exists && door.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)))
+        }
         XCTAssertTrue(door.waitForExistence(timeout: 5), "no Bookmarks door on the start page")
         door.tap()
         XCTAssertTrue(el("browser-folder-Bookmarks").waitForExistence(timeout: 5), "the Bookmarks folder isn't listed")
