@@ -72,6 +72,7 @@ extension TestHooks {
     private static func put(_ items: [BoardItem], on board: URL) {
         var c = BoardContent()
         c.items = items
+        if board.lastPathComponent.hasPrefix("Redox") { seedSections(&c) } // TestHooks+Sections.swift
         c.meta = try? JSONValue.parse(BoardFormat.boardJSON())
         do {
             try FileManager.default.createDirectory(at: board, withIntermediateDirectories: true)
