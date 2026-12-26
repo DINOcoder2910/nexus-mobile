@@ -121,6 +121,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let arrows = ArrowsOnBoard()
     /// the mind maps (BoardController+MindMap.swift)
     let maps = MindMapsOnBoard()
+    /// the boards on this board (BoardController+BoardOnBoard.swift)
+    let boards = BoardsOnBoard()
+    /// finding your way (BoardContentsPanel.swift, BoardMinimap.swift)
+    var contentsList: BoardContentsList?
+    var minimap: BoardMinimap?
     var strokeCount = 0
     /// The stroke you wrote last (board coordinates) and when: the tutor's point and ask (circle something, then ask about "this").
     var lastStroke: (box: CGRect, at: Date, asked: Bool)?
@@ -264,6 +269,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         setUpCards()
         setUpSections()
         setUpArrows()
+        setUpBoards()
 
         if !openInBackground() { load() }
         canvas.delegate = self
@@ -594,6 +600,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
                 break // drawn below, once everything that can be in one is laid out
             case MindMap.type:
                 drawMap(it)
+            case BoardOnBoard.type:
+                drawBoard(it)
             case "mark":
                 break // placed below, once the blocks they sit on are laid out
             case "tape":
@@ -612,6 +620,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         cardsDrawn()
         drawSections()
         drawArrows()
+        lookAtBoards()
+        minimap?.changed()
         showSelection()
         updateContentSize()
         syncWorld()
@@ -622,6 +632,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     func showSelection() {
         mapsFollowSelection()
         placeArrowTools()
+        defer { placeBoardTools() }
         guard let id = selected, let it = content.items.first(where: { $0.id == id }) else {
             selection.isHidden = true
             placeSectionTools()
@@ -681,6 +692,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         sectionsFollowView()
         arrowsFollowView()
         placeMapTools()
+        placeBoardTools()
+        minimap?.follow()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
         placeLassoGrips()
@@ -693,8 +706,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         defer { scrolling = false }
         syncWorld()
     }
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow(); runSeen() } }
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow(); runSeen() }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow(); runSeen(); contentsLook() } }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow(); runSeen(); contentsLook() }
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { markschemeFollow() }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { syncWorld(); showSelection() }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
@@ -713,6 +726,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         sharpenSections()
         sharpenArrows()
         sharpenMaps()
+        sharpenBoards()
     }
 
     /// Something near the left or top edge: move everything right or down and scroll by the same amount, so nothing moves on screen.

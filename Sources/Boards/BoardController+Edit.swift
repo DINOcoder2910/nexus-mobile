@@ -121,7 +121,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     /// The item under a board point, top layer first (typed text, shapes, images, then PDF printouts if asked).
     func hitItem(_ p: CGPoint, pdf: Bool) -> BoardItem? {
         let z = canvas.zoomScale
-        let order = ["text": 0, "card": 0, "mindmap": 0, "shape": 1, "image": 2, "tool": 2, "pdf": 3]
+        let order = ["text": 0, "card": 0, "mindmap": 0, "board": 0, "shape": 1, "image": 2, "tool": 2, "pdf": 3]
         let items = content.items.filter { !BoardLinks.isLink($0) && !BoardSections.isSection($0) && !sections.away.contains($0.id) && (pdf || $0.type != "pdf") }.sorted { (order[$0.type] ?? 9, $1.id) < (order[$1.type] ?? 9, $0.id) }
         // (a mind map is there only where its nodes are: what lies between them stays in reach)
         return items.first { MindMap.isMap($0) ? mapSpot($0, at: p) != nil : box(of: $0).insetBy(dx: -6 / z, dy: -6 / z).contains(p) }
@@ -154,6 +154,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         if it.type == "tape", selected != it.id { togglePeek(it.id); return }
         if BoardCards.isCard(it) { tapCard(it, at: p); return }
         if MindMap.isMap(it) { tapMap(it, at: p); return }
+        if BoardOnBoard.isBoard(it) { tapBoard(it, at: p); return }
         if it.type == "text", !readOnly {
             if let v = itemViews[it.id] as? TextBlockView,
                let line = v.taskLine(at: CGPoint(x: p.x - it.x, y: p.y - it.y)),
@@ -189,7 +190,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             let start = CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
             let b = box(of: it)
             let resize = it.type != "pdf" && hypot(start.x - (b.maxX + 4 / z), start.y - (b.maxY + 4 / z)) < 24 / z
-            if !resize, BoardCards.isCard(it) { beginCardMove(it, grab: start, finger: g.location(in: view)); return }
+            if !resize, BoardCards.isCard(it) || BoardOnBoard.isBoard(it) { beginCardMove(it, grab: start, finger: g.location(in: view)); return }
             drag = Drag(id: id, resize: resize, start: it, startSize: textSizes[id] ?? b.size, before: (content.items, content.texts))
             if !resize { beginLanding(landingThings(items: [id]), moving: [id]) }
         case .changed:
@@ -239,6 +240,8 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             return it.with("w", .number(max(60, (w0 + dx).rounded())))
         case BoardCards.type:
             return resizedCard(d, dx, dy)
+        case BoardOnBoard.type:
+            return BoardOnBoard.resized(it, from: (w: Double(d.startSize.width), h: Double(d.startSize.height)), by: dx, dy)
         case "tool":
             let w0 = Double(d.startSize.width), h0 = Double(d.startSize.height)
             return it.with("w", .number(max(ToolCatalog.minW, (w0 + dx).rounded()))).with("h", .number(max(ToolCatalog.minH, (h0 + dy).rounded())))
@@ -344,6 +347,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             InsertChoice(title: "Section", symbol: "square.dashed") { [weak self] in self?.insertSection() },
             InsertChoice(title: "Arrow", symbol: "arrow.triangle.branch") { [weak self] in self?.insertArrow() },
             InsertChoice(title: "Mind map", symbol: "point.3.connected.trianglepath.dotted") { [weak self] in self?.insertMindMap() },
+            InsertChoice(title: "Board", symbol: "rectangle.on.rectangle") { [weak self] in self?.insertBoard() },
             InsertChoice(title: "Paste a link", symbol: "link") { [weak self] in self?.pasteLink() },
             InsertChoice(title: "Image…", symbol: "photo") { [weak self] in self?.pickImage() },
             InsertChoice(title: "PDF printout…", symbol: "doc.richtext") { [weak self] in self?.pickPdf() },

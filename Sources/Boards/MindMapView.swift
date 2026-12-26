@@ -13,7 +13,7 @@ enum MindMapLook {
         var corner: CGFloat
         var font: UIFont { UIFont.nx(size, weight) }
     }
-    static func level(_ n: Int) -> Level {
+    nonisolated static func level(_ n: Int) -> Level {
         switch n {
         case 0: return Level(size: 19, weight: .semibold, line: 25, side: 19, top: 11, corner: 14)
         case 1: return Level(size: 15.5, weight: .semibold, line: 21, side: 13, top: 7, corner: 9)
@@ -23,19 +23,19 @@ enum MindMapLook {
 
     // MARK: colours
 
-    static func hue(_ name: String?) -> UIColor { BoardPalette.hue(name.flatMap(CardColor.init(rawValue:))) }
-    static func solid(_ name: String?, dark: Bool) -> UIColor { BoardPalette.solid(hue(name), dark: dark) }
-    static func line(_ name: String?, dark: Bool) -> UIColor {
+    nonisolated static func hue(_ name: String?) -> UIColor { BoardPalette.hue(name.flatMap(CardColor.init(rawValue:))) }
+    nonisolated static func solid(_ name: String?, dark: Bool) -> UIColor { BoardPalette.solid(hue(name), dark: dark) }
+    nonisolated static func line(_ name: String?, dark: Bool) -> UIColor {
         if name == nil { return BlockLook.rgb(dark ? "#6F6F6A" : "#B5B5AE") }
         return BoardPalette.line(hue(name), dark: dark)
     }
-    static func ink(_ name: String?, level: Int, dark: Bool) -> UIColor {
+    nonisolated static func ink(_ name: String?, level: Int, dark: Bool) -> UIColor {
         if level == 0, name == nil { return dark ? BoardPalette.night : .white }
         let c: UIColor = BoardPalette.ink(hue(name), dark: dark)
         return level < 2 ? c : BoardPalette.mix(c, 0.45, BlockLook.rgb(dark ? "#E9E9E6" : "#1B1B1B"))
     }
     /// nil: a node of the third level on stands on the paper
-    static func back(_ name: String?, level: Int, card: Bool, dark: Bool) -> UIColor? {
+    nonisolated static func back(_ name: String?, level: Int, card: Bool, dark: Bool) -> UIColor? {
         if card { return CardLook.back(nil, dark: dark) }
         if level == 0, name == nil { return BlockLook.rgb(dark ? "#EDEDEA" : "#2B2B2E") }
         return level < 2 ? solid(name, dark: dark) : nil
@@ -308,7 +308,7 @@ final class MindMapView: UIView {
         CATransaction.commit()
     }
 
-    static func path(_ l: MindMap.Line) -> CGPath {
+    nonisolated static func path(_ l: MindMap.Line) -> CGPath {
         let p = CGMutablePath()
         for s in l.strokes {
             switch s {

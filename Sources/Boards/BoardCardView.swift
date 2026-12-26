@@ -21,7 +21,7 @@ enum CardLook {
 
     // MARK: colours, by the board's look (not the window's)
 
-    static func back(_ name: String?, dark: Bool) -> UIColor {
+    nonisolated static func back(_ name: String?, dark: Bool) -> UIColor {
         guard let c = CardColor(rawValue: name ?? "") else { return BlockLook.rgb(dark ? CardColor.plainDark : CardColor.plainLight) }
         return BlockLook.rgb(dark ? c.dark : c.light)
     }

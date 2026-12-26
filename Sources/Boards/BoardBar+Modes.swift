@@ -420,6 +420,14 @@ extension BoardBar {
                 b?.toolChanged()
             })!)
         }
+        let contents = rowButton(b.contentsAction())!
+        contents.accessibilityIdentifier = "contents-btn"
+        rowStack.addArrangedSubview(contents)
+        if !Device.isPhone {
+            let map = rowButton(b.minimapAction())!
+            map.accessibilityIdentifier = "minimap-btn"
+            rowStack.addArrangedSubview(map)
+        }
         let list = rowButton(b.cardsListAction())!
         list.accessibilityIdentifier = "cards-panel"
         rowStack.addArrangedSubview(list)
@@ -434,12 +442,6 @@ extension BoardBar {
             b?.quickRingChanged()
             b?.bar.refresh()
         })!)
-        if !b.pdfs.isEmpty {
-            rowStack.addArrangedSubview(rowButton(UIAction(title: "Contents", image: UIImage(systemName: "list.bullet")) { [weak b] _ in
-                guard let b else { return }
-                b.showContents(from: b.bar.pagePill)
-            })!)
-        }
         rowStack.addArrangedSubview(rowButton(UIAction(title: "Hide the bars", image: UIImage(systemName: "rectangle.expand.vertical")) { [weak b] _ in
             b?.setBarsHidden(true)
         })!)

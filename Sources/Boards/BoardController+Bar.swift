@@ -90,6 +90,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         bar.fit()
         showBarsButton.frame = CGRect(x: view.bounds.width - view.safeAreaInsets.right - 56, y: top + 8, width: 44, height: 32)
         quickRing.isHidden = !QuickRingPrefs.on || readOnly
+        placeFinders()
         quickRing.layOut(top: topInset, covered: tutorCovers)
         view.bringSubviewToFront(quickRing)
         if let p = toolPanel?.view, p.superview == view { view.bringSubviewToFront(p) } // the Tools card sits over the ring

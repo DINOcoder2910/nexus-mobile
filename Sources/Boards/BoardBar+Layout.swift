@@ -36,9 +36,9 @@ import NexusCore
         "syllabus": ("Syllabus", "list.bullet.rectangle"), "read": ("Read aloud", "speaker.wave.2"),
         "link": ("Link things", "link"), "links": ("Show links", "point.3.connected.trianglepath.dotted"),
         "card": ("Card", "note.text"), "section": ("Section", "square.dashed"), "arrow": ("Arrow", "arrow.triangle.branch"), "mindmap": ("Mind map", "point.3.connected.trianglepath.dotted"),
-        "image": ("Image", "photo"), "pdf": ("PDF printout", "doc.richtext"), "scan": ("Scan a handout", "doc.viewfinder"),
+        "board": ("Board", "rectangle.on.rectangle"), "image": ("Image", "photo"), "pdf": ("PDF printout", "doc.richtext"), "scan": ("Scan a handout", "doc.viewfinder"),
         "question": ("Mark as question", "questionmark.circle"), "cards": ("Picture cards", "rectangle.on.rectangle.angled"),
-        "blank": ("Blank out", "eraser"), "newpage": ("New page", "doc.badge.plus"), "cards-panel": ("Cards", "rectangle.stack"), "ruler": ("Ruler", "ruler"),
+        "blank": ("Blank out", "eraser"), "newpage": ("New page", "doc.badge.plus"), "cards-panel": ("Cards", "rectangle.stack"), "contents": ("Contents", "list.bullet"), "minimap": ("Minimap", "map"), "ruler": ("Ruler", "ruler"),
         "ring": ("Quick ring", "circle.circle"),
     ]
 
@@ -75,11 +75,14 @@ extension BoardController {
         case "section": return insert("Section")
         case "arrow": return insert("Arrow")
         case "mindmap": return insert("Mind map")
+        case "board": return insert("Board")
         case "scan": return insert("Scan a handout")
         case "question": return insert("Mark as question")
         case "cards": return insert("Picture cards")
         case "blank": return insert("Blank out")
         case "newpage": return insert("New page")
+        case "contents": return extraButton("list.bullet", "Contents", tinted: contentsList != nil) { [weak self] in self?.toggleBoardContents() }
+        case "minimap": return Device.isPhone ? nil : extraButton("map", "Minimap", tinted: BoardMinimap.on) { [weak self] in self?.flipMinimap() }
         case "cards-panel":
             return readOnly ? nil : extraButton("rectangle.stack", "Cards", tinted: cards.list != nil) { [weak self] in self?.toggleCardsList() }
         case "ruler":

@@ -125,6 +125,7 @@ extension BoardController {
     func openCardsList() {
         guard !readOnly, !replay, cards.list == nil, presentedViewController == nil else { return }
         if writing != nil { endWriting() }
+        if contentsList != nil { closeBoardContents() } // (it stands in the same place)
         let list = CardsList(folder: root)
         let beside: Bool = !Device.isPhone && view.bounds.width >= CardsList.least
         let words = CardsPanel(finder: list.finder, read: list.read, beside: beside, onPick: { [weak self] c in

@@ -72,12 +72,12 @@ final class CardMove: NSObject {
     let lines = CAShapeLayer()
     private let tick = UISelectionFeedbackGenerator()
     private weak var board: BoardController?
-    private let view: BoardCardView
+    private let view: UIView
     private var link: CADisplayLink?
     private let shadow: (opacity: Float, radius: CGFloat, offset: CGSize)
     private static let grown = CGAffineTransform(scaleX: 1.025, y: 1.025)
 
-    init(_ it: BoardItem, view: BoardCardView, grab: CGPoint, finger: CGPoint, board: BoardController) {
+    init(_ it: BoardItem, view: UIView, grab: CGPoint, finger: CGPoint, board: BoardController) {
         id = it.id
         start = it
         self.view = view
@@ -133,7 +133,7 @@ final class CardMove: NSObject {
     func end() {
         link?.invalidate()
         link = nil
-        let v: BoardCardView = view, was = shadow, lines = lines
+        let v: UIView = view, was = shadow, lines = lines
         // (at its own size already, so nothing that lays it out from here on meets the bigger one)
         if !UIAccessibility.isReduceMotionEnabled { v.transform = CardMove.grown }
         CardMove.animate(0.18, {
@@ -165,7 +165,7 @@ extension BoardController {
     private func liftedCard(at p: CGPoint) -> BoardItem? {
         let z: CGFloat = canvas.zoomScale
         let q = CGPoint(x: p.x / z - offset.x, y: p.y / z - offset.y)
-        guard !overSectionTitle(q), !onArrowDot(q), let it = hitItem(q, pdf: false), BoardCards.isCard(it) else { return nil }
+        guard !overSectionTitle(q), !onArrowDot(q), let it = hitItem(q, pdf: false), BoardCards.isCard(it) || BoardOnBoard.isBoard(it) else { return nil }
         return it
     }
 
@@ -184,7 +184,7 @@ extension BoardController {
 
     /// `grab`: board units; `finger`: in the board's view.
     func beginCardMove(_ it: BoardItem, grab: CGPoint, finger: CGPoint) {
-        guard !readOnly, cards.move == nil, let v = cards.views[it.id] else { return }
+        guard !readOnly, cards.move == nil, let v = itemViews[it.id] else { return }
         if selected != it.id { selected = it.id }
         cards.move = CardMove(it, view: v, grab: grab, finger: finger, board: self)
         beginLanding(landingThings(items: [it.id]), moving: [it.id])
@@ -237,7 +237,7 @@ extension BoardController {
     }
 
     /// Cards, blocks and pictures: what lines up, and what can be set out.
-    private static func setsOut(_ it: BoardItem) -> Bool { BoardCards.isCard(it) || it.type == "text" || it.type == "image" || MindMap.isMap(it) }
+    private static func setsOut(_ it: BoardItem) -> Bool { BoardCards.isCard(it) || it.type == "text" || it.type == "image" || MindMap.isMap(it) || BoardOnBoard.isBoard(it) }
     private static func cardBox(_ r: CGRect) -> BoardCards.Box {
         BoardCards.Box(x: Double(r.minX), y: Double(r.minY), w: Double(r.width), h: Double(r.height))
     }

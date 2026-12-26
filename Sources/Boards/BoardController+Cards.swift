@@ -284,7 +284,7 @@ extension BoardController {
     func cardsForPicture(_ rect: CGRect, _ draw: () -> Void) {
         let lent: [BoardCardView] = cards.views.values.filter { $0.frame.intersects(rect) }
         for v in lent { v.forPicture() }
-        mapsForPicture(draw)
+        mapsForPicture { boardsForPicture(draw) }
         for it in cardItems { if let v = cards.views[it.id], lent.contains(where: { $0 === v }) { v.backOnBoard(cardShown(it)) } }
         cardsFollowView()
     }
@@ -510,7 +510,7 @@ final class CardsSpoken: UIView {
                 out.append(e)
             }
             kept = now
-            return out + board.sourceSpoken(in: self) + board.sectionSpoken(in: self) + board.arrowSpoken(in: self) + board.mapSpoken(in: self)
+            return out + board.sourceSpoken(in: self) + board.sectionSpoken(in: self) + board.arrowSpoken(in: self) + board.mapSpoken(in: self) + board.boardSpoken(in: self)
         }
         set {}
     }

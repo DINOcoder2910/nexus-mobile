@@ -120,6 +120,8 @@ extension BoardController: UIEditMenuInteractionDelegate {
             return cardMenu(it)
         case MindMap.type:
             return mapHoldMenu(it)
+        case BoardOnBoard.type:
+            return boardHoldMenu(it)
         case "text":
             if !readOnly {
                 out.append(UIAction(title: "Type", image: UIImage(systemName: "character.cursor.ibeam")) { [weak self] _ in self?.edit(it) })
