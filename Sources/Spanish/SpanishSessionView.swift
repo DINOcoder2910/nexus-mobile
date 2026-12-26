@@ -355,7 +355,8 @@ struct SpanishSessionView: View {
         guard let p = lib.data(workstreamId).prompts.first(where: { $0.id == s.prompt }) else { run.error = "This prompt is no longer in prompts.yaml."; return }
         let text = s.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let count = SpanishGrade.wordCount(text)
-        let guide = lib.guide(workstreamId, prompt: p).map(SpanishTextTypes.conventions) ?? ""
+        let picked = lib.guide(workstreamId, prompt: p)
+        let guide = picked.map(SpanishTextTypes.conventions) ?? ""
         let base = SpanishGrade.gradePrompt(prompt: p, text: text, count: count, samples: lib.data(workstreamId).samples, guide: guide,
                                             course: SpanishPaper.courseLine(lib.data(workstreamId).status))
         let ask = base + "\n\n" + SpanishSession.notesForClaude(s)
@@ -369,7 +370,7 @@ struct SpanishSessionView: View {
                 let reply = try await SpanishClaude.once(model: SpanishModel.current, system: SpanishGrade.system, prompt: ask, maxTokens: 6000, demo: { SpanishDemo.grade() })
                 guard let grade = SpanishGrade.readGrade(SpanishCheck.jsonFrom(reply), count: count) else { throw ClaudeError("the answer had no marks") }
                 r.grade = grade
-                let path = lib.savePiece(st, wsId, prompt: p, text: text, count: count, grade: grade) ?? ""
+                let path = lib.savePiece(st, wsId, prompt: p, text: text, count: count, grade: grade, guide: picked?.slug ?? "") ?? ""
                 r.path = path
                 if !path.isEmpty, var x = lib.data(wsId).sessions.first(where: { $0.stem == s.stem }) {
                     lib.addNotesToPiece(st, path, x)

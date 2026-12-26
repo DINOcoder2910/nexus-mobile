@@ -1,4 +1,5 @@
 import Foundation
+import NexusRust
 
 /// Spanish (a workstream whose study/study.yaml says `language: spanish`), the pure core: a port of the laptop's
 /// renderer/src/spanishcore.js. The skill list every part shares (the checker tags each mistake with these ids, the tutor's memory and the
@@ -39,112 +40,38 @@ public enum Spanish {
         public let rule: String
         /// The grammar deck that drills it.
         public let deck: String?
-        init(_ id: String, _ group: String, _ name: String, _ rule: String, deck: String? = nil) {
-            self.id = id; self.group = group; self.name = name; self.rule = rule; self.deck = deck
-        }
     }
 
     /// How the skills are listed, in order.
-    public static let groups: [(id: String, title: String)] = [
-        ("accents", "Accents"), ("spelling", "Spelling and punctuation"), ("agreement", "Agreement"), ("verbs", "Verbs and tenses"),
-        ("usage", "Choosing the right form"), ("words", "Words and structure"),
-    ]
+    public static let groups: [(id: String, title: String)] = SpanishRules.pairs("groups").map { (id: $0.0, title: $0.1) }
 
-    public static let skills: [Skill] = [
-        Skill("accent.stress", "accents", "Written accents (stress)", "A word ending in a vowel, n or s is stressed on the second-to-last syllable; any other word on the last. A word that breaks this gets an accent: tam-BIÉN, di-FÍ-cil, ár-bol."),
-        Skill("accent.question", "accents", "Question and exclamation words", "qué, cómo, dónde, cuándo, cuánto, quién, cuál take an accent in a question or exclamation (direct or indirect); que, como, donde without one join clauses."),
-        Skill("accent.diacritic", "accents", "Accents that change the word", "él (he) / el (the), tú (you) / tu (your), mí / mi, sí (yes) / si (if), más (more) / mas, sé / se, té / te, está (is) / esta (this)."),
-        Skill("accent.verb", "accents", "Accents on verb endings", "Preterite yo and él forms of regular verbs are stressed on the ending: hablé, habló, comí, comió. Also estás, está, están; future forms (hablaré, hablarán)."),
-        Skill("spelling", "spelling", "Spelling", "ñ, ll, b/v, h, c/z/qu, g/gu/j: the letters Spanish uses for each sound."),
-        Skill("punctuation", "spelling", "¿ ¡ and punctuation", "Questions and exclamations open with ¿ and ¡. A comma never joins two full sentences."),
-        Skill("agree.gender", "agreement", "Gender agreement", "Articles and adjectives match the noun: la casa blanca, el problema difícil."),
-        Skill("agree.number", "agreement", "Number agreement", "Plural nouns take plural articles and adjectives: los libros nuevos."),
-        Skill("agree.verb", "agreement", "Verb matches its subject", "The verb ending matches who does it: mis amigos van, nosotros vamos."),
-        Skill("articles", "words", "Articles", "el / la / los / las, un / una; general statements use the article (me gusta el café)."),
-        Skill("ser-estar", "usage", "ser or estar", "ser: what something is (identity, origin, job, time, characteristics). estar: where it is and how it is right now (location, feelings, states).", deck: "es-uso"),
-        Skill("por-para", "usage", "por or para", "para: purpose, destination, deadline, recipient. por: cause, through, duration, exchange, means.", deck: "es-uso"),
-        Skill("tense.past", "usage", "Choosing the past tense", "Perfecto with hoy, esta semana, ya, todavía no, nunca; indefinido with ayer, anoche, el año pasado, hace dos años.", deck: "es-uso"),
-        Skill("gustar", "usage", "gustar-type verbs", "The thing liked is the subject: me gusta el libro, me gustan los libros, me duele la cabeza.", deck: "es-uso"),
-        Skill("reflexive", "verbs", "Reflexive verbs", "The pronoun matches the subject: me levanto, te duchas, se acuesta, nos vestimos.", deck: "es-pronombres"),
-        Skill("verb.presente", "verbs", "Present tense", "-ar: o, as, a, amos, áis, an; -er: o, es, e, emos, éis, en; -ir: o, es, e, imos, ís, en.", deck: "es-presente"),
-        Skill("verb.irregular", "verbs", "Irregular and stem-changing verbs", "Stem changes (e→ie, o→ue, e→i) touch every form but nosotros and vosotros; yo-go verbs (tengo, hago, salgo); ser, estar, ir, haber.", deck: "es-presente"),
-        Skill("verb.perfecto", "verbs", "Pretérito perfecto", "haber (he, has, ha, hemos, habéis, han) + participle (-ado, -ido); irregular: hecho, dicho, visto, escrito, puesto, vuelto, abierto, roto, muerto.", deck: "es-perfecto"),
-        Skill("verb.indefinido", "verbs", "Pretérito indefinido", "-ar: é, aste, ó, amos, asteis, aron; -er/-ir: í, iste, ió, imos, isteis, ieron. ser and ir share fui, fuiste, fue…", deck: "es-indefinido"),
-        Skill("verb.imperfecto", "verbs", "Pretérito imperfecto", "-ar: aba, abas, aba…; -er/-ir: ía, ías, ía… Only ser (era), ir (iba) and ver (veía) are irregular.", deck: "es-imperfecto"),
-        Skill("verb.futuro", "verbs", "Future (futuro simple, ir a)", "Infinitive + é, ás, á, emos, éis, án; or ir a + infinitive. Irregular stems: tendr-, pondr-, saldr-, vendr-, podr-, sabr-, habr-, querr-, har-, dir-.", deck: "es-futuro"),
-        Skill("verb.condicional", "verbs", "Conditional", "Infinitive + ía, ías, ía, íamos, íais, ían, on the same irregular stems as the future: tendría, podría, haría.", deck: "es-futuro"),
-        Skill("verb.imperativo", "verbs", "Imperative (commands)", "tú: the él form of the present (habla, come); irregulars: di, haz, ve, pon, sal, sé, ten, ven. Pronouns join the end: levántate.", deck: "es-imperativo"),
-        Skill("verb.imperativo-neg", "verbs", "Negative imperative", "no + the present subjunctive: no hables, no comas, no vayas. Pronouns go before: no te levantes.", deck: "es-imperativo"),
-        Skill("verb.subjuntivo", "verbs", "Subjunctive", "After wishes, emotions and doubt: quiero que vengas, espero que estés bien.", deck: "es-subjuntivo"),
-        Skill("verb.infinitive", "verbs", "Infinitive structures", "tener que, hay que, acabar de, deber, poder, querer + infinitive.", deck: "es-presente"),
-        Skill("pronouns", "words", "Object pronouns", "lo / la / los / las (direct), le / les (indirect), before a conjugated verb or joined to an infinitive: lo veo, quiero verlo.", deck: "es-pronombres"),
-        Skill("possessives", "words", "Possessives", "mi, tu, su, nuestro (agrees with the thing owned): nuestra casa, mis amigos.", deck: "es-pronombres"),
-        Skill("comparisons", "words", "Comparisons", "más / menos … que, tan … como, mejor, peor, mayor, menor.", deck: "es-uso"),
-        Skill("prepositions", "words", "Prepositions", "a (direction, personal a: veo a mi madre), en (in, on), de (of, from); ir a, pensar en, depender de."),
-        Skill("connectors", "words", "Connectors", "además, sin embargo, por eso, porque, aunque, primero, luego, finalmente: they tie sentences together."),
-        Skill("word-choice", "words", "Word choice", "A word that exists but means something else here, false friends (embarazada, realizar), or an English structure in Spanish words."),
-        Skill("word-order", "words", "Word order and missing words", "Adjectives usually follow the noun (una casa grande); no word left out or doubled."),
-        Skill("register", "words", "tú or usted", "tú with friends and family; usted (and its verb forms) with strangers, teachers, formal letters. Keep one all the way through."),
-    ]
+    public static let skills: [Skill] = SpanishRules.facts.rows("skills").map {
+        Skill(id: $0.said("id"), group: $0.said("group"), name: $0.said("name"), rule: $0.said("rule"), deck: $0.said("deck").isEmpty ? nil : $0.said("deck"))
+    }
     public static let skill: [String: Skill] = Dictionary(uniqueKeysWithValues: skills.map { ($0.id, $0) })
     public static func isSkill(_ id: String) -> Bool { skill[id] != nil }
     public static func skillName(_ id: String) -> String { skill[id]?.name ?? id }
 
     /// The closest known id for whatever a model wrote ("ser/estar", "Accent", "preterite"), so a mistake always lands on a skill.
-    public static func toSkill(_ raw: String) -> String {
-        let s = raw.lowercased().trimmed
-        if isSkill(s) { return s }
-        let pairs: [(String, String)] = [
-            (#"ser.?\/?.?estar|ser vs|estar"#, "ser-estar"), (#"por\W*(vs\.?\W*|or\W*|o\W*)?para"#, "por-para"), ("question|interrog|exclam", "accent.question"),
-            ("diacrit|tú.?tu|él.?el|si.?sí", "accent.diacritic"), ("accent.*verb|verb.*accent", "accent.verb"), ("accent|tilde|stress", "accent.stress"),
-            ("punct|¿|¡", "punctuation"), ("spell|ortograf|ñ", "spelling"), ("gender|género", "agree.gender"), ("number|plural|singular", "agree.number"),
-            ("subject.?verb|conjugat|person", "agree.verb"), ("article", "articles"), ("past tense|perfect vs|tense choice|which past", "tense.past"),
-            ("gust|doler|encantar|interesar", "gustar"), ("reflex", "reflexive"), ("imperfect", "verb.imperfecto"), ("perfecto|present perfect|haber", "verb.perfecto"),
-            ("preter|indefinido", "verb.indefinido"), ("negative imperative|imperativo.?neg", "verb.imperativo-neg"), ("imperat|command", "verb.imperativo"),
-            ("subjun", "verb.subjuntivo"), ("condicional|conditional", "verb.condicional"), ("futur|ir a", "verb.futuro"), ("irregular|stem", "verb.irregular"),
-            ("present", "verb.presente"), ("infinitive|tener que|hay que", "verb.infinitive"), ("possess", "possessives"), ("pronoun", "pronouns"),
-            ("compar", "comparisons"), ("prepos", "prepositions"), ("connect|conjunc", "connectors"), ("register|usted|formal", "register"),
-            ("order|missing|extra word", "word-order"), ("word|vocab|false friend|meaning", "word-choice"),
-        ]
-        for (re, id) in pairs where JS.test(re, s) { return id }
-        return "word-choice"
-    }
+    public static func toSkill(_ raw: String) -> String { SpanishRules.text("toSkill", ["raw": .string(raw)]) }
 
     // MARK: the course so far (Schoology, read 2026-11-09)
 
     /// Each skill's status: taught | reteach (taught, but the tutor starts from scratch) | not-yet.
-    public static let courseStatus: [String: String] = [
-        "accent.stress": "taught", "accent.question": "taught", "accent.diacritic": "taught", "accent.verb": "taught", "spelling": "taught", "punctuation": "taught",
-        "agree.gender": "taught", "agree.number": "taught", "agree.verb": "taught", "articles": "taught", "ser-estar": "taught", "por-para": "taught", "tense.past": "taught",
-        "gustar": "taught", "reflexive": "taught", "verb.presente": "taught", "verb.irregular": "taught", "verb.perfecto": "taught", "verb.indefinido": "taught",
-        "verb.imperfecto": "not-yet", "verb.futuro": "taught", "verb.condicional": "taught", "verb.imperativo": "reteach", "verb.imperativo-neg": "reteach",
-        "verb.subjuntivo": "not-yet", "verb.infinitive": "taught", "pronouns": "taught", "possessives": "taught", "comparisons": "taught", "prepositions": "taught",
-        "connectors": "taught", "word-choice": "taught", "word-order": "taught", "register": "taught",
-    ]
-    public static let statusWords: [String: String] = ["taught": "taught", "reteach": "teach again from scratch", "not-yet": "not taught yet"]
+    public static let courseStatus: [String: String] = Dictionary(uniqueKeysWithValues: SpanishRules.facts.rows("skills").map { ($0.said("id"), $0.said("status")) })
+    public static let statusWords: [String: String] = Dictionary(uniqueKeysWithValues: SpanishRules.pairs("statusWords"))
 
     /// skills.yaml: { skills: [{ id, status }] } (the names and rules are the app's; the status is the user's to change).
-    public static func parseSkills(_ text: String?) -> [String: String] {
-        var status = courseStatus
-        guard let text, let v = try? YValue.parse(text) else { return status }
-        for s in v["skills"]?.list ?? [] {
-            let id = s["id"]?.str ?? "", st = s["status"]?.str ?? ""
-            if isSkill(id), statusWords[st] != nil { status[id] = st }
-        }
-        return status
-    }
+    public static func parseSkills(_ text: String?) -> [String: String] { SpanishRules.ask("parseSkills", ["text": .string(text ?? "")]).asWords }
 
-    public static func serializeSkills(_ status: [String: String]) -> String {
-        var lines = ["# The Spanish skills Nexus tracks (the checker tags every mistake with one of these ids; the tutor, the memory and the grammar decks use them too).",
-                     "# status: taught | reteach (taught, but the tutor teaches it again from scratch) | not-yet. Change a status here and the tutor follows it.", "skills:"]
-        for s in skills { lines.append("  - { id: \(s.id), status: \(status[s.id] ?? "taught") }  # \(s.name)") }
-        return lines.joined(separator: "\n") + "\n"
-    }
+    public static func serializeSkills(_ status: [String: String]) -> String { SpanishRules.text("serializeSkills", ["status": .words(status)]) }
+
 
     /// skills.yaml with one skill's status changed on its own line (the rest of the file, comments included, as it was); a file without
-    /// that skill's line gets it added under `skills:`, and a missing or unreadable file is written whole.
-    public static func setSkillStatus(_ text: String?, id: String, status: String) -> String {
+    /// that skill's line gets it added under `skills:`, a missing one is written whole, and one that does not parse gives nil (left as it is).
+    public static func setSkillStatus(_ text: String?, id: String, status: String) -> String? {
         guard isSkill(id), statusWords[status] != nil else { return text ?? serializeSkills(courseStatus) }
+        if let text, !text.trimmed.isEmpty, (try? YValue.parse(text)) == nil { return nil }
         guard let text, (try? YValue.parse(text))?["skills"]?.list != nil else {
             var st = parseSkills(text); st[id] = status
             return serializeSkills(st)
@@ -202,23 +129,8 @@ public enum Spanish {
     ]
     public static func isSpanishDeck(_ d: StudyDeck) -> Bool { d.language == "es" || d.id.hasPrefix("es-") }
 
-    /// Tag groups for the cards (theme, part of speech, irregular family, phrase, skill); the unit is the deck, never a tag.
-    public static let tags: [(group: String, values: [String])] = [
-        ("tema", ["identidades", "experiencias", "ingenio", "organizacion", "planeta"]),
-        ("pos", ["verbo", "sustantivo", "adjetivo", "conector", "adverbio", "pronombre"]),
-        ("irr", ["e-ie", "o-ue", "e-i", "o-u", "yo-go", "zco", "ortografico", "fuerte", "futuro", "participio", "gerundio", "total", "otro"]),
-    ]
-    public static func cleanTag(_ t: String) -> String {
-        let s = JS.replace(#"\s+"#, JS.strip(t.trimmed.lowercased()), "-")
-        if s.isEmpty { return "" }
-        if s == "frase" { return s }
-        if let m = JS.match(#"^(tema|pos|irr|skill)::(.+)$"#, s) {
-            if m[1] == "skill" { return "skill::" + toSkill(m[2]) }
-            return (tags.first { $0.group == m[1] }?.values ?? []).contains(m[2]) ? s : ""
-        }
-        for g in tags where g.values.contains(s) { return "\(g.group)::\(s)" }
-        return isSkill(s) ? "skill::" + s : ""
-    }
+    /// A card's tag as a Spanish deck keeps it: a theme, part of speech, irregular family, phrase or skill; "" for any other.
+    public static func cleanTag(_ t: String) -> String { SpanishRules.text("cleanTag", ["tag": .string(t)]) }
 
     static func json(_ s: String) -> String { JSONValue.string(s).text }
 
@@ -247,13 +159,10 @@ public enum Spanish {
     }
 
     public struct ProfileBlock: Equatable, Sendable { public let key, title: String; public let cap: Int; public let mine: Bool }
-    public static let profileBlocks: [ProfileBlock] = [
-        ProfileBlock(key: "strengths", title: "Strengths", cap: 600, mine: false), ProfileBlock(key: "working", title: "Working on", cap: 600, mine: false),
-        ProfileBlock(key: "mistakes", title: "Recurring mistakes", cap: 800, mine: false), ProfileBlock(key: "taught", title: "Recently taught", cap: 600, mine: false),
-        ProfileBlock(key: "next", title: "Next up", cap: 400, mine: false), ProfileBlock(key: "learn", title: "How I like to learn", cap: 600, mine: false),
-        ProfileBlock(key: "mine", title: "My notes", cap: 2000, mine: true),
-    ]
     static let profileNote = "<!-- Claude rewrites every block but \"My notes\" after each tutor chat and shows what changed. \"My notes\" is yours: Claude never changes it. -->"
+    public static let profileBlocks: [ProfileBlock] = SpanishRules.facts.rows("blocks").compactMap(\.array).map {
+        ProfileBlock(key: $0[0].asText, title: $0[1].asText, cap: Int($0[2].number ?? 0), mine: $0[0].asText == "mine")
+    }
 
     public static func profileTemplate() -> String {
         let body = ["learn": "- Explanations in English, examples in Spanish.\n- Teach the imperative (positive and negative) from scratch.\n- Correct me exactly: show what was wrong and why.", "mine": ""]
@@ -283,8 +192,7 @@ public enum Spanish {
 
     /// study/study.yaml's `language` ("spanish" makes the Study tab a Spanish one), "" when it has none or does not parse.
     public static func studyLanguage(_ text: String?) -> String {
-        guard let text, let v = try? YValue.parse(text) else { return "" }
-        return v["language"]?.str.trimmed.lowercased() ?? ""
+        studyConfig(text: text ?? "").language
     }
 
     /// The text study.yaml should have after Set up: the file with `language: spanish` added when it says another language or none.

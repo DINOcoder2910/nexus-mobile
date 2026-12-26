@@ -4474,6 +4474,63 @@ public func FfiConverterTypePlanWeekDay_lower(_ value: PlanWeekDay) -> RustBuffe
 
 
 /**
+ * A rule's answer (JSON), or why there is none.
+ */
+public struct SpanishAnswer: Equatable, Hashable {
+    public var json: String
+    public var error: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(json: String, error: String?) {
+        self.json = json
+        self.error = error
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SpanishAnswer: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSpanishAnswer: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SpanishAnswer {
+        return
+            try SpanishAnswer(
+                json: FfiConverterString.read(from: &buf), 
+                error: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SpanishAnswer, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.json, into: &buf)
+        FfiConverterOptionString.write(value.error, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSpanishAnswer_lift(_ buf: RustBuffer) throws -> SpanishAnswer {
+    return try FfiConverterTypeSpanishAnswer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSpanishAnswer_lower(_ value: SpanishAnswer) -> RustBuffer {
+    return FfiConverterTypeSpanishAnswer.lower(value)
+}
+
+
+/**
  * One drawing step checked as Claude wrote it: the clean step (JSON) or why it was left out.
  */
 public struct StepCheck: Equatable, Hashable {
@@ -9148,6 +9205,15 @@ public func planGaps(busy: [PlanSpan], from: UInt32, to: UInt32) -> [PlanSpan]  
     )
 })
 }
+public func spanishAsk(what: String, args: String) -> SpanishAnswer  {
+    return try!  FfiConverterTypeSpanishAnswer_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_spanish_ask(
+        FfiConverterString.lower(what),
+        FfiConverterString.lower(args),uniffiCallStatus
+    )
+})
+}
 public func studyCheck(typed: String, answer: String, accept: [String]) -> StudyVerdict  {
     return try!  FfiConverterTypeStudyVerdict_lift(try! rustCall() {
         uniffiCallStatus in
@@ -9769,6 +9835,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_plan_gaps() != 33544) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_spanish_ask() != 31124) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_study_check() != 55940) {

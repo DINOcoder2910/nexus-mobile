@@ -27,7 +27,18 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "ias", "ideas", "mail-needs", "memory-evidence", "order", "parts", "planning", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "study", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "ias", "ideas", "mail-needs", "memory-evidence", "order", "parts", "planning", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "spanish", "status", "study", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
+    }
+
+    /// spanish/cases.json: every Spanish rule by name (SpanishRules; the laptop's backend shared_spanish.rs).
+    func testSpanish() throws {
+        let all = try cases("spanish")["cases"]?.array ?? []
+        XCTAssertGreaterThan(all.count, 40)
+        for x in all {
+            let what = x["ask"]?.string ?? "", args = x["args"] ?? .null
+            do { let got = try SpanishRules.attempt(what, args); XCTAssertEqual(got, x["expect"], "\(what) \(args.text.prefix(200))") }
+            catch { XCTAssertEqual("\(error)", x["expect"]?["error"]?.string, what) }
+        }
     }
 
     /// deadline-hint/cases.json: the day a message names after "by" or "due" (MailBox.deadlineHint), null for none.

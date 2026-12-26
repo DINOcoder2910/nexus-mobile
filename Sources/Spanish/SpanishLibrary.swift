@@ -212,15 +212,13 @@ final class SpanishLibrary {
         for name in Self.logCopies(root, w) {
             guard let m = name.range(of: #"^\d{4}-\d{2}"#, options: .regularExpression) else { continue }
             let main = dir + "/" + String(name[m]) + ".yaml"
-            let copy = SpanishCheck.parseLog(Self.read(root, dir + "/" + name)), mine = SpanishCheck.parseLog(Self.read(root, main))
-            guard copy.ok, mine.ok else { continue }
-            var seen = Set(mine.entries.map { $0.at + "\u{1}" + $0.text })
-            let extra = copy.entries.filter { seen.insert($0.at + "\u{1}" + $0.text).inserted }
+            // (either file not readable: both stay as they are)
+            let there = FileManager.default.fileExists(atPath: root.appendingPathComponent(main).path)
+            guard let copy = Self.read(root, dir + "/" + name), let mine = Self.read(root, main) ?? (there ? nil : "") else { continue }
+            let merged = SpanishCheck.mergeLog(mine, copy: copy)
+            guard merged.ok else { continue }
             do {
-                if !extra.isEmpty {
-                    let all = (mine.entries + extra).enumerated().sorted { $0.element.at != $1.element.at ? $0.element.at < $1.element.at : $0.offset < $1.offset }.map(\.element)
-                    try FolderAccess.write(root.appendingPathComponent(main), SpanishCheck.serializeLog(all))
-                }
+                if let text = merged.text { try FolderAccess.write(root.appendingPathComponent(main), text) }
                 try FileManager.default.removeItem(at: root.appendingPathComponent(dir + "/" + name))
                 store.didWrite(touched: [main, dir + "/" + name])
             } catch {
@@ -242,6 +240,8 @@ final class SpanishLibrary {
 
     private func write(_ store: NexusStore, _ rel: String, _ text: String) throws {
         guard canWrite(store) else { throw ClaudeError(store.snapshot.readOnlyReason ?? "The data folder is read-only.") }
+        // (a file that is there but cannot be read is never written over)
+        if FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(rel).path), Self.read(store.folder, rel) == nil { throw ClaudeError("\(rel) could not be read, so it was left as it is.") }
         try FolderAccess.write(store.folder.appendingPathComponent(rel), text)
     }
 
@@ -310,7 +310,7 @@ final class SpanishLibrary {
 
     /// A marked piece, saved as writing/<day> <words>.md; returns its path.
     func savePiece(_ store: NexusStore, _ wsId: String, prompt: SpanishGrade.Prompt, text: String, count: SpanishGrade.Count, grade: SpanishGrade.Grade,
-                   paper: (id: String, task: String, minutes: Int?)? = nil) -> String? {
+                   guide: String = "", paper: (id: String, task: String, minutes: Int?)? = nil) -> String? {
         guard let w = workstream(wsId) else { return nil }
         let day = Days.today()
         let words = prompt.text.split(whereSeparator: { $0.isWhitespace }).prefix(6).joined(separator: " ")
@@ -318,7 +318,7 @@ final class SpanishLibrary {
         var path = base + ".md", n = 2
         while FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(path).path) { path = "\(base) \(n).md"; n += 1 }
         do {
-            try write(store, path, SpanishGrade.pieceFile(prompt: prompt, text: text, count: count, grade: grade, day: day, paper: paper))
+            try write(store, path, SpanishGrade.pieceFile(prompt: prompt, text: text, count: count, grade: grade, day: day, guide: guide, paper: paper))
             data[wsId]?.pieces.insert(.init(path: path, prompt: prompt.id, written: day, words: count.counted, total: grade.total,
                                             paper: paper?.id ?? "", task: paper?.task ?? "", minutes: paper?.minutes), at: 0)
             store.didWrite(touched: [path])
@@ -425,7 +425,10 @@ final class SpanishLibrary {
     func setStatus(_ store: NexusStore, _ wsId: String, skill: String, status: String) {
         guard let w = workstream(wsId) else { return }
         let path = w.folder + "/" + Spanish.P.skills
-        let text = Spanish.setSkillStatus(Self.read(store.folder, path), id: skill, status: status)
+        guard let text = Spanish.setSkillStatus(Self.read(store.folder, path), id: skill, status: status) else {
+            problem = "skills.yaml does not parse, so the skill was not changed: \(path)"
+            return
+        }
         do {
             try write(store, path, text)
             data[wsId]?.status = Spanish.parseSkills(text)

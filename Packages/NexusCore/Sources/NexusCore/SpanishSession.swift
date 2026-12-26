@@ -8,7 +8,6 @@ import Foundation
 /// total are written back here.
 public enum SpanishSession {
     public static let dir = Spanish.dir + "/sessions"
-    static let head = "# Tutor session (Spanish writing): 1 the piece as you wrote it, 2 your tutor's corrections and tips, 3 Claude's marking\n# (piece: the marked file). Written by Nexus.\n"
 
     public struct Note: Equatable, Sendable {
         public var at: String
@@ -41,66 +40,30 @@ public enum SpanishSession {
     }
 
     /// the file's name (no folder, no .yaml) for a session started now ("2026-12-05T18:30:00.000") on a prompt
-    public static func stem(started: String, title: String) -> String {
-        let words = title.split(whereSeparator: { $0.isWhitespace }).prefix(6).joined(separator: " ")
-        let chars = Array(started)
-        guard chars.count >= 16 else { return SpanishMemory.slug(String(words)) }
-        let day = String(chars[0..<10])
-        let hm = String(chars[11..<13]) + String(chars[14..<16])
-        return day + " " + hm + " " + SpanishMemory.slug(String(words))
-    }
+    /// the file's name (no folder, no .yaml) for a session started now ("2026-12-05T18:30:00.000") on a prompt
+    public static func stem(started: String, title: String) -> String { SpanishRules.text("sessionStem", ["now": .string(started), "title": .string(title), "prompt": .string("")]) }
 
     public static func parse(_ text: String, stem: String) -> Session? {
-        guard let v = try? YValue.parse(text), v.map != nil else { return nil }
-        func s(_ k: String) -> String { (v[k].map { $0.isNull ? "" : $0.str } ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
-        var notes: [Note] = []
-        for n in v["notes"]?.list ?? [] {
-            let t = (n["text"]?.str ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if t.isEmpty { continue }
-            let spoken: Bool
-            if case .bool(let b)? = n["spoken"] { spoken = b } else { spoken = false }
-            notes.append(Note(at: (n["at"]?.str ?? "").trimmingCharacters(in: .whitespaces), text: t, on: (n["on"]?.str ?? "").trimmingCharacters(in: .whitespacesAndNewlines), spoken: spoken))
-        }
-        var total: Int? = nil
-        if let t = v["total"]?.number { total = Int(t.rounded()) }
-        let body = v["text"]?.isNull == false ? (v["text"]?.str ?? "") : ""
-        return Session(stem: stem, prompt: s("prompt"), started: s("started"), text: body, done: s("done"), notes: notes,
-                       tutorDone: s("tutorDone"), piece: s("piece"), total: total)
+        let v = SpanishRules.ask("sessionRead", ["text": .string(text), "stem": .string(stem)])
+        guard v.object != nil else { return nil }
+        return Session(stem: stem, prompt: v.said("prompt"), started: v.said("started"), text: v.said("text"), done: v.said("done"),
+                       notes: v.rows("notes").map { Note(at: $0.said("at"), text: $0.said("text"), on: $0.said("on"), spoken: $0["spoken"]?.bool == true) },
+                       tutorDone: v.said("tutorDone"), piece: v.said("piece"), total: v.int("total"))
     }
 
-    public static func serialize(_ x: Session) -> String {
-        var m: [YValue.YPair] = [.init("prompt", .string(x.prompt)), .init("started", .string(x.started)), .init("text", .string(x.text))]
-        if !x.done.isEmpty { m.append(.init("done", .string(x.done))) }
-        if !x.tutorDone.isEmpty { m.append(.init("tutorDone", .string(x.tutorDone))) }
-        if !x.piece.isEmpty { m.append(.init("piece", .string(x.piece))) }
-        if !x.notes.isEmpty {
-            var items: [YValue] = []
-            for n in x.notes {
-                var o: [YValue.YPair] = [.init("at", .string(n.at)), .init("text", .string(n.text))]
-                if !n.on.isEmpty { o.append(.init("on", .string(n.on))) }
-                if n.spoken { o.append(.init("spoken", .bool(true))) }
-                items.append(.map(o))
-            }
-            m.append(.init("notes", .list(items)))
-        }
-        if let t = x.total { m.append(.init("total", .int(t))) }
-        return head + YValue.map(m).yaml
-    }
+    public static func serialize(_ x: Session) -> String { SpanishRules.text("sessionText", ["session": x.json]) }
 
-    /// her notes as Claude is given them after the piece (the laptop's notes_for_claude, word for word)
-    public static func notesForClaude(_ x: Session) -> String {
-        if x.notes.isEmpty { return "" }
-        var lines: [String] = []
-        for n in x.notes { lines.append(n.on.isEmpty ? "- " + n.text : "- On \"" + n.on + "\": " + n.text) }
-        return "## The student's own (human) tutor went through this piece with them first. Her corrections and tips, as the student noted them:\n"
-            + lines.joined(separator: "\n")
-            + "\nMark the piece independently by the criteria and list every language mistake, hers included. In \"overall\", say briefly where you agree with her and, kindly, where you would add to or differ from her advice.\n"
-    }
+    /// her notes as Claude is given them after the piece
+    public static func notesForClaude(_ x: Session) -> String { SpanishRules.text("sessionForClaude", ["session": x.json]) }
 
     /// the same notes at the end of the marked piece's file
-    public static func notesForPiece(_ x: Session) -> String {
-        var lines: [String] = []
-        for n in x.notes { lines.append(n.on.isEmpty ? "- " + n.text : "- \"" + n.on + "\": " + n.text) }
-        return "\n### Your tutor's notes\n\n" + (lines.isEmpty ? "- (none noted)" : lines.joined(separator: "\n")) + "\n"
+    public static func notesForPiece(_ x: Session) -> String { SpanishRules.text("sessionForPiece", ["session": x.json]) }
+}
+
+extension SpanishSession.Session {
+    var json: JSONValue {
+        .object([("prompt", .string(prompt)), ("started", .string(started)), ("text", .string(text)), ("done", .string(done)), ("tutorDone", .string(tutorDone)), ("piece", .string(piece)),
+                 ("notes", .array(notes.map { .object([("at", .string($0.at)), ("text", .string($0.text)), ("on", .string($0.on)), ("spoken", .bool($0.spoken))]) })),
+                 ("total", total.map { .int($0) } ?? .null)])
     }
 }

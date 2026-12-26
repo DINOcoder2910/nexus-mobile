@@ -261,9 +261,9 @@ public enum PhraseTranslation {
         let fresh = cards.filter { have.insert($0.front.trimmed.lowercased()).inserted }
         if fresh.isEmpty { return (nil, 0, cards.count) }
         do {
-            let r = try SpanishCards.addPlainCards(start, fresh.map { (front: $0.front, back: $0.back) }, tags: ["screenshot"], day: day, tight: true)
+            let r = try SpanishCards.addPlainCards(start, fresh.map { (front: $0.front, back: $0.back) }, tags: ["screenshot"], day: day)
             return (r.text, fresh.count, cards.count - fresh.count)
-        } catch let e as SpanishYAML.Failure { throw Failure(e.message) }
+        } catch let e as SpanishRules.Failure { throw Failure(e.message) }
     }
 
     /// What adding them did, in the laptop's words.

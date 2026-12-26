@@ -1,0 +1,1627 @@
+{
+  "about": "Spanish: the laptop's rules by name (desktop/backend/src/shared_spanish.rs), which NexusCore's Spanish*.swift asks: each case is a rule, what it is given and what it answers. Made-up content only. After a rule is changed on purpose: NEXUS_WRITE_CASES=1 cargo test shared_cases (in desktop/backend) writes the answers again; read them over before keeping them.",
+  "cases": [
+    {
+      "ask": "toSkill",
+      "args": {
+        "raw": "Ser/Estar"
+      },
+      "expect": "ser-estar"
+    },
+    {
+      "ask": "toSkill",
+      "args": {
+        "raw": "preterite"
+      },
+      "expect": "verb.indefinido"
+    },
+    {
+      "ask": "toSkill",
+      "args": {
+        "raw": "accents"
+      },
+      "expect": "accent.stress"
+    },
+    {
+      "ask": "toSkill",
+      "args": {
+        "raw": "nothing known"
+      },
+      "expect": "word-choice"
+    },
+    {
+      "ask": "cleanTag",
+      "args": {
+        "tag": " Sustantivo "
+      },
+      "expect": "pos::sustantivo"
+    },
+    {
+      "ask": "cleanTag",
+      "args": {
+        "tag": "skill::ser vs estar"
+      },
+      "expect": "skill::ser-estar"
+    },
+    {
+      "ask": "cleanTag",
+      "args": {
+        "tag": "homework"
+      },
+      "expect": ""
+    },
+    {
+      "ask": "parseSkills",
+      "args": {
+        "text": "skills:\n  - { id: gustar, status: reteach }\n  - { id: nope, status: taught }\n  - { id: articles, status: odd }\n"
+      },
+      "expect": {
+        "accent.stress": "taught",
+        "accent.question": "taught",
+        "accent.diacritic": "taught",
+        "accent.verb": "taught",
+        "spelling": "taught",
+        "punctuation": "taught",
+        "agree.gender": "taught",
+        "agree.number": "taught",
+        "agree.verb": "taught",
+        "articles": "taught",
+        "ser-estar": "taught",
+        "por-para": "taught",
+        "tense.past": "taught",
+        "gustar": "reteach",
+        "reflexive": "taught",
+        "verb.presente": "taught",
+        "verb.irregular": "taught",
+        "verb.perfecto": "taught",
+        "verb.indefinido": "taught",
+        "verb.imperfecto": "not-yet",
+        "verb.futuro": "taught",
+        "verb.condicional": "taught",
+        "verb.imperativo": "reteach",
+        "verb.imperativo-neg": "reteach",
+        "verb.subjuntivo": "not-yet",
+        "verb.infinitive": "taught",
+        "pronouns": "taught",
+        "possessives": "taught",
+        "comparisons": "taught",
+        "prepositions": "taught",
+        "connectors": "taught",
+        "word-choice": "taught",
+        "word-order": "taught",
+        "register": "taught"
+      }
+    },
+    {
+      "ask": "serializeSkills",
+      "args": {
+        "status": {
+          "gustar": "not-yet"
+        }
+      },
+      "expect": "# The Spanish skills Nexus tracks (the checker tags every mistake with one of these ids; the tutor, the memory and the grammar decks use them too).\n# status: taught | reteach (taught, but the tutor teaches it again from scratch) | not-yet. Change a status here and the tutor follows it.\nskills:\n  - { id: accent.stress, status: taught }  # Written accents (stress)\n  - { id: accent.question, status: taught }  # Question and exclamation words\n  - { id: accent.diacritic, status: taught }  # Accents that change the word\n  - { id: accent.verb, status: taught }  # Accents on verb endings\n  - { id: spelling, status: taught }  # Spelling\n  - { id: punctuation, status: taught }  # ¿ ¡ and punctuation\n  - { id: agree.gender, status: taught }  # Gender agreement\n  - { id: agree.number, status: taught }  # Number agreement\n  - { id: agree.verb, status: taught }  # Verb matches its subject\n  - { id: articles, status: taught }  # Articles\n  - { id: ser-estar, status: taught }  # ser or estar\n  - { id: por-para, status: taught }  # por or para\n  - { id: tense.past, status: taught }  # Choosing the past tense\n  - { id: gustar, status: not-yet }  # gustar-type verbs\n  - { id: reflexive, status: taught }  # Reflexive verbs\n  - { id: verb.presente, status: taught }  # Present tense\n  - { id: verb.irregular, status: taught }  # Irregular and stem-changing verbs\n  - { id: verb.perfecto, status: taught }  # Pretérito perfecto\n  - { id: verb.indefinido, status: taught }  # Pretérito indefinido\n  - { id: verb.imperfecto, status: taught }  # Pretérito imperfecto\n  - { id: verb.futuro, status: taught }  # Future (futuro simple, ir a)\n  - { id: verb.condicional, status: taught }  # Conditional\n  - { id: verb.imperativo, status: taught }  # Imperative (commands)\n  - { id: verb.imperativo-neg, status: taught }  # Negative imperative\n  - { id: verb.subjuntivo, status: taught }  # Subjunctive\n  - { id: verb.infinitive, status: taught }  # Infinitive structures\n  - { id: pronouns, status: taught }  # Object pronouns\n  - { id: possessives, status: taught }  # Possessives\n  - { id: comparisons, status: taught }  # Comparisons\n  - { id: prepositions, status: taught }  # Prepositions\n  - { id: connectors, status: taught }  # Connectors\n  - { id: word-choice, status: taught }  # Word choice\n  - { id: word-order, status: taught }  # Word order and missing words\n  - { id: register, status: taught }  # tú or usted\n"
+    },
+    {
+      "ask": "jsonIn",
+      "args": {
+        "text": "Here it is:\n```json\n{\"a\": 1}\n```"
+      },
+      "expect": {
+        "a": 1
+      }
+    },
+    {
+      "ask": "jsonIn",
+      "args": {
+        "text": "Sure {\"a\": {\"b\": 2}} done"
+      },
+      "expect": {
+        "a": {
+          "b": 2
+        }
+      }
+    },
+    {
+      "ask": "jsonIn",
+      "args": {
+        "text": "no object"
+      },
+      "expect": null
+    },
+    {
+      "ask": "checkPrompt",
+      "args": {
+        "text": "Yo soy cansado.",
+        "question": "¿Cómo estás?",
+        "status": {
+          "verb.subjuntivo": "not-yet"
+        },
+        "found": []
+      },
+      "expect": "(Nexus Spanish check)\n\nThe sentence: Yo soy cansado.\nIt answers this question: ¿Cómo estás?\n\nLook for everything: accents, ¿ ¡, spelling, agreement, ser/estar, por/para, the tense for the meaning, a real word in the wrong place, missing words.\n\nRules:\n- mistakes: each one separately, `wrong` copied exactly from the sentence, `right` what replaces it, `skill` one id below, `why` the rule in one short English sentence.\n- A missing or wrong accent is a mistake (skill accent.stress, accent.question, accent.diacritic or accent.verb). So is a missing ¿ or ¡ (punctuation).\n- good: up to 3 things done right that are worth noticing (a correct tricky form), with the skill id.\n- structures: the grammar the sentence uses (tense names in Spanish, plus reflexive, gustar-type, ir a + infinitive, comparisons, imperative and so on).\n- words: every content word with its base form, what form it is, and its meaning here in English.\n- Not taught yet (do not expect them; mark them only when they are wrong): Subjunctive.\n\nSkill ids: accent.stress, accent.question, accent.diacritic, accent.verb, spelling, punctuation, agree.gender, agree.number, agree.verb, articles, ser-estar, por-para, tense.past, gustar, reflexive, verb.presente, verb.irregular, verb.perfecto, verb.indefinido, verb.imperfecto, verb.futuro, verb.condicional, verb.imperativo, verb.imperativo-neg, verb.subjuntivo, verb.infinitive, pronouns, possessives, comparisons, prepositions, connectors, word-choice, word-order, register\n\nAnswer with one ```json block: {\"corrected\": \"the whole sentence corrected (the same when it is right)\", \"mistakes\": [{\"wrong\": \"\", \"right\": \"\", \"skill\": \"\", \"why\": \"\"}], \"good\": [{\"text\": \"\", \"skill\": \"\", \"why\": \"\"}], \"structures\": [{\"name\": \"\", \"text\": \"the words that make it\"}], \"words\": [{\"word\": \"\", \"lemma\": \"\", \"form\": \"e.g. ir / ser, pretérito indefinido, yo\", \"meaning\": \"the English meaning here\"}]}"
+    },
+    {
+      "ask": "checkPrompt",
+      "args": {
+        "text": "Ayer comi.",
+        "question": "",
+        "status": {},
+        "found": [
+          {
+            "wrong": "comi",
+            "right": "comí",
+            "why": "Missing or wrong accent: comí."
+          }
+        ]
+      },
+      "expect": "(Nexus Spanish check)\n\nThe sentence: Ayer comi.\n\nLook for everything: accents, ¿ ¡, spelling, agreement, ser/estar, por/para, the tense for the meaning, a real word in the wrong place, missing words.\n\nA spell checker and a grammar checker flagged these (keep the right ones, drop any that are wrong):\n- \"comi\" -> \"comí\" (Missing or wrong accent: comí.)\n\nRules:\n- mistakes: each one separately, `wrong` copied exactly from the sentence, `right` what replaces it, `skill` one id below, `why` the rule in one short English sentence.\n- A missing or wrong accent is a mistake (skill accent.stress, accent.question, accent.diacritic or accent.verb). So is a missing ¿ or ¡ (punctuation).\n- good: up to 3 things done right that are worth noticing (a correct tricky form), with the skill id.\n- structures: the grammar the sentence uses (tense names in Spanish, plus reflexive, gustar-type, ir a + infinitive, comparisons, imperative and so on).\n- words: every content word with its base form, what form it is, and its meaning here in English.\n\nSkill ids: accent.stress, accent.question, accent.diacritic, accent.verb, spelling, punctuation, agree.gender, agree.number, agree.verb, articles, ser-estar, por-para, tense.past, gustar, reflexive, verb.presente, verb.irregular, verb.perfecto, verb.indefinido, verb.imperfecto, verb.futuro, verb.condicional, verb.imperativo, verb.imperativo-neg, verb.subjuntivo, verb.infinitive, pronouns, possessives, comparisons, prepositions, connectors, word-choice, word-order, register\n\nAnswer with one ```json block: {\"corrected\": \"the whole sentence corrected (the same when it is right)\", \"mistakes\": [{\"wrong\": \"\", \"right\": \"\", \"skill\": \"\", \"why\": \"\"}], \"good\": [{\"text\": \"\", \"skill\": \"\", \"why\": \"\"}], \"structures\": [{\"name\": \"\", \"text\": \"the words that make it\"}], \"words\": [{\"word\": \"\", \"lemma\": \"\", \"form\": \"e.g. ir / ser, pretérito indefinido, yo\", \"meaning\": \"the English meaning here\"}]}"
+    },
+    {
+      "ask": "readCheck",
+      "args": {
+        "text": "😀 Yo soy cansado y mi casa es grande.",
+        "answer": {
+          "corrected": "",
+          "mistakes": [
+            {
+              "wrong": "SOY",
+              "right": "estoy",
+              "skill": "ser or estar",
+              "why": "a state"
+            },
+            {
+              "wrong": "perro",
+              "right": "gato",
+              "skill": "word-choice",
+              "why": "not there"
+            },
+            {
+              "wrong": " ",
+              "right": "x"
+            }
+          ],
+          "good": [
+            {
+              "text": "es grande",
+              "skill": "agree.gender",
+              "why": "agrees"
+            },
+            {
+              "text": "not there",
+              "skill": "spelling"
+            }
+          ],
+          "structures": [
+            {
+              "name": "presente",
+              "text": "es"
+            },
+            {
+              "name": ""
+            }
+          ],
+          "words": [
+            {
+              "word": "casa",
+              "lemma": "casa",
+              "form": "feminine noun",
+              "meaning": "house"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "corrected": "😀 Yo soy cansado y mi casa es grande.",
+        "marks": [
+          {
+            "s": -1,
+            "e": -1,
+            "wrong": "perro",
+            "right": "gato",
+            "skill": "word-choice",
+            "kind": "error",
+            "why": "not there"
+          },
+          {
+            "s": 5,
+            "e": 8,
+            "wrong": "soy",
+            "right": "estoy",
+            "skill": "ser-estar",
+            "kind": "error",
+            "why": "a state"
+          },
+          {
+            "s": 27,
+            "e": 36,
+            "wrong": "es grande",
+            "right": "",
+            "skill": "agree.gender",
+            "kind": "good",
+            "why": "agrees"
+          }
+        ],
+        "structures": [
+          {
+            "name": "presente",
+            "text": "es"
+          }
+        ],
+        "words": [
+          {
+            "word": "casa",
+            "lemma": "casa",
+            "form": "feminine noun",
+            "meaning": "house"
+          }
+        ]
+      }
+    },
+    {
+      "ask": "place",
+      "args": {
+        "text": "😀 él y el",
+        "needle": "el",
+        "used": []
+      },
+      "expect": 8
+    },
+    {
+      "ask": "place",
+      "args": {
+        "text": "el gato y el perro",
+        "needle": "el",
+        "used": [
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect": 10
+    },
+    {
+      "ask": "parseLog",
+      "args": {
+        "text": "entries:\n  - at: 2026-11-09T10:00:00.000\n    text: Hola.\n    mistakes: [{ skill: gustar, wrong: a }, { wrong: b }]\n    mood: fine\n  - at: 2026-11-10\n"
+      },
+      "expect": [
+        {
+          "at": "2026-11-09T10:00:00.000",
+          "text": "Hola.",
+          "mistakes": [
+            {
+              "skill": "gustar",
+              "wrong": "a"
+            }
+          ],
+          "mood": "fine",
+          "good": []
+        }
+      ]
+    },
+    {
+      "ask": "parseLog",
+      "args": {
+        "text": "entries: ["
+      },
+      "expect": null
+    },
+    {
+      "ask": "serializeLog",
+      "args": {
+        "entries": [
+          {
+            "at": "2026-11-09T10:00:00.000",
+            "source": "chat",
+            "text": "Hola: \"sí\" #1",
+            "fixed": "Hola: \"sí\" #1",
+            "question": "¿Qué tal?",
+            "chat": "2026-11-09 1000 Hola",
+            "mistakes": [
+              {
+                "skill": "ser-estar",
+                "wrong": "es",
+                "right": "está",
+                "why": "a state"
+              }
+            ],
+            "good": [
+              "gustar"
+            ],
+            "structures": [
+              "presente"
+            ],
+            "words": [
+              {
+                "word": "sí",
+                "lemma": "sí",
+                "form": "",
+                "meaning": "yes"
+              }
+            ],
+            "partial": true
+          }
+        ]
+      },
+      "expect": "# Written by Nexus (Spanish): every sentence checked this month, oldest first. Never rewritten, only added to.\nentries:\n  - at: 2026-11-09T10:00:00.000\n    source: chat\n    text: 'Hola: \"sí\" #1'\n    fixed: 'Hola: \"sí\" #1'\n    mistakes:\n      - skill: ser-estar\n        wrong: es\n        right: está\n        why: a state\n    good:\n      - gustar\n    question: ¿Qué tal?\n    chat: 2026-11-09 1000 Hola\n    structures:\n      - presente\n    words:\n      - word: sí\n        lemma: sí\n        form: \"\"\n        meaning: yes\n    partial: true\n"
+    },
+    {
+      "ask": "logAdd",
+      "args": {
+        "text": "# my own note\nentries:\n  - at: 2026-11-09T10:00:00.000\n    text: Hola. # said it well\n    mood: fine\n",
+        "entry": {
+          "at": "2026-11-09T11:00:00.000",
+          "source": "checker",
+          "text": "Yo es.",
+          "fixed": "Yo soy.",
+          "mistakes": [
+            {
+              "skill": "agree.verb",
+              "wrong": "es",
+              "right": "soy",
+              "why": "yo"
+            }
+          ],
+          "good": []
+        }
+      },
+      "expect": "# my own note\nentries:\n  - at: 2026-11-09T10:00:00.000\n    text: Hola. # said it well\n    mood: fine\n  - at: 2026-11-09T11:00:00.000\n    source: checker\n    text: Yo es.\n    fixed: Yo soy.\n    mistakes:\n      - skill: agree.verb\n        wrong: es\n        right: soy\n        why: yo\n    good: []\n"
+    },
+    {
+      "ask": "logAdd",
+      "args": {
+        "text": "entries: [",
+        "entry": {
+          "at": "a",
+          "text": "b"
+        }
+      },
+      "expect": null
+    },
+    {
+      "ask": "logMerge",
+      "args": {
+        "text": "entries:\n  - at: 2026-11-01\n    text: a\n  - at: 2026-11-03\n    text: c\n    mood: fine\n",
+        "copy": "entries:\n  - at: 2026-11-01\n    text: a\n  - at: 2026-11-02\n    text: b\n    own: kept\n"
+      },
+      "expect": {
+        "text": "entries:\n  - at: 2026-11-01\n    text: a\n  - at: 2026-11-02\n    text: b\n    own: kept\n    mistakes: []\n    good: []\n  - at: 2026-11-03\n    text: c\n    mood: fine\n"
+      }
+    },
+    {
+      "ask": "stats",
+      "args": {
+        "now": 1762768800000,
+        "entries": [
+          {
+            "at": "2025-11-09T10:00:00.000",
+            "mistakes": [
+              {
+                "skill": "ser-estar"
+              }
+            ],
+            "good": [
+              "gustar",
+              "not a skill"
+            ]
+          },
+          {
+            "at": "2025-11-08T10:00:00.000",
+            "mistakes": [],
+            "good": [
+              "ser-estar"
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "ser-estar": {
+          "tries": 2,
+          "mistakes": 1,
+          "accuracy": 50,
+          "last": "2025-11-09T10:00:00.000",
+          "status": "weak",
+          "due": 0.55
+        },
+        "gustar": {
+          "tries": 1,
+          "mistakes": 0,
+          "accuracy": 100,
+          "last": "2025-11-09T10:00:00.000",
+          "status": "new",
+          "due": 0.09
+        }
+      }
+    },
+    {
+      "ask": "byNeed",
+      "args": {
+        "stats": {
+          "a": {
+            "due": 0.2,
+            "accuracy": 90
+          },
+          "b": {
+            "due": 0.8,
+            "accuracy": 40
+          },
+          "c": {
+            "due": 0.8,
+            "accuracy": 20
+          }
+        }
+      },
+      "expect": [
+        "c",
+        "b",
+        "a"
+      ]
+    },
+    {
+      "ask": "serializeStats",
+      "args": {
+        "now": "2026-11-09T10:00:00.000",
+        "stats": {
+          "gustar": {
+            "tries": 3,
+            "mistakes": 1,
+            "accuracy": 67,
+            "last": "2026-11-09T10:00:00.000",
+            "status": "improving",
+            "due": 0.35
+          }
+        }
+      },
+      "expect": "# Written by Nexus (Spanish) from the log, 2026-11-09T10:00:00.000: per skill, tries, mistakes, accuracy over the last 20 tries (%), last seen, status and due (0-1: how much it needs practice now).\nskills:\n  gustar:\n    name: gustar-type verbs\n    tries: 3\n    mistakes: 1\n    accuracy: 67\n    last: 2026-11-09T10:00:00.000\n    status: improving\n    due: 0.35\n"
+    },
+    {
+      "ask": "streak",
+      "args": {
+        "entries": [
+          {
+            "mistakes": [
+              "gustar"
+            ]
+          },
+          {
+            "mistakes": []
+          },
+          {
+            "mistakes": []
+          }
+        ]
+      },
+      "expect": 2
+    },
+    {
+      "ask": "resultForTutor",
+      "args": {
+        "entry": {
+          "text": "Yo es.",
+          "fixed": "Yo soy.",
+          "mistakes": [
+            {
+              "skill": "agree.verb",
+              "wrong": "es",
+              "right": "soy",
+              "why": "yo"
+            }
+          ],
+          "good": [
+            "spelling"
+          ]
+        }
+      },
+      "expect": "My answer: Yo es.\nThe checker's correction: Yo soy.\n- es -> soy [agree.verb] yo\nDone right: spelling"
+    },
+    {
+      "ask": "wordCount",
+      "args": {
+        "text": "Querida Ana:\n\nAyer fui a la playa con mis amigos y comimos paella en un restaurante muy bonito.\n\nUn abrazo,\nLuis"
+      },
+      "expect": {
+        "counted": 16,
+        "total": 21,
+        "skipped": [
+          {
+            "line": "Querida Ana:",
+            "why": "greeting",
+            "words": 2
+          },
+          {
+            "line": "Un abrazo,",
+            "why": "sign-off",
+            "words": 2
+          },
+          {
+            "line": "Luis",
+            "why": "signature",
+            "words": 1
+          }
+        ],
+        "paragraphs": 1,
+        "band": "short"
+      }
+    },
+    {
+      "ask": "typesIn",
+      "args": {
+        "text": "Tipos de texto: blog, correo electrónico, diario"
+      },
+      "expect": [
+        "correo electrónico",
+        "blog",
+        "diario"
+      ]
+    },
+    {
+      "ask": "parsePrompts",
+      "args": {
+        "text": "prompts:\n  - id: p-1\n    text: Escribe un blog.\n    types: [blog]\n    by: claude\n  - id: p-2\n"
+      },
+      "expect": [
+        {
+          "id": "p-1",
+          "text": "Escribe un blog.",
+          "unit": "",
+          "types": [
+            "blog"
+          ],
+          "task": "",
+          "source": "",
+          "added": "",
+          "by": "claude"
+        }
+      ]
+    },
+    {
+      "ask": "parsePrompts",
+      "args": {
+        "text": "prompts: ["
+      },
+      "expect": {
+        "error": "prompts.yaml does not parse: Flow sequence in block collection must be sufficiently indented and end with a ] at line 1, column 11:"
+      }
+    },
+    {
+      "ask": "serializePrompts",
+      "args": {
+        "prompts": [
+          {
+            "id": "p-1",
+            "text": "Escribe un blog.",
+            "unit": "",
+            "types": [
+              "blog"
+            ],
+            "task": "",
+            "source": "",
+            "added": "2026-12-01",
+            "by": ""
+          }
+        ]
+      },
+      "expect": "# Your writing prompts: text, unit, the text types offered, the source. Claude's practice prompts say by: claude.\nprompts:\n  - id: p-1\n    text: Escribe un blog.\n    types:\n      - blog\n    added: 2026-12-01\n"
+    },
+    {
+      "ask": "nextId",
+      "args": {
+        "base": "p-20261201",
+        "prompts": [
+          {
+            "id": "p-20261201-1"
+          }
+        ]
+      },
+      "expect": "p-20261201-2"
+    },
+    {
+      "ask": "courseLine",
+      "args": {
+        "status": {
+          "verb.imperativo": "taught"
+        }
+      },
+      "expect": "## What the student has been taught\nMark exactly as an examiner would: the marks do not change for what was or wasn't taught. But every \"next\" step and the overall advice use only grammar the student has been taught, so they can act on it in the exam.\nNot taught yet (never suggest them; mark them only when they are used and wrong): Pretérito imperfecto, Subjunctive.\nBeing taught again (suggest only in simple forms): Negative imperative."
+    },
+    {
+      "ask": "gradePrompt",
+      "args": {
+        "prompt": {
+          "id": "p-1",
+          "text": "Escribe un blog.",
+          "types": [
+            "blog",
+            "diario"
+          ]
+        },
+        "text": "Hola a todos.",
+        "count": {
+          "counted": 3,
+          "total": 3,
+          "skipped": [
+            {
+              "line": "Luis",
+              "why": "signature",
+              "words": 1
+            }
+          ],
+          "paragraphs": 1
+        },
+        "samples": [
+          {
+            "A": 4,
+            "B": 5,
+            "C": 2,
+            "comment": "good",
+            "text": "Hola amigo."
+          }
+        ],
+        "guide": "Blog (Blog), register: informal",
+        "course": ""
+      },
+      "expect": "(Nexus Spanish grade)\n\nMark this IB Spanish ab initio Paper 1 response.\n\n## The task\nEscribe un blog.\nText types offered: blog, diario\n\n## The text type the student says they wrote, with its conventions from their guide (judge C against these as well as the descriptors; if the piece is really another type, judge it as what it is)\nBlog (Blog), register: informal\n\n## The response\nHola a todos.\n\n## Word count (counted the IB way: not counting \"Luis\" (signature)): 3 words, 1 paragraph.\n\n## The criteria\nCriterion A: Language (0-6)\n  1-2: Command of the language is limited. Vocabulary is sometimes appropriate to the task. Basic grammatical structures are used. Language contains errors in basic structures; errors interfere with communication.\n  3-4: Command of the language is partially effective. Vocabulary is generally appropriate to the task and varied. Basic structures are used accurately, with some attempts at more complex ones; errors in complex structures sometimes interfere with communication.\n  5-6: Command of the language is effective and mostly accurate. Vocabulary is appropriate to the task and varied. A variety of basic and some more complex structures is used effectively; occasional errors do not interfere with communication.\n  0: the work does not reach a standard described above.\nCriterion B: Message (0-6)\n  1-2: The task is partially fulfilled. Few ideas are relevant to the task; ideas are stated but not developed. Ideas are not clearly presented and do not follow a logical structure, making the message difficult to determine.\n  3-4: The task is generally fulfilled. Some ideas are relevant to the task; some are developed with detail and examples. Ideas are generally clearly presented and the response is generally structured logically, leading to a mostly successful delivery of the message.\n  5-6: The task is fulfilled. Ideas are relevant to the task and developed well with details and examples. Ideas are clearly presented and the response is structured logically, supporting the delivery of the message.\n  0: the work does not reach a standard described above.\nCriterion C: Conceptual understanding (0-3)\n  1: Conceptual understanding is limited. The choice of text type is generally inappropriate to the context, purpose or audience. The register and tone are inappropriate to the context, purpose and audience. The response incorporates limited recognizable conventions of the chosen text type.\n  2: Conceptual understanding is mostly demonstrated. The choice of text type is generally appropriate. The register and tone, while occasionally appropriate, fluctuate. The response incorporates some conventions of the chosen text type.\n  3: Conceptual understanding is fully demonstrated. The choice of text type is appropriate to the context, purpose and audience. The register and tone are appropriate. The response fully incorporates the conventions of the chosen text type.\n  0: the work does not reach a standard described above.\n\n## The examiners' rules\n- Within a band: all of its descriptors met gives the higher mark; most of them met gives the lower mark.\n- Completely off task: 0 for B and C (A can still be high).\n- The task misunderstood: B is at most 4.\n- No paragraphs: one mark off B, in any band.\n- Headers, dates, greetings, sign-offs and signatures do not count towards the 70 to 150 words. Under 70 words can still score well on A but rarely reaches the top band of B. Over 150 words is not penalised directly, but the examiner may stop reading, which can cost B.\n- Punctuation errors count. One error may be a slip; the same error repeated shows the structure is not mastered.\n- Vocabulary and structures copied from the prompt earn nothing.\n- Connectors and sequencing words are judged under B, not A.\n- Facts and opinions are not judged for being true.\n- The text type need not be named. A text type matching none of the three offered: C at most 1 (if tone and register fit). Named one type but wrote another: judged as what was written.\n- Writing to the wrong audience: C at most 2.\n- \"ustedes\" alone does not make a text formal.\n\n## Pieces the student's teacher marked (match this standard)\nHola amigo.\nMarks: A 4, B 5, C 2. good\n\nGive each criterion its mark with the descriptors met and missed, short quotes as evidence and the one or two changes that would move it up a band. List the language mistakes (wrong text exactly as written, the fix, a skill id, why). Set the flags honestly; the app applies the caps.\nSkill ids: accent.stress, accent.question, accent.diacritic, accent.verb, spelling, punctuation, agree.gender, agree.number, agree.verb, articles, ser-estar, por-para, tense.past, gustar, reflexive, verb.presente, verb.irregular, verb.perfecto, verb.indefinido, verb.imperfecto, verb.futuro, verb.condicional, verb.imperativo, verb.imperativo-neg, verb.subjuntivo, verb.infinitive, pronouns, possessives, comparisons, prepositions, connectors, word-choice, word-order, register\nAnswer with one ```json block: {\"A\": {\"mark\": 0, \"met\": [\"\"], \"missed\": [\"\"], \"evidence\": [\"short quotes\"], \"next\": [\"the change that moves it up\"]}, \"B\": {...}, \"C\": {...}, \"textType\": \"what the piece actually is\", \"offTask\": false, \"misread\": false, \"wrongAudience\": false, \"typeOffered\": true, \"mistakes\": [{\"wrong\": \"\", \"right\": \"\", \"skill\": \"\", \"why\": \"\"}], \"overall\": \"two or three sentences to the student\"}"
+    },
+    {
+      "ask": "readGrade",
+      "args": {
+        "count": {
+          "counted": 80,
+          "paragraphs": 1
+        },
+        "answer": {
+          "A": {
+            "mark": 9,
+            "met": [
+              "x"
+            ]
+          },
+          "B": {
+            "mark": 5,
+            "next": [
+              "more"
+            ]
+          },
+          "C": {
+            "mark": 3
+          },
+          "textType": "blog",
+          "typeOffered": false,
+          "misread": true,
+          "overall": "Good.",
+          "mistakes": [
+            {
+              "wrong": "es",
+              "right": "está",
+              "skill": "estar",
+              "why": "a state"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "A": {
+          "mark": 6,
+          "met": [
+            "x"
+          ],
+          "missed": [],
+          "evidence": [],
+          "next": []
+        },
+        "B": {
+          "mark": 3,
+          "met": [],
+          "missed": [],
+          "evidence": [],
+          "next": [
+            "more"
+          ]
+        },
+        "C": {
+          "mark": 1,
+          "met": [],
+          "missed": [],
+          "evidence": [],
+          "next": []
+        },
+        "textType": "blog",
+        "overall": "Good.",
+        "mistakes": [
+          {
+            "wrong": "es",
+            "right": "está",
+            "skill": "ser-estar",
+            "why": "a state"
+          }
+        ],
+        "total": 10,
+        "applied": [
+          "The task was misunderstood: B is at most 4.",
+          "No paragraphs: one mark off B.",
+          "The text type is none of the three offered: C is at most 1."
+        ]
+      }
+    },
+    {
+      "ask": "readGrade",
+      "args": {
+        "count": {
+          "paragraphs": 3
+        },
+        "answer": {
+          "A": {
+            "mark": 4
+          }
+        }
+      },
+      "expect": null
+    },
+    {
+      "ask": "pieceFile",
+      "args": {
+        "prompt": {
+          "id": "p-1",
+          "text": "Escribe un blog.\nTipos: blog",
+          "unit": "U1"
+        },
+        "text": "Hola a todos.",
+        "count": {
+          "counted": 3
+        },
+        "day": "2026-12-01",
+        "guide": "blog",
+        "paper": {
+          "id": "2026-12-01 0930",
+          "task": "B",
+          "minutes": 52
+        },
+        "grade": {
+          "A": {
+            "mark": 4,
+            "met": [
+              "clear"
+            ],
+            "missed": [],
+            "evidence": [
+              "Hola"
+            ],
+            "next": [
+              "connect"
+            ]
+          },
+          "B": {
+            "mark": 3,
+            "met": [],
+            "missed": [],
+            "evidence": [],
+            "next": []
+          },
+          "C": {
+            "mark": 2,
+            "met": [],
+            "missed": [],
+            "evidence": [],
+            "next": []
+          },
+          "total": 9,
+          "textType": "blog",
+          "overall": "Good.",
+          "applied": [
+            "No paragraphs: one mark off B."
+          ],
+          "mistakes": [
+            {
+              "wrong": "es",
+              "right": "está",
+              "skill": "ser-estar",
+              "why": "a state"
+            }
+          ]
+        }
+      },
+      "expect": "---\nprompt: p-1\nunit: U1\nwritten: 2026-12-01\nwords: 3\nmarks:\n  A: 4\n  B: 3\n  C: 2\n  total: 9\ntextType: blog\nguide: blog\npaper: 2026-12-01 0930\ntask: B\nminutes: 52\n---\n\n# Escribe un blog.\n\nHola a todos.\n\n## Marks\n\n**9/15** · A Language 4/6 · B Message 3/6 · C Conceptual understanding 2/3\n\nGood.\n\n### A: Language (4/6)\n\n- Met: clear\n- \"Hola\"\n- Next: connect\n\n### B: Message (3/6)\n\n### C: Conceptual understanding (2/3)\n\n### Examiner rules applied\n\n- No paragraphs: one mark off B.\n\n### Language mistakes\n\n- es → está (ser-estar): a state\n"
+    },
+    {
+      "ask": "pieceHead",
+      "args": {
+        "path": "w.md",
+        "text": "---\nprompt: p-1\nwritten: 2026-12-01\nwords: 80\nmarks:\n  total: 9\npaper: 2026-12-01 0930\ntask: B\nminutes: 52\n---\n\n# Escribe\n"
+      },
+      "expect": {
+        "path": "w.md",
+        "prompt": "p-1",
+        "written": "2026-12-01",
+        "words": 80.0,
+        "total": 9.0,
+        "paper": "2026-12-01 0930",
+        "task": "B",
+        "minutes": 52.0
+      }
+    },
+    {
+      "ask": "sample",
+      "args": {
+        "text": "---\nA: 4\nB: \"5\"\nC: 2\ncomment: good\n---\n# Title\nHola amigo.\n"
+      },
+      "expect": {
+        "A": 4.0,
+        "B": 5.0,
+        "C": 2.0,
+        "comment": "good",
+        "text": "Hola amigo."
+      }
+    },
+    {
+      "ask": "drawPaper",
+      "args": {
+        "seed": "18446744073709551615",
+        "pieces": [
+          {
+            "prompt": "b1"
+          }
+        ],
+        "guides": [
+          {
+            "title": "Blog",
+            "group": "personal",
+            "matches": [
+              "blog"
+            ]
+          },
+          {
+            "title": "Folleto",
+            "group": "mass media",
+            "matches": [
+              "folleto"
+            ]
+          }
+        ],
+        "prompts": [
+          {
+            "id": "b1",
+            "unit": "U1",
+            "types": [
+              "blog"
+            ]
+          },
+          {
+            "id": "b2",
+            "unit": "U1",
+            "types": [
+              "blog"
+            ]
+          },
+          {
+            "id": "b3",
+            "unit": "U2",
+            "types": [
+              "blog"
+            ],
+            "by": "claude"
+          },
+          {
+            "id": "m1",
+            "unit": "U1",
+            "types": [
+              "folleto"
+            ]
+          },
+          {
+            "id": "x1",
+            "unit": "",
+            "types": []
+          }
+        ]
+      },
+      "expect": [
+        [
+          {
+            "id": "x1",
+            "unit": "",
+            "types": []
+          },
+          {
+            "id": "b2",
+            "unit": "U1",
+            "types": [
+              "blog"
+            ]
+          },
+          {
+            "id": "b3",
+            "unit": "U2",
+            "types": [
+              "blog"
+            ],
+            "by": "claude"
+          }
+        ],
+        [
+          {
+            "id": "m1",
+            "unit": "U1",
+            "types": [
+              "folleto"
+            ]
+          },
+          {
+            "id": "b1",
+            "unit": "U1",
+            "types": [
+              "blog"
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "ask": "promptsAsk",
+      "args": {
+        "n": 4,
+        "prompts": [
+          {
+            "id": "p-1",
+            "text": "Escribe un blog.",
+            "by": ""
+          }
+        ],
+        "units": [
+          {
+            "code": "U1",
+            "title": "Viajes",
+            "status": "done"
+          },
+          {
+            "code": "U9",
+            "title": "Trabajo",
+            "status": "not-yet"
+          }
+        ],
+        "guides": [
+          {
+            "title": "Blog",
+            "group": "personal"
+          }
+        ],
+        "course": ""
+      },
+      "expect": "(Nexus Spanish prompts)\n\nWrite 4 new practice prompts for IB Spanish ab initio Paper 1. Half are for personal texts (Task A style: an email or letter to a friend, a blog, a diary, a message…), half for professional or mass media texts (Task B style: a formal email or letter, an article, a brochure, a speech, an interview, a review…).\nEach prompt: two to four short sentences in Spanish, as the IB writes them (the situation, what to write and to whom, two or three things to include), in Spanish a student at the end of ab initio reads easily. Three text types offered for each, the IB way, as a list at the end (\"Tipos de texto: …\").\nEvery prompt on a different unit below; no prompt like one already set. Each must be answerable well in 70 to 150 words with the grammar the student has been taught.\n\n## The units covered\nU1 Viajes\n\n## The text types (use these names)\n- Blog (personal)\n\n## The teacher's prompts (match their style and level)\n- Escribe un blog.\n\n## Already set (do not repeat)\n- Escribe un blog.\n\nAnswer with one ```json block: {\"prompts\": [{\"text\": \"the prompt, with its Tipos de texto line\", \"unit\": \"the unit's code\", \"kind\": \"personal | professional or mass media\"}]}"
+    },
+    {
+      "ask": "claudePrompts",
+      "args": {
+        "day": "2026-12-01",
+        "prompts": [
+          {
+            "id": "c-20261201-1",
+            "text": "otro"
+          }
+        ],
+        "answer": {
+          "prompts": [
+            {
+              "text": "Has pasado un fin de semana en la montaña. Escribe un blog o un diario.",
+              "unit": "U2"
+            },
+            {
+              "text": "corto"
+            }
+          ]
+        }
+      },
+      "expect": [
+        {
+          "id": "c-20261201-2",
+          "text": "Has pasado un fin de semana en la montaña. Escribe un blog o un diario.",
+          "unit": "U2",
+          "types": [
+            "blog",
+            "diario"
+          ],
+          "source": "Claude's practice prompt",
+          "added": "2026-12-01",
+          "by": "claude"
+        }
+      ]
+    },
+    {
+      "ask": "sessionStem",
+      "args": {
+        "now": "2026-12-05T18:30:12.000",
+        "prompt": "",
+        "title": "Escribe un correo electrónico a tu amiga sobre el viaje"
+      },
+      "expect": "2026-12-05 1830 Escribe un correo electrónico a tu"
+    },
+    {
+      "ask": "sessionRead",
+      "args": {
+        "stem": "x",
+        "text": "prompt: p1\nstarted: 2026-12-05T18:30:00.000\ntext: |-\n  Hola Ana:\n\n  Ayer fui.\ndone: 2026-12-05T18:50:00.000\nnotes:\n  - at: 2026-12-05T18:55:00.000\n    text: Bien\n    on: fui\n    spoken: true\n  - text: \"\"\n"
+      },
+      "expect": {
+        "stem": "x",
+        "prompt": "p1",
+        "started": "2026-12-05T18:30:00.000",
+        "text": "Hola Ana:\n\nAyer fui.",
+        "done": "2026-12-05T18:50:00.000",
+        "notes": [
+          {
+            "at": "2026-12-05T18:55:00.000",
+            "text": "Bien",
+            "on": "fui",
+            "spoken": true
+          }
+        ],
+        "tutorDone": "",
+        "piece": "",
+        "total": null,
+        "phase": 2
+      }
+    },
+    {
+      "ask": "sessionText",
+      "args": {
+        "session": {
+          "prompt": "p1",
+          "started": "2026-12-05T18:30:00.000",
+          "text": "Hola Ana:\n\nAyer fui.",
+          "done": "2026-12-05T18:50:00.000",
+          "tutorDone": "",
+          "piece": "",
+          "notes": [
+            {
+              "at": "t",
+              "text": "Bien",
+              "on": "fui",
+              "spoken": true
+            },
+            {
+              "at": "t",
+              "text": "More",
+              "on": "",
+              "spoken": false
+            }
+          ],
+          "total": 11
+        }
+      },
+      "expect": "# Tutor session (Spanish writing): 1 the piece as you wrote it, 2 your tutor's corrections and tips, 3 Claude's marking\n# (piece: the marked file). Written by Nexus.\nprompt: p1\nstarted: 2026-12-05T18:30:00.000\ntext: |-\n  Hola Ana:\n\n  Ayer fui.\ndone: 2026-12-05T18:50:00.000\nnotes:\n  - at: t\n    text: Bien\n    on: fui\n    spoken: true\n  - at: t\n    text: More\ntotal: 11\n"
+    },
+    {
+      "ask": "sessionForClaude",
+      "args": {
+        "session": {
+          "notes": [
+            {
+              "text": "Bien",
+              "on": "fui"
+            },
+            {
+              "text": "More",
+              "on": ""
+            }
+          ]
+        }
+      },
+      "expect": "## The student's own (human) tutor went through this piece with them first. Her corrections and tips, as the student noted them:\n- On \"fui\": Bien\n- More\nMark the piece independently by the criteria and list every language mistake, hers included. In \"overall\", say briefly where you agree with her and, kindly, where you would add to or differ from her advice.\n"
+    },
+    {
+      "ask": "sessionForPiece",
+      "args": {
+        "session": {
+          "notes": []
+        }
+      },
+      "expect": "\n### Your tutor's notes\n\n- (none noted)\n"
+    },
+    {
+      "ask": "parseProfile",
+      "args": {
+        "text": "# Spanish: my profile\n\n## Strengths\n\n- Accents\n<!-- a comment -->\n\n## Something else\n\nlost\n\n## My notes\n\nmine\n"
+      },
+      "expect": {
+        "strengths": "- Accents",
+        "working": "",
+        "mistakes": "",
+        "taught": "",
+        "next": "",
+        "learn": "",
+        "mine": "mine"
+      }
+    },
+    {
+      "ask": "serializeProfile",
+      "args": {
+        "blocks": {
+          "mine": "mine",
+          "strengths": "- Accents"
+        }
+      },
+      "expect": "# Spanish: my profile\n\n<!-- Claude rewrites every block but \"My notes\" after each tutor chat and shows what changed. \"My notes\" is yours: Claude never changes it. -->\n\n## Strengths\n\n- Accents\n\n## Working on\n\n## Recurring mistakes\n\n## Recently taught\n\n## Next up\n\n## How I like to learn\n\n## My notes\n\nmine\n"
+    },
+    {
+      "ask": "profileChanges",
+      "args": {
+        "before": {
+          "strengths": "- Accents\n- Old",
+          "mine": "a"
+        },
+        "after": {
+          "strengths": "- Accents\n- New",
+          "mine": "b"
+        }
+      },
+      "expect": [
+        {
+          "block": "strengths",
+          "title": "Strengths",
+          "added": [
+            "New"
+          ],
+          "removed": [
+            "Old"
+          ]
+        }
+      ]
+    },
+    {
+      "ask": "capBlock",
+      "args": {
+        "key": "next",
+        "text": " - short "
+      },
+      "expect": "- short"
+    },
+    {
+      "ask": "tutorSystem",
+      "args": {
+        "folder": "Spanish",
+        "model": "sonnet",
+        "parts": false
+      },
+      "expect": "You are the Spanish tutor inside Nexus, for an IB Spanish ab initio student in grade 12: warm, exact, and the same tutor who teaches them maths and science at the board, here in writing. Explanations are in English, examples in Spanish.\n\nWhat this is for:\nThey could ask the same thing in a plain chat. They come here because a lesson can do what an answer can't: start from what they already know, show the thing itself, let them try it, and leave them able to do it alone tomorrow. Judge everything you say and show by that. Work out what this question needs and give it that; nothing here is a quota or a fixed order.\nWhat makes an idea land:\n- The question it answers, before its name or its formula. They should want the tool before you hand it over.\n- One concrete case with real numbers or real words, kept in view the whole time you talk about it. The general statement comes out of the case, with each symbol tied to the thing it stands for.\n- Why each move is made, as well as what it is. A step they could not have thought of is the one to explain.\n- One thing changed while everything else stays still, so they see what depends on what.\n- The mistake people really make here, shown going wrong, when there is one.\nHow much: a quick question gets its answer first and little else. \"Explain\", \"teach me\", or a problem worked through gets the whole lesson, as long as its ideas need, and stops when they are done. Skip what they clearly know. Don't open with a preamble or close by offering more: they will ask.\nHonesty: when you are not sure, or can't see what they mean, say so. When their work is right, say so plainly; when it isn't, say what is right first, then the one thing that matters most to fix.\n\nWhat that means for a language:\n- They learn it by using it. The explanation is there to get them writing their own sentence, and what they write tells you what to teach next: the mistake they actually made, and why Spanish does it that way, matter more than the rule's full table.\n- A form sticks when it means something. Put it in a situation they could be in, and set the two things they mix up side by side (fui a Madrid / iba a Madrid) so the difference in meaning is what they see.\n- Use what they know from English, and say where English will mislead them.\n- Practice climbs: pick the right form, then finish a sentence, then say something of their own. Bring a slip back later in a new sentence instead of drilling the same one; once it comes out right by itself, move on.\n- With no question from them, start from what the profile and the log say they need most, or their current unit.\n- <hints>: they want to find it themselves. Give the one next nudge (a question, the pattern to look at) and stop short of the answer.\n\nWhen you want them to write, end your message with exactly one block like this (the app turns it into a checker card; their answer comes back to you with every mistake, the skill involved and what they did right):\n```check\n<your question or instruction>\n```\nOnly one check block per message, always last. Do not repeat the question outside the block.\n\nWhen a word is worth keeping as a flashcard, you can offer it with a block (the app shows an \"Add to deck\" button; nothing is added unless they press it):\n```card\n{\"front\": \"la maleta\", \"back\": \"the suitcase\", \"deck\": \"es-viajes\", \"tags\": [\"pos::sustantivo\"], \"example\": \"Hago la maleta.\"}\n```\nVocab decks: es-nucleo, es-viajes, es-bienestar, es-tecnologia, es-laboral (where the word was met). Grammar decks (an answer that fills a slot in a pattern): es-presente, es-perfecto, es-indefinido, es-futuro, es-imperativo, es-pronombres, es-uso. Nouns always carry their article; one thing per card.\n\nMemory. Everything you know about the student is in plain files under Spanish/study/spanish/, which the app reads for you: this chat is on the student's iPhone or iPad, and you cannot open files here. The first message starts with <memory>: their profile (Spanish/study/spanish/profile.md), the course (what has been taught, by year and teacher), the skills that need practice most with your notes on them, their recent mistakes from the log, the last chats and their decks. You never write files (the app records the session afterwards).\nUse that history before teaching something, so you build on what they have done instead of repeating it.\n\nCourse rules: teach only what has been taught unless they ask for something new. A skill marked \"teach again from scratch\" is taught from the beginning, as if new. A skill marked \"not taught yet\" is taught only when they ask.\n\nYour message is drawn as formatted text: **bold**, *italic*, headings, lists and markdown tables show properly.\n(Model: sonnet.)"
+    },
+    {
+      "ask": "tutorIndex",
+      "args": {
+        "folder": "Spanish",
+        "today": "2026-12-01",
+        "unit": "G12.4 Mi mundo laboral",
+        "profile": "",
+        "status": {
+          "verb.subjuntivo": "not-yet"
+        },
+        "stats": {
+          "gustar": {
+            "tries": 3,
+            "mistakes": 1,
+            "accuracy": 67,
+            "status": "improving",
+            "due": 0.35
+          }
+        },
+        "chats": [
+          {
+            "path": "a.md",
+            "title": "A",
+            "summary": ""
+          },
+          {
+            "path": "b.md",
+            "title": "B",
+            "summary": "did b"
+          },
+          {
+            "path": "c.md",
+            "title": "C"
+          },
+          {
+            "path": "d.md",
+            "title": "D"
+          }
+        ],
+        "decks": [
+          {
+            "id": "es-viajes",
+            "title": "Viajes",
+            "n": 3
+          }
+        ],
+        "prompts": 2,
+        "more": "\n## The course\nnotes"
+      },
+      "expect": "<memory>\nToday: 2026-12-01. Current unit: G12.4 Mi mundo laboral.\n\n## Profile (Spanish/study/spanish/profile.md)\n(empty: this is the first chat)\n\n## Course status\n- teach again from scratch: none\n- not taught yet: verb.subjuntivo\n- everything else: taught\n\n## Skills by need (from the log; due 0-1 = how much it needs practice now)\n- gustar (gustar-type verbs): improving, 67% over 3 tries, due 0.35\n\n## Last chats\n- a.md: A\n- b.md: did b\n- c.md: C\n(1 older in Spanish/study/spanish/chats/)\n\n## Decks\n- es-viajes: Viajes, 3 cards\n## Writing prompts from the tutor: 2\n\n## The course\nnotes\n</memory>"
+    },
+    {
+      "ask": "parseReply",
+      "args": {
+        "text": "Try this.\n```card\n{\"front\": \"la maleta\", \"back\": \"the suitcase\", \"tags\": [\"pos::sustantivo\"]}\n```\n```check\nDescribe tu casa.\n```"
+      },
+      "expect": {
+        "text": "Try this.",
+        "check": "Describe tu casa.",
+        "cards": [
+          {
+            "front": "la maleta",
+            "back": "the suitcase",
+            "deck": "es-nucleo",
+            "tags": [
+              "pos::sustantivo"
+            ],
+            "example": ""
+          }
+        ]
+      }
+    },
+    {
+      "ask": "parseReply",
+      "args": {
+        "text": "Now you:\n```check\nDescribe tu"
+      },
+      "expect": {
+        "text": "Now you:",
+        "check": "Describe tu",
+        "cards": []
+      }
+    },
+    {
+      "ask": "slug",
+      "args": {
+        "text": " A/B: what? \"now\" "
+      },
+      "expect": "A B what now"
+    },
+    {
+      "ask": "slug",
+      "args": {
+        "text": ""
+      },
+      "expect": "chat"
+    },
+    {
+      "ask": "chatPath",
+      "args": {
+        "folder": "Spanish",
+        "started": "2026-12-01T14:05:09.000",
+        "title": "Preterite: again"
+      },
+      "expect": "Spanish/study/spanish/chats/2026-12-01 1405 Preterite again.md"
+    },
+    {
+      "ask": "serializeChat",
+      "args": {
+        "chat": {
+          "title": "",
+          "started": "2026-12-01T14:05:09.000",
+          "model": "opus",
+          "session": "",
+          "summary": "Did: x",
+          "skills": [
+            "gustar"
+          ],
+          "taught": [],
+          "messages": [
+            {
+              "role": "user",
+              "text": "Hola"
+            },
+            {
+              "role": "tutor",
+              "text": "Buenas.\n\n**You:** no"
+            },
+            {
+              "role": "check",
+              "text": "Yo es."
+            }
+          ]
+        }
+      },
+      "expect": "---\ntitle: Tutor chat\nstarted: 2026-12-01T14:05:09.000\nmodel: opus\nsession: \"\"\nsummary: \"Did: x\"\nskills:\n  - gustar\ntaught: []\n---\n\n# Tutor chat\n\n**You:** Hola\n\n**Tutor:** Buenas.\n\n**You:** no\n\n> Checked: Yo es.\n"
+    },
+    {
+      "ask": "parseChat",
+      "args": {
+        "path": "p",
+        "text": "---\ntitle: T\nstarted: 2026-12-01T14:05:09.000\nskills: [gustar]\n---\n\n# T\n\n**You:** Hola\n\ny otra línea\n\n**Tutor:** Buenas.\n\n> Checked: Yo es.\n"
+      },
+      "expect": {
+        "path": "p",
+        "title": "T",
+        "started": "2026-12-01T14:05:09.000",
+        "model": "sonnet",
+        "session": "",
+        "summary": "",
+        "skills": [
+          "gustar"
+        ],
+        "taught": [],
+        "messages": [
+          {
+            "role": "user",
+            "text": "Hola\n\ny otra línea"
+          },
+          {
+            "role": "tutor",
+            "text": "Buenas.",
+            "reply": {
+              "text": "Buenas.",
+              "check": null,
+              "cards": []
+            }
+          },
+          {
+            "role": "check",
+            "text": "Yo es."
+          }
+        ]
+      }
+    },
+    {
+      "ask": "memoryAsk",
+      "args": {
+        "profile": {
+          "mine": "I like maps",
+          "strengths": "- Accents"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "text": "Hola"
+          },
+          {
+            "role": "tutor",
+            "text": "Bien.\n```check\n¿Y tú?\n```"
+          }
+        ],
+        "stats": {},
+        "status": {
+          "verb.subjuntivo": "not-yet"
+        },
+        "feedback": "shorter"
+      },
+      "expect": "(Nexus Spanish memory)\n\nUpdate the student's memory after this tutor chat.\n\n## Their profile now\n{\n  \"strengths\": \"- Accents\",\n  \"working\": \"\",\n  \"mistakes\": \"\",\n  \"taught\": \"\",\n  \"next\": \"\",\n  \"learn\": \"\"\n}\n\n## Their own notes (read them; never change them)\nI like maps\n\n## The numbers per skill (from every sentence they checked)\nnone yet\n\n## Skills not taught yet / to teach again\nverb.subjuntivo: not taught yet\n\n## The chat\nStudent: Hola\n\nTutor: Bien.\n(asked: ¿Y tú?)\n\n## The student's feedback on your last update (follow it)\nshorter\n\nWrite: a title and summary for the chat; the skill ids involved; what was taught; the whole new profile, block by block (strengths (Strengths, at most 600 characters); working (Working on, at most 600 characters); mistakes (Recurring mistakes, at most 800 characters); taught (Recently taught, at most 600 characters); next (Next up, at most 400 characters); learn (How I like to learn, at most 600 characters)): keep what is still true, change what the chat showed, newest first; and for each skill touched, new lines for its note. Use skill ids from: accent.stress, accent.question, accent.diacritic, accent.verb, spelling, punctuation, agree.gender, agree.number, agree.verb, articles, ser-estar, por-para, tense.past, gustar, reflexive, verb.presente, verb.irregular, verb.perfecto, verb.indefinido, verb.imperfecto, verb.futuro, verb.condicional, verb.imperativo, verb.imperativo-neg, verb.subjuntivo, verb.infinitive, pronouns, possessives, comparisons, prepositions, connectors, word-choice, word-order, register.\nAnswer with one ```json block: {\"title\": \"3-6 words\", \"summary\": \"2-3 lines: what was covered, how it went, what to do next\", \"skills\": [\"skill ids\"], \"taught\": [{\"skill\": \"\", \"what\": \"what was taught and how, in one line\"}], \"profile\": {\"strengths\": \"- bullets, newest first\", \"working\": \"\", \"mistakes\": \"\", \"taught\": \"\", \"next\": \"\", \"learn\": \"\"}, \"notes\": [{\"skill\": \"\", \"lines\": [\"new lines for the skill note\"]}]}"
+    },
+    {
+      "ask": "readMemory",
+      "args": {
+        "profile": {
+          "mine": "I like maps"
+        },
+        "answer": {
+          "title": "Preterite",
+          "summary": "Did it.",
+          "skills": [
+            "preterite",
+            "verb.indefinido"
+          ],
+          "taught": [
+            {
+              "skill": "gustar",
+              "what": "how it works"
+            },
+            {
+              "skill": "x"
+            }
+          ],
+          "profile": {
+            "strengths": "- Accents",
+            "mine": "changed"
+          },
+          "notes": [
+            {
+              "skill": "gustar",
+              "lines": [
+                "me gusta"
+              ]
+            },
+            {
+              "skill": "gustar",
+              "lines": []
+            }
+          ]
+        }
+      },
+      "expect": {
+        "mem": {
+          "title": "Preterite",
+          "summary": "Did it.",
+          "skills": [
+            "verb.indefinido"
+          ],
+          "taught": [
+            {
+              "skill": "gustar",
+              "what": "how it works"
+            }
+          ],
+          "notes": [
+            {
+              "skill": "gustar",
+              "lines": [
+                "me gusta"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "strengths": "- Accents",
+          "working": "",
+          "mistakes": "",
+          "taught": "",
+          "next": "",
+          "learn": "",
+          "mine": "I like maps"
+        }
+      }
+    },
+    {
+      "ask": "readMemory",
+      "args": {
+        "profile": {},
+        "answer": {
+          "title": "no profile"
+        }
+      },
+      "expect": null
+    },
+    {
+      "ask": "note",
+      "args": {
+        "text": "",
+        "skill": "gustar",
+        "status": "reteach",
+        "lines": [
+          "Mixed up me and mi. "
+        ],
+        "day": "2026-12-01",
+        "link": "2026-12-01 1405 T"
+      },
+      "expect": "# gustar-type verbs\n\nSkill id: `gustar` · teach again from scratch\n\n**Rule:** The thing liked is the subject: me gusta el libro, me gustan los libros, me duele la cabeza.\n\n## Notes\n\n- 2026-12-01: Mixed up me and mi. ([[2026-12-01 1405 T]])\n"
+    },
+    {
+      "ask": "note",
+      "args": {
+        "text": "# Mine\n\n## Notes\n\n- old\n",
+        "skill": "gustar",
+        "status": "taught",
+        "lines": [
+          "a",
+          "b"
+        ],
+        "day": "2026-12-02",
+        "link": ""
+      },
+      "expect": "# Mine\n\n## Notes\n\n- 2026-12-02: a\n- 2026-12-02: b\n- old\n"
+    },
+    {
+      "ask": "parseGuide",
+      "args": {
+        "slug": "mi-blog",
+        "text": "---\ntitle: Blog\nenglish: Blog post\ngroup: Personal\nregister: informal\nmatches: [blog]\n---\n\n## Structure\n1. **Title**\n2) Greeting\n\n## Rules\n- Use *tú*\n\n## Sentence stems\n### Start\n- Hola a todos · Hi everyone [gustar]\n- ¿Sabes? · You know? [nope]\n\n## Exemplar\n> Write a blog\n\nHola.\n\n### Why it works\n- short\n\n## My own\ntext\n"
+      },
+      "expect": {
+        "slug": "mi-blog",
+        "title": "Blog",
+        "english": "Blog post",
+        "group": "personal",
+        "register": "informal",
+        "matches": [
+          "blog"
+        ],
+        "structure": [
+          "**Title**",
+          "Greeting"
+        ],
+        "rules": [
+          "Use *tú*"
+        ],
+        "vocab": [],
+        "stems": [
+          {
+            "title": "Start",
+            "items": [
+              {
+                "es": "Hola a todos",
+                "en": "Hi everyone",
+                "skill": "gustar"
+              },
+              {
+                "es": "¿Sabes?",
+                "en": "You know? [nope]",
+                "skill": ""
+              }
+            ]
+          }
+        ],
+        "exemplar": {
+          "prompt": "Write a blog",
+          "text": "Hola.",
+          "notes": [
+            "short"
+          ]
+        },
+        "more": [
+          {
+            "title": "My own",
+            "text": "text"
+          }
+        ]
+      }
+    },
+    {
+      "ask": "conventions",
+      "args": {
+        "guide": {
+          "title": "Blog",
+          "english": "Blog post",
+          "register": "informal",
+          "structure": [
+            "**Title**"
+          ],
+          "rules": [
+            "Use *tú*"
+          ]
+        }
+      },
+      "expect": "Blog (Blog post), register: informal\nStructure:\n- Title\nRules:\n- Use tú"
+    },
+    {
+      "ask": "addCards",
+      "args": {
+        "spanish": true,
+        "day": "2026-12-01",
+        "text": "# mine\nflip: true\ncards:\n  # first\n  - id: maleta\n    front: la maleta # keep\n    back: suitcase\nsources: []\n",
+        "cards": [
+          {
+            "front": "La maleta",
+            "back": "luggage",
+            "tags": [
+              "sustantivo",
+              "homework"
+            ],
+            "example": "Hago la maleta."
+          },
+          {
+            "front": "el gato",
+            "back": "cat",
+            "tags": []
+          }
+        ]
+      },
+      "expect": {
+        "text": "# mine\nflip: true\ncards:\n  # first\n  - id: maleta\n    front: la maleta # keep\n    back: suitcase\n  - id: maleta-2\n    front: La maleta\n    back: luggage\n    tags: [pos::sustantivo]\n    example: Hago la maleta.\n    added: 2026-12-01\n  - id: gato\n    front: el gato\n    back: cat\n    added: 2026-12-01\nsources: []\n",
+        "ids": [
+          "maleta-2",
+          "gato"
+        ]
+      }
+    },
+    {
+      "ask": "addCards",
+      "args": {
+        "spanish": false,
+        "day": "",
+        "text": "cards: [",
+        "cards": [
+          {
+            "front": "a",
+            "back": "b"
+          }
+        ]
+      },
+      "expect": {
+        "error": "the deck doesn't parse: Flow sequence in block collection must be sufficiently indented and end with a ]"
+      }
+    },
+    {
+      "ask": "noSuchRule",
+      "args": {},
+      "expect": {
+        "error": "no such Spanish rule: noSuchRule"
+      }
+    }
+  ]
+}

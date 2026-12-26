@@ -16,11 +16,6 @@ final class SpanishPaperTests: XCTestCase {
     func testAPaperIsDrawnPersonalThenMediaUnwrittenAndTeachersFirst() {
         let guides = [guide("Correo informal", "personal", ["correo electrónico", "email"]), guide("Correo formal", "professional", ["correo electrónico", "email"]),
                       guide("Blog", "personal", ["blog"]), guide("Diario", "personal", ["diario"]), guide("Artículo", "mass media", ["artículo"]), guide("Folleto", "mass media", ["folleto"])]
-        func k(_ p: SpanishGrade.Prompt) -> [Bool] { let x = SpanishPaper.kinds(p, guides: guides); return [x.personal, x.media] }
-        XCTAssertEqual(k(prompt("x", "", ["blog"])), [true, false])
-        XCTAssertEqual(k(prompt("x", "", ["artículo", "folleto"])), [false, true])
-        XCTAssertEqual(k(prompt("x", "", ["correo electrónico"])), [true, true], "an email can be either")
-        XCTAssertEqual(k(prompt("x", "", [])), [true, true], "no types named: either")
         let ps = [prompt("b1", "U1", ["blog"]), prompt("b2", "U1", ["diario"]), prompt("b3", "U2", ["blog"]), prompt("b4", "U3", ["diario"], "claude"),
                   prompt("m1", "U1", ["artículo"]), prompt("m2", "U2", ["folleto"]), prompt("m3", "U3", ["artículo"], "claude"), prompt("m4", "U4", ["folleto"])]
         let pieces = [SpanishGrade.PieceInfo(path: "w.md", prompt: "b3", written: "2026-12-01", words: 80, total: 10)]
