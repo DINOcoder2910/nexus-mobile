@@ -4,6 +4,7 @@ import XCTest
 /// Ideas (nexus docs/data-format.md "Ideas"): the file as the laptop writes it, the To-do list carried over with the laptop's ids, the
 /// edits, grouping, the batch prompt and Claude's answer, the quoting the laptop's yaml package uses, and folding a conflict copy.
 final class IdeasTests: XCTestCase {
+    let fence = "\u{60}\u{60}\u{60}"
     /// What the laptop's serializeIdeas wrote (renderer/src/ideas.js, the yaml package).
     let laptop = """
     # Ideas: anything you want to do or try. Claude sorts new ones into topics in batches; what you wrote stays in "text".
@@ -95,7 +96,8 @@ final class IdeasTests: XCTestCase {
         // dev/unit-ideas.mjs computes these with the laptop's wordsId
         XCTAssertEqual(Ideas.wordsId("Learn  to juggle"), Ideas.wordsId("learn to JUGGLE"))
         XCTAssertEqual(Ideas.wordsId("a"), "w" + String(UInt32(0xe40c292c), radix: 36).leftPad(7))
-        XCTAssertTrue(Ideas.newId(taken: []).hasPrefix("i"))
+        let new = Ideas.add([], "bread", today: nil, now: nil, from: nil)[0].id
+        XCTAssertTrue(new.hasPrefix("i") && new.count == 8, new)
     }
 
     func testEdits() {
@@ -155,7 +157,7 @@ final class IdeasTests: XCTestCase {
         let (batch, prompt) = Ideas.organisePrompt(items)
         XCTAssertEqual(batch, ["n1", "n2"])
         XCTAssertTrue(prompt.hasPrefix("(Nexus ideas sort)\n\nTopics so far, with their ideas (id: title):\n## Nexus\n- old: Planner week view\n\nNew ideas to sort (id: what the user wrote):\n- n1: um a week view\n- n2: run a 10k"))
-        let reply = "Here:\n" + Ideas.fence + "json\n{\"ideas\": [{\"id\": \"n1\", \"title\": \"A week view\", \"note\": \"\", \"topic\": \"nexus\", \"kind\": \"nexus\", \"same_as\": \"old\"}, {\"id\": \"n2\", \"title\": \"Run a 10k\", \"note\": \"\", \"topic\": \"Health\", \"kind\": \"LIFE\", \"same_as\": \"n2\"}, {\"id\": \"zz\", \"title\": \"x\", \"note\": \"\", \"topic\": \"x\", \"kind\": \"other\", \"same_as\": \"\"}]}\n" + Ideas.fence
+        let reply = "Here:\n" + fence + "json\n{\"ideas\": [{\"id\": \"n1\", \"title\": \"A week view\", \"note\": \"\", \"topic\": \"nexus\", \"kind\": \"nexus\", \"same_as\": \"old\"}, {\"id\": \"n2\", \"title\": \"Run a 10k\", \"note\": \"\", \"topic\": \"Health\", \"kind\": \"LIFE\", \"same_as\": \"n2\"}, {\"id\": \"zz\", \"title\": \"x\", \"note\": \"\", \"topic\": \"x\", \"kind\": \"other\", \"same_as\": \"\"}]}\n" + fence
         let sorted = Ideas.readReply(reply)!
         XCTAssertEqual(sorted.count, 3)
         let out = Ideas.applyOrganise(items, sorted, batch: batch, today: "2026-11-13", now: "T")

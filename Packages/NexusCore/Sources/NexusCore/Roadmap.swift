@@ -24,7 +24,7 @@ public enum Roadmap {
 
     /// one of an ask's keys as plain text (nil when not there or empty)
     public static func get(_ x: Idea, _ key: String) -> String? {
-        guard let e = x.extra.first(where: { $0.key == key }) else { return nil }
+        guard let e = x.extra.first(where: { $0.key == key }), e.yaml != "null" else { return nil }
         let v: String
         if let s = (try? Yams.load(yaml: e.yaml)) as? String { v = s } else if let d = (try? Yams.load(yaml: e.yaml)) as? Date {
             let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC"); v = f.string(from: d)

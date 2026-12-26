@@ -1991,6 +1991,1019 @@ public func FfiConverterTypeReplyReader_lower(_ value: ReplyReader) -> UInt64 {
 
 
 
+public struct CaptureName: Equatable, Hashable {
+    public var id: String
+    public var name: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CaptureName: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCaptureName: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CaptureName {
+        return
+            try CaptureName(
+                id: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CaptureName, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCaptureName_lift(_ buf: RustBuffer) throws -> CaptureName {
+    return try FfiConverterTypeCaptureName.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCaptureName_lower(_ value: CaptureName) -> RustBuffer {
+    return FfiConverterTypeCaptureName.lower(value)
+}
+
+
+public struct CapturedKind: Equatable, Hashable {
+    public var idea: Bool
+    public var text: String
+    public var said: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(idea: Bool, text: String, said: Bool) {
+        self.idea = idea
+        self.text = text
+        self.said = said
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CapturedKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCapturedKind: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CapturedKind {
+        return
+            try CapturedKind(
+                idea: FfiConverterBool.read(from: &buf), 
+                text: FfiConverterString.read(from: &buf), 
+                said: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CapturedKind, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.idea, into: &buf)
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterBool.write(value.said, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCapturedKind_lift(_ buf: RustBuffer) throws -> CapturedKind {
+    return try FfiConverterTypeCapturedKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCapturedKind_lower(_ value: CapturedKind) -> RustBuffer {
+    return FfiConverterTypeCapturedKind.lower(value)
+}
+
+
+public struct CapturedProject: Equatable, Hashable {
+    public var project: String?
+    public var ask: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(project: String?, ask: Bool) {
+        self.project = project
+        self.ask = ask
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CapturedProject: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCapturedProject: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CapturedProject {
+        return
+            try CapturedProject(
+                project: FfiConverterOptionString.read(from: &buf), 
+                ask: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CapturedProject, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.project, into: &buf)
+        FfiConverterBool.write(value.ask, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCapturedProject_lift(_ buf: RustBuffer) throws -> CapturedProject {
+    return try FfiConverterTypeCapturedProject.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCapturedProject_lower(_ value: CapturedProject) -> RustBuffer {
+    return FfiConverterTypeCapturedProject.lower(value)
+}
+
+
+/**
+ * A key Nexus doesn't know, with its value as YAML the way it stands after the colon.
+ */
+public struct IdeaExtra: Equatable, Hashable {
+    public var key: String
+    public var yaml: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(key: String, yaml: String) {
+        self.key = key
+        self.yaml = yaml
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeaExtra: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaExtra: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaExtra {
+        return
+            try IdeaExtra(
+                key: FfiConverterString.read(from: &buf), 
+                yaml: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeaExtra, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.key, into: &buf)
+        FfiConverterString.write(value.yaml, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaExtra_lift(_ buf: RustBuffer) throws -> IdeaExtra {
+    return try FfiConverterTypeIdeaExtra.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaExtra_lower(_ value: IdeaExtra) -> RustBuffer {
+    return FfiConverterTypeIdeaExtra.lower(value)
+}
+
+
+public struct IdeaGroups: Equatable, Hashable {
+    public var waiting: [UInt32]
+    public var topics: [IdeaTopic]
+    public var done: [IdeaRow]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(waiting: [UInt32], topics: [IdeaTopic], done: [IdeaRow]) {
+        self.waiting = waiting
+        self.topics = topics
+        self.done = done
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeaGroups: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaGroups: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaGroups {
+        return
+            try IdeaGroups(
+                waiting: FfiConverterSequenceUInt32.read(from: &buf), 
+                topics: FfiConverterSequenceTypeIdeaTopic.read(from: &buf), 
+                done: FfiConverterSequenceTypeIdeaRow.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeaGroups, into buf: inout [UInt8]) {
+        FfiConverterSequenceUInt32.write(value.waiting, into: &buf)
+        FfiConverterSequenceTypeIdeaTopic.write(value.topics, into: &buf)
+        FfiConverterSequenceTypeIdeaRow.write(value.done, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaGroups_lift(_ buf: RustBuffer) throws -> IdeaGroups {
+    return try FfiConverterTypeIdeaGroups.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaGroups_lower(_ value: IdeaGroups) -> RustBuffer {
+    return FfiConverterTypeIdeaGroups.lower(value)
+}
+
+
+/**
+ * The keys that decide where an idea shows.
+ */
+public struct IdeaHead: Equatable, Hashable {
+    public var id: String
+    public var topic: String?
+    public var screen: String?
+    public var added: String?
+    public var organised: String?
+    public var sameAs: String?
+    public var who: String?
+    public var done: String?
+    public var edited: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, topic: String?, screen: String?, added: String?, organised: String?, sameAs: String?, who: String?, done: String?, edited: String?) {
+        self.id = id
+        self.topic = topic
+        self.screen = screen
+        self.added = added
+        self.organised = organised
+        self.sameAs = sameAs
+        self.who = who
+        self.done = done
+        self.edited = edited
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeaHead: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaHead: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaHead {
+        return
+            try IdeaHead(
+                id: FfiConverterString.read(from: &buf), 
+                topic: FfiConverterOptionString.read(from: &buf), 
+                screen: FfiConverterOptionString.read(from: &buf), 
+                added: FfiConverterOptionString.read(from: &buf), 
+                organised: FfiConverterOptionString.read(from: &buf), 
+                sameAs: FfiConverterOptionString.read(from: &buf), 
+                who: FfiConverterOptionString.read(from: &buf), 
+                done: FfiConverterOptionString.read(from: &buf), 
+                edited: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeaHead, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterOptionString.write(value.topic, into: &buf)
+        FfiConverterOptionString.write(value.screen, into: &buf)
+        FfiConverterOptionString.write(value.added, into: &buf)
+        FfiConverterOptionString.write(value.organised, into: &buf)
+        FfiConverterOptionString.write(value.sameAs, into: &buf)
+        FfiConverterOptionString.write(value.who, into: &buf)
+        FfiConverterOptionString.write(value.done, into: &buf)
+        FfiConverterOptionString.write(value.edited, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaHead_lift(_ buf: RustBuffer) throws -> IdeaHead {
+    return try FfiConverterTypeIdeaHead.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaHead_lower(_ value: IdeaHead) -> RustBuffer {
+    return FfiConverterTypeIdeaHead.lower(value)
+}
+
+
+public struct IdeaNew: Equatable, Hashable {
+    public var today: String?
+    public var now: String?
+    public var from: String?
+    public var file: String?
+    public var screen: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(today: String?, now: String?, from: String?, file: String?, screen: String?) {
+        self.today = today
+        self.now = now
+        self.from = from
+        self.file = file
+        self.screen = screen
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeaNew: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaNew: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaNew {
+        return
+            try IdeaNew(
+                today: FfiConverterOptionString.read(from: &buf), 
+                now: FfiConverterOptionString.read(from: &buf), 
+                from: FfiConverterOptionString.read(from: &buf), 
+                file: FfiConverterOptionString.read(from: &buf), 
+                screen: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeaNew, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.today, into: &buf)
+        FfiConverterOptionString.write(value.now, into: &buf)
+        FfiConverterOptionString.write(value.from, into: &buf)
+        FfiConverterOptionString.write(value.file, into: &buf)
+        FfiConverterOptionString.write(value.screen, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaNew_lift(_ buf: RustBuffer) throws -> IdeaNew {
+    return try FfiConverterTypeIdeaNew.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaNew_lower(_ value: IdeaNew) -> RustBuffer {
+    return FfiConverterTypeIdeaNew.lower(value)
+}
+
+
+public struct IdeaRecord: Equatable, Hashable {
+    public var id: String
+    public var text: String
+    public var title: String?
+    public var note: String?
+    public var topic: String?
+    public var kind: String?
+    public var screen: String?
+    public var file: String?
+    public var added: String?
+    public var from: String?
+    public var organised: String?
+    public var sameAs: String?
+    public var who: String?
+    public var sent: String?
+    public var reply: String?
+    public var done: String?
+    public var edited: String?
+    public var extra: [IdeaExtra]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, text: String, title: String?, note: String?, topic: String?, kind: String?, screen: String?, file: String?, added: String?, from: String?, organised: String?, sameAs: String?, who: String?, sent: String?, reply: String?, done: String?, edited: String?, extra: [IdeaExtra]) {
+        self.id = id
+        self.text = text
+        self.title = title
+        self.note = note
+        self.topic = topic
+        self.kind = kind
+        self.screen = screen
+        self.file = file
+        self.added = added
+        self.from = from
+        self.organised = organised
+        self.sameAs = sameAs
+        self.who = who
+        self.sent = sent
+        self.reply = reply
+        self.done = done
+        self.edited = edited
+        self.extra = extra
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeaRecord: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaRecord: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaRecord {
+        return
+            try IdeaRecord(
+                id: FfiConverterString.read(from: &buf), 
+                text: FfiConverterString.read(from: &buf), 
+                title: FfiConverterOptionString.read(from: &buf), 
+                note: FfiConverterOptionString.read(from: &buf), 
+                topic: FfiConverterOptionString.read(from: &buf), 
+                kind: FfiConverterOptionString.read(from: &buf), 
+                screen: FfiConverterOptionString.read(from: &buf), 
+                file: FfiConverterOptionString.read(from: &buf), 
+                added: FfiConverterOptionString.read(from: &buf), 
+                from: FfiConverterOptionString.read(from: &buf), 
+                organised: FfiConverterOptionString.read(from: &buf), 
+                sameAs: FfiConverterOptionString.read(from: &buf), 
+                who: FfiConverterOptionString.read(from: &buf), 
+                sent: FfiConverterOptionString.read(from: &buf), 
+                reply: FfiConverterOptionString.read(from: &buf), 
+                done: FfiConverterOptionString.read(from: &buf), 
+                edited: FfiConverterOptionString.read(from: &buf), 
+                extra: FfiConverterSequenceTypeIdeaExtra.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeaRecord, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterOptionString.write(value.title, into: &buf)
+        FfiConverterOptionString.write(value.note, into: &buf)
+        FfiConverterOptionString.write(value.topic, into: &buf)
+        FfiConverterOptionString.write(value.kind, into: &buf)
+        FfiConverterOptionString.write(value.screen, into: &buf)
+        FfiConverterOptionString.write(value.file, into: &buf)
+        FfiConverterOptionString.write(value.added, into: &buf)
+        FfiConverterOptionString.write(value.from, into: &buf)
+        FfiConverterOptionString.write(value.organised, into: &buf)
+        FfiConverterOptionString.write(value.sameAs, into: &buf)
+        FfiConverterOptionString.write(value.who, into: &buf)
+        FfiConverterOptionString.write(value.sent, into: &buf)
+        FfiConverterOptionString.write(value.reply, into: &buf)
+        FfiConverterOptionString.write(value.done, into: &buf)
+        FfiConverterOptionString.write(value.edited, into: &buf)
+        FfiConverterSequenceTypeIdeaExtra.write(value.extra, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaRecord_lift(_ buf: RustBuffer) throws -> IdeaRecord {
+    return try FfiConverterTypeIdeaRecord.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaRecord_lower(_ value: IdeaRecord) -> RustBuffer {
+    return FfiConverterTypeIdeaRecord.lower(value)
+}
+
+
+public struct IdeaRow: Equatable, Hashable {
+    public var at: UInt32
+    public var repeats: [UInt32]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(at: UInt32, repeats: [UInt32]) {
+        self.at = at
+        self.repeats = repeats
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeaRow: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaRow: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaRow {
+        return
+            try IdeaRow(
+                at: FfiConverterUInt32.read(from: &buf), 
+                repeats: FfiConverterSequenceUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeaRow, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.at, into: &buf)
+        FfiConverterSequenceUInt32.write(value.repeats, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaRow_lift(_ buf: RustBuffer) throws -> IdeaRow {
+    return try FfiConverterTypeIdeaRow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaRow_lower(_ value: IdeaRow) -> RustBuffer {
+    return FfiConverterTypeIdeaRow.lower(value)
+}
+
+
+/**
+ * One idea of Claude's answer, as said.
+ */
+public struct IdeaSorted: Equatable, Hashable {
+    public var id: String
+    public var title: String
+    public var note: String
+    public var topic: String
+    public var kind: String
+    public var sameAs: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, title: String, note: String, topic: String, kind: String, sameAs: String) {
+        self.id = id
+        self.title = title
+        self.note = note
+        self.topic = topic
+        self.kind = kind
+        self.sameAs = sameAs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeaSorted: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaSorted: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaSorted {
+        return
+            try IdeaSorted(
+                id: FfiConverterString.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf), 
+                note: FfiConverterString.read(from: &buf), 
+                topic: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterString.read(from: &buf), 
+                sameAs: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeaSorted, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterString.write(value.note, into: &buf)
+        FfiConverterString.write(value.topic, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterString.write(value.sameAs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaSorted_lift(_ buf: RustBuffer) throws -> IdeaSorted {
+    return try FfiConverterTypeIdeaSorted.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaSorted_lower(_ value: IdeaSorted) -> RustBuffer {
+    return FfiConverterTypeIdeaSorted.lower(value)
+}
+
+
+public struct IdeaTopic: Equatable, Hashable {
+    public var name: String
+    public var rows: [IdeaRow]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, rows: [IdeaRow]) {
+        self.name = name
+        self.rows = rows
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeaTopic: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaTopic: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaTopic {
+        return
+            try IdeaTopic(
+                name: FfiConverterString.read(from: &buf), 
+                rows: FfiConverterSequenceTypeIdeaRow.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeaTopic, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterSequenceTypeIdeaRow.write(value.rows, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaTopic_lift(_ buf: RustBuffer) throws -> IdeaTopic {
+    return try FfiConverterTypeIdeaTopic.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaTopic_lower(_ value: IdeaTopic) -> RustBuffer {
+    return FfiConverterTypeIdeaTopic.lower(value)
+}
+
+
+/**
+ * The words and numbers both apps share.
+ */
+public struct IdeaWords: Equatable, Hashable {
+    public var file: String
+    public var todoFile: String
+    public var kinds: [String]
+    public var kindLabels: [String]
+    public var who: [String]
+    public var batchMax: UInt32
+    public var batchAt: UInt32
+    public var quietMs: Int64
+    public var feedbackTopic: String
+    public var sortModel: String
+    public var workModel: String
+    public var organiseSystem: String
+    public var organiseShape: String
+    public var workSystem: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(file: String, todoFile: String, kinds: [String], kindLabels: [String], who: [String], batchMax: UInt32, batchAt: UInt32, quietMs: Int64, feedbackTopic: String, sortModel: String, workModel: String, organiseSystem: String, organiseShape: String, workSystem: String) {
+        self.file = file
+        self.todoFile = todoFile
+        self.kinds = kinds
+        self.kindLabels = kindLabels
+        self.who = who
+        self.batchMax = batchMax
+        self.batchAt = batchAt
+        self.quietMs = quietMs
+        self.feedbackTopic = feedbackTopic
+        self.sortModel = sortModel
+        self.workModel = workModel
+        self.organiseSystem = organiseSystem
+        self.organiseShape = organiseShape
+        self.workSystem = workSystem
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeaWords: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaWords: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaWords {
+        return
+            try IdeaWords(
+                file: FfiConverterString.read(from: &buf), 
+                todoFile: FfiConverterString.read(from: &buf), 
+                kinds: FfiConverterSequenceString.read(from: &buf), 
+                kindLabels: FfiConverterSequenceString.read(from: &buf), 
+                who: FfiConverterSequenceString.read(from: &buf), 
+                batchMax: FfiConverterUInt32.read(from: &buf), 
+                batchAt: FfiConverterUInt32.read(from: &buf), 
+                quietMs: FfiConverterInt64.read(from: &buf), 
+                feedbackTopic: FfiConverterString.read(from: &buf), 
+                sortModel: FfiConverterString.read(from: &buf), 
+                workModel: FfiConverterString.read(from: &buf), 
+                organiseSystem: FfiConverterString.read(from: &buf), 
+                organiseShape: FfiConverterString.read(from: &buf), 
+                workSystem: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeaWords, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.file, into: &buf)
+        FfiConverterString.write(value.todoFile, into: &buf)
+        FfiConverterSequenceString.write(value.kinds, into: &buf)
+        FfiConverterSequenceString.write(value.kindLabels, into: &buf)
+        FfiConverterSequenceString.write(value.who, into: &buf)
+        FfiConverterUInt32.write(value.batchMax, into: &buf)
+        FfiConverterUInt32.write(value.batchAt, into: &buf)
+        FfiConverterInt64.write(value.quietMs, into: &buf)
+        FfiConverterString.write(value.feedbackTopic, into: &buf)
+        FfiConverterString.write(value.sortModel, into: &buf)
+        FfiConverterString.write(value.workModel, into: &buf)
+        FfiConverterString.write(value.organiseSystem, into: &buf)
+        FfiConverterString.write(value.organiseShape, into: &buf)
+        FfiConverterString.write(value.workSystem, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaWords_lift(_ buf: RustBuffer) throws -> IdeaWords {
+    return try FfiConverterTypeIdeaWords.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaWords_lower(_ value: IdeaWords) -> RustBuffer {
+    return FfiConverterTypeIdeaWords.lower(value)
+}
+
+
+public struct IdeasBatch: Equatable, Hashable {
+    public var batch: [String]
+    public var prompt: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(batch: [String], prompt: String) {
+        self.batch = batch
+        self.prompt = prompt
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeasBatch: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeasBatch: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeasBatch {
+        return
+            try IdeasBatch(
+                batch: FfiConverterSequenceString.read(from: &buf), 
+                prompt: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeasBatch, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.batch, into: &buf)
+        FfiConverterString.write(value.prompt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeasBatch_lift(_ buf: RustBuffer) throws -> IdeasBatch {
+    return try FfiConverterTypeIdeasBatch.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeasBatch_lower(_ value: IdeasBatch) -> RustBuffer {
+    return FfiConverterTypeIdeasBatch.lower(value)
+}
+
+
+public struct IdeasOrganised: Equatable, Hashable {
+    public var items: [IdeaRecord]
+    public var sorted: UInt32
+    public var topics: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(items: [IdeaRecord], sorted: UInt32, topics: [String]) {
+        self.items = items
+        self.sorted = sorted
+        self.topics = topics
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeasOrganised: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeasOrganised: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeasOrganised {
+        return
+            try IdeasOrganised(
+                items: FfiConverterSequenceTypeIdeaRecord.read(from: &buf), 
+                sorted: FfiConverterUInt32.read(from: &buf), 
+                topics: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeasOrganised, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeIdeaRecord.write(value.items, into: &buf)
+        FfiConverterUInt32.write(value.sorted, into: &buf)
+        FfiConverterSequenceString.write(value.topics, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeasOrganised_lift(_ buf: RustBuffer) throws -> IdeasOrganised {
+    return try FfiConverterTypeIdeasOrganised.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeasOrganised_lower(_ value: IdeasOrganised) -> RustBuffer {
+    return FfiConverterTypeIdeasOrganised.lower(value)
+}
+
+
+/**
+ * `line`: where the file doesn't read as YAML (none: it reads, and isn't a list of ideas).
+ */
+public struct IdeasRead: Equatable, Hashable {
+    public var items: [IdeaRecord]
+    public var error: String?
+    public var line: UInt32?
+    public var fromTodo: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(items: [IdeaRecord], error: String?, line: UInt32?, fromTodo: Bool) {
+        self.items = items
+        self.error = error
+        self.line = line
+        self.fromTodo = fromTodo
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdeasRead: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeasRead: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeasRead {
+        return
+            try IdeasRead(
+                items: FfiConverterSequenceTypeIdeaRecord.read(from: &buf), 
+                error: FfiConverterOptionString.read(from: &buf), 
+                line: FfiConverterOptionUInt32.read(from: &buf), 
+                fromTodo: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdeasRead, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeIdeaRecord.write(value.items, into: &buf)
+        FfiConverterOptionString.write(value.error, into: &buf)
+        FfiConverterOptionUInt32.write(value.line, into: &buf)
+        FfiConverterBool.write(value.fromTodo, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeasRead_lift(_ buf: RustBuffer) throws -> IdeasRead {
+    return try FfiConverterTypeIdeasRead.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeasRead_lower(_ value: IdeasRead) -> RustBuffer {
+    return FfiConverterTypeIdeasRead.lower(value)
+}
+
+
 /**
  * The whole check: one entry a line (None for a blank line), the first slip's line, the first equation's solutions.
  */
@@ -3000,6 +4013,109 @@ public func FfiConverterTypeBackendError_lower(_ value: BackendError) -> RustBuf
     return FfiConverterTypeBackendError.lower(value)
 }
 
+
+/**
+ * One change to one idea.
+ */
+
+public enum IdeaEdit: Equatable, Hashable {
+    
+    case rename(title: String
+    )
+    case who(who: String?
+    )
+    case sent(today: String, reply: String?
+    )
+    case tick(today: String
+    )
+    case unmerge
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension IdeaEdit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdeaEdit: FfiConverterRustBuffer {
+    typealias SwiftType = IdeaEdit
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdeaEdit {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .rename(title: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .who(who: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        case 3: return .sent(today: try FfiConverterString.read(from: &buf), reply: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        case 4: return .tick(today: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 5: return .unmerge
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: IdeaEdit, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .rename(title):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(title, into: &buf)
+            
+        
+        case let .who(who):
+            writeInt(&buf, Int32(2))
+            FfiConverterOptionString.write(who, into: &buf)
+            
+        
+        case let .sent(today,reply):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(today, into: &buf)
+            FfiConverterOptionString.write(reply, into: &buf)
+            
+        
+        case let .tick(today):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(today, into: &buf)
+            
+        
+        case .unmerge:
+            writeInt(&buf, Int32(5))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaEdit_lift(_ buf: RustBuffer) throws -> IdeaEdit {
+    return try FfiConverterTypeIdeaEdit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdeaEdit_lower(_ value: IdeaEdit) -> RustBuffer {
+    return FfiConverterTypeIdeaEdit.lower(value)
+}
+
+
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -3123,6 +4239,30 @@ fileprivate struct FfiConverterOptionTypeHostZone: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeIdeaRecord: FfiConverterRustBuffer {
+    typealias SwiftType = IdeaRecord?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeIdeaRecord.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeIdeaRecord.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeMathsLine: FfiConverterRustBuffer {
     typealias SwiftType = MathsLine?
 
@@ -3163,6 +4303,54 @@ fileprivate struct FfiConverterOptionTypePlanSpan: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypePlanSpan.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionSequenceTypeIdeaRecord: FfiConverterRustBuffer {
+    typealias SwiftType = [IdeaRecord]?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterSequenceTypeIdeaRecord.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterSequenceTypeIdeaRecord.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionSequenceTypeIdeaSorted: FfiConverterRustBuffer {
+    typealias SwiftType = [IdeaSorted]?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterSequenceTypeIdeaSorted.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterSequenceTypeIdeaSorted.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -3213,6 +4401,181 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeCaptureName: FfiConverterRustBuffer {
+    typealias SwiftType = [CaptureName]
+
+    public static func write(_ value: [CaptureName], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeCaptureName.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CaptureName] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [CaptureName]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeCaptureName.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeIdeaExtra: FfiConverterRustBuffer {
+    typealias SwiftType = [IdeaExtra]
+
+    public static func write(_ value: [IdeaExtra], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeIdeaExtra.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [IdeaExtra] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [IdeaExtra]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeIdeaExtra.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeIdeaHead: FfiConverterRustBuffer {
+    typealias SwiftType = [IdeaHead]
+
+    public static func write(_ value: [IdeaHead], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeIdeaHead.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [IdeaHead] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [IdeaHead]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeIdeaHead.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeIdeaRecord: FfiConverterRustBuffer {
+    typealias SwiftType = [IdeaRecord]
+
+    public static func write(_ value: [IdeaRecord], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeIdeaRecord.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [IdeaRecord] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [IdeaRecord]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeIdeaRecord.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeIdeaRow: FfiConverterRustBuffer {
+    typealias SwiftType = [IdeaRow]
+
+    public static func write(_ value: [IdeaRow], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeIdeaRow.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [IdeaRow] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [IdeaRow]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeIdeaRow.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeIdeaSorted: FfiConverterRustBuffer {
+    typealias SwiftType = [IdeaSorted]
+
+    public static func write(_ value: [IdeaSorted], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeIdeaSorted.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [IdeaSorted] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [IdeaSorted]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeIdeaSorted.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeIdeaTopic: FfiConverterRustBuffer {
+    typealias SwiftType = [IdeaTopic]
+
+    public static func write(_ value: [IdeaTopic], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeIdeaTopic.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [IdeaTopic] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [IdeaTopic]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeIdeaTopic.read(from: &buf))
         }
         return seq
     }
@@ -4097,6 +5460,237 @@ public func tutorSystemPrompt(name: String, stepsGuide: String?) -> String  {
     )
 })
 }
+public func captureKind(text: String, hasFacts: Bool) -> CapturedKind  {
+    return try!  FfiConverterTypeCapturedKind_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_capture_kind(
+        FfiConverterString.lower(text),
+        FfiConverterBool.lower(hasFacts),uniffiCallStatus
+    )
+})
+}
+public func captureProject(text: String, projects: [CaptureName]) -> CapturedProject  {
+    return try!  FfiConverterTypeCapturedProject_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_capture_project(
+        FfiConverterString.lower(text),
+        FfiConverterSequenceTypeCaptureName.lower(projects),uniffiCallStatus
+    )
+})
+}
+/**
+ * The idea after it (none: nothing changes).
+ */
+public func ideaEdit(idea: IdeaRecord, edit: IdeaEdit, now: String?) -> IdeaRecord?  {
+    return try!  FfiConverterOptionTypeIdeaRecord.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_idea_edit(
+        FfiConverterTypeIdeaRecord_lower(idea),
+        FfiConverterTypeIdeaEdit_lower(edit),
+        FfiConverterOptionString.lower(now),uniffiCallStatus
+    )
+})
+}
+public func ideaGoesToDoor(kind: String?) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_idea_goes_to_door(
+        FfiConverterOptionString.lower(kind),uniffiCallStatus
+    )
+})
+}
+public func ideaIsFeedback(screen: String?, topic: String?) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_idea_is_feedback(
+        FfiConverterOptionString.lower(screen),
+        FfiConverterOptionString.lower(topic),uniffiCallStatus
+    )
+})
+}
+/**
+ * A new idea with an id none of `taken` has (none: nothing was written, and there is no photo).
+ */
+public func ideaNew(taken: [String], text: String, with: IdeaNew) -> IdeaRecord?  {
+    return try!  FfiConverterOptionTypeIdeaRecord.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_idea_new(
+        FfiConverterSequenceString.lower(taken),
+        FfiConverterString.lower(text),
+        FfiConverterTypeIdeaNew_lower(with),uniffiCallStatus
+    )
+})
+}
+public func ideaOriginalShown(text: String, title: String?, note: String?) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_idea_original_shown(
+        FfiConverterString.lower(text),
+        FfiConverterOptionString.lower(title),
+        FfiConverterOptionString.lower(note),uniffiCallStatus
+    )
+})
+}
+/**
+ * a string as the ideas file writes it
+ */
+public func ideaScalar(text: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_idea_scalar(
+        FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+public func ideaWordsId(text: String, prefix: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_idea_words_id(
+        FfiConverterString.lower(text),
+        FfiConverterString.lower(prefix),uniffiCallStatus
+    )
+})
+}
+public func ideaWorkPrompt(idea: IdeaRecord, repeats: [IdeaRecord]) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_idea_work_prompt(
+        FfiConverterTypeIdeaRecord_lower(idea),
+        FfiConverterSequenceTypeIdeaRecord.lower(repeats),uniffiCallStatus
+    )
+})
+}
+public func ideasApplyOrganise(items: [IdeaRecord], reply: [IdeaSorted], batch: [String], today: String, now: String?) -> IdeasOrganised  {
+    return try!  FfiConverterTypeIdeasOrganised_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_apply_organise(
+        FfiConverterSequenceTypeIdeaRecord.lower(items),
+        FfiConverterSequenceTypeIdeaSorted.lower(reply),
+        FfiConverterSequenceString.lower(batch),
+        FfiConverterString.lower(today),
+        FfiConverterOptionString.lower(now),uniffiCallStatus
+    )
+})
+}
+public func ideasCountLine(items: [IdeaHead]) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_count_line(
+        FfiConverterSequenceTypeIdeaHead.lower(items),uniffiCallStatus
+    )
+})
+}
+public func ideasDue(items: [IdeaHead], today: String, nowMs: Int64?) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_due(
+        FfiConverterSequenceTypeIdeaHead.lower(items),
+        FfiConverterString.lower(today),
+        FfiConverterOptionInt64.lower(nowMs),uniffiCallStatus
+    )
+})
+}
+/**
+ * A conflict copy folded in (none: nothing changes).
+ */
+public func ideasFold(items: [IdeaRecord], other: [IdeaRecord]) -> [IdeaRecord]?  {
+    return try!  FfiConverterOptionSequenceTypeIdeaRecord.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_fold(
+        FfiConverterSequenceTypeIdeaRecord.lower(items),
+        FfiConverterSequenceTypeIdeaRecord.lower(other),uniffiCallStatus
+    )
+})
+}
+public func ideasGroup(items: [IdeaHead]) -> IdeaGroups  {
+    return try!  FfiConverterTypeIdeaGroups_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_group(
+        FfiConverterSequenceTypeIdeaHead.lower(items),uniffiCallStatus
+    )
+})
+}
+public func ideasIsConflict(name: String) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_is_conflict(
+        FfiConverterString.lower(name),uniffiCallStatus
+    )
+})
+}
+public func ideasOpenCount(items: [IdeaHead]) -> UInt32  {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_open_count(
+        FfiConverterSequenceTypeIdeaHead.lower(items),uniffiCallStatus
+    )
+})
+}
+public func ideasOpenFeedback(items: [IdeaHead]) -> [UInt32]  {
+    return try!  FfiConverterSequenceUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_open_feedback(
+        FfiConverterSequenceTypeIdeaHead.lower(items),uniffiCallStatus
+    )
+})
+}
+public func ideasOrganisePrompt(items: [IdeaRecord]) -> IdeasBatch  {
+    return try!  FfiConverterTypeIdeasBatch_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_organise_prompt(
+        FfiConverterSequenceTypeIdeaRecord.lower(items),uniffiCallStatus
+    )
+})
+}
+public func ideasParse(text: String?, todo: String?) -> IdeasRead  {
+    return try!  FfiConverterTypeIdeasRead_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_parse(
+        FfiConverterOptionString.lower(text),
+        FfiConverterOptionString.lower(todo),uniffiCallStatus
+    )
+})
+}
+public func ideasReadReply(text: String) -> [IdeaSorted]?  {
+    return try!  FfiConverterOptionSequenceTypeIdeaSorted.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_read_reply(
+        FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+public func ideasSerialize(items: [IdeaRecord]) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_serialize(
+        FfiConverterSequenceTypeIdeaRecord.lower(items),uniffiCallStatus
+    )
+})
+}
+public func ideasSortedLine(n: UInt32, topics: [String]) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_sorted_line(
+        FfiConverterUInt32.lower(n),
+        FfiConverterSequenceString.lower(topics),uniffiCallStatus
+    )
+})
+}
+public func ideasWaitLine(n: UInt32) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_wait_line(
+        FfiConverterUInt32.lower(n),uniffiCallStatus
+    )
+})
+}
+public func ideasWords() -> IdeaWords  {
+    return try!  FfiConverterTypeIdeaWords_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_ideas_words(uniffiCallStatus
+    )
+})
+}
 /**
  * An estimate as written, in minutes (0: none, or not one).
  */
@@ -4279,6 +5873,81 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_system_prompt() != 51894) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_capture_kind() != 17087) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_capture_project() != 3630) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_idea_edit() != 28667) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_idea_goes_to_door() != 4357) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_idea_is_feedback() != 59546) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_idea_new() != 54209) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_idea_original_shown() != 27918) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_idea_scalar() != 8261) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_idea_words_id() != 59480) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_idea_work_prompt() != 23889) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_apply_organise() != 17961) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_count_line() != 15290) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_due() != 58800) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_fold() != 43547) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_group() != 21933) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_is_conflict() != 37669) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_open_count() != 54654) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_open_feedback() != 38870) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_organise_prompt() != 35305) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_parse() != 19452) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_read_reply() != 13222) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_serialize() != 56493) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_sorted_line() != 11989) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_wait_line() != 10252) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_ideas_words() != 49106) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_plan_est_min() != 41436) {

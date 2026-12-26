@@ -61,7 +61,7 @@ public enum TaskFile {
                     t.waitingOn = word(w["on"]) ?? said ?? ""
                     t.waitingSince = word(w["since"])
                 }
-                if let e = raw["every"], c["every"]?.object != nil { (t.every, t.everyRaw) = repeatOf(e) }
+                if let e = c["every"], e.object != nil { t.every = repeatOf(e); t.everyRaw = everyWords(raw["every"]) }
                 t.tickedDays = list(raw["ticked"]).filter(Days.isIso)
                 t.ownSomeday = c["ownSomeday"]?.bool == true
                 t.someday = c["someday"]?.bool == true || (parent?.someday ?? false)
@@ -125,26 +125,18 @@ public enum TaskFile {
     }
 
     /// The repeat as written (`every:`): its rule and its words.
-    static func repeatOf(_ v: JSONValue) -> (Repeat?, String?) {
-        if v.object != nil {
-            let freq = word(v["freq"]) ?? ""
-            let on = list(v["on"])
-            let until = word(v["until"])
-            var parts: [String] = []
-            if !freq.isEmpty { parts.append(freq) }
-            if !on.isEmpty { parts.append("on " + on.joined(separator: ", ")) }
-            if let until { parts.append("until " + until) }
-            return (Repeat(freq: freq.lowercased(), on: on, until: until), parts.joined(separator: " "))
-        }
-        guard let s = word(v) else { return (nil, nil) }
-        // "week on fri until 2026-11-30", "day", "weekdays"
-        var freq = s, on: [String] = [], until: String?
-        if let r = freq.range(of: " until ") { until = String(freq[r.upperBound...]).trimmingCharacters(in: .whitespaces); freq = String(freq[..<r.lowerBound]) }
-        if let r = freq.range(of: " on ") {
-            on = freq[r.upperBound...].split(whereSeparator: { $0 == "," || $0 == " " }).map(String.init)
-            freq = String(freq[..<r.lowerBound])
-        }
-        return (Repeat(freq: freq.trimmingCharacters(in: .whitespaces).lowercased(), on: on, until: until), s)
+    static func repeatOf(_ v: JSONValue) -> Repeat {
+        Repeat(freq: (word(v["freq"]) ?? "").lowercased(), on: list(v["on"]), until: word(v["until"]))
+    }
+    /// The repeat in the words to show: a one-line `every:` as written, else its parts ("week on mon, thu until 2027-01-31").
+    static func everyWords(_ v: JSONValue?) -> String? {
+        guard let v, v.object != nil else { return word(v) }
+        let on = list(v["on"])
+        var parts: [String] = []
+        if let freq = word(v["freq"]), !freq.isEmpty { parts.append(freq) }
+        if !on.isEmpty { parts.append("on " + on.joined(separator: ", ")) }
+        if let until = word(v["until"]) { parts.append("until " + until) }
+        return parts.joined(separator: " ")
     }
 
     /// A small settings file (`nexus.yaml`, `group.yaml`, `workstream.yaml`) as key -> node.

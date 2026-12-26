@@ -742,6 +742,132 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_summarize_steps(RustBuffer steps_
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_system_prompt(RustBuffer name, RustBuffer steps_guide, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_CAPTURE_KIND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_CAPTURE_KIND
+RustBuffer uniffi_nexus_core_ffi_fn_func_capture_kind(RustBuffer text, int8_t has_facts, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_CAPTURE_PROJECT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_CAPTURE_PROJECT
+RustBuffer uniffi_nexus_core_ffi_fn_func_capture_project(RustBuffer text, RustBuffer projects, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_EDIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_EDIT
+RustBuffer uniffi_nexus_core_ffi_fn_func_idea_edit(RustBuffer idea, RustBuffer edit, RustBuffer now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_GOES_TO_DOOR
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_GOES_TO_DOOR
+int8_t uniffi_nexus_core_ffi_fn_func_idea_goes_to_door(RustBuffer kind, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_IS_FEEDBACK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_IS_FEEDBACK
+int8_t uniffi_nexus_core_ffi_fn_func_idea_is_feedback(RustBuffer screen, RustBuffer topic, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_NEW
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_NEW
+RustBuffer uniffi_nexus_core_ffi_fn_func_idea_new(RustBuffer taken, RustBuffer text, RustBuffer with, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_ORIGINAL_SHOWN
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_ORIGINAL_SHOWN
+int8_t uniffi_nexus_core_ffi_fn_func_idea_original_shown(RustBuffer text, RustBuffer title, RustBuffer note, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_SCALAR
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_SCALAR
+RustBuffer uniffi_nexus_core_ffi_fn_func_idea_scalar(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_WORDS_ID
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_WORDS_ID
+RustBuffer uniffi_nexus_core_ffi_fn_func_idea_words_id(RustBuffer text, RustBuffer prefix, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_WORK_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEA_WORK_PROMPT
+RustBuffer uniffi_nexus_core_ffi_fn_func_idea_work_prompt(RustBuffer idea, RustBuffer repeats, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_APPLY_ORGANISE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_APPLY_ORGANISE
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_apply_organise(RustBuffer items, RustBuffer reply, RustBuffer batch, RustBuffer today, RustBuffer now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_COUNT_LINE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_COUNT_LINE
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_count_line(RustBuffer items, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_DUE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_DUE
+int8_t uniffi_nexus_core_ffi_fn_func_ideas_due(RustBuffer items, RustBuffer today, RustBuffer now_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_FOLD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_FOLD
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_fold(RustBuffer items, RustBuffer other, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_GROUP
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_GROUP
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_group(RustBuffer items, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_IS_CONFLICT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_IS_CONFLICT
+int8_t uniffi_nexus_core_ffi_fn_func_ideas_is_conflict(RustBuffer name, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_OPEN_COUNT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_OPEN_COUNT
+uint32_t uniffi_nexus_core_ffi_fn_func_ideas_open_count(RustBuffer items, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_OPEN_FEEDBACK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_OPEN_FEEDBACK
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_open_feedback(RustBuffer items, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_ORGANISE_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_ORGANISE_PROMPT
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_organise_prompt(RustBuffer items, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_PARSE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_PARSE
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_parse(RustBuffer text, RustBuffer todo, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_READ_REPLY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_READ_REPLY
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_read_reply(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_SERIALIZE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_SERIALIZE
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_serialize(RustBuffer items, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_SORTED_LINE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_SORTED_LINE
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_sorted_line(uint32_t n, RustBuffer topics, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_WAIT_LINE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_WAIT_LINE
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_wait_line(uint32_t n, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_WORDS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_IDEAS_WORDS
+RustBuffer uniffi_nexus_core_ffi_fn_func_ideas_words(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PLAN_EST_MIN
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PLAN_EST_MIN
 uint32_t uniffi_nexus_core_ffi_fn_func_plan_est_min(RustBuffer est, RustCallStatus *_Nonnull out_status
@@ -1297,6 +1423,156 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_summarize_steps(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_SYSTEM_PROMPT
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_SYSTEM_PROMPT
 uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_system_prompt(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_CAPTURE_KIND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_CAPTURE_KIND
+uint16_t uniffi_nexus_core_ffi_checksum_func_capture_kind(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_CAPTURE_PROJECT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_CAPTURE_PROJECT
+uint16_t uniffi_nexus_core_ffi_checksum_func_capture_project(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_EDIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_EDIT
+uint16_t uniffi_nexus_core_ffi_checksum_func_idea_edit(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_GOES_TO_DOOR
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_GOES_TO_DOOR
+uint16_t uniffi_nexus_core_ffi_checksum_func_idea_goes_to_door(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_IS_FEEDBACK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_IS_FEEDBACK
+uint16_t uniffi_nexus_core_ffi_checksum_func_idea_is_feedback(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_NEW
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_NEW
+uint16_t uniffi_nexus_core_ffi_checksum_func_idea_new(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_ORIGINAL_SHOWN
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_ORIGINAL_SHOWN
+uint16_t uniffi_nexus_core_ffi_checksum_func_idea_original_shown(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_SCALAR
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_SCALAR
+uint16_t uniffi_nexus_core_ffi_checksum_func_idea_scalar(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_WORDS_ID
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_WORDS_ID
+uint16_t uniffi_nexus_core_ffi_checksum_func_idea_words_id(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_WORK_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEA_WORK_PROMPT
+uint16_t uniffi_nexus_core_ffi_checksum_func_idea_work_prompt(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_APPLY_ORGANISE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_APPLY_ORGANISE
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_apply_organise(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_COUNT_LINE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_COUNT_LINE
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_count_line(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_DUE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_DUE
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_due(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_FOLD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_FOLD
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_fold(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_GROUP
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_GROUP
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_group(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_IS_CONFLICT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_IS_CONFLICT
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_is_conflict(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_OPEN_COUNT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_OPEN_COUNT
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_open_count(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_OPEN_FEEDBACK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_OPEN_FEEDBACK
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_open_feedback(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_ORGANISE_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_ORGANISE_PROMPT
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_organise_prompt(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_PARSE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_PARSE
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_parse(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_READ_REPLY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_READ_REPLY
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_read_reply(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_SERIALIZE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_SERIALIZE
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_serialize(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_SORTED_LINE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_SORTED_LINE
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_sorted_line(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_WAIT_LINE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_WAIT_LINE
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_wait_line(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_WORDS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_IDEAS_WORDS
+uint16_t uniffi_nexus_core_ffi_checksum_func_ideas_words(void
     
 );
 #endif
