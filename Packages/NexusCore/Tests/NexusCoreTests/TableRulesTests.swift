@@ -85,12 +85,16 @@ final class TableRulesTests: XCTestCase {
     func testSums() throws {
         for c in cases("sums") {
             let some = c["rows"]?.array?.compactMap(\.string)
-            let from = some.map { ids in rows.filter { ids.contains(id($0)) } } ?? rows
+            let from = some.map { ids in ids.compactMap { want in rows.first { id($0) == want } } } ?? rows // (one named twice counts twice)
             let ctx = ctx(from), col = try XCTUnwrap(ctx.by[c["col"]?.string ?? ""])
             let got = TableRules.calculate(from, col, c["calc"]?.string, ctx)
             let said: JSONValue = got.map { .object([("words", .string($0.words)), ("value", .string($0.value))]) } ?? .null
             XCTAssertEqual(plain(said), plain(c["expect"]), c["name"]?.string ?? "")
         }
+    }
+
+    func testNumbers() {
+        for c in cases("numbers") { XCTAssertEqual(TableRules.plainNumber(c["n"]?.number ?? .nan), c["expect"]?.string, c["name"]?.string ?? "") }
     }
 
     func rule(_ v: JSONValue?) -> TableRule? {

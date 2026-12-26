@@ -375,7 +375,16 @@ public enum TableRules {
         }
     }
 
-    /// Every word he typed is somewhere in the columns shown.
+    /// The columns a search reads: every one with words in it, hidden or not, and what else is shown (a day, a number, a tick).
+    static func readable<Row>(_ view: TableLook, _ ctx: TableContext<Row>) -> [TableReady<Row>] {
+        ctx.by.values.filter { c in
+            switch c.col.kind {
+            case .date, .number, .yesno: return view.cols.contains(c.col.id)
+            default: return true
+            }
+        }
+    }
+    /// Every word he typed is somewhere in these columns.
     public static func found<Row>(_ row: Row, _ q: String, _ cols: [TableReady<Row>], _ ctx: TableContext<Row>) -> Bool {
         let words = q.lowercased().split(whereSeparator: \.isWhitespace)
         if words.isEmpty { return true }
@@ -528,6 +537,21 @@ public enum TableRules {
     private static func round(_ n: Double, _ by: Double = 10) -> Double { (n * by + 0.5).rounded(.down) / by }
 
     /// The answer as ("Average", "4.5"), or nil.
+    /// A worked out number whose column has no words of its own: thousands apart, two decimals at most, no zeros after them.
+    static func plainNumber(_ n: Double) -> String {
+        let r = (n * 100).rounded(.toNearestOrAwayFromZero) / 100
+        guard r.isFinite, abs(r) < 1e15 else { return JSONValue.format(r) }
+        let cents = Int64((abs(r) * 100).rounded())
+        var whole = String(cents / 100), out = ""
+        while whole.count > 3 {
+            out = "," + whole.suffix(3) + out
+            whole.removeLast(3)
+        }
+        let rest = Int(cents % 100)
+        let end = rest == 0 ? "" : rest % 10 == 0 ? ".\(rest / 10)" : rest < 10 ? ".0\(rest)" : ".\(rest)"
+        return (r < 0 ? "-" : "") + whole + out + end
+    }
+
     public static func calculate<Row>(_ rows: [Row], _ c: TableReady<Row>, _ name: String?, _ ctx: TableContext<Row>) -> (words: String, value: String)? {
         guard let name, !name.isEmpty else { return nil }
         let col = c.col, vals = rows.map(col.get)
@@ -539,7 +563,7 @@ public enum TableRules {
         let has = vals.filter { !$0.isBlank }
         let nums: [Double] = has.compactMap { if case .number(let n) = $0 { return n }; return nil }.sorted()
         let total = nums.reduce(0, +), mid = nums.count / 2
-        func said(_ n: Double?) -> String { n.map { col.say?($0) ?? JSONValue.format($0) } ?? "" }
+        func said(_ n: Double?) -> String { n.map { col.say?($0) ?? plainNumber($0) } ?? "" }
         let dates = name == "earliest" || name == "latest" ? has.compactMap(\.words).sorted() : []
         let v: String
         switch name {
@@ -558,9 +582,9 @@ public enum TableRules {
                 }
             }
             v = String(seen.count)
-        case "sum": v = said(round(total))
-        case "average": v = nums.isEmpty ? "" : said(round(total / Double(nums.count)))
-        case "median": v = nums.isEmpty ? "" : said(round(nums.count % 2 == 1 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2))
+        case "sum": v = said(total)
+        case "average": v = nums.isEmpty ? "" : said(total / Double(nums.count))
+        case "median": v = nums.isEmpty ? "" : said(nums.count % 2 == 1 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2)
         case "min": v = said(nums.first)
         case "max": v = said(nums.last)
         case "earliest": v = dates.first.map(ctx.day) ?? ""
@@ -573,8 +597,8 @@ public enum TableRules {
     // MARK: everything at once
 
     public static func look<Row>(_ rows: [Row], _ view: TableLook, _ ctx: TableContext<Row>, q: String = "") -> TableShown<Row> {
-        let cols = view.cols.compactMap { ctx.by[$0] }
-        let kept = sorted(rows.filter { passes($0, view.filter, ctx) && found($0, q, cols, ctx) }, view.sort, ctx)
+        let cols = view.cols.compactMap { ctx.by[$0] }, reads = readable(view, ctx)
+        let kept = sorted(rows.filter { passes($0, view.filter, ctx) && found($0, q, reads, ctx) }, view.sort, ctx)
         let groups = grouped(kept, view.group.filter { ctx.by[$0.col] != nil }, ctx)
         return TableShown(cols: cols, rows: kept, groups: groups, lines: lines(kept, groups, shut: view.shut))
     }
@@ -582,8 +606,8 @@ public enum TableRules {
     /// When nothing is left: the one condition, or the search, without which something would show; `all` when it takes several together.
     public static func hiding<Row>(_ rows: [Row], _ view: TableLook, _ ctx: TableContext<Row>, q: String = "") -> TableHiding? {
         if rows.isEmpty { return nil }
-        let cols = view.cols.compactMap { ctx.by[$0] }
-        func left(_ f: TableFilter, _ w: String) -> Bool { rows.contains { passes($0, f, ctx) && found($0, w, cols, ctx) } }
+        let reads = readable(view, ctx)
+        func left(_ f: TableFilter, _ w: String) -> Bool { rows.contains { passes($0, f, ctx) && found($0, w, reads, ctx) } }
         if !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && left(view.filter, "") { return .search }
         if !view.filter.any {
             for i in view.filter.rules.indices.reversed() {
