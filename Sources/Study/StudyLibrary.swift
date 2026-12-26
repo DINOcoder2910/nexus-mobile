@@ -348,7 +348,11 @@ extension StudyLibrary {
 
     private func readIndex(_ store: NexusStore, _ w: Workstream) -> [String: SheetIndex.Entry]? {
         let url = indexURL(store, w)
-        let text = FileManager.default.fileExists(atPath: url.path) ? try? FolderAccess.read(url) : nil
+        let text: String?
+        do { text = FileManager.default.fileExists(atPath: url.path) ? try FolderAccess.read(url) : nil } catch {
+            problem = "study/sheets.yaml could not be read (\(error.localizedDescription)), so the notes were not saved."
+            return nil
+        }
         if let idx = SheetIndex.parseStrict(text) { return idx }
         let name = "sheets.broken-\(Days.today())-\(String(Self.now).suffix(6)).yaml"
         do { try FolderAccess.write(url.deletingLastPathComponent().appendingPathComponent(name), text ?? "") } catch {

@@ -185,16 +185,13 @@ final class SheetsTests: XCTestCase {
                                            ms: s(p["ms"]) ?? "", era: s(p["era"]), fileName: s(p["fileName"]) ?? "")
             XCTAssertEqual(StudyUpload.targetPath(root: s(r[0])!, pl, max: i(r[2])), s(r[3]), "\(r[2].text)")
         }
-        for r in rows("newUnitParent") { XCTAssertEqual(StudyUpload.newUnitParent(models[i(r[0])!].model, root: models[i(r[0])!].root), s(r[1])) }
         for r in rows("sameNameFiles") { XCTAssertEqual(StudyUpload.sameNameFiles(models[i(r[0])!].model, s(r[1])!), strs(r[2]), s(r[1])!) }
+        // the share of two texts in common, in percent, from the laptop's threshold up
         for r in rows("shingles") {
-            let a = StudyUpload.shingles(s(r[0])!), b = StudyUpload.shingles(s(r[1])!)
-            XCTAssertEqual(a.count, i(r[2])); XCTAssertEqual(b.count, i(r[3]))
-            XCTAssertEqual(StudyUpload.overlap(a, b), r[4].number ?? -1, accuracy: 1e-9)
-            for x in strs(r[5]) { XCTAssertTrue(a.contains(x), x) }
+            let share = r[4].number ?? 0, few = (i(r[2]) ?? 0) < 25
+            XCTAssertEqual(StudyUpload.nearCopy(s(r[0])!, s(r[1])!), few || share < 0.6 ? nil : Int((share * 100).rounded()))
         }
         let near = g["near"]?.array ?? []
-        XCTAssertEqual(StudyUpload.near, near[0].number); XCTAssertEqual(StudyUpload.minShingles, i(near[1]))
         XCTAssertEqual(StudyUpload.digestMax, i(near[2])); XCTAssertEqual(StudyUpload.pageThin, i(near[3]))
         let props = g["props"]?.array ?? []
         for r in rows("compareCandidates") {
@@ -207,7 +204,6 @@ final class SheetsTests: XCTestCase {
                 prop = p
             }
             XCTAssertEqual(StudyUpload.compareCandidates(models[k].model, root: models[k].root, proposal: prop, fileName: s(r[1])!), strs(r[3]), "\(r[1].text) \(r[2].text)")
-            XCTAssertEqual(StudyUpload.compareCandidates(models[k].model, root: models[k].root, proposal: prop, fileName: s(r[1])!, max: 2), strs(r[4]))
         }
     }
 
@@ -241,21 +237,12 @@ final class SheetsTests: XCTestCase {
             let k = i(r[0])!
             XCTAssertEqual(StudyUpload.focusFolders(models[k].model, root: models[k].root, pages: strs(r[1])), strs(r[2]), "\(r[1].text)")
         }
-        for r in rows("readPrompt") {
-            let o = r[0]
-            let got = StudyUpload.readPrompt(fileName: s(o["fileName"]) ?? "", text: s(o["text"]) ?? "", hint: s(o["hint"]) ?? "", summary: s(o["summary"]) ?? "",
-                                             units: s(o["units"]) ?? "", how: s(o["how"]) ?? "text", pages: i(o["pages"]) ?? 0,
-                                             images: (o["images"]?.array ?? []).compactMap(i), note: s(o["note"]) ?? "")
-            XCTAssertEqual(got, s(r[1]))
-        }
         for r in rows("picturePages") {
             XCTAssertEqual(StudyUpload.picturePages(i(r[0])!, sent: (r[1].array ?? []).compactMap(i), extra: i(r[2])!), (r[3].array ?? []).compactMap(i), "\(r[0].text) \(r[1].text)")
         }
         for r in rows("nextImagePages") {
             XCTAssertEqual(StudyUpload.nextImagePages(i(r[0])!, sent: (r[1].array ?? []).compactMap(i)), (r[2].array ?? []).compactMap(i))
         }
-        XCTAssertEqual(try? JSONValue.parse(StudyUpload.schemaJSON), g["schema"])
-        XCTAssertEqual(StudyUpload.kinds, strs(g["kinds"]))
         XCTAssertEqual(StudySheets.kinds, strs(g["sheetKinds"]))
         XCTAssertEqual(StudySheets.sorts.map(\.id), (g["sorts"]?.object ?? []).map(\.0))
         XCTAssertEqual(StudySheets.sorts.map(\.label), (g["sorts"]?.object ?? []).compactMap { s($0.1) })
@@ -291,11 +278,6 @@ final class SheetsTests: XCTestCase {
             let got = StudyUpload.answerFromText(s(r[0])!)
             XCTAssertEqual(got ?? .null, r[1], s(r[0])!)
         }
-        for r in rows("folderFor") {
-            let k = i(r[1])!
-            let f = StudyUpload.folderFor(strs(r[0]), models[k].model, root: models[k].root)
-            XCTAssertEqual(f.folder, s(r[2]["folder"]), "\(r[0].text)"); XCTAssertEqual(f.multi, r[2]["multi"]?.bool, "\(r[0].text)")
-        }
     }
 
     // MARK: study/sheets.yaml
@@ -310,27 +292,32 @@ final class SheetsTests: XCTestCase {
         SheetIndex.Entry(notes: (e["notes"]?.object ?? []).map { ($0.0, s($0.1) ?? "") }, units: strs(e["units"]), filed: s(e["filed"]) ?? "")
     }
 
+    /// a test's notes: by file, or one for the whole sheet
+    private func notes(_ v: JSONValue?) -> [(String, String)] { v?.object.map { $0.map { ($0.0, s($0.1) ?? "") } } ?? (s(v).map { $0.isEmpty ? [] : [("", $0)] } ?? []) }
+
+    private func known(_ e: SheetIndex.Entry) -> SheetIndex.Entry { var x = e; x.units.removeAll { $0 == "nope" }; return x }
+
     func testSheetIndex() {
         for r in rows("sheetIndex") {
             let text = s(r[0])!
-            XCTAssertEqual(SheetIndex.parseStrict(text), r[1] == .null ? nil : entries(r[1]), text)
-            XCTAssertEqual(SheetIndex.parse(text), entries(r[2]) ?? [:], text)
+            // (a unit that is no code stays in the file, as on the laptop)
+            XCTAssertEqual(SheetIndex.parseStrict(text)?.mapValues(known), r[1] == .null ? nil : entries(r[1]), text)
+            XCTAssertEqual(SheetIndex.parse(text).mapValues(known), entries(r[2]) ?? [:], text)
         }
         for r in rows("sheetIndexText") {
             let idx = entries(r[0]) ?? [:]
             let mine = SheetIndex.serialize(idx)
-            // what the laptop wrote and what this writes read back the same (the laptop's own reader, ported, and Yams)
+            // what the old laptop app wrote reads back the same (the bytes as they are written now: study/upload.json, testUploads)
             XCTAssertEqual(SheetIndex.parse(mine), SheetIndex.parse(s(r[1])!), mine)
             XCTAssertEqual(SheetIndex.parse(mine), idx.filter { !$0.value.notes.filter { !$0.1.isEmpty }.isEmpty || !$0.value.units.isEmpty || !$0.value.filed.isEmpty }, mine)
-            if !mine.contains("\\n") { XCTAssertEqual(mine, s(r[1]), "written as the laptop writes it") }
         }
         for r in rows("merge") {
-            let prev: SheetIndex.Entry? = r[0] == .null ? nil : SheetIndex.Entry(notes: SheetIndex.notesMap(r[0]["notes"]), units: strs(r[0]["units"]), filed: s(r[0]["filed"]) ?? "")
+            let prev: SheetIndex.Entry? = r[0] == .null ? nil : SheetIndex.Entry(notes: notes(r[0]["notes"]), units: strs(r[0]["units"]), filed: s(r[0]["filed"]) ?? "")
             let e = r[1]
             let got = SheetIndex.merge(prev, file: s(e["file"]) ?? "", notes: s(e["notes"]) ?? "", units: strs(e["units"]), filed: s(e["filed"]) ?? "")
             XCTAssertEqual(got, entry(r[2]), "\(r[0].text)")
         }
-        for r in rows("notesText") { XCTAssertEqual(SheetIndex.notesText(SheetIndex.notesMap(r[0])), s(r[1]), r[0].text) }
+        for r in rows("notesText") { XCTAssertEqual(SheetIndex.notesText(notes(r[0])), s(r[1]), r[0].text) }
     }
 
     // MARK: the phone and iPad's own
@@ -347,11 +334,12 @@ final class SheetsTests: XCTestCase {
         XCTAssertEqual(StudySheets.sheetsFor(unit: "R3", in: joined.sheets).map(\.title), ["Cumulative test"])
     }
 
-    func testAnswerFormatCarriesTheSchema() throws {
+    func testTheQuestionIsTheLaptopsWithTheDigest() {
         let f = StudyUpload.answerFormat()
-        XCTAssertTrue(f.contains("```json"))
-        let json = try XCTUnwrap(f.range(of: "{\"type\"").map { String(f[$0.lowerBound...]) })
-        XCTAssertNotNil(try? JSONValue.parse(json))
+        XCTAssertTrue(f.contains("```json") && f.contains("\"unitFolder\""))
+        XCTAssertTrue(StudyUpload.system.hasPrefix("You file a student's practice sheets"))
+        let q = StudyUpload.readPrompt(fileName: "Test.pdf", text: "Section A", hint: "R2.2 ×3", summary: "05 Energetics/", units: "R2.2: Rates", pages: 4, note: "the markscheme")
+        for x in ["(Nexus sheet sort)", "R2.2: Rates", "05 Energetics/", "Pages: 4.", "\"\"\"the markscheme\"\"\"\nTrust that over the file", "R2.2 ×3", "The start of the file:\n\"\"\"\nSection A"] { XCTAssertTrue(q.contains(x), x) }
     }
 
     /// The sample data's chemistry study folder reads as the laptop would: units, a deck with a practice list, sheets with their notes.

@@ -1,0 +1,835 @@
+{
+  "about": "A practice sheet uploaded and a sheet's label, by the laptop's rules asked by name (desktop/backend/src/shared_upload.rs), with a made-up sheets folder; the iPad asks the same (NexusCore StudyUpload.swift, StudySheets.swift).",
+  "cases": [
+    {
+      "ask": "prompt",
+      "args": {
+        "units": "R2.2: Rates",
+        "note": " It is the markscheme "
+      },
+      "expect": {
+        "system": "You file a student's practice sheets into their folder, following its naming convention exactly. You have no tools. Answer with one fenced json block with the fields asked for.",
+        "head": "(Nexus sheet sort) A student is filing a practice sheet into their sheets folder. Decide what it is, which IB Chemistry units it covers, where it belongs and what to call it, following the folder's own naming convention exactly.\n\nThe convention: unit folders like \"05 Reactivity 1 — Energetics\" (number, IB theme and topic) and a \"Multi-Topic Papers\" folder for sheets that span units in different folders.\nInside, one folder per sheet named \"<Title> — <details> · N copies [2025|pre-2025]\": details are level (HL/SL), kind, marks (\"40 mk\"), minutes (\"60 min\"),\npages (\"26 pp\"), and \"no MS\" when there is no markscheme or \"· MS only\" when it is only a markscheme. [2025] = written for the syllabus first assessed\n2025 (codes like S1.2, R2.2; \"Structure\"/\"Reactivity\"); [pre-2025] = the older syllabus (topics numbered 1-11, \"Topic 5\"). The files keep their own names;\na markscheme file ends in \" MS\". If this file is the markscheme (or the paper) of a sheet that is already there, give that existing sheet folder.\nList every unit the sheet covers with the section it is in (a paper with Section A on kinetics and Section B on equilibrium gives both).\nSay unsure (with the reason) only if the file is too unclear to tell what the sheet is or which units it covers; an era you cannot\ntell is not a reason (give era \"unknown\"). Put anything else worth knowing in notes, in one or two short sentences (a question outside the\n2025 syllabus, pages missing, a markscheme for only one section), else leave notes empty. Name each section briefly (\"Section A\", \"Paper 1\").\nIf a sheet already in the folder looks like this same sheet (the same title and details), list it in duplicates with why.\n\nThe syllabus units (code: title):\nR2.2: Rates",
+        "note": "\nThe student knows this sheet and says: \"\"\"It is the markscheme\"\"\"\nTrust that over the file and its name for what it is, its units, level, marks, time and whether it is the paper or the markscheme. Use the rest only for what they did not say. Do not say unsure about anything they told you.",
+        "form": "Answer with one ```json block holding exactly these fields:\n{\"summary\": \"one line: what the file is\", \"title\": \"the sheet title in the folder convention, without details\", \"units\": [{\"code\": \"e.g. R2.2\", \"section\": \"e.g. Section A, or \\\"\\\" for the whole sheet\"}], \"primaryUnit\": \"R2.2\", \"kind\": \"one of test, mcq, paper 2, question bank, worksheet, worked examples, mock exam, data-based, other\", \"level\": \"HL, SL, SL & HL or \\\"\\\"\", \"marks\": 40, \"minutes\": 60, \"pages\": 12, \"hasMarkscheme\": true, \"role\": \"paper, markscheme or both\", \"era\": \"2025, pre-2025 or unknown\", \"unitFolder\": \"a unit folder path exactly as listed, or a new one beside the numbered ones\", \"existingSheet\": \"an existing sheet folder in that unit folder this file belongs to, else null\", \"details\": \"e.g. HL test, 40 mk, 60 min\", \"fileName\": \"the file's name\", \"duplicates\": [{\"path\": \"a sheet folder or file as listed\", \"why\": \"...\"}], \"notes\": \"\", \"unsure\": false, \"reason\": \"\"}\n(marks, minutes and pages are numbers or null.)"
+      }
+    },
+    {
+      "ask": "prompt",
+      "args": {
+        "units": "",
+        "note": ""
+      },
+      "expect": {
+        "system": "You file a student's practice sheets into their folder, following its naming convention exactly. You have no tools. Answer with one fenced json block with the fields asked for.",
+        "head": "(Nexus sheet sort) A student is filing a practice sheet into their sheets folder. Decide what it is, which IB Chemistry units it covers, where it belongs and what to call it, following the folder's own naming convention exactly.\n\nThe convention: unit folders like \"05 Reactivity 1 — Energetics\" (number, IB theme and topic) and a \"Multi-Topic Papers\" folder for sheets that span units in different folders.\nInside, one folder per sheet named \"<Title> — <details> · N copies [2025|pre-2025]\": details are level (HL/SL), kind, marks (\"40 mk\"), minutes (\"60 min\"),\npages (\"26 pp\"), and \"no MS\" when there is no markscheme or \"· MS only\" when it is only a markscheme. [2025] = written for the syllabus first assessed\n2025 (codes like S1.2, R2.2; \"Structure\"/\"Reactivity\"); [pre-2025] = the older syllabus (topics numbered 1-11, \"Topic 5\"). The files keep their own names;\na markscheme file ends in \" MS\". If this file is the markscheme (or the paper) of a sheet that is already there, give that existing sheet folder.\nList every unit the sheet covers with the section it is in (a paper with Section A on kinetics and Section B on equilibrium gives both).\nSay unsure (with the reason) only if the file is too unclear to tell what the sheet is or which units it covers; an era you cannot\ntell is not a reason (give era \"unknown\"). Put anything else worth knowing in notes, in one or two short sentences (a question outside the\n2025 syllabus, pages missing, a markscheme for only one section), else leave notes empty. Name each section briefly (\"Section A\", \"Paper 1\").\nIf a sheet already in the folder looks like this same sheet (the same title and details), list it in duplicates with why.",
+        "note": "",
+        "form": "Answer with one ```json block holding exactly these fields:\n{\"summary\": \"one line: what the file is\", \"title\": \"the sheet title in the folder convention, without details\", \"units\": [{\"code\": \"e.g. R2.2\", \"section\": \"e.g. Section A, or \\\"\\\" for the whole sheet\"}], \"primaryUnit\": \"R2.2\", \"kind\": \"one of test, mcq, paper 2, question bank, worksheet, worked examples, mock exam, data-based, other\", \"level\": \"HL, SL, SL & HL or \\\"\\\"\", \"marks\": 40, \"minutes\": 60, \"pages\": 12, \"hasMarkscheme\": true, \"role\": \"paper, markscheme or both\", \"era\": \"2025, pre-2025 or unknown\", \"unitFolder\": \"a unit folder path exactly as listed, or a new one beside the numbered ones\", \"existingSheet\": \"an existing sheet folder in that unit folder this file belongs to, else null\", \"details\": \"e.g. HL test, 40 mk, 60 min\", \"fileName\": \"the file's name\", \"duplicates\": [{\"path\": \"a sheet folder or file as listed\", \"why\": \"...\"}], \"notes\": \"\", \"unsure\": false, \"reason\": \"\"}\n(marks, minutes and pages are numbers or null.)"
+      }
+    },
+    {
+      "ask": "summary",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ]
+      },
+      "expect": "(top level)/\n  - 06 Reactivity 2 — Rates/\n  - Top.pdf\n05 Reactivity 1 — Energetics/\n  - Energetics test — HL test, 40 mk [2025]/\n06 Reactivity 2 — Rates/\n  - Rates MCQ — SL MCQ [2025]/\n11 Multi-Topic Papers/\n  - Mixed paper — HL Paper 2 [2025]/"
+    },
+    {
+      "ask": "summary",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ],
+        "only": [
+          "05 Reactivity 1 — Energetics"
+        ]
+      },
+      "expect": "(top level)/ (2 sheets, not listed)\n05 Reactivity 1 — Energetics/\n  - Energetics test — HL test, 40 mk [2025]/\n06 Reactivity 2 — Rates/ (1 sheet, not listed)\n11 Multi-Topic Papers/ (1 sheet, not listed)"
+    },
+    {
+      "ask": "summary",
+      "args": {
+        "root": "chem/sheets",
+        "files": []
+      },
+      "expect": ""
+    },
+    {
+      "ask": "jsonIn",
+      "args": {
+        "text": "Here:\n```json\n{\"title\": \"X\"}\n```"
+      },
+      "expect": {
+        "title": "X"
+      }
+    },
+    {
+      "ask": "jsonIn",
+      "args": {
+        "text": "{\"a\": 1} done"
+      },
+      "expect": {
+        "a": 1
+      }
+    },
+    {
+      "ask": "jsonIn",
+      "args": {
+        "text": "none"
+      },
+      "expect": null
+    },
+    {
+      "ask": "answer",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ],
+        "answer": {
+          "summary": "A test",
+          "title": "Equilibrium quiz",
+          "units": [
+            {
+              "code": "R2.3",
+              "section": "Section A"
+            },
+            {
+              "code": "r2.2",
+              "section": ""
+            },
+            "R9.9"
+          ],
+          "kind": "MCQ",
+          "level": "HL",
+          "marks": 30,
+          "minutes": "45",
+          "pages": 4.4,
+          "hasMarkscheme": false,
+          "role": "paper",
+          "era": "2025",
+          "unitFolder": "06 Reactivity 2 — Rates",
+          "existingSheet": "Rates MCQ — SL MCQ [2025]",
+          "details": "",
+          "fileName": "Equilibrium quiz",
+          "duplicates": [
+            {
+              "path": "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+              "why": "same title"
+            },
+            {
+              "why": "no path"
+            }
+          ],
+          "notes": "😀 a page missing",
+          "unsure": false,
+          "reason": ""
+        },
+        "name": "equilibrium.docx"
+      },
+      "expect": {
+        "summary": "A test",
+        "role": "paper",
+        "unitFolder": "06 Reactivity 2 — Rates",
+        "unitIsNew": false,
+        "multi": false,
+        "existingSheet": "Rates MCQ — SL MCQ [2025]",
+        "title": "Equilibrium quiz",
+        "details": "HL MCQ, 30 mk, 45 min, 4 pp",
+        "era": "2025",
+        "ms": "none",
+        "codes": [
+          "R2.3",
+          "R2.2"
+        ],
+        "sections": [
+          {
+            "name": "Section A",
+            "codes": [
+              "R2.3"
+            ]
+          },
+          {
+            "name": "",
+            "codes": [
+              "R2.2"
+            ]
+          }
+        ],
+        "fileName": "Equilibrium quiz.docx",
+        "duplicates": [
+          {
+            "path": "06 Reactivity 2 — Rates/Loose sheet.pdf",
+            "why": "same title"
+          }
+        ],
+        "kind": "mcq",
+        "level": "HL",
+        "marks": 30,
+        "minutes": 45,
+        "pages": 4,
+        "notes": "😀 a page missing",
+        "unsure": false,
+        "reason": ""
+      }
+    },
+    {
+      "ask": "answer",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ],
+        "answer": {
+          "units": [
+            "R1.1",
+            "R2.1"
+          ],
+          "kind": "nonsense",
+          "role": "both",
+          "unitFolder": "",
+          "title": "",
+          "era": "1999"
+        },
+        "name": "Mixed set MS.pdf"
+      },
+      "expect": {
+        "summary": "",
+        "role": "paper",
+        "unitFolder": "11 Multi-Topic Papers",
+        "unitIsNew": false,
+        "multi": true,
+        "existingSheet": null,
+        "title": "Mixed set MS (R1.1, R2.1)",
+        "details": "",
+        "era": null,
+        "ms": "with",
+        "codes": [
+          "R1.1",
+          "R2.1"
+        ],
+        "sections": [
+          {
+            "name": "",
+            "codes": [
+              "R1.1",
+              "R2.1"
+            ]
+          }
+        ],
+        "fileName": "Mixed set.pdf",
+        "duplicates": [],
+        "kind": "other",
+        "level": "",
+        "marks": null,
+        "minutes": null,
+        "pages": null,
+        "notes": "",
+        "unsure": false,
+        "reason": ""
+      }
+    },
+    {
+      "ask": "answer",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ],
+        "answer": {
+          "units": [
+            "S1.1"
+          ],
+          "role": "markscheme",
+          "unitFolder": "01 Structure 1 — Models",
+          "title": "Atoms: \"set\" 1",
+          "existingSheet": "null",
+          "kind": "worksheet"
+        },
+        "name": "atoms.pdf"
+      },
+      "expect": {
+        "summary": "",
+        "role": "ms",
+        "unitFolder": "01 Structure 1 — Models",
+        "unitIsNew": true,
+        "multi": false,
+        "existingSheet": null,
+        "title": "Atoms  set 1",
+        "details": "worksheet",
+        "era": null,
+        "ms": "only",
+        "codes": [
+          "S1.1"
+        ],
+        "sections": [
+          {
+            "name": "",
+            "codes": [
+              "S1.1"
+            ]
+          }
+        ],
+        "fileName": "atoms MS.pdf",
+        "duplicates": [],
+        "kind": "worksheet",
+        "level": "",
+        "marks": null,
+        "minutes": null,
+        "pages": null,
+        "notes": "",
+        "unsure": false,
+        "reason": ""
+      }
+    },
+    {
+      "ask": "answer",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ],
+        "answer": [],
+        "name": "x.pdf"
+      },
+      "expect": {
+        "error": "Claude's answer was not in the expected form."
+      }
+    },
+    {
+      "ask": "target",
+      "args": {
+        "root": "chem/sheets",
+        "form": {
+          "unitFolder": "05 Reactivity 1 — Energetics",
+          "title": "Energetics and thermochemistry end of unit test",
+          "details": "HL test, 40 mk, 60 min, 12 pp",
+          "era": "2025",
+          "ms": "with",
+          "fileName": "Energetics test MS.pdf"
+        },
+        "max": null
+      },
+      "expect": "chem/sheets/05 Reactivity 1 — Energetics/Energetics and thermochemistry end of unit test — HL test, 40 mk, 60 min, 12 pp [2025]/Energetics test MS.pdf"
+    },
+    {
+      "ask": "target",
+      "args": {
+        "root": "chem/sheets",
+        "form": {
+          "unitFolder": "05 Reactivity 1 — Energetics",
+          "title": "Energetics and thermochemistry end of unit test",
+          "details": "HL test, 40 mk, 60 min, 12 pp",
+          "era": "2025",
+          "ms": "with",
+          "fileName": "Energetics test MS.pdf"
+        },
+        "max": 120
+      },
+      "expect": "chem/sheets/05 Reactivity 1 — Energetics/Energetics and thermochemistry end of unit [2025]/Energetics test MS.pdf"
+    },
+    {
+      "ask": "target",
+      "args": {
+        "root": "chem/sheets/",
+        "form": {
+          "unitFolder": "05 Reactivity 1 — Energetics",
+          "title": "Energetics and thermochemistry end of unit test",
+          "details": "HL test, 40 mk, 60 min, 12 pp",
+          "era": "2025",
+          "ms": "with",
+          "fileName": "Energetics test MS.pdf",
+          "existing": "Rates MCQ — SL MCQ [2025]"
+        },
+        "max": 90
+      },
+      "expect": "chem/sheets/05 Reactivity 1 — Energetics/Rates MCQ — SL MCQ [2025]/Energetics.pdf"
+    },
+    {
+      "ask": "target",
+      "args": {
+        "root": "chem/sheets",
+        "form": {
+          "unitFolder": "05 Reactivity 1 — Energetics",
+          "title": "Energía 😀 y más cosas de química para la clase de hoy",
+          "details": "HL test, 40 mk, 60 min, 12 pp",
+          "era": "2025",
+          "ms": "with",
+          "fileName": "Energetics test MS.pdf"
+        },
+        "max": 110
+      },
+      "expect": "chem/sheets/05 Reactivity 1 — Energetics/Energía 😀 y más cosas de química [2025]/Energetics test MS.pdf"
+    },
+    {
+      "ask": "sameName",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ],
+        "name": "energetics test (1).pdf"
+      },
+      "expect": [
+        "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+        "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf"
+      ]
+    },
+    {
+      "ask": "sameName",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ],
+        "name": "Nothing.pdf"
+      },
+      "expect": []
+    },
+    {
+      "ask": "compare",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ],
+        "name": "Rates.pdf",
+        "proposal": {
+          "unitFolder": "06 Reactivity 2 — Rates",
+          "role": "paper",
+          "duplicates": [
+            {
+              "path": "05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/"
+            }
+          ]
+        }
+      },
+      "expect": [
+        "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+        "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+        "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf"
+      ]
+    },
+    {
+      "ask": "compare",
+      "args": {
+        "root": "chem/sheets",
+        "files": [
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test.pdf",
+          "chem/sheets/05 Reactivity 1 — Energetics/Energetics test — HL test, 40 mk [2025]/Energetics test MS.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Rates MCQ — SL MCQ [2025]/Rates MCQ.pdf",
+          "chem/sheets/06 Reactivity 2 — Rates/Loose sheet.pdf",
+          "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf",
+          "chem/sheets/Top.pdf"
+        ],
+        "name": "Mixed paper.pdf",
+        "proposal": null
+      },
+      "expect": [
+        "chem/sheets/11 Multi-Topic Papers/Mixed paper — HL Paper 2 [2025]/Mixed paper.pdf"
+      ]
+    },
+    {
+      "ask": "near",
+      "args": {
+        "mine": "the enthalpy change of formation of compound number 0 is measured under standard conditions the enthalpy change of formation of compound number 1 is measured under standard conditions the enthalpy change of formation of compound number 2 is measured under standard conditions the enthalpy change of formation of compound number 3 is measured under standard conditions the enthalpy change of formation of compound number 4 is measured under standard conditions the enthalpy change of formation of compound number 5 is measured under standard conditions",
+        "theirs": "THE ENTHALPY CHANGE OF FORMATION OF COMPOUND NUMBER 0 IS MEASURED UNDER STANDARD CONDITIONS THE ENTHALPY CHANGE OF FORMATION OF COMPOUND NUMBER 1 IS MEASURED UNDER STANDARD CONDITIONS THE ENTHALPY CHANGE OF FORMATION OF COMPOUND NUMBER 2 IS MEASURED UNDER STANDARD CONDITIONS THE ENTHALPY CHANGE OF FORMATION OF COMPOUND NUMBER 3 IS MEASURED UNDER STANDARD CONDITIONS THE ENTHALPY CHANGE OF FORMATION OF COMPOUND NUMBER 4 IS MEASURED UNDER STANDARD CONDITIONS THE ENTHALPY CHANGE OF FORMATION OF COMPOUND NUMBER 5 IS MEASURED UNDER STANDARD CONDITIONS and more"
+      },
+      "expect": 100
+    },
+    {
+      "ask": "near",
+      "args": {
+        "mine": "the enthalpy change of formation of compound number 0 is measured under standard conditions the enthalpy change of formation of compound number 1 is measured under standard conditions the enthalpy change of formation of compound number 2 is measured under standard conditions the enthalpy change of formation of compound number 3 is measured under standard conditions the enthalpy change of formation of compound number 4 is measured under standard conditions the enthalpy change of formation of compound number 5 is measured under standard conditions",
+        "theirs": "something else"
+      },
+      "expect": null
+    },
+    {
+      "ask": "near",
+      "args": {
+        "mine": "too few words",
+        "theirs": "too few words"
+      },
+      "expect": null
+    },
+    {
+      "ask": "index",
+      "args": {
+        "text": "sheets:\n  05 Energetics/Test:\n    notes:\n      a.pdf: \"Q7: skip\"\n      b.pdf: 12\n    units: [R1.2]\n    filed: 2026-11-16\n  Old: \n    notes: one note\n"
+      },
+      "expect": {
+        "05 Energetics/Test": {
+          "notes": {
+            "a.pdf": "Q7: skip",
+            "b.pdf": "12"
+          },
+          "units": [
+            "R1.2"
+          ],
+          "filed": "2026-11-16"
+        },
+        "Old": {
+          "notes": {
+            "": "one note"
+          },
+          "units": [],
+          "filed": ""
+        }
+      }
+    },
+    {
+      "ask": "index",
+      "args": {
+        "text": ""
+      },
+      "expect": {}
+    },
+    {
+      "ask": "index",
+      "args": {
+        "text": "sheets: [a"
+      },
+      "expect": {
+        "error": "study/sheets.yaml does not parse (Flow sequence in block collection must be sufficiently indented and end with a ] at line 1, column 11:): fix it, or move it aside, and file again."
+      }
+    },
+    {
+      "ask": "index",
+      "args": {
+        "text": "sheets: [a]\n"
+      },
+      "expect": {
+        "error": "study/sheets.yaml isn't in the form Nexus writes: fix it and file again."
+      }
+    },
+    {
+      "ask": "index",
+      "args": {
+        "text": "# only a comment\n"
+      },
+      "expect": {}
+    },
+    {
+      "ask": "index",
+      "args": {
+        "text": "just words\n"
+      },
+      "expect": {
+        "error": "study/sheets.yaml isn't in the form Nexus writes: fix it and file again."
+      }
+    },
+    {
+      "ask": "indexText",
+      "args": {
+        "index": {
+          "B: x": {
+            "notes": {
+              "": "yes",
+              "a.pdf": "Q7: skip"
+            },
+            "units": [
+              "R1.2"
+            ],
+            "filed": "2026-11-16"
+          },
+          "A": {
+            "notes": {},
+            "units": [],
+            "filed": ""
+          }
+        }
+      },
+      "expect": "# Written by Nexus (Study › Upload a sheet): what you confirmed about each filed sheet (notes by file), by its path in the sheets folder.\nsheets:\n  \"B: x\":\n    notes:\n      \"\": \"yes\"\n      a.pdf: \"Q7: skip\"\n    units:\n      - R1.2\n    filed: \"2026-11-16\"\n"
+    },
+    {
+      "ask": "indexText",
+      "args": {
+        "index": {}
+      },
+      "expect": "# Written by Nexus (Study › Upload a sheet): what you confirmed about each filed sheet (notes by file), by its path in the sheets folder.\nsheets: {}\n"
+    },
+    {
+      "ask": "indexEntry",
+      "args": {
+        "before": null,
+        "file": "a.pdf",
+        "notes": " New ",
+        "units": [
+          "R1.2",
+          "nope"
+        ],
+        "filed": "2026-12-01"
+      },
+      "expect": {
+        "notes": {
+          "a.pdf": "New"
+        },
+        "units": [
+          "R1.2"
+        ],
+        "filed": "2026-12-01"
+      }
+    },
+    {
+      "ask": "indexEntry",
+      "args": {
+        "before": {
+          "notes": {
+            "a.pdf": "Old"
+          },
+          "units": [
+            "R1.2"
+          ],
+          "filed": "2026-11-16"
+        },
+        "file": "b.pdf",
+        "notes": "",
+        "units": [
+          "R1.2",
+          "R1.3"
+        ],
+        "filed": "2026-12-01"
+      },
+      "expect": {
+        "notes": {
+          "a.pdf": "Old"
+        },
+        "units": [
+          "R1.2",
+          "R1.3"
+        ],
+        "filed": "2026-11-16"
+      }
+    },
+    {
+      "ask": "labelKeys",
+      "args": {
+        "sheets": [
+          {
+            "path": "c/s/A",
+            "title": "A",
+            "kind": "Worksheet",
+            "level": null,
+            "codes": [
+              "S1.1"
+            ],
+            "codeFrom": {
+              "S1.1": "title"
+            },
+            "search": "a",
+            "files": [
+              {
+                "path": "c/s/A/A MS.pdf",
+                "role": "ms"
+              },
+              {
+                "path": "c/s/A/A.docx",
+                "role": "paper"
+              },
+              {
+                "path": "c/s/A/A.PDF",
+                "role": "paper"
+              }
+            ]
+          },
+          {
+            "path": "c/s/A",
+            "title": "A",
+            "kind": "Worksheet",
+            "level": null,
+            "codes": [
+              "S1.1"
+            ],
+            "codeFrom": {
+              "S1.1": "title"
+            },
+            "search": "a",
+            "files": []
+          },
+          {
+            "path": "c/s/A",
+            "title": "A",
+            "kind": "Worksheet",
+            "level": null,
+            "codes": [
+              "S1.1"
+            ],
+            "codeFrom": {
+              "S1.1": "title"
+            },
+            "search": "a",
+            "files": [
+              {
+                "path": "c/s/A/A MS.pdf",
+                "role": "ms"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": [
+        "c/s/A/A.PDF",
+        "c/s/A",
+        "c/s/A/A MS.pdf"
+      ]
+    },
+    {
+      "ask": "labels",
+      "args": {
+        "sheets": [
+          {
+            "path": "c/s/A",
+            "title": "A",
+            "kind": "Worksheet",
+            "level": null,
+            "codes": [
+              "S1.1"
+            ],
+            "codeFrom": {
+              "S1.1": "title"
+            },
+            "search": "a",
+            "files": [
+              {
+                "path": "c/s/A/A MS.pdf",
+                "role": "ms"
+              },
+              {
+                "path": "c/s/A/A.docx",
+                "role": "paper"
+              },
+              {
+                "path": "c/s/A/A.PDF",
+                "role": "paper"
+              }
+            ]
+          },
+          {
+            "path": "c/s/A",
+            "title": "A",
+            "kind": "Worksheet",
+            "level": null,
+            "codes": [
+              "S1.1"
+            ],
+            "codeFrom": {
+              "S1.1": "title"
+            },
+            "search": "a",
+            "files": []
+          },
+          {
+            "path": "c/s/B",
+            "title": "A",
+            "kind": "Worksheet",
+            "level": null,
+            "codes": [
+              "S1.1"
+            ],
+            "codeFrom": {
+              "S1.1": "title"
+            },
+            "search": "a",
+            "files": []
+          }
+        ],
+        "labels": {
+          "c/s/A/A.PDF": {
+            "title": " My atoms ",
+            "sheetKind": "Test",
+            "units": [
+              "S1.2"
+            ],
+            "level": "HL",
+            "source": [
+              "School",
+              "Tutor"
+            ],
+            "what": "Before the mock"
+          },
+          "c/s/B": {
+            "title": "  ",
+            "source": "Énergie"
+          }
+        }
+      },
+      "expect": [
+        {
+          "title": "My atoms",
+          "kind": "Test",
+          "level": "HL",
+          "codes": [
+            "S1.2"
+          ],
+          "codeFrom": {
+            "S1.2": "label"
+          },
+          "search": "a my atoms before the mock school tutor test s1.2"
+        },
+        null,
+        {
+          "title": "A",
+          "kind": "Worksheet",
+          "level": null,
+          "codes": [
+            "S1.1"
+          ],
+          "codeFrom": {
+            "S1.1": "title"
+          },
+          "search": "a a  energie worksheet s1.1"
+        }
+      ]
+    }
+  ]
+}

@@ -122,6 +122,27 @@ public enum StudySheets {
         }, groups: b.groups.map(group))
     }
 
+    private static func asked(_ sheets: [Sheet]) -> JSONValue {
+        .array(sheets.map { s in
+            .object([("path", .string(s.path)), ("title", .string(s.title)), ("kind", .string(s.kind)), ("level", s.level.map { .string($0) } ?? .null), ("codes", .texts(s.codes)),
+                     ("codeFrom", .words(s.codeFrom)), ("search", .string(s.search)), ("files", .array(s.files.map { .words(["path": $0.path, "role": $0.role]) }))])
+        })
+    }
+    /// The path each sheet's label is kept under in questions.yaml: its paper PDF's, else its paper's, else its first file's.
+    public static func labelKeys(_ sheets: [Sheet]) -> [String] { SharedRules.upload.ask("labelKeys", ["sheets": asked(sheets)]).array?.map(\.asText) ?? [] }
+    /// The sheets with the labels you gave them (questions.yaml's facts by that path): your name, kind, level and units in place of what
+    /// the folder and name say, all your words found by Find.
+    public static func labelled(_ sheets: [Sheet], _ labels: [String: JSONValue]) -> [Sheet] {
+        let got = SharedRules.upload.ask("labels", ["sheets": asked(sheets), "labels": .object(labels.map { ($0.key, $0.value) })]).array ?? []
+        guard got.count == sheets.count else { return sheets }
+        return zip(sheets, got).map { s, v in
+            guard v.object != nil else { return s }
+            var x = s
+            x.title = v.said("title"); x.kind = v.said("kind"); x.level = v["level"]?.string; x.codes = v.saidAll("codes"); x.codeFrom = v["codeFrom"]?.asWords ?? [:]; x.search = v.said("search")
+            return x
+        }
+    }
+
     /// The upload's notes and confirmed units joined to the sheets (study/sheets.yaml, keyed by the sheet's path in the sheets folder), so
     /// Find and the units see them. The iPad's own: the laptop's backend shows the notes but doesn't look in them.
     public static func withIndex(_ m: Model, root: String, index: [String: SheetIndex.Entry]) -> Model {

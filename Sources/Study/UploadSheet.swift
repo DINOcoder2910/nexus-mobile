@@ -62,7 +62,7 @@ final class SheetUpload {
     var lastFiled: Item?
     @ObservationIgnored private var running = false
     @ObservationIgnored private var bytesCache: [String: Data] = [:]
-    @ObservationIgnored private var shingleCache: [String: Set<String>] = [:]
+    @ObservationIgnored private var textCache: [String: String] = [:]
 
     static let maxBytes = 80 * 1024 * 1024
     static let ocrFirstN = 3, maxPages = 80, ocrMax = 30
@@ -295,20 +295,17 @@ final class SheetUpload {
 
     private func nearCopies(_ it: Item) async {
         guard let s = study else { return }
-        let mine = StudyUpload.shingles(it.pages.joined(separator: "\n"))
-        guard mine.count >= StudyUpload.minShingles else { return }
+        let mine = it.pages.joined(separator: "\n")
         let root = StudyLibrary.shared.folderURL
         for p in StudyUpload.compareCandidates(s.sheets, root: s.sheetsRoot, proposal: it.proposal, fileName: it.name) {
             if it.exact.contains(p) || it.near.contains(where: { $0.path == p }) { continue }
-            let theirs: Set<String>
-            if let c = shingleCache[p] { theirs = c } else {
+            let theirs: String
+            if let c = textCache[p] { theirs = c } else {
                 let u = root.appendingPathComponent(p)
-                let t = await Task.detached(priority: .utility) { Self.text(of: u) }.value
-                theirs = StudyUpload.shingles(t)
-                shingleCache[p] = theirs
+                theirs = await Task.detached(priority: .utility) { Self.text(of: u) }.value
+                textCache[p] = theirs
             }
-            let share = StudyUpload.overlap(mine, theirs)
-            if share >= StudyUpload.near { it.near.append(Near(path: p, share: Int((share * 100).rounded()))) }
+            if let share = await Task.detached(priority: .utility, operation: { StudyUpload.nearCopy(mine, theirs) }).value { it.near.append(Near(path: p, share: share)) }
         }
         it.near.sort { $0.share > $1.share }
     }

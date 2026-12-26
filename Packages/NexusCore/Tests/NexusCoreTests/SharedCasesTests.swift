@@ -52,6 +52,17 @@ final class SharedCasesTests: XCTestCase {
         }
     }
 
+    /// study/upload.json: a sheet uploaded and a sheet's label, every rule by name (SharedRules.upload; the laptop's shared_upload.rs).
+    func testUploads() throws {
+        let all = try JSONValue.parse(String(contentsOf: shared.appendingPathComponent("study/upload.json"), encoding: .utf8))["cases"]?.array ?? []
+        XCTAssertGreaterThan(all.count, 20)
+        for x in all {
+            let what = x["ask"]?.string ?? "", args = x["args"] ?? .null
+            do { let got = try SharedRules.upload.attempt(what, args); XCTAssertEqual(got, x["expect"], "\(what) \(args.text.prefix(200))") }
+            catch { XCTAssertEqual("\(error)", x["expect"]?["error"]?.string, what) }
+        }
+    }
+
     /// deadline-hint/cases.json: the day a message names after "by" or "due" (MailBox.deadlineHint), null for none.
     func testDeadlineHint() throws {
         let all = try cases("deadline-hint")["cases"]?.array ?? []

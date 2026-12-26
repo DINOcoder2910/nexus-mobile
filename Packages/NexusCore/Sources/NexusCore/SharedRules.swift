@@ -7,6 +7,8 @@ public struct SharedRules: Sendable {
     public struct Failure: Error, CustomStringConvertible { public var message: String; public var description: String { message } }
     let area: String
     public static let english = SharedRules(area: "english")
+    /// a sheet uploaded, and a sheet's label (shared_upload.rs)
+    public static let upload = SharedRules(area: "upload")
 
     public func attempt(_ what: String, _ args: JSONValue) throws -> JSONValue {
         let r = rulesAsk(area: area, what: what, args: args.text)

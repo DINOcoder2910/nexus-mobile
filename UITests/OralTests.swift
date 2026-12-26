@@ -1,4 +1,4 @@
-// covers: Sources/Spanish/{OralViews,OralLiveView,OralPracticeView,OralLibrary,SpanishHome,SpanishTextBox,SpanishChatView,SpanishChecker,SpanishDemo}.swift, Sources/Writing/{BoardSpanish,SpanishTools,MarkViews}.swift, NC/{SpanishOral,SpanishOralRun,SpanishBlock,SpanishCheck,SpanishCore,SpanishYAML,Recording}.swift, Sources/Tutor/TutorPanel.swift, Sources/Claude/BackendClaude.swift
+// covers: Sources/Spanish/{OralViews,OralLiveView,OralPracticeView,OralLibrary,SpanishHome,SpanishTextBox,SpanishChatView,SpanishChecker,SpanishDemo}.swift, Sources/Writing/{BoardSpanish,SpanishTools,MarkViews}.swift, NC/{SpanishOral,SpanishOralRun,SpanishBlock,SpanishCheck,SpanishCore,SpanishRules,Recording}.swift, Sources/Tutor/TutorPanel.swift, Sources/Claude/BackendClaude.swift
 import XCTest
 
 /// Spanish › Oral and the board's Spanish underlines on the iPad, with the demo (-NexusSpanishDemo: three past orals in the sample's

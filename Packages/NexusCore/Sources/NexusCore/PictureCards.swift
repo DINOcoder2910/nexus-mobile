@@ -75,7 +75,7 @@ public enum PictureCards {
 
     /// A new deck's file before its first card: its title and no cards (the cards go in with `add`).
     public static func newDeckText(title: String) -> String {
-        "title: \(SpanishYAML.scalar(title.trimmed))\ncards: []\n"
+        SpanishRules.yamlText(.object([("title", .string(title.trimmed)), ("cards", .array([]))]))
     }
 
     /// "Chemistry HL" -> "chemistry-hl": lower case letters and digits (accents dropped), a dash for anything else.

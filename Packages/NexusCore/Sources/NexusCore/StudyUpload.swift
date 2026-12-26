@@ -1,35 +1,27 @@
 import Foundation
-import Yams
 
-/// Study › Upload a sheet, the pure half: the laptop's renderer/src/studyupload.js and studyread.js (nexus proposals/study/PDF-READING.md).
-/// What Claude is told about the sheets folder, when a PDF's text is too thin (a scan) and which pages OCR reads first, the digest Claude
-/// gets, a free keyword hint, the question, Claude's answer read into a proposal, where the confirmed file goes (cut to fit a Windows
-/// path, since the laptop opens the same folder), what the app checks itself (the same name, the same text by word shingles), and
-/// study/sheets.yaml (what was confirmed about each filed sheet). The reading itself (PDFKit, Vision) is the app's.
+/// Study › Upload a sheet, the pure half. The laptop's own rules (SharedRules.upload: nexus desktop/backend/src/upload.rs) say what Claude
+/// is told about the folder and the convention, read its answer into a proposal, say where the confirmed file goes (cut to fit a Windows
+/// path, since the laptop opens the same folder), find copies (the same name, much of the same text) and write study/sheets.yaml.
+/// Swift's own is what only this app does: it sends Claude a digest and pictures of pages where the laptop sends the file, so here is
+/// when a PDF's text is too thin (a scan), which pages OCR reads first, the digest, a free keyword hint, which folders are listed in full
+/// and how the parts of the question go together. The reading itself (PDFKit, Vision) is the app's.
 public enum StudyUpload {
     public typealias Model = StudySheets.Model
+
+    static let rules = SharedRules.upload
+    /// the sheets folder as the rules take it: its files' paths
+    private static func folder(_ m: Model?, _ root: String, _ more: [(String, JSONValue)] = []) -> JSONValue {
+        .object([("root", .string(root)), ("files", .texts((m?.sheets ?? []).flatMap { $0.files.map(\.path) }))] + more)
+    }
+    private static func ask(_ what: String, _ args: JSONValue) -> JSONValue { (try? rules.attempt(what, args)) ?? .null }
 
     // MARK: what Claude is told about the folder
 
     /// Each unit folder with its sheet folders, and the loose files. `focus` (folder paths inside the sheets folder): only those are
     /// listed sheet by sheet; every other folder is its name and how many sheets it holds.
     public static func folderSummary(_ model: Model, root: String, focus: [String]? = nil) -> String {
-        let pre = RX.replace("/+$", root, "") + "/"
-        let rel = { (p: String) in p.hasPrefix(pre) ? String(p.dropFirst(pre.count)) : p }
-        var by: [(String, [String])] = []
-        func put(_ g: String, _ line: String?) {
-            if let i = by.firstIndex(where: { $0.0 == g }) { if let line { by[i].1.append(line) } } else { by.append((g, line.map { [$0] } ?? [])) }
-        }
-        for s in model.sheets {
-            let g = s.group.map { rel($0.path) } ?? "(top level)"
-            put(g, s.dir ? "  - " + StudySheets.base(s.path) + "/" : "  - " + s.files.map(\.name).joined(separator: " | "))
-        }
-        for g in model.groups where !by.contains(where: { $0.0 == rel(g.path) }) { put(rel(g.path), nil) }
-        let show = { (g: String) in focus.map { $0.contains(g) } ?? true }
-        let text = StudySheets.stableSorted(by) { StudySheets.localeOrder($0.0, $1.0) < 0 }.map { g, l in
-            show(g) ? g + "/\n" + l.joined(separator: "\n") : "\(g)/ (\(l.count) sheet\(l.count == 1 ? "" : "s"), not listed)"
-        }.joined(separator: "\n")
-        return RX.replace("\n+$", text, "")
+        ask("summary", folder(model, root, focus.map { [("only", .texts($0))] } ?? [])).string ?? ""
     }
 
     // MARK: where the file goes
@@ -53,90 +45,26 @@ public enum StudyUpload {
     /// <root>/<unit folder>/<sheet folder>/<file name>, at most `max` characters (nil: no limit). A new sheet folder gives up its details
     /// first and keeps its [era], then the file name its end (never its extension). An existing folder is kept.
     public static func targetPath(root: String, _ p: Placement, max: Int? = nil) -> String {
-        let head = [RX.replace("/+$", root, ""), StudySheets.safePath(p.unitFolder)].filter { !$0.isEmpty }.joined(separator: "/")
-        let len = StudySheets.u16len
-        var sheet = StudySheets.safeName(p.existingSheet.flatMap { $0.isEmpty ? nil : $0 } ?? StudySheets.sheetFolderName(title: p.title, details: p.details, ms: p.ms, era: p.era))
-        var file = StudySheets.safeName(p.fileName)
-        let room = { (s: String, f: String) -> Int in
-            guard let max else { return Int.max }
-            return max - (len(head) + 1 + len(s) + 1 + len(f)) - 4 // 4: room for " (2)"
-        }
-        if room(sheet, file) < 0 && (p.existingSheet ?? "").isEmpty {
-            let era = RX.groups(#" \[(?:2025|pre-2025)\]$"#, sheet)?[0] ?? ""
-            let bare = StudySheets.u16prefix(sheet, len(sheet) - len(era))
-            sheet = fitName(bare, Swift.max(12, len(bare) + room(sheet, file))) + era
-        }
-        if room(sheet, file) < 0 {
-            let ext = RX.groups(#"\.[A-Za-z0-9]{1,5}$"#, file)?[0] ?? ""
-            let b = StudySheets.u16prefix(file, len(file) - len(ext))
-            file = fitName(b, Swift.max(8, len(b) + room(sheet, file))) + ext
-        }
-        return head + "/" + sheet + "/" + file
-    }
-
-    /// A name cut to n characters at a word, without a dangling " —" or comma.
-    static func fitName(_ s: String, _ n: Int) -> String {
-        if StudySheets.u16len(s) <= n { return s }
-        var c = StudySheets.u16prefix(s, n)
-        let sp = (c as NSString).range(of: " ", options: .backwards).location
-        if sp != NSNotFound, Double(sp) > Double(n) * 0.6 { c = StudySheets.u16prefix(c, sp) }
-        let out = RX.replace(#"[\s,—–-]+$"#, c, "").trimmed
-        return out.isEmpty ? StudySheets.u16prefix(s, n) : out
-    }
-
-    /// Where a new numbered unit folder goes: beside the numbered ones, else at the top.
-    public static func newUnitParent(_ model: Model, root: String) -> String {
-        let n = StudySheets.newUnitFolderName(model.groups, label: "x", root: root)
-        guard let i = n.range(of: "/", options: .backwards) else { return "" }
-        return String(n[...i.lowerBound])
+        let form = JSONValue.words(["unitFolder": p.unitFolder, "existing": p.existingSheet ?? "", "title": p.title, "details": p.details, "ms": p.ms, "era": p.era ?? "", "fileName": p.fileName])
+        return ask("target", .object([("root", .string(root)), ("form", form), ("max", max.map { .int($0) } ?? .null)])).string ?? ""
     }
 
     // MARK: duplicates the app can see for itself
 
     /// Files of the same name (stem: no markscheme words, no "(1)", no extension), in any sheet.
     public static func sameNameFiles(_ model: Model, _ fileName: String) -> [String] {
-        let st = StudySheets.stemOf(fileName)
-        if st.isEmpty { return [] }
-        return model.sheets.flatMap(\.files).filter { StudySheets.stemOf($0.name) == st }.map(\.path)
+        ask("sameName", folder(model, "", [("name", .string(fileName))])).array?.map(\.asText) ?? []
     }
 
-    /// Word 5-shingles of a text (lower case, letters and digits only).
-    public static func shingles(_ text: String, k: Int = 5) -> Set<String> {
-        let w = RX.replace("[^a-z0-9]+", text.lowercased().decomposedStringWithCompatibilityMapping, " ").trimmed.components(separatedBy: " ").filter { !$0.isEmpty }
-        var out = Set<String>()
-        if w.count >= k { for i in 0...(w.count - k) { out.insert(w[i..<(i + k)].joined(separator: " ")) } }
-        return out
-    }
-    /// The share of the smaller text's shingles found in the other (a copy with a page more still matches).
-    public static func overlap(_ a: Set<String>, _ b: Set<String>) -> Double {
-        if a.isEmpty || b.isEmpty { return 0 }
-        let (s, l) = a.count <= b.count ? (a, b) : (b, a)
-        return Double(s.filter { l.contains($0) }.count) / Double(s.count)
-    }
-    /// At least this share of the text in common: "likely the same sheet".
-    public static let near = 0.6
-    /// Too little text to compare below this.
-    public static let minShingles = 25
+    /// How much of the text another file has, in percent, when it is likely the same sheet; nil when it isn't, or there is too little to compare.
+    public static func nearCopy(_ mine: String, _ theirs: String) -> Int? { rules.ask("near", ["mine": .string(mine), "theirs": .string(theirs)]).number.map { Int($0) } }
 
-    /// The files worth comparing text with: the same name, what Claude named, and the unit folder's of the same role; at most `max`.
-    public static func compareCandidates(_ model: Model, root: String, proposal: Proposal?, fileName: String, max: Int = 16) -> [String] {
-        let pre = RX.replace("/+$", root, "") + "/"
-        var out = OrderedSet()
-        for p in sameNameFiles(model, fileName) { out.add(p) }
-        for d in proposal?.duplicates ?? [] {
-            let p = d.path.hasPrefix(pre) ? d.path : pre + d.path
-            let bare = RX.replace("/$", p, "")
-            for s in model.sheets where s.path == p || s.path == bare || s.files.contains(where: { $0.path == p }) {
-                for f in s.files where f.role != "marked" { out.add(f.path) }
-            }
+    /// The files worth comparing text with: the same name, what Claude named, and the unit folder's of the same role; at most 16.
+    public static func compareCandidates(_ model: Model, root: String, proposal: Proposal?, fileName: String) -> [String] {
+        let p = proposal.map { p -> JSONValue in
+            .object([("unitFolder", .string(p.unitFolder)), ("role", .string(p.role)), ("duplicates", .array(p.duplicates.map { .words(["path": $0.path]) }))])
         }
-        if let pr = proposal, !pr.unitFolder.isEmpty {
-            let role = StudySheets.fileRole(fileName)
-            for s in model.sheets where s.group.map({ StudySheets.relIn(root, $0.path) }) == pr.unitFolder {
-                for f in s.files where f.role == role || f.role == (pr.role.isEmpty ? "paper" : pr.role) { out.add(f.path) }
-            }
-        }
-        return Array(out.items.filter { RX.test(#"(?i)\.(pdf|docx|txt|md)$"#, $0) }.prefix(max))
+        return ask("compare", folder(model, root, [("name", .string(fileName)), ("proposal", p ?? .null)])).array?.map(\.asText) ?? []
     }
 
     // MARK: reading a PDF
@@ -239,49 +167,32 @@ public enum StudyUpload {
 
     // MARK: the question
 
-    public static let system = "You file a student's practice sheets into their folder, following its naming convention exactly. You have no tools. Give your answer in the structured form asked for (if you cannot, as one fenced json block with those fields)."
+    /// The laptop's words: who Claude is, the convention with the syllabus units, what the student said, and the form of the answer.
+    private static func parts(units: String = "", note: String = "") -> JSONValue { rules.ask("prompt", ["units": .string(units), "note": .string(note)]) }
+    public static let system = parts().said("system")
 
     /// how: text | ocr | images; images: the page numbers whose pictures come with it.
     public static func readPrompt(fileName: String, text: String, hint: String, summary: String, units: String, how: String = "text", pages: Int = 0, images: [Int] = [], note: String = "") -> String {
         let read = how == "ocr" ? "This is (at least partly) a scan: the text of its scanned pages was read by OCR, so expect misread characters."
             : how == "images" ? "This is a scan with little or no readable text." : "The text below is the PDF's own text."
         let pics = images.isEmpty ? "" : " Pictures of page\(images.count > 1 ? "s" : "") \(images.map(String.init).joined(separator: ", ")) come with this message."
+        let words = parts(units: units, note: note)
         let lines = [
-            "(Nexus sheet sort) A student is filing a practice sheet into their sheets folder. Decide what it is, which IB Chemistry units it covers, where it belongs and what to call it, following the folder's own naming convention exactly.",
-            "",
-            "The convention: unit folders like \"05 Reactivity 1 — Energetics\" (number, IB theme and topic) and a \"Multi-Topic Papers\" folder for sheets that span units in different folders.",
-            "Inside, one folder per sheet named \"<Title> — <details> · N copies [2025|pre-2025]\": details are level (HL/SL), kind, marks (\"40 mk\"), minutes (\"60 min\"),",
-            "pages (\"26 pp\"), and \"no MS\" when there is no markscheme or \"· MS only\" when it is only a markscheme. [2025] = written for the syllabus first assessed",
-            "2025 (codes like S1.2, R2.2; \"Structure\"/\"Reactivity\"); [pre-2025] = the older syllabus (topics numbered 1-11, \"Topic 5\"). The files keep their own names;",
-            "a markscheme file ends in \" MS\". If this file is the markscheme (or the paper) of a sheet that is already there, give that existing sheet folder.",
-            "List every unit the sheet covers with the section it is in (a paper with Section A on kinetics and Section B on equilibrium gives both).",
-            "Say unsure (with the reason) only if the text is too thin or garbled to tell what the sheet is or which units it covers; an era you cannot",
-            "tell is not a reason (give era \"unknown\"). Put anything else worth knowing in notes, in one or two short sentences (a question outside the",
-            "2025 syllabus, pages missing, a markscheme for only one section), else leave notes empty. Name each section briefly (\"Section A\", \"Paper 1\").",
-            units.isEmpty ? "" : "\nThe syllabus units (code: title):\n" + units,
+            words.said("head"),
             "",
             "The sheets folder now (the folders most likely for this sheet are listed in full, the others by name only; if you need another folder's sheets to decide, say unsure and name the folder):",
             summary,
             "",
             "The new file's name: \(fileName)",
-            "Pages: \(pages > 0 ? String(pages) : "unknown"). \(read)\(pics)",
-            note.isEmpty ? "" : "The student knows this sheet and says: \"\"\"\(note)\"\"\"\nTrust that over the file's text and name for what it is, its units, level, marks, time and whether it is the paper or the markscheme. Use the rest only for what they did not say. Do not say unsure about anything they told you.",
+            "Pages: \(pages > 0 ? String(pages) : "unknown"). \(read)\(pics)" + words.said("note"),
             hint.isEmpty ? "" : "A local keyword count (a pointer only, it can be wrong): \(hint)",
             !text.isEmpty ? (!note.isEmpty ? "The start of the file:\n\"\"\"\n\(text)\n\"\"\"" : "The file as a digest (pages 1-2 and the last in full; from every other page its section headers, question starts and marks):\n\"\"\"\n\(text)\n\"\"\"") : "No text could be read from it.",
         ]
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
-    /// The phone and iPad have no structured output: the schema goes into the question, and the answer comes as one fenced json block.
-    public static func answerFormat() -> String {
-        "\n\nAnswer with one fenced json block (```json … ```) and nothing else: an object with exactly these fields, as this JSON Schema describes:\n" + schemaJSON
-    }
-
-    public static let kinds = ["test", "mcq", "paper 2", "question bank", "worksheet", "worked examples", "mock exam", "data-based", "other"]
-    static let kindLabel: [String: String] = ["test": "test", "mcq": "MCQ", "paper 2": "Paper 2 structured", "question bank": "question bank", "worksheet": "worksheet",
-                                              "worked examples": "worked set", "mock exam": "mock exam", "data-based": "data-based set", "other": ""]
-    /// The laptop's studyread.js SCHEMA, as JSON.
-    public static let schemaJSON = #"{"type":"object","additionalProperties":false,"required":["summary","title","units","primaryUnit","kind","level","marks","minutes","pages","hasMarkscheme","role","era","unitFolder","existingSheet","details","fileName","duplicates","notes","unsure","reason"],"properties":{"summary":{"type":"string","description":"one line: what the file is"},"title":{"type":"string","description":"the sheet title in the folder convention, without details"},"units":{"type":"array","description":"every IB unit the sheet covers, by section","items":{"type":"object","additionalProperties":false,"required":["code","section"],"properties":{"code":{"type":"string","description":"e.g. R2.2"},"section":{"type":"string","description":"e.g. Section A, or \"\" for the whole sheet"}}}},"primaryUnit":{"type":"string"},"kind":{"type":"string","enum":["test","mcq","paper 2","question bank","worksheet","worked examples","mock exam","data-based","other"]},"level":{"type":"string","enum":["HL","SL","SL & HL",""]},"marks":{"type":["integer","null"]},"minutes":{"type":["integer","null"]},"pages":{"type":["integer","null"]},"hasMarkscheme":{"type":"boolean","description":"a markscheme is in this file or beside it"},"role":{"type":"string","enum":["paper","markscheme","both"]},"era":{"type":"string","enum":["2025","pre-2025","unknown"]},"unitFolder":{"type":"string","description":"a unit folder path exactly as listed, or a new one beside the numbered ones"},"existingSheet":{"type":["string","null"],"description":"an existing sheet folder in that unit folder this file belongs to, else null"},"details":{"type":"string","description":"e.g. HL test, 40 mk, 60 min"},"fileName":{"type":"string"},"duplicates":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","why"],"properties":{"path":{"type":"string"},"why":{"type":"string"}}}},"notes":{"type":"string","description":"one or two short sentences: anything else worth knowing about this sheet (a question out of the 2025 syllabus, pages missing, a markscheme for only one section), else \"\""},"unsure":{"type":"boolean","description":"true only when the text is too thin or garbled to tell what the sheet is or which units it covers (not for an unknown era)"},"reason":{"type":"string","description":"why unsure, else \"\""}}}"#
+    /// What the answer has to look like, last in the question.
+    public static func answerFormat() -> String { parts().said("form") }
 
     // MARK: the answer
 
@@ -323,19 +234,6 @@ public enum StudyUpload {
         public init() {}
     }
 
-    static let code = #"^[SR][1-3](\.[0-9]{1,2})?$"#
-
-    /// The folder a set of unit codes belongs in: the one unit folder that covers all of them, else Multi-Topic Papers (found, or new).
-    public static func folderFor(_ codes: [String], _ model: Model, root: String) -> (folder: String?, multi: Bool) {
-        let groups = model.groups.filter { $0.code != nil }
-        var homes = Set<String?>()
-        for c in codes { homes.insert(StudySheets.stableSorted(groups.filter { covers($0, c) }) { ($0.code ?? "").count > ($1.code ?? "").count }.first?.path) }
-        if !codes.isEmpty, homes.count == 1, let only = homes.first, let path = only { return (StudySheets.relIn(root, path), false) }
-        if codes.count <= 1 { return (nil, false) }
-        if let multi = model.groups.first(where: { RX.test("(?i)multi", $0.label) }) { return (StudySheets.relIn(root, multi.path), true) }
-        return (StudySheets.newUnitFolderName(model.groups, label: "Multi-Topic Papers", root: root), true)
-    }
-
     public enum Answer: Equatable, Sendable {
         case ok(Proposal)
         case failed(String)
@@ -343,110 +241,22 @@ public enum StudyUpload {
 
     /// Claude's answer (the JSON in its reply) -> the proposal the form shows.
     public static func readAnswer(_ o: JSONValue?, fileName: String, model: Model?, root: String) -> Answer {
-        guard let o, case .object = o else { return .failed("Claude's answer was not in the expected form.") }
-        func str(_ v: JSONValue?, _ n: Int = 200) -> String {
-            guard let v, v != .null else { return "" }
-            return StudySheets.u16prefix(YamlJS.string(v).trimmed, n)
-        }
-        func pick(_ a: String, _ b: String) -> JSONValue? { o[a] ?? o[b] }
-        func int(_ v: JSONValue?) -> Int? {
-            let x = jsNumber(v)
-            return x.isFinite && x > 0 && x < 10000 ? Int(x.rounded(.toNearestOrAwayFromZero)) : nil
-        }
+        let v: JSONValue
+        do { v = try rules.attempt("answer", folder(model, root, [("answer", o ?? .null), ("name", .string(fileName))])) } catch { return .failed("\(error)") }
         var p = Proposal()
-        var units: [(code: String, section: String)] = []
-        for u in o["units"]?.array ?? [] {
-            if case .string(let s) = u { units.append((s, "")) }
-            else { units.append((str(u["code"], 8).uppercased(), str(u["section"], 60))) }
-        }
-        units = Array(units.filter { RX.test(code, $0.code) }.prefix(16))
-        var codes = OrderedSet()
-        for u in units { codes.add(u.code) }
-        p.codes = codes.items
-        for u in units {
-            if let i = p.sections.firstIndex(where: { $0.name == u.section }) { if !p.sections[i].codes.contains(u.code) { p.sections[i].codes.append(u.code) } }
-            else { p.sections.append(Section(name: u.section, codes: [u.code])) }
-        }
-        let roleIn = YamlJS.truthy(o["role"]) ? YamlJS.string(o["role"]).lowercased() : ""
-        p.role = roleIn == "markscheme" ? "ms" : roleIn == "both" || roleIn == "paper" ? "paper" : StudySheets.fileRole(fileName)
-        let k = YamlJS.truthy(o["kind"]) ? YamlJS.string(o["kind"]).lowercased() : ""
-        p.kind = kinds.contains(k) ? k : "other"
-        let lv = o["level"]?.string ?? ""
-        p.level = ["HL", "SL", "SL & HL"].contains(lv) ? lv : ""
-        p.marks = int(o["marks"]); p.minutes = int(o["minutes"]); p.pages = int(o["pages"])
-        let era = o["era"]?.string
-        p.era = era == "2025" || era == "pre-2025" ? era : nil
-        let hasMs = o["hasMarkscheme"]?.bool
-        p.ms = roleIn == "markscheme" ? "only" : roleIn == "both" || hasMs == true ? "with" : hasMs == false ? "none" : "with"
-        // where: Claude's folder when it is one that is there; with units in different folders, Multi-Topic Papers
-        let groups = model?.groups.map { StudySheets.relIn(root, $0.path) } ?? []
-        let said = StudySheets.safePath(replaceOnce(str(pick("unitFolder", "unit_folder"), 200), root + "/"))
-        let saidLast = said.components(separatedBy: "/").last ?? said
-        let saidFolder = groups.contains(said) ? said : groups.first { ($0.components(separatedBy: "/").last ?? $0) == saidLast }
-        let whereTo: (folder: String?, multi: Bool) = model.map { folderFor(p.codes, $0, root: root) } ?? (folder: nil, multi: false)
-        let newFolder = !said.isEmpty && model != nil && !said.contains("/") ? newUnitParent(model!, root: root) + said : said
-        p.multi = whereTo.multi
-        p.unitFolder = whereTo.multi ? (whereTo.folder ?? "") : saidFolder ?? whereTo.folder ?? (newFolder.isEmpty ? nil : newFolder) ?? groups.first ?? ""
-        var existing: String? = str(pick("existingSheet", "existing_sheet"), 200)
-        if existing == "" { existing = nil }
-        if let e = existing, let m = model,
-           !m.sheets.contains(where: { $0.dir && StudySheets.base($0.path) == e && $0.group.map { StudySheets.relIn(root, $0.path) } == p.unitFolder }) { existing = nil }
-        p.existingSheet = existing
-        var title = StudySheets.safeName(str(o["title"], 120))
-        if title.isEmpty { title = StudySheets.safeName(RX.replace(#"\.[^.]+$"#, fileName.isEmpty ? "Sheet" : fileName, "")) }
-        if whereTo.multi && StudySheets.codesIn(title).isEmpty { title += " (\(p.codes.joined(separator: ", ")))" }
-        p.title = title
-        var details = str(o["details"], 120)
-        if details.isEmpty {
-            details = [p.level, kindLabel[p.kind] ?? "", p.marks.map { "\($0) mk" } ?? "", p.minutes.map { "\($0) min" } ?? "", p.pages.map { "\($0) pp" } ?? ""]
-                .filter { !$0.isEmpty }.joined(separator: ", ")
-            details = RX.replaceTemplate(#"^(HL|SL|SL & HL), ([A-Za-z0-9_])"#, details, "$1 $2")
-        }
-        p.details = details
-        p.duplicates = Array((o["duplicates"]?.array ?? []).filter { YamlJS.truthy($0["path"]) }.prefix(6)).map {
-            Duplicate(path: replaceOnce(YamlJS.string($0["path"]), root + "/"), why: str($0["why"]))
-        }
-        p.unitIsNew = model != nil && !groups.contains(p.unitFolder)
-        p.summary = str(o["summary"], 300)
-        var fname = StudySheets.safeName(str(pick("fileName", "file_name"), 150))
-        if fname.isEmpty { fname = fileName.isEmpty ? "sheet.pdf" : fileName }
-        p.fileName = StudySheets.fileNameFor(fname, role: p.role)
-        p.notes = str(o["notes"], 600)
-        p.unsure = o["unsure"]?.bool == true
-        p.reason = str(o["reason"], 300)
+        p.summary = v.said("summary"); p.role = v.said("role"); p.unitFolder = v.said("unitFolder"); p.unitIsNew = v["unitIsNew"]?.bool ?? false; p.multi = v["multi"]?.bool ?? false
+        p.existingSheet = v["existingSheet"]?.string; p.title = v.said("title"); p.details = v.said("details"); p.era = v["era"]?.string; p.ms = v.said("ms")
+        p.codes = v.saidAll("codes"); p.sections = v.rows("sections").map { Section(name: $0.said("name"), codes: $0.saidAll("codes")) }
+        p.fileName = v.said("fileName"); p.duplicates = v.rows("duplicates").map { Duplicate(path: $0.said("path"), why: $0.said("why")) }
+        p.kind = v.said("kind"); p.level = v.said("level"); p.marks = v.int("marks"); p.minutes = v.int("minutes"); p.pages = v.int("pages")
+        p.notes = v.said("notes"); p.unsure = v["unsure"]?.bool ?? false; p.reason = v.said("reason")
         return .ok(p)
-    }
-
-    /// The first occurrence of `what` taken out (JavaScript's string replace).
-    static func replaceOnce(_ s: String, _ what: String) -> String {
-        guard !what.isEmpty, let r = s.range(of: what) else { return s }
-        return s.replacingCharacters(in: r, with: "")
-    }
-
-    /// JavaScript's Number(v).
-    static func jsNumber(_ v: JSONValue?) -> Double {
-        switch v {
-        case nil: return .nan
-        case .null?: return 0
-        case .bool(let b)?: return b ? 1 : 0
-        case .number(let n)?: return n
-        case .string(let s)?:
-            let t = s.trimmed
-            if t.isEmpty { return 0 }
-            if RX.test("^0[xX][0-9a-fA-F]+$", t) { return Double(Int(t.dropFirst(2), radix: 16) ?? 0) }
-            if RX.test(#"^[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?$"#, t) { return Double(t) ?? .nan }
-            if t == "Infinity" || t == "+Infinity" { return .infinity }
-            if t == "-Infinity" { return -.infinity }
-            return .nan
-        case .array(let a)?: return a.isEmpty ? 0 : a.count == 1 ? jsNumber(.string(YamlJS.string(a[0]))) : .nan
-        case .object?: return .nan
-        }
     }
 
     /// A reply's fenced or bare JSON object.
     public static func answerFromText(_ text: String) -> JSONValue? {
-        let m = RX.groups("```(?:json)?\\s*([\\s\\S]*?)```", text) ?? RX.groups(#"(\{[\s\S]*\})"#, text)
-        return try? JSONValue.parse(m.flatMap { $0[1] } ?? text)
+        let v = rules.ask("jsonIn", ["text": .string(text)])
+        return v == .null ? nil : v
     }
 
     // MARK: pictures of pages
@@ -476,72 +286,27 @@ public enum SheetIndex {
         public var filed: String
         public init(notes: [(String, String)] = [], units: [String] = [], filed: String = "") { self.notes = notes; self.units = units; self.filed = filed }
         public static func == (a: Entry, b: Entry) -> Bool { a.units == b.units && a.filed == b.filed && a.notes.map { $0.0 + "\u{0}" + $0.1 } == b.notes.map { $0.0 + "\u{0}" + $0.1 } }
-        func note(_ f: String) -> String? { notes.first { $0.0 == f }?.1 }
     }
 
-    static func notesMap(_ v: JSONValue?) -> [(String, String)] {
-        func s(_ x: JSONValue?) -> String { guard let x, x != .null else { return "" }; return StudySheets.u16prefix(YamlJS.string(x).trimmed, 600) }
-        if case .object(let o)? = v { return o.map { ($0.0, s($0.1)) }.filter { !$0.1.isEmpty } }
-        let t = s(v)
-        return t.isEmpty ? [] : [("", t)]
+    private static func entry(_ v: JSONValue) -> Entry { Entry(notes: (v["notes"]?.object ?? []).map { ($0.0, $0.1.asText) }, units: v.saidAll("units"), filed: v.said("filed")) }
+    private static func json(_ e: Entry) -> JSONValue {
+        .object([("notes", .object(e.notes.map { ($0.0, .string($0.1)) })), ("units", .texts(e.units)), ("filed", .string(e.filed))])
     }
 
     /// nil when the file is there but does not parse (the caller keeps it aside before writing); [:] for no file.
     public static func parseStrict(_ text: String?) -> [String: Entry]? {
-        guard let text, !text.trimmed.isEmpty else { return [:] }
-        let o: JSONValue?
-        do { o = try YamlJS.parseThrowing(text) } catch { return nil }
-        if let o, o != .null {
-            guard case .object = o else { return nil }
-            if let sh = o["sheets"], sh != .null { guard case .object = sh else { return nil } }
-        }
-        var out: [String: Entry] = [:]
-        for (k, v) in o?["sheets"]?.object ?? [] {
-            switch v {
-            case .object, .array:
-                out[k] = Entry(notes: notesMap(v["notes"]), units: (v["units"]?.array ?? []).map { YamlJS.string($0) }.filter { RX.test(StudyUpload.code, $0) },
-                               filed: StudySheets.u16prefix(v["filed"].map { $0 == .null ? "" : YamlJS.string($0) }?.trimmed ?? "", 10))
-            default: continue
-            }
-        }
-        return out
+        guard let v = try? StudyUpload.rules.attempt("index", .object([("text", .string(text ?? ""))])) else { return nil }
+        return Dictionary((v.object ?? []).map { ($0.0, entry($0.1)) }, uniquingKeysWith: { $1 })
     }
     public static func parse(_ text: String?) -> [String: Entry] { parseStrict(text) ?? [:] }
 
     public static func serialize(_ idx: [String: Entry]) -> String {
-        var lines = ["# Written by Nexus (Study › Upload a sheet): what you confirmed about each filed sheet (notes by file), by its path in the sheets folder."]
-        var body: [String] = []
-        for k in idx.keys.sorted(by: jsLess) {
-            let v = idx[k]!
-            var e: [String] = []
-            let nm = v.notes.filter { !$0.1.isEmpty }
-            if !nm.isEmpty { e.append("    notes:"); for (f, t) in nm { e.append("      \(scalar(f)): \(scalar(t))") } }
-            if !v.units.isEmpty { e.append("    units:"); for u in v.units { e.append("      - \(scalar(u))") } }
-            if !v.filed.isEmpty { e.append("    filed: \(scalar(v.filed))") }
-            if !e.isEmpty { body.append("  \(scalar(k)):"); body += e }
-        }
-        lines.append(body.isEmpty ? "sheets: {}" : "sheets:")
-        return (lines + body).joined(separator: "\n") + "\n"
+        StudyUpload.rules.text("indexText", ["index": .object(idx.map { ($0.key, json($0.value)) })])
     }
 
-    /// A YAML scalar: plain when that reads back as the same string, else double-quoted.
-    static func scalar(_ s: String) -> String {
-        let plainOK = !s.isEmpty && !s.contains("\n") && !s.contains(": ") && !s.contains(" #") && !s.hasSuffix(":") && s.trimmed == s
-            && !RX.test("^[-?:,\\[\\]{}#&*!|>'\"%@`]", s) && !s.hasPrefix("- ")
-            && { if case .string = YamlJS.plain(s) { return true }; return false }()
-            && !s.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7f }
-        return plainOK ? s : JSONValue.string(s).text
-    }
-
-    /// One more file filed into a sheet: its note joins the others under its own name.
+    /// One more file filed into a sheet: its note joins the others under its own name; the day the sheet was first filed stays.
     public static func merge(_ prev: Entry?, file: String, notes: String, units: [String], filed: String) -> Entry {
-        var nm = prev?.notes.filter { !$0.1.isEmpty } ?? []
-        if !notes.isEmpty {
-            if let i = nm.firstIndex(where: { $0.0 == file }) { nm[i].1 = notes } else { nm.append((file, notes)) }
-        }
-        var u = OrderedSet()
-        for c in (prev?.units ?? []) + units { u.add(c) }
-        return Entry(notes: nm, units: u.items, filed: !filed.isEmpty ? filed : prev?.filed ?? "")
+        entry(StudyUpload.rules.ask("indexEntry", ["before": prev.map(json) ?? .null, "file": .string(file), "notes": .string(notes), "units": .texts(units), "filed": .string(filed)]))
     }
 
     /// The notes as one text for the sheet's row: "paper.pdf: …" per file when there are two or more.
