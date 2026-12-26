@@ -69,7 +69,8 @@ final class TaskNotesBoardTests: XCTestCase {
         XCTAssertTrue(note.exists && note.isHittable, "the task's note isn't the rich text box")
         note.tap()
         sleep(1)
-        app.typeText("/task ")
+        // a line of its own: the note keeps what testASwipeDownKeepsTheNote typed, and / right after a word opens nothing
+        app.typeText("\n/task ")
         let line = el("capture-field")
         XCTAssertTrue(line.waitForExistence(timeout: 8), "/task doesn't open the capture box")
         sleep(1)
