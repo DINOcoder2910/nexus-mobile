@@ -446,6 +446,13 @@ struct CaptureSheet: View {
                 .onKeyPress(.tab) { if claudeTab { openAsk(); return .handled }; return .ignored }
                 .padding(.vertical, 7)
                 .accessibilityIdentifier("capture-field")
+                // (a box of several lines takes Return as a new line, whatever its key says: the ✓ key adds, as it promises)
+                .onChange(of: title) { was, now in
+                    let same = zip(was, now).prefix { $0.0 == $0.1 }.count
+                    guard now.count == was.count + 1, now.dropFirst(same).first == "\n" else { return }
+                    title = was
+                    if canAdd { addIt() }
+                }
             if claudeTab {
                 Button(action: openAsk) {
                     Label("Claude", systemImage: "sparkles").font(.nx(.caption, .semibold)).foregroundStyle(Theme.claude)

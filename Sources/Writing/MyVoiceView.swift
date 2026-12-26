@@ -205,6 +205,7 @@ struct MyVoiceView: View {
 
 /// Write in my voice, and his own drafts: Check marks what reads as AI, Make it sound human rewrites it.
 private struct VoiceWriteSection: View {
+    @FocusState private var asking: Bool
     @Environment(NexusStore.self) private var store
     @Bindable var voice: VoiceModel
     let page: WritingVoice.Page
@@ -217,8 +218,9 @@ private struct VoiceWriteSection: View {
             Picker("Tone", selection: $voice.tone) { ForEach(page.tones) { Text($0.name).tag($0.name) } }
                 .accessibilityIdentifier("voice-tone-pick")
             TextField("What should it say? Who it's for, what about (e.g. ask Ms Rao for one more day on the lab report)", text: $voice.ask, axis: .vertical)
-                .lineLimit(2...6).font(.nx(.callout)).accessibilityIdentifier("voice-ask")
-            Button { voice.write(store) } label: { Label("Write", systemImage: "sparkle") }
+                .lineLimit(2...6).font(.nx(.callout)).focused($asking).accessibilityIdentifier("voice-ask")
+            // (the keyboard goes: on an iPad it covered the draft that comes under it)
+            Button { asking = false; voice.write(store) } label: { Label("Write", systemImage: "sparkle") }
                 .mainButton().disabled(busy || voice.ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("voice-write-go")
         } header: { Text("Write in my voice").accessibilityIdentifier("voice-write") } footer: {

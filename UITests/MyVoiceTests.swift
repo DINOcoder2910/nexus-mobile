@@ -43,7 +43,8 @@ class MyVoicePadTests: XCTestCase {
             let low = app.keyboards.firstMatch.exists ? 0.42 : 0.5
             let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: up ? low : 0.25))
             let b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: up ? 0.2 : 0.55))
-            a.press(forDuration: 0.05, thenDragTo: b)
+            // (held at the end: a drag let go in motion runs on, past a line as short as the check's)
+            a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .default, thenHoldForDuration: 0.2)
         }
         XCTAssertTrue(e.exists && e.isHittable, why)
         return e

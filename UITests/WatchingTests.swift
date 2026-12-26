@@ -69,7 +69,8 @@ class WatchingTests: XCTestCase {
             press(app.buttons["Open moved.test"].firstMatch, "the stopped page isn't in the list")
             XCTAssertTrue(app.webViews.staticTexts["A page on moved.test"].firstMatch.waitForExistence(timeout: 15), "the stopped page didn't open")
             XCTAssertEqual(tabCount, tabs + 1, "it opened in a tab of its own")
-            press(el("tab-0"), "no tab to go back to")
+            // (the show is the last tab there was: the Browser opens beside the screen he was on)
+            press(el("tab-\(tabs - 1)"), "no tab to go back to")
             XCTAssertTrue(waitLabel(el("watch-line"), "Episode 3", 15), "the show isn't where it was")
         }
 
