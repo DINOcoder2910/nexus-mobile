@@ -104,8 +104,8 @@ enum SmallerPicture {
         func kind(_ i: CGImage) -> String { "\(i.width)x\(i.height), \(i.bitsPerPixel) bits, alpha \(i.alphaInfo.rawValue), \(i.colorSpace?.name as String? ?? "?")" }
         var out = "source \(kind(img)), grid \(grid(was))"
         let ways: [(String, [CFString: Any], [Layer])] = [("bare", [:], []), ("details", props, []), ("layer", [:], bright)]
-        for (name, p, l) in ways {
-            guard let d = try? encoded(img, Double(q) / 100, to, p, l), let s = CGImageSourceCreateWithData(d as CFData, nil),
+        for (name, p, l) in ways + [("layer, progressive", [:], bright)] {
+            guard let d = try? encoded(img, Double(q) / 100, to, p, l, progressive: name == "layer, progressive" ? true : nil), let s = CGImageSourceCreateWithData(d as CFData, nil),
                   let i = try? decoded(s), let back = planes(i, whole: was.whole), back.w == was.w, back.h == was.h else { out += "; \(name): unread"; continue }
             out += "; \(name): \(d.count) B, \(kind(i)), same \(was.same(as: back)), grid \(grid(back))"
         }
@@ -208,14 +208,15 @@ enum SmallerPicture {
         return i
     }
     /// with the photo's own details (how it turns, when and where it was taken); its colour profile goes with the picture
-    static func encoded(_ img: CGImage, _ quality: Double, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer] = []) throws -> Data {
+    static func encoded(_ img: CGImage, _ quality: Double, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer] = [], progressive: Bool? = nil) throws -> Data {
         let out = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(out, to.identifier as CFString, 1, nil) else { throw Failure("The smaller picture couldn’t be written.") }
         var o = props
         o[kCGImageDestinationLossyCompressionQuality] = quality
         if to == .jpeg {
             var j = (o[kCGImagePropertyJFIFDictionary] as? [CFString: Any]) ?? [:]
-            j[kCGImagePropertyJFIFIsProgressive] = true
+            // (never with a layer: a progressive copy with a gain map read back with a quarter of its picture black, in the UI check)
+            j[kCGImagePropertyJFIFIsProgressive] = progressive ?? bright.isEmpty
             o[kCGImagePropertyJFIFDictionary] = j
         }
         CGImageDestinationAddImage(dest, img, o as CFDictionary)

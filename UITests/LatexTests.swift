@@ -57,6 +57,11 @@ class LatexTests: XCTestCase {
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         try XCTSkipIf(el("latex-failed").waitForExistence(timeout: 2), "this build carries no latex.html yet: sh tools/latex/copy.sh ../nexus")
         XCTAssertTrue(web.waitForExistence(timeout: 10), "the LaTeX editor didn't open")
+        // (a page opened again can be drawn with nothing of it told to XCTest, only its scroll bars: a touch below the words asks it)
+        if !draft.waitForExistence(timeout: 20) {
+            print("UITEST the LaTeX page told nothing of itself: touching it")
+            web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
+        }
         XCTAssertTrue(draft.waitForExistence(timeout: 30), "the draft isn't on the page")
     }
 
