@@ -68,6 +68,19 @@ jobs:
         with: { node-version: 22 }
       - if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin > /dev/null 2>&1
+      - name: A sign-in is there
+        if: needs.what.outputs.what == 'own'
+        shell: bash
+        env:
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_TOKEN }}
+        run: case "$CLAUDE_TOKEN" in sk-ant-oat01-*) ;; "") echo "none"; exit 1;; *) echo "not one of setup-token's"; exit 1;; esac
+      - name: It works
+        if: needs.what.outputs.what == 'own'
+        shell: bash
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_TOKEN }}
+          CLAUDE_CONFIG_DIR: ${{ runner.temp }}/signin
+        run: cd "$RUNNER_TEMP" && npx -y @anthropic-ai/claude-code -p "Say ok" --model haiku > /dev/null 2>&1
       - name: Build and try
         env:
           CLOUD_SECRET: ${{ secrets.NEXUS_DEPLOY_KEY }}
