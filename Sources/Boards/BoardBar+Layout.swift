@@ -37,7 +37,7 @@ import NexusCore
         "link": ("Link things", "link"), "links": ("Show links", "point.3.connected.trianglepath.dotted"),
         "card": ("Card", "note.text"), "image": ("Image", "photo"), "pdf": ("PDF printout", "doc.richtext"), "scan": ("Scan a handout", "doc.viewfinder"),
         "question": ("Mark as question", "questionmark.circle"), "cards": ("Picture cards", "rectangle.on.rectangle.angled"),
-        "blank": ("Blank out", "eraser"), "newpage": ("New page", "doc.badge.plus"), "ruler": ("Ruler", "ruler"),
+        "blank": ("Blank out", "eraser"), "newpage": ("New page", "doc.badge.plus"), "cards-panel": ("Cards", "rectangle.stack"), "ruler": ("Ruler", "ruler"),
         "ring": ("Quick ring", "circle.circle"),
     ]
 
@@ -76,6 +76,8 @@ extension BoardController {
         case "cards": return insert("Picture cards")
         case "blank": return insert("Blank out")
         case "newpage": return insert("New page")
+        case "cards-panel":
+            return readOnly ? nil : extraButton("rectangle.stack", "Cards", tinted: cards.list != nil) { [weak self] in self?.toggleCardsList() }
         case "ruler":
             return readOnly ? nil : extraButton("ruler", "Ruler", tinted: canvas.isRulerActive) { [weak self] in
                 self?.toggleRuler()

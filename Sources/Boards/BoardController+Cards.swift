@@ -26,6 +26,11 @@ final class CardsOnBoard {
     var panel: CardPanel?
     let spoken = CardsSpoken(frame: .zero)
     var toast: UIView?
+    /// a card in the hand (BoardController+CardMove.swift)
+    var move: CardMove?
+    /// the Cards panel, while it is open (CardsPanel.swift)
+    var list: CardsList?
+    var drop: CardDrop?
     nonisolated(unsafe) var observers: [NSObjectProtocol] = []
     deinit { for o in observers { NotificationCenter.default.removeObserver(o) } }
 }
@@ -60,6 +65,9 @@ extension BoardController {
         cards.spoken.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.insertSubview(cards.spoken, aboveSubview: overWorld)
         guard !replay else { return }
+        let drop = CardDrop(board: self)
+        cards.drop = drop
+        view.addInteraction(UIDropInteraction(delegate: drop))
         let nc = NotificationCenter.default
         for name in [NexusStore.wrote, NexusStore.readAgain] {
             cards.observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] n in
@@ -76,6 +84,7 @@ extension BoardController {
                 guard let self, self.cards.countAgain else { return }
                 self.cards.countAgain = false
                 self.countCards()
+                self.cards.list?.read.turn += 1
             }
         })
     }
@@ -150,6 +159,7 @@ extension BoardController {
 
     /// A note saved from here: every card of it on this board shows it.
     func cardSaved(_ n: CardNote, was path: String) {
+        cards.reading += 1 // (a read begun before this save would bring the old words back; didWrite below asks for a new one)
         for (id, old) in cards.notes where old.path == path || (!n.id.isEmpty && old.id == n.id) {
             var now: CardNote = n
             now.boards = old.boards
@@ -212,7 +222,11 @@ extension BoardController {
     /// After the items are drawn: the cards that are gone are let go, the rest laid out little by little.
     func cardsDrawn() {
         guard !cards.views.isEmpty else { return }
-        for (id, v) in cards.views where itemViews[id] !== v { v.removeFromSuperview(); cards.views[id] = nil }
+        for (id, v) in cards.views where itemViews[id] !== v {
+            v.removeFromSuperview()
+            cards.views[id] = nil
+            cards.asked[id] = nil // (back by Undo, its note is read again: it may say something else by then)
+        }
         if cards.count != cards.views.count { cards.count = cards.views.count; cards.countAgain = true }
         cardsFollowView()
         measureCards()
@@ -252,6 +266,8 @@ extension BoardController {
     /// Formulas' pictures came in: the words that may hold one are laid out again.
     func cardsMathDrawn() {
         guard !cards.views.isEmpty else { return }
+        cards.move?.flat()
+        defer { cards.move?.raised() }
         CardLook.forgetLayouts()
         for (id, v) in cards.views { if let s = v.shown { v.update(s, again: true); textSizes[id] = v.frame.size } }
     }
@@ -307,14 +323,31 @@ extension BoardController {
     /// Ticks a checkbox of the note, at once here and then in its file; Undo clears it again.
     func tickCard(_ id: String, line: Int) {
         guard let n = cards.notes[id], let text = BoardCards.ticked(n, line: line) else { return }
+        let said: String? = noteLine(n, line)
+        cards.reading += 1 // (a read under way has the box as it was; the save's didWrite asks for a new one)
         var now: CardNote = n
         now.text = text
         for (k, old) in cards.notes where old.path == n.path { now.boards = old.boards; cards.notes[k] = now }
         rebuildItems()
         saveCardNote(n, text: text)
         guard let um = canvas.undoManager else { return }
-        um.registerUndo(withTarget: self) { me in MainActor.assumeIsolated { me.tickCard(id, line: line) } }
+        um.registerUndo(withTarget: self) { me in MainActor.assumeIsolated { me.untickCard(id, line: line, said: said) } }
         um.setActionName("Tick")
+    }
+
+    /// Undo of a tick. The note's words have no place among the board's Undo steps: written over since, another line stands there now,
+    /// and it is left alone.
+    private func untickCard(_ id: String, line: Int, said: String?) {
+        guard let n = cards.notes[id], let said, noteLine(n, line) == said else { toast("The card's words changed since: nothing undone"); return }
+        tickCard(id, line: line)
+    }
+
+    /// A drawn line of the note without its checkbox.
+    private func noteLine(_ n: CardNote, _ line: Int) -> String? {
+        let all: [String] = n.text.components(separatedBy: "\n")
+        let i: Int = line + n.shownFrom
+        guard all.indices.contains(i) else { return nil }
+        return all[i].replacingOccurrences(of: #"\[[ xX]\]"#, with: "[]", options: .regularExpression)
     }
 
     /// Saves a note's words, after what is already being saved.
@@ -351,6 +384,11 @@ extension BoardController {
 
     /// Where it was read: a PDF at its page beside the board (over it without the room), a web page in a tab, anything else in Files.
     func openCardSource(_ n: CardNote) {
+        if Device.isPhone, let store, store.openBoard?.path == path, let f = n.sourceFile, FileManager.default.fileExists(atPath: root.appendingPathComponent(f).path) {
+            // (Nexus PDF, at the words; the board comes back when it closes)
+            saveNow()
+            if PdfCards.openSource(of: n, store: store) { return }
+        }
         if let u = n.sourceURL {
             if !Device.isPhone, let h = NavTabs.front?.hands { saveNow(); _ = h.open(u) } else { present(SFSafariViewController(url: u), animated: true) }
             return
@@ -361,9 +399,9 @@ extension BoardController {
         if url.pathExtension.lowercased() == "pdf" {
             let title: String = url.deletingPathExtension().lastPathComponent
             let at: (page: Int, y: Double)? = n.page.map { (page: max(0, $0 - 1), y: 0) }
-            if let split, !Device.isPhone { split.showPDF(url, title: title, at: at); return }
+            if let split, !Device.isPhone { split.showPDF(url, title: title, at: at, card: n); return }
             let nav: UINavigationController? = navigationController
-            let vc = PdfPaneController(url: url, title: title, at: at, onClose: { [weak nav] in
+            let vc = PdfPaneController(url: url, title: title, at: at, card: n, onClose: { [weak nav] in
                 nav?.setNavigationBarHidden(true, animated: true)
                 nav?.popViewController(animated: true)
             })

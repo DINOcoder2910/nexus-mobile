@@ -420,6 +420,9 @@ extension BoardBar {
                 b?.toolChanged()
             })!)
         }
+        let list = rowButton(b.cardsListAction())!
+        list.accessibilityIdentifier = "cards-panel"
+        rowStack.addArrangedSubview(list)
         rowStack.addArrangedSubview(rowButton(UIAction(title: "Ruler", image: UIImage(systemName: "ruler"), state: b.canvas.isRulerActive ? .on : .off) { [weak b] _ in
             b?.toggleRuler()
         })!)

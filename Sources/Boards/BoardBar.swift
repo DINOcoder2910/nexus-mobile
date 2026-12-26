@@ -446,6 +446,7 @@ final class BoardBar: UIView {
                 let delete = textButton("Delete", "trash") { [weak b] in b?.deleteLassoed() }
                 delete.accessibilityIdentifier = "lasso-delete"
                 rowStack.addArrangedSubview(delete)
+                if b.lassoedToSetOut.count > 1 { rowStack.addArrangedSubview(setOutButton(b)) } // BoardController+CardMove.swift
             }
             if n > 0, !b.readOnly {
                 // with the Select tool a touch and hold on ink is PencilKit's (its colour menu), so attaching lives here
