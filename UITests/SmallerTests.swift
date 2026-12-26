@@ -66,7 +66,7 @@ class SmallerTests: XCTestCase {
         let s = el("smaller-sums"), end = Date().addingTimeInterval(timeout)
         while Date() < end, !s.waitForExistence(timeout: 2) {
             let why = el("smaller-why")
-            if why.exists { XCTFail("\(what) wasn't made smaller: \(why.label)"); return }
+            if why.exists { XCTFail("\(what) wasn't made smaller: \(why.label) [\(why.value as? String ?? "")]"); return }
         }
         XCTAssertTrue(s.exists, "\(what): no sizes before and after")
         XCTAssertTrue(s.label.contains("% smaller"), "the sizes: \(s.label)")

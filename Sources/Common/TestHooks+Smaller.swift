@@ -10,6 +10,11 @@ import NexusCore
 extension TestHooks {
     nonisolated static var smaller: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestSmaller") }
     private static var smallerDone = false
+    /// what the last picture was judged on, for the test to print when nothing is made (SmallerPicture writes it, the sheet hands it on)
+    nonisolated(unsafe) static var smallerSaw = ""
+    nonisolated static func smallerNote(_ line: @autoclosure () -> String) {
+        if smaller { smallerSaw += line() + "; " }
+    }
 
     static func smallerFiles(_ store: NexusStore) {
         guard !smallerDone, store.snapshot.isDataFolder else { return }
@@ -25,6 +30,8 @@ extension TestHooks {
             await MainActor.run {
                 try? fm.moveItem(at: tmp, to: dir.appendingPathComponent("Lab clip.mov"))
                 store.didWrite(listChanged: true, touched: ["Lab clip.mov"])
+                // (a store doesn't hear its own notice, and the fingerprint looks at yaml only: without this Files never lists it)
+                store.notebooksVersion += 1
             }
         }
     }

@@ -44,7 +44,18 @@ class TranslateTests: XCTestCase {
         let x = el(id)
         // (by points in the middle of the window, where the sheet is: "the last list" isn't always the sheet's)
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-        for _ in 0..<10 where !(x.exists && x.isHittable) { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1) }
+        // (with the keyboard up, a drag from there lands on its keys and types a "g" each time: then drag above it)
+        let keys = app.keyboards.firstMatch
+        for _ in 0..<10 where !(x.exists && x.isHittable) {
+            var a = from, b = to
+            if keys.exists {
+                let window = app.windows.firstMatch.frame
+                let low = max(0.3, (keys.frame.minY - 90 - window.minY) / window.height)
+                a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: min(0.75, low)))
+                b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: min(0.75, low) - 0.2))
+            }
+            a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
         XCTAssertTrue(x.waitForExistence(timeout: 5), "no \(id)")
         return x
     }
