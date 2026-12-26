@@ -45,6 +45,15 @@ struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
     /// the page has its own Find, its own switch to the table, and its own words for nothing here (Tasks): the table shows none of them
     var ownHead = false
     var keeping: TableKeeping?
+    /// the list's name over its views, where the page holds more than the list (Money)
+    var title: String?
+    /// the words over the columns of the screen's own row, as the first row of a list without groups
+    var heads: (() -> AnyView)?
+    /// what a row of the table look starts with, pressed by itself (a task's ring); none otherwise
+    var tick: ((Row) -> AnyView)?
+
+    /// a row with several choices stands under each, so there its place is part of its id
+    static func place(_ id: String, under key: String) -> String { key + "/" + id }
 
     var kinds: [String: TableKind] { Dictionary(columns.map { ($0.id, $0.kind) }, uniquingKeysWith: { $1 }) }
 }
@@ -126,18 +135,26 @@ final class TableState {
 
     /// A row asked for from elsewhere: Find is cleared, a view that has it shown (`other` when this one doesn't, else the first), as the
     /// list, with the headings over it open. The table look he picked is still there the next time the app runs.
-    func show<Row>(_ id: String, _ spec: TableSpec<Row>, _ rows: [Row], else other: String? = nil) {
-        guard let row = rows.first(where: { $0.id == id }) else { return }
+    /// The answer is the row's id in the list, to scroll to: under a heading it isn't the row's alone.
+    @discardableResult
+    func show<Row>(_ id: String, _ spec: TableSpec<Row>, _ rows: [Row], else other: String? = nil) -> String {
+        guard let row = rows.first(where: { $0.id == id }) else { return id }
         q = ""
         let ctx = TableRules.ready(spec.columns, rows, today: Days.today()) { $0 }
         func has() -> Bool { TableRules.passes(row, look(spec).filter, ctx) }
         for v in [spec.views.first?.id, other].compactMap({ $0 }) where !has() { current = v; reset(spec) }
         let now = look(spec)
-        var over: Set<String> = []
-        func walk(_ l: [TableSection<Row>]) { for g in l where g.rows.contains(where: { $0.id == id }) { over.insert(g.key); walk(g.kids ?? []) } }
+        var over: Set<String> = [], place: String?
+        func walk(_ l: [TableSection<Row>]) {
+            for g in l where g.rows.contains(where: { $0.id == id }) {
+                over.insert(g.key)
+                if let kids = g.kids { walk(kids) } else if place == nil { place = TableSpec<Row>.place(id, under: g.key) }
+            }
+        }
         walk(TableRules.look(rows, now, ctx).groups ?? [])
         if now.shut.contains(where: over.contains) { close(now.shut.filter { !over.contains($0) }, spec) }
         if asTable { asTable = false; keep("table", "look") }
+        return place ?? id
     }
 
     // MARK: views/<page>.json

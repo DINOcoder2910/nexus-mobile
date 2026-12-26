@@ -199,7 +199,8 @@ struct TasksView: View {
     /// its own views, filter, order and groups. A narrow screen has them as rows. Its saved views are Tasks' own (views/tasks.json).
     private func table(_ p: Planning, _ l: Listed) -> some View {
         let s = store.snapshot
-        let list = l.rows.map { TaskTable.Row($0, in: s, today: p.today) }
+        let spent = TimeTracker.shared.byTask()
+        let list = l.rows.map { TaskTable.Row($0, in: s, today: p.today, spent: spent) }
         return DataTable(tableSpec(list, p.today), rows: list) {
             SwiftUI.Section { tableHead(p, l, days: true).bareRow() }
         } lead: {
@@ -238,7 +239,9 @@ struct TasksView: View {
             rename: { text, id, name in try TaskViewsFile.rename(text, id: id, name: name) },
             drop: { text, id in try TaskViewsFile.drop(text, id: id) },
             pressed: { pressed($0) })
-        return TableSpec(page: "tasks", one: "task", many: "tasks", columns: columns, views: views, open: { store.open($0.task) }, ownHead: true, keeping: keeping)
+        var spec = TableSpec(page: "tasks", one: "task", many: "tasks", columns: columns, views: views, open: { store.open($0.task) }, ownHead: true, keeping: keeping)
+        spec.tick = { r in AnyView(TickRing(task: r.task, size: 18, testId: "table-tick-\(r.id)", said: r.task.text, reach: 10)) }
+        return spec
     }
 
     /// one of his views pressed over the table: what it lists comes with it, and a view of the Cards or the List goes back to those

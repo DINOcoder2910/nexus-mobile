@@ -1,7 +1,7 @@
 import XCTest
 @testable import NexusCore
 
-/// Money's picture and table (MoneyMap.swift), by the laptop's rules (nexus `desktop/src/income/Money.tsx`).
+/// Money's picture and its words (MoneyMap.swift), by the laptop's rules (nexus `desktop/src/income/Money.tsx`).
 final class MoneyMapTests: XCTestCase {
     typealias S = MoneyMap.Stream
 
@@ -34,15 +34,6 @@ final class MoneyMapTests: XCTestCase {
     func testColours() {
         let c = MoneyMap.colours(list)
         XCTAssertEqual(["sites", "ads", "guides", "packs", "portal", "app", "old", "video"].map { c[$0] }, ["green", "amber", "violet", "coral", "teal", "rose", "olive", "pink"])
-    }
-
-    func testRows() {
-        XCTAssertEqual(MoneyMap.rows(list, .all).map(\.id), ["app", "sites", "ads", "portal", "guides", "packs", "video"])
-        XCTAssertEqual(MoneyMap.rows(list, .you).map(\.id), ["app", "sites", "ads", "video"])
-        XCTAssertEqual(MoneyMap.Whose.allCases.map { MoneyMap.count(list, $0) }, [7, 4, 1, 1])
-        XCTAssertEqual(MoneyMap.gone(list).map(\.id), ["old"])
-        XCTAssertEqual(MoneyMap.filter(.claude, showing: "sites", in: list), .all)
-        XCTAssertEqual(MoneyMap.filter(.you, showing: "sites", in: list), .you)
     }
 
     func testWords() {

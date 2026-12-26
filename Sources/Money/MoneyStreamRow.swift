@@ -128,17 +128,7 @@ struct MoneyStreamRow: View {
 
     private var menu: some View {
         Menu {
-            if !s.next.isEmpty {
-                Button { set([("did", .bool(true))]) } label: { Label("Done with this step", systemImage: "checkmark") }
-                Button(action: talk) { Label("Talk it through with Claude", systemImage: "sparkles") }
-            }
-            SwiftUI.Section("State") {
-                ForEach(states, id: \.self) { st in
-                    Button { if st != s.state { set([("state", .string(st))]) } } label: {
-                        if st == s.state { Label(MoneyMap.stateWord(st), systemImage: "checkmark") } else { Text(MoneyMap.stateWord(st)) }
-                    }
-                }
-            }
+            MoneyStreamMenu(s: s, states: states, talk: talk, set: set)
         } label: {
             Image(systemName: "ellipsis").font(.nx(.body, .medium)).foregroundStyle(Kit.muted).frame(width: 44, height: 44).contentShape(Rectangle())
         }
@@ -159,6 +149,28 @@ struct MoneyStreamRow: View {
         .padding(.leading, 19)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("money-notes-\(s.id)")
+    }
+}
+
+/// What can be done with a stream: its row's menu, and a hold on it in the table look.
+struct MoneyStreamMenu: View {
+    let s: MoneyMap.Stream
+    let states: [String]
+    let talk: () -> Void
+    let set: ([(String, JSONValue)]) -> Void
+
+    var body: some View {
+        if !s.next.isEmpty {
+            Button { set([("did", .bool(true))]) } label: { Label("Done with this step", systemImage: "checkmark") }
+            Button(action: talk) { Label("Talk it through with Claude", systemImage: "sparkles") }
+        }
+        SwiftUI.Section("State") {
+            ForEach(states, id: \.self) { st in
+                Button { if st != s.state { set([("state", .string(st))]) } } label: {
+                    if st == s.state { Label(MoneyMap.stateWord(st), systemImage: "checkmark") } else { Text(MoneyMap.stateWord(st)) }
+                }
+            }
+        }
     }
 }
 

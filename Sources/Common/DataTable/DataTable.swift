@@ -6,14 +6,15 @@ import NexusCore
 /// (NexusCore TableRules) and so are the saved views (views/<page>.json, TableViews): one made there is here, and back.
 ///
 /// It is the whole page's list: `top` are the sections over the rows (a box to add, a note), `row` the screen's own row with its swipes
-/// and hold menu, as in any List. A wide iPad can turn the rows into a real table; there `lead` stands over it in place of `top`, and
-/// `menu` is a row's hold menu. An iPhone has the views as a strip and one button for the filter, the order and the groups.
-struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu: View, RowView: View>: View where Row.ID == String {
+/// and hold menu, as in any List, `foot` the sections under them where the rows aren't the whole page. A wide iPad can turn the rows into
+/// a real table; there `lead` stands over it in place of `top`, nothing under it, and `menu` is a row's hold menu. An iPhone has the views as a strip and one button for the filter, the order and the groups.
+struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: View, HoldMenu: View, RowView: View>: View where Row.ID == String {
     let spec: TableSpec<Row>
     let rows: [Row]
     var loaded = true
     @ViewBuilder let top: () -> Top
     @ViewBuilder let lead: () -> Lead
+    @ViewBuilder let foot: () -> Foot
     @ViewBuilder let menu: (Row) -> HoldMenu
     @ViewBuilder let row: (Row) -> RowView
 
@@ -22,12 +23,13 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
     @State private var memo = TableMemo<Row>()
 
     init(_ spec: TableSpec<Row>, rows: [Row], loaded: Bool = true, @ViewBuilder top: @escaping () -> Top = { EmptyView() }, @ViewBuilder lead: @escaping () -> Lead = { EmptyView() },
-         @ViewBuilder menu: @escaping (Row) -> HoldMenu, @ViewBuilder row: @escaping (Row) -> RowView) {
+         @ViewBuilder foot: @escaping () -> Foot = { EmptyView() }, @ViewBuilder menu: @escaping (Row) -> HoldMenu, @ViewBuilder row: @escaping (Row) -> RowView) {
         self.spec = spec
         self.rows = rows
         self.loaded = loaded
         self.top = top
         self.lead = lead
+        self.foot = foot
         self.menu = menu
         self.row = row
     }
@@ -51,9 +53,15 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
             } else {
                 List {
                     top()
-                    if !rows.isEmpty { SwiftUI.Section { TableBar(spec: spec, state: state, got: got, total: rows.count, slim: slim).bareRow() } }
-                    if let groups = got.shown.groups { list(groups, state, look) } else if !got.shown.rows.isEmpty { Section { ForEach(got.shown.rows) { row($0) } } }
+                    bar(state, got, slim)
+                    if let groups = got.shown.groups { list(groups, state, look) } else if !got.shown.rows.isEmpty {
+                        SwiftUI.Section {
+                            if let heads = spec.heads { heads() }
+                            ForEach(got.shown.rows) { row($0) }
+                        }
+                    }
                     if got.shown.rows.isEmpty { nothing(state, got).bareRow() } else { sums(got, look) }
+                    foot()
                 }
                 .listStyle(.insetGrouped)
             }
@@ -64,6 +72,17 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
         .alert("Couldn't change the views", isPresented: Binding(get: { state.problem != nil }, set: { if !$0 { state.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(state.problem ?? "") }
+    }
+
+    /// the views and the tools over the rows, under the list's name where the page holds more than the list
+    @ViewBuilder private func bar(_ state: TableState, _ got: TableMemo<Row>.Answer, _ slim: Bool) -> some View {
+        if let title = spec.title {
+            SwiftUI.Section {
+                if !rows.isEmpty { TableBar(spec: spec, state: state, got: got, total: rows.count, slim: slim).bareRow() }
+            } header: { SectionTitle(title: title) }
+        } else if !rows.isEmpty {
+            SwiftUI.Section { TableBar(spec: spec, state: state, got: got, total: rows.count, slim: slim).bareRow() }
+        }
     }
 
     // MARK: rows under headings
@@ -85,9 +104,8 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
             }
         }
     }
-    /// a row with several choices stands under each, so there its place is part of its id
     private struct Under: Identifiable { let id: String; let row: Row }
-    private func under(_ g: TableSection<Row>) -> [Under] { g.rows.map { Under(id: g.key + "/" + $0.id, row: $0) } }
+    private func under(_ g: TableSection<Row>) -> [Under] { g.rows.map { Under(id: TableSpec<Row>.place($0.id, under: g.key), row: $0) } }
 
     @ViewBuilder private func sums(_ got: TableMemo<Row>.Answer, _ look: TableLook) -> some View {
         let said = got.shown.cols.compactMap { c -> String? in

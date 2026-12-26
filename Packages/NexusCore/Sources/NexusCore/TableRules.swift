@@ -41,6 +41,8 @@ public struct DataColumn<Row>: Identifiable {
     public var label: ((Row) -> [String]?)?
     /// what its cell says, where that is shorter than its choices' names (a question's units by their codes)
     public var show: ((Row) -> String)?
+    /// how a number is said, in its cells and in the sums at the foot (an amount of money)
+    public var say: ((Double) -> String)?
     /// the words for empty, as a group's heading ("No date")
     public var none: String?
     /// not shown until it is picked in Columns
@@ -367,7 +369,7 @@ public enum TableRules {
         switch v {
         case .bool(let b): return b ? "Yes" : ""
         case .many(let l): return l.compactMap { c.option($0)?.name }.filter { !$0.isEmpty }.joined(separator: ", ")
-        case .number(let n): return c.col.label?(row)?.first ?? JSONValue.format(n)
+        case .number(let n): return c.col.label?(row)?.first ?? c.col.say?(n) ?? JSONValue.format(n)
         case .text(let s): return c.col.kind == .date ? ctx.day(s) : c.at != nil ? c.option(s)?.name ?? "" : s
         case .none: return ""
         }
@@ -537,7 +539,7 @@ public enum TableRules {
         let has = vals.filter { !$0.isBlank }
         let nums: [Double] = has.compactMap { if case .number(let n) = $0 { return n }; return nil }.sorted()
         let total = nums.reduce(0, +), mid = nums.count / 2
-        func said(_ n: Double?) -> String { n.map(JSONValue.format) ?? "" }
+        func said(_ n: Double?) -> String { n.map { col.say?($0) ?? JSONValue.format($0) } ?? "" }
         let dates = name == "earliest" || name == "latest" ? has.compactMap(\.words).sorted() : []
         let v: String
         switch name {
