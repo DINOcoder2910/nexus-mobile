@@ -28,7 +28,8 @@ public enum TableViews {
     }
 
     static func read(_ text: String?) throws -> JSONValue {
-        guard let text else { return .object([("format", .string(format)), ("views", .array([]))]) }
+        // (Undo of the first view saved leaves the file empty: that is no file, not a broken one)
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .object([("format", .string(format)), ("views", .array([]))]) }
         let plain = text.hasPrefix("\u{feff}") ? String(text.dropFirst()) : text
         guard let doc = try? JSONValue.parse(plain), doc.object != nil, doc["views"] == nil || doc["views"]?.array != nil else {
             throw Problem("The file of this list's views has a mistake in it, so nothing was changed. Put it right or delete it.")

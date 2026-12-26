@@ -196,6 +196,7 @@ final class TableRulesTests: XCTestCase {
         XCTAssertNil(saved["views"]?.array?[0]["by"])
         let renamed = try JSONValue.parse(TableViews.rename(file, id: "a", name: "C"))
         XCTAssertEqual(plain(renamed["views"]?.array?[0]), "{by:\"who\",colour:\"blue\",id:\"a\",name:\"C\"}")
+        XCTAssertEqual(try TableViews.save("", id: nil, name: "C", look: TableLook()).view.id, "my-c", "a file Undo emptied takes a view again")
         XCTAssertEqual(TableViews.list("{ broken"), [])
         XCTAssertThrowsError(try TableViews.save("{ broken", id: nil, name: "C", look: TableLook()))
         XCTAssertThrowsError(try TableViews.drop("{ broken", id: "a"))
