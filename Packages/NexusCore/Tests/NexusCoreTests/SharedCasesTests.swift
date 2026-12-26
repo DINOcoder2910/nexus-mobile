@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
     }
 
     /// deadline-hint/cases.json: the day a message names after "by" or "due" (MailBox.deadlineHint), null for none.
@@ -116,6 +116,44 @@ final class SharedCasesTests: XCTestCase {
         for x in c["speakable"]?.array ?? [] {
             let got = try backend.call("talkSpeakable", [("text", .string(x["text"]?.string ?? ""))], folder: root)
             XCTAssertEqual(canon(got["lines"] ?? .null), canon(x["expect"] ?? .null), "speakable")
+        }
+    }
+
+    /// webvoice/cases.json: voice that acts while he speaks, in the Browser (the backend's webVoiceCut, webVoiceMatch and
+    /// webVoiceLine, through the core; no Swift copy). An expected act names only the keys that must match.
+    func testWebVoice() throws {
+        let c = try cases("webvoice")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("webvoice-\(UUID().uuidString)", isDirectory: true)
+        try SampleFolder.make(at: root, today: "2026-12-23")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let backend = SharedBackend()
+        func holds(_ got: JSONValue?, _ want: JSONValue?) -> Bool {
+            let g = got ?? .null, w = want ?? .null
+            guard let keys = w.object else { return canon(g) == canon(w) }
+            return keys.allSatisfy { holds(g[$0.0], $0.1) }
+        }
+        let cuts = c["cut"]?.array ?? []
+        XCTAssertFalse(cuts.isEmpty)
+        for x in cuts {
+            let name = x["name"]?.string ?? ""
+            var used = ""
+            for s in x["steps"]?.array ?? [] {
+                let text = s["text"]?.string ?? ""
+                let got = try backend.call("webVoiceCut", [("text", .string(text)), ("used", .string(used)), ("still", .bool(s["still"]?.bool ?? false)),
+                                                           ("end", .bool(s["end"]?.bool ?? false)), ("place", x["place"] ?? .string("web"))], folder: root)
+                used = got["used"]?.string ?? ""
+                let g = got["phrases"]?.array ?? [], w = s["expect"]?.array ?? []
+                XCTAssertTrue(g.count == w.count && zip(g, w).allSatisfy { holds($0, $1) }, "cut \(name) at “\(text)”: \(JSONValue.array(g).text)")
+            }
+        }
+        for x in c["match"]?.array ?? [] {
+            let got = try backend.call("webVoiceMatch", [("name", x["name"] ?? .null), ("look", c["matchLook"] ?? .null), ("tabs", c["matchTabs"] ?? .null)], folder: root)
+            XCTAssertEqual(canon(got), canon(x["expect"] ?? .null), "match \(x["name"]?.string ?? "")")
+        }
+        for x in c["line"]?.array ?? [] {
+            let line = x["line"]?.string ?? ""
+            let got = try backend.call("webVoiceLine", [("line", .string(line)), ("look", x["look"] ?? .null)], folder: root)
+            if x["error"]?.bool == true { XCTAssertNotNil(got["error"]?.string, line) } else { XCTAssertTrue(holds(got, x["expect"]), "line \(line): \(got.text)") }
         }
     }
 
@@ -391,6 +429,63 @@ final class SharedCasesTests: XCTestCase {
         for x in c["due"]?.array ?? [] {
             XCTAssertEqual(Sometime.due(x["value"]?.string ?? "", today: today, plan: (x["plan"]?.array ?? []).compactMap(\.string)), x["expect"]?.bool, x["about"]?.string ?? "")
         }
+    }
+
+    /// watch/cases.json: the Browser's Watching mode (Watching.swift; the laptop's webwatch.rs): whose site an address is, what
+    /// happens to a page asking to go somewhere or for a window, nexus-watching.yaml read and written, a place kept, a show's card.
+    func testWatch() throws {
+        let c = try cases("watch")
+        func n(_ v: JSONValue?) -> Int? { v?.number.map { Int($0) } }
+        func show(_ v: JSONValue) -> Watching.Show {
+            func s(_ k: String) -> String { v[k]?.string ?? "" }
+            return Watching.Show(show: s("show"), url: s("url"), site: s("site"), episode: n(v["episode"]), season: n(v["season"]), name: s("name"), image: s("image"), next: s("next"),
+                                 t: n(v["t"]) ?? 0, d: n(v["d"]) ?? 0, seen: (v["seen"]?.array ?? []).compactMap { n($0) }, at: Int64(n(v["at"]) ?? 0))
+        }
+        func shows(_ v: JSONValue?) -> [Watching.Show] { (v?.array ?? []).map(show) }
+        for x in c["same"]?.array ?? [] {
+            let a = x["a"]?.string ?? "", b = x["b"]?.string ?? ""
+            XCTAssertEqual(Watching.sameSite(a, b), x["is"]?.bool, "same: \(a) \(b)")
+            XCTAssertEqual(Watching.sameSite(b, a), x["is"]?.bool, "same: \(b) \(a)")
+        }
+        for x in c["decide"]?.array ?? [] {
+            let kind = try XCTUnwrap(Watching.Ask(rawValue: x["kind"]?.string ?? ""))
+            XCTAssertEqual(Watching.decide(kind, at: x["at"]?.string ?? "", to: x["to"]?.string ?? "").rawValue, x["is"]?.string, "decide: \(kind) \(x["to"]?.string ?? "")")
+        }
+        for x in c["read"]?.array ?? [] { XCTAssertEqual(Watching.parse(x["text"]?.string), shows(x["gives"])) }
+        for x in c["write"]?.array ?? [] {
+            XCTAssertEqual(Watching.text(shows(x["items"])), x["gives"]?.string)
+            XCTAssertEqual(Watching.parse(x["gives"]?.string), shows(x["items"]), "read back")
+        }
+        for x in c["put"]?.array ?? [] {
+            let report = show(try XCTUnwrap(x["report"]))
+            XCTAssertEqual(Watching.put(shows(x["items"]), report, now: Int64(n(x["now"]) ?? 0)), shows(x["gives"]), x["why"]?.string ?? "")
+        }
+        for x in c["card"]?.array ?? [] {
+            let g = x["gives"]
+            XCTAssertEqual(Watching.card(show(try XCTUnwrap(x["item"]))), Watching.Card(url: g?["url"]?.string ?? "", episode: n(g?["episode"]), t: n(g?["t"]) ?? 0, line: g?["line"]?.string ?? ""), x["why"]?.string ?? "")
+        }
+        // Undo of Remove: back where it stood
+        let three = [5, 3, 1].map { Watching.Show(show: "S\($0)", url: "https://shows.com/\($0)", site: "shows.com", at: Int64($0)) }
+        XCTAssertEqual(Watching.back([three[0], three[2]], three[1]), three)
+    }
+
+    /// slipped.json: what slipped, least late first, the same list on Today, Home's count and Tasks' Slipped (TodayPlan.slipped; the
+    /// laptop's plan.rs runs the file too).
+    func testSlipped() throws {
+        let c = try JSONValue.parse(String(contentsOf: shared.appendingPathComponent("slipped.json"), encoding: .utf8))
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("nexus-slipped-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for (rel, text) in c["files"]?.object ?? [] {
+            let u = dir.appendingPathComponent(rel)
+            try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try (text.string ?? "").write(to: u, atomically: true, encoding: .utf8)
+        }
+        let p = Planning(DataFolder.load(dir), today: c["today"]?.string ?? "")
+        let want: [[String]] = (c["expect"]?.array ?? []).map { [$0["title"]?.string ?? "", $0["was"]?.string ?? "", $0["why"]?.string ?? ""] }
+        XCTAssertFalse(want.isEmpty, "slipped.json expects something")
+        XCTAssertEqual(TodayPlan.slipped(p).map { [$0.task.title, $0.was, $0.late ? "late" : "carry"] }, want)
+        XCTAssertEqual(TaskLenses.rows(p, .slipped).map(\.title), want.map { $0[0] }, "Tasks' Slipped is the same list")
+        XCTAssertEqual(p.slipped.count, want.count, "and Home counts it")
     }
 
     func cases(_ rule: String) throws -> JSONValue {

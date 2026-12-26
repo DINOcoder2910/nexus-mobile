@@ -306,9 +306,7 @@ struct SpanishMemoryReview: View {
             }
             let notes = Array(Set(mem.notes.map(\.skill) + mem.taught.map(\.skill))).sorted()
             if !notes.isEmpty { Text("Notes added for: " + notes.map(Spanish.skillName).joined(separator: ", ") + ".").font(.nx(.footnote)).foregroundStyle(.secondary) }
-            TextField("Tell Claude what is wrong (\"I already know ser and estar\"), then Revise", text: Binding(get: { chat.review?.feedback ?? "" }, set: { chat.review?.feedback = $0 }), axis: .vertical)
-                .lineLimit(1...4)
-                .textFieldStyle(.kit)
+            WrittenField(text: Binding(get: { chat.review?.feedback ?? "" }, set: { chat.review?.feedback = $0 }), placeholder: "Tell Claude what is wrong (\"I already know ser and estar\"), then Revise", oneLine: false, minHeight: 24, boxed: true, id: "spanish-review-feedback")
         }
     }
 

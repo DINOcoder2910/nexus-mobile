@@ -272,6 +272,8 @@ final class FolderTests: XCTestCase {
         XCTAssertEqual(Days.relative("2026-11-10", today: "2026-11-11"), "Yesterday")
         XCTAssertEqual(Days.relative("2026-11-13", today: "2026-11-11"), "Fri")
         XCTAssertEqual(Days.label("2026-11-11"), "Wed 11 Nov")
+        XCTAssertEqual(Days.past("2026-11-05", today: "2026-11-11"), "Thu")
+        XCTAssertEqual(Days.past("2026-11-04", today: "2026-11-11"), "4 Nov") // a week ago: not "Wed"
     }
 
     func testPlanning() throws {

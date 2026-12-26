@@ -167,8 +167,7 @@ struct GradesView: View {
                 if !(i["notes"]?.string ?? "").isEmpty { Image(systemName: "pencil").font(.caption).foregroundStyle(Kit.muted) }
                 if Grades.hidden(i) { Text("hidden").font(.nx(.caption)).foregroundStyle(Kit.faint) }
                 if fixed {
-                    Text("your fix").font(.nx(.caption, .medium)).foregroundStyle(Theme.accent)
-                        .padding(.horizontal, 6).padding(.vertical, 2).background(Kit.accentWash, in: Capsule())
+                    Chip(text: "your fix", color: Theme.accent)
                         .accessibilityIdentifier("gr-fixed")
                 }
                 if !Grades.ibScale(mine) { Text(Grades.score(mine)).font(.nx(.callout)).foregroundStyle(Kit.muted).monospacedDigit() }
@@ -327,15 +326,11 @@ private struct GradeNotes: View {
     let place: String
     let save: (String) -> Void
     @State private var text = ""
-    @FocusState private var focused: Bool
+    @State private var focused = false
     var body: some View {
-        TextField(place, text: $text, axis: .vertical)
-            .font(.nx(.callout))
-            .focused($focused)
+        WrittenField(text: $text, placeholder: place, oneLine: false, minHeight: 24, id: "grades-notes", focus: $focused)
             .onAppear { text = value }
             .onChange(of: value) { _, v in if !focused { text = v } }
             .onChange(of: focused) { _, f in if !f, text.trimmingCharacters(in: .whitespacesAndNewlines) != value.trimmingCharacters(in: .whitespacesAndNewlines) { save(text) } }
-            .onSubmit { focused = false }
-            .accessibilityIdentifier("grades-notes")
     }
 }

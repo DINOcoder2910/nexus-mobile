@@ -24,6 +24,8 @@ struct SubjectPage: View {
     @State private var wsActions = WorkstreamActions()
     /// a class's mistakes (the Mistakes stack's, mistakeStack), the Study card's Mistakes fact; nil on a core without it
     @State private var mistakes: MistakeStack.Stack?
+    /// a Coursera course's outline (CourseraSection); nil for every other subject, and on a core without it
+    @State private var coursera: CourseraOutline?
 
     enum Tab: String, Hashable { case overview, tasks, notebooks, study, grades, files }
 
@@ -105,6 +107,11 @@ struct SubjectPage: View {
         .spanishAutoSetup(w.id)
         .notebookPrompts(actions, store: store)
         .task(id: "\(w.id)|\(store.notebooksVersion)|\(store.snapshot.loadedAt)") { readNotebooks(w) }
+        // (on the page, which is always there, never on the section it decides)
+        .task(id: "\(w.id)|\(store.snapshot.loadedAt)") {
+            let o = await CourseraCalls.outline(w.id, folder: store.folder)
+            if !Task.isCancelled, coursera != o { coursera = o }
+        }
     }
 
     // MARK: the head
@@ -160,8 +167,9 @@ struct SubjectPage: View {
                 // questions and messages on the right, above the notebooks and decisions (the laptop's project page does the same)
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) {
+                        courseraPart(w)
                         project(w, .main)
-                        if w.kind == "class" { studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { nextUp(w); studyCard(w); spanishCard(w) }
+                        if w.kind == "class" { asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { asks(w); nextUp(w); studyCard(w); spanishCard(w) }
                     }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                     VStack(alignment: .leading, spacing: 24) {
@@ -175,11 +183,12 @@ struct SubjectPage: View {
                 .padding(.bottom, 28)
             } else {
                 VStack(alignment: .leading, spacing: 22) {
+                    courseraPart(w)
                     project(w)
                     if w.kind == "class" {
-                        studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w); InDrive(workstream: w); PageSources(name: w.name, go: go); notebooksCard(w)
+                        asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w); InDrive(workstream: w); PageSources(name: w.name, go: go); notebooksCard(w)
                     } else {
-                        nextUp(w); PageSources(name: w.name, go: go); notebooksCard(w); studyCard(w); spanishCard(w)
+                        asks(w); nextUp(w); PageSources(name: w.name, go: go); notebooksCard(w); studyCard(w); spanishCard(w)
                     }
                     DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
                 }
@@ -189,12 +198,26 @@ struct SubjectPage: View {
         }
     }
 
+    /// Coursera on a course's page: what is next, the outline with his ticks, the bench, the book (CourseraSection)
+    @ViewBuilder
+    private func courseraPart(_ w: Workstream) -> some View {
+        if let o = coursera, o.id == w.id {
+            CourseraSection(outline: o, workstream: w, go: go, study: { withAnimation(Kit.spring) { tab.wrappedValue = .study } })
+        }
+    }
+
     /// A side project's stage, questions for you and log (the laptop's subject page shows them for a project), and the same for a
     /// course with a goal or a stage (Dec 21: his Coursera courses moved from Projects to Courses, keeping their log; a school
     /// course's dated notes alone don't count, as on the laptop's Screens.tsx courseLog).
     @ViewBuilder
     private func project(_ w: Workstream, _ part: ProjectPart.Part = .all) -> some View {
         if w.kind == "project" || keepsLog(w) { ProjectPart(workstream: w, part: part) }
+    }
+
+    /// the questions a Claude left about it (ClaudeAsks); a page with a ProjectPart shows its own there
+    @ViewBuilder
+    private func asks(_ w: Workstream) -> some View {
+        if w.kind != "project" && !keepsLog(w) { ClaudeAsksCard(subject: w.id) }
     }
 
     private func keepsLog(_ w: Workstream) -> Bool {
@@ -230,7 +253,7 @@ struct SubjectPage: View {
 
     /// The subject's next tasks: planned soonest, then due soonest, then the file's order.
     private func next(_ w: Workstream) -> [NexusTask] {
-        let open = store.planning.open.filter { $0.shows(in: w.id) && !(w.kind == "project" && Projects.isQuestion($0)) }
+        let open = store.planning.open.filter { $0.shows(in: w.id) }
         func when(_ t: NexusTask) -> String { ([t.plannedDays.min(), t.due].compactMap { $0 }.min()) ?? "9999" }
         return Array(open.sorted { (when($0), $0.order) < (when($1), $1.order) }.prefix(3))
     }

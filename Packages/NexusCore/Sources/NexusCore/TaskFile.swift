@@ -78,6 +78,8 @@ public enum TaskFile {
                 t.added = word(c["added"])
                 // a school's decision step (`step: loci`), read from the task's own keys as the core kept them
                 t.step = word(raw["step"])
+                // who added it, when a Claude did (ClaudeAsks.swift)
+                t.by = word(raw["by"]).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
                 t.remind = remindEntries(raw["remind"])
                 if let e = raw["event"], e.object != nil, let day = word(e["day"]), Days.isIso(day) {
                     t.event = TaskEventLink(id: word(e["id"]), title: word(e["title"]) ?? "", day: day, start: word(e["start"]))

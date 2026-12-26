@@ -505,13 +505,15 @@ struct GoAnywhereSheet: View {
 
     /// The places, subjects and schools, their tabs and the commands, before ranking.
     private var everything: [Item] {
-        var out: [Item] = places
-        out.append(contentsOf: subjects)
+        var out: [Item] = Self.places(store)
+        out.append(contentsOf: Self.subjects(store))
         let newTask = Item(id: "c:new-task", title: "Capture", sub: "a task, an idea, a photo; Claude sorts it", icon: "plus.bubble",
-                           key: keyText("app.newTask"), act: .newTask)
+                           key: Self.keyText("app.newTask"), act: .newTask)
         out.append(newTask)
         if store.snapshot.isDataFolder {
             out.append(Item(id: "c:say-it", title: "Say it", sub: "talk a few things at once; Claude files the tasks and ideas", icon: "mic", act: .sayIt))
+            out.append(Item(id: "c:live", title: LiveSession.shared.on ? "Stop Nexus Live" : "Nexus Live", sub: "talk while you work: it opens places as you say them, Claude does the rest", icon: "waveform",
+                            key: Self.keyText("app.live"), act: .command("app.live"), also: "voice talk speak microphone hands free"))
             out.append(Item(id: "c:photo", title: "Capture a photo", sub: "the Capture box on the camera", icon: "camera", act: .photo))
         }
         out.append(contentsOf: commands)
@@ -521,7 +523,7 @@ struct GoAnywhereSheet: View {
     /// The laptop's commands that mean something here (its commands.ts names), and the keyboard's, with their keys.
     private var commands: [Item] {
         func cmd(_ id: String, _ title: String, _ icon: String, sub: String? = nil) -> Item {
-            Item(id: "c:" + id, title: title, sub: sub, icon: icon, key: keyText(id), act: .command(id))
+            Item(id: "c:" + id, title: title, sub: sub, icon: icon, key: Self.keyText(id), act: .command(id))
         }
         let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
         var out: [Item] = []
@@ -542,7 +544,8 @@ struct GoAnywhereSheet: View {
         return out
     }
 
-    private var places: [Item] {
+    /// (Nexus Live opens a place by its name from these too: LiveSession)
+    static func places(_ store: NexusStore) -> [Item] {
         let s = store.snapshot
         var out: [Item] = []
         func place(_ id: String, _ title: String, _ icon: String, _ screen: Screen, key: String? = nil, sub: String? = nil, also: String? = nil) {
@@ -575,6 +578,8 @@ struct GoAnywhereSheet: View {
         if s.introCourse {
             place(IntroCourse.id, IntroCourse.name, "atom", .learn(IntroCourse.id, ""), sub: "motion, forces, momentum and energy, a topic at a time", also: "physics course lessons mechanics learn")
         }
+        if s.isDataFolder { place("stickies", "Sticky notes", "note.text", .stickyNotes, sub: "the notes on your laptop's desktop", also: "stickies post-it") }
+        if s.isDataFolder { place("workshop", "Workshop", "cube", .workshop(""), sub: "the things you build: 3D model, parts and cost, print files, build steps") }
         if s.isDataFolder { place("printer", "3D printer", "printer", .printer, sub: "live, its camera, the print archive") }
         if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
@@ -584,19 +589,21 @@ struct GoAnywhereSheet: View {
             for t in MyTools.shared.list { place("mytool-\(t.id)", t.name, t.symbol, .mytools(t.id), sub: "Your tools · \(t.about)") }
         }
         if s.isDataFolder { place("reports", "Reports", "chart.bar.xaxis", .reports, sub: "monthly figures as a dashboard, and a report of every month", also: "live report dashboard sheet excel csv company numbers") }
+        if s.isDataFolder { place("studio", "Studio", "film", .studio(""), sub: "launch films, ads and films from your laptop, to say yes to, share and trim", also: "video editor film cut trim comment ad ads advert storyboard launch") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
         place("files", "Files", "folder", .files(""), sub: "the data folder")
         place("settings", "Settings", "gearshape", .settings, key: "app.settings")
+        if s.isDataFolder { place("voice", "My writing voice", "text.quote", .voice, sub: "Settings › writing that sounds like you, not AI") }
         place("guide", "How Nexus works", "questionmark.circle", .guide)
         place("whats-new", "What's new", "sparkles", .guide, sub: "what the last updates brought to this \(WhatsNew.deviceName)")
         return out
     }
 
     /// Each subject (with its tabs, shown once a word is typed) and each school, which opens its own page.
-    private var subjects: [Item] {
+    static func subjects(_ store: NexusStore) -> [Item] {
         let s = store.snapshot
         guard s.isDataFolder else { return [] }
         var out: [Item] = []
@@ -629,12 +636,12 @@ struct GoAnywhereSheet: View {
         return out
     }
 
-    private func tab(_ w: Workstream, _ t: SubjectPage.Tab, _ name: String, _ icon: String, _ dot: Color) -> Item {
+    private static func tab(_ w: Workstream, _ t: SubjectPage.Tab, _ name: String, _ icon: String, _ dot: Color) -> Item {
         Item(id: "t:\(w.id):\(t.rawValue)", title: "\(w.name) › \(name)", icon: icon, dot: dot, act: .subjectTab(w.id, t))
     }
 
     /// "⌘1": the key a place has now (Settings › Shortcuts), on the iPad.
-    private func keyText(_ id: String) -> String? {
+    private static func keyText(_ id: String) -> String? {
         guard !Device.isPhone, let k = ShortcutCenter.shared.keys(id).first else { return nil }
         return ShortcutKeys.display(k, device: "ipad")
     }
@@ -683,6 +690,10 @@ struct GoAnywhereSheet: View {
         if lkFirst { out.append(contentsOf: lk) }
         out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
         if !lkFirst { out.append(contentsOf: lk) }
+        // a setting by its words: two or more name it well enough to come before what is yours, one word doesn't
+        let settings: [Item] = settingRows(q)
+        let settingsFirst: Bool = q.contains(" ")
+        if settingsFirst { out.append(contentsOf: settings) }
         let found = NotebookFind.search(q, in: boards, recent: RecentBoards.list(store.folder), limit: 8)
         for (k, e) in found.enumerated() {
             let board = e.kind == .board
@@ -740,6 +751,7 @@ struct GoAnywhereSheet: View {
                             head: k == 0 ? "Flashcards" : nil, act: .screen(.studyPage(c.subjectId))))
         }
         out.append(contentsOf: claudeChats(q))
+        if !settingsFirst { out.append(contentsOf: settings) }
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
             for (k, h) in GoAnywhere.guideHits(q, in: paragraphs).enumerated() {
@@ -766,6 +778,14 @@ struct GoAnywhereSheet: View {
         var kept: [Item] = out.filter { !off.contains(SearchTypes.of(goId: $0.id)) }
         if let k = kept.firstIndex(where: { $0.id.hasPrefix("in:") }) { kept[k].head = "Found inside" }
         return kept
+    }
+
+    /// Settings' sections that have the words typed (NexusCore SettingsFind.named), each opening Settings on them.
+    private func settingRows(_ q: String) -> [Item] {
+        let found: [SettingsFind.Section] = SettingsFind.named(q)
+        return found.enumerated().map { (k, x) in
+            Item(id: "set:" + x.key, title: x.name, sub: "Settings · has “\(q)”", icon: "gearshape", head: k == 0 ? "Settings" : nil, act: .settingsFind(q))
+        }
     }
 
     /// Every class's Learn lessons that LearnMap has read (the box reads them as it opens), classes by name.

@@ -167,6 +167,10 @@ struct BankQuestionView: View {
                 }
             }
             Section {
+                if let stem = r.stem, paper.lowercased().hasSuffix(".pdf") {
+                    BankStem(root: store.folder, paper: paper, place: stem)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                }
                 if let place {
                     Button { writeHere(place) } label: {
                         Group {
@@ -254,6 +258,9 @@ struct BankQuestionView: View {
                 SectionTitle(title: "How did it go?")
             } footer: {
                 if let m = mark, let at = d.markedAt { Text("\(BankRow.markWord[m] ?? m), \(BankView.when(at)). Tap it again to take it back.") }
+            }
+            Section {
+                BankAsk(paper: paper, title: BoardOpening.name(paper), q: q, unit: r.topics.first, marks: r.marks ?? 0, marked: mark == "done" || mark == "hard")
             }
             Section {
                 fixRows(r)
@@ -401,6 +408,45 @@ enum BankClip {
         }
         let keep = min(h, max(last + Int(40 * image.scale), Int(120 * image.scale)))
         guard last >= 0, keep < h - Int(20 * image.scale), let cut = cg.cropping(to: CGRect(x: 0, y: 0, width: w, height: keep)) else { return image }
+        return UIImage(cgImage: cut, scale: image.scale, orientation: .up)
+    }
+
+    /// The picture without the paper's blank side margins, for the iPhone, where a whole page's width makes its words tiny. Never under
+    /// `least` of the width, so a short question isn't blown up.
+    static func trimSides(_ image: UIImage, least: Double = 0.62) -> UIImage {
+        guard let cg = image.cgImage, cg.width > 0, cg.height > 0 else { return image }
+        // looked at small and grey: only where the ink starts and stops matters
+        let w = 450
+        let h = max(1, cg.height * w / cg.width)
+        var px = [UInt8](repeating: 255, count: w * h)
+        let drawn = px.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            let all = CGRect(x: 0, y: 0, width: w, height: h)
+            ctx.setFillColor(gray: 1, alpha: 1)
+            ctx.fill(all)
+            ctx.draw(cg, in: all)
+            return true
+        }
+        guard drawn else { return image }
+        var first = w
+        var last = -1
+        for row in 0..<h {
+            let base = row * w
+            for x in 0..<w where px[base + x] < 225 {
+                if x < first { first = x }
+                if x > last { last = x }
+            }
+        }
+        guard last > first else { return image }
+        let pad = 14
+        let left = max(0, first - pad)
+        let wide = max(last + pad - left, Int(Double(w) * least))
+        let right = min(w, left + wide)
+        guard right - left < w - 10 else { return image }
+        let k = Double(cg.width) / Double(w)
+        let part = CGRect(x: Double(left) * k, y: 0, width: Double(right - left) * k, height: Double(cg.height))
+        guard let cut = cg.cropping(to: part.integral) else { return image }
         return UIImage(cgImage: cut, scale: image.scale, orientation: .up)
     }
 

@@ -25,6 +25,7 @@ public enum SettingsFind {
         .init(key: "reminders", name: "Reminders", words: "reminders notifications alerts nudges"),
         .init(key: "share", name: "Share", words: "share sheet send"),
         .init(key: "claude", name: "Claude", words: "claude ai model key api memory remembers remember forget facts"),
+        .init(key: "voice", name: "My writing voice", words: "my writing voice tone tones formal casual school sound human like me emails"),
         .init(key: "duet", name: "What Claude did", words: "claude duet changes undo changed"),
         .init(key: "usage", name: "Usage", words: "usage tokens cost spend limit"),
         .init(key: "chat", name: "Claude chat", words: "claude chat conversation"),
@@ -34,12 +35,25 @@ public enum SettingsFind {
         .init(key: "widgets", name: "Widgets", words: "widgets home screen"),
         .init(key: "about", name: "About", words: "about version day starts midnight hour install expires reinstall sideloadly"),
     ]
+    /// a section's name by its key
+    public static func name(of key: String) -> String { sections.first { $0.key == key }?.name ?? "Settings" }
     /// a section's words by its key
     public static func words(of key: String) -> String { sections.first { $0.key == key }?.words ?? "" }
     /// the sections a query finds, the way the find field shows them (all of them for no words)
     public static func found(_ q: String) -> [Section] {
         let on = shown(q, sections.map(\.words))
         return sections.indices.filter { on[$0] }.map { sections[$0] }
+    }
+    /// the few sections ⌘K's plain search shows among everything else (Dec 24 2026, the laptop's Ctrl K `namedSettings`): every word
+    /// typed starts one of the section's words, and no typo is guessed at, so an ordinary word brings no noise
+    public static func named(_ q: String, limit: Int = 3) -> [Section] {
+        let ws = words(q)
+        if q.count < 3 || ws.isEmpty { return [] }
+        let hits = sections.filter { s in
+            let toks = words(s.name) + s.words.split(separator: " ").map(String.init)
+            return ws.allSatisfy { w in toks.contains { $0.hasPrefix(w) } }
+        }
+        return Array(hits.prefix(limit))
     }
 
     static let stop: Set<String> = ["a", "an", "the", "in", "of", "to", "you", "your", "can", "my", "me", "i", "at", "on", "is", "it", "its",

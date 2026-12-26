@@ -21,10 +21,31 @@ public struct Planning {
         return o
     }
     private let memo = Memo()
-    private final class Memo: @unchecked Sendable {
+    final class Memo: @unchecked Sendable {
         let lock = NSLock()
         var open: [NexusTask]?
+        var counts: (inbox: Int, of: [String: Int])?
+        var plans: [String: [NexusTask]] = [:]
+        var rows: [String: [NexusTask]] = [:]
+        var slips: [TodayPlan.Slip]?
+        var done: [NexusTask]?
     }
+
+    /// Worked out once for this Planning, like `open`: a day's list is asked for by Today, the sidebar's number, the Live Activity and
+    /// the widget at each redraw, and each asking filtered every task and put the day in order again.
+    func once<T>(_ at: ReferenceWritableKeyPath<Memo, T?>, _ make: () -> T) -> T {
+        memo.lock.lock()
+        let was = memo[keyPath: at]
+        memo.lock.unlock()
+        if let was { return was }
+        let made = make()
+        memo.lock.lock(); defer { memo.lock.unlock() }
+        memo[keyPath: at] = made
+        return made
+    }
+
+    /// Every task ticked for good that has the day it was done, in file order.
+    var doneTasks: [NexusTask] { once(\.done) { s.order.compactMap { s.tasks[$0] }.filter { $0.done && $0.doneOn != nil } } }
 
     func sorted(_ ts: [NexusTask]) -> [NexusTask] { ts.sorted { $0.order < $1.order } }
 
@@ -44,6 +65,10 @@ public struct Planning {
     /// A day's tasks as the Planner's days have them (the laptop's `planned_days`): planned that day, and from today on the repeats
     /// that fall that day; a repeat ticked that day is left out. In the one order.
     public func dayRows(on day: String) -> [NexusTask] {
+        once(\.rows[at: day]) { workRows(on: day) }
+    }
+
+    private func workRows(on day: String) -> [NexusTask] {
         let rows = open.filter { t in !t.ticked(on: day) && (t.plannedDays.contains(day) || (day >= today && t.repeats(on: day))) }
         return DayOrder.sorted(rows, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
     }
@@ -55,10 +80,8 @@ public struct Planning {
     /// Open tasks whose deadline is `day`.
     public func due(on day: String) -> [NexusTask] { open.filter { $0.due == day } }
 
-    /// Planned for an earlier day, never for today or later, and not done: what slipped.
-    public var slipped: [NexusTask] {
-        open.filter { t in !t.plan.isEmpty && t.plannedDays.allSatisfy { $0 < today } && t.every == nil }
-    }
+    /// What slipped, the one list every place counts (TodayPlan.slipped).
+    public var slipped: [NexusTask] { TodayPlan.slipped(self).map(\.task) }
 
     /// Deadlines today or already passed that are not on today's plan, latest first.
     public var dueNow: [NexusTask] {
@@ -134,7 +157,7 @@ public struct Planning {
         case .quiet: return TaskLenses.rows(self, .quiet)
         case .done:
             let from = Days.add(today, -14)
-            return s.order.compactMap { s.tasks[$0] }.filter { $0.done && ($0.doneOn.map { $0 >= from } ?? false) }
+            return doneTasks.filter { $0.doneOn.map { $0 >= from } ?? false }
                 .sorted { ($0.doneOn ?? "", -$0.order) > ($1.doneOn ?? "", -$1.order) }
         case .someday: return s.order.compactMap { s.tasks[$0] }.filter { $0.ownSomeday && !$0.done }
         }
@@ -148,7 +171,31 @@ public struct Planning {
 
     /// Open tasks in a workstream (not Someday), counting every level.
     public func openCount(_ workstream: String?) -> Int {
-        // its own and those whose `also:` names it (one task, several places)
-        open.filter { $0.shows(in: workstream) }.count
+        let c = openCounts
+        return workstream.map { c.of[$0] ?? 0 } ?? c.inbox
+    }
+
+    /// Every workstream's count in one walk of the open tasks, kept: the sidebar asks for each subject's on every redraw, and a walk
+    /// for each stopped his iPad for 4.5 s (freeze report, Dec 22 2026).
+    private var openCounts: (inbox: Int, of: [String: Int]) {
+        let all = open
+        memo.lock.lock(); defer { memo.lock.unlock() }
+        if let c = memo.counts { return c }
+        var inbox = 0, of: [String: Int] = [:]
+        for t in all {
+            // its own and those its `also:` names (one task, several places), each once: NexusTask.shows(in:)
+            if let w = t.workstream { of[w, default: 0] += 1 } else { inbox += 1 }
+            if !t.also.isEmpty { for w in Set(t.also) where w != t.workstream { of[w, default: 0] += 1 } }
+        }
+        memo.counts = (inbox, of)
+        return (inbox, of)
+    }
+}
+
+extension Dictionary {
+    /// The value under a key as a property of the dictionary, for a key path to it (`Planning.once`).
+    subscript(at key: Key) -> Value? {
+        get { self[key] }
+        set { self[key] = newValue }
     }
 }

@@ -143,7 +143,7 @@ struct PaperPage: View {
                 Button { Task { await copyBib() } } label: { Label("Copy BibTeX", systemImage: "doc.on.doc") }
                     .accessibilityIdentifier("lib-cite-bib")
             }
-            if !paper.notes.isEmpty { Section("Notes") { Text(paper.notes).font(.nx(.callout)) } }
+            if !paper.notes.isEmpty { Section("Notes") { Text(written: paper.notes).font(.nx(.callout)) } }
             if !paper.abstract.isEmpty { Section("Abstract") { Text(paper.abstract).font(.nx(.callout)).foregroundStyle(.secondary) } }
         }
         .listStyle(.insetGrouped)

@@ -25,13 +25,20 @@ class ReadAloudTests: XCTestCase {
         let button = app.buttons["feedback-button"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15), "no App feedback button")
         button.tap()
-        let field = app.textFields["feedback-input"].exists ? app.textFields["feedback-input"] : app.textViews["feedback-input"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "the feedback sheet didn't open")
-        field.tap()
-        // (long enough that it is still being read when Pause is pressed)
-        field.typeText("Reading ".appending(String(repeating: "these words aloud takes a good while to finish and ", count: 4)))
-        field.press(forDuration: 1.0)
-        XCTAssertTrue(selectAll(), "no Select All")
+        XCTAssertTrue(wordsBox("feedback-input", app).waitForExistence(timeout: 10), "the feedback sheet didn't open")
+        // (long enough that it is still being read when Pause is pressed; the box is the text editor, a web view)
+        let editor = app.webViews["feedback-input"].firstMatch
+        if phone {
+            // one very long word: two taps pick it whole, with its menu. (An iPhone's press puts the cursor down and brings no menu, so
+            // there is no Select All to press.)
+            writeWords(String(repeating: "readingaloudtakesagoodwhile", count: 6) + "stop", in: "feedback-input", app)
+            XCTAssertTrue(boxHolds("stop", in: "feedback-input", app), "the words didn't reach the box")
+            editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 16)).doubleTap()
+        } else {
+            writeWords("Reading ".appending(String(repeating: "these words aloud takes a good while to finish and ", count: 4)) + "stop", in: "feedback-input", app)
+            XCTAssertTrue(boxHolds("stop", in: "feedback-input", app), "the words didn't reach the box")
+            selectAllInEditor(editor)
+        }
         readIt("box")
         // every voice and the speed, over the bar; another voice goes on reading
         app.buttons["Voice and speed"].firstMatch.tap()
@@ -86,7 +93,7 @@ class ReadAloudTests: XCTestCase {
             _ = typed.waitForExistence(timeout: 5)
         }
         XCTAssertTrue(typed.exists, "the words didn't reach the editor")
-        // (two taps pick a word, or only bring the cursor's menu: Select All is in both)
+        // (two taps pick a word, whose menu has no Select All in an editor, or only bring the cursor's menu, which has it)
         body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 14)).doubleTap()
         selectAll()
         readIt("editor")
@@ -181,9 +188,26 @@ class ReadAloudTests: XCTestCase {
     @discardableResult
     private func selectAll() -> Bool {
         let all = app.menuItems["Select All"].firstMatch
-        guard all.waitForExistence(timeout: 4) else { return false }
-        all.tap()
-        return true
+        if all.waitForExistence(timeout: 4) { all.tap(); return true }
+        // (an iPhone's row is short, and Read aloud can push Select All behind its arrow, which opens a list of buttons)
+        app.tapEditMenuArrow()
+        let listed = app.buttons["Select All"].firstMatch
+        for _ in 0..<8 {
+            if all.exists { all.tap(); return true }
+            if listed.exists { listed.tap(); return true }
+            usleep(500_000)
+        }
+        return false
+    }
+
+    /// Every word in the text editor (a web view), with the menu open. An editor's menu has Select All only while nothing is picked,
+    /// so a press puts the cursor down first (the iPad's; an iPhone's press brings no menu).
+    private func selectAllInEditor(_ editor: XCUIElement) {
+        let words = editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 16))
+        words.press(forDuration: 1.2)
+        XCTAssertTrue(selectAll(), "no Select All in the cursor's menu")
+        // (a tap on picked words opens their menu, when it isn't open already)
+        if !app.menuItems["Copy"].firstMatch.waitForExistence(timeout: 4) { words.tap() }
     }
 
     private func stopIt() {

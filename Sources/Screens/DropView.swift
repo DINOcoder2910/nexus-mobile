@@ -17,6 +17,7 @@ struct DropView: View {
 
     @State private var items: [DropRow] = []
     @State private var preview: URL?
+    @State private var solid: ModelOpen?
     @State private var pickingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var snapping = false
@@ -138,15 +139,9 @@ struct DropView: View {
 
     private var asking: some View {
         list
-        .alert(bankingTitle, isPresented: bankingShown) {
-            TextField("Who they're from, which subject", text: $bankNote)
-                .accessibilityIdentifier("drop-bank-note")
-            Button("Sort them") { if let b = banking { toBank(b, bankNote) } }
-                .accessibilityIdentifier("drop-bank-go")
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Claude puts the pages together into papers and markschemes and files each paper's questions. Running now shows how far it got.")
-        }
+        .writtenAsk(bankingTitle, isPresented: bankingShown, text: $bankNote, placeholder: "Who they're from, which subject", id: "drop-bank-note",
+                    message: "Claude puts the pages together into papers and markschemes and files each paper's questions. Running now shows how far it got.",
+                    save: "Sort them", saveId: "drop-bank-go") { if let b = banking { toBank(b, bankNote) } }
         .alert("Make a task from this file", isPresented: taskShown) {
             TextField("What to do", text: $taskText)
             Button("Make the task") { if let i = makingTask { makeTask(i, taskText) } }
@@ -179,6 +174,7 @@ struct DropView: View {
         // files dragged in from the Files app: the way in when the picker opens empty (FilePicker.swift)
         .onDrop(of: [.item], isTargeted: $over) { FilePicker.dropped($0) { add($0, scoped: false) } }
         .quickLookPreview($preview)
+        .modelPage($solid)
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]), photoLibrary: .shared())
         .onChange(of: photos) { _, picked in
             guard !picked.isEmpty else { return }
@@ -378,7 +374,7 @@ struct DropView: View {
         opened(i)
         if i.isBoard { store.openBoard = .init(path: i.rel, focus: nil); return }
         if i.isFolder { store.toast = .init(message: "Folders in Drop open in the Files app or in Files here"); return }
-        preview = i.url
+        if ModelOpen.opens(i.url) { solid = ModelOpen(url: i.url) } else { preview = i.url }
     }
 
     /// Files into Drop (a free name when one is taken), then a sync soon.
@@ -634,8 +630,7 @@ struct DropRowView: View {
             }
             Spacer(minLength: 6)
             if isNew {
-                Text("New").font(.nx(.caption, .semibold)).padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Theme.accent.opacity(0.15), in: Capsule()).foregroundStyle(Theme.accent)
+                Chip(text: "New", color: Theme.accent, strong: true)
                     .accessibilityIdentifier("drop-new")
             }
         }

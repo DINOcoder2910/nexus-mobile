@@ -433,10 +433,8 @@ struct FinalsStrip: View {
                 Spacer()
             }
             // a line on it and the topics that felt hard (optional), saved with how it went into the subject's Finals notes
-            TextField("One line on it, if you like", text: Binding(get: { notes[id] ?? "" }, set: { notes[id] = $0 }))
-                .textFieldStyle(.kit).font(.nx(.subheadline))
+            WrittenField(text: Binding(get: { notes[id] ?? "" }, set: { notes[id] = $0 }), placeholder: "One line on it, if you like", size: 15, boxed: true, id: "exam-note")
                 .padding(.leading, 26)
-                .accessibilityIdentifier("exam-note")
             let units: [String] = (a["units"]?.array ?? []).compactMap { $0.string }
             if !units.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -886,7 +884,7 @@ struct MorningPlanCard: View {
                 Text("by \(by)\(pre(" at ", d["at"]?.string))").font(.nx(.subheadline)).foregroundStyle(.secondary)
                 Spacer()
             }
-            if let say = d["say"]?.string, !say.isEmpty { Text(say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
+            if let say = d["say"]?.string, !say.isEmpty { Text(written: say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
             VStack(spacing: 0) {
                 ForEach(Array(place.enumerated()), id: \.offset) { _, p in
                     row(key: p["id"]?.string ?? "", time: p["time"]?.string, title: p["title"]?.string ?? "",

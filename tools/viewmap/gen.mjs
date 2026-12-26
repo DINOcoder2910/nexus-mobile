@@ -5,7 +5,7 @@
 //   node tools/viewmap/gen.mjs --check          list what can't be placed (exit 1 when anything), changes nothing
 //   node tools/viewmap/gen.mjs --stale          exit 1 when the written file isn't what the code says now
 // What is read: the `Screen` enum and RootView.screenBody (App.swift), the sidebar's rows and foot icons and the iPhone's tabs and
-// More (Sidebar.swift, App.swift), Settings' sections (SettingsView.swift), and in every View: NavigationLink { SomeView(…) } (a
+// More (Sidebar.swift, App.swift), Settings' sections (SettingsView.swift, SettingsSections), and in every View: NavigationLink { SomeView(…) } (a
 // page pushed on top), .sheet/.fullScreenCover { SomeView(…) } (a page over it), go(.screen) / screen = .screen (a screen), and the
 // views it draws inside itself. A link built from a variable shows as the screen it sits in, not where it goes.
 import fs from 'fs';
@@ -75,11 +75,16 @@ export function mobileMap() {
     const m = /(?:Button|Label|Text|title:)\(?\s*"([^"\\]*)"/.exec(line) ?? /(?:Label|Text)\(\s*"([^"\\]*)"/.exec(t.slice(i, i + 300)) ?? /accessibilityIdentifier\("([^"]+)"\)/.exec(t.slice(i, i + 400));
     return m ? m[1].replace(/\\\(([^)]*)\)/g, '…') : '';
   };
+  const toolSrc = views.get('StudyToolPage')?.text ?? '';
+  const toolCases = new Map([...toolSrc.matchAll(/case "([\w-]+)":\s*([\s\S]*?)(?=\n\s*(?:case |default:))/g)].map((m) => [m[1], [...m[2].matchAll(/\b([A-Z]\w+)\(/g)].map((x) => x[1]).filter((n) => views.has(n)).pop()]));
+  const toolPage = (k) => (k.startsWith('tool:') ? 'ChemToolScreen' : k === 'learn' || k.endsWith('-bench') ? 'LearnView' : k.startsWith('econ-') ? 'EconHome' : k.startsWith('english') ? 'EnglishHome' : toolCases.get(k) ?? 'CramView');
   for (const v of views.values()) {
     v.push = []; v.sheet = []; v.go = []; v.embed = new Set();
     const t = v.text;
     const used = [];
     for (const m of t.matchAll(/NavigationLink\s*\{\s*([A-Z]\w+)\(/g)) if (views.has(m[1])) { const b = blockAt(t, m.index + m[0].length - m[1].length - 2); v.push.push({ to: m[1], label: labelAfter(t, b.end) || human(m[1]) }); used.push([m.index, b.end]); }
+    // a study tool opened by its shelf key (StudyShelf's host("cram")): the page StudyToolHost draws for that key
+    for (const m of t.matchAll(/\bhost\(\s*"([\w:-]+)"\s*\)/g)) { const to = toolPage(m[1]); if (to) v.push.push({ to, label: /^\s*\{\s*(?:row|sub)\("([^"\\]*)"/.exec(t.slice(m.index + m[0].length, m.index + m[0].length + 200))?.[1] || human(to) }); }
     for (const m of t.matchAll(/\.(sheet|fullScreenCover|popover)\([^{]*\{\s*(?:\w+ in\s*)?(?:NavigationStack\s*\{\s*)?([A-Z]\w+)\(/g)) if (views.has(m[2])) { v.sheet.push({ to: m[2], label: human(m[2]) }); used.push([m.index, m.index + m[0].length]); }
     for (const m of t.matchAll(/navigationDestination\([^{]*\{\s*(?:\w+ in\s*)?([A-Z]\w+)\(/g)) if (views.has(m[1])) { v.push.push({ to: m[1], label: human(m[1]) }); used.push([m.index, m.index + m[0].length]); }
     for (const m of t.matchAll(SCREEN_REF)) if (!/case \.$/.test(t.slice(m.index - 6, m.index + 1))) v.go.push({ to: m[1], label: labelAround(t, m.index) });
@@ -104,12 +109,13 @@ export function mobileMap() {
   const LABEL = { workstream: 'A workstream', subject: 'A class', studyPage: 'A class › Study', oralPage: 'Spanish › Oral practice', studyTheme: 'Study › A theme', studyUnit: 'Study › A unit', bankQuestion: 'Question bank › A question', bank: 'Question bank', notebook: 'A notebook', school: 'A school’s page', learn: 'A class › Learn', boardSearch: 'Search boards', boards: 'Notebooks', files: 'Files', courses: 'Courses', exams: 'Exams', guide: 'How Nexus works' };
   const labelOf = (c) => title.get(c) ?? LABEL[c] ?? human(c);
 
-  // Settings: its sections (Section("…") or a header's Text, else its find words' name)
-  const settingsSrc = views.get('SettingsView')?.text ?? '';
+  // Settings: its sections, by the names their rows have (SettingsFind)
+  const settingsSrc = views.get('SettingsSections')?.text ?? '';
   const cards = [];
-  for (const m of settingsSrc.matchAll(/if shows\(W\.(\w+)\) \{/g)) {
-    const b = blockAt(settingsSrc, m.index + m[0].length - 1).text;
-    const h = /Section\("([^"]+)"\)/.exec(b)?.[1] ?? /header: \{ Text\("([^"]+)"\)/.exec(b)?.[1] ?? /Label\("([^"]+)"/.exec(b)?.[1] ?? human(m[1]);
+  const finds = fs.readFileSync(path.join(root, 'Packages/NexusCore/Sources/NexusCore/SettingsFind.swift'), 'utf8');
+  const names = new Map([...finds.matchAll(/\.init\(key: "(\w+)", name: "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+  for (const m of settingsSrc.matchAll(/if shows\(W\.(\w+)\)/g)) {
+    const h = names.get(m[1]) ?? human(m[1]);
     cards.push(h);
   }
 

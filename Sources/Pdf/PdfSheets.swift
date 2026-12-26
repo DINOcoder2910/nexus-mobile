@@ -33,7 +33,7 @@ struct PdfCommentSheet: View {
                     Section("Replies") {
                         ForEach(m.replies) { r in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(r.text).font(.nx(.subheadline))
+                                Text(written: r.text).font(.nx(.subheadline))
                                 Text([r.author, Self.when(r.at)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Kit.muted)
                             }
                             .accessibilityIdentifier("pdf-reply-row")

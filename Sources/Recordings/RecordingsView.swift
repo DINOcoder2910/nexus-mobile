@@ -147,8 +147,7 @@ struct RecordingsView: View {
                 if let w = rec.working[e.path] {
                     ProgressView().controlSize(.small).accessibilityLabel(w)
                 } else if e.status == .review {
-                    Text("Review").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Theme.accent.opacity(0.15), in: Capsule()).foregroundStyle(Theme.accent)
+                    Chip(text: "Review", color: Theme.accent, strong: true)
                 }
             }
         }
@@ -740,8 +739,8 @@ struct RecordingPage: View {
             ForEach(c.cards.indices, id: \.self) { i in
                 Toggle(isOn: Binding(get: { cardTaken(i) }, set: { proposal?.classNotes?.cards[i].take = $0 })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(c.cards[i].front)
-                        Text(c.cards[i].back).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                        Text(written: c.cards[i].front, links: false)
+                        Text(written: c.cards[i].back, links: false).font(.nx(.caption)).foregroundStyle(Kit.muted)
                     }
                 }
                 .padding(.leading, 42)
@@ -1012,7 +1011,7 @@ struct RecordingPage: View {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(Recordings.clock(n.at)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
                         if n.task { Image(systemName: "checkmark.circle").foregroundStyle(Theme.accent).accessibilityLabel("A task") }
-                        Text(n.text).foregroundStyle(.primary).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(written: n.text, links: false).foregroundStyle(.primary).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .accessibilityIdentifier("recording-note")
@@ -1385,13 +1384,13 @@ extension View {
 /// How many recordings wait for review (the sidebar's number), read again only when the folder or a recording changed.
 @MainActor
 enum RecordingsCount {
-    private struct Key: Equatable { let folder: String; let loaded: Double; let version: Int }
+    private struct Key: Equatable { let folder: String; let read: Int; let version: Int }
     private static var cache: (key: Key, n: Int)?
 
     /// Runs in the sidebar's body, so the key is plain numbers: a Date put into a string is formatted with the locale, and the
     /// first such formatter froze the main thread on the CI simulator (ci-lessons, Nov 21).
     static func review(_ store: NexusStore) -> Int? {
-        let key = Key(folder: store.folder.path, loaded: store.snapshot.loadedAt.timeIntervalSince1970, version: RecordingService.shared.version)
+        let key = Key(folder: store.folder.path, read: store.filesRead, version: RecordingService.shared.version)
         if let c = cache, c.key == key { return c.n == 0 ? nil : c.n }
         let n = Recordings.list(store.folder).filter { $0.status == .review }.count
         cache = (key, n)

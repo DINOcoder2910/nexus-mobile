@@ -134,7 +134,7 @@ class GoAnywherePadTests: XCTestCase {
         pick("go-ask", "Ask Claude")
         let input = app.descendants(matching: .any)["claude-input"].firstMatch
         XCTAssertTrue(input.waitForExistence(timeout: 8), "Claude didn't open after Ask")
-        XCTAssertTrue(((input.value as? String) ?? "").contains("enthalpy"), "Claude's box doesn't hold the question")
+        XCTAssertTrue(boxHolds("enthalpy", in: "claude-input", app), "Claude's box doesn't hold the question")
         shot("ask-opened")
         // the iPhone's Claude is a sheet: closed before the next step
         let close = app.buttons["Close"].firstMatch
@@ -479,6 +479,18 @@ extension GoAnywherePadTests {
         XCTAssertTrue(widgets.waitForExistence(timeout: 8), "Settings didn't open on Widgets")
         XCTAssertFalse(app.buttons["settings-smarthome"].firstMatch.exists, "Settings still shows sections without “widgets”")
         shot("fx-settings-opened")
+    }
+
+    /// a setting by its words with no settings + Tab (Dec 24 2026, as the laptop's Ctrl K)
+    func testASettingByItsWords() {
+        open("day starts")
+        let hit = app.buttons.matching(identifier: "go-fx-setting").firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 8) && hit.label.contains("About"), "“day starts” doesn't find About")
+        shot("setting-by-words")
+        pick("go-fx-setting", "About in Settings")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "day starts")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "Settings didn't open on where the day starts")
+        shot("setting-by-words-opened")
     }
 }
 

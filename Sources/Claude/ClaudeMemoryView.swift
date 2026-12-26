@@ -17,6 +17,7 @@ struct ClaudeMemoryView: View {
     @State private var loaded = false
     @State private var editing: String?
     @State private var draft = ""
+    @State private var editFocus = false
     /// a topic's file being added to, or "" for a new topic
     @State private var adding: String?
     @State private var newTopic = ""
@@ -86,14 +87,11 @@ struct ClaudeMemoryView: View {
     private func factRow(_ t: ClaudeMemory.Topic, _ f: ClaudeMemory.Fact) -> some View {
         let key = "\(t.name):\(f.at)"
         if editing == key {
-            TextField("What Claude should remember", text: $draft)
-                .onSubmit { saveEdit(t, f) }
-                .submitLabel(.done)
-                .accessibilityIdentifier("mem-fact-input")
+            WrittenField(text: $draft, placeholder: "What Claude should remember", id: "mem-fact-input", focus: $editFocus) { saveEdit(t, f) }
         } else {
             HStack(alignment: .firstTextBaseline) {
-                Button { editing = key; draft = f.text } label: {
-                    Text(f.text).font(.nx(.body)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
+                Button { editing = key; draft = f.text; editFocus = true } label: {
+                    Text(written: f.text, links: false).font(.nx(.body)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.plain)
@@ -180,9 +178,7 @@ struct ClaudeMemoryView: View {
         if file.isEmpty {
             TextField("Topic (School, Study habits…)", text: $newTopic).accessibilityIdentifier("mem-add-topic")
         }
-        TextField("What Claude should remember", text: $newFact)
-            .onSubmit { Task { await add() } }
-            .accessibilityIdentifier("mem-add-fact")
+        WrittenField(text: $newFact, placeholder: "What Claude should remember", id: "mem-add-fact") { Task { await add() } }
         HStack {
             Button("Cancel") { adding = nil }.buttonStyle(.borderless)
             Spacer()

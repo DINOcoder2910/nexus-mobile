@@ -3,7 +3,7 @@ import Foundation
 /// Speakers on the iPad and iPhone (Settings › Smart home › Speakers; the laptop's Speakers section, nexus desktop/src/smarthome/
 /// Speakers.tsx): his HomePod Cast app inside Nexus. The laptop plays its sound (or Spotify's) on his AirPlay speakers (the HomePod
 /// minis, the Beosound A5) and on Bluetooth ones (the Echo); this device tells it what to do through the hub's asks
-/// (POST /v2/ask {kind: "speakers", what: speakersState | speakersDo, args}), answered by Nexus on the laptop while it is open.
+/// (POST /v2/ask {kind: "speakers", what: speakersState | speakersDo | studySpeakers, args}), answered by Nexus on the laptop while it is open.
 /// This is the reading of those answers, the bodies to send, and the words for them.
 public enum Speakers {
     public struct Speaker: Equatable, Identifiable {
@@ -65,6 +65,57 @@ public enum Speakers {
     /// the body of an ask to the laptop
     public static func ask(_ what: String, _ args: [(String, JSONValue)] = []) -> JSONValue {
         .object([("kind", .string("speakers")), ("what", .string(what)), ("args", .object(args))])
+    }
+
+    // ---- study music (the laptop's Smart home › Speakers › Study music; nexus desktop/backend/src/music.rs `studySpeakers`)
+
+    /// which speakers the study playlist plays on when a study timer starts, by name
+    public struct Study: Equatable {
+        /// study music is on (a study timer plays it)
+        public var on: Bool = false
+        /// a playlist is set on the laptop
+        public var playlist: Bool = false
+        public var speakers: [String] = []
+        /// why the last try to play on them failed
+        public var error: String = ""
+        public init() {}
+
+        public func picked(_ s: Speaker) -> Bool { speakers.contains { Study.same($0, s) } }
+
+        /// the names once this speaker is picked, or let go of (a speaker that isn't on the network now stays picked)
+        public func toggled(_ s: Speaker) -> [String] {
+            picked(s) ? speakers.filter { !Study.same($0, s) } : speakers + [s.name]
+        }
+
+        static func same(_ name: String, _ s: Speaker) -> Bool { name.lowercased() == s.name.lowercased() || name == s.id }
+    }
+
+    /// the laptop's answer to `studySpeakers`; one that doesn't know the question yet runs an older Nexus
+    public static func study(_ text: String) -> Result<Study, SpeakersError> {
+        guard let j = try? JSONValue.parse(text) else { return .failure(SpeakersError(words: "The laptop's answer didn't read.")) }
+        if let e = j["error"]?.string {
+            let old = e.hasPrefix("Nexus doesn't answer")
+            return .failure(SpeakersError(words: old ? "Restart Nexus on the laptop to update it, and you can pick study music's speakers here." : e))
+        }
+        let r = j["result"] ?? j
+        var s = Study()
+        s.on = r["on"]?.bool ?? false
+        s.playlist = r["playlist"]?.bool ?? false
+        s.speakers = (r["speakers"]?.array ?? []).compactMap(\.string)
+        s.error = r["error"]?.string ?? ""
+        return .success(s)
+    }
+
+    /// what study music does now, as the laptop says it
+    public static func studyWords(_ s: Study) -> String {
+        if !s.on { return "Study music is off." }
+        if s.speakers.isEmpty { return "Pick speakers and your study playlist plays on them when a study timer starts." }
+        return "When a study timer starts, \(s.playlist ? "your study playlist" : "Spotify") plays here; stopping it stops them."
+    }
+
+    /// what a pick just did
+    public static func studyPicked(_ names: [String]) -> String {
+        names.isEmpty ? "Study music plays on the laptop" : "Study music plays on \(names.joined(separator: ", "))"
     }
 
     /// a speaker's state in words, as the laptop says it

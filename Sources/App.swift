@@ -172,6 +172,24 @@ final class WindowRouter {
     var link: URL?
     /// Words selected anywhere in Nexus to look up ("What Nexus has on …" in the edit menu): Go anywhere opens on them.
     var lookUp: String?
+    /// Nexus Live asks for something (LiveSession): a place he named, the page before, or what is on screen now.
+    var live: LiveAsk?
+    /// the places shown before this one, for "go back" with nothing else to go back over
+    private(set) var trail: [Screen] = []
+    @ObservationIgnored private var goingBack = false
+
+    func moved(from was: Screen?, to now: Screen?) {
+        defer { goingBack = false }
+        guard let was, now != nil, !goingBack else { return }
+        trail.append(was)
+        if trail.count > 30 { trail.removeFirst() }
+    }
+    /// The place before this one, going there now.
+    func placeBefore() -> Screen? {
+        guard let s = trail.popLast() else { return nil }
+        goingBack = true
+        return s
+    }
 }
 
 /// One window: its own store (its task panel, add sheet, Undo and open board), on the shared data folder.
@@ -180,6 +198,11 @@ struct WindowRoot: View {
     @State private var store = NexusStore()
 
     var body: some View {
+        // (a UI test's page of one part, in place of the app: TestHooks+Parts.swift)
+        if let part = TestHooks.parts { PartPage(part) } else { window }
+    }
+
+    private var window: some View {
         RootView(start: start)
             .overlay(alignment: .topLeading) { DataInSign() }
             .environment(store)
@@ -230,22 +253,33 @@ enum Screen: Hashable, Codable {
     case studyTheme(String, String), studyUnit(String, String), bankQuestion(String, String, String)
     /// A subject's question bank (one paper's questions, or every paper's), opened on top as those pages are (Dec 2 2026).
     case bank(String, String?)
+    /// A practice set of a subject's question bank (its id), a page of the path too, so its board full screen closes back to it (Dec 22 2026)
+    case bankSet(String, String)
     /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
     case courses
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
     case exams
     /// Habits: a few habits for a healthy day, streaks and goals, sleep beside the hours studied (Sources/Habits; backend habits.rs)
     case habits
+    /// Sticky notes: the laptop's desktop sticky notes, one sticky/<id>.md each (Sources/Sticky; backend stickies.rs, Dec 21 2026)
+    case stickyNotes
     /// 3D printer: the printer live as the laptop sees it, its camera live on the home network, the Print archive from its card
     /// (Sources/Printer/PrinterScreen.swift; nexus printer.rs + printercard.rs)
     case printer
+    /// Workshop: a page for each physical thing he builds; "" is its front, else a build's page by its project's id
+    /// (Sources/Workshop; nexus workshop.rs)
+    case workshop(String)
     /// History: every change in one place, what you did on any device, what each Claude did, each Nexus update, with Undo
     /// (Sources/Screens/ActionsView.swift; was Settings › Actions and Duet changes, Dec 10 2026)
     case history
     /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
     case money
+    /// My writing voice: how he writes, a part per tone, and writing in it (Sources/Writing/MyVoiceView.swift; backend writingvoice.rs)
+    case voice
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
     case reports
+    /// Studio: the films he keeps on his devices ("" is all of them), and one of them by its id (Sources/Studio).
+    case studio(String)
     /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
     /// backend papers.rs, papers/library.json)
     case library
@@ -286,7 +320,9 @@ struct RootView: View {
     @State private var pathUnderBoard: [Screen] = []
     /// The board takes the column (a moment after it opens, once the pages under it are taken back).
     @State private var boardShown = false
-    @State private var columns = NavigationSplitViewVisibility.all
+    /// Folded from the start when a board opens with the window: the split view kept its sidebar when it was folded in the same moment
+    /// it first showed, over the board's name (Dec 25 2026, BoardRoundsTests)
+    @State private var columns: NavigationSplitViewVisibility
     /// On the iPhone the sidebar and the screen are one stack: it opens on the screen (Today), with the sidebar one step back.
     @State private var compactColumn = NavigationSplitViewColumn.detail
     /// This window, for the asks that only one window should answer.
@@ -302,7 +338,16 @@ struct RootView: View {
     /// The iPad's tabs (NexusTabs.swift, Dec 15 2026), and the tab whose place is being picked (its pages and board follow it).
     @State private var tabs = NavTabs()
     @State private var pendingTab: NavTab?
+    /// the board that was open before this one (a Cmd+click leaves it in its tab)
+    @State private var shownBoard: String?
     @Environment(\.openWindow) private var openWindow
+
+    init(start: WindowStart? = nil) {
+        self.start = start
+        var board = false
+        if case .board? = start { board = true } else if start == nil { board = LastBoard.kept() != nil }
+        _columns = State(initialValue: board ? .detailOnly : .all)
+    }
 
     var body: some View {
         @Bindable var store = store
@@ -311,18 +356,20 @@ struct RootView: View {
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
             AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.roomBeside) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
-                            canRun: canRunShortcut, perform: runShortcut)
+                            canRun: canRunShortcut, perform: { CmdClickWatch.clear(); runShortcut($0) })
         }
         // an opened task over the page, or full screen (Open as, TaskOpen.swift); beside the screen it is TaskBeside in the detail
         .modifier(TaskOverPage())
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
-        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
+        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { pickScreen($0) }, run: { runShortcut($0) }) }
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
         .sheet(item: $store.shareIn) { share in ShareInSheet(share: share) }
         .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
+            if now != nil, CmdClickWatch.take() { boardInNewTab(hadBoard: old != nil) }
+            shownBoard = store.openBoard?.path
             // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
             if start == nil { LastBoard.remember(store.openBoard?.path) }
             // what is open here, for Continue on the laptop (Phone Link): only a board for now
@@ -359,10 +406,11 @@ struct RootView: View {
                 boardShown = false
             }
         }
-        .onChange(of: screen) { _, now in
+        .onChange(of: screen) { was, now in
+            router.moved(from: was, to: now)
             NavTrace.note("screen -> \(String(describing: now))")
             guard let now else { return }
-            if !Device.isPhone && ClaudeChatSession.shared.presented == "main" { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
+            if !Device.isPhone && (ClaudeChatSession.shared.presented == "main" || LiveSession.shared.on) { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
             // a tab picked: its own pages and board, not a fresh start
             if let t = pendingTab, t.screen == now { pendingTab = nil; applyTab(t); return }
             pendingTab = nil
@@ -380,7 +428,7 @@ struct RootView: View {
             HangWatch.note("window phase: \(now)")
             // the tabs kept while the app is away, dropped as it comes back (NavTabs.Kept)
             if !Device.isPhone {
-                if now == .background { tabs.keep(liveTab) } else if now == .active { NavTabs.forget() }
+                if now == .active { NavTabs.forget() } else { tabs.keep(liveTab) }
             }
             if now == .active {
                 router.front = windowId
@@ -393,7 +441,7 @@ struct RootView: View {
         .onOpenURL { url in openLink(url) }
         // every email opens in Mail (Dec 21 2026): a Gmail link any screen opens (a task's From, a notice, Claude's memory, a chat's
         // link) goes to the conversation in Mail; anything else, and Gmail when Mail isn't set up, the system opens (MailLinks)
-        .environment(\.openURL, OpenURLAction { url in MailLinks.open(url) ? .handled : .systemAction })
+        .environment(\.openURL, OpenURLAction { url in WrittenOpen.open(url, store: store) ? .handled : .systemAction })
         // a Spotlight result: a task, a workstream or a board
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             guard let hit = SpotlightIndex.target(activity) else { return }
@@ -436,6 +484,8 @@ struct RootView: View {
             // the iPad's tabs as they were when iPadOS closed the app (Dec 17 2026), the one you were on with its pages and board
             else if start == nil, !Device.isPhone, let kept = NavTabs.claimKept() { bringBackTabs(kept) }
             else if start == nil, store.openBoard == nil, let path = LastBoard.toReopen(store.folder) { store.openBoard = .init(path: path) }
+            // the board is gone (renamed or deleted on another device), or another tab came back: the sidebar as always
+            if store.openBoard == nil, columns == .detailOnly { columns = .all }
             answerRouter()
             InkBoardMove.runIfNeeded(store)
             TestHooks.run(store)
@@ -449,7 +499,7 @@ struct RootView: View {
             // and tell the other stores (and sync) what changed.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                if phase == .active, store.reloadIfChanged() {
+                if phase == .active, await store.lookForChanges() {
                     NotificationCenter.default.post(name: NexusStore.readAgain, object: store)
                     sync.wake()
                 }
@@ -514,6 +564,10 @@ struct RootView: View {
             store.calendarDay = day
             screen = .calendar
             return
+        case .design(let link)?:
+            // a shared design or deck, over whatever is showing (Sources/Studio/StudioDesigns.swift)
+            if let l = StudioRooms.pasted(link) { StudioDesignBox.open(.link(l)) }
+            return
         case .file(let path)?:
             // a file it came from (inside the data folder only: NexusLinkTarget.inDataFolder): Files opens it, in its folder
             store.fileOpen = path
@@ -539,14 +593,22 @@ struct RootView: View {
         case "drop": screen = .drop
         case "mail": screen = .mail
         case "youtube": screen = .youtube
+        case "designs": StudioDesignBox.showList()
         case "habits": screen = .habits
+        case "sticky", "stickies": screen = .stickyNotes
         case "printer": screen = .printer
+        case "workshop": screen = .workshop(url.pathComponents.dropFirst().joined(separator: "/"))
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        case "voice": screen = .voice
         // Your tools, or one of them (the toast when Claude has made one)
         case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
         case "reports": screen = .reports
+        case "studio":
+            // nexus://studio, and nexus://studio/<id>: that film, on top of where he is
+            let id = url.pathComponents.dropFirst().joined(separator: "/")
+            if id.isEmpty || Device.isPhone { screen = .studio(id) } else { PagePushes.ask(.studio(id)) }
         case "browser": screen = .browser
         case "messages": screen = .messages
         // the laptop's notice about a client's requests (nexus clients/work.rs: nexus://clients/<client>)
@@ -590,7 +652,7 @@ struct RootView: View {
 
     private var split: some View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
-            Sidebar(selection: $screen)
+            Sidebar(selection: Binding(get: { screen }, set: { pickInSidebar($0) }))
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
             // the tabs above whatever is open (Dec 15 2026), and a second tab beside it when asked
@@ -622,7 +684,8 @@ struct RootView: View {
             if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store), shot: FeedbackPictures.screen()) }
                     .padding(.trailing, 20)
-                    .modifier(AboveUndoBar(rest: 20, lifted: 84))
+                    // (above a page's own box at the foot: Studio's comment and the Claude column, whose send buttons it covered)
+                    .modifier(AboveUndoBar(rest: KeyboardWatch.shared.ownFoot || ClaudeChatSession.shared.presented != nil ? 84 : 20, lifted: 84))
             }
         }
         // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026); not over
@@ -638,7 +701,7 @@ struct RootView: View {
             }
         }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); SlidingUndoBar() } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() } }
         // the drawer on the left edge (Shell/DrawerPanel.swift; the laptop's edge drawer, Dec 15)
         .modifier(DrawerEdge(board: store.openBoard != nil))
         // what a page in the path opens (PagePushes): an observed value read in the detail column didn't wake RootView (Dec 2)
@@ -646,7 +709,7 @@ struct RootView: View {
             if let s = n.userInfo?["screen"] as? Screen { openOnTop(s) }
         }
         // a board already open as the window starts (no stack under it to take back)
-        .onAppear { if store.openBoard != nil { boardShown = true } }
+        .onAppear { if store.openBoard != nil { boardShown = true; shownBoard = store.openBoard?.path } }
         .overlay(alignment: .topLeading) {
             if NavTrace.on {
                 Text(NavTrace.shared.lines.joined(separator: " | ")).font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
@@ -656,17 +719,19 @@ struct RootView: View {
         // the sidebar's rows and a workstream just made pick a screen; the one showing, picked again, goes back to its first page
         .environment(\.selectScreen, { s in
             NavTrace.note("selectScreen \(s) on \(String(describing: screen))")
+            if CmdClickWatch.take() { openTab(s, front: true); return }
             // the sidebar's Browser: a new web tab, leaving the tab you're on as it is (Dec 15 2026)
             if s == .browser, screen != .browser { openTab(.browser, front: true); return }
             if s == screen { toFirstPage() } else { screen = s }
         })
         .environment(\.screenAgain, {
             NavTrace.note("screenAgain path \(detailPath.count)")
+            if CmdClickWatch.take() { openTab(screen ?? .today, front: true); return }
             pathUnderBoard = []
             store.openBoard = nil
             if !detailPath.isEmpty { detailPath = [] }
         })
-        .modifier(TabsAround(active: tabs.active, open: { s in openTab(s, front: false) }, openWeb: openWebTab))
+        .modifier(TabsAround(active: tabs.active, open: { s in openTab(s, front: false) }, openWeb: openWebTab, give: giveHands))
     }
 
     /// The tabs' part of the window, in a modifier of its own (the split view's chain is long enough already).
@@ -674,11 +739,17 @@ struct RootView: View {
         let active: UUID
         let open: (Screen) -> Void
         let openWeb: (Notification) -> Void
+        /// hands the tabs to the Claude conversation, as the window shows and each time he comes back to it
+        let give: () -> Void
+        @Environment(\.scenePhase) private var phase
         func body(content: Content) -> some View {
             content
+                .background { CmdClickSensor() }
                 .environment(\.openInNewTab, open)
                 .environment(\.browserTab, active)
                 .onReceive(NotificationCenter.default.publisher(for: NavTabs.openWeb), perform: openWeb)
+                .onAppear(perform: give)
+                .onChange(of: phase) { _, now in if now == .active { give() } }
         }
     }
 
@@ -689,6 +760,27 @@ struct RootView: View {
         let t = tabs.add(.browser, after: from)
         BrowserModel.page(t.id).open(u)
         if n.userInfo?["front"] as? Bool == true { showTab(t.id) } else { store.toast = .init(message: "Opened in a new tab") }
+    }
+
+    /// What the Claude conversation can do with this window's tabs (ClaudeHands), through the same steps as a tap.
+    private func giveHands() {
+        tabs.hands = NavTabs.Hands(
+            open: { url in
+                keepTab()
+                let onClaude = liveTab.board == nil && liveTab.top == .claude
+                let t = tabs.add(.browser)
+                BrowserModel.page(t.id).open(url)
+                if onClaude { store.toast = .init(message: "Opened in a new tab") } else { showTab(t.id) }
+                return t.id
+            },
+            show: { showTab($0) },
+            close: { closeTab($0) },
+            reopen: { url in
+                let t = tabs.add(.browser)
+                BrowserModel.page(t.id).restore(url)
+            },
+            live: { liveTab })
+        NavTabs.front = tabs
     }
 
     // MARK: tabs (the iPad; NexusTabs.swift)
@@ -710,6 +802,7 @@ struct RootView: View {
     private var tabRow: some View {
         TabRow(tabs: tabs, current: liveTab, pick: { showTab($0) }, close: { closeTab($0) },
                add: { openTab(.browser, front: true) },
+               duplicate: { duplicateTab($0) },
                besideIt: { id in withAnimation(.snappy) { tabs.beside = id } },
                window: { t in openTabWindow(t) },
                open: { s in openTab(s, front: true) },
@@ -739,7 +832,57 @@ struct RootView: View {
         else { store.toast = .init(message: "Opened in a new tab") }
     }
 
+    /// a tab again, right after it, in front: the same place and pages, a web tab at the same page (a page of its own)
+    private func duplicateTab(_ id: UUID) {
+        keepTab()
+        guard let t = tabs.tab(id) else { return }
+        let copy = tabs.add(t.screen, after: id)
+        if let i = tabs.index(copy.id) {
+            tabs.list[i].path = t.path
+            tabs.list[i].board = t.board
+        }
+        if t.board == nil, t.top == .browser, let m = BrowserModel.peek(id), !m.showStart, let u = URL(string: m.address) {
+            BrowserModel.page(copy.id).restore(u)
+        }
+        showTab(copy.id)
+    }
+
+    /// a place picked (the sidebar, Go anywhere): in this tab, or in a new one after a Cmd+click
+    private func pickScreen(_ s: Screen) {
+        if CmdClickWatch.take() { openTab(s, front: true) } else { screen = s }
+    }
+
+    /// The sidebar's list. A Cmd+click on the row already picked may let go of it (nil): that is the same screen in a new tab.
+    private func pickInSidebar(_ s: Screen?) {
+        if let s { pickScreen(s) } else if CmdClickWatch.take() { openTab(screen ?? .today, front: true) } else { screen = nil }
+    }
+
+    /// The stack's pages. A link of the stack's own (NavigationLink(value:)) adds its page here; a Cmd+click's goes to a new tab.
+    private var stackPath: Binding<[Screen]> {
+        Binding(get: { detailPath }, set: { p in
+            if p.count > detailPath.count, let s = p.last, CmdClickWatch.take() { openTab(s, front: true) } else { detailPath = p }
+        })
+    }
+
+    /// A Cmd+click opened a board: the tab he was on keeps what it showed, and the board (open already) is a new tab's, over the
+    /// same page, so closing it there comes back to where it was opened from.
+    private func boardInNewTab(hadBoard: Bool) {
+        guard let i = tabs.index(tabs.active) else { return }
+        var was = liveTab
+        if !hadBoard, !detailPath.isEmpty { was.path = detailPath }
+        was.board = hadBoard ? shownBoard : nil
+        tabs.list[i] = was
+        let t = tabs.add(was.screen)
+        if let n = tabs.index(t.id) {
+            tabs.list[n].path = was.path
+            tabs.list[n].board = store.openBoard?.path
+        }
+        tabs.active = t.id
+        if tabs.beside == t.id { tabs.beside = nil }
+    }
+
     private func showTab(_ id: UUID) {
+        CmdClickWatch.clear()
         guard id != tabs.active, let t = tabs.tab(id) else { return }
         NavTrace.note("tab \(t.top)")
         keepTab()
@@ -922,6 +1065,7 @@ struct RootView: View {
 
     /// a link in the tab beside: on top of its pages there (a page already among them goes back to it; its own place, to the start)
     private func besideGo(_ id: UUID, _ s: Screen) {
+        if CmdClickWatch.take() { openTab(s, front: true); return }
         guard let t = tabs.tab(id) else { return }
         var p = t.path
         if s == t.screen { p = [] } else if let k = p.lastIndex(of: s) { p.removeSubrange((k + 1)...) } else { p.append(s) }
@@ -930,7 +1074,7 @@ struct RootView: View {
 
     /// The screen and the pages opened from it, with Back between them.
     private var detailStack: some View {
-        NavigationStack(path: $detailPath) {
+        NavigationStack(path: stackPath) {
             detail
                 .claudeColumnButton(screen ?? .today, store: store, tabs: tabs, looking: lookingName)
                 // the page's name in the bar on every page: a large one, over the tabs' strip, showed on some pages and was an empty
@@ -992,6 +1136,7 @@ struct RootView: View {
     /// Home's tiles switched the place, so the only way back to Home was its sidebar row).
     private func openOnTop(_ s: Screen) {
         NavTrace.note("openOnTop \(s), board \(store.openBoard != nil)")
+        if CmdClickWatch.take() { openTab(s, front: true); return }
         // from a board: on top of the pages that were under it, given back when the stack shows again
         if store.openBoard != nil, !pathUnderBoard.isEmpty, s != screen {
             var p = pathUnderBoard
@@ -1047,8 +1192,9 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .courses, .brainHub, .brainTopic, .brainMap: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .brainHub, .brainTopic, .brainMap: return false
         case .files(let path): return path.isEmpty
+        case .studio(let id): return id.isEmpty
         default: return true
         }
     }
@@ -1089,17 +1235,24 @@ struct RootView: View {
         case .studyTheme(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the theme \(code)"
         case .studyUnit(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the unit \(code)"
         case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
+        case .bankSet(let id, _): return (store.workstream(id).map { "a practice set in \($0.name)'s question bank" } ?? id)
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
+        case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
         case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
+        case .workshop(let id):
+            if id.isEmpty { return "the Workshop (the things you build: each project's build/build.yaml)" }
+            return store.workstream(id).map { "the Workshop build \($0.name) (\($0.folder)/build: its parts, print files and steps)" } ?? id
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
+        case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
         case .mytools(let id): return id.isEmpty ? "Your tools (small tools Claude made for him: Tools/)" : "his own tool \(id) (Tools/\(id)/)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
+        case .studio(let id): return id.isEmpty ? "Studio (launch films, ads and films kept on this device: Studio/)" : "a film, launch film or ad set in Studio (Studio/\(id)/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
@@ -1155,6 +1308,48 @@ struct RootView: View {
             quickOpen = false
             openLink(url)
         }
+        if let ask = router.live {
+            router.live = nil
+            answerLive(ask)
+        }
+    }
+
+    /// Nexus Live: "open planner", "go back", and what he is looking at, for Claude.
+    private func answerLive(_ ask: LiveAsk) {
+        switch ask {
+        case .screen(let s): liveOpen(s)
+        case .tab(let id, let t):
+            SubjectNav.shared.tabs[id] = t
+            liveOpen(.subject(id))
+        case .back: goBack()
+        case .looking: break
+        }
+        if !Device.isPhone { ClaudeChatSession.shared.conversation("main").looking = lookingName(detailPath.last ?? screen ?? .today) }
+    }
+
+    private func liveOpen(_ s: Screen) {
+        quickOpen = false
+        store.goAnywhere = false
+        if Device.isPhone { store.openBoard = nil; showOnPhone(s); ClaudeChatSession.shared.conversation("main").looking = lookingName(s) }
+        else if s == screen { toFirstPage() } else { screen = s }
+    }
+
+    /// One step back: an open task, the board, the page on top, then the place before this one.
+    private func goBack() {
+        if store.openTaskId != nil { store.openTaskId = nil; return }
+        if store.openBoard != nil { store.openBoard = nil; return }
+        if Device.isPhone {
+            switch tab {
+            case .today: if !todayPath.isEmpty { todayPath.removeLast() }
+            case .calendar: if !calendarPath.isEmpty { calendarPath.removeLast() }
+            case .study: if !studyPath.isEmpty { studyPath.removeLast() }
+            case .subjects: if !subjectsPath.isEmpty { subjectsPath.removeLast() }
+            case .go: if !morePath.isEmpty { morePath.removeLast() }
+            }
+            return
+        }
+        if !detailPath.isEmpty { detailPath.removeLast(); return }
+        if let was = router.placeBefore() { screen = was }
     }
 
     // MARK: the iPad's app-wide keys (Settings › Shortcuts)
@@ -1168,7 +1363,7 @@ struct RootView: View {
     }
 
     private func runShortcut(_ id: String) {
-        func go(_ s: Screen) { screen = s }
+        func go(_ s: Screen) { pickScreen(s) }
         switch id {
         case "app.today": go(.today)
         case "app.planner": go(.planner)
@@ -1193,6 +1388,7 @@ struct RootView: View {
             // an Actions bar (a question's Done or Hard) undoes through its own button
             if store.toast?.change == nil, let a = store.toast?.action, a.testId == "toast-undo-action" { store.toast = nil; a.run() } else { store.undo() }
         case "app.goAnywhere": store.goAnywhere = true
+        case "app.live": LiveSession.shared.toggle(store)
         // the box's own commands (no key of their own)
         case "app.shutdown": store.shutDown = true
         case "app.weekFilm": WeekFilmPage.open(store)
@@ -1259,16 +1455,21 @@ struct RootView: View {
             case .studyTheme(let id, let code): ThemeUnitsView(workstreamId: id, theme: code)
             case .studyUnit(let id, let code): UnitDetailView(workstreamId: id, code: code)
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
+            case .bankSet(let id, let set): BankSetView(workstreamId: id, set: set)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()
             case .habits: HabitsView(go: go)
+            case .stickyNotes: StickyNotesView()
             case .printer: SmartHomeView(printer: true)
+            case .workshop(let id): if id.isEmpty { WorkshopView(go: go) } else { BuildPage(id: id, go: go) }
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
+            case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .clients: ClientsView()
+            case .studio(let id): if id.isEmpty { StudioView() } else { StudioOpen(id: id) }
             case .library: LibraryView()
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
             case .learn(let id, let at):
@@ -1372,7 +1573,7 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) { if !PhoneSideways.on(tall) { phoneAdd(which, path.wrappedValue).padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84)) } }
         .overlay(alignment: .bottomLeading) { phonePills(which, path.wrappedValue) }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); SlidingUndoBar() } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() } }
     }
 
     /// The floating +: one button that opens the Capture box, on every screen with nothing of its own at the foot.
@@ -1399,6 +1600,8 @@ struct RootView: View {
                 Button { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) } label: { Label("Photo", systemImage: "camera") }
                     .accessibilityIdentifier("phone-sortit")
                 Button { store.sayIt = true } label: { Label("Say it", systemImage: "mic") }
+                Button { LiveSession.shared.toggle(store) } label: { Label(LiveSession.shared.on ? "Stop Nexus Live" : "Nexus Live", systemImage: "waveform") }
+                    .accessibilityIdentifier("live-start")
                 Button { store.feedback = .init(screen: path.last?.feedbackName(store) ?? phoneRootName(which), shot: FeedbackPictures.screen()) } label: {
                     Label("Feedback on this screen", systemImage: "bubble.left")
                 }
@@ -1611,6 +1814,7 @@ private struct RouterAsks: ViewModifier {
             .onChange(of: router.shareIn?.id) { _, _ in answer() }
             .onChange(of: router.link) { _, _ in answer() }
             .onChange(of: router.lookUp) { _, _ in answer() }
+            .onChange(of: router.live) { _, _ in answer() }
             .nexusPdfHost()
     }
 }

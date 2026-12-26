@@ -13,6 +13,19 @@ struct SyncSettings: View {
     @State private var g14 = G14Section.Look()
 
     var body: some View {
+        // (first: Settings' "See them" opens this page for these)
+        if !sync.conflictCopies.isEmpty {
+            Section {
+                ForEach(sync.conflictCopies, id: \.self) { path in
+                    Text(path).font(.callout.monospaced()).textSelection(.enabled)
+                }
+            } header: {
+                SectionTitle(title: "Conflict copies", count: sync.conflictCopies.count)
+            } footer: {
+                Text("When the same lines changed on two devices, the hub keeps one version and saves the other beside it with “(conflict …)” in its name. The laptop sorts most of these out by itself within a couple of minutes (Fixed by itself, below); any it can’t decide wait in the laptop’s Settings › Sync.")
+            }
+        }
+
         Section {
             LabeledContent("Hub address") {
                 TextField("Hub address", text: Binding(get: { sync.hubAddress }, set: { sync.setHubAddress($0) }),
@@ -76,18 +89,6 @@ struct SyncSettings: View {
         case .paused(let paths): paused(paths)
         case .notDataFolder: missingFolder
         default: EmptyView()
-        }
-
-        if !sync.conflictCopies.isEmpty {
-            Section {
-                ForEach(sync.conflictCopies, id: \.self) { path in
-                    Text(path).font(.callout.monospaced()).textSelection(.enabled)
-                }
-            } header: {
-                SectionTitle(title: "Conflict copies", count: sync.conflictCopies.count)
-            } footer: {
-                Text("When the same lines changed on two devices, the hub keeps one version and saves the other beside it with “(conflict …)” in its name. The laptop sorts most of these out by itself within a couple of minutes (Fixed by itself, below); any it can’t decide wait in the laptop’s Settings › Sync.")
-            }
         }
 
         SyncFixesSection(fixes: fixes)

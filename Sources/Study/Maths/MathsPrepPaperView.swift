@@ -33,7 +33,7 @@ struct MathsPrepPaperView: View {
             } else if let failed {
                 EmptyNote(title: "This paper can't open", detail: failed, icon: "exclamationmark.triangle")
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingNote(what: "Opening the paper", page: true)
             }
         }
         .navigationTitle(p?.title ?? "Practice paper")

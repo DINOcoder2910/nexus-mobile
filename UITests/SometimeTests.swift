@@ -153,6 +153,7 @@ class SometimeTests: XCTestCase {
         XCTAssertTrue(slipped.waitForExistence(timeout: 5), "no Slipped lens")
         slipped.tap()
         sleep(1)
+        shot("slipped-lens") // the missed plans too, as Today's Slipped and Home's count have them
         let menu = el("tasks-views")
         XCTAssertTrue(menu.waitForExistence(timeout: 8), "no Views menu (the core needs taskViews: nexus taskviews.rs)")
         menu.tap()

@@ -32,6 +32,7 @@ struct TaskFileChips: View {
     @Environment(NexusStore.self) private var store
     let files: [TaskFiles.File]
     @State private var preview: URL?
+    @State private var solid: ModelOpen?
 
     var body: some View {
         HStack(spacing: 6) {
@@ -47,9 +48,11 @@ struct TaskFileChips: View {
             }
         }
         .quickLookPreview($preview)
+        .modelPage($solid)
     }
 
     private func open(_ f: TaskFiles.File) {
-        if f.kind == "pdf" { store.writeOn(pdf: f.path) } else { preview = store.folder.appendingPathComponent(f.path) }
+        let url = store.folder.appendingPathComponent(f.path)
+        if f.kind == "pdf" { store.writeOn(pdf: f.path) } else if ModelOpen.opens(url) { solid = ModelOpen(url: url) } else { preview = url }
     }
 }

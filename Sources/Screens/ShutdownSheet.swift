@@ -113,13 +113,9 @@ struct EveningShutdownSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHead(title: "On your mind?")
             HStack(spacing: 8) {
-                TextField("Email the teacher about the lab, buy graph paper…", text: $mind)
-                    .font(.nx(.callout)).submitLabel(.done).onSubmit(keep)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
+                WrittenField(text: $mind, placeholder: "Email the teacher about the lab, buy graph paper…", size: 16, id: "shutdown-mind", staysOpen: true, onSubmit: keep)
+                    .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 44)
                     .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityLabel("On your mind")
-                    .accessibilityHint("It goes where its words point, else to your Inbox")
-                    .accessibilityIdentifier("shutdown-mind")
                 Button("Keep", action: keep).buttonStyle(KitButtonStyle(kind: .tone))
                     .disabled(mind.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("shutdown-keep")

@@ -1,4 +1,4 @@
-// covers: Sources/Common/TaskDetailView.swift, Sources/Mail/{MailLinks,MailView}.swift, Sources/App.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/{EventSheets,EventTasks}.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
+// covers: Sources/Common/TaskDetailView.swift, Sources/Mail/{MailLinks,MailView}.swift, Sources/Shell/NexusTabs.swift, Sources/App.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/{EventSheets,EventTasks}.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
 import XCTest
 
 /// Round 5 of joining up Nexus's places on the iPad (Dec 4 2026), on sample data with the pretend mailbox: Slipped's Tomorrow,
@@ -166,6 +166,29 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(said.waitForExistence(timeout: 8), "the chip didn't say the laptop opens school mail")
         XCTAssertTrue(el("panel-title").exists, "the panel closed though nothing opens here")
         shot("join-from-schoolmail-tapped")
+    }
+
+    /// Dec 22: an email link (mailto:) pressed inside Nexus opens a new email in Mail with the link's address, subject and words in
+    /// it, for him to send.
+    func testEmailLinkWritesInMail() {
+        launch(["-NexusTestGmailFrom"])
+        openTasks()
+        let card = app.staticTexts["Ask about the course page"].firstMatch
+        var drags = 0
+        while !(card.waitForExistence(timeout: 2) && card.isHittable) && drags < 10 { app.swipeUp(velocity: .slow); drags += 1 }
+        XCTAssertTrue(card.exists, "no Ask about the course page card")
+        card.tap()
+        let from = el("panel-source")
+        guard from.waitForExistence(timeout: 8) else { shot("join-mailto-none"); XCTFail("the panel has no From"); return }
+        from.tap()
+        let toField = app.textFields["mail-to"].firstMatch
+        guard toField.waitForExistence(timeout: 15) else { shot("join-mailto-none"); XCTFail("the link didn't open a new email in Mail"); return }
+        shot("join-mailto")
+        let who = app.buttons.matching(NSPredicate(format: "identifier == 'mail-to-chip' AND label CONTAINS 'office@school.example'")).firstMatch
+        XCTAssertTrue(who.waitForExistence(timeout: 5), "the link's address isn't on the To line")
+        XCTAssertEqual(app.textFields["mail-subject-field"].firstMatch.value as? String, "Course page")
+        let words = app.webViews["mail-body"].firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Is the page up?'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "the link's words aren't in it")
     }
 
     /// Dec 21: every email opens in Mail. A task's From in Gmail's own "#inbox/<id>" form (-NexusTestGmailFrom) opens that

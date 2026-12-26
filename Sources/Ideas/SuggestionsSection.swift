@@ -26,11 +26,8 @@ struct SuggestionsSection: View {
         let rule = Roadmap.get(x, "rule")
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(rule.map(Roadmap.ruleWord) ?? "Nexus")
-                    .font(.nx(.caption)).padding(.horizontal, 7).padding(.vertical, 2)
-                    .foregroundStyle(rule == nil ? Color.secondary : Theme.claude)
-                    .background(Capsule().fill(Color.secondary.opacity(0.12)))
-                Text(x.shownTitle).font(.nx(.body).weight(.medium))
+                Chip(text: rule.map(Roadmap.ruleWord) ?? "Nexus", color: rule == nil ? .secondary : Theme.claude)
+                Text(written: x.shownTitle, links: false).font(.nx(.body).weight(.medium))
             }
             if let t = x.title, t != x.text { Text(x.text).font(.nx(.callout)) }
             if let why = Roadmap.get(x, "why") {

@@ -41,7 +41,7 @@ enum ClassStudy {
         var x = BankFilter()
         x.unit = b.unit
         if b.left > 0 { x.mark = "none" }
-        BankLibrary.shared.filters[f.subject + "|"] = x
+        BankLibrary.shared.preset(f.subject, x)
     }
 }
 

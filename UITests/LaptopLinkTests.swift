@@ -37,7 +37,7 @@ class LaptopLinkTests: XCTestCase {
 
     func reveal(_ e: XCUIElement) {
         var swipes = 0
-        while !shown(e) && swipes < 16 { app.swipeUp(velocity: .slow); swipes += 1 }
+        while !shown(e) && swipes < 16 { app.slideOpenList(); swipes += 1 }
     }
 
     func openSettings() {
@@ -72,6 +72,7 @@ class LaptopLinkTests: XCTestCase {
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 15) { sample.tap() }
         openSettings()
+        app.openSettingsSection("laptop")
 
         reveal(el("laptop-ring"))
         XCTAssertTrue(el("laptop-ring").waitForExistence(timeout: 15), "Settings has no Laptop section")
@@ -109,7 +110,7 @@ class LaptopLinkTests: XCTestCase {
         // bring it up
         sleep(1)
         var lift = 0
-        while !shown(el("laptop-remote-note")) && lift < 4 { app.swipeUp(velocity: .slow); lift += 1 }
+        while !shown(el("laptop-remote-note")) && lift < 4 { app.slideOpenList(); lift += 1 }
         waitNote("Sent to Duo", "the remote's Next wasn't sent", id: "laptop-remote-note")
         shot("remote-\(mode)")
         app.terminate()

@@ -47,11 +47,13 @@ class PaperPhotosTests: DropTests {
         }
         shot("papers-2-menu")
         bank.tap()
-        let note = app.alerts.textFields.firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: 10), "Question bank didn't ask who they are from")
-        XCTAssertEqual(note.value as? String, "from my school teacher")
+        // (a sheet with the text editor, PR 223: the caret is in the box, so it is the editor)
+        let note = app.webViews["drop-bank-note"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 20), "Question bank didn't ask who they are from")
+        let words = note.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS 'from my school teacher' OR label CONTAINS 'from my school teacher'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "the box doesn't start with who they are from")
         shot("papers-3-ask")
-        app.alerts.buttons["Sort them"].firstMatch.tap()
+        app.buttons["drop-bank-go"].firstMatch.tap()
         var waits = 0
         while photo.exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(photo.exists, "the photo is still in Drop after Sort them")

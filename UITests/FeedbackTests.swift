@@ -37,7 +37,7 @@ final class FeedbackTests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 15) && button.isHittable, "no App feedback button")
         shot("feedback-\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "phone")-button")
         button.tap()
-        let field = app.textFields["feedback-input"].exists ? app.textFields["feedback-input"] : app.textViews["feedback-input"]
+        let field = wordsBox("feedback-input", app)
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the feedback sheet didn't open")
         let whereText = app.staticTexts["feedback-where"].firstMatch
         XCTAssertTrue(whereText.waitForExistence(timeout: 5) && whereText.label.contains("from \(screenName)"), "it doesn't name the screen: \(whereText.label)")
@@ -45,7 +45,7 @@ final class FeedbackTests: XCTestCase {
         XCTAssertTrue(app.images["feedback-shot"].firstMatch.waitForExistence(timeout: 5), "the screen's picture isn't in the sheet")
         XCTAssertTrue(app.buttons["feedback-photos"].firstMatch.waitForExistence(timeout: 5), "no Photos button in the feedback sheet")
         XCTAssertTrue(whereText.label.contains("with the picture"), "it doesn't say the picture goes too: \(whereText.label)")
-        field.typeText(words)
+        writeWords(words, in: "feedback-input", app)
         shot("feedback-\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "phone")-sheet")
         app.buttons["feedback-send"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "the sheet didn't close after Send")

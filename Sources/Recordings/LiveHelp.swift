@@ -149,7 +149,10 @@ final class LiveHelp {
         c.title = "Your name came up"
         c.body = t
         c.sound = .default
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "live-name-\(lines.count)", content: c, trigger: nil))
+        let told = NoticeEntry(nid: "live-name-\(lines.count)", at: NoticeBook.ms(), kind: "live", title: c.title, body: t)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: told.nid, content: c, trigger: nil)) { e in
+            if e == nil { NoticeBook.shared.told(told) }
+        }
     }
 
     /// the app went to the background / came back: away two minutes or more during a meeting, Catch me up comes by itself
@@ -446,8 +449,7 @@ struct LiveHelpView: View {
                 }
             }
             HStack {
-                TextField("Ask Live", text: $question).textFieldStyle(.kit).submitLabel(.send)
-                    .onSubmit(send).accessibilityIdentifier("live-ask-field")
+                WrittenField(text: $question, placeholder: "Ask Live", boxed: true, id: "live-ask-field", hint: "send", staysOpen: true, onSubmit: send)
                 Button("Ask", action: send).softButton().disabled(question.isEmpty).accessibilityIdentifier("live-ask")
             }
         }

@@ -1,0 +1,180 @@
+{
+ "v": 1,
+ "device": "Duo",
+ "at": "@AT@",
+ "id": "sleaf",
+ "kind": "ads",
+ "project": "leaf",
+ "name": "Leaf",
+ "link": "https://leaf.example",
+ "pieces": [
+  {
+   "id": "tin-story-pic",
+   "name": "Story",
+   "kind": "picture",
+   "file": "pic-tin-story-m1.jpg",
+   "bytes": 77124,
+   "w": 1080,
+   "h": 1920,
+   "ad": "tin",
+   "size": "story"
+  },
+  {
+   "id": "tin-story-film",
+   "name": "Story",
+   "kind": "film",
+   "file": "film-tin-story-m1.mp4",
+   "bytes": 197000,
+   "w": 1080,
+   "h": 1920,
+   "secs": 5,
+   "ad": "tin",
+   "size": "story",
+   "pic": "pic-tin-story-m1.jpg"
+  },
+  {
+   "id": "tin-feed-pic",
+   "name": "Feed",
+   "kind": "picture",
+   "file": "pic-tin-feed-m1.jpg",
+   "bytes": 69235,
+   "w": 1080,
+   "h": 1350,
+   "ad": "tin",
+   "size": "feed"
+  },
+  {
+   "id": "tin-square-pic",
+   "name": "Square",
+   "kind": "picture",
+   "file": "pic-tin-square-m1.jpg",
+   "bytes": 59526,
+   "w": 1080,
+   "h": 1080,
+   "ad": "tin",
+   "size": "square"
+  },
+  {
+   "id": "tin-wide-pic",
+   "name": "Wide",
+   "kind": "picture",
+   "file": "pic-tin-wide-m1.jpg",
+   "bytes": 77388,
+   "w": 1920,
+   "h": 1080,
+   "ad": "tin",
+   "size": "wide"
+  },
+  {
+   "id": "tin-link-pic",
+   "name": "Link",
+   "kind": "picture",
+   "file": "pic-tin-link-m1.jpg",
+   "bytes": 38489,
+   "w": 1200,
+   "h": 628,
+   "ad": "tin",
+   "size": "link"
+  },
+  {
+   "id": "gift-story-pic",
+   "name": "Story",
+   "kind": "picture",
+   "file": "pic-gift-story-m1.jpg",
+   "bytes": 74073,
+   "w": 1080,
+   "h": 1920,
+   "ad": "gift",
+   "size": "story"
+  },
+  {
+   "id": "gift-feed-pic",
+   "name": "Feed",
+   "kind": "picture",
+   "file": "pic-gift-feed-m1.jpg",
+   "bytes": 65913,
+   "w": 1080,
+   "h": 1350,
+   "ad": "gift",
+   "size": "feed"
+  },
+  {
+   "id": "gift-square-pic",
+   "name": "Square",
+   "kind": "picture",
+   "file": "pic-gift-square-m1.jpg",
+   "bytes": 58323,
+   "w": 1080,
+   "h": 1080,
+   "ad": "gift",
+   "size": "square"
+  },
+  {
+   "id": "gift-wide-pic",
+   "name": "Wide",
+   "kind": "picture",
+   "file": "pic-gift-wide-m1.jpg",
+   "bytes": 73951,
+   "w": 1920,
+   "h": 1080,
+   "ad": "gift",
+   "size": "wide"
+  },
+  {
+   "id": "gift-link-pic",
+   "name": "Link",
+   "kind": "picture",
+   "file": "pic-gift-link-m1.jpg",
+   "bytes": 36143,
+   "w": 1200,
+   "h": 628,
+   "ad": "gift",
+   "size": "link"
+  }
+ ],
+ "ads": [
+  {
+   "id": "tin",
+   "name": "The winter tin",
+   "idea": "Warm hands before the day begins",
+   "why": "The tin is the shop’s best seller in December.",
+   "month": "2026-12",
+   "copy": {
+    "text": "Black tea with orange peel and clove, in a tin you will keep. Ready in four minutes.",
+    "headline": "Warm hands, slow morning",
+    "line": "Free post over £25"
+   },
+   "claims": [
+    {
+     "says": "Free post over £25",
+     "from": "https://leaf.example/post"
+    },
+    {
+     "says": "Black tea with orange peel and clove",
+     "from": "the winter tin’s page"
+    }
+   ],
+   "link": "https://leaf.example/winter"
+  },
+  {
+   "id": "gift",
+   "name": "A tin worth keeping",
+   "idea": "The present that is used twice",
+   "month": "2026-12",
+   "copy": {
+    "text": "Give the tin once. Refill it all year.",
+    "headline": "A tin worth keeping",
+    "line": "Refills from £6"
+   },
+   "claims": [
+    {
+     "says": "Refills from £6",
+     "from": "https://leaf.example/refills"
+    }
+   ],
+   "wrong": [
+    "In Story, the line under the headline is close to the app’s own buttons."
+   ]
+  }
+ ]
+}

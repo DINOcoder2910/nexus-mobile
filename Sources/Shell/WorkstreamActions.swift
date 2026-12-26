@@ -200,7 +200,7 @@ struct DecisionsCard: View {
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(d.date.map { wsDayWords($0, today: store.today) } ?? "").font(.nx(.footnote)).foregroundStyle(Kit.faint)
                                     .frame(width: 64, alignment: .leading)
-                                Text(d.text).font(.nx(.callout)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+                                Text(written: d.text).font(.nx(.callout)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
                             }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("decision")

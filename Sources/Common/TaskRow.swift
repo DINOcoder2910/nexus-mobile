@@ -34,6 +34,8 @@ struct TaskRow: View {
     var onTick: (() -> Void)? = nil
     /// the ring's id for UI tests where a screen has several lists of rings ("drawer-tick")
     var tickId: String? = nil
+    /// how far past the ring a press still counts (a sticky note's lines are close together: less there)
+    var tickReach: CGFloat = 8
     /// Tasks' Done lens: "done today" instead of its day
     var doneLens = false
     var note: Note? = nil
@@ -124,7 +126,7 @@ struct TaskRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     let tight = small || column != nil
                     HStack(alignment: .top, spacing: tight ? 5 : 7) {
-                        TickRing(task: task, day: day, size: leads ? 17 : small ? 14 : tight ? 15 : 17, onTick: onTick, testId: tickId)
+                        TickRing(task: task, day: day, size: leads ? 17 : small ? 14 : tight ? 15 : 17, onTick: onTick, testId: tickId, reach: tickReach)
                         words(size: leads ? 12.5 : small ? 11.5 : laneSize, weight: quiet ? .regular : .medium, lines: leads ? 2 : small ? 1 : 3)
                         Spacer(minLength: 0)
                         // the words-only card of a task due that day: the Deadlines row leaves it out, so the card flags it
@@ -169,7 +171,7 @@ struct TaskRow: View {
     }
 
     private var ring: some View {
-        TickRing(task: task, day: day, size: size == .card ? 22 : compact ? 19 : 21, onTick: onTick, testId: tickId)
+        TickRing(task: task, day: day, size: size == .card ? 22 : compact ? 19 : 21, onTick: onTick, testId: tickId, reach: tickReach)
             .padding(.top, size == .card ? 0 : 1)
     }
 
@@ -217,7 +219,7 @@ struct TaskRow: View {
     // MARK: the chips
 
     struct Fact: Identifiable {
-        enum Kind: String { case time, ws, done, plan, est, due, wait, replied, steps, every, tag, timer }
+        enum Kind: String { case time, ws, done, plan, est, due, wait, replied, steps, every, tag, timer, by }
         var kind: Kind
         var text: String
         var icon: String? = nil
@@ -284,6 +286,10 @@ struct TaskRow: View {
         if let pr = p.progress(task) { out.append(Fact(kind: .steps, text: "\(pr.done)/\(pr.total)", icon: "checklist")) }
         if let r = task.every { out.append(Fact(kind: .every, text: r.text.lowercased(), icon: "arrow.clockwise")) }
         for t in task.tags { out.append(Fact(kind: .tag, text: "#" + t, fg: Kit.faint)) }
+        // a task a Claude added says so, and from which project (Dec 22 2026)
+        if let by = task.by {
+            out.append(Fact(kind: .by, text: size == .lane ? "Claude" : ClaudeAsks.addedBy(by), icon: "sparkles", fg: Theme.claude, bg: Theme.claude.opacity(0.12)))
+        }
         return out
     }
 

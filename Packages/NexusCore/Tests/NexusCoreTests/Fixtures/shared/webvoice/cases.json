@@ -1,0 +1,127 @@
+{
+  "about": "Voice that acts while he is still speaking, in the Browser (desktop/backend/src/webvoice.rs, both apps'). cut: one stretch of speech, step by step; each step's `used` is what the step before answered (\"\" at first). place: \"nexus\" is the iPad outside its browser. An expected act (null: Claude's job) names only the keys that must match. match: the part or tab a spoken name means. line: a line Claude wrote.",
+  "cut": [
+    { "name": "each step as its words finish", "steps": [
+      { "text": "open", "expect": [] },
+      { "text": "open Drive", "expect": [] },
+      { "text": "open Drive,", "expect": [] },
+      { "text": "open Drive, scroll", "expect": [{ "text": "open Drive", "act": { "do": "open", "url": "https://drive.google.com/" } }] },
+      { "text": "open Drive, scroll down", "expect": [] },
+      { "text": "open Drive, scroll down, click", "expect": [{ "text": "scroll down", "act": { "do": "scroll", "to": "down" } }] },
+      { "text": "open Drive, scroll down, click the lab report and", "expect": [] },
+      { "text": "open Drive, scroll down, click the lab report and tell me", "expect": [{ "text": "click the lab report", "act": { "do": "click", "name": "lab report" } }] },
+      { "text": "open Drive, scroll down, click the lab report and tell me what it says.", "end": true, "expect": [{ "text": "tell me what it says", "act": null }] }
+    ] },
+    { "name": "no punctuation at all", "steps": [
+      { "text": "open drive scroll down click the lab report", "expect": [{ "text": "open drive", "act": { "do": "open" } }, { "text": "scroll down", "act": { "do": "scroll", "to": "down" } }] },
+      { "text": "open drive scroll down click the lab report", "still": true, "expect": [{ "text": "click the lab report", "act": { "do": "click", "name": "lab report" } }] }
+    ] },
+    { "name": "an earlier word rewritten: nothing twice, nothing lost", "steps": [
+      { "text": "go to get hub and scroll", "expect": [] },
+      { "text": "go to get hub and scroll down", "expect": [{ "text": "go to get hub", "act": null }] },
+      { "text": "Go to GitHub, and scroll down.", "end": true, "expect": [{ "text": "scroll down", "act": { "do": "scroll" } }] }
+    ] },
+    { "name": "case and punctuation change", "steps": [
+      { "text": "scroll down and open", "expect": [{ "text": "scroll down", "act": { "do": "scroll", "to": "down" } }] },
+      { "text": "Scroll down. And open YouTube.", "end": true, "expect": [{ "text": "open YouTube", "act": { "do": "open", "url": "https://www.youtube.com/" } }] }
+    ] },
+    { "name": "a text shorter for a moment", "steps": [
+      { "text": "go back and", "expect": [{ "text": "go back", "act": { "do": "back" } }] },
+      { "text": "go", "expect": [] },
+      { "text": "go back and reload", "end": true, "expect": [{ "text": "reload", "act": { "do": "reload" } }] }
+    ] },
+    { "name": "and inside a search", "steps": [
+      { "text": "search for salt", "still": true, "expect": [] },
+      { "text": "search for salt and pepper", "still": true, "expect": [] },
+      { "text": "search for salt and pepper and open the first", "expect": [{ "text": "search for salt and pepper", "act": { "do": "search", "q": "salt and pepper" } }] },
+      { "text": "search for salt and pepper and open the first one", "end": true, "expect": [{ "text": "open the first one", "act": null }] }
+    ] },
+    { "name": "copy and paste is a search", "steps": [{ "text": "search for copy and paste", "end": true, "expect": [{ "text": "search for copy and paste", "act": { "do": "search", "q": "copy and paste" } }] }] },
+    { "name": "a button named with and", "steps": [
+      { "text": "click save and close", "still": true, "expect": [] },
+      { "text": "click save and close", "end": true, "expect": [{ "text": "click save and close", "act": { "do": "click", "name": "save and close" } }] }
+    ] },
+    { "name": "scroll down to the comments goes on", "steps": [
+      { "text": "scroll down to", "expect": [] },
+      { "text": "scroll down to the comments", "expect": [] },
+      { "text": "scroll down to the comments", "end": true, "expect": [{ "text": "scroll down to the comments", "act": null }] }
+    ] },
+    { "name": "go back to the essay goes on", "steps": [
+      { "text": "go back to the essay and then", "expect": [{ "text": "go back to the essay", "act": null }] }
+    ] },
+    { "name": "a bit, after his pause ran it", "steps": [
+      { "text": "scroll down", "still": true, "expect": [{ "text": "scroll down", "act": { "do": "scroll", "to": "down" } }] },
+      { "text": "scroll down a bit", "still": true, "expect": [] },
+      { "text": "scroll down a bit then go back", "end": true, "expect": [{ "text": "go back", "act": { "do": "back" } }] }
+    ] },
+    { "name": "typing waits for the whole of it", "steps": [
+      { "text": "type hello there", "still": true, "expect": [] },
+      { "text": "type hello there, my friend and press enter", "end": true, "expect": [{ "text": "type hello there, my friend", "act": null }, { "text": "press enter", "act": { "do": "press", "key": "Enter" } }] }
+    ] },
+    { "name": "fillers go", "steps": [
+      { "text": "Okay um so can you please open GitHub dot com", "still": true, "expect": [{ "text": "open GitHub dot com", "act": { "do": "open", "url": "https://github.com" } }] }
+    ] },
+    { "name": "only fillers", "steps": [{ "text": "okay so um", "end": true, "expect": [] }] },
+    { "name": "a correction", "steps": [
+      { "text": "click the lab report and then", "expect": [{ "text": "click the lab report", "act": { "do": "click" } }] },
+      { "text": "click the lab report and then no, the", "expect": [] },
+      { "text": "click the lab report and then no, the other one", "end": true, "expect": [{ "text": "no, the other one", "act": null, "fix": true }] }
+    ] },
+    { "name": "stop at a pause", "steps": [{ "text": "stop", "still": true, "expect": [{ "text": "stop", "act": null, "fix": true }] }] },
+    { "name": "actually go back", "steps": [
+      { "text": "actually", "still": true, "expect": [] },
+      { "text": "actually go back", "still": true, "expect": [{ "text": "actually go back", "act": { "do": "back" }, "fix": true }] }
+    ] },
+    { "name": "tabs", "steps": [
+      { "text": "new tab, next tab, go to the previous tab, close this tab", "end": true, "expect": [
+        { "text": "new tab", "act": { "do": "tab", "to": "new" } }, { "text": "next tab", "act": { "do": "tab", "to": "next" } },
+        { "text": "go to the previous tab", "act": { "do": "tab", "to": "previous" } }, { "text": "close this tab", "act": { "do": "close" } }] }
+    ] },
+    { "name": "search a site", "steps": [
+      { "text": "search youtube for le chatelier", "end": true, "expect": [{ "text": "search youtube for le chatelier", "act": { "do": "search", "q": "le chatelier", "url": "https://www.youtube.com/results?search_query=le+chatelier" } }] }
+    ] },
+    { "name": "search this page is Claude's", "steps": [{ "text": "search this page for enzymes", "end": true, "expect": [{ "text": "search this page for enzymes", "act": null }] }] },
+    { "name": "forward an email isn't the browser's forward", "steps": [{ "text": "forward this email to Sam", "end": true, "expect": [{ "text": "forward this email to Sam", "act": null }] }] },
+    { "name": "open the, he stopped to think", "steps": [{ "text": "open the", "still": true, "expect": [] }] },
+    { "name": "Nexus itself on the iPad", "place": "nexus", "steps": [
+      { "text": "show me my tasks, go back and scroll down", "end": true, "expect": [{ "text": "show me my tasks", "act": { "do": "place", "name": "tasks" } }, { "text": "go back", "act": { "do": "back" } }, { "text": "scroll down", "act": null }] }
+    ] }
+  ],
+  "match": [
+    { "name": "lab report", "expect": { "ref": 3 } },
+    { "name": "Drop box", "expect": { "ref": 4 } },
+    { "name": "send", "expect": { "ref": 5 } },
+    { "name": "notes", "expect": {} },
+    { "name": "help", "expect": { "ref": 8 } },
+    { "name": "search box", "expect": { "ref": 10 } },
+    { "name": "biology essay tab", "expect": { "tab": 7 } },
+    { "name": "biology essay", "expect": { "tab": 7 } },
+    { "name": "flying carpet", "expect": {} }
+  ],
+  "matchLook": { "parts": [
+    { "ref": 3, "role": "link", "name": "Lab report – enzymes.docx" }, { "ref": 4, "role": "link", "name": "Dropbox" }, { "ref": 5, "role": "button", "name": "Send" }, { "ref": 6, "role": "button", "name": "Send feedback" },
+    { "ref": 1, "role": "link", "name": "Notes week 1" }, { "ref": 2, "role": "link", "name": "Notes week 2" }, { "ref": 8, "role": "link", "name": "Help", "href": "https://x.org/help" }, { "ref": 9, "role": "link", "name": "Help", "href": "https://x.org/help" },
+    { "ref": 10, "role": "box", "name": "Search" }, { "ref": 11, "role": "button", "name": "Search" }
+  ] },
+  "matchTabs": [{ "n": 7, "title": "Biology essay - Google Docs" }, { "n": 8, "title": "Inbox" }],
+  "line": [
+    { "line": "click 3", "expect": { "act": { "do": "click", "ref": 3 } } },
+    { "line": "type 4 some words", "expect": { "act": { "do": "type", "ref": 4, "text": "some words", "enter": false } } },
+    { "line": "type 4 a | b | Enter", "expect": { "act": { "do": "type", "ref": 4, "text": "a | b", "enter": true } } },
+    { "line": "select 7 Option two", "expect": { "act": { "do": "select", "ref": 7, "text": "Option two" } } },
+    { "line": "press escape", "expect": { "act": { "do": "press", "key": "Escape" } } },
+    { "line": "scroll top", "expect": { "act": { "do": "scroll", "to": "top" } } },
+    { "line": "go github.com/x", "expect": { "act": { "do": "go", "url": "https://github.com/x" } } },
+    { "line": "tab 5", "expect": { "act": { "do": "tab", "n": 5 } } },
+    { "line": "close 5", "expect": { "act": { "do": "close", "n": 5 } } },
+    { "line": "say It is due on Friday.", "expect": { "act": { "do": "say", "text": "It is due on Friday." } } },
+    { "line": "live add a task to email Sam", "expect": { "act": { "do": "live", "text": "add a task to email Sam" } } },
+    { "line": "look", "expect": { "act": { "do": "look" } } },
+    { "line": "wait", "expect": { "act": { "do": "wait" } } },
+    { "line": "done", "expect": { "act": { "do": "done" } } },
+    { "line": "", "expect": {} },
+    { "line": "open javascript:alert(1)", "error": true },
+    { "line": "click the button", "error": true },
+    { "line": "dance", "error": true }
+  ]
+}

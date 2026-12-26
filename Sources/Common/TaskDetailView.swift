@@ -311,6 +311,13 @@ struct TaskDetailView: View {
                 .accessibilityLabel(t.key ? "Not a key date" : "Key date")
                 .accessibilityIdentifier("panel-star")
             }
+            if let by = t.by {
+                Label(ClaudeAsks.addedByLong(by), systemImage: "sparkles")
+                    .font(.nx(.footnote)).foregroundStyle(Theme.claude)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(ClaudeAsks.addedByLong(by))
+                    .accessibilityIdentifier("panel-by")
+            }
             if t.done, let d = t.doneOn {
                 Text("Done " + TimeWords.dayName(String(d.prefix(10)), today: store.today)).font(.nx(.callout, .medium)).foregroundStyle(Theme.accent)
                     .padding(.horizontal, 12).padding(.vertical, 6).background(Kit.accentWash, in: RoundedRectangle(cornerRadius: 8))
@@ -667,6 +674,7 @@ struct TaskDetailView: View {
         case .schoolMail?: return "envelope"
         case .calendar?: return "calendar"
         case .file?: return "doc"
+        case .design?: return "rectangle.on.rectangle.angled"
         case .task?, .subject?, .place?: return "arrow.up.right.square"
         case nil: return "globe"
         }

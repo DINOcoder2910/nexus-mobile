@@ -12,6 +12,7 @@ import NexusCore
 struct ProjectPart: View {
     enum Part { case all, main, side }
     @Environment(NexusStore.self) private var store
+    @Environment(\.pushPage) private var pushPage
     let workstream: Workstream
     var part: Part = .all
 
@@ -23,6 +24,8 @@ struct ProjectPart: View {
     /// Project messages (nexus projmsg.rs `projMessages`): what the Claudes of his projects and the Nexus Claude ask each other about
     /// this one; empty while the backend has none (or is older than the command)
     @State private var messages: [JSONValue] = []
+    /// it has a page in the Workshop (a `build/` folder of parts, files and steps)
+    @State private var hasBuild = false
     /// this device's core writes notebook entries (projLog), and the entry being written
     @State private var canLog = false
     @State private var writing = false
@@ -37,6 +40,12 @@ struct ProjectPart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             if part != .side { standingCard }
+            if part != .side && hasBuild {
+                Button { pushPage?(.workshop(workstream.id)) } label: { Label("Its Workshop page", systemImage: "cube") }
+                    .font(.nx(.subheadline, .medium))
+                    .softButton()
+                    .accessibilityIdentifier("project-workshop")
+            }
             if isMoneyIdeas && part != .main { MoneyProjectCard() }
             // the side column's top on a wide iPad; under where it stands on the iPhone and a narrow window
             if part != .main { pulseCard }
@@ -163,12 +172,12 @@ struct ProjectPart: View {
                 Spacer(minLength: 0)
             }
             if let goal = standing.goal {
-                Text(goal).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+                Text(written: goal).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
             }
             if let next = standing.next {
                 let due = standing.nextDue.flatMap { Days.isIso($0) ? $0 : nil }
                 let late = due.map { Days.between(store.today, $0) < 0 } ?? false
-                (Text("Next: ").foregroundStyle(Kit.muted) + Text(next).bold().foregroundStyle(Kit.ink)
+                (Text("Next: ").foregroundStyle(Kit.muted) + Text(written: next).bold().foregroundStyle(Kit.ink)
                     + Text(due.map { ", due " + Days.label($0) } ?? "").foregroundStyle(late ? Theme.soon : Kit.muted))
                     .font(.nx(.callout))
             } else {
@@ -189,15 +198,12 @@ struct ProjectPart: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(q.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
             if !a.context.isEmpty || a.by != nil {
-                Text([a.context, a.by.map { "from \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text(written: [a.context, a.by.map { "from \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
             if editable {
                 HStack(alignment: .bottom, spacing: 8) {
-                    TextField("Your answer", text: typed, axis: .vertical)
-                        .lineLimit(1...5)
-                        .textFieldStyle(.kit)
-                        .accessibilityIdentifier("project-answer-box")
+                    WrittenField(text: typed, placeholder: "Your answer", oneLine: false, minHeight: 24, boxed: true, id: "project-answer-box")
                     Button("Answer") { answer(q) }
                         .mainButton()
                         .disabled(typed.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -226,7 +232,7 @@ struct ProjectPart: View {
                 let shown = allLog ? log : Array(log.prefix(6))
                 ForEach(Array(shown.enumerated()), id: \.element.id) { i, l in
                     if i > 0 { Kit.line.frame(height: 1) }
-                    logRow(l).padding(.horizontal, 14).padding(.vertical, 10)
+                    ProjectLogRow(entry: l).padding(.horizontal, 14).padding(.vertical, 10)
                 }
                 if log.count > 6 {
                     Button(allLog ? "Show fewer" : "Show all \(log.count) entries") { withAnimation(Kit.spring) { allLog.toggle() } }
@@ -281,32 +287,6 @@ struct ProjectPart: View {
         .accessibilityIdentifier("project-message")
     }
 
-    /// A log entry's kind: a blocker in the soon colour, a notebook entry (FTC engineering notebook) in the accent.
-    private func kindChip(_ k: String) -> some View {
-        let color: Color = k == "blocker" ? Theme.soon : (k == "notebook" ? Theme.accent : .secondary)
-        let icon: String? = k == "notebook" ? "book.closed" : nil
-        return Chip(text: Projects.kindName(k), icon: icon, color: color)
-    }
-
-    private func logRow(_ l: Projects.LogEntry) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(Days.relative(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
-                Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
-                if let k = l.kind { kindChip(k) }
-                Spacer(minLength: 0)
-            }
-            let gist = Projects.gist(l.text)
-            if !gist.isEmpty || l.by != nil {
-                Text([gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
-                    .font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("project-log-entry")
-    }
-
     /// A stopped timer asked for a notebook entry on this project: open the sheet with it, once the page has settled.
     private func takeAsk() {
         guard part != .side, canLog, let a = NotebookAsk.shared.pending, a.project == workstream.id else { return }
@@ -321,13 +301,14 @@ struct ProjectPart: View {
     private func load() {
         standing = Projects.standing(DataFolder.text(store.folder, workstream.folder + "/workstream.yaml") ?? "")
         let files = DataFolder.files(store.folder, in: workstream.folder).map { $0.path }
+        hasBuild = FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(workstream.folder + "/build/build.yaml").path)
         log = Projects.log(folder: workstream.folder, files: files) { DataFolder.text(store.folder, $0) }
         let got = try? SharedBackend.shared.call("projMessages", [("for", .string(workstream.id)), ("limit", .number(12))], folder: store.folder)
         messages = got?["messages"]?.array ?? []
     }
 
     /// The answer into the question's note, then ticked, in one step: the laptop's own projAnswer through the shared core, as
-    /// Home's ProjectQuestionsCard does (a note edit then a tick as two writes could leave it answered but not ticked).
+    /// Home's ClaudeAsksCard does (a note edit then a tick as two writes could leave it answered but not ticked).
     private func answer(_ q: NexusTask) {
         let a = (drafts.text[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !a.isEmpty else { return }
@@ -350,4 +331,37 @@ final class ProjectAnswerDrafts {
     static let shared = ProjectAnswerDrafts()
     var text: [String: String] = [:]
     var answered: Set<String> = []
+}
+
+/// One entry of a project's log: its day, title and kind, and what it says (the project's page, and its build's page in the Workshop).
+struct ProjectLogRow: View {
+    @Environment(NexusStore.self) private var store
+    let entry: Projects.LogEntry
+
+    /// A log entry's kind: a blocker in the soon colour, a notebook entry (FTC engineering notebook) in the accent.
+    private func kindChip(_ k: String) -> some View {
+        let color: Color = k == "blocker" ? Theme.soon : (k == "notebook" ? Theme.accent : .secondary)
+        let icon: String? = k == "notebook" ? "book.closed" : nil
+        return Chip(text: Projects.kindName(k), icon: icon, color: color)
+    }
+
+    var body: some View {
+        let l = entry
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(Days.relative(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
+                if let k = l.kind { kindChip(k) }
+                Spacer(minLength: 0)
+            }
+            let gist = Projects.written(l.text)
+            if !gist.isEmpty || l.by != nil {
+                Text(written: [gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
+                    .font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("project-log-entry")
+    }
 }

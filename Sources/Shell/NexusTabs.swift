@@ -28,7 +28,37 @@ struct NavTab: Identifiable, Equatable, Codable {
 final class NavTabs {
     var list: [NavTab]
     var active: UUID {
-        didSet { used.removeAll { $0 == active }; used.insert(active, at: 0) }
+        didSet { used.removeAll { $0 == active }; used.insert(active, at: 0); if hands != nil { Self.front = self } }
+    }
+    /// (Dec 23 2026) what the Claude conversation may do with a window's tabs (ClaudeHands), the same as a tap on them; set by the
+    /// window as it shows. `front`: the window whose tabs were used last.
+    struct Hands {
+        /// a page in a new tab: in front, or behind when the conversation itself is the tab he is on
+        let open: (URL) -> UUID
+        let show: (UUID) -> Void
+        let close: (UUID) -> Void
+        /// a closed page back, behind
+        let reopen: (URL) -> Void
+        /// the tab he is on as it is now
+        let live: () -> NavTab
+    }
+    @ObservationIgnored var hands: Hands?
+    static weak var front: NavTabs?
+    private static var numbers: [UUID: Int] = [:]
+    /// a tab's number for Claude: it stays the tab's own while others open and close
+    static func number(_ id: UUID) -> Int {
+        if let n = numbers[id] { return n }
+        let n = numbers.count + 1
+        numbers[id] = n
+        return n
+    }
+    /// the tabs that show a web page (not a start page), in the row's order
+    func webPages() -> [(id: UUID, page: BrowserModel)] {
+        list.compactMap { t in
+            let now = t.id == active ? hands?.live() ?? t : t
+            guard now.board == nil, now.top == .browser, let m = BrowserModel.peek(t.id), !m.showStart, !m.address.isEmpty else { return nil }
+            return (id: t.id, page: m)
+        }
     }
     /// (Dec 17 2026, his "closing a tab doesnt take me to the last open one") the tabs in the order he last looked at them
     @ObservationIgnored var used: [UUID] = []
@@ -62,6 +92,8 @@ final class NavTabs {
     static let shownKey = "nexusTabs.shown"
     /// a link on a web page that opens a new window, or its hold menu's Open in new tab (WebTabsDelegate)
     static let openWeb = Notification.Name("NexusOpenWebTab")
+    /// the Browser's voice (WebVoice) changes tabs: `show` or `close` one, or `new`, a new tab in the window that has the tab given
+    static let steer = Notification.Name("NexusSteerTabs")
     /// (Dec 17 2026, his "close folder and all of the tabs inside the folder close") a pin folder's hold menu: the web tabs on its
     /// sites (userInfo "sites": Set<String>) close
     static let closeSites = Notification.Name("NexusCloseWebSites")
@@ -71,11 +103,16 @@ final class NavTabs {
         list = [t]
         active = t.id
         shown = UserDefaults.standard.object(forKey: Self.shownKey) as? Bool ?? true
+        Self.windows.add(self)
     }
 
+    private static let windows = NSHashTable<NavTabs>.weakObjects()
+    /// the tabs of the window a tab is in
+    static func holding(_ id: UUID) -> NavTabs? { windows.allObjects.first { $0.index(id) != nil } }
+
     // MARK: kept while iPadOS has the app away (Dec 17 2026)
-    // Written as the window goes to the background, taken back at the next launch, dropped as the app comes back on its own: so
-    // the tabs come back after iPadOS closes the app (or he swipes it away), and a launch from a running app (UI tests) starts
+    // Written as the window goes away (already as it goes inactive: a slow iPad may be closed before the background), taken back
+    // at the next launch, dropped as the app comes back on its own: so the tabs come back after iPadOS closes the app (or he swipes it away), and a launch from a running app (UI tests) starts
     // fresh. One tab is nothing to bring back (the app starts on Today anyway).
 
     struct Kept: Codable { var list: [NavTab]; var active: UUID; var docked: [NavTab]? = nil }
@@ -102,6 +139,7 @@ final class NavTabs {
                 if let m = BrowserModel.peek(some[i].id), !m.showStart, !m.address.isEmpty { some[i].web = m.address } else { some[i].web = nil }
             }
         }
+        _ = Self.atLaunch
         var parked = docked
         web(&l)
         web(&parked)
@@ -195,10 +233,11 @@ final class NavTabs {
         case .today, .home: return "sun.max"
         case .tasks, .someday, .inbox: return "checklist"
         case .calendar, .planner: return "calendar"
-        case .subject, .workstream, .studyPage, .studyTheme, .studyUnit, .bank, .bankQuestion, .learn: return "book"
+        case .subject, .workstream, .studyPage, .studyTheme, .studyUnit, .bank, .bankQuestion, .bankSet, .learn: return "book"
         case .notebook, .boards, .boardSearch: return "books.vertical"
         case .mail: return "envelope"
         case .files: return "folder"
+        case .studio: return "film"
         case .settings: return "gearshape"
         default: return "square.on.square"
         }
@@ -234,6 +273,8 @@ struct TabRow: View {
     let pick: (UUID) -> Void
     let close: (UUID) -> Void
     let add: () -> Void
+    /// the tab again, right after it, in front
+    let duplicate: (UUID) -> Void
     let besideIt: (UUID?) -> Void
     let window: (NavTab) -> Void
     let open: (Screen) -> Void
@@ -269,6 +310,7 @@ struct TabRow: View {
         }
         .background { keys }
         .onReceive(NotificationCenter.default.publisher(for: NavTabs.closeSites)) { n in closeSites(n) }
+        .onReceive(NotificationCenter.default.publisher(for: NavTabs.steer)) { n in steer(n) }
     }
 
     /// a pin folder's web tabs (its hold menu's Close its open tabs), closed at once; one tab always stays
@@ -283,10 +325,19 @@ struct TabRow: View {
         if !ids.isEmpty { store.toast = .init(message: "Closed \(ids.count) tab\(ids.count == 1 ? "" : "s")") }
     }
 
-    /// ⌘T a new tab, ⌘⇧] and ⌘⇧[ the next and the one before (as in Safari)
+    /// the Browser's voice shows, closes or opens a tab (NavTabs.steer)
+    private func steer(_ n: Notification) {
+        if let id = n.userInfo?["show"] as? UUID, tabs.index(id) != nil { pick(id) }
+        if let id = n.userInfo?["close"] as? UUID, tabs.index(id) != nil, tabs.list.count > 1 { close(id) }
+        if let from = n.userInfo?["new"] as? UUID, tabs.index(from) != nil { add() }
+    }
+
+    /// ⌘T a new tab, ⌘⇧] and ⌘⇧[ the next and the one before (as in Safari); ⌘D on a web tab the same page in a new tab beside it
+    /// (Dec 22 2026, the laptop Browser's Ctrl D)
     private var keys: some View {
         ZStack {
             Button("New tab", action: add).keyboardShortcut("t")
+            Button("Duplicate tab") { duplicate(tabs.active) }.keyboardShortcut("d").disabled(current.board != nil || current.top != .browser)
             Button("Next tab") { step(1) }.keyboardShortcut("]", modifiers: [.command, .shift])
             Button("Tab before") { step(-1) }.keyboardShortcut("[", modifiers: [.command, .shift])
         }
@@ -318,6 +369,7 @@ struct TabRow: View {
                 Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }
                     .buttonStyle(.plain).foregroundStyle(Theme.accent)
                     .accessibilityLabel("New tab").accessibilityIdentifier("tabs-add")
+                LiveButton()
                 Button { withAnimation(.snappy) { if writing { tabs.peek = false } else { tabs.shown = false } } } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
                     .buttonStyle(.plain).foregroundStyle(Kit.muted)
                     .accessibilityLabel("Hide the tabs").accessibilityIdentifier("tabs-fold")
@@ -380,6 +432,11 @@ struct TabRow: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("tab-\(index)")
             .accessibilityAddTraits(on ? .isSelected : [])
+            // on the name alone, not the whole tab: a tab's ✕ did nothing just after its menu had been used (Dec 23 2026, PR 185)
+            .contextMenu { menu(t, on: on, next: next) }
+            // (Dec 18 2026) hold a tab and drag it: onto the page (TabDropZones: beside on either side, floating over it, docked at the
+            // edge), or onto another tab (it goes before that one): TabCatch
+            .onDrag { tabs.lift(t.id) }
             if tabs.list.count > 1 && !picking {
                 Button { close(t.id) } label: {
                     Image(systemName: "xmark").font(.caption2.weight(.semibold)).foregroundStyle(Kit.faint)
@@ -392,28 +449,34 @@ struct TabRow: View {
         .frame(maxWidth: 230)
         .background(on ? Kit.page : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: on ? .black.opacity(0.08) : .clear, radius: 2, y: 1)
-        .contextMenu {
-            if !on {
-                if next {
-                    Button { besideIt(nil) } label: { Label("Stop showing beside", systemImage: "rectangle") }
-                } else if t.board == nil {
-                    Button { besideIt(t.id) } label: { Label("Show beside this tab", systemImage: "rectangle.split.2x1") }
-                }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tabs.chips[t.id] = $0 }
+        .onDisappear { tabs.chips[t.id] = nil }
+    }
+
+    /// a tab's hold menu
+    @ViewBuilder
+    private func menu(_ t: NavTab, on: Bool, next: Bool) -> some View {
+        if !on {
+            if next {
+                Button { besideIt(nil) } label: { Label("Stop showing beside", systemImage: "rectangle") }
+            } else if t.board == nil {
+                Button { besideIt(t.id) } label: { Label("Show beside this tab", systemImage: "rectangle.split.2x1") }
             }
-            if multiple {
-                Button { window(t) } label: { Label("Open in a new window", systemImage: "macwindow.badge.plus") }
-            }
-            if tabs.list.count > 1 {
-                Button { picking = true; picked = [t.id] } label: { Label("Select tabs", systemImage: "checkmark.circle") }
-                Button(role: .destructive) { close(t.id) } label: { Label("Close tab", systemImage: "xmark") }
-                Button(role: .destructive) { for o in tabs.list where o.id != t.id { close(o.id) } } label: { Label("Close the other tabs", systemImage: "xmark.square") }
-                // (Dec 17 2026, his "so many duplicate tabs"; the laptop Browser's Close repeat tabs) web tabs on a page another
-                // tab already shows close, the one you're on staying
-                let dupes = tabs.repeats(keep: tabs.active)
-                if !dupes.isEmpty {
-                    Button(role: .destructive) { for id in dupes { close(id) } } label: { Label("Close \(dupes.count) repeat tab\(dupes.count == 1 ? "" : "s")", systemImage: "square.on.square.dashed") }
-                        .accessibilityIdentifier("tabs-close-repeats")
-                }
+        }
+        Button { duplicate(t.id) } label: { Label("Duplicate tab", systemImage: "plus.square.on.square") }
+        if multiple {
+            Button { window(t) } label: { Label("Open in a new window", systemImage: "macwindow.badge.plus") }
+        }
+        if tabs.list.count > 1 {
+            Button { picking = true; picked = [t.id] } label: { Label("Select tabs", systemImage: "checkmark.circle") }
+            Button(role: .destructive) { close(t.id) } label: { Label("Close tab", systemImage: "xmark") }
+            Button(role: .destructive) { for o in tabs.list where o.id != t.id { close(o.id) } } label: { Label("Close the other tabs", systemImage: "xmark.square") }
+            // (Dec 17 2026, his "so many duplicate tabs"; the laptop Browser's Close repeat tabs) web tabs on a page another
+            // tab already shows close, the one you're on staying
+            let dupes = tabs.repeats(keep: tabs.active)
+            if !dupes.isEmpty {
+                Button(role: .destructive) { for id in dupes { close(id) } } label: { Label("Close \(dupes.count) repeat tab\(dupes.count == 1 ? "" : "s")", systemImage: "square.on.square.dashed") }
+                    .accessibilityIdentifier("tabs-close-repeats")
             }
             // the places a drag puts it, from the menu too (a board stays a tab: its pens need the whole column)
             if tabs.list.count > 1, t.board == nil, let place {
@@ -421,11 +484,6 @@ struct TabRow: View {
                 Button { place(.dock, t.id) } label: { Label("Dock at the side", systemImage: "sidebar.right") }
             }
         }
-        // (Dec 18 2026) hold a tab and drag it: onto the page (TabDropZones: beside on either side, floating over it, docked at the
-        // edge), or onto another tab (it goes before that one): TabCatch
-        .onDrag { tabs.lift(t.id) }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tabs.chips[t.id] = $0 }
-        .onDisappear { tabs.chips[t.id] = nil }
     }
 }
 
@@ -664,13 +722,70 @@ struct DockStrip: View {
     }
 }
 
-/// A web page's links that open a new window, and a link's hold menu (Open in new tab first, then the system's own lines).
-final class WebTabsDelegate: NSObject, WKUIDelegate {
+/// A web page's links that open a new window, and a link's hold menu (Open in new tab first, then the system's own lines). An email
+/// link (mailto:) on a page writes in Mail (MailLinks, Dec 22 2026). A link to an app (a sign-in going back to it) opens it once he
+/// says so.
+final class WebTabsDelegate: NSObject, WKUIDelegate, WKNavigationDelegate {
     let tab: UUID?
     init(tab: UUID?) { self.tab = tab }
 
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        guard let u = action.request.url, let scheme = u.scheme?.lowercased() else { decisionHandler(.allow); return }
+        // Cmd+click on a link: a new tab behind the page, as in Safari and the laptop's Browser (Dec 22 2026), where there are tabs
+        if action.navigationType == .linkActivated, scheme == "http" || scheme == "https", let tab {
+            var held = CmdClickWatch.take()
+            if #available(iOS 18.4, *), action.modifierFlags.contains(.command) { held = true }
+            if held {
+                decisionHandler(.cancel)
+                NotificationCenter.default.post(name: NavTabs.openWeb, object: nil, userInfo: ["url": u, "from": tab, "front": false])
+                return
+            }
+        }
+        if WebLists.opensApp(u) {
+            decisionHandler(.cancel)
+            // (a frame inside the page, an ad, asks only when he pressed its link)
+            if action.targetFrame?.isMainFrame != false || action.navigationType == .linkActivated { askApp(u, on: webView) }
+            return
+        }
+        guard EmailLink.isOne(u.absoluteString) else { decisionHandler(.allow); return }
+        decisionHandler(.cancel)
+        MailLinks.follow(u)
+    }
+
+    private static func front(_ c: UIViewController) -> UIViewController { c.presentedViewController.map(front) ?? c }
+
+    /// "This site wants to open another app" (Dec 22 2026, his sign-ins that never got back to the app): iOS itself doesn't ask when
+    /// one app opens another, so a page could do it without a word
+    private func askApp(_ url: URL, on webView: WKWebView) {
+        guard let root = webView.window?.rootViewController else { return }
+        let top = Self.front(root)
+        // (a page that asks again while the question is up)
+        if top is UIAlertController { return }
+        let site = WebLists.site(webView.url?.absoluteString ?? "")
+        let ask = UIAlertController(title: "Open another app?", message: "\(site.isEmpty ? "This page" : site) wants to open an app with a \(url.scheme ?? ""): link.", preferredStyle: .alert)
+        ask.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        let open = UIAlertAction(title: "Open", style: .default) { _ in
+            UIApplication.shared.open(url) { ok in
+                if ok { return }
+                let none = UIAlertController(title: "No app opened", message: "No app on this device opens \(url.scheme ?? ""): links.", preferredStyle: .alert)
+                none.addAction(UIAlertAction(title: "OK", style: .default))
+                top.present(none, animated: true)
+            }
+        }
+        ask.addAction(open)
+        ask.preferredAction = open
+        top.present(ask, animated: true)
+    }
+
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        // (Dec 24 2026) Watching mode: the show's own page opens in this tab, an advert is stopped, and no window opens
+        if let w = BrowserModel.page(tab).watching {
+            w.window(navigationAction.request.url?.absoluteString ?? "")
+            return nil
+        }
         guard let u = navigationAction.request.url else { return nil }
+        if EmailLink.isOne(u.absoluteString) { MailLinks.follow(u); return nil }
+        if WebLists.opensApp(u) { askApp(u, on: webView); return nil }
         if let tab {
             NotificationCenter.default.post(name: NavTabs.openWeb, object: nil, userInfo: ["url": u, "from": tab, "front": true])
         } else {

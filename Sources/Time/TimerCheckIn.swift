@@ -75,6 +75,9 @@ struct TimerCheckIn: ViewModifier {
     private func schedule() {
         let c = UNUserNotificationCenter.current()
         c.removePendingNotificationRequests(withIdentifiers: Self.ids)
+        var told: [NoticeEntry] = []
+        // Notifications keeps what came (NoticeBook.swift): these three, when iOS lets Nexus tell him, or none once the timer stops
+        defer { Self.keep(told) }
         guard !Self.off, let e = mine, let first = Self.askAt(e) else { return }
         for (i, id) in Self.ids.enumerated() {
             let at = first.addingTimeInterval(Double(i) * Self.every)
@@ -85,6 +88,15 @@ struct TimerCheckIn: ViewModifier {
             n.body = "Your timer on \(e.title) is still running. Open Nexus to keep it going or stop it."
             n.sound = .default
             c.add(UNNotificationRequest(identifier: id, content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
+            told.append(NoticeEntry(nid: id, at: NoticeBook.ms(at), kind: "timer", title: n.title, body: "Your timer on \(e.title) was still running.", source: "timer"))
+        }
+    }
+
+    private static func keep(_ told: [NoticeEntry]) {
+        guard !told.isEmpty else { NoticeBook.shared.plan([], source: "timer"); return }
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            let ok: Bool = s.authorizationStatus == .authorized || s.authorizationStatus == .provisional || s.authorizationStatus == .ephemeral
+            NoticeBook.shared.plan(ok ? told : [], source: "timer")
         }
     }
 }

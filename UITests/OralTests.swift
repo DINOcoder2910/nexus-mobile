@@ -3,7 +3,7 @@ import XCTest
 
 /// Spanish › Oral and the board's Spanish underlines on the iPad, with the demo (-NexusSpanishDemo: three past orals in the sample's
 /// Spanish class, canned answers in place of Claude, no microphone). The Oral page: the list with its marks, one oral (Claude's marks,
-/// what the ears heard), Add a recording made here (it waits for the laptop), the listening test read line by line and sent. Then a
+/// what the ears heard), Add a recording made here (it waits for the laptop), the hearing check read line by line and sent. Then a
 /// Spanish paragraph typed in a board block is underlined after a pause, and the closed block keeps the marks; and the tutor's
 /// message box underlines it too. The screenshots ("pad-oral-…") are kept in the result bundle; the iPad's come out turned a quarter
 /// (landscape). Skips itself on the iPhone. Its iPhone twin, OralPhoneTests, is in this file (a *PhoneTests.swift file would start
@@ -151,9 +151,9 @@ final class OralTests: XCTestCase {
         XCTAssertTrue(text("Waiting for the laptop").waitForExistence(timeout: 10), "the new recording isn't marked as waiting")
         shot("pad-oral-waiting")
 
-        // the listening test: every line read, then sent to the laptop
+        // the hearing check: every line read, then sent to the laptop
         let row = el("oral-test-row")
-        reveal(row, "Listening test row")
+        reveal(row, "Hearing check row")
         row.tap()
         for id in ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "control"] {
             let rec = el("oral-t-rec-\(id)")
@@ -228,6 +228,7 @@ final class OralTests: XCTestCase {
         let input = el("oral-live-in")
         XCTAssertTrue(input.waitForExistence(timeout: 10), "Speak live didn't open")
         XCTAssertTrue(el("oral-live-speak").exists, "no Speak button")
+        XCTAssertTrue(el("oral-live-keep").exists, "no Keep listening button")
         input.tap()
         input.typeText("Yo es de India")
         el("oral-live-check").tap()
@@ -330,7 +331,7 @@ final class OralTests: XCTestCase {
 
 /// Spanish › Oral on the iPhone, with the demo (-NexusSpanishDemo: three past orals in the sample's Spanish class, canned answers in
 /// place of Claude, no microphone): the list with its marks, one oral, Add a recording made here (it waits for the laptop), the
-/// listening test read line by line and sent; the tutor's message box underlining a Spanish sentence. The board's underlines are in OralTests. The screenshots ("phone-oral-…") are
+/// hearing check read line by line and sent; the tutor's message box underlining a Spanish sentence. The board's underlines are in OralTests. The screenshots ("phone-oral-…") are
 /// kept in the result bundle. Skips itself on the iPad.
 final class OralPhoneTests: XCTestCase {
     var app = XCUIApplication()
@@ -473,9 +474,9 @@ final class OralPhoneTests: XCTestCase {
         XCTAssertTrue(text("Waiting for the laptop").waitForExistence(timeout: 10), "the new recording isn't marked as waiting")
         shot("phone-oral-waiting")
 
-        // the listening test: every line read, then sent to the laptop
+        // the hearing check: every line read, then sent to the laptop
         let row = el("oral-test-row")
-        reveal(row, "Listening test row")
+        reveal(row, "Hearing check row")
         row.tap()
         for id in ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "control"] {
             let rec = el("oral-t-rec-\(id)")

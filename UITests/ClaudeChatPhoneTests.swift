@@ -1,4 +1,4 @@
-// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
+// covers: Sources/Claude/**, Sources/Calendar/CalendarClaude.swift, NC/{ClaudeChat,ClaudeDo,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
 import XCTest
 
 /// Claude on the iPhone (Nov 16 2026): Today's ✦ menu (Plan with Claude, Ask Claude about today), the conversation as a sheet with its
@@ -115,5 +115,47 @@ final class ClaudeChatPhoneTests: XCTestCase {
         XCTAssertTrue(el("claude-input").waitForExistence(timeout: 10))
         sleep(2)
         shot("phone-claude-screen")
+    }
+
+    /// Types a message and sends it, once Claude has finished the last one.
+    func ask(_ words: String) {
+        let input = el("claude-input")
+        XCTAssertTrue(input.waitForExistence(timeout: 10), "the conversation didn't open")
+        let send = app.buttons["claude-send"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 20), "Claude is still busy")
+        writeWords(words, in: "claude-input", app)
+        XCTAssertTrue(boxHolds(String(words.split(separator: " ").last ?? ""), in: "claude-input", app), "the question isn't all in the box")
+        send.tap()
+    }
+
+    func says(_ words: String) -> Bool {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: 30)
+    }
+
+    /// Dec 23: Claude ticks a task at once, its card has Undo, and Undo puts the task back; a calendar event waits for Accept.
+    func testClaudeActsWithUndo() {
+        launch()
+        openMenu()
+        app.buttons["Ask Claude about today"].firstMatch.tap()
+        ask("Tick the redox worksheet")
+        let undo = app.buttons["change-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 40), "ticking the task gave no card with Undo")
+        XCTAssertTrue(says("is ticked"), "Claude didn't hear that it worked")
+        XCTAssertFalse(app.buttons["change-accept"].firstMatch.exists, "a task change asked for Accept")
+        sleep(1)
+        shot("phone-claude-did")
+        undo.tap()
+        XCTAssertTrue(el("change-undone").waitForExistence(timeout: 15), "Undo didn't put it back")
+        shot("phone-claude-did-undone")
+        ask("Is the redox worksheet still open?")
+        XCTAssertTrue(says("it is still open"), "the task isn't open again after Undo")
+
+        ask("Put the dentist in my calendar tomorrow at 3")
+        XCTAssertTrue(app.buttons["change-accept"].firstMatch.waitForExistence(timeout: 30), "the event doesn't wait for Accept")
+        XCTAssertTrue(says("on the card"), "Claude didn't finish")
+        sleep(1)
+        shot("phone-claude-did-event")
+        app.buttons["change-reject"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["change-accept"].firstMatch.waitForNonExistence(timeout: 10), "Reject left the event waiting")
     }
 }

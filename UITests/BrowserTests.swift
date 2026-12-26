@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, NC/TabNotes.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift, NC/Quizlet.swift
+// covers: Sources/Web/**, NC/WebLists.swift, NC/TabNotes.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift, NC/Quizlet.swift, NC/WebCarry.swift, NC/WebHistory.swift
 import XCTest
 import UIKit
 
@@ -153,13 +153,8 @@ class BrowserTests: XCTestCase {
         }
         XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add a note… on a pin's hold menu")
         add.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Add a note… asked for nothing")
-        let field = alert.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "the note box has no field")
-        field.tap()
-        field.typeText("Sign-in issue: use the school account")
-        alert.buttons["Save"].firstMatch.tap()
+        writeWords("Sign-in issue: use the school account", in: "browser-pin-note-words", app)
+        app.buttons["browser-pin-note-ok"].firstMatch.tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Sign-in issue")).firstMatch.waitForExistence(timeout: 5), "the new note isn't under the pin")
         shot("browser-pin-notes")
     }
@@ -233,6 +228,13 @@ class BrowserTests: XCTestCase {
         star.tap()
         XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
         shot("browser-page")
+        // a link to an app (a sign-in going back to it) asks first; Cancel leaves the page as it is
+        app.webViews.links["Back to the app"].firstMatch.tap()
+        let ask = app.alerts["Open another app?"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "a link to an app asked nothing")
+        shot("browser-open-app")
+        ask.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 5), "the page went away with the question")
         reader()
         // ⋯ › Translate › Spanish: Google's copy at the page's own address; Show original goes back
         el("browser-menu").tap()
@@ -253,8 +255,17 @@ class BrowserTests: XCTestCase {
         XCTAssertFalse((address.value as? String ?? "").contains("translate.goog"), "Show original didn't go back to the page")
         el("browser-start").tap()
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 5), "the start page didn't come back")
-        XCTAssertTrue(el("browser-folder-Bookmarks").exists, "the Bookmarks folder isn't listed")
+        // (Dec 23 2026) the bookmarks by folder are in the library, behind the start page's door
+        let door = el("browser-door-bookmarks")
+        // (the doors are the foot of a lazy page: not there at all until an iPhone scrolls to them)
+        for _ in 0..<6 where !(door.exists && door.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)))
+        }
+        XCTAssertTrue(door.waitForExistence(timeout: 5), "no Bookmarks door on the start page")
+        door.tap()
+        XCTAssertTrue(el("browser-folder-Bookmarks").waitForExistence(timeout: 5), "the Bookmarks folder isn't listed")
         shot("browser-bookmarks")
+        el("browser-library-close").tap()
         // the class's page lists the sites pinned to it (the iPad's sidebar has the class)
         if phone { return }
         let chem = app.staticTexts["Chemistry HL"].firstMatch

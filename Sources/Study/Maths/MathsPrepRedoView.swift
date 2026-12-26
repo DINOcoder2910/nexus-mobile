@@ -43,7 +43,7 @@ struct MathsPrepRedoView: View {
             } else if home != nil {
                 EmptyNote(title: "Nothing to redo here", detail: saved ?? "This question isn't waiting to be redone any more.", icon: "checkmark.circle")
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingNote(what: "Opening the question", page: true)
             }
         }
         .navigationTitle(r.map { "Redo \(BankRow.qName($0.key))" } ?? "Redo")

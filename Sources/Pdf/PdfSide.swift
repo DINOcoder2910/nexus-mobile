@@ -211,9 +211,9 @@ private struct PdfComments: View {
                     if !i.author.isEmpty { Text(i.author).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1) }
                 }
                 if !i.quote.isEmpty { Text("“" + i.quote + "”").font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2) }
-                if !i.text.isEmpty { Text(i.text).font(.nx(.subheadline)).lineLimit(4) }
+                if !i.text.isEmpty { Text(written: i.text, links: false).font(.nx(.subheadline)).lineLimit(4) }
                 ForEach(i.replies) { r in
-                    Text((r.author.isEmpty ? "" : r.author + ": ") + r.text).font(.nx(.caption)).padding(.leading, 12).lineLimit(3)
+                    Text(written: (r.author.isEmpty ? "" : r.author + ": ") + r.text, links: false).font(.nx(.caption)).padding(.leading, 12).lineLimit(3)
                 }
                 if i.mine {
                     Text(i.replies.isEmpty ? "Reply" : "\(i.replies.count) repl\(i.replies.count == 1 ? "y" : "ies") · Reply")

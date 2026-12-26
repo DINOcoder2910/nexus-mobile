@@ -50,8 +50,15 @@ final class LiveActivityPhoneTests: XCTestCase {
         sleep(1)
     }
 
+    /// From a section's page to where Settings was opened from.
+    func leaveSettings() {
+        back()
+        back()
+    }
+
     /// Settings' "Showing now", scrolled to.
     func liveStatus() -> XCUIElement {
+        app.openSettingsSection("live")
         let status = app.staticTexts["live-status"].firstMatch
         var tries = 0
         while !(status.exists && status.isHittable) && tries < 40 {
@@ -96,7 +103,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         shot("live-2-preview")
         watchCard()
         back()
-        back()
+        leaveSettings()
 
         // home: the Dynamic Island shows the timer
         XCUIDevice.shared.press(.home)
@@ -107,7 +114,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         openMoreRow("Settings")
         _ = liveStatus()
         printLog("back from the home screen")
-        back()
+        leaveSettings()
 
         // a recording joins it
         openMoreRow("Recordings")
@@ -122,7 +129,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         XCTAssertTrue(waitLabel(both, contains: "Recording: Meeting"), "the recording isn't showing on the Live Activity (\(both.label))")
         XCTAssertTrue(both.label.contains("Timer: Redox worksheet"), "the timer went from the Live Activity (\(both.label))")
         printLog("after the recording started")
-        back()
+        leaveSettings()
         XCUIDevice.shared.press(.home)
         sleep(6)
         shot("live-4-island-both")
@@ -186,7 +193,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         XCTAssertTrue(waitLabel(after, contains: "Next up: ", 6) || after.label.contains("Day: "), "the card doesn't show the day after both stopped (\(after.label))")
         XCTAssertFalse(after.label.contains("Timer: ") || after.label.contains("Recording: "), "the card still shows a timer or a recording (\(after.label))")
         let next = after.label.contains("Next up: ")
-        back()
+        leaveSettings()
         XCUIDevice.shared.press(.home)
         sleep(3)
         shot("live-8-island-day")
@@ -211,7 +218,7 @@ final class LiveActivityPhoneTests: XCTestCase {
             let started = liveStatus()
             XCTAssertTrue(waitLabel(started, contains: "Timer: "), "the card doesn't show the timer Start started (\(started.label))")
             printLog("after Start")
-            back()
+            leaveSettings()
             // and stopped again in the app, so the tests after this one find the sample as it was (TestHooks starts its timer again)
             if pill.waitForExistence(timeout: 5) { pill.tap() }
         } else {

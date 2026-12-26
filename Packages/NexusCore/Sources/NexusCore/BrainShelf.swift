@@ -215,4 +215,31 @@ public extension Brain {
             return names.contains { n in words.allSatisfy { fold(n).contains($0) } }
         }
     }
+
+    // MARK: the Research library's sources in the Brain (Dec 22 2026; the laptop's brain/Sources.tsx)
+
+    /// The sources whose title, authors, year, journal, tags, notes or what they are for hold every word of `q`, newest first.
+    static func sourcesFound(_ papers: [LibraryPaper], _ q: String) -> [LibraryPaper] {
+        let fold = { (s: String) in s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        let words = q.split(whereSeparator: \.isWhitespace).map { fold(String($0)) }
+        let newest = papers.enumerated().sorted { a, b in a.element.added != b.element.added ? a.element.added > b.element.added : a.offset < b.offset }.map(\.element)
+        if words.isEmpty { return newest }
+        return newest.filter { p in
+            let hay = fold([p.title, p.authors.joined(separator: " "), p.year, p.journal, p.forWhat, p.tags.joined(separator: " "), p.notes].joined(separator: " "))
+            return words.allSatisfy { hay.contains($0) }
+        }
+    }
+
+    /// The days anything was kept or added to the library, newest first; "" (no day) last.
+    static func days(_ items: [Item], _ papers: [LibraryPaper]) -> [String] {
+        Set(items.map(\.day) + papers.map(\.day)).sorted(by: >)
+    }
+
+    /// A source's second line: "Research · to read · Chemistry IA · #IA".
+    static func sourceLine(_ p: LibraryPaper) -> String {
+        var bits: [String] = ["Research", p.read]
+        if !p.forWhat.isEmpty { bits.append(p.forWhat) }
+        bits += p.tags.map { "#" + $0 }
+        return bits.joined(separator: " · ")
+    }
 }

@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "device": "Duo",
+ "at": "@AT@",
+ "id": "stide",
+ "kind": "launch",
+ "project": "tide",
+ "name": "Tide",
+ "link": "https://tide.example",
+ "board": {
+  "idea": "Know the water before you leave the quay.",
+  "for": "weekend sailors, on Instagram and the App Store",
+  "sound": "Slow piano, then a bell buoy",
+  "beats": [
+   {
+    "id": "open",
+    "name": "Opening",
+    "secs": 2.5,
+    "what": "First light over a flat grey sea. The words come in with the swell.",
+    "words": "Know the water",
+    "pic": "pic-opening-sea.jpg",
+    "way": "sea",
+    "ways": [
+     {
+      "id": "sea",
+      "name": "The sea first",
+      "pic": "pic-opening-sea.jpg"
+     },
+     {
+      "id": "phone",
+      "name": "The app at once",
+      "what": "The phone stands in the harbour, the tide already on it.",
+      "words": "Tides, now",
+      "pic": "pic-opening-phone.jpg"
+     },
+     {
+      "id": "boat",
+      "name": "A boat leaving",
+      "what": "A small boat casts off as the water turns.",
+      "words": "Leave on time",
+      "pic": "pic-opening-boat.jpg"
+     }
+    ]
+   },
+   {
+    "id": "curve",
+    "name": "The curve",
+    "secs": 5,
+    "what": "A finger follows the day’s tide from low to high.",
+    "words": "Every tide, one curve",
+    "voice": "See the whole day’s water in one line.",
+    "pic": "pic-curve-a.jpg"
+   },
+   {
+    "id": "boat",
+    "name": "On the water",
+    "secs": 4.5,
+    "what": "The boat clears the point with time to spare.",
+    "words": "Out before the ebb",
+    "pic": "pic-boat-a.jpg"
+   },
+   {
+    "id": "end",
+    "name": "The name",
+    "secs": 3,
+    "what": "The name, one line, and where to get it.",
+    "words": "Tide",
+    "voice": "Tide. Free for sailors.",
+    "pic": "pic-end-a.jpg"
+   }
+  ],
+  "state": "draft"
+ },
+ "pieces": []
+}

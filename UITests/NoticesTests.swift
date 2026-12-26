@@ -1,4 +1,4 @@
-// covers: Sources/Notices/*.swift, Sources/Reminders/ReminderCenter.swift, NC/SampleFolder.swift
+// covers: Sources/Notices/{NoticesScreen,FocusModesView}.swift, Sources/Reminders/ReminderCenter.swift, NC/SampleFolder.swift
 import XCTest
 import UIKit
 
@@ -37,13 +37,13 @@ class NoticesPadTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    /// Notifications' own list (named; the iPad's sidebar list comes first in the tree)
+    /// The focus modes' list, in the sheet Notifications' Focus modes opens (Dec 23 2026)
     var list: XCUIElement {
-        let named = app.collectionViews["notices-list"].firstMatch
+        let named = app.collectionViews["focus-list"].firstMatch
         return named.exists ? named : app.collectionViews.element(boundBy: app.collectionViews.count - 1)
     }
 
-    /// Scrolls Notifications' list until the element is on screen (rows below the fold aren't in the tree until then).
+    /// Scrolls that list until the element is on screen (rows below the fold aren't in the tree until then).
     func reach(_ e: XCUIElement, down: Bool) {
         var n = 0
         while !(e.exists && e.isHittable) && n < 8 {
@@ -75,13 +75,16 @@ class NoticesPadTests: XCTestCase {
 
     func testClaudeRowAndFocusModes() {
         openNotices()
-        // the focus modes: none on, the three built in to turn on
-        XCTAssertTrue(app.staticTexts[idle].waitForExistence(timeout: 15), "the focus row (\(idle))")
-        XCTAssertTrue(app.buttons["focus-hour-study"].exists, "Study for an hour")
         // Claude's brief and what it did moved to the Claude place (Dec 21 2026, ClaudePlaceTests): one row here opens it
         let claude = el("notices-claude")
         XCTAssertTrue(claude.waitForExistence(timeout: 15), "no row to the Claude place")
         shot("1-claude-row")
+        let modes = app.buttons["notices-focus"].firstMatch
+        XCTAssertTrue(modes.waitForExistence(timeout: 15), "no Focus modes at the top")
+        modes.tap()
+        // the focus modes: none on, the three built in to turn on
+        XCTAssertTrue(app.staticTexts[idle].waitForExistence(timeout: 15), "the focus row (\(idle))")
+        XCTAssertTrue(app.buttons["focus-hour-study"].exists, "Study for an hour")
         // Study for an hour, then off
         let hour = app.buttons["focus-hour-study"].firstMatch
         reach(hour, down: false)
@@ -103,6 +106,17 @@ class NoticesPadTests: XCTestCase {
         XCTAssertEqual(mail.value as? String, "0", "Study holds mail at first")
         mail.tap()
         shot("4-editor")
+        // the small model (Dec 23): off, never offered on Do not disturb; on, it takes his own words. (A Form's switch flips at its right end.)
+        XCTAssertFalse(app.switches["focus-model-dnd"].exists, "nothing gets through Do not disturb")
+        let model = app.switches["focus-model-study"].firstMatch
+        n = 0
+        while !(model.exists && model.isHittable) && n < 10 { form.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(model.exists, "the model's switch in Study")
+        XCTAssertEqual(model.value as? String, "0", "off until he turns it on")
+        model.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let brief = app.descendants(matching: .any).matching(identifier: "focus-brief-study").firstMatch
+        XCTAssertTrue(brief.waitForExistence(timeout: 10), "his own words, once it is on")
+        shot("5-editor-model")
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 10), "the editor closed after Save")
         let off = app.buttons["focus-off"].firstMatch
@@ -111,6 +125,8 @@ class NoticesPadTests: XCTestCase {
         // at night Turn off may also hold Sleep off until its end: either way no mode the test turned on
         let offAgain = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.staticTexts.matching(NSPredicate(format: "label == %@ OR label == 'No focus mode on'", idle)).firstMatch)], timeout: 10) == .completed
         XCTAssertTrue(offAgain, "off again (\(idle))")
+        app.buttons["focus-done"].firstMatch.tap()
+        XCTAssertTrue(modes.waitForExistence(timeout: 10) && modes.isHittable, "Done goes back to Notifications")
     }
 }
 

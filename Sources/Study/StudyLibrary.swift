@@ -41,7 +41,7 @@ final class StudyLibrary {
         var isSpanish: Bool { config.language == "spanish" }
     }
 
-    private(set) var studies: [Study] = []
+    private(set) var studies: [Study] = [] { didSet { dueKept = nil } }
     /// A save that could not be made.
     var problem: String?
     @ObservationIgnored private var stamp = ""
@@ -63,16 +63,24 @@ final class StudyLibrary {
     }
 
     /// Cards due now in every deck (the sidebar's number).
-    var dueTotal: Int {
+    var dueTotal: Int { dueCounts.values.reduce(0, +) }
+
+    /// Cards due by workstream, kept for a minute while the decks, the reviews and the decks' settings stay the same: the sidebar and
+    /// a subject's page ask on every redraw, and each count goes over every card of every deck.
+    private var dueCounts: [String: Int] {
+        let all = studies // (read first, so a view that asks follows the studies even when the count is a kept one)
         let now = Self.now
-        return studies.reduce(0) { n, s in n + s.decks.reduce(0) { $0 + (counts(s, $1, now: now)?.due ?? 0) } }
+        if let k = dueKept, k.prefs == DeckPrefs.version, now >= k.at, now - k.at < 60_000 { return k.of }
+        var of: [String: Int] = [:]
+        for s in all { of[s.id, default: 0] += s.decks.reduce(0) { $0 + (counts(s, $1, now: now)?.due ?? 0) } }
+        dueKept = (now, DeckPrefs.version, of)
+        return of
     }
+    @ObservationIgnored private var dueKept: (at: Int64, prefs: Int, of: [String: Int])?
 
     /// Cards due now in one workstream's decks (the sidebar's Study row under a subject).
     func due(_ workstreamId: String) -> Int {
-        guard let s = study(workstreamId) else { return 0 }
-        let now = Self.now
-        return s.decks.reduce(0) { $0 + (counts(s, $1, now: now)?.due ?? 0) }
+        dueCounts[workstreamId] ?? 0
     }
 
     static var now: Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
@@ -238,33 +246,26 @@ final class StudyLibrary {
 
     /// Every file in a sheets folder, from the data folder, in path order (hidden files, sync's own files and conflict copies left out).
     static func sheetFiles(_ root: URL, _ sheetsRoot: String) -> [String] {
-        var isDir: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: root.appendingPathComponent(sheetsRoot).path, isDirectory: &isDir), isDir.boolValue else { return [] }
-        return DataFolder.files(root, in: sheetsRoot).map(\.path)
-            .filter { !SyncPaths.isIgnored($0) && !SyncPaths.isConflictCopy($0) }
+        FolderScan.paths(root.path + "/" + sheetsRoot).map { sheetsRoot + "/" + $0 }
+            .filter { !$0.hasSuffix("/tasks.yaml") && !$0.hasSuffix("/workstream.yaml") && !SyncPaths.isIgnored($0) && !SyncPaths.isConflictCopy($0) }
             .sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
     }
 
     static func fingerprint(_ root: URL, _ ws: [Workstream]) -> String {
-        let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey]
         var parts: [String] = []
-        func stamp(_ u: URL) {
-            let v = try? u.resourceValues(forKeys: keys)
-            parts.append("\(u.lastPathComponent):\(v?.fileSize ?? -1):\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)")
-        }
+        func stamp(_ rel: String) { parts.append(rel + ":" + (FolderScan.stamp(root.path + "/" + rel) ?? "none")) }
         for w in ws {
             parts.append("#" + w.id)
-            let dir = root.appendingPathComponent(StudyFolder.studyPath(w))
-            for n in ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).sorted() where n.hasPrefix("review") || n.hasPrefix("study.") || n.hasPrefix("units.") || n.hasPrefix("sheets.") || n.hasPrefix("questions.") {
-                stamp(dir.appendingPathComponent(n))
+            let dir = StudyFolder.studyPath(w)
+            for n in FolderScan.items(root.path + "/" + dir).map(\.name) where n.hasPrefix("review") || n.hasPrefix("study.") || n.hasPrefix("units.") || n.hasPrefix("sheets.") || n.hasPrefix("questions.") {
+                stamp(dir + "/" + n)
             }
             // the sheets folder's file list (a sheet filed on the laptop, or here)
-            let cfg = StudyUnits.parseConfig(try? FolderAccess.read(dir.appendingPathComponent("study.yaml")))
+            let cfg = StudyUnits.parseConfig(DataFolder.text(root, dir + "/study.yaml"))
             parts.append(sheetFiles(root, w.folder + "/" + cfg.sheets).joined(separator: "\n"))
-            for p in StudyFolder.deckPaths(root, w) { parts.append(p); stamp(root.appendingPathComponent(p)) }
+            for p in StudyFolder.deckPaths(root, w) { stamp(p) }
             // English: the Quotes deck is made from quotes.yaml and works.yaml
-            for p in [English.quotes, English.works] { stamp(root.appendingPathComponent(w.folder + "/" + p)) }
+            for p in [English.quotes, English.works] { stamp(w.folder + "/" + p) }
         }
         return parts.joined(separator: "|")
     }
@@ -291,7 +292,7 @@ final class StudyLibrary {
     func keep(_ store: NexusStore, workstream: String, deck: String, dir: StudyDeck.Direction, card: String, state: SRSCard?) {
         guard let i = studies.firstIndex(where: { $0.id == workstream }) else { return }
         studies[i].book[deck, dir, card] = state
-        if save(store, i) { store.didWrite() }
+        if save(store, i) { store.didWrite(touched: [StudyFolder.reviewPath(studies[i].workstream)]) }
     }
 
     /// Writes one workstream's review file, merged with the file on disk.
@@ -381,12 +382,20 @@ struct DeckPrefs: Codable, Equatable {
 
     private static let key = "studyDeckPrefs"
     private static func all() -> [String: DeckPrefs] {
-        guard let d = UserDefaults.standard.data(forKey: key) else { return [:] }
-        return (try? JSONDecoder().decode([String: DeckPrefs].self, from: d)) ?? [:]
+        if let kept { return kept }
+        let read = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: DeckPrefs].self, from: $0) } ?? [:]
+        kept = read
+        return read
     }
+    /// The settings as last read or written here (nothing else writes them), and a number that goes up when one changes.
+    private static var kept: [String: DeckPrefs]?
+    private(set) static var version = 0
     static func of(_ workstream: String, _ deck: String) -> DeckPrefs { all()[workstream + "/" + deck] ?? DeckPrefs() }
     static func set(_ p: DeckPrefs, _ workstream: String, _ deck: String) {
-        var a = all(); a[workstream + "/" + deck] = p
+        var a = all()
+        a[workstream + "/" + deck] = p
+        kept = a
+        version += 1
         if let d = try? JSONEncoder().encode(a) { UserDefaults.standard.set(d, forKey: key) }
     }
 }

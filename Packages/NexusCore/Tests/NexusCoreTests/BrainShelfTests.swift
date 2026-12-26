@@ -73,4 +73,22 @@ final class BrainShelfTests: XCTestCase {
         XCTAssertEqual(Brain.asOf(b.updated, today: "2026-12-10"), "as of today")
         XCTAssertEqual(Brain.asOf("", today: "2026-12-10"), "")
     }
+
+    /// The Research library's sources in the Brain (Dec 22 2026, the laptop's brain/Sources.tsx): found by every word, newest first,
+    /// under the days they were added among what was kept.
+    func testTheLibrarysSourcesStandInTheBrain() throws {
+        let v = try JSONValue.parse(#"""
+        [{"id":"a","title":"Physical Chemistry","authors":["Atkins, Peter"],"year":"2018","tags":["textbook"],"read":"reading","added":"2026-12-08"},
+         {"id":"s","title":"Rates of reaction in water","authors":["Smith, John"],"journal":"Journal of Chemistry","tags":["IA"],"for":"Chemistry IA","added":"2026-12-09T10:00"},
+         {"id":"n","title":"No day"}]
+        """#)
+        let papers = (v.array ?? []).map(LibraryPaper.init)
+        XCTAssertEqual(Brain.sourcesFound(papers, "").map(\.id), ["s", "a", "n"])
+        XCTAssertEqual(Brain.sourcesFound(papers, "chemistry smith").map(\.id), ["s"])
+        XCTAssertEqual(Brain.sourcesFound(papers, "zebra"), [])
+        let kept = Brain.parseItem(path: "brain/2026-12-10 A.md", text: "---\nid: k\nadded: \"2026-12-10T09:00\"\n---\n\nx\n")
+        XCTAssertEqual(Brain.days([kept], papers), ["2026-12-10", "2026-12-09", "2026-12-08", ""])
+        XCTAssertEqual(Brain.sourceLine(papers[1]), "Research · to read · Chemistry IA · #IA")
+        XCTAssertEqual(Brain.sourceLine(papers[2]), "Research · to read")
+    }
 }

@@ -167,6 +167,52 @@ public enum ShipControl {
         return out
     }
 
+    // MARK: the lanes at work this moment (Dec 22), the same words as desktop shipwords.ts
+
+    /// counted by the run itself: lanes on the machine, and shared Linux machines at work for it (machines, never lanes)
+    public struct Live: Equatable { public let here: Int; public let shared: Int }
+    private static func nLanes(_ n: Int) -> String { "\(n) lane\(n == 1 ? "" : "s")" }
+    private static func nShared(_ n: Int) -> String { "\(n) shared machine\(n == 1 ? "" : "s")" }
+    /// a machine's count while it is fresh: it goes out again every 5 min while a run goes
+    private static func live(_ w: JSONValue?, _ now: Date) -> Live? {
+        guard let l = w?["live"], fresh(l, 12 * 60, now), let here = l["here"]?.number else { return nil }
+        return Live(here: Int(here), shared: Int(l["shared"]?.number ?? 0))
+    }
+    /// how many really run, of how many the run may use (`cap`; none set: as many as memory allows)
+    private static func lanesWords(_ l: Live?, cap: Int?) -> String {
+        guard let l else { return (cap.map { "up to \(nLanes($0))" } ?? "every lane memory allows") + " (no count yet)" }
+        if l.here == 0 { return l.shared > 0 ? "\(nShared(l.shared)) running" : "0 lanes running, building or checking" }
+        var out = nLanes(l.here)
+        if let cap, cap > l.here { out = "\(l.here) of \(nLanes(cap))" }
+        if l.shared > 0 { out += " and \(nShared(l.shared))" }
+        return out + " running"
+    }
+
+    /// every lane at work now, over both machines; nil = that machine is testing and its count isn't in (said, never guessed)
+    public struct RunningNow: Equatable {
+        public let total: Int
+        public let g14: Int?
+        public let duo: Int?
+        public let shared: Int
+        public var lead: String {
+            let n = ShipControl.nLanes(total)
+            return g14 == nil || duo == nil ? "At least \(n) running now" : "\(n) running now"
+        }
+        public var each: String {
+            var parts = ["G14 \(g14.map(String.init) ?? "no count yet")", "Duo \(duo.map(String.init) ?? "no count yet")"]
+            if shared > 0 { parts.append("plus \(ShipControl.nShared(shared)), up to 4 lanes each") }
+            return parts.joined(separator: " · ")
+        }
+    }
+    public static func runningNow(_ c: Control, g14: JSONValue?, duo: JSONValue?, queue q: JSONValue?, now: Date = Date()) -> RunningNow {
+        let none = Live(here: 0, shared: 0)
+        let gBusy = g14Line(c, word: g14, queue: q, now: now).tone == .busy || (fresh(g14, 20 * 60, now) && g14?["running"]?.object != nil)
+        let dBusy = duoLine(c, word: duo, now: now).tone == .busy
+        let g: Live? = gBusy ? live(g14, now) : none
+        let d: Live? = dBusy ? live(duo, now) : none
+        return RunningNow(total: (g?.here ?? 0) + (d?.here ?? 0), g14: g?.here, duo: d?.here, shared: (g?.shared ?? 0) + (d?.shared ?? 0))
+    }
+
     /// a long time in a few words, as the laptop's shipwords.ts span: "40 min", "5 h 10 min", "2 d 3 h"
     public static func span(_ seconds: Double) -> String {
         let m = max(0, Int((seconds / 60).rounded()))
@@ -187,11 +233,11 @@ public enum ShipControl {
         let ok = fresh(w, 20 * 60, now)
         if q?["running"]?.bool == false { return MachineLine(state: "Not running", tone: .bad, detail: "The ship queue loop has stopped on the G14") }
         if c.g14Mode == "paused" || q?["paused"]?.bool == true { return MachineLine(state: "Paused", tone: .warn, detail: c.g14Mode == "paused" ? "Nothing starts until you set it going" : "Paused on the G14 itself") }
-        let lanes = ok ? (w?["lanes"]?.number).map { "\(Int($0)) lane\(Int($0) == 1 ? "" : "s")" } ?? "" : ""
         let nowRun = q?["now"]?.object != nil
         if nowRun || (ok && w?["running"]?.object != nil) {
             let started = G14Status.date(q?["now"]?["started"]?.string ?? w?["running"]?["started"]?.string)
-            return MachineLine(state: "Testing", tone: .busy, detail: [lanes.isEmpty ? "every lane memory allows" : lanes, started.map { "for \(G14Status.dur(now.timeIntervalSince($0)))" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+            let lanes = lanesWords(ok ? live(w, now) : nil, cap: ok ? w?["lanes"]?.number.map { Int($0) } : nil)
+            return MachineLine(state: "Testing", tone: .busy, detail: [lanes, started.map { "for \(G14Status.dur(now.timeIntervalSince($0)))" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
         }
         if ok, let wt = w?["waits"]?.string, !wt.isEmpty { return MachineLine(state: "Waiting", tone: .warn, detail: wt.prefix(1).uppercased() + wt.dropFirst()) }
         let any = (q?["branches"]?.array ?? []).contains { $0["state"]?.string != "failed" }
@@ -225,7 +271,7 @@ public enum ShipControl {
         guard fresh(w, 3 * 3600, now), let w else { return MachineLine(state: "Not heard from", tone: .quiet, detail: "The Duo tester writes here once it runs this version") }
         let full = w["mode"]?.string == "full"
         if let t = w["testing"], t.object != nil {
-            let lanes = (w["lanes"]?.number).map { "\(Int($0)) lane\(Int($0) == 1 ? "" : "s")" } ?? ""
+            let lanes = lanesWords(live(w, now), cap: w["lanes"]?.number.map { Int($0) })
             let since = G14Status.date(t["started"]?.string).map { "for \(G14Status.dur(now.timeIntervalSince($0)))" } ?? ""
             return MachineLine(state: full ? "Testing, all in" : "Testing", tone: .busy, detail: [lanes, since].filter { !$0.isEmpty }.joined(separator: " · "))
         }

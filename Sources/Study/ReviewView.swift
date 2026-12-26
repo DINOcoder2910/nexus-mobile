@@ -66,11 +66,11 @@ struct ReviewView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let card = session.card, card.isPicture {
                     // a picture card: the picture, every part covered, the asked one marked until the answer shows
-                    Text(session.phase == .shown ? card.front : "What is under the marked part?")
+                    Text(written: session.phase == .shown ? card.front : "What is under the marked part?")
                         .font(.nx(.title3, .semibold)).foregroundStyle(.secondary)
                     PictureCardImage(card: card, shown: session.phase == .shown)
                 } else {
-                    Text(side?.prompt ?? "")
+                    Text(written: side?.prompt ?? "")
                         .font(.system(.largeTitle, design: .rounded).weight(.semibold))
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.5)
@@ -140,7 +140,7 @@ struct ReviewView: View {
                         HStack(spacing: 12) {
                             Text("\(i + 1)").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary)
                                 .frame(width: 22, height: 22).background(Color.secondary.opacity(0.12), in: Circle())
-                            Text(o).font(.nx(.title3)).multilineTextAlignment(.leading)
+                            Text(written: o, links: false).font(.nx(.title3)).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                             if shown && isRight { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.planned) }
                             else if shown && isPicked { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.late) }
@@ -162,15 +162,15 @@ struct ReviewView: View {
         VStack(spacing: 10) {
             if session.cardMode != .mcq, !(session.card.map { $0.isPicture && $0.bareBack } ?? false) {
                 Divider()
-                Text(side?.answer ?? "")
+                Text(written: side?.answer ?? "")
                     .font(.system(.title, design: .rounded).weight(.medium))
                     .foregroundStyle(Theme.accent)
                     .multilineTextAlignment(.center)
                     .textSelection(.enabled)
             }
             if let card = session.card {
-                if !card.note.isEmpty { Text(card.note).font(.nx(.callout)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
-                if !card.example.isEmpty { Text(card.example).font(.nx(.callout).italic()).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                if !card.note.isEmpty { Text(written: card.note).font(.nx(.callout)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                if !card.example.isEmpty { Text(written: card.example).font(.nx(.callout).italic()).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                 if !card.covers.isEmpty { Text(card.covers.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.tertiary) }
             }
         }

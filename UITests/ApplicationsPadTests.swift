@@ -176,7 +176,7 @@ final class ApplicationsPadTests: XCTestCase {
                 draftIt.tap()
                 let ask = app.descendants(matching: .any)["claude-input"].firstMatch
                 XCTAssertTrue(ask.waitForExistence(timeout: 10), "Draft it didn't open Claude")
-                XCTAssertTrue(((ask.value as? String) ?? "").contains("midyear grades"), "the ask isn't written: \(String(describing: ask.value))")
+                XCTAssertTrue(boxHolds("midyear grades", in: "claude-input", app), "the ask isn't written")
                 sleep(1)
                 shot("pad-apps-school-draft-it")
                 let closeClaude = app.buttons["claude-close"].firstMatch

@@ -36,11 +36,36 @@ enum ClaudeDemo {
         if last.contains("(Nexus Econ grade)") { return econGrade }
         if last.contains("(Nexus Econ drill)") { return econDrill }
         if last.contains("(Nexus Econ examples)") { return econExamples }
+        if let did = acting(req) { return did }
         // Claude's answers with Nexus parts (Dec 15 2026): told about ```ui blocks it answers with one; off, in words
         if last.contains("How did my week go") { return req.system.contains("```ui") ? weekParts : "A steady week: 11.5 hours, most of it Chemistry. Shall I plan next week?" }
         if last.contains("Plan next week") && !last.contains("<result") { return "I'll plan next week around Chemistry when you open Plan with Claude on Today." }
         if let inbox = result("read inbox.yaml", in: last) { return fileInbox(inbox) }
         return "I'll look at your Inbox first.\n<read path=\"inbox.yaml\"/>"
+    }
+
+    /// Claude doing things in Nexus (ClaudeDo, Dec 23 2026): it finds a task and ticks it, looks whether it is open, or proposes an event;
+    /// nil for any other message. What the user asked is their last message that isn't a tool's answer.
+    static func acting(_ req: ClaudeRequest) -> String? {
+        let last = req.messages.last?.text ?? ""
+        let asked = req.messages.last { $0.role == "user" && !$0.text.hasPrefix("<result of=") }?.text ?? ""
+        if asked.contains("dentist") {
+            if last.contains("<result of=\"do calendar_add\">") { return "It’s on the card: accept it and it goes on your calendar." }
+            let day = Days.add(Days.today(), 1)
+            return "I’ll put it in.\n<do action=\"calendar_add\">{\"events\": [{\"title\": \"Dentist\", \"day\": \"\(day)\", \"start\": \"15:00\", \"end\": \"15:30\", \"where\": \"High Street\"}]}</do>"
+        }
+        let tick = asked.contains("Tick the redox"), look = asked.contains("redox worksheet still open")
+        guard tick || look else { return nil }
+        if last.contains("<result of=\"do task_change\">") {
+            return last.contains("It didn't work") ? "I couldn’t tick it. \(last)" : "Done, the Redox worksheet is ticked."
+        }
+        if let found = result("do task_find", in: last) {
+            let line = found.components(separatedBy: "\n").first { $0.contains("edox worksheet") } ?? ""
+            if look { return line.isEmpty ? "No, it is ticked." : "Yes, it is still open." }
+            guard let colon = line.firstIndex(of: ":") else { return "I can’t find it. \(found)" }
+            return "<do action=\"task_change\">{\"action\": \"done\", \"id\": \"\(line[..<colon])\"}</do>"
+        }
+        return "<do action=\"task_find\">{\"q\": \"redox worksheet\"}</do>"
     }
 
     static let weekParts = """

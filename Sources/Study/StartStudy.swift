@@ -211,7 +211,7 @@ struct StudyBlockView: View {
         var f = BankFilter()
         f.unit = s.unit
         f.mark = s.mark
-        BankLibrary.shared.filters[subject + "|"] = f
+        BankLibrary.shared.preset(subject, f)
     }
 
     private func startTimer(_ b: Block) {

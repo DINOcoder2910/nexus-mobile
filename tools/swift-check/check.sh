@@ -16,6 +16,8 @@ swiftc=$(command -v swiftc || echo "$home/usr/bin/swiftc")
 [ -x "$swiftc" ] || { echo "no swiftc: run this with --get once"; exit 1; }
 cd "$root"
 bad=0
+# a screen that draws its own task row, chip, undo bar, spinner line or colour (tools/reuse/check.mjs: what to use instead)
+if command -v node > /dev/null; then node tools/reuse/check.mjs || bad=1; fi
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
@@ -25,6 +27,7 @@ at='^[^ ]*\.swift:[0-9]*:[0-9]*: error:'
 grep "$at" "$out/parse.txt" || true
 [ $bad = 0 ] && echo "every Swift file parses"
 python3 tools/swift-check/twice.py || bad=1
+python3 tools/swift-check/prose.py || bad=1
 [ "$1" = "--parse" ] && exit $bad
 
 # NexusCore with empty stand-ins for Apple's modules. What a file that imports one of them says is left out, since the stand-in lacks

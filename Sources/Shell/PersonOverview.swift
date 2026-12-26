@@ -383,15 +383,12 @@ private struct PersonTimelineList: View {
     }
 
     private var addLine: some View {
-        TextField("Add a line (today's date goes on it)", text: $line)
-            .font(.nx(.callout))
-            .submitLabel(.done)
-            .onSubmit {
-                let words = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !words.isEmpty else { return }
-                line = ""
-                Task { await story.add(words, name: name, store: store) }
-            }
+        WrittenField(text: $line, placeholder: "Add a line (today's date goes on it)", size: 15, id: "person-add-line", hint: "done") {
+            let words = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !words.isEmpty else { return }
+            line = ""
+            Task { await story.add(words, name: name, store: store) }
+        }
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
             .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))

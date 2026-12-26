@@ -30,10 +30,17 @@ class ProjectPageTests: XCTestCase {
 
     /// Scrolls the page until `e` shows (bounded, both ways).
     func reveal(_ e: XCUIElement, _ n: Int = 8) {
-        var ups = 0
-        while !(e.exists && e.isHittable) && ups < n { app.swipeUp(velocity: .slow); ups += 1 }
-        var downs = 0
-        while !(e.exists && e.isHittable) && downs < n { app.swipeDown(velocity: .slow); downs += 1 }
+        // held drags on the page itself, straight to where its frame says it is: on the landscape iPad `app.swipeDown` starts at the
+        // screen's left edge, and opened the Drawer over the page
+        if !(e.exists && e.isHittable) { bringNear(e, at: 0.4) }
+        for way in [CGFloat(-1), 1] {
+            var tries = 0
+            while !(e.exists && e.isHittable) && tries < n {
+                let area = pageArea()
+                dragPage(way * area.height * 0.55, x: area.midX)
+                tries += 1
+            }
+        }
     }
 
     /// The page's scrolling part on screen (the scroll view holding the project's card), less the tab bar and the keyboard
@@ -192,8 +199,11 @@ class ProjectPageTests: XCTestCase {
         // the words are a tap away (Copy takes them without showing them)
         let show = el("project-link-show")
         reveal(show)
+        // near the top: the words and Copy open under it
+        bringNear(show, at: 0.25)
         show.tap()
         let words = el("project-link-prompt")
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "Show the words to paste didn't show them")
         reveal(words)
         XCTAssertTrue(words.label.contains("This project is Nexus,"), "the words carry its name: \(words.label.prefix(80))")
         XCTAssertTrue(el("project-link-where").label.contains("Project instructions"), "where they go")
@@ -237,11 +247,13 @@ class ProjectPageTests: XCTestCase {
                 focusTries += 1
             }
             let answer = "Yes, the last three"
-            box.typeText(answer)
+            app.typeText(answer)
             // a slow simulator can drop the tail of the typing (train 14 run 1 kept "Yes, the last"): type what's missing once
-            let typed = (box.value as? String) ?? ""
-            if !typed.contains("last three") && answer.hasPrefix(typed) && !typed.isEmpty { box.typeText(String(answer.dropFirst(typed.count))) }
-            XCTAssertTrue(((box.value as? String) ?? "").contains("last three"), "the typed answer isn't in the box: \(box.value ?? "nil")")
+            // (the box is the editor's page: its words are texts in it)
+            let words = app.webViews["project-answer-box"].firstMatch.staticTexts.firstMatch
+            let typed = words.exists ? words.label : ""
+            if !typed.contains("last three") && answer.hasPrefix(typed) && !typed.isEmpty { app.typeText(String(answer.dropFirst(typed.count))) }
+            XCTAssertTrue(words.label.contains("last three"), "the typed answer isn't in the box: \(words.label)")
             // the Answer beside the box: the row puts both on one line (train 4 run 13 pressed the Answer of the question above,
             // off while its box was empty, so nothing was sent: "2 is not less than 2")
             let rowY: CGFloat = box.frame.midY
@@ -281,8 +293,7 @@ class ProjectPageTests: XCTestCase {
         newEntry.tap()
         let goal = el("notebook-goal")
         XCTAssertTrue(goal.waitForExistence(timeout: 8), "the notebook entry sheet")
-        goal.tap()
-        goal.typeText("Mount the intake on the new plate")
+        writeWords("Mount the intake on the new plate", in: "notebook-goal", app)
         shot("project-notebook-entry")
         el("notebook-save").tap()
         let added = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Mount the intake")).firstMatch

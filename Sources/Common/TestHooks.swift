@@ -38,16 +38,22 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClients") { clients(store) }
         if meaningDemo { meaningPictures(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
+        NoticeSeed.run(store)
         nestedNotebooks(store)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStudioDesigns") { StudioDesignTest.start() }
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrainLinks") { brainLinks(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClaudeAsks") { claudeAsks(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClaudeAsksOff") { claudeAsksOff(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
         // Habits as on the first day (UITests/HabitsTests): what an earlier test or try left goes
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoHabits"), store.snapshot.isDataFolder {
             try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("habits", isDirectory: true))
             SharedBackend.shared.changed(["habits/"])
         }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClaudeDay") { ClaudeDaySeed.run(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoClaudeDay") { ClaudeDaySeed.none(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHabits") {
             HabitsSeed.run(store, many: ProcessInfo.processInfo.arguments.contains("-NexusTestManyHabits"))
         }
@@ -69,19 +75,23 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExams") { exams(store, set: true); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoExams") { exams(store, set: false); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestBankDemo") { bankDemo(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         if pdfAppCheck { pdfApp(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestWorkshop") { workshopBuild(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPrinter") { printerFiles(store); return }
         if myToolsDemo { myTools(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStudio") { studioFilms(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFourViews") { fourViews(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimetable") { timetable(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestCoursera") { courseraCourse(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLongPdf") { longPdf(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLibrary") { library(store); return }
@@ -379,12 +389,36 @@ enum TestHooks {
     /// this device's record of who sent what; Drop never looked at, so the sidebar counts the arrivals. Made again at every launch.
     /// `-NexusTestTimetable`: sample data, then a timetable in the data folder as the laptop's Settings › Timetable saves it (nexus
     /// cal/timetable.rs): one period every day, so it shows today (UITests/PlannerLookTests).
+    /// `-NexusTestWebHistory` (UITests/BrowserLookTests): pages he was on, today and yesterday, in place of this device's history
+    static func webHistory() -> [WebHistory.Visit] {
+        let now = Int64(Date().timeIntervalSince1970 * 1000), minute: Int64 = 60_000, day: Int64 = 86_400_000
+        let made: [(String, String, Int64)] = [
+            ("https://www.rsc.org/periodic-table/element/26/iron", "Iron · RSC", 1 * minute),
+            ("https://www.rsc.org/periodic-table/element/29/copper", "Copper · RSC", 2 * minute),
+            ("https://docs.google.com/document/d/essay", "Othello essay, draft 2 - Google Docs", 3 * minute),
+            ("https://www.desmos.com/calculator", "Desmos | Graphing Calculator", day),
+            ("https://en.wikipedia.org/wiki/Entropy", "Entropy - Wikipedia", day + 1 * minute),
+            ("https://en.wikipedia.org/wiki/Gibbs_free_energy", "Gibbs free energy - Wikipedia", day + 2 * minute),
+            ("https://en.wikipedia.org/wiki/Enthalpy", "Enthalpy - Wikipedia", day + 3 * minute),
+            ("https://en.wikipedia.org/wiki/Hess%27s_law", "Hess's law - Wikipedia", day + 4 * minute),
+            ("https://en.wikipedia.org/wiki/Redox", "Redox - Wikipedia", day + 5 * minute),
+            ("https://www.khanacademy.org/science/chemistry", "Chemistry | Khan Academy", day + 6 * minute),
+        ]
+        return made.map { WebHistory.Visit(url: $0.0, title: $0.1, at: now - $0.2) }
+    }
+
     /// `-NexusTestBrowser` (UITests/BrowserTests): sample data, then the laptop's Nexus Browser files as it writes them (nexus
     /// webfiles.rs): a timetable with Physics then Chemistry on all day (Chemistry is on now), bookmarks pinned to each class and
     /// in a folder, a page kept to read later and a highlight. Pages open as a small local page (BrowserModel.test).
     static func browserFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let root = store.folder
+        // `-NexusTestWatch` (UITests/WatchingTests): two shows he is part way through, one on the made-up site (WatchTestSite)
+        if WatchTestSite.on {
+            try? FolderAccess.write(root.appendingPathComponent(Watching.file), Watching.text(WatchTestSite.shows))
+        } else {
+            try? FileManager.default.removeItem(at: root.appendingPathComponent(Watching.file))
+        }
         try? FolderAccess.write(root.appendingPathComponent(Timetable.file),
             "{\n  \"slots\": [{\"days\": [1, 2, 3, 4, 5, 6, 7], \"start\": \"00:00\", \"end\": \"00:01\", \"title\": \"Physics HL\"}, {\"days\": [1, 2, 3, 4, 5, 6, 7], \"start\": \"00:01\", \"end\": \"23:59\", \"title\": \"Chemistry\"}]\n}\n")
         let marks: [WebLists.Bookmark] = [
@@ -695,6 +729,63 @@ enum TestHooks {
         store.toast = nil
     }
 
+    /// `-NexusTestClaudeAsks`: sample data and a school with two questions the essays' Claude left and a task it added, as the
+    /// laptop's connector writes them (`by:`), written anew each launch; `-NexusTestClaudeAsksOff` takes the school away after
+    /// (UITests/ClaudeAsksTests)
+    static func claudeAsksOff(_ store: NexusStore) {
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("applications/test-duke"))
+        SharedBackend.shared.changed(nil)
+        store.reload()
+    }
+
+    static func claudeAsks(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let p = "applications/test-duke", root = store.folder
+        try? FolderAccess.write(root.appendingPathComponent(p + "/workstream.yaml"), "id: test-duke\nname: Duke\ncolor: blue\nstatus: active\n")
+        let asked = "Asked by college_essays Claude. Answer in this note, or tell college_essays Claude; tick it when it's settled."
+        try? FolderAccess.write(root.appendingPathComponent(p + "/tasks.yaml"), """
+        tasks:
+          - id: tdq1
+            title: How many papers can the feeder hold?
+            tags: [question]
+            note: |-
+              The draft says 30 sheets: https://example.com/draft
+
+              \(asked)
+            by: college_essays Claude
+            added: 2026-01-01
+          - id: tdq2
+            title: Did you build the first version alone?
+            tags: [question]
+            note: |-
+              \(asked)
+            by: college_essays Claude
+            added: 2026-01-01
+          - id: tdt1
+            title: Rewrite the Duke essay in your own words
+            by: college_essays Claude
+            added: 2026-01-01
+
+        """)
+        SharedBackend.shared.changed([p + "/workstream.yaml", p + "/tasks.yaml"])
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestCoursera`: sample data, then his Coursera robotics course (classes/plc-course), known by the link in its notes,
+    /// with nothing ticked (UITests/CourseraTests). With `-NexusTestBrowser` its pages open as small local ones, never Coursera's.
+    static func courseraCourse(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder, c = "classes/plc-course"
+        try? FileManager.default.removeItem(at: root.appendingPathComponent(c + "/study"))
+        try? FolderAccess.write(root.appendingPathComponent(c + "/workstream.yaml"),
+            "id: plc-course\nname: PLC course\ncolor: slate\nstatus: active\nstage: idea\ngoal: A robotics course on Coursera, done by February\n")
+        try? FolderAccess.write(root.appendingPathComponent(c + "/notes.md"), "The course: https://www.coursera.org/learn/modernrobotics-course1\n")
+        SharedBackend.shared.changed([c])
+        store.reload()
+        store.toast = nil
+    }
+
     /// `-NexusTestSchoolMail`: sample data, then a Chemistry task made from school mail (its From `nexus://schoolmail/<id>`, as the
     /// laptop's schoolmail.rs writes it), set through the core's taskEdit (UITests/JoinUpPadTests).
     static func schoolMailTask(_ store: NexusStore) {
@@ -710,10 +801,11 @@ enum TestHooks {
 
     /// `-NexusTestGmailFrom`: sample data, then a Chemistry task made from an email, its From in Gmail's own "#inbox/<id>" form (the
     /// pretend mailbox's Redox practice set), and one from an email the mailbox doesn't have (UITests/JoinUpPadTests: every email
-    /// opens in Mail, Dec 21 2026)
+    /// opens in Mail, Dec 21 2026); and one whose From is an email link (mailto:), which writes in Mail (Dec 22 2026)
     static func gmailTask(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
-        for (title, link) in [("Redox set from the email", "https://mail.google.com/mail/u/0/#inbox/t3"), ("Old trip email", "https://mail.google.com/mail/u/0/#inbox/FMfcgzNotHere")] {
+        for (title, link) in [("Redox set from the email", "https://mail.google.com/mail/u/0/#inbox/t3"), ("Old trip email", "https://mail.google.com/mail/u/0/#inbox/FMfcgzNotHere"),
+                              ("Ask about the course page", "mailto:office@school.example?subject=Course%20page&body=Hello%2C%0D%0AIs%20the%20page%20up%3F")] {
             guard !store.snapshot.tasks.values.contains(where: { $0.title == title }), let id = store.add(title: title, workstream: "chemistry-hl") else { continue }
             let source: JSONValue = .object([("url", .string(link)), ("label", .string("Email · " + title))])
             SharedBackend.shared.changed(nil)
@@ -954,6 +1046,52 @@ enum TestHooks {
 
     /// With `-NexusTestSchoolDay`: a one-second 160×90 H.264 clip (blue), the R3.2 lesson's explainer video for Watch.
     static let schoolDayClip = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM5bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAmN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABaAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHbbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABhm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUZzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAWgBIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAGGdCwArZAo35MBEAAAMAAQAAAwAKDxImSAEABWjLg8sgAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFyAAABcgAAAAGHN0dHMAAAAAAAAAAQAAAAUAAAgAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAUAAAABAAAAKHN0c3oAAAAAAAAAAAAAAAUAAAK6AAAACwAAAAsAAAAKAAAACgAAABRzdGNvAAAAAAAAAAEAAANpAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAAAuxtZGF0AAACcAYF//9s3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDExMSBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTMgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49NSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAEJliIQEfEYoAAkvxwABHWjgACMTJycnJycnJycnXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXgAAAAHQZo4CPg9gAAAAAdBmlQCPg9gAAAABkGaYBDwewAAAAZBmoA/wew="
+
+    /// `-NexusTestWorkshop` (UITests/WorkshopTests): sample data and a made-up build, "Desk crank" (a crank that turns a wheel): its 3D
+    /// model with its joints, six parts in every state, a print file with an older version, and four steps, one done
+    static func workshopBuild(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder
+        let b = SharedBackend.shared
+        // the simulator keeps what other tests wrote: the page starts over each time
+        let name = "Desk crank"
+        let goal = "A small crank for the desk that turns a wheel the other way"
+        let first = try? b.call("workshopStart", [("name", .string(name)), ("goal", .string(goal))], folder: root)
+        guard let made = first ?? (try? b.call("workshopStart", [("id", .string(name))], folder: root)),
+            let folder = made["folder"]?.string else { return }
+        let dir = root.appendingPathComponent(folder + "/build", isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? ModelSample.glb.write(to: dir.appendingPathComponent("Desk crank.glb"))
+        try? ModelSample.joints.write(to: dir.appendingPathComponent("Desk crank.joints.json"))
+        for f in ["Wheel.stl", "Wheel_v2.stl", "Crank.stl"] { try? ModelSample.beam.write(to: dir.appendingPathComponent(f)) }
+        let yaml = """
+        # One thing being built (Nexus writes this file, docs/data-format.md "Workshop"): a part or a step a line.
+        format: nexus-build/1
+        about: {"model": "Desk crank.glb", "currency": "INR"}
+        parts:
+        - {"id": "Wheel", "name": "Wheel", "group": "Drive", "how": "print", "qty": 1, "material": "PETG", "settings": "4 walls, 40% gyroid"}
+        - {"id": "Crank", "name": "Crank arm", "group": "Drive", "how": "print", "qty": 1, "material": "PLA"}
+        - {"id": "bearing", "name": "Bearing 608", "group": "Drive", "how": "buy", "qty": 2, "cost": 45, "state": "ordered"}
+        - {"id": "Base", "name": "Base", "group": "Frame", "how": "print", "qty": 1, "material": "PETG", "settings": "3 walls, 20% gyroid", "have": 1}
+        - {"id": "screws", "name": "M4 x 16 screws", "group": "Frame", "how": "buy", "qty": 8, "cost": 6, "have": 3}
+        steps:
+        - {"id": "s1", "title": "Press the bearings into the base", "group": "Frame", "parts": ["Base", "bearing"], "done": "\(Days.add(store.today, -1))"}
+        - {"id": "s2", "title": "Slide the wheel onto its axle", "text": "The flat side faces out. It should spin freely before you go on.", "group": "Drive", "parts": ["Wheel"]}
+        - {"id": "s3", "title": "Fit the crank arm and its knob", "group": "Drive", "parts": ["Crank", "Knob"]}
+        - {"id": "s4", "title": "Turn it ten times and listen for rubbing", "group": "Drive"}
+        changes:
+        - {"id": "c1", "part": "Crank", "ask": "Make it stiffer, it bends when I turn it", "at": "2026-12-01T10:00", "did": "The arm is 14 mm wide instead of 8 and 10 mm thick instead of 6. The hub is the same.", "set": {"grams": 19}}
+        """
+        let change = dir.appendingPathComponent("changes/c1", isDirectory: true)
+        try? FileManager.default.createDirectory(at: change, withIntermediateDirectories: true)
+        try? ModelSample.arm(stronger: false).write(to: change.appendingPathComponent("before.stl"))
+        try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("after.stl"))
+        try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("Crank.stl"))
+        try? (yaml + "\n").write(to: dir.appendingPathComponent("build.yaml"), atomically: true, encoding: .utf8)
+        b.changed(nil)
+        store.reload()
+    }
 
     /// `-NexusTestPrinter` (UITests/PrinterTests): sample data, the laptop's last report of a print running (with a printer
     /// message and the AMS), and two prints in the Print archive, one with a Motion JPEG timelapse to play (the P1S's AVI)
@@ -1350,7 +1488,18 @@ enum TestHooks {
               "A.2 P1B 1": {"topics":["A.2"],"type":"data","marks":4,"paper":"1B","from":{"page":0,"y":\(y(11))},"to":{"page":0,"y":\(y(12))}}
 
         """)
-        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(p + "/study/physics-paper1.yaml"))
+        let answers = store.folder.appendingPathComponent(p + "/study/physics-paper1.yaml")
+        try? FileManager.default.removeItem(at: answers)
+        // `-NexusTestPhysicsWrong`: two answered wrong, one due again and one back in two days, and one right (UITests/PhysicsMistakesTests)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysicsWrong") {
+            func a(_ q: String, _ picked: String, _ right: Bool, _ at: Int, _ redo: Int?) -> String {
+                let back: String = redo.map { ",\"redo\":\"\(Days.add(store.today, $0))\",\"step\":0" } ?? ""
+                return "  \(JSONValue.string(book + "#" + q).text): {\"picked\":\"\(picked)\",\"right\":\(right),\"at\":\"\(Days.add(store.today, at))\"\(back)}\n"
+            }
+            let rows: String = a("A.1 MCQ 1", "A", false, -5, -3) + a("A.2 MCQ 1", "B", false, 0, 2) + a("A.1 MCQ 2", "A", true, -1, nil)
+            try? FolderAccess.write(answers, "answers:\n" + rows)
+        }
+        SharedBackend.shared.changed([p + "/study/physics-paper1.yaml", p + "/study/questions.yaml", p + "/study/units.yaml"])
         store.reload()
     }
 
@@ -1385,6 +1534,41 @@ enum TestHooks {
                 _ = try? b.call("examSet", [("subject", .string(id)), ("date", .string(Days.add(day, 2))), ("time", .string("09:00")), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder)
             }
         }
+        store.reload()
+    }
+
+    /// `-NexusTestBankDemo`: sample data, then three made-up mock papers in Chemistry HL's bank, sorted, with a few marks from the last
+    /// days (nexus desktop/tools/bank-demo.mjs made them): real pages with graphs, stems, letters and markschemes for the practice
+    /// sets (UITests/PracticeSetTests). They come from the UI tests' own bundle (UITests/BankDemo, its path in NEXUS_TEST_FILES).
+    static func bankDemo(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        guard let from = ProcessInfo.processInfo.environment["NEXUS_TEST_FILES"].map({ URL(fileURLWithPath: $0, isDirectory: true) }) else { return }
+        let chem = "classes/chemistry-hl", sheets = chem + "/files/Sheets/09 Multi-Topic Papers/"
+        let papers: [(file: String, name: String)] = [
+            ("mock-1a", "Mock 1 Paper 1A — HL MCQ, 16 mk, 24 min [2025]/Mock 1 Paper 1A"),
+            ("mock-1b", "Mock 1 Paper 1B — HL data questions, 15 mk, 25 min [2025]/Mock 1 Paper 1B"),
+            ("mock-2", "Mock 1 Paper 2 — HL structured, 35 mk, 50 min [2025]/Mock 1 Paper 2"),
+        ]
+        for p in papers {
+            for (tail, named) in [("", ""), ("-ms", " MS")] {
+                guard let data = try? Data(contentsOf: from.appendingPathComponent(p.file + tail + ".pdf")) else { continue }
+                try? FolderAccess.writeData(store.folder.appendingPathComponent(sheets + p.name + named + ".pdf"), data)
+            }
+        }
+        // the papers were made on Dec 21 2026: their marks move with today, so the last two weeks have them
+        let off = Days.between("2026-12-21", Days.today())
+        for name in ["questions.yaml", "question-marks.yaml"] {
+            guard var text = try? String(contentsOf: from.appendingPathComponent(name), encoding: .utf8) else { continue }
+            text = text.replacingOccurrences(of: "\"classes/chemistry/", with: "\"classes/chemistry-hl/")
+            if name == "question-marks.yaml" {
+                let days: [String] = (0...14).map { Days.add("2026-12-21", -$0) }
+                for d in off > 0 ? days : days.reversed() { text = text.replacingOccurrences(of: "\"at\":\"\(d)\"", with: "\"at\":\"\(Days.add(d, off))\"") }
+            }
+            try? FolderAccess.write(store.folder.appendingPathComponent(chem + "/study/" + name), text)
+        }
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(chem + "/files/IB chemistry data booklet.pdf"), SampleFolder.pdf([
+            "Chemistry data booklet", "1. Equations: PV = nRT", "2. Physical constants: R = 8.31 J K-1 mol-1", "9. Periodic table: H 1.01, Fe 55.85, Mn 54.94",
+        ]))
         store.reload()
     }
 

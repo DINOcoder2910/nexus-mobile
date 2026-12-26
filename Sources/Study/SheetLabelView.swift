@@ -40,10 +40,7 @@ struct SheetLabelView: View {
                     .accessibilityIdentifier("label-kind")
                 }
                 Section("About it") {
-                    TextField("A line on it: “Rohan Sir's end-of-unit test”", text: $what, axis: .vertical)
-                        .lineLimit(1...3)
-                        .onSubmit { saveWords() }
-                        .accessibilityIdentifier("label-what")
+                    WrittenField(text: $what, placeholder: "A line on it: “Rohan Sir's end-of-unit test”", id: "label-what") { saveWords() }
                 }
                 Section {
                     ForEach(l.units, id: \.self) { u in

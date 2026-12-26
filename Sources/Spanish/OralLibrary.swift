@@ -4,7 +4,7 @@ import NexusCore
 
 /// Spanish › Oral on the iPhone and iPad: the laptop's oral files (`<workstream>/study/spanish/oral/`, nexus docs/guide.md "Oral
 /// practice") read for the Oral page, and the two things the phone adds: a recording (a session with the tutor, an oral the teacher
-/// marked), and a listening test read line by line. The voice models that hear them (Whisper and the two ears) run on the laptop's
+/// marked), and a hearing check read line by line. The voice models that hear them (Whisper and the two ears) run on the laptop's
 /// graphics card, so the phone writes them down as waiting (`waiting: hear` in oral.yaml, a take under listening-test/phone/) and the
 /// laptop's Oral page hears them the next time it is open. The pure half is NexusCore SpanishOral.swift.
 @MainActor
@@ -18,7 +18,7 @@ final class OralLibrary {
         var rows: [SpanishOral.Row] = []
         var images: [SpanishOral.Image] = []
         var settings = SpanishOral.Settings()
-        /// Kept listening test results, newest first.
+        /// Kept hearing check results, newest first.
         var tests: [SpanishOral.TestResult] = []
         /// Takes read on a phone, newest first (heard ones too, with their result's file).
         var takes: [SpanishOral.Take] = []
@@ -89,7 +89,7 @@ final class OralLibrary {
         return id
     }
 
-    // MARK: the listening test
+    // MARK: the hearing check
 
     /// Writes a take: each line's recording beside take.yaml, for the laptop's ears.
     func saveTake(_ store: NexusStore, _ w: Workstream, _ lines: [(id: String, file: URL)]) throws {

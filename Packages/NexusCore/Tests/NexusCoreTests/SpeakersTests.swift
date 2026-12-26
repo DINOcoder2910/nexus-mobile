@@ -51,6 +51,31 @@ final class SpeakersTests: XCTestCase {
         XCTAssertEqual(Speakers.words(s.speakers[2]), "Bluetooth")
     }
 
+    /// Dec 22: which speakers study music plays on, picked here as on the laptop
+    func testStudyMusicsSpeakers() throws {
+        let speakers = try Speakers.state(answer).get().speakers
+        var s = try Speakers.study("{\"result\":{\"on\":true,\"playlist\":true,\"speakers\":[\"study room\",\"Kitchen\"],\"error\":\"\"}}").get()
+        XCTAssertTrue(s.picked(speakers[0]), "names match whatever their capitals")
+        XCTAssertFalse(s.picked(speakers[1]))
+        XCTAssertEqual(s.toggled(speakers[1]), ["study room", "Kitchen", "Study Room (2)"])
+        XCTAssertEqual(s.toggled(speakers[0]), ["Kitchen"], "a speaker that isn't there now stays picked")
+        XCTAssertTrue(Speakers.studyWords(s).contains("your study playlist"))
+        s.playlist = false
+        XCTAssertTrue(Speakers.studyWords(s).contains("Spotify plays here"))
+        s.speakers = []
+        XCTAssertTrue(Speakers.studyWords(s).hasPrefix("Pick speakers"))
+        s.on = false
+        XCTAssertEqual(Speakers.studyWords(s), "Study music is off.")
+        XCTAssertEqual(Speakers.studyPicked([]), "Study music plays on the laptop")
+        XCTAssertEqual(Speakers.studyPicked(["Study Room", "Kitchen"]), "Study music plays on Study Room, Kitchen")
+    }
+
+    func testAnOlderLaptopIsSaidInWords() {
+        guard case .failure(let e) = Speakers.study("{\"error\":\"Nexus doesn't answer studySpeakers for Speakers.\"}") else { return XCTFail("an error read as an answer") }
+        XCTAssertTrue(e.words.contains("Restart Nexus on the laptop"))
+        XCTAssertEqual(Speakers.study("{\"error\":\"boom\"}"), .failure(SpeakersError(words: "boom")))
+    }
+
     func testTheHubsRefusals() {
         XCTAssertTrue(Speakers.unreachable(503, "").contains("open Nexus"))
         XCTAssertTrue(Speakers.unreachable(409, "{\"error\":\"The laptop isn't connected to the hub.\"}").contains("open Nexus"))

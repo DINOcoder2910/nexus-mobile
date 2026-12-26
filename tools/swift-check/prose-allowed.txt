@@ -1,0 +1,66 @@
+# Boxes that read like prose and stay a plain field (tools/swift-check/prose.py): <File>.swift:<identifier or placeholder> | <why>
+# ---- he types a task: the capture parser's lit words
+CaptureSheet.swift:capture-field | the capture box: its own parser lights the words
+CaptureSheet.swift:capture-ask-field | part of the capture box (its focus moves between the two)
+SayItSheet.swift:sayit-field | several tasks at once, sorted by the capture parser
+GoAnywhereSheet.swift:Go anywhere, capture, or ask Claude | a search and capture box
+GoAnywhereSheet.swift:What Claude should do | part of Go's capture box
+DropView.swift:What to do | a task's title
+TaskRow.swift:tl-ask-field | a task's new name or a number of minutes, in an alert
+TimeStarter.swift:time-study-words | a timer's title, matched to his tasks
+# ---- words another program reads as they are typed
+PdfSheets.swift:pdf-comment-text | saved in the PDF, where Acrobat would show the ** and links as typed
+PdfSheets.swift:pdf-reply-field | saved in the PDF, as its comment
+PdfForms.swift:text:Binding(get:{f.options.joined(separ | a form list's choices, one a line
+PdfMake.swift:pdf-make-note-text | printed as typed on the PDF it makes
+TestMakerView.swift:tm-instructions | printed as typed at the top of the test
+MessagesView.swift:Message | chats have their own marks (*bold*, MsgRich), read by the other person's app
+MessagesView.swift:msg-poll-q | a chat's poll, shown as typed on the other person's app
+MessagesView.swift:msg-poll-a | a chat's poll, shown as typed on the other person's app
+SmartHomeView.swift:smarthome-say | said aloud by Alexa
+ClaudePlace.swift:claude-rules-text | a raw markdown file of rules, edited as text
+ClaudeJobPages.swift:job-note | added word for word to a job's prompt
+ClaudeJobPages.swift:cloud-prompt | a cloud job's raw prompt, compared with claude.ai's word for word
+# ---- answers that are marked or matched
+ReviewView.swift:Type the answer | matched to the card's answer
+MathsCheck.swift:maths-input | lines of maths
+EconPaper1.swift:text:text) | an exam answer, written and counted as in the exam
+EconPaper1.swift:econ-drill-text | an exam answer, written and counted as in the exam
+EnglishWriteViews.swift:text:showPlan?$plan:$answer) | an exam answer, written and counted as in the exam
+EnglishPaper1Views.swift:english-p1-add-passage | a passage pasted in, its lines numbered as they are
+ListenPaperView.swift:listen-answer-\(i.n) | a listening paper's answer, matched word for word and marked
+SpanishChatView.swift:spanish-answer | Spanish that Claude marks, with the Spanish keyboard
+OralPracticeView.swift:oral-practice-notes | exam cue notes in fixed-width columns
+# ---- searches and names
+EnglishQuoteFinder.swift:english-finder-ask | a search
+PdfSide.swift:Find in comments | a search
+LiveMoments.swift:rec-setting-livename | a name
+# ---- words kept exactly as someone else wrote them, or read as they are typed
+Stretches.swift:stretch-title | the title of a bar on the calendar
+ClientBoardView.swift:client-news-text | news a client reads as it was typed
+ClientPersonView.swift:client-draft-box | a message a client reads as it was typed
+ClientPersonView.swift:client-reply | a message a client reads as it was typed
+HabitForm.swift:habit-form-unit | a unit (pages, minutes)
+MoneyIn.swift:income-what | what a sum was for, one line in the money log
+MoneyStreamRow.swift:What is its next step? No next step | one plain line in money.yaml, in the row's own box
+FocusModesView.swift:focus-brief-\(m.modeId) | read by the small model as typed
+StudioComments.swift:studio-say | a comment on a film, kept as typed
+StudioSetParts.swift:studio-tell-box-\(on) | an ask to Claude
+StudioSets.swift:studio-ask-link | a link
+StudioSets.swift:studio-ask-text | an ask to Claude
+ChangeSheet.swift:change-words | an ask to Claude
+WorkshopView.swift:workshop-new-name | a name
+WorkshopView.swift:What it is for, in a line | the project's goal, one plain line in its file
+MyVoiceView.swift:voice-ask | an ask to Claude
+# (the check doesn't see these as prose, so they are only noted: plain on purpose)
+#   EnglishWriteViews.swift:english-p2-add | an exam question word for word, marked against
+#   AddCardSheet.swift:Example: a short sentence that uses it (optional) | Spanish, with the Spanish keyboard and no autocorrect, read aloud on the card
+#   OralLiveView.swift:Or type it in Spanish | Spanish said to the examiner
+#   SpanishWriting.swift:spanish-prompt-text | the tutor's prompt word for word: its first words name the session's file and Claude marks against it (plain on the laptop too)
+#   SchoolPage.swift:The prompt | an application essay's prompt, its board's title
+#   SpanishHome.swift:Write in Spanish | Spanish that Claude marks
+#   SpanishSessionView.swift:spanish-s-on-in | matched to the words of his piece
+#   PdfSheets.swift:pdf-textbox-words | drawn on the PDF as typed
+#   PdfEditSheets.swift:The words | the PDF's own words, drawn as typed
+#   PdfAllTools.swift:Words to black out, a comma between them | matched to the PDF's words
+#   RecordingsView.swift:rec-wait-add | a person and a task, read by the capture parser

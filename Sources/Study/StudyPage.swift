@@ -111,7 +111,7 @@ struct StudyPage: View {
 
     /// the question bank with a filter set (Practise now): the bank keeps its filters per list, so it opens on them
     private func openBank(_ f: BankFilter) {
-        BankLibrary.shared.filters[workstreamId + "|"] = f
+        BankLibrary.shared.preset(workstreamId, f)
         if let pushPage { pushPage(.bank(workstreamId, nil)) } else { openList = BankTarget(paper: "", q: "", list: true) }
     }
 
@@ -576,7 +576,7 @@ struct UnitDetailView: View {
                         if let u { StatusChip(status: u.status) }
                     }
                     if let t = u?.title ?? theme?.name.sub ?? theme?.title, !t.isEmpty { Text(t).font(.nx(.headline)) }
-                    if let n = u?.notes, !n.isEmpty { Text(n).font(.nx(.callout)) }
+                    if let n = u?.notes, !n.isEmpty { Text(written: n).font(.nx(.callout)) }
                     if let ev = u?.evidence, !ev.isEmpty {
                         (Text("How we know: ").foregroundStyle(.secondary) + Text(ev)).font(.nx(.callout))
                     }

@@ -153,7 +153,9 @@ struct PhoneLauncherGrid: View {
         case "inbox": return data ? Tile(id: id, title: "Inbox", icon: "tray", count: p.openCount(nil), screen: .inbox) : nil
         case "planner": return Tile(id: id, title: "Planner", icon: "rectangle.split.3x1", screen: .planner)
         case "habits": return data ? Tile(id: id, title: "Habits", icon: "leaf", ax: "sidebar-habits", screen: .habits) : nil
+        case "stickies": return data ? Tile(id: id, title: "Sticky notes", icon: "note.text", ax: "sidebar-stickies", screen: .stickyNotes) : nil
         case "printer": return data ? Tile(id: id, title: "3D printer", icon: "printer", ax: "sidebar-printer", screen: .printer) : nil
+        case "workshop": return data ? Tile(id: id, title: "Workshop", icon: "cube", ax: "sidebar-workshop", screen: .workshop("")) : nil
         case "time": return data ? Tile(id: id, title: "Time", icon: "timer", screen: .time) : nil
         case "someday": return data ? Tile(id: id, title: "Someday", icon: "moon.zzz", screen: .someday) : nil
         case "study": return data && StudyLibrary.shared.hasStudy ? Tile(id: id, title: "Study", icon: "rectangle.on.rectangle.angled", count: StudyLibrary.shared.dueTotal, screen: .study) : nil
@@ -183,6 +185,7 @@ struct PhoneLauncherGrid: View {
         case "clients":
             guard data, !ClientsLibrary.shared.clients.isEmpty else { return nil }
             return Tile(id: id, title: "Clients", icon: "briefcase", count: ClientsLibrary.shared.badge, ax: "sidebar-clients", screen: .clients)
+        case "studio": return data ? Tile(id: id, title: "Studio", icon: "film", ax: "sidebar-studio", screen: .studio("")) : nil
         case "history": return data ? Tile(id: id, title: "History", icon: "clock.arrow.circlepath", ax: "sidebar-history", screen: .history) : nil
         case "ideas": return Tile(id: id, title: "Ideas", icon: "lightbulb", screen: .ideas)
         case "browser": return data ? Tile(id: id, title: "Browser", icon: "globe", ax: "sidebar-browser", screen: .browser) : nil
@@ -278,7 +281,9 @@ struct PhoneLauncherGrid: View {
         case "inbox": return .inbox
         case "planner": return .planner
         case "habits": return .habits
+        case "stickies": return .stickyNotes
         case "printer": return .printer
+        case "workshop": return .workshop("")
         case "time": return .time
         case "someday": return .someday
         case "study": return .study
@@ -293,6 +298,7 @@ struct PhoneLauncherGrid: View {
         case "clients": return .clients
         case "claude": return .claude
         case "ideas": return .ideas
+        case "studio": return .studio("")
         case "browser": return .browser
         case "youtube": return .youtube
         case "files": return .files("")

@@ -42,6 +42,9 @@ targets:
       # the laptop's study tools (tools/study-tools/copy.mjs): the VSEPR chart, Enthalpies, Molecules, until the laptop sends its own
       - path: Resources/Tools
         type: folder
+      # the Browser's Watching mode in the page (tools/shared-cases/copy.sh): the laptop's watch.js, run by Sources/Web/Watching.swift
+      - path: Resources/Watch
+        type: folder
       # what his own tools run in (tools/mytools/build.mjs): the laptop's frames, runtime and the Nexus css a tool uses
       - path: Resources/MyTools
         type: folder
@@ -92,6 +95,7 @@ targets:
         # Clients: each code he makes and each access he changes from here is signed by a key only his face (or the passcode) opens
         NSFaceIDUsageDescription: Nexus asks for your face before it makes a client's code or changes what someone gets.
         NSPhotoLibraryUsageDescription: Nexus puts a photo on a new board, sends photos and videos to your other devices through Drop, or to a friend in Messages.
+        NSPhotoLibraryAddUsageDescription: Nexus saves a film or picture you share from Studio to your photos when you choose Save.
         NSMicrophoneUsageDescription: Nexus listens while you hold the tutor button, records meetings and classes when you ask it to, and records voice notes in Messages.
         NSSpeechRecognitionUsageDescription: Nexus turns what you ask the tutor, and your recordings, into words on this device.
         # Habits reads last nights' sleep from Apple Health (an Apple Watch writes it there); only NexusMobile-Live.ipa carries the entitlement (build.yml)
@@ -179,7 +183,12 @@ targets:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - UITests
+      - path: UITests
+        excludes: [BankDemo]
+      # made-up papers (nexus desktop/tools/bank-demo.mjs) the app copies into its test folder (TestHooks.bankDemo)
+      - path: UITests/BankDemo
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: NexusMobile
     info:

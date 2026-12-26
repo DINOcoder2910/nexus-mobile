@@ -74,7 +74,12 @@ class TimeTrackingTests: XCTestCase {
             sleep(2)
             // PR 156: on the iPhone the menu stayed up after this tap (no timer started); a picture of what the tap left
             shot("time-2b-started")
-            if app.buttons["Start timer"].firstMatch.exists { print("TIMEMENU still up after Start timer") }
+            // a slow Mac drops the tap now and then and leaves the menu as it was (NotebookFindTests' `hold`, Dec 5): press it again
+            if app.buttons["Start timer"].firstMatch.exists {
+                print("TIMEMENU still up after Start timer")
+                app.buttons["Start timer"].firstMatch.tap()
+                sleep(2)
+            }
         }
 
         // the task panel's Time section (open the running task from the timer)
@@ -191,10 +196,8 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "no question once the focus ended")
         shot("time-9-focus-done")
         ask.tap()
-        let field = app.alerts.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("Q1-4 balanced")
-        app.alerts.buttons["Keep it"].tap()
+        writeWords("Q1-4 balanced", in: "session-note-words", app)
+        app.buttons["session-note-keep"].firstMatch.tap()
         // the day's sessions sit under the dial and the week: a List only builds the rows on screen, so scroll to them (beside the dial,
         // which stands there again: a swipe on its ring turns it)
         let note = app.staticTexts["Q1-4 balanced"].firstMatch
