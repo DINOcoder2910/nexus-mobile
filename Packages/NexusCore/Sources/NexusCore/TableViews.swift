@@ -48,6 +48,15 @@ public enum TableViews {
     /// The file with this view in it: one whose id is there is replaced where it stands, one without an id (or deleted elsewhere) is added.
     /// `known`: the columns this screen has. What an existing view says of another device's columns stays in it, and so does how it is laid out.
     public static func save(_ text: String?, id: String?, name: String, look: TableLook, known: [String: TableKind]? = nil) throws -> (text: String, view: TableSavedView) {
+        try put(text, id: id, name: name) { old in
+            guard let old, let known else { return look.json() }
+            return keeping(old, in: look.json(), known)
+        }
+    }
+
+    /// The same for a page whose views say more than its table does (the question bank's, BankViews): `make` is what the view holds, given
+    /// the one that is there.
+    static func put(_ text: String?, id: String?, name: String, _ make: (JSONValue?) -> JSONValue) throws -> (text: String, view: TableSavedView) {
         let doc = try read(text)
         var list = doc["views"]?.array ?? []
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -56,8 +65,8 @@ public enum TableViews {
         if let id, !TableRules.idOK(id) { throw Problem("That view's id can't be used.") }
         let id = id ?? newId(name, list)
         let at = list.firstIndex { $0["id"]?.string == id }
-        var out: [(String, JSONValue)] = [("id", .string(id)), ("name", .string(name))] + (look.json().object ?? [])
-        if let at, let known { out = keeping(list[at], in: .object(out), known).object ?? out }
+        var out: [(String, JSONValue)] = [("id", .string(id)), ("name", .string(name))]
+        out += make(at.map { list[$0] }).object ?? []
         if let at { out += (list[at].object ?? []).filter { !fields.contains($0.0) } }
         let view = JSONValue.object(out)
         if let at { list[at] = view } else { list.append(view) }
@@ -80,7 +89,7 @@ public enum TableViews {
         return rules.contains { gone($0) || ($0["rules"]?.array ?? []).contains(where: gone) } || (raw["sort"]?.array ?? []).contains(where: gone) || (raw["group"]?.array ?? []).contains(where: gone)
     }
 
-    private static func keeping(_ old: JSONValue, in new: JSONValue, _ known: [String: TableKind]) -> JSONValue {
+    static func keeping(_ old: JSONValue, in new: JSONValue, _ known: [String: TableKind]) -> JSONValue {
         func gone(_ v: JSONValue) -> Bool { v["col"]?.string.map { known[$0] == nil } ?? false }
         var out = new
         for key in ["sort", "group"] {

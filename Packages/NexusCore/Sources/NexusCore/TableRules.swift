@@ -39,6 +39,8 @@ public struct DataColumn<Row>: Identifiable {
     public var options: [TableOption]?
     /// (a number's are how it is said: "9:30am", "1h 20m")
     public var label: ((Row) -> [String]?)?
+    /// what its cell says, where that is shorter than its choices' names (a question's units by their codes)
+    public var show: ((Row) -> String)?
     /// the words for empty, as a group's heading ("No date")
     public var none: String?
     /// not shown until it is picked in Columns
@@ -46,7 +48,7 @@ public struct DataColumn<Row>: Identifiable {
     public var width: Double
 
     public init(_ id: String, _ name: String, _ kind: TableKind, options: [TableOption]? = nil, none: String? = nil, hide: Bool = false,
-                width: Double? = nil, label: ((Row) -> [String]?)? = nil, get: @escaping (Row) -> TableValue) {
+                width: Double? = nil, label: ((Row) -> [String]?)? = nil, show: ((Row) -> String)? = nil, get: @escaping (Row) -> TableValue) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -55,6 +57,7 @@ public struct DataColumn<Row>: Identifiable {
         self.hide = hide
         self.width = width ?? (kind == .text ? 240 : kind == .number || kind == .yesno ? 90 : 140)
         self.label = label
+        self.show = show
         self.get = get
     }
     public var noneWords: String { none ?? "No \(name.lowercased())" }
@@ -360,6 +363,7 @@ public enum TableRules {
     public static func text<Row>(_ row: Row, _ c: TableReady<Row>, _ ctx: TableContext<Row>) -> String {
         let v = c.col.get(row)
         if v.isBlank { return "" }
+        if let show = c.col.show { return show(row) }
         switch v {
         case .bool(let b): return b ? "Yes" : ""
         case .many(let l): return l.compactMap { c.option($0)?.name }.filter { !$0.isEmpty }.joined(separator: ", ")
