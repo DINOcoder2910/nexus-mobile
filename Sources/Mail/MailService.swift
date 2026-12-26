@@ -8,7 +8,7 @@ import NexusCore
 @Observable
 final class MailService {
     static let shared = MailService()
-    static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestMail")
+    static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestMail") || QueriesFake.on
 
     private(set) var status = MailBox.Status()
     /// The status has been asked once (so "not set up" isn't shown before the hub has answered).
@@ -50,6 +50,12 @@ final class MailService {
             try? await Task.sleep(for: .seconds(Self.barSeconds(p)))
             guard pending?.id == p.id else { return }
             pending = nil
+            // from a project's mailbox: look at its Sent, so its page can say he followed up (Queries)
+            if !p.box.isEmpty {
+                if !p.later { _ = try? await call("mailSync", [("box", .string(p.box))]) }
+                changed()
+                return
+            }
             if !p.later && !p.thread.isEmpty, let flag = status.flagId {
                 _ = try? await call("mailModify", [("id", .string(p.thread)), ("remove", .array([.string(flag)]))])
             }
@@ -78,6 +84,7 @@ final class MailService {
         let a = JSONValue.object(args)
         if Self.test {
             try? await Task.sleep(for: .milliseconds(150))
+            if QueriesFake.on, let v = try QueriesFake.shared.answer(cmd, a) { return v }
             return try fake.answer(cmd, a)
         }
         let d = UserDefaults.standard
@@ -105,13 +112,23 @@ final class MailService {
 
 struct MailError: Error { let words: String }
 /// what Send left waiting in the G14's outbox: its id there, when it goes (ms), and whether it was Send later
-struct MailPending: Equatable { let id: String; let at: Double; let later: Bool; let thread: String }
+struct MailPending: Equatable {
+    let id: String
+    let at: Double
+    let later: Bool
+    let thread: String
+    /// the project whose own mailbox it goes from (empty: his Gmail)
+    var box: String = ""
+    var boxArgs: [(String, JSONValue)] { box.isEmpty ? [] : [("box", .string(box))] }
+}
 
 /// The pretend mailbox for `-NexusTestMail`: Claude Duet's "Needs reply" mail from a mentor's office (every name here is invented) with Duet's draft in it, a class
 /// mail with a PDF, a newsletter, and what was sent. It answers the commands the screens use, the laptop's way.
 @MainActor
 final class MailFake {
-    struct Msg { var id: String; var from: String; var addr: String; var mine: Bool; var to: String; var cc: String; var text: String; var at: Double; var draft: Bool; var att: Bool }
+    struct Msg { var id: String; var from: String; var addr: String; var mine: Bool; var to: String; var cc: String; var text: String; var at: Double; var draft: Bool; var att: Bool; var files: [MailBox.File] = [] }
+    /// `-NexusTestPdfRequest` (TestHooks+Pdf): the PDF someone sends back a moment after one is sent to them
+    static var signs: ((_ to: String, _ file: MailBox.File) -> MailBox.File?)?
     struct Thread { var id: String; var subject: String; var labels: Set<String>; var msgs: [Msg] }
     private var threads: [Thread]
     private(set) var sent: [JSONValue] = []
@@ -283,6 +300,10 @@ final class MailFake {
             let a: Fields = [("id", .string("att1")), ("name", .string("redox-set.pdf")), ("size", .number(2048)), ("mime", .string("application/pdf"))]
             atts.append(.object(a))
         }
+        for (i, f) in m.files.enumerated() {
+            let a: Fields = [("id", .string("f\(i)")), ("name", .string(f.name)), ("size", .number(Double(f.size))), ("mime", .string("application/pdf"))]
+            atts.append(.object(a))
+        }
         o.append(("attachments", .array(atts)))
         return .object(o)
     }
@@ -311,12 +332,19 @@ final class MailFake {
         }
         let tid = arg("threadId")
         let body = arg("body")
+        let files: [MailBox.File] = (a["files"]?.array ?? []).map { f in
+            let data = Data(base64Encoded: f["data"]?.string ?? "") ?? Data()
+            return MailBox.File(name: f["name"]?.string ?? "", type: f["type"]?.string ?? "", data: data)
+        }
         let msg = Msg(id: "s\(sent.count)", from: "Me", addr: "me@example.com", mine: true, to: arg("to"), cc: arg("cc"), text: body,
-                      at: Date().timeIntervalSince1970 * 1000, draft: false, att: false)
+                      at: Date().timeIntervalSince1970 * 1000, draft: false, att: false, files: files)
         var into = tid
         if let i = threads.firstIndex(where: { $0.id == tid }) { threads[i].msgs.append(msg); threads[i].labels.insert("SENT") }
         else { into = "t\(100 + sent.count)"; threads.append(Thread(id: into, subject: arg("subject"), labels: ["SENT"], msgs: [msg])) }
         if let r = a["remind"]?.number { nudges[into] = r }
+        if let f = msg.files.first, let back = Self.signs?(MailBox.address(arg("to")), f), let i = threads.firstIndex(where: { $0.id == into }) {
+            threads[i].msgs.append(Msg(id: "back\(sent.count)", from: MailBox.name(arg("to")), addr: MailBox.address(arg("to")), mine: false, to: "me@example.com", cc: "", text: "Signed, here it is.", at: msg.at + 1000, draft: false, att: false, files: [back]))
+        }
         return .object([("id", .string(msg.id)), ("threadId", .string(into))])
     }
 
@@ -565,6 +593,9 @@ final class MailFake {
             items.append(.object(wa))
             return .object([("items", .array(items))])
         case "mailAttachment":
+            if let m = threads.flatMap(\.msgs).first(where: { $0.id == arg("message") }), let i = m.files.indices.first(where: { "f\($0)" == arg("id") }) {
+                return .object([("name", .string(m.files[i].name)), ("size", .number(Double(m.files[i].size))), ("program", .bool(false)), ("data", .string(m.files[i].data))])
+            }
             let data = Data("%PDF-1.4 pretend".utf8).base64EncodedString()
             let o: Fields = [("name", .string("redox-set.pdf")), ("size", .number(9)), ("program", .bool(false)), ("data", .string(data))]
             return .object(o)

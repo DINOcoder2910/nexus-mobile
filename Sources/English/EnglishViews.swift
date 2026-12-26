@@ -51,7 +51,7 @@ struct EnglishHome: View {
         .frame(maxWidth: 980)
         .frame(maxWidth: .infinity)
         .studyTool("English", id: workstreamId, here: tab.shelfKey)
-        .task(id: store.snapshot.loadedAt) { lib.refreshIfChanged(store) }
+        .task(id: store.snapshot.loadedAt) { await lib.refreshSoon(store) }
         .alert("English", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
             Button("OK") { lib.problem = nil }
         } message: { Text(lib.problem ?? "") }

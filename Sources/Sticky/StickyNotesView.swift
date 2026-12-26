@@ -332,8 +332,8 @@ private struct StickyEditor: View {
                 }
             }
             .background(StickyPaper.paper(color))
-            // what a row or an added task did, with its Undo (the app's own bar is behind this sheet)
-            .safeAreaInset(edge: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+            // what a row or an added task did, with its Undo, here and not behind the sheet too
+            .modifier(SheetUndoBar(covered: capturing != nil || opened != nil))
             .navigationTitle("Sticky note")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
