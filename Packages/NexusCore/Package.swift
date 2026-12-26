@@ -20,7 +20,7 @@ let package = Package(
         .target(name: "NexusRust", dependencies: ["NexusCoreFFI"], linkerSettings: [.linkedFramework("CoreFoundation")]),
         // Resources/richcore.js: the laptop's rich-text converters (tools/richtext/build.mjs), run by RichWords.swift in JavaScriptCore
         // Resources/activitycore.js: the laptop's task Activity wording (tools/activity/build.mjs), run by TaskActivity.swift
-        .target(name: "NexusCore", dependencies: ["Yams", "NexusRust"], resources: [.copy("Resources/richcore.js"), .copy("Resources/activitycore.js")]),
+        .target(name: "NexusCore", dependencies: ["Yams", "NexusRust"], resources: [.copy("Resources/richcore.js"), .copy("Resources/activitycore.js"), .copy("Resources/formcore.js")]),
         .testTarget(name: "NexusCoreTests", dependencies: ["NexusCore"], resources: [.copy("Fixtures")]),
     ]
 )

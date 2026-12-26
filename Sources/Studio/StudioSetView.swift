@@ -1,13 +1,14 @@
 import NexusCore
 import SwiftUI
 
-/// What `Screen.studio(<id>)` opens: a launch film or an ad set when its folder has a set.json, else a film.
+/// What `Screen.studio(<id>)` opens: a launch film or an ad set when its folder has a set.json, a form when it has a
+/// form.json, else a film.
 struct StudioOpen: View {
     let id: String
     @Environment(NexusStore.self) private var store
 
     var body: some View {
-        if isSet { StudioSetView(id: id) } else { StudioFilmView(id: id) }
+        if isSet { StudioSetView(id: id) } else if StudioForms.isForm(id, store.folder) { StudioFormView(id: id) } else { StudioFilmView(id: id) }
     }
 
     private var isSet: Bool {

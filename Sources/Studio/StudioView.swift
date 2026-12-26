@@ -2,19 +2,22 @@ import NexusCore
 import SwiftUI
 import UIKit
 
-/// Studio on the iPad and iPhone: launch films and ads to say yes to, share and ask for (StudioSets), and the films he keeps on his
+/// Studio on the iPad and iPhone: launch films and ads to say yes to, share and ask for (StudioSets), his forms and what people answered
+/// (StudioFormsPart), and the films he keeps on his
 /// devices, sent from Studio on the laptop. Each film opens to be watched, commented on and trimmed (StudioFilmView), with the laptop asleep.
 struct StudioView: View {
     @Environment(NexusStore.self) private var store
     @State private var films: [StudioEntry]?
     @State private var sets: [StudioSetEntry]?
     @State private var asks: [StudioAsk] = []
+    @State private var forms: [StudioFormEntry] = []
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 StudioSets(sets: sets, asks: asks)
                 filmsPart
+                StudioFormsPart(forms: forms)
                 StudioDesigns()
             }
             .padding(16)
@@ -58,13 +61,14 @@ struct StudioView: View {
 
     private func load() async {
         let folder: URL = store.folder
-        let found: (films: [StudioEntry], sets: [StudioSetEntry], asks: [StudioAsk]) = await Task.detached(priority: .userInitiated) {
+        let found: (films: [StudioEntry], sets: [StudioSetEntry], asks: [StudioAsk], forms: [StudioFormEntry]) = await Task.detached(priority: .userInitiated) {
             let sets: [StudioSetEntry] = StudioShelf.sets(folder)
-            return (StudioShelf.films(folder), sets, StudioShelf.asks(folder, sets: sets))
+            return (StudioShelf.films(folder), sets, StudioShelf.asks(folder, sets: sets), StudioForms.all(folder))
         }.value
         films = found.films
         sets = found.sets
         asks = found.asks
+        forms = found.forms
     }
 }
 
