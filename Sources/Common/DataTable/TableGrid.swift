@@ -106,20 +106,31 @@ struct TableGrid<Row: Identifiable & Equatable, HoldMenu: View>: View where Row.
                 .padding(.leading, 12 + CGFloat(g.level) * 18).padding(.top, g.level == 0 ? 14 : 8).padding(.bottom, 6)
                 .frame(width: max(200, seen), alignment: .leading)
         case .row(let r, _):
-            Button { spec.open?(r) } label: {
-                HStack(spacing: 0) {
-                    ForEach(Array(got.shown.cols.enumerated()), id: \.element.col.id) { i, c in
-                        cell(r, c, first: i == 0).padding(.horizontal, 12).frame(width: i < w.count ? w[i] : nil, alignment: .leading)
-                    }
-                }
-                .frame(minHeight: 40)
-                .contentShape(Rectangle())
+            // (the ring stands beside the row's button, not in it: each takes its own press)
+            HStack(spacing: 0) {
+                if let tick = spec.tick { tick(r).frame(width: Self.tickWidth, height: 40, alignment: .trailing) }
+                opens(r, w)
             }
-            .buttonStyle(.plain)
             .overlay(alignment: .bottom) { Kit.line.frame(height: 0.5).padding(.leading, 12) }
             .contextMenu { menu(r) }
-            .accessibilityIdentifier("table-row-\(r.id)")
         }
+    }
+    /// taken from the first column, so the heads still stand over their cells
+    private static var tickWidth: CGFloat { 34 }
+    private func opens(_ r: Row, _ w: [CGFloat]) -> some View {
+        let taken = spec.tick == nil ? 0 : Self.tickWidth
+        return Button { spec.open?(r) } label: {
+            HStack(spacing: 0) {
+                ForEach(Array(got.shown.cols.enumerated()), id: \.element.col.id) { i, c in
+                    let wide: CGFloat? = i < w.count ? w[i] - (i == 0 ? taken : 0) : nil
+                    cell(r, c, first: i == 0).padding(.horizontal, 12).frame(width: wide, alignment: .leading)
+                }
+            }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("table-row-\(r.id)")
     }
 
     @ViewBuilder private func cell(_ r: Row, _ c: TableReady<Row>, first: Bool) -> some View {

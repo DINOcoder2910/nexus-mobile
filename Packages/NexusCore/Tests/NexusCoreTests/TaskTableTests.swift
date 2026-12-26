@@ -20,7 +20,7 @@ final class TaskTableTests: XCTestCase {
         for t in [lab, a, b] { s.tasks[t.id] = t }
         let rows = [lab, a, b].map { TaskTable.Row($0, in: s, today: today) }
         let columns = TaskTable.columns(rows, places: [], today: today)
-        XCTAssertEqual(columns.map(\.id), ["title", "ws", "due", "plan", "est", "star", "tags", "status", "wait", "every", "added", "done", "when", "sometime", "steps", "parent", "by"])
+        XCTAssertEqual(columns.map(\.id), ["title", "ws", "due", "plan", "est", "star", "tags", "status", "wait", "every", "added", "done", "when", "sometime", "spent", "steps", "parent", "by"])
         func of(_ id: String, _ i: Int) throws -> TableValue { try XCTUnwrap(columns.first { $0.id == id }).get(rows[i]) }
         XCTAssertEqual(try of("ws", 0), .text("inbox"))
         XCTAssertEqual(try of("plan", 0), .text("2026-12-28"))
@@ -33,6 +33,23 @@ final class TaskTableTests: XCTestCase {
         let ctx = TableRules.ready(columns, rows, today: today) { $0 }
         let long = try XCTUnwrap(TaskTable.views.first { $0.id == "long" }).look
         XCTAssertEqual(TableRules.look(rows, long, ctx).rows.first?.id, "lab")
+    }
+
+    func testHoursTrackedCountWhatIsUnderATask() throws {
+        var s = Snapshot(root: URL(fileURLWithPath: "/tmp"))
+        let lab = task("lab") { $0.children = ["a"] }, a = task("a") { $0.parent = "lab"; $0.children = ["deep"] }
+        for t in [lab, a, task("deep") { $0.parent = "a" }, task("none")] { s.tasks[t.id] = t }
+        let log = [
+            TimeLog.Entry(task: "lab", start: "2026-12-24T10:00:00Z", end: "2026-12-24T11:00:00Z"),
+            TimeLog.Entry(task: "deep", start: "2026-12-24T12:00:00Z", end: "2026-12-24T12:20:00Z"),
+            TimeLog.Entry(task: "none", start: "2026-12-24T12:00:00Z", end: "2026-12-24T12:00:40Z"),
+        ]
+        let spent = TimeLog.byTask(log), rows = ["lab", "a", "none"].compactMap { s.tasks[$0] }.map { TaskTable.Row($0, in: s, today: today, spent: spent) }
+        let ctx = TableRules.ready(TaskTable.columns(rows, places: [], today: today), rows, today: today) { $0 }
+        let c = try XCTUnwrap(ctx.by["spent"])
+        XCTAssertEqual(rows.map(c.col.get), [.number(1.33), .number(0.33), .none])
+        XCTAssertEqual(rows.map { TableRules.text($0, c, ctx) }, ["1h 20m", "20m", ""])
+        XCTAssertTrue(c.col.hide, "it is picked in Columns, as on the laptop")
     }
 
     private let laptop = """

@@ -239,6 +239,11 @@ public enum TimeLog {
         all.filter(\.running).sorted { ($0.startDate ?? .distantPast) > ($1.startDate ?? .distantPast) }
     }
 
+    /// Seconds by the task they were tracked on, a running timer counted to `now`.
+    public static func byTask(_ all: [Entry], now: Date = Date()) -> [String: TimeInterval] {
+        all.reduce(into: [:]) { $0[$1.task, default: 0] += $1.seconds(now: now) }
+    }
+
     /// The app's day `iso` (from the day-start hour to the next one), local time.
     public static func dayRange(_ iso: String, startHour: Int = Days.dayStartHour) -> (Date, Date)? {
         guard let d = Days.date(iso), let a = Days.calendar.date(byAdding: .hour, value: startHour, to: d),

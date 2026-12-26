@@ -209,6 +209,28 @@ class TasksLookTests: XCTestCase {
         look("Cards") // (the look is remembered: the next test starts on the Cards)
     }
 
+    /// A task ticked from the wide table: its ring stands before its name, and the tap doesn't open it.
+    func testTickInTable() throws {
+        try XCTSkipIf(phone, "the iPhone has rows with their own ring")
+        openTasks(dark: false)
+        look("Table")
+        let ring = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-tick-'")).firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 10), "no ring in the table")
+        let id = String(ring.identifier.dropFirst("table-tick-".count)), mine = app.buttons["table-tick-\(id)"].firstMatch
+        shot("look-tasks-table-tick")
+        mine.tap()
+        // (a repeat is ticked for today and may stay)
+        let ticked = mine.waitForNonExistence(timeout: 8) || mine.label.hasPrefix("Mark not done")
+        XCTAssertTrue(ticked, "the task isn't ticked")
+        XCTAssertFalse(el("panel-title").exists, "the ring opened the task")
+        let undo = el("toast-undo-action")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        undo.tap()
+        let back = expectation(for: NSPredicate(format: "exists == true AND label BEGINSWITH 'Mark done'"), evaluatedWith: mine)
+        wait(for: [back], timeout: 10)
+        look("Cards") // (the look is remembered: the next test starts on the Cards)
+    }
+
     func testTasksLight() { run(dark: false) }
     func testTasksDark() { run(dark: true) }
 }

@@ -12,8 +12,11 @@ public enum TaskTable {
         let stepsLeft: Int?
         let partOf: String?
         let sometime: String?
+        /// minutes tracked on it and on what is under it
+        let tracked: Int
 
-        public init(_ t: NexusTask, in s: Snapshot, today: String) {
+        /// `spent`: the seconds tracked on each task (TimeLog.byTask)
+        public init(_ t: NexusTask, in s: Snapshot, today: String, spent: [String: TimeInterval] = [:]) {
             task = t
             done = t.isDone(on: today)
             when = TaskWhen.of(t, today: today)
@@ -21,6 +24,7 @@ public enum TaskTable {
             stepsLeft = kids.isEmpty ? nil : kids.filter { !$0.done }.count
             partOf = t.parent.flatMap { s.tasks[$0]?.title }
             sometime = t.sometime.flatMap { Sometime.read($0) }.map { Sometime.label($0, today: today) }
+            tracked = spent.isEmpty ? 0 : Int(s.withSubtasks(t.id).reduce(0) { $0 + (spent[$1] ?? 0) } / 60)
         }
         var status: String { done ? "done" : task.waitingOn != nil ? "waiting" : task.someday ? "someday" : "open" }
         /// its next planned day, else the last one that went by
@@ -69,6 +73,9 @@ public enum TaskTable {
             C("done", "Done on", .date, none: "Not done", hide: true, width: 110) { day($0.task.doneOn) },
             C("when", "When", .choice, options: when, hide: true, width: 120) { .text($0.when.rawValue) },
             C("sometime", "Sometime", .text, none: "No week or month", hide: true, width: 130) { some($0.sometime) },
+            C("spent", "Hours tracked", .number, hide: true, width: 110, label: { [TimeLog.spent(TimeInterval($0.tracked * 60))] }) {
+                number($0.tracked > 0 ? (Double($0.tracked) / 60 * 100).rounded() / 100 : nil)
+            },
             C("steps", "Steps left", .number, hide: true, width: 100) { number($0.stepsLeft.map { Double($0) }) },
             C("parent", "Part of", .text, hide: true, width: 180) { some($0.partOf) },
             C("by", "Added by", .text, none: "You", hide: true, width: 130) { some($0.task.by.map { ClaudeAsks.addedBy($0) }) },
