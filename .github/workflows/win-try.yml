@@ -17,7 +17,7 @@ jobs:
         shell: bash
         env:
           DEPLOY_KEY: ${{ secrets.NEXUS_DEPLOY_KEY }}
-          REF: 99b5f9cabcbce39af23872d32fcd15f52a99c3b2
+          REF: 59387a5c0015b9238efa1161787cfb47aab262ea
         run: |
           k="$RUNNER_TEMP/deploy"; k="${k//\\//}"; umask 077; printf '%s\n' "$DEPLOY_KEY" > "$k"
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$k.hosts"
@@ -31,7 +31,7 @@ jobs:
       - name: Try
         shell: bash
         working-directory: nexus
-        run: MSYS_NO_PATHCONV=1 node tools/client-ci.mjs run --what machine --only "cut,back" --to "Y0VlfhokUbXN7sPz4A7IggmpUonKKV4+Q+QJsiFRbAY=" --out ../sealed.bin 2> /dev/null
+        run: MSYS_NO_PATHCONV=1 node tools/client-ci.mjs run --what machine --only "back" --to "Y0VlfhokUbXN7sPz4A7IggmpUonKKV4+Q+QJsiFRbAY=" --out ../sealed.bin 2> /dev/null
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: sealed-try, path: sealed.bin, retention-days: 1, if-no-files-found: ignore }
