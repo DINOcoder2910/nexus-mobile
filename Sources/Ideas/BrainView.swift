@@ -105,28 +105,31 @@ struct BrainView: View {
     private var controls: some View {
         let row = wide ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 10))
         return row {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Kit.faint)
-                TextField(show == "topics" ? "Find a subject, person or topic" : "Find in your Brain", text: $find)
-                    .font(.nx(.body))
-                    .focused($finding)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("brain.find")
-                if !find.isEmpty {
-                    Button { find = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint).frame(width: 44, height: 44).contentShape(Rectangle())
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Kit.faint)
+                    TextField(show == "topics" ? "Find a subject, person or topic" : "Find in your Brain", text: $find)
+                        .font(.nx(.body))
+                        .focused($finding)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("brain.find")
+                    if !find.isEmpty {
+                        Button { find = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint).frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear")
+                        .accessibilityIdentifier("brain.find.clear")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear")
-                    .accessibilityIdentifier("brain.find.clear")
                 }
+                .padding(.leading, 14)
+                .frame(minHeight: 44)
+                .background(Kit.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(Rectangle())
+                .onTapGesture { finding = true }
+                if !wide { cardsWay }
             }
-            .padding(.leading, 14)
-            .frame(minHeight: 44)
-            .background(Kit.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .contentShape(Rectangle())
-            .onTapGesture { finding = true }
             Picker("Show", selection: $show) {
                 Text("Kept").tag("kept")
                 // pages kept with the Browser's Read later on the laptop (Dec 12 2026, its Brain filter 'later')
@@ -139,7 +142,14 @@ struct BrainView: View {
             .labelsHidden()
             .frame(maxWidth: wide ? (sources.isEmpty ? 380 : 460) : .infinity)
             .accessibilityIdentifier("brain.show")
+            if wide { cardsWay }
         }
+    }
+    /// The library: every card in a table, by tag (a page of its own, so not one of the switch's).
+    private var cardsWay: some View {
+        Button { (pushPage ?? { PagePushes.ask($0) })(.cards(.all)) } label: { Label("Cards", systemImage: "square.stack").frame(minHeight: 44) }
+            .buttonStyle(KitButtonStyle(small: true))
+            .accessibilityIdentifier("brain-cards")
     }
 
     /// The cluster the list is kept to, its page, and the way back to everything.

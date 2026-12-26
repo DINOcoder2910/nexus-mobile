@@ -76,5 +76,10 @@ extension TestHooks {
             let id: String = args[i + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { PagePushes.ask(.card(id)) }
         }
+        // `-NexusTestCardsPage <tag, or all>`: the library's page
+        if let i = args.firstIndex(of: "-NexusTestCardsPage"), args.indices.contains(i + 1) {
+            let tag: String = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { PagePushes.ask(.cards(tag == "all" ? .all : .tag(tag))) }
+        }
     }
 }

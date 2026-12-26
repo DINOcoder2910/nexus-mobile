@@ -618,6 +618,10 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("studio", "Studio", "film", .studio(""), sub: "launch films, ads and films from your laptop, to say yes to, share and trim", also: "video editor film cut trim comment ad ads advert storyboard launch") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
         if s.isDataFolder { place("books", "Books", "books.vertical", .books, sub: "your .epub books, where you stopped and what you highlighted", also: "epub ebook reader read reading shelf novel") }
+        if s.isDataFolder {
+            place("cards", "Cards", "square.stack", .cards(.all), sub: "every card of your Brain, by tag", also: "card library notes tags database table")
+            for t in CardStore.tagNames(store.folder) { place("cards-\(t)", t, "tag", .cards(.tag(t)), sub: "Cards · a tag") }
+        }
         if !IAFacts.all(store).isEmpty { place("ias", "IAs", "text.book.closed", .ias, sub: "each IA's feedback, words and dates", also: "internal assessment teacher comments") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")

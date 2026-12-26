@@ -201,7 +201,7 @@ struct CardPage: View {
     /// every board but those it is on already
     private var boards: [CardBoardPicker.Row] {
         let on = Set(model.boards.map(\.path))
-        return Notebook.list(store.folder).flatMap { nb in nb.allBoards.map { CardBoardPicker.Row(id: $0.board.path, name: $0.board.name, place: $0.place) } }.filter { !on.contains($0.id) }
+        return CardBoardPicker.Row.all(store).filter { !on.contains($0.id) }
     }
 }
 
