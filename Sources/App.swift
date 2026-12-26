@@ -675,6 +675,7 @@ struct RootView: View {
                     }
                     .overlay(alignment: .trailing) { dockAndFloat(geo.size) }
                     .modifier(TabDropPage(tabs: tabs, place: placeTab))
+                    .environment(\.besideTab, tabs.tab(tabs.beside) != nil)
                 }
             }
         }

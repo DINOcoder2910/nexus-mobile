@@ -125,6 +125,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var viewingDraft: [String: String] = [:]
     /// The block open in the Writing view (full screen), if any.
     weak var writingFull: WritingSession?
+    /// The Writing view when it is open in this board's own pane (Side by side), not over the whole screen.
+    weak var writingPane: WritingViewController?
+    /// Something is open over the board: a sheet, or the Writing view in its pane.
+    var covered: Bool { presentedViewController != nil || writingPane != nil }
     /// Where each comment's bubble is drawn (board units), for taps and selection.
     var markBoxes: [String: CGRect] = [:]
     /// The user's tasks, for "Add a Nexus task" from typed words.
@@ -379,7 +383,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         HangWatch.note("board: view will disappear")
-        if presentedViewController == nil { endWriting() }
+        if presentedViewController == nil {
+            endWriting()
+            writingPane?.close()
+        }
         cancelSpaceDrag()
         rememberPlace()
         tutorBoardClosing()
@@ -803,9 +810,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// Another device (sync) or app wrote the board: read it again, unless something here isn't saved yet (that wins on the next save).
     func checkOutside() {
         // the pens file changed (the laptop, or another board here): the bar and the tool in hand take it in
-        if presentedViewController == nil, !penDown, BoardTools.shared.refresh(pensRoot) { toolChanged() }
+        if !covered, !penDown, BoardTools.shared.refresh(pensRoot) { toolChanged() }
         pensProbe()
-        guard !opening, !inkComing, !rereading, !dirty, saveJob == nil, presentedViewController == nil, !penDown, spaceLive == nil else { return }
+        guard !opening, !inkComing, !rereading, !dirty, saveJob == nil, !covered, !penDown, spaceLive == nil else { return }
         let now = fileStamps()
         guard now != stamps else { return }
         if takeOutsideWords(now) { return } // only words changed (the laptop typing): the ink and its undo stay as they are
