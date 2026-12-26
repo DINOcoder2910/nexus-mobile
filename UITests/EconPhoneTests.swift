@@ -1,4 +1,4 @@
-// covers: Sources/Study/{EconPaper1,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Study/{EconPaper1,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/{SharedBackend,GradesTable}.swift, @rustcore
 import XCTest
 
 /// EconTests on the iPhone (Dec 3 2026): Economics' page from More › Study, an answer marked, a diagram against its model, then the
@@ -153,9 +153,16 @@ final class EconPhoneTests: XCTestCase {
         while !grades.isHittable && swipes < 3 { grades.swipeLeft(); swipes += 1 }
         grades.tap()
         XCTAssertTrue(el("grades-period-card").waitForExistence(timeout: 15), "the grades didn't open")
-        el("grades-item").tap()
+        let item = el("grades-item") // under the grades and the table's strip of views
+        for _ in 0..<5 where !(item.exists && item.isHittable) { app.swipeUp(velocity: .slow) }
+        item.tap()
         XCTAssertTrue(el("grades-teacher").waitForExistence(timeout: 5), "the item didn't open")
         sleep(1)
         shot("phone-grades-\(mode)")
+        let weakest = app.buttons["table-view-weakest"].firstMatch
+        for _ in 0..<5 where !(weakest.exists && weakest.isHittable) { app.swipeDown(velocity: .slow) }
+        weakest.tap()
+        XCTAssertTrue(weakest.isSelected, "Weakest first wasn't picked")
+        shot("phone-grades-weakest-\(mode)")
     }
 }
