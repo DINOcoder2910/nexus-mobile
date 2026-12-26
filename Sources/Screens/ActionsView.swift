@@ -20,6 +20,8 @@ struct ActionsView: View {
         let canUndo: Bool
         /// a Nexus update: a feature this device gained that day (no Undo, no time)
         var update = false
+        /// what sync put right by itself when a file changed on two devices at once (undone on the laptop, whose trash has both versions)
+        var sync = false
     }
     enum Show: String, CaseIterable { case all = "All", you = "You", claude = "Claude", nexus = "Nexus updates" }
     struct Day: Identifiable {
@@ -30,6 +32,7 @@ struct ActionsView: View {
     /// the kind to show first (Settings › Claude's What Claude did opens on Claude)
     var start: Show = .all
     @State private var items: [Item]?
+    @State private var fixes: [Item] = []
     @State private var total = 0
     @State private var limit = 100
     @State private var show: Show?
@@ -45,7 +48,7 @@ struct ActionsView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("actions-show")
             } footer: {
-                Text("What you did on any device, what Claude did, and each Nexus update. Undo puts back just that one change; if you changed the same thing again since, it says so and leaves it.")
+                Text("What you did on any device, what Claude did, what sync put right by itself, and each Nexus update. Undo puts back just that one change; if you changed the same thing again since, it says so and leaves it. Sync's own fixes are undone on the laptop.")
             }
             if let note { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
             if items == nil {
@@ -75,7 +78,8 @@ struct ActionsView: View {
         if s != .all { return acts }
         // beside the actions: the updates in the same stretch of days (all of the last month when every action is shown)
         let oldest = total > (items?.count ?? 0) ? acts.last?.t ?? "" : ""
-        return (acts + ups.filter { $0.t >= oldest }).sorted { Self.date($0.t) > Self.date($1.t) }
+        let since: Date = oldest.isEmpty ? .distantPast : Self.date(oldest)
+        return (acts + ups.filter { $0.t >= oldest } + fixes.filter { Self.date($0.t) >= since }).sorted { Self.date($0.t) > Self.date($1.t) }
     }
 
     /// the features this device gained in the last month, each a row on the day it shipped
@@ -146,7 +150,7 @@ struct ActionsView: View {
 
     private func who(_ r: Item) -> some View {
         Label { Text(r.device) } icon: {
-            if r.claude { Image(systemName: "sparkles") } else if r.update { Image(systemName: "paperplane") }
+            if r.claude { Image(systemName: "sparkles") } else if r.update { Image(systemName: "paperplane") } else if r.sync { Image(systemName: "arrow.triangle.2.circlepath") }
         }
         .labelStyle(.titleAndIcon)
         .font(.nx(.caption)).foregroundStyle(r.claude ? Color.accentColor : .secondary)
@@ -187,6 +191,10 @@ struct ActionsView: View {
 
     private func load() async {
         guard store.snapshot.isDataFolder else { items = []; return }
+        // (sync's own fixes, under All: Settings › Sync's Fixed by itself)
+        fixes = await SyncFixesSection.load(folder: store.folder, limit: 30).map {
+            Item(id: "fix:" + $0.id, t: $0.at, device: "Sync", words: $0.words, claude: false, task: "", undone: $0.undone, canUndo: false, sync: true)
+        }
         do {
             let v = try await Task.detached(priority: .userInitiated) { [folder = store.folder, limit] in
                 try SharedBackend.shared.call("actions", [("limit", .number(Double(limit)))], folder: folder)

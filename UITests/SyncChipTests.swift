@@ -1,4 +1,4 @@
-// covers: Sources/Sync/**, Sources/Screens/SyncSettings.swift, NC/Sync*.swift, Sources/Boards/BoardController+Live.swift, NC/{LiveBoard,HandwritingShare}.swift
+// covers: Sources/Sync/**, Sources/Screens/{SyncSettings,ActionsView}.swift, NC/Sync*.swift, Sources/Boards/BoardController+Live.swift, NC/{LiveBoard,HandwritingShare}.swift
 import XCTest
 
 /// The sync chip (the Nexus repo's docs/sync.md "The sync chip"): at the foot of the iPad's sidebar and on top of the iPhone's More,
@@ -207,6 +207,20 @@ final class SyncChipTests: SyncChipChecks {
     func testAFileTooBigForTheHub() { checkTooBig() }
     func testConflictsFixedByThemselves() { checkFixedByItself() }
     func testTheSyncViewShowsWhatsMoving() { checkWhatsMoving() }
+
+    /// History (the sidebar foot's clock) has what sync put right by itself too, under All alone. Screenshot "sync-fixed-history".
+    func testHistoryHasSyncsOwnFixes() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("fixed")
+        let history = app.buttons["sidebar-history"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 20), "no History icon at the sidebar's foot")
+        history.tap()
+        let fix = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'item by item'")).firstMatch
+        XCTAssertTrue(fix.waitForExistence(timeout: 15), "History doesn't list what sync fixed by itself")
+        shot("sync-fixed-history")
+        app.buttons["Claude"].firstMatch.tap()
+        XCTAssertTrue(fix.waitForNonExistence(timeout: 10), "sync's fixes are nobody's: none under Claude")
+    }
 }
 
 /// The iPhone's chip, on top of More.
