@@ -132,7 +132,8 @@ class QueriesTests: XCTestCase {
         let minutes = app.textFields["query-call-minutes"].firstMatch
         reveal(minutes, in: "query-status")
         minutes.tap()
-        minutes.typeText("12")
+        // (Return puts the number pad away: it covers Add to the log on the iPad, and the sheet is already at its end)
+        minutes.typeText("12\n")
         press("query-call-save")
         waitNote("Logged a call")
         XCTAssertTrue(el("query-status").label.contains("Called today"), "her status: \(el("query-status").label)")
