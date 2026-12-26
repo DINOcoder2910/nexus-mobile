@@ -14,6 +14,7 @@ struct ClientMapView: View {
     @State private var map: ClientMap?
     @State private var began = false
     @State private var piece: ClientMap.Piece?
+    @State private var width: CGFloat = 0
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -31,6 +32,7 @@ struct ClientMapView: View {
                 .padding(.horizontal, 16).padding(.top, pushed ? 0 : 12).padding(.bottom, 80)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .accessibilityIdentifier("client-map")
         }
         .background(Kit.page)
@@ -56,14 +58,24 @@ struct ClientMapView: View {
     }
 
     /// side by side on the iPad, one under the other on the iPhone
-    private var columns: [GridItem] {
-        Device.isPhone ? [GridItem(.flexible(), alignment: .top)] : [GridItem(.adaptive(minimum: 280), spacing: 12, alignment: .top)]
+    private var columns: Int { Device.isPhone ? 1 : max(1, Int((width - 32 + 12) / (280 + 12))) }
+
+    /// Cards in columns, each under the one above it whatever its neighbour's height. Plain stacks, not a lazy grid: a lazy grid measuring
+    /// cards of wrapped chips let them go and took them back without end, and the app froze.
+    private func cards<T: Identifiable, C: View>(_ all: [T], @ViewBuilder card: @escaping (T) -> C) -> some View {
+        let n: Int = min(columns, max(1, all.count))
+        return HStack(alignment: .top, spacing: 12) {
+            ForEach(0..<n, id: \.self) { col in
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(stride(from: col, to: all.count, by: n).map { all[$0] }) { card($0) }
+                }
+                .frame(maxWidth: .infinity, alignment: .top)
+            }
+        }
     }
 
     @ViewBuilder private func page(_ m: ClientMap, _ proxy: ScrollViewProxy) -> some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-            ForEach(m.screens) { s in card(s, m, proxy).id(s.id) }
-        }
+        cards(m.screens) { s in card(s, m, proxy).id(s.id) }
         let round = m.pieces.filter(\.everywhere)
         if !round.isEmpty {
             heading("On every page")
@@ -71,9 +83,7 @@ struct ClientMapView: View {
         }
         if !m.shared.isEmpty {
             heading("Shared parts")
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                ForEach(m.shared) { p in shared(p) }
-            }
+            cards(m.shared) { p in shared(p) }
         }
     }
 

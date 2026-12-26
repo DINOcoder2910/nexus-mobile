@@ -384,6 +384,11 @@ class ClientsTests: XCTestCase {
             let row = app.buttons[name].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5), "the course isn't in the menu")
             row.tap()
+            // the first test on a cold simulator: the tap can land while the menu is still opening, and picks nothing
+            if !app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8) {
+                if !row.exists { choice.tap() }
+                if row.waitForExistence(timeout: 5) { row.tap() }
+            }
         }
         XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8), "the course's card isn't after its days")
         XCTAssertTrue(last.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.label)
