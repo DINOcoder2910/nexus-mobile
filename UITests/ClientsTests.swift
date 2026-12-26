@@ -229,7 +229,10 @@ class ClientsTests: XCTestCase {
         press("client-piece-done", "no Done")
         XCTAssertTrue(button("client-piece-done").waitForNonExistence(timeout: 8), "the piece didn't close")
         let table = piece("client-map-shared-table")
-        for _ in 0..<14 where !(table.exists && table.frame.maxY < app.windows.firstMatch.frame.maxY - 90) { drag(up: true) }
+        // on the iPad the map is the column at the right: a drag in the middle would scroll the list of clients
+        let foot = app.windows.firstMatch.frame.maxY - (phone ? 90 : 60)
+        for _ in 0..<14 where !(table.exists && table.frame.maxY < foot) { drag(up: true, x: phone ? 0.5 : 0.75) }
+        XCTAssertTrue(table.exists && table.frame.maxY < foot, "the shared parts didn't scroll into view")
         XCTAssertTrue(words("version 1, behind").exists, "it doesn't say Northgate is behind")
         XCTAssertTrue(words("New in version 2").exists, "it doesn't say what is new")
         shot("43-map-shared")
@@ -384,11 +387,6 @@ class ClientsTests: XCTestCase {
             let row = app.buttons[name].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5), "the course isn't in the menu")
             row.tap()
-            // the first test on a cold simulator: the tap can land while the menu is still opening, and picks nothing
-            if !app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8) {
-                if !row.exists { choice.tap() }
-                if row.waitForExistence(timeout: 5) { row.tap() }
-            }
         }
         XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8), "the course's card isn't after its days")
         XCTAssertTrue(last.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.label)
@@ -411,9 +409,9 @@ class ClientsTests: XCTestCase {
     }
 
     /// Scrolls what Activity is in: the sheet, or the column at the right of a wide window.
-    private func drag(up: Bool) {
+    private func drag(up: Bool, x at: CGFloat = 0.5) {
         let w = app.windows.firstMatch
-        let x = piece("client-activity").exists ? (piece("client-activity").frame.midX - w.frame.minX) / w.frame.width : 0.5
+        let x = piece("client-activity").exists ? (piece("client-activity").frame.midX - w.frame.minX) / w.frame.width : at
         w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.75 : 0.5))
             .press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.5 : 0.75)))
     }
