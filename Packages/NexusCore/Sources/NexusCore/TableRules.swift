@@ -37,6 +37,7 @@ public struct DataColumn<Row>: Identifiable {
     public let get: (Row) -> TableValue
     /// the choices in their own order; left out, they are read from the rows (`label` says their names)
     public var options: [TableOption]?
+    /// (a number's are how it is said: "9:30am", "1h 20m")
     public var label: ((Row) -> [String]?)?
     /// the words for empty, as a group's heading ("No date")
     public var none: String?
@@ -362,7 +363,7 @@ public enum TableRules {
         switch v {
         case .bool(let b): return b ? "Yes" : ""
         case .many(let l): return l.compactMap { c.option($0)?.name }.filter { !$0.isEmpty }.joined(separator: ", ")
-        case .number(let n): return JSONValue.format(n)
+        case .number(let n): return c.col.label?(row)?.first ?? JSONValue.format(n)
         case .text(let s): return c.col.kind == .date ? ctx.day(s) : c.at != nil ? c.option(s)?.name ?? "" : s
         case .none: return ""
         }
