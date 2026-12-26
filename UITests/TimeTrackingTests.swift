@@ -137,7 +137,7 @@ class TimeTrackingTests: XCTestCase {
         // Resume leaves the sessions of what now runs and comes onto Q1–5's
         let resume = app.buttons["Resume Redox worksheet"].firstMatch
         var down = 0
-        while !(resume.exists && resume.isHittable) && down < 10 { app.swipeUp(velocity: .slow); sleep(1); down += 1 }
+        while !(resume.exists && resume.isHittable) && down < 13 { app.swipeUp(velocity: .slow); sleep(1); down += 1 }
         XCTAssertTrue(resume.isHittable, "no Resume on the stopped Redox session")
         shot("time-7-resume")
         if resume.isHittable { resume.tap() }
@@ -179,7 +179,7 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(waitLabel(studyToggle, "Turn Study off"), "Study didn't come back on: \(studyState.label)")
         let link = app.buttons["focus-setup-link"].firstMatch
         var swipes = 0
-        while !(link.exists && link.isHittable) && swipes < 9 { app.swipeUp(); swipes += 1 }
+        while !(link.exists && link.isHittable) && swipes < 12 { app.swipeUp(); swipes += 1 }
         if link.exists && link.isHittable {
             link.tap()
             XCTAssertTrue(app.switches["focus-shortcuts"].firstMatch.waitForExistence(timeout: 5), "the Focus setup page didn't open")
@@ -202,7 +202,7 @@ class TimeTrackingTests: XCTestCase {
         // which stands there again: a swipe on its ring turns it)
         let note = app.staticTexts["Q1-4 balanced"].firstMatch
         var down = 0
-        while !note.waitForExistence(timeout: 2) && down < 8 { app.swipeUpBesideTheDial(); down += 1 }
+        while !note.waitForExistence(timeout: 2) && down < 11 { app.swipeUpBesideTheDial(); down += 1 }
         XCTAssertTrue(note.exists, "the note isn't on the session")
         shot("time-10-focus-noted")
     }

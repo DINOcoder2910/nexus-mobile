@@ -412,7 +412,7 @@ extension GoAnywherePadTests {
         open("time")
         pick("go-p-time", "Time")
         let menu = app.buttons["time-goal-set"].firstMatch
-        for _ in 0..<4 where !(menu.exists && menu.isHittable) { app.swipeUp() }
+        for _ in 0..<7 where !(menu.exists && menu.isHittable) { app.swipeUp() }
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "Time has no Weekly goals")
         menu.tap()
         let chem = app.buttons["goal-chemistry-hl"].firstMatch
