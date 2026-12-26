@@ -322,8 +322,8 @@ public struct MoneyTried: Equatable, Sendable {
         if n("written") > 0 { out.append("\(n("written")) written") }
         if n("written") > 0 || n("sent") > 0 { out.append("\(n("sent")) sent") }
         if n("sent") > 0 { out.append("\(n("replied")) wrote back"); out.append(Self.good(n("good"))) }
-        if n("won") > 0 { out.append("\(n("won")) won") }
-        if n("paid") > 0 { out.append("\(n("paid")) paid") }
+        if n("won") > 0 { out.append("\(n("won")) said yes") }
+        if n("paid") > 0 { out.append("\(MoneyMap.rupees(n("paid"))) paid") }
         return out
     }
 
