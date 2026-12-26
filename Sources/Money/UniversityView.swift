@@ -109,11 +109,16 @@ private struct UniFigure: View {
             .foregroundStyle(bad ? Theme.late : Kit.ink)
             .focused($typing)
             .onSubmit { typing = false }
-            .onChange(of: typing) { _, on in if !on { keep() } }
+            .onChange(of: typing) { _, on in if on { pickAll() } else { keep() } }
             .onChange(of: shown, initial: true) { _, now in if !typing { text = now } }
             .accessibilityLabel(label)
             .accessibilityHint(bad ? "A number, with $ or ₹ in front if you like" : "")
             .accessibilityIdentifier(id)
+    }
+
+    /// the old figure is picked as he taps it, so typing puts the new one in its place: a tap at its front left "250" before "300"
+    private func pickAll() {
+        DispatchQueue.main.async { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
     }
 
     private func keep() {
@@ -275,6 +280,7 @@ private struct UniBudget: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(h.figure).font(.nx(.largeTitle, .semibold)).monospacedDigit().foregroundStyle(h.over ? Theme.late : Kit.ink)
+                    .lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
                 Text(h.words).font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
             .fixedSize(horizontal: false, vertical: true)

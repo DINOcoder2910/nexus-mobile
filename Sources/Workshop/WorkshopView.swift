@@ -189,7 +189,9 @@ extension NexusStore {
     }
 
     /// A change to one build (`file`: what it writes, in the data folder): written, told to sync, and offered with Undo.
-    @discardableResult
+    /// On the main actor: the store is no actor's, so after the wait the rest ran on any thread, and a screen could miss the new list
+    /// or never show the bar with Undo (UniversityMoneyTests, Dec 26 2026).
+    @MainActor @discardableResult
     func changeBuild(_ cmd: String, _ args: [(String, JSONValue)], file: String) async -> Bool {
         do {
             let r = try await workshop(cmd, args)
