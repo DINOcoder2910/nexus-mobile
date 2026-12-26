@@ -372,14 +372,13 @@ public struct MoneyTried: Equatable, Sendable {
         public var id: String { stream.id }
     }
 
-    /// every open Go or Check stream and every one with anything tried, the last touched first
+    /// every stream with anything tried: the ones companies were written to about first, then the last touched
     public func trying(_ streams: [MoneyMap.Stream]) -> [Trying] {
         let all: [(Trying, Bool)] = streams.compactMap { s in
             let t = of(s.id)
-            let active = !t.isEmpty
-            guard active || (s.open && (s.verdict == .go || s.verdict == .check)) else { return nil }
+            guard !t.isEmpty else { return nil }
             let last = (t.emails.map(\.last) + t.entries.map { Moment(day: $0.day) }).max() ?? Moment()
-            return (Trying(stream: s, line: t.line, last: last), active)
+            return (Trying(stream: s, line: t.line, last: last), !t.emails.isEmpty)
         }
         return all.enumerated().sorted { a, b in
             if a.element.1 != b.element.1 { return a.element.1 }
@@ -391,8 +390,8 @@ public struct MoneyTried: Equatable, Sendable {
     private var line: String {
         let sent = emails.filter(\.isSent).count
         if sent > 0 { return "\(sent) sent, \(Self.good(emails.filter { $0.tone == .good }.count))" }
-        if let new = newest.first(where: { !$0.text.isEmpty }) { return new.text }
-        return emails.isEmpty ? "Nothing tried yet" : "\(emails.count) written, not sent yet"
+        if !emails.isEmpty { return "\(emails.count) \(emails.count == 1 ? "email" : "emails") written, none sent yet" }
+        return newest.first { !$0.text.isEmpty }?.text ?? "Nothing tried yet"
     }
 
     /// the entries, the newest first

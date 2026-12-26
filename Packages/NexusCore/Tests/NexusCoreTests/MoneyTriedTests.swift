@@ -50,8 +50,8 @@ final class MoneyTriedTests: XCTestCase {
                     MoneyMap.Stream(id: "go", title: "Go", verdict: .go), MoneyMap.Stream(id: "cut", title: "Cut", verdict: .go, state: "cut", open: false),
                     MoneyMap.Stream(id: makers, title: "Pages", verdict: .check), MoneyMap.Stream(id: "festival-games-for-sweet-and", title: "Games", verdict: .go)]
         let rows = try tried(entries).trying(list)
-        XCTAssertEqual(rows.map(\.id), ["guides", makers, "festival-games-for-sweet-and", "go"])
-        XCTAssertEqual(rows.map(\.line), ["A5 sells best", "5 sent, 1 good reply", "1 written, not sent yet", "Nothing tried yet"])
+        XCTAssertEqual(rows.map(\.id), [makers, "festival-games-for-sweet-and", "guides"], "nothing tried, not listed")
+        XCTAssertEqual(rows.map(\.line), ["5 sent, 1 good reply", "1 email written, none sent yet", "A5 sells best"])
     }
 
     func testMessages() throws {
