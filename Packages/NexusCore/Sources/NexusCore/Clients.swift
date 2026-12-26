@@ -51,6 +51,8 @@ public struct Client: Equatable, Sendable, Identifiable {
     public var access: ClientAccess
     /// what people ask for and his news, where the laptop keeps a board (the Community)
     public var board: ClientBoard?
+    /// What the laptop has ready to send. Nil when it says nothing.
+    public var ready: ClientReady?
     public var unread: Int { people.reduce(0) { $0 + $1.unread } }
     /// unread words, people asking to come in, and fixes that wait on him
     public var badge: Int { unread + access.asks.count + requests.ready + requests.stuck }
@@ -197,6 +199,8 @@ public struct ClientUpdate: Equatable, Sendable, Identifiable {
     public var at: String
     public var sentAt: String?
     public var size: Int?
+    /// of its installer, which a press to offer it names
+    public var sha256: String?
     /// Saved as a file he gives by hand: no app is offered it.
     public var byHand: Bool
     public var withdrawn: Bool
@@ -357,8 +361,10 @@ public struct ClientRequest: Equatable, Sendable, Identifiable {
         public var checks: String
         /// What Claude is doing now (the laptop keeps this to itself most of the time).
         public var step: String?
+        /// The change that was made, which a press to ship it names.
+        public var commit: String?
         /// There is a change made that can be tried and shipped.
-        public var made: Bool
+        public var made: Bool { commit != nil }
         /// What he asked to change after looking, the latest last.
         public var asked: [String]
     }
@@ -728,7 +734,7 @@ public enum Clients {
                           newestMac: newest(updates, .macos), newestWindows: newest(updates, .windows), requests: counts,
                           access: ClientAccess(client: id, head: head, access: Self.object(dir.appendingPathComponent("access.json")), came: Self.object(dir.appendingPathComponent("came.json")),
                                                features: Self.object(dir.appendingPathComponent("features.json"))),
-                          board: board(devices))
+                          board: board(devices), ready: ClientReady(Self.object(dir.appendingPathComponent("ready.json"))))
         }
 
         func board(_ devices: [(person: String, all: [(id: String, said: JSONValue)])]) -> ClientBoard? {
@@ -771,7 +777,7 @@ public enum Clients {
                     }
                 }
                 return ClientUpdate(version: version, system: system, os: ClientOS(rawValue: system), title: str(u, "title"), note: str(u, "note"),
-                                    people: (u["for"]?.array ?? []).compactMap(\.string), at: str(u, "at"), sentAt: some(u, "sentAt"), size: whole(u, "size"),
+                                    people: (u["for"]?.array ?? []).compactMap(\.string), at: str(u, "at"), sentAt: some(u, "sentAt"), size: whole(u, "size"), sha256: some(u, "sha256"),
                                     byHand: str(u, "how") == "file", withdrawn: u["withdrawn"]?.bool == true,
                                     state: some(u, "state").map { ClientUpdate.State(rawValue: $0) ?? .other }, why: some(u, "why"), has: has)
             }
@@ -848,7 +854,7 @@ public enum Clients {
                 let f = w["fix"]
                 let fix = f?.object == nil ? nil : ClientRequest.Fix(title: str(f, "title"), summary: str(f, "summary"), reply: str(f, "reply"),
                                                                      files: (f?["files"]?.array ?? []).compactMap(\.string), checks: checkWords(f?["checks"]), step: some(f, "step"),
-                                                                     made: some(f, "commit") != nil, asked: (f?["more"]?.array ?? []).compactMap { some($0, "text") })
+                                                                     commit: some(f, "commit"), asked: (f?["more"]?.array ?? []).compactMap { some($0, "text") })
                 let group: ClientRequest.Group, status: String
                 switch state {
                 case .asked:

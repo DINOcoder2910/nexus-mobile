@@ -86,7 +86,7 @@ public enum ClientsSample {
 
         func update(_ version: String, _ os: String, _ title: String, _ note: String, _ minutes: Double) -> JSONValue {
             o(("version", s(version)), ("os", s(os)), ("title", s(title)), ("note", s(note)), ("for", .array([s("*")])), ("at", s(at(minutes))), ("size", .number(48_234_496)),
-              ("how", s("link")), ("state", s("sent")), ("sentAt", s(at(minutes - 1))))
+              ("sha256", s(String(repeating: os == "macos" ? "1a" : "2b", count: 32))), ("how", s("link")), ("state", s("sent")), ("sentAt", s(at(minutes - 1))))
         }
         func computer(_ os: String, _ osVersion: String, _ version: String, _ seen: Double, _ startMs: Double, _ errors: Double, _ update: JSONValue) -> JSONValue {
             o(("version", s(version)), ("os", s(os)), ("osVersion", s(osVersion)), ("seen", s(at(seen))), ("startMs", .number(startMs)), ("errors", .number(errors)), ("updateState", update), ("statusAt", s(at(seen))))
@@ -139,8 +139,16 @@ public enum ClientsSample {
                 feature("in:Orders", "Orders", "Every order, by branch").setting("always", .bool(true)), feature("in:Stores", "Stores", "Who runs each one").setting("always", .bool(true)).setting("also", s("shops")),
             ])))])))
 
+        // 1.4.0 lies ready on the laptop for both systems
+        func installer(_ os: String, _ sha: String) -> JSONValue { o(("os", s(os)), ("size", .number(49_102_848)), ("sha256", s(String(repeating: sha, count: 32)))) }
+        let ready = o(("format", num(1)), ("at", s(at(20))),
+                      ("builds", .array([o(("version", s("1.4.0")), ("builtAt", s(at(20))), ("commit", s(String(repeating: "7c", count: 20))), ("title", s("Orders open faster")),
+                                           ("note", s("Orders open at once, and the list keeps its place.")), ("files", .array([installer("macos", "3c"), installer("windows", "4d")])))])),
+                      ("making", .null), ("problem", .null))
+
         return ([
             "\(base)/client.json": head.pretty + "\n",
+            "\(base)/ready.json": ready.pretty + "\n",
             "\(base)/access.json": access.pretty + "\n",
             "\(base)/came.json": there.text + "\n",
             "\(base)/features.json": features.pretty + "\n",
