@@ -17,6 +17,12 @@ public struct CardNote: Equatable, Hashable, Identifiable, Sendable {
     /// a picture in the data folder
     public var pic: String?
     public var url: String?
+    /// something to watch, hear or read (SourceCard.swift): its kind, who it is by, its seconds, an episode's own sound, the place in words
+    public var kind: String?
+    public var by: String?
+    public var length: Double?
+    public var sound: String?
+    public var place: String?
     /// on how many boards it is (nil: not asked for, or still being read)
     public var boards: Int?
     public var missing: Bool
@@ -25,10 +31,12 @@ public struct CardNote: Equatable, Hashable, Identifiable, Sendable {
 
     public init(id: String, path: String, title: String, text: String = "", topics: [String] = [], source: String? = nil, page: Int? = nil,
                 at: Double? = nil, mark: String? = nil, color: String? = nil, pic: String? = nil, url: String? = nil, boards: Int? = nil,
-                missing: Bool = false, other: String? = nil) {
+                missing: Bool = false, other: String? = nil, kind: String? = nil, by: String? = nil, length: Double? = nil, sound: String? = nil,
+                place: String? = nil) {
         self.id = id; self.path = path; self.title = title; self.text = text; self.topics = topics; self.source = source; self.page = page
         self.at = at; self.mark = mark; self.color = color; self.pic = pic; self.url = url; self.boards = boards; self.missing = missing
         self.other = other
+        self.kind = kind; self.by = by; self.length = length; self.sound = sound; self.place = place
     }
 
     /// From `cardNotes`, `cardNew`, `cardSave` and `cardsFrom`; a `cards` row has `excerpt` in place of `text`.
@@ -39,7 +47,8 @@ public struct CardNote: Equatable, Hashable, Identifiable, Sendable {
         self.init(id: s("id") ?? "", path: s("path") ?? "", title: s("title") ?? "", text: s("text") ?? s("excerpt") ?? "",
                   topics: (v["topics"]?.array ?? []).compactMap(\.string), source: s("source"), page: v["page"]?.number.map { Int($0) },
                   at: v["at"]?.number, mark: s("mark"), color: s("color"), pic: pic, url: s("url"),
-                  boards: v["boards"]?.number.map { Int($0) }, missing: v["missing"]?.bool == true, other: s("other"))
+                  boards: v["boards"]?.number.map { Int($0) }, missing: v["missing"]?.bool == true, other: s("other"),
+                  kind: s("kind"), by: s("by"), length: v["length"]?.number, sound: s("sound"), place: s("where"))
     }
 
     static let pictures: Set<String> = ["jpg", "jpeg", "png", "webp", "gif", "heic"]
@@ -54,6 +63,7 @@ public struct CardNote: Equatable, Hashable, Identifiable, Sendable {
         } else if (1...5).contains((name as NSString).pathExtension.count) {
             name = (name as NSString).deletingPathExtension
         }
+        if let place { return isWeb(s) ? "\(place), \(name)" : "\(name), \(place)" }
         if let page { return "\(name), page \(page)" }
         if let at { return "\(name), \(Self.clock(at))" }
         return name
