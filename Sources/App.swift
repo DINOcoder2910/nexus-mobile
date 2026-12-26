@@ -257,6 +257,8 @@ enum Screen: Hashable, Codable {
     case bankSet(String, String)
     /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
     case courses
+    /// Courses › From a syllabus: a university course made from its syllabus, checked first (Sources/Study/SyllabusView.swift, Dec 26 2026)
+    case syllabus
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
     case exams
     /// Habits: a few habits for a healthy day, streaks and goals, sleep beside the hours studied (Sources/Habits; backend habits.rs)
@@ -1196,7 +1198,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .brainHub, .brainTopic, .brainMap: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .syllabus, .brainHub, .brainTopic, .brainMap: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1242,6 +1244,7 @@ struct RootView: View {
         case .bankSet(let id, _): return (store.workstream(id).map { "a practice set in \($0.name)'s question bank" } ?? id)
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
+        case .syllabus: return "From a syllabus (a university course made from its syllabus)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
@@ -1463,6 +1466,7 @@ struct RootView: View {
             case .bankSet(let id, let set): BankSetView(workstreamId: id, set: set)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
+            case .syllabus: SyllabusView()
             case .exams: ExamsView()
             case .habits: HabitsView(go: go)
             case .stickyNotes: StickyNotesView()

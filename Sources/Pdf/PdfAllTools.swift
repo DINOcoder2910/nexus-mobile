@@ -13,7 +13,7 @@ struct PdfAllTools: View {
     @Environment(\.dismiss) private var dismiss
 
     enum Kind: String, Hashable, CaseIterable {
-        case ocr, export, compress, protect, unlock, redact, scrub, signatures, ask, translate, cards, aloud, reflow, compare, access
+        case ocr, export, compress, protect, unlock, redact, scrub, signatures, ask, translate, cards, aloud, reflow, compare, access, syllabus
 
         var title: String {
             switch self {
@@ -32,6 +32,7 @@ struct PdfAllTools: View {
             case .reflow: return "Reading view"
             case .compare: return "Compare"
             case .access: return "Accessibility check"
+            case .syllabus: return "Make a course from it"
             }
         }
         var line: String {
@@ -51,6 +52,7 @@ struct PdfAllTools: View {
             case .reflow: return "Just the text, as big as you like"
             case .compare: return "What changed from the saved file or another PDF"
             case .access: return "Tags, language, title, text, form names"
+            case .syllabus: return "A university syllabus: its units, deadlines and grading"
             }
         }
         var icon: String {
@@ -70,6 +72,7 @@ struct PdfAllTools: View {
             case .reflow: return "text.justify.left"
             case .compare: return "arrow.left.arrow.right"
             case .access: return "accessibility"
+            case .syllabus: return "graduationcap"
             }
         }
     }
@@ -79,7 +82,7 @@ struct PdfAllTools: View {
             List {
                 Section("Convert") { ForEach([Kind.ocr, .export, .compress], id: \.self, content: row) }
                 Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .signatures], id: \.self, content: row) }
-                Section("Claude and reading") { ForEach([Kind.ask, .translate, .cards, .aloud, .reflow, .compare, .access], id: \.self, content: row) }
+                Section("Claude and reading") { ForEach([Kind.ask, .translate, .cards, .aloud, .reflow, .compare, .access, .syllabus], id: \.self, content: row) }
             }
             .navigationTitle("All tools")
             .navigationBarTitleDisplayMode(.inline)
@@ -129,6 +132,7 @@ struct PdfAllTools: View {
         case .reflow: PdfTReflow(tab: tab)
         case .compare: PdfTCompare(tab: tab)
         case .access: PdfTAccess(tab: tab)
+        case .syllabus: PdfTSyllabus(tab: tab, close: close)
         }
     }
 }

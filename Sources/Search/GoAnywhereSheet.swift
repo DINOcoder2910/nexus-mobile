@@ -562,6 +562,7 @@ struct GoAnywhereSheet: View {
         if StudyLibrary.shared.hasStudy { place("study", "Study", "rectangle.on.rectangle.angled", .study) }
         if s.isDataFolder { place("exams", "Exams", "calendar.badge.clock", .exams, sub: "each subject's paper, day and time") }
         place("courses", "Courses", "graduationcap", .courses, sub: "beyond IB: university and engineering courses")
+        if s.isDataFolder { place("syllabus", "From a syllabus", "doc.badge.plus", .syllabus, sub: "make a university course from its syllabus") }
         if s.isDataFolder {
             place("inbox", "Inbox", "tray", .inbox, key: "app.inbox")
             place("someday", "Someday", "moon.zzz", .someday, key: "app.someday")

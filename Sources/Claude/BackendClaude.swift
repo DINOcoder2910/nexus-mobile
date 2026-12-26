@@ -45,13 +45,14 @@ enum BackendClaude {
 
     private final class Box: @unchecked Sendable { var out = "" }
 
-    static var demo: Bool { EnglishDemo.active || SpanishDemo.active || VoiceDemo.active }
+    static var demo: Bool { EnglishDemo.active || SpanishDemo.active || VoiceDemo.active || SyllabusDemo.active }
 
     /// The UI check's answers, by the first line of the backend's prompt.
     static func demoReply(_ prompt: String) -> String {
         if let listening = ListenDemo.reply(prompt) { return listening }
         func crit(_ m: Int, _ next: String) -> String { "{\"mark\": \(m), \"met\": [\"Clear and relevant\"], \"missed\": [\"Needs more on effects\"], \"evidence\": [], \"next\": [\"\(next)\"]}" }
         if let voice = VoiceDemo.reply(prompt) { return voice }
+        if prompt.contains("(Nexus syllabus)") { return SyllabusDemo.reply }
         if prompt.contains("(Nexus English grade)") {
             return "{\"A\": \(crit(4, "Say what the text means for its reader, not only what it says.")), \"B\": \(crit(3, "Name the effect of each choice you quote.")), \"C\": \(crit(4, "Group points by idea, building to the strongest.")), \"D\": \(crit(4, "Vary sentence openings.")), \"overall\": \"A focused answer with a clear line; the analysis names techniques more than it explains their effects.\", \"notes\": [], \"skills\": []}"
         }

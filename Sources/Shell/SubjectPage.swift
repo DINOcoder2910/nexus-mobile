@@ -26,6 +26,8 @@ struct SubjectPage: View {
     @State private var mistakes: MistakeStack.Stack?
     /// a Coursera course's outline (CourseraSection); nil for every other subject, and on a core without it
     @State private var coursera: CourseraOutline?
+    /// what its syllabus said, for a course made from one
+    @State private var said: CourseSaid?
 
     enum Tab: String, Hashable { case overview, tasks, notebooks, study, grades, files }
 
@@ -111,6 +113,8 @@ struct SubjectPage: View {
         .task(id: "\(w.id)|\(store.snapshot.loadedAt)") {
             let o = await CourseraCalls.outline(w.id, folder: store.folder)
             if !Task.isCancelled, coursera != o { coursera = o }
+            let c = w.kind == "class" ? await CourseFactsCard.read(w.id, folder: store.folder) : nil
+            if !Task.isCancelled, said != c { said = c }
         }
     }
 
@@ -168,6 +172,7 @@ struct SubjectPage: View {
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) {
                         courseraPart(w)
+                        if let said { CourseFactsCard(said: said) }
                         project(w, .main)
                         if w.kind == "class" { asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { asks(w); nextUp(w); studyCard(w); spanishCard(w) }
                     }
@@ -184,6 +189,7 @@ struct SubjectPage: View {
             } else {
                 VStack(alignment: .leading, spacing: 22) {
                     courseraPart(w)
+                    if let said { CourseFactsCard(said: said) }
                     project(w)
                     if w.kind == "class" {
                         asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w); InDrive(workstream: w); PageSources(name: w.name, go: go); notebooksCard(w)

@@ -65,3 +65,5 @@ MyVoiceView.swift:voice-ask | an ask to Claude
 #   PdfEditSheets.swift:The words | the PDF's own words, drawn as typed
 #   PdfAllTools.swift:Words to black out, a comma between them | matched to the PDF's words
 #   RecordingsView.swift:rec-wait-add | a person and a task, read by the capture parser
+OwnCourseView.swift:What was marked | a mark's name ("Homework 3"), in one line with its score
+SyllabusView.swift:syllabus-text | a syllabus pasted whole for Claude to read, never written here

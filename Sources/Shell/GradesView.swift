@@ -8,6 +8,7 @@ import NexusCore
 /// and copies of the test. The data is `<subject>/grades/grades.yaml`, read from Schoology on the laptop; the laptop's backend
 /// (nexus `desktop/backend` grades.rs: `grades`, `gradeNote`, `gradeAttach`, `gradeOwn` for a fixed score or a hidden item) reads and writes it here too, through NexusCore
 /// SharedBackend, so notes and copies keep the file's comments and order and a later read from Schoology never touches them.
+/// A course of his own (`own: true`, made from its syllabus) has OwnCourseView instead.
 enum Grades {
     static func has(_ store: NexusStore, _ w: Workstream) -> Bool {
         FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(w.folder + "/grades/grades.yaml").path)
@@ -59,6 +60,20 @@ struct GradesView: View {
     @State private var showHidden = false
 
     var body: some View {
+        // (a ZStack keeps the reads below on one view while the page changes from the list to a course of his own)
+        ZStack {
+            if let d = data, let own = CourseMarks.course(d) {
+                OwnCourseView(workstreamId: workstreamId, course: own, file: d["path"]?.string ?? "", changed: load)
+            } else {
+                list
+            }
+        }
+        .task(id: store.snapshot.loadedAt) { await load() } // again after Undo on the bar
+        .onAppear { Task { await load() } }
+        .quickLookPreview($preview)
+    }
+
+    private var list: some View {
         List {
             if let problem { ProblemNote(what: problem, id: "grades-problem").bareRow() }
             if let d = data {
@@ -72,9 +87,6 @@ struct GradesView: View {
             }
         }
         .accessibilityIdentifier("grades")
-        .task(id: store.snapshot.loadedAt) { await load() } // again after Undo on the bar
-        .onAppear { Task { await load() } }
-        .quickLookPreview($preview)
     }
 
     private func load() async {
