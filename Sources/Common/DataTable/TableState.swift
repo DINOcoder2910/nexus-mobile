@@ -1,0 +1,216 @@
+import SwiftUI
+import NexusCore
+
+/// A view of the screen's own: it can be changed on screen and reset, not renamed or deleted. A look without columns has the usual ones.
+struct TablePageView {
+    let id: String, name: String
+    var look = TableLook()
+    /// what an empty one says ("Nothing left to read.")
+    var empty: String?
+}
+
+/// What a DataTable is told: its page (a plain slug, the same as the laptop's, since views/<page>.json is shared), its columns with the
+/// laptop's ids, and the views it opens with.
+struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
+    let page: String
+    /// "ask or idea", "asks and ideas"
+    let one: String, many: String
+    let columns: [TableColumn<Row>]
+    let views: [TablePageView]
+    var findPrompt = "Find"
+    /// Find by more than the columns on screen say
+    var find: ((Row, String) -> Bool)?
+    /// a row of the table look tapped (the screen's own row opens by itself)
+    var open: ((Row) -> Void)?
+    /// what stands where there are no rows at all
+    var empty: String?
+
+    var kinds: [String: TableKind] { Dictionary(columns.map { ($0.id, $0.kind) }, uniquingKeysWith: { $1 }) }
+}
+
+/// Where a page's table stands: the view, what was changed on it, the words in Find, closed headings. Kept while the app runs, so he
+/// comes back to it as he left it; the view last used is remembered on this device.
+@MainActor @Observable
+final class TableState {
+    let page: String
+    private(set) var saved: [TableSavedView] = []
+    private(set) var current: String
+    /// the views he changed on screen without saving
+    private var changed: [String: TableLook] = [:]
+    private var shut: [String: [String]] = [:]
+    var q = ""
+    var asTable: Bool { didSet { keep(asTable ? "table" : nil, "look") } }
+    var problem: String?
+
+    private static var all: [String: TableState] = [:]
+    static func of(_ page: String) -> TableState {
+        if let s = all[page] { return s }
+        let s = TableState(page)
+        all[page] = s
+        return s
+    }
+
+    /// a UI test starts from the first view, not from what the test before left on this simulator
+    private static let test = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-NexusTest") }
+    private init(_ page: String) {
+        self.page = page
+        let d = UserDefaults.standard
+        current = Self.test ? "" : d.string(forKey: "table.\(page).view") ?? ""
+        asTable = !Self.test && d.string(forKey: "table.\(page).look") == "table"
+    }
+    private func keep(_ v: String?, _ key: String) { if !Self.test { UserDefaults.standard.set(v, forKey: "table.\(page).\(key)") } }
+
+    // MARK: the view on screen
+
+    /// the view he is on; one deleted elsewhere falls back to the first
+    func at<Row>(_ spec: TableSpec<Row>) -> String {
+        spec.views.contains { $0.id == current } || saved.contains { $0.id == current } ? current : spec.views.first?.id ?? saved.first?.id ?? ""
+    }
+    func name<Row>(_ spec: TableSpec<Row>) -> String { let id = at(spec); return spec.views.first { $0.id == id }?.name ?? saved.first { $0.id == id }?.name ?? "" }
+    func savedNow<Row>(_ spec: TableSpec<Row>) -> TableSavedView? {
+        let id = at(spec)
+        return spec.views.contains { $0.id == id } ? nil : saved.first { $0.id == id }
+    }
+    /// the view as it was made
+    func base<Row>(_ spec: TableSpec<Row>) -> TableLook {
+        let id = at(spec)
+        var look = spec.views.first { $0.id == id }?.look ?? TableRules.clean(saved.first { $0.id == id }?.raw, spec.columns)
+        if look.cols.isEmpty { look.cols = spec.columns.filter { !$0.hide }.map(\.id) }
+        return look
+    }
+    func look<Row>(_ spec: TableSpec<Row>) -> TableLook {
+        let id = at(spec)
+        var look = changed[id] ?? base(spec)
+        look.shut = shut[id] ?? look.shut
+        return look
+    }
+    func isChanged<Row>(_ spec: TableSpec<Row>) -> Bool { changed[at(spec)].map { !TableRules.same($0, base(spec)) } ?? false }
+
+    func set<Row>(_ look: TableLook, _ spec: TableSpec<Row>) { changed[at(spec)] = look }
+    func reset<Row>(_ spec: TableSpec<Row>) { changed[at(spec)] = nil }
+    func go(_ id: String) {
+        current = id
+        keep(id, "view")
+    }
+    func close<Row>(_ keys: [String], _ spec: TableSpec<Row>) { shut[at(spec)] = keys }
+    func toggle<Row>(_ key: String, _ spec: TableSpec<Row>) {
+        var l = look(spec).shut
+        if let i = l.firstIndex(of: key) { l.remove(at: i) } else { l.append(key) }
+        close(l, spec)
+    }
+
+    /// The rows on screen in their order, for something done to all of them.
+    func shown<Row>(_ spec: TableSpec<Row>, _ rows: [Row]) -> [Row] { TableMemo<Row>().answer(spec, rows, look(spec), q).shown.rows }
+
+    /// A row asked for from elsewhere: Find is cleared, a view that has it shown (`other` when this one doesn't, else the first), as the
+    /// list, with the headings over it open. The table look he picked is still there the next time the app runs.
+    func show<Row>(_ id: String, _ spec: TableSpec<Row>, _ rows: [Row], else other: String? = nil) {
+        guard let row = rows.first(where: { $0.id == id }) else { return }
+        q = ""
+        let ctx = TableRules.ready(spec.columns, rows, today: Days.today()) { $0 }
+        func has() -> Bool { TableRules.passes(row, look(spec).filter, ctx) }
+        for v in [spec.views.first?.id, other].compactMap({ $0 }) where !has() { current = v; reset(spec) }
+        let now = look(spec)
+        var over: Set<String> = []
+        func walk(_ l: [TableSection<Row>]) { for g in l where g.rows.contains(where: { $0.id == id }) { over.insert(g.key); walk(g.kids ?? []) } }
+        walk(TableRules.look(rows, now, ctx).groups ?? [])
+        if now.shut.contains(where: over.contains) { close(now.shut.filter { !over.contains($0) }, spec) }
+        if asTable { asTable = false; keep("table", "look") }
+    }
+
+    // MARK: views/<page>.json
+
+    func load(_ folder: URL) async {
+        guard let path = TableViews.path(page) else { return }
+        let url = folder.appendingPathComponent(path)
+        let got = await Task.detached(priority: .utility) { TableViews.list(try? FolderAccess.read(url)) }.value
+        if got != saved { saved = got }
+    }
+
+    /// nil while there is no file; throws for one that is there and can't be read, so it is never written over
+    private func text(_ store: NexusStore) throws -> (path: String, text: String?) {
+        guard let path = TableViews.path(page) else { throw TableError.page }
+        let url = store.folder.appendingPathComponent(path)
+        return (path, FileManager.default.fileExists(atPath: url.path) ? try FolderAccess.read(url) : nil)
+    }
+    enum TableError: LocalizedError { case page; var errorDescription: String? { "This list can't keep views." } }
+
+    private func write(_ store: NexusStore, _ message: String, _ make: (String?) throws -> String) {
+        do {
+            let (path, before) = try text(store)
+            let after = try make(before)
+            if let note = store.writeText(path, after, base: before ?? "", message: message) { problem = note.message; return }
+            saved = TableViews.list(after)
+        } catch let e as TableViews.Problem {
+            problem = e.description
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
+    /// What is on screen under a name of its own.
+    func saveNew<Row>(_ name: String, _ spec: TableSpec<Row>, _ store: NexusStore) {
+        let look = look(spec), from = at(spec)
+        var id: String?
+        write(store, "Saved the view “\(name)”") { before in
+            let r = try TableViews.save(before, id: nil, name: name, look: look, known: spec.kinds)
+            id = r.view.id
+            return r.text
+        }
+        guard let id, saved.contains(where: { $0.id == id }) else { return }
+        changed[from] = nil
+        shut[id] = look.shut
+        go(id)
+    }
+    /// What is on screen, into the saved view he is on.
+    func saveChanges<Row>(_ spec: TableSpec<Row>, _ store: NexusStore) {
+        guard let v = savedNow(spec) else { return }
+        let look = look(spec)
+        write(store, "Changed the view “\(v.name)”") { try TableViews.save($0, id: v.id, name: v.name, look: look, known: spec.kinds).text }
+        if problem == nil { changed[v.id] = nil }
+    }
+    func rename(_ v: TableSavedView, _ name: String, _ store: NexusStore) {
+        write(store, "Renamed the view to “\(name)”") { try TableViews.rename($0, id: v.id, name: name) }
+    }
+    func drop(_ v: TableSavedView, _ store: NexusStore) {
+        write(store, "Deleted the view “\(v.name)”") { try TableViews.drop($0, id: v.id) }
+    }
+}
+
+/// How a table says a day: "14 Mar", with the year when it isn't this one.
+enum TableDay {
+    static func words(today: String) -> (String) -> String {
+        let year = today.prefix(4)
+        return { iso in
+            let p = iso.split(separator: "-")
+            guard p.count == 3, let m = Int(p[1]), let d = Int(p[2].prefix(2)), (1...12).contains(m) else { return iso }
+            return "\(d) \(months[m - 1])" + (p[0] == year ? "" : " \(p[0])")
+        }
+    }
+    private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+}
+
+/// The answer kept until something in it changes: a thousand rows aren't sorted again for every redraw.
+@MainActor
+final class TableMemo<Row: Identifiable & Equatable> where Row.ID == String {
+    struct Answer { let shown: TableShown<Row>; let ctx: TableContext<Row>; let hiding: TableHiding? }
+    private var rows: [Row] = [], look = TableLook(), q = "", today = "", ids: [String] = []
+    private var answer: Answer?
+
+    func answer(_ spec: TableSpec<Row>, _ rows: [Row], _ look: TableLook, _ q: String) -> Answer {
+        let today = Days.today(), ids = spec.columns.map(\.id)
+        if let answer, self.q == q, self.look == look, self.today == today, self.ids == ids, self.rows == rows { return answer }
+        let ctx = TableRules.ready(spec.columns, rows, today: today, day: TableDay.words(today: today))
+        let some = !q.trimmingCharacters(in: .whitespaces).isEmpty, own = some ? spec.find : nil
+        let from = own.map { f in rows.filter { f($0, q) } } ?? rows, words = own == nil ? q : ""
+        let shown = TableRules.look(from, look, ctx, q: words)
+        var hiding: TableHiding?
+        if shown.rows.isEmpty {
+            let without = own != nil && !TableRules.look(rows, look, ctx).rows.isEmpty
+            hiding = without ? .search : from.isEmpty && !rows.isEmpty ? .all : TableRules.hiding(from, look, ctx, q: words)
+        }
+        let a = Answer(shown: shown, ctx: ctx, hiding: hiding)
+        (self.rows, self.look, self.q, self.today, self.ids, answer) = (rows, look, q, today, ids, a)
+        return a
+    }
+}

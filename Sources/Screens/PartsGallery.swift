@@ -156,6 +156,9 @@ struct Part: Identifiable {
             .frame(maxWidth: .infinity, alignment: .leading)
             .kitSurface()
         },
+        Part("DataTable", "Any list of the same kind of thing: views, a filter, an order, groups. A wide iPad can show it as a table.") {
+            DataTableExample()
+        },
         Part("Made", "When something Claude wrote was made.") {
             VStack(alignment: .leading, spacing: 6) {
                 MadeAgo(at: Date())
