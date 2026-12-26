@@ -1,4 +1,4 @@
-// covers: Sources/Studio/*.swift, Sources/Common/TestHooks+Studio.swift, NC/Studio.swift, UITests/StudioFilm/*
+// covers: Sources/Studio/*.swift, Sources/Common/TestHooks+Studio.swift, NC/Studio.swift, NC/StudioTongues.swift, UITests/StudioFilm/*
 import XCTest
 import UIKit
 
@@ -22,8 +22,8 @@ class StudioPadTests: XCTestCase {
         super.tearDown()
     }
 
-    func start(_ films: String, dark: Bool = false) {
-        app.launchArguments = ["-NexusTestStudio", films] + (dark ? ["-NexusTestDark"] : [])
+    func start(_ films: String, dark: Bool = false, tongues: Bool = false) {
+        app.launchArguments = ["-NexusTestStudio", films] + (dark ? ["-NexusTestDark"] : []) + (tongues ? ["-NexusTestStudioTongues"] : [])
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
@@ -186,6 +186,145 @@ class StudioPadTests: XCTestCase {
         openStudio()
         XCTAssertTrue(app.staticTexts["No films here yet"].firstMatch.waitForExistence(timeout: 10), "an empty Studio doesn't say how a film gets here")
         shot("10-empty")
+    }
+
+    // MARK: languages
+
+    /// what the player's sound comes from, whether it plays, the frame, and how much was asked: "sound a.m4a+b.m4a playing at 31 asks 0"
+    func sound() -> (files: String, playing: Bool, at: Int, asks: Int) {
+        let el = app.staticTexts["studio-tongue-sound"].firstMatch
+        guard el.waitForExistence(timeout: 6) else { return ("no words for the check", false, -1, -1) }
+        let w: [String] = el.label.components(separatedBy: " ")
+        guard w.count == 7 else { return (el.label, false, -1, -1) }
+        return (w[1], w[2] == "playing", Int(w[4]) ?? -1, Int(w[6]) ?? -1)
+    }
+
+    func waitSound(_ files: String, _ why: String) {
+        let hit = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "studio-tongue-sound", "sound \(files) ")).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 12), "\(why); it plays \(sound().files)")
+    }
+
+    func waitAsks(_ n: Int, _ why: String) {
+        let hit = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label ENDSWITH %@", "studio-tongue-sound", "asks \(n)")).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 8), "\(why); there are \(sound().asks)")
+    }
+
+    /// Brings something of the open sheet into reach: a short drag up inside it, which makes the half sheet a whole one first.
+    func reach(_ e: XCUIElement) {
+        for _ in 0..<6 {
+            if e.waitForExistence(timeout: 2) && e.isHittable { return }
+            let from = app.staticTexts["studio-tongue-sound"].firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: phone ? 300 : 420))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -180)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertTrue(e.exists, "not in the sheet: \(e)")
+    }
+
+    func openFerry() {
+        openStudio()
+        let film = app.buttons["studio-film-ferry"].firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 12), "the dubbed film isn't in the list")
+        film.tap()
+        XCTAssertTrue(app.buttons["studio-piece-f1@0"].firstMatch.waitForExistence(timeout: 15), "the film didn't open")
+    }
+
+    let first = "film-d1.mp4+under-d1.m4a", spanish = "film-d1-es.m4a+under-d1-es.m4a"
+
+    func testALanguagePickedWhileItPlaysAndALineChanged() {
+        start(Bundle(for: StudioPadTests.self).bundlePath, tongues: true)
+        openFerry()
+        let button = app.buttons["studio-tongue-button"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 6), "no languages by the film")
+        XCTAssertTrue(button.label.contains("Original"), "it doesn't say what is heard: \(button.label)")
+        sleep(1)
+        shot("11-language-button")
+
+        // (the film is 44 s long, so it still plays when the sheet has opened on a slow Mac)
+        app.buttons["studio-play"].firstMatch.tap()
+        button.tap()
+        let heard = app.segmentedControls["studio-tongue-heard"].firstMatch
+        XCTAssertTrue(heard.waitForExistence(timeout: 8), "Languages didn't open with what it can be heard in")
+        waitSound(first, "it doesn't start with the film's own sound")
+        let before = sound()
+        XCTAssertTrue(before.playing, "opening Languages stopped the film")
+        heard.buttons["Spanish"].tap()
+        waitSound(spanish, "the sound didn't change to Spanish")
+        let after = sound()
+        XCTAssertTrue(after.playing, "changing the language stopped the film")
+        XCTAssertGreaterThanOrEqual(after.at, before.at, "it didn't go on from the same place")
+        usleep(700_000)
+        XCTAssertGreaterThan(sound().at, after.at, "it stands still in Spanish")
+        waitAsks(1, "the pick wasn't written")
+        XCTAssertTrue(el("studio-tongue-waits-heard").waitForExistence(timeout: 5), "it doesn't say that the laptop follows")
+        XCTAssertTrue(app.segmentedControls["studio-tongue-faint"].firstMatch.exists, "no choice for the first voices")
+        shot("12-dubbed")
+
+        // French is named and not here: what is heard stays
+        heard.buttons["French"].tap()
+        XCTAssertTrue(el("studio-tongue-coming").waitForExistence(timeout: 6), "it doesn't say that French is on its way")
+        XCTAssertEqual(sound().files, spanish, "the sound changed to one that isn't here")
+        shot("13-on-its-way")
+        heard.buttons["Spanish"].tap()
+        XCTAssertTrue(el("studio-tongue-coming").waitForNonExistence(timeout: 6), "it still waits for French")
+
+        // a line in other words
+        let line = app.buttons["studio-tongue-line-e1"].firstMatch
+        reach(line)
+        line.tap()
+        let box = el("studio-tongue-words")
+        XCTAssertTrue(box.waitForExistence(timeout: 6), "no box for the words")
+        box.tap()
+        box.typeText(" Hoy")
+        app.buttons["studio-tongue-save"].firstMatch.tap()
+        let waits = el("studio-tongue-waits-line-e1")
+        XCTAssertTrue(waits.waitForExistence(timeout: 6), "the line doesn't show that it waits")
+        XCTAssertTrue(app.buttons["studio-tongue-line-e1"].firstMatch.label.contains("Hoy"), "his words aren't in place: \(line.label)")
+        shot("14-line-waits")
+        let back = app.buttons["studio-tongue-takeback-line-e1"].firstMatch
+        reach(back)
+        back.tap()
+        XCTAssertTrue(waits.waitForNonExistence(timeout: 6), "Take back did nothing")
+        XCTAssertFalse(app.buttons["studio-tongue-line-e1"].firstMatch.label.contains("Hoy"), "the film's own words didn't come back")
+        app.buttons["studio-tongue-done"].firstMatch.tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 6) && button.label.contains("Spanish"), "the button doesn't say Spanish: \(button.label)")
+    }
+
+    func testAnotherLanguageAskedForAndTakenBack() {
+        start(Bundle(for: StudioPadTests.self).bundlePath, dark: true, tongues: true)
+        openFerry()
+        app.buttons["studio-tongue-button"].firstMatch.tap()
+        let heard = app.segmentedControls["studio-tongue-heard"].firstMatch
+        XCTAssertTrue(heard.waitForExistence(timeout: 8), "Languages didn't open")
+        heard.buttons["Spanish"].tap()
+        waitSound(spanish, "the sound didn't change to Spanish")
+        shot("15-dubbed-dark")
+
+        let list = app.buttons["studio-dub-language"].firstMatch
+        reach(list)
+        list.tap()
+        // (near the top of the list, so it is there without scrolling it)
+        let danish = app.buttons["Danish"].firstMatch
+        XCTAssertTrue(danish.waitForExistence(timeout: 6), "the list of languages didn't open")
+        danish.tap()
+        let go = app.buttons["studio-dub-go"].firstMatch
+        reach(go)
+        go.tap()
+        let ask = app.alerts.firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 6), "it doesn't ask before the voice is fetched")
+        shot("16-voice")
+        ask.buttons["Get it"].tap()
+        let waits = el("studio-tongue-waits-dub-da")
+        XCTAssertTrue(waits.waitForExistence(timeout: 6), "what he asked doesn't show")
+        let back = app.buttons["studio-tongue-takeback-dub-da"].firstMatch
+        reach(back)
+        shot("17-dub-waits-dark")
+        back.tap()
+        XCTAssertTrue(waits.waitForNonExistence(timeout: 6), "Take back did nothing")
+
+        // told once is enough
+        reach(go)
+        go.tap()
+        XCTAssertTrue(waits.waitForExistence(timeout: 6), "asked again, it isn't there")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "it asks about the voice twice")
     }
 }
 

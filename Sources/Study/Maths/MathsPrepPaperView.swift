@@ -506,7 +506,9 @@ struct MathsQuestionPicture: View {
     @MainActor
     private func draw() async {
         if let p = q.place {
-            picture = BankClip.remembered(key) { BankClip.image(root: store.folder, board: p.board, rects: p.rects, width: 900) }
+            let drawn = await BankClip.board(key, root: store.folder, board: p.board, rects: p.rects, width: 900)
+            guard !Task.isCancelled else { return }
+            picture = drawn
         } else if let f = q.from, q.isPdf {
             let t = q.to ?? (f.page, 1.0)
             // the paper opened and drawn off the main thread

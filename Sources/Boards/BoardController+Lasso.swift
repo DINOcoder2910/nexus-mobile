@@ -59,6 +59,14 @@ extension BoardController {
         return box
     }
 
+    /// The selection's box: as last placed while the board scrolls, else worked out now (a full board's strokes are a long list).
+    func scrollBox(_ now: () -> CGRect) -> CGRect {
+        if scrolling, let keptBox { return keptBox }
+        let box = now()
+        keptBox = box
+        return box
+    }
+
     /// PencilKit's own lasso let go (setting the drawing again does it, as after a restyle): the board's box takes over.
     func dropCanvasLasso() {
         guard canvasHasSelection else { return }
@@ -73,7 +81,7 @@ extension BoardController {
             lassoMover.isHidden = true
             return
         }
-        let box = pickBox(p)
+        let box = scrollBox { pickBox(p) }
         guard !box.isNull, box.width.isFinite, box.height.isFinite else {
             lassoMover.isHidden = true
             return

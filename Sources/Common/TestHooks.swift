@@ -33,6 +33,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvenWeek") { evenWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
+        if translateCheck { translateSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClients") { clients(store) }
@@ -64,6 +65,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestGmailFrom") { gmailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEventLink") { eventLinkedTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDueFromOthers") { dueFromOthers(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSecond") { secondScreen(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
@@ -86,6 +88,7 @@ enum TestHooks {
         if myToolsDemo { myTools(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStudio") { studioFilms(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestTrials") { trials(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFourViews") { fourViews(store); return }
@@ -95,6 +98,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLongPdf") { longPdf(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLibrary") { library(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestIAs") { ias(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSnip") { snip(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
@@ -320,7 +324,7 @@ enum TestHooks {
             ("3. Find the pH of 0.010 mol dm⁻³ HCl." as NSString).draw(at: CGPoint(x: 24, y: 60), withAttributes: a)
             ("[2 marks]" as NSString).draw(at: CGPoint(x: 460, y: 240), withAttributes: a)
         }
-        try? FolderAccess.writeData(board.appendingPathComponent("assets/snip.png"), pic)
+        try? FolderAccess.writeData(board.appendingPathComponent("assets/snip.png"), translateCheck ? noticePicture() : pic)
         try? FolderAccess.write(board.appendingPathComponent("board.json"), BoardFormat.boardJSON())
         guard var c = try? BoardFiles.load(board) else { return }
         c.items.append(BoardItem(id: "snip1i", type: "image", x: 0, y: 0, fields: [("src", .string("assets/snip.png")), ("w", .number(400)), ("h", .number(200))]))
@@ -963,6 +967,44 @@ enum TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestIAs`: a Physics IA with a teacher's comments read from its Doc, one added by hand and a hand-in in 26 days, and a
+    /// Maths IA written in LaTeX on Overleaf; each run starts from them (UITests/IAsTests)
+    static func ias(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let due: String = Days.add(store.today, 26)
+        let docs = """
+        {"syncedAt": 1766000000000, "docs": [{"id": "draft00001", "name": "IA draft", "modified": "2026-12-04T09:37:25Z", "words": 2229,
+          "parts": [{"name": "1 Research design", "words": 1000}, {"name": "2 Data analysis", "words": 900}, {"name": "3 Conclusion", "words": 329}],
+          "sources": ["Homer, David. Physics. 2023.", "Rao, Priya. Springs. 2021."],
+          "comments": [
+            {"id": "c1", "who": "Ms Rivera", "mine": false, "at": "2026-11-29T08:00:00Z", "text": "Put the word count", "quote": "Word count: N/A", "part": "", "placed": true, "resolved": false, "replies": []},
+            {"id": "c2", "who": "Ms Rivera", "mine": false, "at": "2026-11-29T09:00:00Z", "text": "Check the figures", "quote": "0.1778", "part": "2 Data analysis", "placed": true, "resolved": false, "replies": [{"who": "Sam", "mine": true, "at": "2026-11-30T09:00:00Z", "text": "Fixed"}]},
+            {"id": "c3", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T09:00:00Z", "text": "Not clear", "quote": "the length", "part": "", "placed": false, "resolved": false, "replies": []},
+            {"id": "c4", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T11:00:00Z", "text": "Which mass did you change?", "quote": "the mass", "part": "1 Research design", "placed": true, "resolved": false, "replies": []},
+            {"id": "c5", "who": "Sam", "mine": true, "at": "2026-12-04T09:00:00Z", "text": "Add a photo", "quote": "the set-up", "part": "1 Research design", "placed": true, "resolved": false, "replies": []}
+          ]}]}
+        """
+        let files: [(String, String)] = [
+            ("projects/physics-ia/workstream.yaml", "id: physics-ia\nname: Physics IA\ncolor: blue\nkind: project\nstatus: active\n"),
+            ("projects/physics-ia/tasks.yaml", "tasks:\n  - id: iahand\n    title: Hand in the Physics IA\n    due: \(due)\n"),
+            ("projects/physics-ia/ia.yaml", "question: How does the length of a pendulum change its period?\ndocs:\n  - url: https://docs.google.com/document/d/draft00001/edit\n"
+                + "    label: The one you're writing\n    main: true\nfeedback:\n  - id: f1\n    who: Mr Lopez\n    from: in person\n    at: 2026-12-01\n    part: Conclusion\n    text: Say what the gradient means\n"),
+            ("projects/physics-ia/ia-docs.json", docs),
+            ("projects/maths-ia/workstream.yaml", "id: maths-ia\nname: Maths IA\ncolor: green\nkind: project\nstatus: active\n"),
+            ("projects/maths-ia/latex.yaml", "main: main.tex\noverleaf:\n  project: 0123456789abcdef01234567\n"),
+            ("projects/maths-ia/latex/main.tex", "\\documentclass{article}\n\\begin{document}\n\\section{The cone}\nA cone.\n\\section{Evaluation}\nIt leaks.\n"
+                + "\\begin{thebibliography}{9}\n\\bibitem{a} A Book on Cones. 2001.\n\\end{thebibliography}\n\\end{document}\n"),
+        ]
+        for (path, text) in files {
+            let url = store.folder.appendingPathComponent(path)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FolderAccess.write(url, text)
+        }
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("projects/maths-ia/ia.yaml"))
+        SharedBackend.shared.changed(files.map(\.0) + ["projects/maths-ia/ia.yaml"])
+        store.reload()
+    }
+
     static func toConfirm(_ store: NexusStore) {
         let root = store.folder
         let soon: String = Days.add(store.today, 2), later: String = Days.add(store.today, 4), before: String = Days.add(store.today, -3)
@@ -1328,7 +1370,9 @@ enum TestHooks {
         #if targetEnvironment(simulator)
         ClientPresses.shared.reset()
         #endif
-        var files: [String: String] = ClientsSample.files(now: now)
+        // `-NexusTestClientsBuilds`: two co-developers, and what they built
+        let builds = ProcessInfo.processInfo.arguments.contains("-NexusTestClientsBuilds")
+        var files: [String: String] = ClientsSample.files(now: now, builds: builds)
         // `-NexusTestClientsBoard`: Nexus Community too, a client with a board
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsBoard") {
             files.merge(ClientsSample.boardFiles(now: now)) { a, _ in a }
@@ -1366,7 +1410,7 @@ enum TestHooks {
             ring.stroke()
             words("only my branch", 520, 400, .boldSystemFont(ofSize: 28), .systemRed)
         }
-        for path in ClientsSample.pictures(now: now) {
+        for path in ClientsSample.pictures(now: now, builds: builds) {
             let url = store.folder.appendingPathComponent(path)
             try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? png.write(to: url)

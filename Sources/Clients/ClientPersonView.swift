@@ -32,6 +32,9 @@ struct ClientPersonView: View {
     @State private var ended = 0
     /// why a change to the open draft couldn't be kept
     @State private var trouble: String?
+    @State private var presses = ClientPresses.shared
+    /// their builds, over the talk on the iPhone, so Back is the talk again
+    @State private var over: ClientPage?
     @FocusState private var focus: Box?
 
     private enum Box: Hashable { case reply, draft(String) }
@@ -79,10 +82,19 @@ struct ClientPersonView: View {
             if let page { ClientComputersSheet(page: page) }
         }
         .sheet(isPresented: $access) { ClientAccessSheet(client: client, item: .person(person)) }
+        .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { back($0) }).id(p) }
         .quickLookPreview($preview)
         .ownFoot()
         .task(id: lib.version) { await load() }
     }
+
+    private func builds(_ key: String?) {
+        let p = ClientPage.builds(client: client, person: person, open: key)
+        if pushed { over = p } else { go(p) }
+    }
+
+    /// (their own chat is the page under it)
+    private func back(_ p: ClientPage) { over = p == .person(client: client, person: person) ? nil : p }
 
     private func load() async {
         let data = store.folder
@@ -106,13 +118,14 @@ struct ClientPersonView: View {
         return ScrollViewReader { proxy in
             VStack(spacing: 0) {
                 if !pushed { head(page) }
+                if pushed, page.person.hasBuilds { strip(page.person) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         if all.count > most {
                             Button("Earlier messages") { most += 80 }.buttonStyle(.kit).frame(maxWidth: .infinity)
                                 .accessibilityIdentifier("client-earlier")
                         }
-                        if all.isEmpty {
+                        if all.isEmpty && sending(page).isEmpty && refused.isEmpty {
                             Text("Nothing said yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.vertical, 30)
                         }
                         ForEach(days) { d in
@@ -120,7 +133,9 @@ struct ClientPersonView: View {
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(d.rows) { r in row(r, page) }
                         }
-                        if !page.drafts.isEmpty { drafts(page.drafts, proxy).padding(.top, 8) }
+                        pressed(page)
+                        let left: [ClientDraft] = waitingDrafts(page)
+                        if !left.isEmpty { drafts(left, proxy).padding(.top, 8) }
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .frame(maxWidth: 760)
@@ -149,13 +164,18 @@ struct ClientPersonView: View {
         HStack(spacing: 12) {
             ClientFace(name: page.person.name, look: page.client.look)
             VStack(alignment: .leading, spacing: 1) {
-                Text(page.person.name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                HStack(spacing: 8) {
+                    Text(page.person.name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                    if page.person.build != nil { chip }
+                }
                 Text(page.person.role.isEmpty ? page.client.name : "\(page.person.role), \(page.client.name)")
                     .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                if let level = page.person.build { levelLine(level) }
             }
             Spacer(minLength: 8)
             Button { access = true } label: { Label("What they get", systemImage: "lock") }.buttonStyle(.kit)
                 .accessibilityIdentifier("client-access-open")
+            if page.person.hasBuilds { buildsButton(page.person) }
             if !sideColumn {
                 Button { computers = true } label: { Label(page.hasActivity ? "Activity" : "Computers", systemImage: page.hasActivity ? "chart.bar" : "laptopcomputer") }.buttonStyle(.kit)
                     .accessibilityIdentifier("client-computers")
@@ -164,10 +184,45 @@ struct ClientPersonView: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
+    /// a co-developer, under their name in the bar (the iPhone)
+    private func strip(_ p: ClientPerson) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                if p.build != nil { chip }
+                if let level = p.build { levelLine(level) }
+            }
+            Spacer(minLength: 8)
+            buildsButton(p)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1) }
+    }
+
+    private var chip: some View { Chip(text: "Co-developer", color: Theme.accent).accessibilityIdentifier("client-codev-chip") }
+
+    private func levelLine(_ level: ClientBuildLevel) -> some View {
+        Text("\(level.words). You change that on your laptop.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("client-codev-level")
+    }
+
+    private func buildsButton(_ p: ClientPerson) -> some View {
+        Button { builds(nil) } label: {
+            HStack(spacing: 6) {
+                Label("Builds", systemImage: "terminal")
+                if p.builds.new > 0 { ClientCount(n: p.builds.new, words: "new") }
+            }
+            .fixedSize()
+        }
+        .buttonStyle(.kit)
+        .accessibilityIdentifier("client-person-builds")
+    }
+
     @ViewBuilder private func row(_ r: TalkRow, _ page: ClientPersonPage) -> some View {
         switch r.what {
         case .update(let v): went(v)
         case .item(let i) where i.tryout != nil: if let t = i.tryout { tryout(i, t, page.person.name) }
+        case .item(let i) where i.build != nil: built(i, page.person.name)
         case .item(let i) where i.from == .me: mine(i, page.person.name)
         case .item(let i) where i.kind == .feedback: feedback(i)
         case .item(let i): theirs(i)
@@ -201,6 +256,30 @@ struct ClientPersonView: View {
         .buttonStyle(.plain)
         .allowsHitTesting(t.work != nil)
         .accessibilityIdentifier("client-talk-tryout")
+    }
+
+    /// Something a co-developer sent or starts, or what he answered: a line of the talk that opens the build.
+    private func built(_ i: ClientTalkItem, _ name: String) -> some View {
+        let his: Bool = i.from == .me
+        return Button { builds(i.build?.key) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "terminal").font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    if his { Text("Your answer").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.muted) }
+                    Text(his ? i.text : "\(BuildWords.first(name)) \(i.text)").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                    if his { Text(stands(i, name)).font(.nx(.caption)).foregroundStyle(i.why == nil ? Kit.muted : Theme.soon) } else { time(i) }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Text("Open").font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent).fixedSize()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .overlay { RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous).strokeBorder(Kit.line) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("client-build-line")
     }
 
     private func theirs(_ i: ClientTalkItem) -> some View {
@@ -245,6 +324,52 @@ struct ClientPersonView: View {
         }
         .padding(.leading, 36)
         .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// What he sent from here that isn't in the talk yet, and what the laptop said no to.
+    private func sending(_ page: ClientPersonPage) -> [ClientPressed] { ClientPressed.unsent(presses.all, page.talk, client: client, person: person) }
+    private var refused: [ClientPressed] { presses.failed(client, [.send]).filter { $0.about == person }.sorted { $0.at < $1.at } }
+
+    @ViewBuilder private func pressed(_ page: ClientPersonPage) -> some View {
+        ForEach(sending(page)) { sent($0) }
+        ForEach(refused) { p in PressFailedRow(press: p) { again(p, page) } }
+    }
+
+    /// One he sent from here that isn't in the talk yet.
+    private func sent(_ p: ClientPressed) -> some View {
+        VStack(alignment: .trailing, spacing: 3) {
+            words(p.text ?? "").bubble(Kit.accentWash)
+            if p.state == .waiting { PressWaits(press: p) } else { Text("Sent by your laptop").font(.nx(.caption)).foregroundStyle(Kit.muted) }
+        }
+        .padding(.leading, 36)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("client-talk-sending")
+    }
+
+    /// The drafts but for one that is on its way: the laptop takes it away once it is sent.
+    private func waitingDrafts(_ page: ClientPersonPage) -> [ClientDraft] {
+        let gone = Set(sending(page).compactMap(\.draft))
+        return page.drafts.filter { !gone.contains($0.id) }
+    }
+
+    /// Sends his words, once he has shown it is him. true: they are on their way.
+    private func send(_ text: String, draft: String?) async -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let page, !text.isEmpty else { return false }
+        return await presses.ask(.send(person: person, text: text, draft: draft), "Send this to \(page.person.name)", seen: ClientPressed.seen(page.talk), client: client, store)
+    }
+
+    /// A refused one's words, back in its draft while that is there, else in the reply box under what he has there.
+    private func again(_ p: ClientPressed, _ page: ClientPersonPage) {
+        let text = p.text ?? ""
+        if let d = page.drafts.first(where: { $0.id == p.draft }), lib.typed(client, person, d.id) == nil {
+            if d.text != text { lib.setTyped(text, client, person, d.id) }
+            opened = d.id
+        } else {
+            lib.moveToReply(text, client, person)
+        }
+        presses.markRead(p.id)
     }
 
     /// "8:14am, Asha has it"
@@ -300,7 +425,10 @@ struct ClientPersonView: View {
         return false
     }
 
-    private var fromLaptop: some View { Text("Send it from your laptop").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+    @ViewBuilder private var fromLaptop: some View {
+        if !presses.paired { PressPairHere(client: client, words: "Send it from your laptop") }
+    }
+    private var canSend: Bool { presses.paired && page?.person.off == false }
 
     /// The drafts that wait, the oldest first: one open, the others a line each, so the talk stays in sight.
     private func drafts(_ all: [ClientDraft], _ proxy: ScrollViewProxy) -> some View {
@@ -399,10 +527,13 @@ struct ClientPersonView: View {
         // Claude's words can come back once they were changed, saved or not
         let changed: Bool = d.edited || (!d.mine && unsaved != nil && unsaved != d.text)
         FlowRow(spacing: 10) {
+            if canSend {
+                PressButton("Send", .main, icon: "paperplane", id: "client-draft-send") { Task { await sendDraft(d, unsaved) } }
+                    .disabled(keeping || presses.busy || ClientDraft.line(unsaved ?? d.text).isEmpty)
+            }
             if let unsaved {
-                Button("Save") { Task { await save(d, unsaved) } }.mainButton()
+                keepButton("Save", "client-draft-save") { await save(d, unsaved) }
                     .disabled(keeping || ClientDraft.line(unsaved).isEmpty)
-                    .accessibilityIdentifier("client-draft-save")
                 Button("Cancel") { stop(d) }.buttonStyle(KitButtonStyle(kind: .plain))
                     .accessibilityIdentifier("client-draft-cancel")
             } else {
@@ -421,6 +552,29 @@ struct ClientPersonView: View {
         }
     }
 
+    /// The filled button where nothing can be sent from here; beside Send, a soft one.
+    @ViewBuilder private func keepButton(_ title: String, _ id: String, _ run: @escaping () async -> Void) -> some View {
+        if canSend {
+            PressButton(title, id: id) { Task { await run() } }
+        } else {
+            Button(title) { Task { await run() } }.mainButton().accessibilityIdentifier(id)
+        }
+    }
+
+    private func sendDraft(_ d: ClientDraft, _ unsaved: String?) async {
+        guard await send(unsaved ?? d.text, draft: d.id) else { return }
+        focus = nil
+        // (the words are with the press now: not left here to be moved to the reply when the draft goes)
+        lib.setTyped(nil, client, person, d.id)
+    }
+
+    private func sendReply() async {
+        guard let text = typed, await send(text, draft: nil) else { return }
+        focus = nil
+        // what he typed since stays in the box
+        if typed == text { lib.setTyped(nil, client, person) }
+    }
+
     @ViewBuilder private func foot(_ page: ClientPersonPage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if let problem { ProblemNote(what: "The draft couldn't be kept.", safe: "Your words are still here.", details: problem) }
@@ -434,9 +588,10 @@ struct ClientPersonView: View {
                     .accessibilityIdentifier("client-reply")
                 if typed != nil {
                     HStack(spacing: 10) {
-                        Button("Keep draft") { Task { await keep() } }.mainButton()
-                            .disabled(keeping || blank)
-                            .accessibilityIdentifier("client-reply-keep")
+                        if canSend {
+                            PressButton("Send", .main, icon: "paperplane", id: "client-reply-send") { Task { await sendReply() } }.disabled(keeping || blank || presses.busy)
+                        }
+                        keepButton("Keep draft", "client-reply-keep") { await keep() }.disabled(keeping || blank)
                         Button("Cancel") { focus = nil; lib.setTyped(nil, client, person) }.buttonStyle(KitButtonStyle(kind: .plain))
                             .accessibilityIdentifier("client-reply-cancel")
                         Spacer(minLength: 4)

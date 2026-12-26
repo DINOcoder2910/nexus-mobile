@@ -305,6 +305,25 @@ struct PressWaits: View {
         case .set: return "Changing"
         case .end: return "Ending access"
         case .no: return "Not now"
+        case .send: return "Sending"
+        case .work:
+            switch press.step {
+            case .fix: return "Starting"
+            case .more: return "Asking for a change"
+            case .stop: return "Stopping"
+            case .ship: return "Shipping"
+            case .close: return "Setting aside"
+            case .done: return "Marking it done"
+            case .open, nil: return "Opening again"
+            }
+        case .tryout: return "Sending it to try"
+        case .tryoutEnd: return "Ending the try-out"
+        case .update: return "Sending the update"
+        case .offer: return "Offering it"
+        case .stop: return "Stopping the offer"
+        case .post: return "Putting it on the board"
+        case .drop: return "Taking it off the board"
+        case .news: return "Sending the news"
         }
     }
 }

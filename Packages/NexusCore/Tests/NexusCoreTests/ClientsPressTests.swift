@@ -49,6 +49,7 @@ final class ClientsPressTests: XCTestCase {
 
     func testEveryAskTheLaptopTakesIsMadeTheSame() throws {
         var seen: [String] = []
+        let work = "w-1766540000000-aabbcc", commit = String(repeating: "3f", count: 20)
         for x in c["asks"]?.array ?? [] where x["ephemeral"]?.string != nil {
             let name = x["name"]!.string!, id = x["id"]!.string!, payload = x["payload"]!.string!
             let args = try XCTUnwrap(try JSONValue.parse(payload)["args"])
@@ -60,6 +61,18 @@ final class ClientsPressTests: XCTestCase {
                 var i = ClientPress.NewInvite(name: "Ravi", version: "full", changes: ["charts": .hide], needs: ["files": "notes"], uses: 1, until: nil, person: "ravi")
                 (i.id, i.token, i.code) = (args["id"]!.string!, args["token"]!.string!, args["code"]!.string!)
                 act = .invite(i)
+            case "send a reply": act = .send(person: "ravi", text: "It is in the next version.\nThank you!", draft: "1766550000000-0a1b2c")
+            case "ship a fix as it was seen": act = .work(id: work, .ship, text: nil, state: .ready, commit: commit)
+            case "ask for a change to a fix": act = .work(id: work, .more, text: "Make the title bigger", state: .ready, commit: commit)
+            case "start one nobody has begun": act = .work(id: work, .fix, text: "only a change has words", state: .asked, commit: nil)
+            case "send a fix to try": act = .tryout(id: work, commit: commit, who: ["ravi"], title: "Bigger charts", note: "")
+            case "end a try-out": act = .tryoutEnd(id: work)
+            case "send a ready version": act = .update(version: "1.4.0", files: [.windows: String(repeating: "b", count: 64), .macos: String(repeating: "a", count: 64)], who: ["*"], title: "Charts", note: "Charts open faster.")
+            case "offer a sent version to more people": act = .offer(version: "1.4.0", .macos, sha256: String(repeating: "a", count: 64), who: ["ravi"])
+            case "stop offering a version": act = .stop(version: "1.4.0", .macos)
+            case "put a request on the board": act = .post(work: work, post: nil, title: "Bigger charts", text: "Charts that fill the page.", note: "Planned for January")
+            case "take a post off the board": act = .drop(post: "1766550000000-0a1b2c")
+            case "post news": act = .news(title: "Charts are here", text: "Open any table and press Chart.", draft: true)
             default: XCTFail("no such ask here: \(name)"); continue
             }
             // the words are the same but for the id, which each ask makes itself
@@ -77,7 +90,7 @@ final class ClientsPressTests: XCTestCase {
             XCTAssertTrue(pub.isValidSignature(try P256.Signing.ECDSASignature(rawRepresentation: was.sig), for: ask.toSign), name)
             seen.append(name)
         }
-        XCTAssertEqual(seen.count, 3)
+        XCTAssertEqual(seen.count, 15)
     }
 
     /// Two asks this code made once, which the laptop's tests open too.
@@ -168,6 +181,108 @@ final class ClientsPressTests: XCTestCase {
         XCTAssertEqual(late.taking(.init(state: .done, at: now), now: now).state, .done, "an answer that was slow to come here still counts")
         let new = pressed(.invite(.init(name: "Ravi", version: "full", changes: [:], needs: [:], uses: 1, until: nil, person: nil)))
         XCTAssertTrue(new.taking(.init(state: .done, at: now), now: now).holds(a))
+    }
+
+    /// The sample in a folder of its own, with `extra` written over it.
+    private func sample(_ extra: [String: String] = [:]) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("press-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        for (path, text) in ClientsSample.files(now: now).merging(extra, uniquingKeysWith: { $1 }) {
+            let url = dir.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        return dir
+    }
+    private func press(_ act: ClientPress.Act, seen: [String]? = nil, at: Date? = nil) -> ClientPressed {
+        let at = at ?? now
+        return ClientPressed(ClientPress.Ask(act, client: "northgate", laptop: laptop, device: "d-x", now: at), act, client: "northgate", words: "w", seen: seen, now: at)
+    }
+
+    func testARequestWaitsUntilTheLaptopMovedIt() throws {
+        let data = try sample(), c = try XCTUnwrap(Clients.all(in: data)["northgate"])
+        var r = try XCTUnwrap(Clients.requests(of: "northgate", in: data, now: now)?.all.first { $0.state == .ready })
+        let p = press(.work(id: r.id, .ship, text: nil, state: r.state, commit: r.fix?.commit), seen: ClientPressed.seen(.work, r.id, c, r))
+        XCTAssertEqual(p.about, r.id)
+        XCTAssertTrue(p.holds(c, request: r, now: now))
+        XCTAssertFalse(p.holds(c.access), "it is no press on an invitation")
+        let done = p.taking(.init(state: .done, at: now), now: now)
+        XCTAssertTrue(done.holds(c, request: r, now: now), "the laptop's file isn't here yet")
+        XCTAssertFalse(done.holds(c, request: r, now: now.addingTimeInterval(2 * 3600)), "it doesn't wait for ever")
+        XCTAssertFalse(p.taking(.init(state: .refused, why: "Changed on the laptop since.", at: now), now: now).holds(c, request: r, now: now))
+        r.state = .shipping
+        XCTAssertFalse(done.holds(c, request: r, now: now))
+    }
+
+    func testAMessageShowsOnceAndIsNeverLost() throws {
+        let page = try XCTUnwrap(Clients.person("ravi", of: "northgate", in: sample()))
+        var talk = page.talk
+        let was = try XCTUnwrap(talk.last { $0.from == .me && $0.kind == .message })
+        // the same words as one that is there already, twice
+        let seen = ClientPressed.seen(talk)
+        let a = press(.send(person: "ravi", text: was.text, draft: nil), seen: seen), b = press(.send(person: "ravi", text: was.text, draft: nil), seen: seen, at: now.addingTimeInterval(5))
+        func left(_ all: [ClientPressed], _ at: Date? = nil) -> [String] { ClientPressed.unsent(all, talk, client: "northgate", person: "ravi", now: at ?? now).map(\.id) }
+        XCTAssertEqual(left([b, a]), [a.id, b.id])
+        var one = was
+        one.id = "1800000000000-aaaaaa"
+        talk.append(one)
+        XCTAssertEqual(left([b, a]), [b.id])
+        one.id = "1800000000001-aaaaaa"
+        talk.append(one)
+        XCTAssertEqual(left([b, a]), [])
+        // refused: not in the talk, and its words are kept with it, on this device too
+        let no = press(.send(person: "ravi", text: "New words", draft: "1766550000000-0a1b2c"), seen: seen).taking(.init(state: .refused, why: "No.", at: now), now: now)
+        XCTAssertEqual(left([no]), [])
+        let kept = try JSONDecoder().decode(ClientPressed.self, from: JSONEncoder().encode(no))
+        XCTAssertEqual(kept, no)
+        XCTAssertEqual(kept.text, "New words")
+        XCTAssertEqual(kept.draft, "1766550000000-0a1b2c")
+        XCTAssertEqual(ClientPressed.unsent([a], [], client: "northgate", person: "asha", now: now), [])
+    }
+
+    func testAPressKeptByAnOlderAppIsStillRead() throws {
+        let old = #"[{"id":"a","client":"northgate","kind":"end","about":"ravi","rev":2,"words":"End it","at":0,"state":"waiting","read":false}]"#
+        XCTAssertEqual(try JSONDecoder().decode([ClientPressed].self, from: Data(old.utf8)).first?.kind, .end)
+    }
+
+    func testAnUpdateWaitsForItsLine() throws {
+        let data = try sample(), path = "clients/northgate/updates.jsonl"
+        let c = try XCTUnwrap(Clients.all(in: data)["northgate"]), b = try XCTUnwrap(c.ready?.builds.first)
+        let files = Dictionary(uniqueKeysWithValues: b.files.map { ($0.os, $0.sha256) })
+        let send = press(.update(version: b.version, files: files, who: ["*"], title: b.title, note: b.note), seen: ClientPressed.seen(.update, b.version, c)).taking(.init(state: .done, at: now), now: now)
+        XCTAssertEqual(send.systems, ["macos", "windows"])
+        XCTAssertTrue(send.holds(c, now: now))
+        let u = try XCTUnwrap(c.updates.first), os = try XCTUnwrap(u.os)
+        XCTAssertTrue(ClientReady.isSha(u.sha256 ?? ""))
+        let stop = press(.stop(version: u.version, os), seen: ClientPressed.seen(.stop, u.id, c)).taking(.init(state: .done, at: now), now: now)
+        XCTAssertEqual(stop.about, u.id)
+        XCTAssertTrue(stop.holds(c, now: now))
+        let text = try String(contentsOf: data.appendingPathComponent(path), encoding: .utf8)
+        let lines = try text.split(separator: "\n").map { try JSONValue.parse(String($0)) }
+        let next = lines.map { $0.setting("withdrawn", .bool(true)).text } + [lines[0].setting("version", .string(b.version)).text]
+        let after = try XCTUnwrap(Clients.all(in: sample([path: next.joined(separator: "\n") + "\n"]))["northgate"])
+        XCTAssertFalse(send.holds(after, now: now))
+        XCTAssertFalse(stop.holds(after, now: now))
+    }
+
+    func testWhatIsReadyToSend() throws {
+        let sha = String(repeating: "a", count: 64)
+        func read(_ t: String) -> ClientReady? { ClientReady(try? JSONValue.parse(t)) }
+        func file(_ os: String, _ sha: String) -> String { #"{"os":"\#(os)","size":5,"sha256":"\#(sha)"}"# }
+        func build(_ v: String, _ files: String) -> String { #"{"version":"\#(v)","builtAt":"2026-12-24T09:00:00+05:30","commit":"3f3f","title":"Charts","note":"Faster.","files":[\#(files)]}"# }
+        let good = try XCTUnwrap(read(#"{"format":1,"at":"","builds":[\#(build("1.9.0", file("windows", sha))),\#(build("1.10.0", file("windows", sha) + "," + file("macos", sha)))],"making":{"since":"2026-12-24T09:30:00+05:30","os":"macos","version":"1.11.0"},"problem":"The disk is full."}"#))
+        XCTAssertEqual(good.builds.map(\.version), ["1.10.0", "1.9.0"])
+        XCTAssertEqual(good.builds[0].systems, "Mac and Windows")
+        XCTAssertEqual(good.making?.os, .macos)
+        XCTAssertEqual(good.problem, "The disk is full.")
+        // nothing from a broken or a newer file, and no version he couldn't be shown whole
+        XCTAssertNil(read("{\"format\":1,"))
+        XCTAssertNil(read(#"{"format":2,"builds":[]}"#))
+        XCTAssertNil(ClientReady(nil))
+        let bad = try XCTUnwrap(read(#"{"format":1,"builds":[\#(build("1.4.0", file("macos", "abc"))),\#(build("1.5.0", file("linux", sha) + "," + file("macos", sha))),\#(build("", file("macos", sha))),\#(build("1.6.0", ""))],"making":null,"problem":null}"#))
+        XCTAssertTrue(bad.isEmpty)
+        let none = try sample(["clients/northgate/ready.json": "{"])
+        XCTAssertNil(Clients.all(in: none)["northgate"]?.ready)
     }
 
     func testAPressOnAFeatureBringsWhatItNeeds() throws {
