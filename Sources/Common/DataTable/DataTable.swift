@@ -39,8 +39,21 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: Vie
         let look = state.look(spec)
         let got = memo.answer(spec, rows, look, state.q)
         let slim = Device.isPhone || across == .compact
+        let layout = state.layout(spec, slim: slim)
         Group {
-            if (state.asTable || spec.ownHead) && !slim {
+            if layout == "board", let more = spec.more {
+                VStack(alignment: .leading, spacing: 12) {
+                    lead().padding(.horizontal, slim ? 16 : 0)
+                    if !rows.isEmpty { TableBar(spec: spec, state: state, got: got, total: rows.count, slim: slim).padding(.horizontal, slim ? 16 : 0) }
+                    if got.shown.rows.isEmpty {
+                        nothing(state, got).padding(.horizontal, slim ? 16 : 0).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    } else {
+                        TableBoard(spec: spec, more: more, got: got, look: look, slim: slim, menu: menu)
+                    }
+                }
+                .padding(.horizontal, slim ? 0 : 20).padding(.top, 8)
+                .background(Kit.page)
+            } else if layout == "table" {
                 VStack(alignment: .leading, spacing: 12) {
                     lead()
                     if !rows.isEmpty || !spec.ownHead { TableBar(spec: spec, state: state, got: got, total: rows.count, slim: false) }
@@ -54,10 +67,16 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: Vie
                 List {
                     top()
                     bar(state, got, slim)
-                    if let groups = got.shown.groups { list(groups, state, look) } else if !got.shown.rows.isEmpty {
+                    if let groups = got.shown.groups { list(groups, state, look, got.ctx) } else if !got.shown.rows.isEmpty {
                         SwiftUI.Section {
                             if let heads = spec.heads { heads() }
                             ForEach(got.shown.rows) { row($0) }
+                            if let more = spec.more, let add = more.add {
+                                Button { add(TableRules.startValues(look, got.ctx)) } label: {
+                                    Label(more.addWords, systemImage: "plus").font(.nx(.callout)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain).accessibilityIdentifier("table-add")
+                            }
                         }
                     }
                     if got.shown.rows.isEmpty { nothing(state, got).bareRow() } else { sums(got, look) }
@@ -88,20 +107,21 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: Vie
 
     // MARK: rows under headings
 
-    @ViewBuilder private func list(_ groups: [TableSection<Row>], _ state: TableState, _ look: TableLook) -> some View {
+    @ViewBuilder private func list(_ groups: [TableSection<Row>], _ state: TableState, _ look: TableLook, _ ctx: TableContext<Row>) -> some View {
         let closed = Set(look.shut)
+        let add = spec.more?.add.map { add in { (under: [TableSection<Row>]) -> () -> Void in { add(TableRules.startValues(look, ctx, under: under)) } } }
         ForEach(groups) { g in
             Section {
                 if !closed.contains(g.key) {
                     if let kids = g.kids {
                         ForEach(kids) { k in
-                            TableHeading(name: k.name, count: k.rows.count, mark: k.mark, key: k.key, shut: closed.contains(k.key), small: true) { state.toggle(k.key, spec) }
+                            TableHeading(name: k.name, count: k.rows.count, mark: k.mark, key: k.key, shut: closed.contains(k.key), small: true, tint: spec.more?.tint, toggle: { state.toggle(k.key, spec) }, add: add?([g, k]))
                             if !closed.contains(k.key) { ForEach(under(k)) { row($0.row) } }
                         }
                     } else { ForEach(under(g)) { row($0.row) } }
                 }
             } header: {
-                TableHeading(name: g.name, count: g.rows.count, mark: g.mark, key: g.key, shut: closed.contains(g.key), small: false) { withAnimation(Kit.snap) { state.toggle(g.key, spec) } }
+                TableHeading(name: g.name, count: g.rows.count, mark: g.mark, key: g.key, shut: closed.contains(g.key), small: false, tint: spec.more?.tint, toggle: { withAnimation(Kit.snap) { state.toggle(g.key, spec) } }, add: g.kids == nil ? add?([g]) : nil)
             }
         }
     }
@@ -122,7 +142,7 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: Vie
 
     /// Which condition does it, with a way out: an empty list never leaves him guessing.
     @ViewBuilder private func nothing(_ state: TableState, _ got: TableMemo<Row>.Answer) -> some View {
-        if loaded && !(spec.ownHead && rows.isEmpty) {
+        if loaded && !got.waiting && !(spec.ownHead && rows.isEmpty) {
             VStack(alignment: .leading, spacing: 10) {
                 switch got.hiding {
                 case nil:
@@ -176,13 +196,25 @@ private struct TableFind: ViewModifier {
 /// A group's heading: its name and how many, a tap closes it.
 struct TableHeading: View {
     let name: String, count: Int, mark: String?, key: String, shut: Bool, small: Bool
+    var tint: ((String) -> Color)?
     let toggle: () -> Void
+    /// a + after it: a new row that belongs under it
+    var add: (() -> Void)?
 
     var body: some View {
+        HStack(spacing: 0) {
+            heading
+            if let add {
+                Button(action: add) { Image(systemName: "plus").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.muted).frame(width: 44, height: small ? 36 : 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityLabel("New in \(name)").accessibilityIdentifier("table-group-add-\(key)")
+            }
+        }
+    }
+    private var heading: some View {
         Button(action: toggle) {
             HStack(spacing: 7) {
                 Image(systemName: "chevron.down").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).rotationEffect(.degrees(shut ? -90 : 0))
-                if let mark { Circle().fill(TableMark.color(mark, name)).frame(width: 8, height: 8) }
+                if let mark { Circle().fill(tint?(mark) ?? TableMark.color(mark, name)).frame(width: 8, height: 8) }
                 Text("\(name) · \(count)").font(.nx(small ? .subheadline : .headline, .semibold)).foregroundStyle(small ? Kit.muted : Kit.ink)
                 Spacer(minLength: 0)
             }

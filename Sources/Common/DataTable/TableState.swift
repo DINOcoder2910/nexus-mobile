@@ -63,6 +63,8 @@ struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
     var heads: (() -> AnyView)?
     /// what a row of the table look starts with, pressed by itself (a task's ring); none otherwise
     var tick: ((Row) -> AnyView)?
+    /// its rows can stand in columns, be made and be changed where they stand (TableColumns.swift)
+    var more: TableMore<Row>?
 
     /// a row with several choices stands under each, so there its place is part of its id
     static func place(_ id: String, under key: String) -> String { key + "/" + id }
@@ -128,9 +130,17 @@ final class TableState {
         return look
     }
     func isChanged<Row>(_ spec: TableSpec<Row>) -> Bool {
-        if let now = changed[at(spec)], !TableRules.same(now, base(spec)) { return true }
+        if let now = changed[at(spec)], !TableRules.same(now, base(spec)) || (spec.more != nil && (now.layout ?? "table") != (base(spec).layout ?? "table")) { return true }
         guard let differs = spec.keeping?.differs, let mine = savedNow(spec) else { return false }
         return differs(mine)
+    }
+
+    /// "list", "table" or "board": the view's own where the page has columns, else what is picked on this device.
+    func layout<Row>(_ spec: TableSpec<Row>, slim: Bool) -> String {
+        guard let more = spec.more else { return !slim && (asTable || spec.ownHead) ? "table" : "list" }
+        let l = look(spec)
+        if l.layout == "board", TableRules.placedBy(l, spec.columns, usual: more.usualBy) != nil { return "board" }
+        return slim || !(l.layout == nil || l.layout == "table") ? "list" : "table"
     }
 
     func set<Row>(_ look: TableLook, _ spec: TableSpec<Row>) { changed[at(spec)] = look }
@@ -147,7 +157,7 @@ final class TableState {
     }
 
     /// The rows on screen in their order, for something done to all of them.
-    func shown<Row>(_ spec: TableSpec<Row>, _ rows: [Row]) -> [Row] { TableMemo<Row>().answer(spec, rows, look(spec), q).shown.rows }
+    func shown<Row>(_ spec: TableSpec<Row>, _ rows: [Row]) -> [Row] { TableMemo<Row>().answer(spec, rows, look(spec), q, now: true).shown.rows }
 
     /// A row asked for from elsewhere: Find is cleared, a view that has it shown (`other` when this one doesn't, else the first), as the
     /// list, with the headings over it open. The table look he picked is still there the next time the app runs.
@@ -265,29 +275,4 @@ enum TableDay {
         }
     }
     private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-}
-
-/// The answer kept until something in it changes: a thousand rows aren't sorted again for every redraw.
-@MainActor
-final class TableMemo<Row: Identifiable & Equatable> where Row.ID == String {
-    struct Answer { let shown: TableShown<Row>; let ctx: TableContext<Row>; let hiding: TableHiding? }
-    private var rows: [Row] = [], look = TableLook(), q = "", today = "", ids: [String] = []
-    private var answer: Answer?
-
-    func answer(_ spec: TableSpec<Row>, _ rows: [Row], _ look: TableLook, _ q: String) -> Answer {
-        let today = Days.today(), ids = spec.columns.map(\.id)
-        if let answer, self.q == q, self.look == look, self.today == today, self.ids == ids, self.rows == rows { return answer }
-        let ctx = TableRules.ready(spec.columns, rows, today: today, day: TableDay.words(today: today))
-        let some = !q.trimmingCharacters(in: .whitespaces).isEmpty, own = some ? spec.find : nil
-        let from = own.map { f in rows.filter { f($0, q) } } ?? rows, words = own == nil ? q : ""
-        let shown = TableRules.look(from, look, ctx, q: words)
-        var hiding: TableHiding?
-        if shown.rows.isEmpty {
-            let without = own != nil && !TableRules.look(rows, look, ctx).rows.isEmpty
-            hiding = without ? .search : from.isEmpty && !rows.isEmpty ? .all : TableRules.hiding(from, look, ctx, q: words)
-        }
-        let a = Answer(shown: shown, ctx: ctx, hiding: hiding)
-        (self.rows, self.look, self.q, self.today, self.ids, answer) = (rows, look, q, today, ids, a)
-        return a
-    }
 }

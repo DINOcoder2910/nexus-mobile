@@ -115,12 +115,41 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
         HStack(spacing: 6) {
             tool(.filter, "Filter", "line.3.horizontal.decrease", look.filter.rules.count) { TableFilterPanel(columns: spec.columns, ctx: got.ctx, filter: filter) }
             tool(.sort, "Sort", "arrow.up.arrow.down", look.sort.count) { TableSortPanel(columns: spec.columns, sort: bind(\.sort)) }
-            tool(.group, "Group", "rectangle.grid.1x2", look.group.count) { TableGroupPanel(columns: spec.columns, group: bind(\.group), closeAll: closeAll) }
-            if state.asTable || spec.ownHead { tool(.columns, "Columns", "slider.horizontal.3", 0) { TableColumnsPanel(columns: spec.columns, cols: bind(\.cols)) } }
+            if layout == "board" { byMenu } else {
+                tool(.group, "Group", "rectangle.grid.1x2", look.group.count) { TableGroupPanel(columns: spec.columns, group: bind(\.group), closeAll: closeAll) }
+            }
+            if layout != "list" { tool(.columns, "Columns", "slider.horizontal.3", 0) { TableColumnsPanel(columns: spec.columns, cols: bind(\.cols)) } }
             Spacer(minLength: 8)
             count
-            if !spec.ownHead { looks }
+            if spec.more != nil { lookMenu } else if !spec.ownHead { looks }
         }
+    }
+    private var layout: String { state.layout(spec, slim: slim) }
+    private var placedBy: DataColumn<Row>? { TableRules.placedBy(look, spec.columns, usual: spec.more?.usualBy) }
+    /// how the view is laid out, kept with the view; columns only where a column is one choice
+    private var lays: [(id: String, name: String, icon: String)] {
+        [("list", "List", "list.bullet"), ("table", "Table", "tablecells"), ("board", "Board", "rectangle.split.3x1")]
+            .filter { ($0.0 != "table" || !slim) && ($0.0 != "board" || placedBy != nil) }
+    }
+    private var lookMenu: some View {
+        let now = lays.first { $0.id == layout }
+        return Menu {
+            ForEach(lays, id: \.id) { l in
+                Button { withAnimation(Kit.snap) { bind(\.layout).wrappedValue = l.id } } label: { Label(l.name, systemImage: l.id == layout ? "checkmark" : l.icon) }.accessibilityIdentifier("table-look-\(l.id)")
+            }
+        } label: { Label(now?.name ?? "", systemImage: now?.icon ?? "tablecells").foregroundStyle(Kit.muted) }
+            .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+            .accessibilityLabel("Shown as \(now?.name ?? "")")
+            .accessibilityIdentifier("table-look")
+    }
+    private var byMenu: some View {
+        Menu {
+            ForEach(spec.columns.filter { $0.kind == .choice }) { c in
+                Button { bind(\.by).wrappedValue = c.id } label: { if c.id == placedBy?.id { Label(c.name, systemImage: "checkmark") } else { Text(c.name) } }
+            }
+        } label: { Label("By \(placedBy?.name ?? "")", systemImage: "rectangle.split.3x1").foregroundStyle(Kit.muted).lineLimit(1) }
+            .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+            .accessibilityIdentifier("table-columns-by")
     }
     private var looks: some View {
         KitSwitch(items: [(false, "List"), (true, "Table")], selection: Binding(get: { state.asTable }, set: { state.asTable = $0 }))
@@ -140,7 +169,7 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
             }
     }
     private var count: some View {
-        let n = Set(got.shown.rows.map(\.id)).count
+        let n = got.count
         return Text(n == total ? "\(n)" : "\(n) of \(total)").font(.nx(.footnote)).foregroundStyle(Kit.faint).monospacedDigit().lineLimit(1).fixedSize()
             .accessibilityLabel(n == total ? "\(n) \(n == 1 ? spec.one : spec.many)" : "\(n) of \(total) \(spec.many)")
             .accessibilityIdentifier("table-count")
@@ -169,9 +198,17 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
+                        if spec.more != nil, lays.count > 1 {
+                            part("Shown as") {
+                                HStack(spacing: 8) {
+                                    lookMenu
+                                    if layout == "board" { byMenu }
+                                }
+                            }
+                        }
                         part("Filter") { TableFilterPanel(columns: spec.columns, ctx: got.ctx, filter: filter) }
                         part("Sort") { TableSortPanel(columns: spec.columns, sort: bind(\.sort)) }
-                        part("Group") { TableGroupPanel(columns: spec.columns, group: bind(\.group), closeAll: closeAll) }
+                        if layout != "board" { part("Group") { TableGroupPanel(columns: spec.columns, group: bind(\.group), closeAll: closeAll) } }
                     }
                     .padding(20)
                 }
