@@ -39,4 +39,28 @@ final class AllPapersTests: XCTestCase {
         let one = AllPapers.Listing(papers: [AllPapers.Paper(ws: "a", wsName: "A", path: "p.pdf", title: "P")], subjects: [AllPapers.Subject(id: "a", name: "A", count: 1)])
         XCTAssertEqual(AllPapers.lede(one), "1 paper")
     }
+
+    /// The one table's columns and views, as the laptop's AllPapers.tsx has them.
+    func testAsATable() {
+        let papers = [
+            AllPapers.Paper(ws: "chem", wsName: "Chemistry", path: "a", title: "2023 May P2", questions: 12, done: 4, sorted: true, working: true, lastWritten: "2026-12-06T19:10:00", satTimed: true, minutes: 135),
+            AllPapers.Paper(ws: "chem", wsName: "Chemistry", path: "b", title: "2022 Nov P1"),
+            AllPapers.Paper(ws: "phys", wsName: "Physics", path: "c", title: "Mock", questions: 8, done: 8, sorted: true, lastWritten: "2026-12-20", satTimed: false),
+        ]
+        let l = AllPapers.Listing(papers: papers, subjects: [.init(id: "chem", name: "Chemistry", count: 2), .init(id: "phys", name: "Physics", count: 1)])
+        let columns = AllPapers.columns(l) { _ in "green" }
+        XCTAssertEqual(columns.map(\.id), ["title", "ws", "done", "questions", "written", "ms", "sitting", "share", "kind", "minutes", "working", "pinned", "place"])
+        let ctx = TableRules.ready(columns, papers, today: "2026-12-26") { $0 }
+        var shown: [String: TableShown<AllPapers.Paper>] = [:]
+        for v in AllPapers.views {
+            XCTAssertEqual(TableRules.clean(v.look.json(), columns).filter, v.look.filter, v.name)
+            shown[v.id] = TableRules.look(papers, v.look, ctx)
+        }
+        XCTAssertEqual(shown["subject"]?.groups?.map(\.name), ["Working on", "Chemistry", "Physics"])
+        XCTAssertEqual(shown["working"]?.rows.map(\.path), ["a"])
+        XCTAssertEqual(shown["recent"]?.rows.map(\.path), ["c", "a"])
+        XCTAssertEqual(shown["fresh"]?.rows.map(\.path), ["b"])
+        let share = columns.first { $0.id == "share" }
+        XCTAssertEqual(papers.map { share?.get($0) }, [.number(33), TableValue.none, .number(100)])
+    }
 }

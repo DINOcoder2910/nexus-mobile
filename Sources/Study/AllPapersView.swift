@@ -2,80 +2,58 @@ import SwiftUI
 import NexusCore
 
 /// All papers on the iPad and iPhone (Dec 7 2026, round 6), as the laptop's AllPapers.tsx (backend across.rs `allPapers` through
-/// SharedBackend): every paper of every subject's question bank in one list, the ones being worked on first, then each subject's,
-/// with its progress, markscheme and timed sitting; Find narrows it by title and a subject picker to one subject. A row opens the
-/// paper in its subject's bank. Opened from Exams, which offers it only on a core that has `allPapers`.
+/// SharedBackend): every paper of every subject's question bank as the one table (DataTable, page "all-papers", its columns and views
+/// in NexusCore AllPapersTable), the ones being worked on first, then each subject's, with its progress, markscheme and timed sitting.
+/// A row opens the paper in its subject's bank. Opened from Exams, which offers it only on a core that has `allPapers`.
 struct AllPapersView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.pushPage) private var pushPage
     @State private var listing: AllPapers.Listing?
     @State private var problem: String?
-    @State private var only = ""
-    @State private var find = ""
+    @State private var table = TableState.of("all-papers")
+    @State private var opened: AllPapers.Paper?
 
     var body: some View {
-        List {
-            if let l = listing {
-                Section {
-                    Text("\(AllPapers.lede(l)): the PDFs in Files and the papers printed onto a board, each once, with its markscheme. Your writing stays on its board.")
-                        .font(.nx(.callout)).foregroundStyle(Kit.muted)
-                        .accessibilityIdentifier("all-papers-lede")
-                    if l.subjects.count > 1 {
-                        Picker("Subject", selection: $only) {
-                            Text("Every subject").tag("")
-                            ForEach(l.subjects) { s in Text("\(s.name) (\(s.count))").tag(s.id) }
-                        }
-                        .accessibilityIdentifier("all-papers-only")
-                    }
-                }
-                let working: [AllPapers.Paper] = shown(l.working)
-                if working.isEmpty && l.subjects.allSatisfy({ shown(l.rest($0.id)).isEmpty }) {
-                    Text(l.papers.isEmpty ? "No papers yet. Put past papers in a subject's Files (or print one onto a board on the laptop) and they show here."
-                                          : "No paper matches.")
-                        .font(.nx(.callout)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("all-papers-none")
-                }
-                if !working.isEmpty {
-                    Section {
-                        ForEach(working) { p in row(p, subject: true) }
-                    } header: { SectionTitle(title: "Working on") }
-                }
-                ForEach(l.subjects) { s in
-                    let rest: [AllPapers.Paper] = shown(l.rest(s.id))
-                    if !rest.isEmpty {
-                        Section {
-                            ForEach(rest) { p in row(p, subject: false) }
-                        } header: {
-                            HStack(spacing: 8) {
-                                Circle().fill(store.color(workstream: s.id)).frame(width: 9, height: 9)
-                                SectionTitle(title: s.name)
-                            }
-                        }
-                    }
-                }
-            } else if let problem {
-                ProblemNote(what: problem).bareRow()
-            } else {
-                LoadingNote(what: "Finding your papers")
-            }
+        let spec = spec
+        // under a heading of its subject a row needn't say it again
+        let under: Bool = table.look(spec).group.contains { $0.col == "place" || $0.col == "ws" }
+        DataTable(spec, rows: listing?.papers ?? [], loaded: listing != nil) {
+            if listing != nil { Section { lede } } else { waiting.bareRow() }
+        } lead: {
+            if listing != nil { lede } else { waiting }
+        } menu: { _ in
+            EmptyView()
+        } row: { p in
+            row(p, subject: p.working || !under)
         }
-        .listStyle(.insetGrouped)
-        .searchable(text: $find, prompt: "Find a paper")
         .navigationTitle("All papers")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $opened) { p in BankView(workstreamId: p.ws, paper: p.path) }
         .task(id: BankLibrary.shared.version) { await load() }
     }
 
-    /// the papers the subject picker and Find leave
-    private func shown(_ list: [AllPapers.Paper]) -> [AllPapers.Paper] {
-        let f: String = find.trimmingCharacters(in: .whitespaces).lowercased()
-        var out: [AllPapers.Paper] = []
-        for p in list {
-            if !only.isEmpty && p.ws != only { continue }
-            if !f.isEmpty && !p.title.lowercased().contains(f) { continue }
-            out.append(p)
-        }
-        return out
+    private var spec: TableSpec<AllPapers.Paper> {
+        let l = listing ?? AllPapers.Listing(papers: [], subjects: [])
+        return TableSpec(page: "all-papers", one: "paper", many: "papers",
+                         columns: AllPapers.columns(l) { store.workstream($0)?.color ?? $0 },
+                         views: AllPapers.views.map { TablePageView(id: $0.id, name: $0.name, look: $0.look, empty: $0.empty) },
+                         findPrompt: "Find a paper", open: { open($0) },
+                         empty: "No papers yet. Put past papers in a subject's Files (or print one onto a board on the laptop) and they show here.")
+    }
+
+    private var lede: some View {
+        Text("\(AllPapers.lede(listing ?? AllPapers.Listing(papers: [], subjects: []))): the PDFs in Files and the papers printed onto a board, each once, with its markscheme. Your writing stays on its board.")
+            .font(.nx(.callout)).foregroundStyle(Kit.muted)
+            .accessibilityIdentifier("all-papers-lede")
+    }
+
+    @ViewBuilder private var waiting: some View {
+        if let problem { ProblemNote(what: problem) } else { LoadingNote(what: "Finding your papers") }
+    }
+
+    /// a row of the table look tapped
+    private func open(_ p: AllPapers.Paper) {
+        if let pushPage, !Device.isPhone { pushPage(.bank(p.ws, p.path)) } else { opened = p }
     }
 
     @ViewBuilder

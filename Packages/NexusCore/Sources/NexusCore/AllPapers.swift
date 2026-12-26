@@ -5,7 +5,7 @@ import Foundation
 /// its markscheme and its last timed sitting. A row opens the paper in its subject's bank. A core from before Dec 7 has no
 /// `allPapers` (the screen's way in stays away there).
 public enum AllPapers {
-    public struct Paper: Identifiable, Equatable, Sendable {
+    public struct Paper: Identifiable, Hashable, Sendable {
         public var ws: String
         public var wsName: String
         /// the paper's path, as the bank names it (BankView's `paper`)
@@ -21,12 +21,18 @@ public enum AllPapers {
         public var lastWritten: String?
         /// nil: never sat timed; false: a sitting going; true: sat timed
         public var satTimed: Bool?
+        /// what it is, as the bank says it ("past", "sheet"…)
+        public var kind: String
+        /// how long its timed sitting took
+        public var minutes: Double?
         public var id: String { ws + "|" + path }
         public init(ws: String, wsName: String, path: String, title: String, markscheme: Bool = false, questions: Int = 0, done: Int = 0,
-                    sorted: Bool = false, working: Bool = false, pinned: Bool = false, lastWritten: String? = nil, satTimed: Bool? = nil) {
+                    sorted: Bool = false, working: Bool = false, pinned: Bool = false, lastWritten: String? = nil, satTimed: Bool? = nil,
+                    kind: String = "", minutes: Double? = nil) {
             self.ws = ws; self.wsName = wsName; self.path = path; self.title = title; self.markscheme = markscheme
             self.questions = questions; self.done = done; self.sorted = sorted; self.working = working; self.pinned = pinned
             self.lastWritten = lastWritten; self.satTimed = satTimed
+            self.kind = kind; self.minutes = minutes
         }
     }
 
@@ -70,7 +76,8 @@ public enum AllPapers {
             let done: Double = x["done"]?.number ?? 0
             papers.append(Paper(ws: ws, wsName: x["ws"]?["name"]?.string ?? ws, path: path, title: title, markscheme: ms,
                                 questions: Int(q), done: Int(done), sorted: x["sorted"]?.bool == true, working: x["working"]?.bool == true,
-                                pinned: x["pinned"]?.bool == true, lastWritten: x["lastWritten"]?.string, satTimed: sat))
+                                pinned: x["pinned"]?.bool == true, lastWritten: x["lastWritten"]?.string, satTimed: sat,
+                                kind: x["kind"]?.string ?? "", minutes: x["sitting"]?["minutes"]?.number))
         }
         var subjects: [Subject] = []
         for s in v["subjects"]?.array ?? [] {
