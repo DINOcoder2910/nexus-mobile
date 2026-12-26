@@ -153,11 +153,11 @@ extension View {
         task(id: store.snapshot.loadedAt) {
             // (the decks are looked at off the main thread: every 3 s on the main thread was a stall each time on a big folder)
             await StudyLibrary.shared.refreshSoon(store)
-            EnglishLibrary.shared.refreshIfChanged(store)
+            await EnglishLibrary.shared.refreshSoon(store)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
                 await StudyLibrary.shared.refreshSoon(store)
-                EnglishLibrary.shared.refreshIfChanged(store)
+                await EnglishLibrary.shared.refreshSoon(store)
             }
         }
     }

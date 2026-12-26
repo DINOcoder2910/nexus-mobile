@@ -5,7 +5,7 @@ import NexusCore
 
 /// Files: the data folder as it is on disk, the laptop's Files mode for the iPhone and the iPad. Folders open in place; a board opens
 /// as a board; a PDF on its page (PdfPage: Write on it, its markscheme, its boards and tasks); anything else (picture, Word, Excel, PowerPoint, text, YAML, markdown, audio, video) opens in the system's viewer.
-/// Hold a file for Share, Rename and Delete; + makes a folder or brings files in from the Files app. The files Nexus itself is built
+/// Hold a file for Share, Make smaller (a picture, a film or a PDF), Rename and Delete; + makes a folder or brings files in from the Files app. The files Nexus itself is built
 /// on (nexus.yaml, a workstream's tasks.yaml…) and boards can be opened and shared here but not renamed or deleted: their own
 /// screens do that, so links and the laptop stay right. The iPad shows a size and date column; the iPhone keeps rows to one line.
 struct FilesView: View {
@@ -28,6 +28,7 @@ struct FilesView: View {
     @State private var zip: FileEntry?
     /// the file whose links show (LinkedSheet)
     @State private var linked: FileEntry?
+    @State private var smaller: SmallerAsk?
     /// a row to scroll to (its rel): the folder an unpack made
     @State private var reveal: String?
 
@@ -105,6 +106,9 @@ struct FilesView: View {
             Text("It goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
         }
         .sheet(item: $linked) { e in LinkedSheet(path: e.rel) { linked = nil } }
+        // Make smaller: its box, and the folder listed again when a file was made or taken away (Sources/Smaller)
+        .sheet(item: $smaller) { SmallerSheet(ask: $0) }
+        .onChange(of: SmallerJobs.shared.changed) { _, _ in reload() }
         // a .zip opens as what it holds (ZipView.swift)
         .sheet(item: $zip) { e in
             NavigationStack { ZipView(url: e.url, rel: e.rel) { folder, open in unpacked(folder, open: open) } }
@@ -130,11 +134,7 @@ struct FilesView: View {
 
     /// into the bin of this device's Nexus folder (.trash/<time>/<path>), as Delete does
     private func toBin(_ rel: String) throws {
-        let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).replacingOccurrences(of: ":", with: "")
-        let bin = store.folder.appendingPathComponent(".trash/\(stamp)", isDirectory: true).appendingPathComponent(rel)
-        try FileManager.default.createDirectory(at: bin.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: store.folder.appendingPathComponent(rel), to: bin)
-        store.didWrite(listChanged: true, touched: [rel])
+        try FilesBin.put(rel, store)
         reload()
     }
 
@@ -179,6 +179,7 @@ struct FilesView: View {
             Button { linked = e } label: { Label("What it’s linked to", systemImage: "link") }.accessibilityIdentifier("file-linked")
         }
         if !e.isFolder { Button { PdfShare.present(e.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
+        if !e.isFolder { SmallerMenu(url: e.url, rel: e.rel) { smaller = $0 }.disabled(store.snapshot.readOnlyReason != nil) }
         if !e.isFolder && !DropFolder.isDropPath(e.rel) {
             Button { DropView.copyIn([e.url], scoped: false, store: store, sync: sync) } label: { Label("Send to your other devices", systemImage: "paperplane") }
                 .accessibilityIdentifier("files-send-drop")
@@ -200,6 +201,7 @@ struct FilesView: View {
         }
         // UITests/ModelTests: a crank that turns a wheel, as a .glb with its joints, and a print file
         if path.isEmpty, ProcessInfo.processInfo.arguments.contains("-NexusTestModel") { ModelSample.put(in: store.folder) }
+        if path.isEmpty, TestHooks.smaller { TestHooks.smallerFiles(store) }
         entries = FileEntry.list(folder, rel: path, showHidden: showHidden)
     }
 
@@ -207,7 +209,7 @@ struct FilesView: View {
         guard let rel = store.fileOpen else { return }
         store.fileOpen = nil
         let url = store.folder.appendingPathComponent(rel)
-        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else { show(url) }
+        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else if LatexPage.opens(rel) { openTex(rel) } else if BookPage.opens(rel) { go(.book(rel, nil, nil)) } else { show(url) }
     }
 
     /// a 3D model on its page (ModelPage), anything else in Quick Look
@@ -221,7 +223,16 @@ struct FilesView: View {
         // a PDF opens on its page (Write on it, its markscheme, what it goes with), anything else in Quick Look
         if PdfOpen.isPDF(e.url) { pdf = PdfOpen(path: e.rel); return }
         if e.ext == "zip" { zip = e; return }
+        if LatexPage.opens(e.rel) { openTex(e.rel); return }
+        if BookPage.opens(e.rel) { go(.book(e.rel, nil, nil)); return }
         show(e.url)
+    }
+
+    /// A .tex or .bib in the LaTeX editor; Quick Look when this build's core has none.
+    private func openTex(_ rel: String) {
+        Task { @MainActor in
+            if await LatexHere.shared.look(store.folder) { go(.latex(rel)) } else { preview = store.folder.appendingPathComponent(rel) }
+        }
     }
 
     private func rename(_ e: FileEntry, to want: String) {
@@ -354,6 +365,7 @@ struct FileEntry: Identifiable, Equatable {
         case "mp4", "mov", "m4v": return "film"
         case "glb", "stl", "3mf", "step", "stp", "f3d", "obj", "usdz": return "cube"
         case "zip", "onepkg", "one": return "archivebox"
+        case "epub": return "book"
         default: return "doc"
         }
     }
@@ -424,5 +436,17 @@ struct FileEntry: Identifiable, Equatable {
             if a.isFolder != b.isFolder { return a.isFolder }
             return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
+    }
+}
+
+/// The bin of this device's Nexus folder (.trash/<time>/<path>).
+enum FilesBin {
+    @MainActor
+    static func put(_ rel: String, _ store: NexusStore) throws {
+        let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).replacingOccurrences(of: ":", with: "")
+        let bin = store.folder.appendingPathComponent(".trash/\(stamp)", isDirectory: true).appendingPathComponent(rel)
+        try FileManager.default.createDirectory(at: bin.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: store.folder.appendingPathComponent(rel), to: bin)
+        store.didWrite(listChanged: true, touched: [rel])
     }
 }

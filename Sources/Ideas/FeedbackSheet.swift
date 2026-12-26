@@ -237,6 +237,10 @@ extension Screen {
         case .studio: return "Studio"
         case .library: return "Research library"
         case .mytools(let id): return MyTools.shared.list.first { $0.id == id }?.name ?? "Your tools"
+        case .ias: return "IAs"
+        case .latex: return "LaTeX"
+        case .books: return "Books"
+        case .book(let path, _, _): return ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         case .browser: return "Browser"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"

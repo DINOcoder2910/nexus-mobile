@@ -60,6 +60,7 @@ extension BoardController {
     /// Pencil down on the canvas: the laptop shows that this iPad is drawing here.
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         LivePresence.shared.tell(board: path, what: "drawing")
+        sourceRest()
         quickRing.writing(true)
     }
 

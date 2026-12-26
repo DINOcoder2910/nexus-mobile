@@ -14,6 +14,7 @@
       "code": ["desktop/src/brain/keep.ts::'brainCapture'"] },
     { "id": "launcher", "group": "Capture boxes", "devices": ["laptop"], "name": "Alt Space launcher", "reach": "Alt+Space, then + words or a Capture row (opens the Capture box), or capture and Tab (stays in the launcher)", "makes": "capture Tab: a task (days, times, lengths lit as typed), an idea or a Brain note; with its Claude chip, the words go to Claude with the task", "lands": "the task's class (or Inbox), Ideas, the Brain", "ai": "only with the Claude chip", "undo": false, "inbox": "fallback",
       "code": ["desktop/src/launcher/Launcher.tsx::captureShow"] },
+    { "id": "link-card", "group": "Capture boxes", "devices": ["laptop", "iphone", "ipad"], "name": "A link as a card", "reach": "paste or drop a link on a board, Card beside a YouTube video, or Make a card on a highlight in the browser's Library; iPad and iPhone: Insert › Paste a link on a board, ⌘V or a drop", "makes": "a Brain item with the page's, video's or episode's title and picture; the same link kept before is that item again", "lands": "Brain (and the board it was put on)", "ai": "", "undo": true, "inbox": "never", "code": ["desktop/src/sources/make.ts::'brainCapture'", "Sources/Boards/BoardController+Sources.swift::call(\"brainCapture\""] },
     { "id": "launcher-do", "group": "Capture boxes", "devices": ["laptop"], "name": "Alt Space launcher: Task, Idea, Brain right in the box", "reach": "Alt+Space, a feature's name and Tab, then Enter (Shift+Enter stays open)", "makes": "a task (read as the Capture box reads it), a Roadmap idea, a thing kept in the Brain, or a pasted photo kept, without opening Nexus", "lands": "a task: the class or project its words name, else the Inbox; an idea: Roadmap; a thought or link: the Brain (Ctrl+Z takes an idea or a Brain keep back while the box is open; a task has no Undo there yet)", "ai": "", "undo": false, "inbox": "fallback",
       "code": ["desktop/src/launcher/feature.ts::'capture'", "desktop/src/launcher/feature.ts::editIdeas"] },
     { "id": "palette", "group": "Capture boxes", "devices": ["laptop"], "name": "Ctrl K", "reach": "Ctrl+K, then + words, Capture…, or Add an idea…", "makes": "nothing itself: opens the Capture box or the Ideas input", "lands": "as the Capture box or Ideas", "ai": "", "undo": false, "inbox": "fallback",
@@ -138,6 +139,7 @@
   },
   "notWaysMobile": {
     "Packages/NexusCore/Sources/NexusCore/ClaudeDo.swift": "what he asks Claude to add or keep in the chat (Claude here): it goes where Claude was told, on a card with Undo",
+    "Sources/Pdf/PdfMindMapView.swift": "a PDF's mind map kept as a Brain note, from the map's own Keep menu",
     "Sources/Common/PanelChecklist.swift": "a subtask typed inside a task's checklist; it stays in that task",
     "Sources/Common/TestHooks.swift": "the UI tests' set-up, never seen in the app", "Sources/Shell/SubjectHome.swift": "a \"Go through <file>\" task made by a tap on a new Drive file on a class's home; it stays in that class"
   },

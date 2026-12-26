@@ -87,11 +87,13 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         bar.tight = view.bounds.width < BoardBar.tightWidth // a pane beside: the page and zoom go down a row
         bar.roomy = view.bounds.width >= BoardBar.roomyWidth
         bar.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: top + bar.height)
+        bar.fit()
         showBarsButton.frame = CGRect(x: view.bounds.width - view.safeAreaInsets.right - 56, y: top + 8, width: 44, height: 32)
         quickRing.isHidden = !QuickRingPrefs.on || readOnly
         quickRing.layOut(top: topInset, covered: tutorCovers)
         view.bringSubviewToFront(quickRing)
         if let p = toolPanel?.view, p.superview == view { view.bringSubviewToFront(p) } // the Tools card sits over the ring
+        if let p = cards.list?.panel?.view, p.superview == view { view.bringSubviewToFront(p) }
         view.bringSubviewToFront(bar)
         view.bringSubviewToFront(showBarsButton)
         // an upright iPhone's tools, at the foot of the board
@@ -314,6 +316,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
                 self.showContents(from: self.bar.pagePill)
             })
         }
+        if !readOnly, view.bounds.width >= BoardBar.compactWidth { items.append(cardsListAction()) } // (a narrow bar's menu has it above)
         if !replay {
             items.append(UIAction(title: "Earlier versions", image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in self?.openHistory() })
         }
@@ -329,27 +332,6 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
     func tabsItem() -> UIAction? {
         guard let onTabs else { return nil }
         return UIAction(title: "Show or hide the tabs", image: UIImage(systemName: "square.on.square")) { _ in onTabs() }
-    }
-
-    /// Buttons other parts of the app put in the top row, before the board menu.
-    func extraBarButtons() -> [UIButton] {
-        var c = UIButton.Configuration.plain()
-        c.image = UIImage(systemName: "flask", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
-        c.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 9, bottom: 8, trailing: 9)
-        let tools = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.toggleToolPanel() })
-        tools.tintColor = toolPanel != nil ? .tintColor : .label
-        tools.accessibilityLabel = "Tools"
-        tools.toolTip = "Tools"
-        // the order every tool keeps: its own buttons, then Claude (the tutor) just before ⋯
-        var out: [UIButton] = snipBarButtons()
-        out.append(tools)
-        out.append(contentsOf: boardExtraButtons())
-        out.append(contentsOf: sheetBarButtons())
-        out.append(contentsOf: readingBarButtons())
-        out.append(contentsOf: bookletBarButtons())
-        out.append(contentsOf: linkBarButtons())
-        if !readOnly { out.append(tutorButton()) }
-        return out
     }
 
     var pageLabel: String { currentPage.isEmpty ? "" : currentPage }

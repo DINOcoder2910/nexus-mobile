@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar, Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Run}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan,QuestionRun}.swift
 import XCTest
 
 /// The question bank on the iPhone (Nov 23 2026): the same as BankTests on the iPad, laid out for the phone (the markscheme in a sheet,
@@ -269,6 +269,17 @@ final class BankPhoneTests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 30), "Solve full screen didn't open the board")
         sleep(3)
         shot("phone-bank-solve")
+        // from question to question on the board itself (Dec 24); closing comes back to the one he is at
+        let name = app.buttons["board-title"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "solving, the bar doesn't name the question")
+        let was = name.label, next = el("board-q-next"), prev = el("board-q-prev")
+        XCTAssertTrue(was.contains("Question"), "solving, the bar says \(was) instead of the question")
+        XCTAssertTrue(next.isHittable && prev.isHittable && el("board-q-done").isHittable, "Previous, Next and Done don't fit the iPhone's bar")
+        (next.isEnabled ? next : prev).tap()
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", was), object: name)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 20), .completed, "the bar still names \(was) after going to another question")
+        sleep(2)
+        shot("phone-bank-solve-next")
         // the data booklet under the board while solving (⋯ › Data booklet; the panes stack on a phone)
         let boardMore = el("board-more")
         XCTAssertTrue(boardMore.waitForExistence(timeout: 10), "the board has no ⋯")

@@ -77,10 +77,12 @@ class SyncTests: XCTestCase {
 
         for ignored in [".git/config", "a/.git/HEAD", ".nexus/x.json", "node_modules/a/b.js", "x/.Trash/y.md", ".stversions/a",
                         ".DS_Store", "a/Thumbs.db", "THUMBS.DB", "desktop.ini", "a/b.tmp", "x.TMP", "c.renaming", "~$Report.docx",
-                        "a/b.partial", ".~lock.notes.odt#", ".syncthing.a.md.tmp", ".Spotlight-V100/x", ".sync/state"] {
+                        "a/b.partial", ".~lock.notes.odt#", ".syncthing.a.md.tmp", ".Spotlight-V100/x", ".sync/state",
+                        "projects/sample/queries/q0123456789ab.json", "Projects/Sample/Queries/read.json"] {
             XCTAssertTrue(SyncPaths.isIgnored(ignored), ignored)
         }
-        for kept in ["notes/a.md", ".gitignore", "a/.nexusrc", "tmp/a.md", "partial.md", "files/report.pdf"] {
+        for kept in ["notes/a.md", ".gitignore", "a/.nexusrc", "tmp/a.md", "partial.md", "files/report.pdf",
+                     "projects/sample/queries.md", "projects/queries/tasks.yaml", "classes/sql/queries/a.md"] {
             XCTAssertFalse(SyncPaths.isIgnored(kept), kept)
         }
         XCTAssertTrue(SyncPaths.isConflictCopy("classes/tasks (conflict iPad 2026-11-12 0815).yaml"))
@@ -394,11 +396,13 @@ class SyncTests: XCTestCase {
         for p in [".DS_Store", "notes/x.tmp", ".git/config", "~$Essay.docx", "node_modules/a.js", "a.partial", ".nexus/cache.json"] {
             try put(p, "local only\n")
         }
-        hub.injected = [HubChange(path: ".git/HEAD", hash: hash("x"), seq: 99)]
+        hub.injected = [HubChange(path: ".git/HEAD", hash: hash("x"), seq: 98),
+                        HubChange(path: "projects/sample/queries/q0123456789ab.json", hash: hash("x"), seq: 99)]
         let r = synced(try await c.cycle())
         XCTAssertEqual(hub.puts, [])
         XCTAssertEqual(r.pushed, [])
         XCTAssertFalse(exists(".git/HEAD"))
+        XCTAssertFalse(exists("projects/sample/queries"), "people's details never reach this device")
         XCTAssertEqual(hub.downloads, [])
     }
 

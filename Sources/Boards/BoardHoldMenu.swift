@@ -14,6 +14,7 @@ extension BoardController: UIEditMenuInteractionDelegate {
     enum HoldTarget {
         case item(String)
         case ink(Set<String>)
+        case menu([UIMenuElement])
     }
 
     private var holdMenu: UIEditMenuInteraction {
@@ -85,7 +86,15 @@ extension BoardController: UIEditMenuInteractionDelegate {
         switch t {
         case .item(let id): return UIMenu(children: itemHoldMenu(id))
         case .ink(let ids): return UIMenu(children: inkHoldMenu(ids))
+        case .menu(let rows): return UIMenu(children: rows)
         }
+    }
+
+    /// A menu of its own at a spot on the board (board units): the boards a card is on.
+    func showMenu(_ rows: [UIMenuElement], at p: CGPoint) {
+        holdTarget = .menu(rows)
+        let z = canvas.zoomScale
+        holdMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: (p.x + offset.x) * z, y: (p.y + offset.y) * z)))
     }
 
     // MARK: menus
@@ -98,6 +107,8 @@ extension BoardController: UIEditMenuInteractionDelegate {
             self?.deleteSelected()
         }
         switch it.type {
+        case BoardCards.type:
+            return cardMenu(it)
         case "text":
             if !readOnly {
                 out.append(UIAction(title: "Type", image: UIImage(systemName: "character.cursor.ibeam")) { [weak self] _ in self?.edit(it) })
@@ -114,6 +125,9 @@ extension BoardController: UIEditMenuInteractionDelegate {
                 })
                 out.append(UIAction(title: "Cover with revision tape", image: UIImage(systemName: "bookmark")) { [weak self] _ in self?.tapeBlock(id) })
                 out.append(UIAction(title: "Make room", image: UIImage(systemName: "arrow.down.to.line")) { [weak self] _ in self?.makeRoom(id) })
+                let card = UIAction(title: "Make it a card", image: UIImage(systemName: "note.text")) { [weak self] _ in self?.blockToCard(id) }
+                card.accessibilityIdentifier = "block-to-card"
+                out.append(card)
                 out.append(UIMenu(title: "", options: .displayInline, children: [delete]))
             }
         case "mark":

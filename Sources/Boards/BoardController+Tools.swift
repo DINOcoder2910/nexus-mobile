@@ -37,6 +37,7 @@ extension BoardController {
     func openToolPanel(src: String? = nil, state: JSONValue? = nil, card: String? = nil) {
         let p: ToolPanelController
         if let open = toolPanel { p = open } else {
+            closeCardsList() // (it stands in the same place)
             p = ToolPanelController()
             p.board = self
             addChild(p)
@@ -169,7 +170,7 @@ extension BoardController {
         c.image = UIImage(systemName: "ellipsis")
         c.cornerStyle = .capsule
         c.buttonSize = .small
-        let more = UIButton(configuration: c)
+        let more: UIButton = BarButton(configuration: c)
         more.menu = UIMenu(children: actions)
         more.showsMenuAsPrimaryAction = true
         var out = [more]

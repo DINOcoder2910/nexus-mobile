@@ -17,6 +17,8 @@ final class NexusPdf {
     /// the tab in front; nil shows the start page
     var activeId: UUID?
     var problem: String?
+    /// what follows once Nexus PDF is closed (the board it was opened from comes back, PdfCards.openSource)
+    @ObservationIgnored var afterClose: (() -> Void)?
     /// Make a PDF is open (PdfMake.swift)
     var making = false
 
@@ -48,6 +50,18 @@ final class NexusPdf {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("nexus-pdf-\(UUID().uuidString.prefix(8))").appendingPathComponent(name)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         doc.write(to: url)
+        openMade(url, root: root)
+    }
+
+    /// the same for one that is a file's bytes already (PDFKit writing it again would lose its layers)
+    func open(made data: Data, name: String, root: URL?) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("nexus-pdf-\(UUID().uuidString.prefix(8))").appendingPathComponent(name)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url)
+        openMade(url, root: root)
+    }
+
+    private func openMade(_ url: URL, root: URL?) {
         let t = PdfTab(url: url, root: root, scoped: false)
         t.unsaved = true
         tabs.append(t)
@@ -141,6 +155,14 @@ enum PdfTextStyle: String, CaseIterable, Identifiable {
     case highlight, underline, strike, squiggly
     var id: String { rawValue }
     var title: String { self == .highlight ? "Highlight" : (PdfMark.kindName[PdfMark.Kind(rawValue: rawValue) ?? .underline] ?? rawValue) }
+    var icon: String {
+        switch self {
+        case .highlight: return "highlighter"
+        case .underline: return "underline"
+        case .strike: return "strikethrough"
+        case .squiggly: return "scribble"
+        }
+    }
 }
 
 enum PdfLayout: String, CaseIterable, Identifiable {
@@ -165,6 +187,9 @@ final class PdfTab: Identifiable {
     /// made here, with no file of its own yet
     var unsaved = false
     var startPage: Int?
+    /// the card whose words are lit once the page shows (PdfCards.swift)
+    var startCard: CardNote?
+    @ObservationIgnored lazy var cards = PdfCards(self)
 
     let undo = UndoManager()
     var canUndo = false
@@ -212,6 +237,11 @@ final class PdfTab: Identifiable {
     var editTick = 0
     /// a Pages tool open (header and footer, watermark, crop, bookmarks…: PdfPageTools.swift)
     var pageTool: PdfPageTool?
+    /// its mind map or its translation, over the page (PdfReader.swift)
+    var reading: PdfReading?
+    /// Show beside (iPad): the open PDF in the other half (this one: another place in it), and whether that half is on the left
+    var besideId: UUID?
+    var besideFirst = false
     var editKind: PdfEditKind = .content
     /// the next tap puts new words there (Words), or the next drag makes a link (Links)
     var editAdding = false
@@ -220,6 +250,31 @@ final class PdfTab: Identifiable {
     /// a change being worked out ("Changing the words…") and what came of the last one
     var busy: String?
     var notice: String?
+    // signed with a digital ID (PdfSeal.swift): PDFKit writes the whole file anew, which breaks every signature
+    /// the signed PDF's own bytes while nothing has been changed since: what is saved, shared, printed and signed again
+    @ObservationIgnored var exactData: Data?
+    /// what `doc` was read from, when it has layers: the pages are written from it (PdfLayersPanel.swift)
+    @ObservationIgnored var source: PdfSource?
+    var sealed = false
+    /// its signatures, once they are checked (nil: it has none, or not yet)
+    var signs: [PdfSign]?
+    @ObservationIgnored var signsTurn = 0
+    /// he said to change it anyway, or it is the copy made to be changed
+    @ObservationIgnored var changeAnyway = false
+    @ObservationIgnored var waitingChanges: [(PdfTab) -> Void] = []
+    /// Sign with a digital ID is open (for a field of the form, or a new box), and the box is being put on the page
+    var signing: PdfSignAsk?
+    var placing: PdfSignLook?
+    /// Send for others to sign: the boxes are being put on the pages (PdfRequestBoxes.swift)
+    var asking: PdfAskDraft?
+
+    // layers (PdfLayersPanel.swift): the ones it has and which show; `flat`: the pages shown are a flattened copy, the whole PDF is `under`
+    var layers: PdfLayers?
+    var layersBusy = false
+    @ObservationIgnored var under: PdfUnder?
+    @ObservationIgnored var flat = false
+    @ObservationIgnored var layersTurn = 0
+    @ObservationIgnored var layersHis: [String: Bool] = [:]
 
     var name: String { (url.lastPathComponent as NSString).deletingPathExtension }
     /// the path inside the data folder, when it is there
@@ -254,11 +309,15 @@ final class PdfTab: Identifiable {
         problem = nil
         locked = d.isLocked
         let raw = readFile()
+        sealFile()
         if !d.isLocked { _ = PdfMarkAnnotation.takeMarks(d, found: raw.map(PdfAnnots.read) ?? []) }
         doc = d
+        let data = raw.map { Data($0) }
+        source = data.flatMap { PdfSource(d, $0) }
         pageCount = d.pageCount
         undo.removeAllActions()
         refreshUndo()
+        layersFresh(data)
     }
 
     /// the file's bytes (not for a PDF over 80 MB), with the form's scripts read from them; PDFKit keeps neither those nor the
@@ -280,12 +339,16 @@ final class PdfTab: Identifiable {
         _ = PdfMarkAnnotation.takeMarks(d, found: data.map { PdfAnnots.read([UInt8]($0)) } ?? [])
     }
 
-    /// the PDF as Save writes it: PDFKit's file with the form's scripts put back as Acrobat keeps them
+    /// the PDF as Save writes it: PDFKit's file with the form's scripts put back as Acrobat keeps them, and one with layers whole
+    /// (a signed one nothing was changed in: its own bytes, untouched)
     func bytes() -> Data? {
-        guard let d = doc, let plain = d.dataRepresentation() else { return nil }
-        let data = PdfMarkAnnotation.stamped(d, plain)
-        guard !formScripts.isEmpty || hasForm else { return data }
-        return PdfFormPatch.apply([UInt8](data), scripts: formScripts, order: formOrder).map { Data($0) } ?? data
+        endTyping()
+        if let exactData { return exactData }
+        guard let d = wholeDoc(), let plain = d.dataRepresentation() else { return nil }
+        var data = PdfMarkAnnotation.stamped(d, plain)
+        if !formScripts.isEmpty || hasForm, let more = PdfFormPatch.apply([UInt8](data), scripts: formScripts, order: formOrder) { data = Data(more) }
+        guard let from = flat ? under.flatMap({ PdfSource(d, $0.data) }) : source else { return data }
+        return PdfLayerList.data(d, from: [from], saved: data) ?? data
     }
 
     func unlock(_ password: String) -> Bool {
@@ -326,13 +389,13 @@ final class PdfTab: Identifiable {
 
     /// a new mark onto its page (Undo takes it off)
     func add(_ m: PdfMark, name: String? = nil) {
-        guard let p = doc?.page(at: m.page) else { return }
+        guard let p = doc?.page(at: m.page), !held({ $0.add(m, name: name) }) else { return }
         p.addAnnotation(PdfMarkAnnotation(m))
         changed(name ?? ("Add " + m.name.lowercased())) { [weak self] in self?.remove(m.id, register: true) }
     }
 
     func remove(_ id: String, register: Bool = true) {
-        guard let a = annotation(id), let p = a.page else { return }
+        guard let a = annotation(id), let p = a.page, !held({ $0.remove(id, register: register) }) else { return }
         let m = a.mark
         p.removeAnnotation(a)
         if selected == id { selected = nil }
@@ -343,7 +406,7 @@ final class PdfTab: Identifiable {
     func change(_ m: PdfMark, name: String = "Change") {
         guard let a = annotation(m.id) else { return }
         let old = a.mark
-        guard old != m else { return }
+        guard old != m, !held({ $0.change(m, name: name) }) else { return }
         var next = m
         next.mod = PdfMark.now()
         a.update(next)
@@ -358,12 +421,13 @@ final class PdfTab: Identifiable {
 
     /// a plain annotation (a highlight, a text box), the kind the laptop's pdf.js makes, onto a page
     func addPlain(_ a: PDFAnnotation, on page: PDFPage, name: String) {
+        guard !held({ [weak self] t in if t === self { t.addPlain(a, on: page, name: name) } }) else { return }
         page.addAnnotation(a)
         changed(name) { [weak self] in self?.removePlain(a, name: name) }
     }
 
     func removePlain(_ a: PDFAnnotation, name: String = "Delete") {
-        guard let page = a.page else { return }
+        guard let page = a.page, !held({ [weak self] t in if t === self { t.removePlain(a, name: name) } }) else { return }
         page.removeAnnotation(a)
         changed(name) { [weak self] in self?.addPlain(a, on: page, name: name) }
     }
@@ -371,8 +435,10 @@ final class PdfTab: Identifiable {
     /// The words picked, marked the way the highlighter is set: a plain highlight (as the laptop's), or an underline, strikethrough
     /// or squiggle mark of Nexus's.
     func mark(_ sel: PDFSelection, as style: PdfTextStyle, color: String? = nil) {
-        guard let d = doc else { return }
+        guard let d = doc, !held({ [weak self] t in if t === self { t.mark(sel, as: style, color: color) } }) else { return }
         let c = color ?? colors[.highlight] ?? "#ffd54f"
+        // (the lines of one highlight have the same second on them: PdfLights.joined)
+        let now = Date()
         undo.beginUndoGrouping()
         defer { undo.endUndoGrouping(); refreshUndo() }
         for p in sel.pages {
@@ -386,6 +452,7 @@ final class PdfTab: Identifiable {
                     a.color = PdfMarkAnnotation.ui(c).withAlphaComponent(0.5)
                     a.contents = nil
                     a.userName = PdfMark.me
+                    a.modificationDate = now
                     addPlain(a, on: p, name: "Highlight")
                 }
             } else {
@@ -399,6 +466,7 @@ final class PdfTab: Identifiable {
     }
 
     private func changed(_ name: String, undoing: @escaping () -> Void) {
+        unseal()
         undo.registerUndo(withTarget: self) { _ in undoing() }
         undo.setActionName(name)
         dirty = true
@@ -463,6 +531,7 @@ final class PdfTab: Identifiable {
         PdfVersions.keep(url)
         try FolderAccess.writeData(url, data)
         dirty = false
+        if exactData == nil { seal(data) }
     }
 
     /// after Save as: the tab is that file from now on
@@ -470,6 +539,7 @@ final class PdfTab: Identifiable {
         url = u
         unsaved = false
         dirty = false
+        if exactData == nil, sealed, let data = bytes() { seal(data) }
     }
 
     /// An earlier copy put back: the PDF as it was then (the one it replaces kept too), opened again.
@@ -478,6 +548,7 @@ final class PdfTab: Identifiable {
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         PdfVersions.keep(url)
         try FolderAccess.writeData(url, try Data(contentsOf: v.url))
+        changeAnyway = false
         load()
         view?.document = doc
         dirty = false
@@ -487,9 +558,12 @@ final class PdfTab: Identifiable {
     // MARK: pages (Organize)
 
     /// A change to the pages, with Undo putting the whole PDF back as it was.
-    func pages(_ name: String, _ change: (PDFDocument) -> Void) {
-        guard let d = doc else { return }
+    func pages(_ name: String, _ change: @escaping (PDFDocument) -> Void) {
+        guard doc != nil, !held({ $0.pages(name, change) }) else { return }
         let before = bytes()
+        exactData = nil
+        wholeBack()
+        guard let d = doc else { return }
         change(d)
         pageCount = d.pageCount
         if let before {
@@ -499,15 +573,20 @@ final class PdfTab: Identifiable {
         dirty = true
         revision += 1
         refreshUndo()
+        layersFresh()
     }
 
     /// A whole new document in this tab (a tool's result: OCR'd, redacted, compressed…), shown as a change not yet saved; Undo
     /// puts the one before back.
-    func replace(with d: PDFDocument, name: String) {
+    /// `data`: the bytes it was read from. `signed`: they were just signed, and are kept as they are.
+    func replace(with d: PDFDocument, from data: Data, name: String, signed: Bool = false) {
+        guard signed || !held({ $0.replace(with: d, from: data, name: name) }) else { return }
         let before = bytes()
+        exactData = nil
         let at = page
-        Self.take(d, d.dataRepresentation())
+        Self.take(d, data)
         doc = d
+        source = PdfSource(d, data)
         view?.document = d
         pageCount = d.pageCount
         stay(at)
@@ -518,6 +597,8 @@ final class PdfTab: Identifiable {
         dirty = true
         revision += 1
         refreshUndo()
+        layersFresh(data)
+        if signed { seal(data) }
     }
 
     private func restore(_ data: Data, name: String) {
@@ -526,13 +607,16 @@ final class PdfTab: Identifiable {
         let at = page
         Self.take(d, data)
         doc = d
+        source = PdfSource(d, data)
         view?.document = d
         pageCount = d.pageCount
         stay(at)
         if let now { undo.registerUndo(withTarget: self) { t in t.restore(now, name: name) } }
+        seal(data)
         dirty = true
         revision += 1
         refreshUndo()
+        layersFresh(data)
     }
 
     /// back on the page that was in view after the whole document changed (PDFKit shows a new one from its top)
@@ -541,9 +625,19 @@ final class PdfTab: Identifiable {
         v.go(to: p)
     }
 
-    /// the picked pages (from 0) as a PDF of their own
-    func subset(_ pages: [Int]) -> PDFDocument? {
-        guard let d = doc, let data = d.dataRepresentation(), let copy = PDFDocument(data: data) else { return nil }
+    /// the picked pages (from 0) of the whole PDF as a file of their own, with its layers
+    func picked(_ pages: [Int]) -> Data? {
+        endTyping()
+        guard let d = wholeDoc(), let made = subset(pages, of: d)?.dataRepresentation() else { return nil }
+        guard PdfLayerList.has(d), !d.isEncrypted, let all = bytes() else { return made }
+        let list = pages.compactMap { i in d.page(at: i).map { PdfWhole.Page(from: (0, i), turn: $0.rotation) } }
+        return PdfWhole.write([UInt8](made), pages: list, files: [[UInt8](all)]).map { Data($0) } ?? made
+    }
+
+    /// the picked pages (from 0) as a PDF of their own, with the layers that show (`of`: of this document instead)
+    func subset(_ pages: [Int], of whole: PDFDocument? = nil) -> PDFDocument? {
+        endTyping()
+        guard let d = whole ?? doc, let data = d.dataRepresentation(), let copy = PDFDocument(data: data) else { return nil }
         let keep = Set(pages)
         for i in stride(from: copy.pageCount - 1, through: 0, by: -1) where !keep.contains(i) { copy.removePage(at: i) }
         // in the order picked

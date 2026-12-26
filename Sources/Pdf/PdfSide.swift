@@ -7,46 +7,69 @@ import SwiftUI
 /// answer; ⋯ there copies them all or makes a comment summary PDF.
 struct PdfSide: View {
     enum Pane: String, CaseIterable, Identifiable {
-        case pages, contents, comments
+        case pages, contents, comments, layers
         var id: String { rawValue }
         var title: String { rawValue.capitalized }
     }
     @Bindable var tab: PdfTab
     @Binding var pane: Pane
 
+    /// Layers shows only when the PDF has some
+    private var panes: [Pane] { Pane.allCases.filter { $0 != .layers || tab.layers != nil } }
+    private var shown: Pane { panes.contains(pane) ? pane : .pages }
+
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Side", selection: $pane) { ForEach(Pane.allCases) { Text($0.title).tag($0) } }
+            Picker("Side", selection: Binding(get: { shown }, set: { pane = $0 })) { ForEach(panes) { Text($0.title).tag($0) } }
                 .pickerStyle(.segmented)
                 .padding(8)
                 .accessibilityIdentifier("pdf-side-pane")
             Divider()
-            switch pane {
+            switch shown {
             case .pages: PdfThumbs(tab: tab)
             case .contents: PdfContents(tab: tab)
             case .comments: PdfComments(tab: tab)
+            case .layers: PdfLayersPanel(tab: tab)
             }
         }
         .background(Kit.rests)
     }
 }
 
-/// PDFKit's own page strip, tied to the PDF on screen (fast: it draws only the pages in sight).
-private struct PdfThumbs: UIViewRepresentable {
+/// The pages small, one under the other, the one on screen outlined and kept in sight. Only the pages in sight are drawn. (PDFKit's
+/// own strip draws the page on screen larger, over its neighbours and the tabs above.)
+private struct PdfThumbs: View {
     let tab: PdfTab
-    func makeUIView(context: Context) -> PDFThumbnailView {
-        let v = PDFThumbnailView()
-        v.layoutMode = .vertical
-        v.thumbnailSize = CGSize(width: 150, height: 200)
-        v.backgroundColor = .clear
-        v.pdfView = tab.view
-        v.accessibilityIdentifier = "pdf-thumbs"
-        // the PDF's view is made beside this one, maybe just after it
-        DispatchQueue.main.async { [tab] in if v.pdfView == nil { v.pdfView = tab.view } }
-        return v
+
+    var body: some View {
+        ScrollViewReader { r in
+            ScrollView {
+                LazyVStack(spacing: 14) { ForEach(0..<tab.pageCount, id: \.self) { i in page(i) } }
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity)
+            }
+            .onAppear { r.scrollTo(tab.page) }
+            .onChange(of: tab.page) { _, p in withAnimation(Kit.snap) { r.scrollTo(p) } }
+        }
     }
-    func updateUIView(_ v: PDFThumbnailView, context: Context) {
-        if v.pdfView !== tab.view { v.pdfView = tab.view }
+
+    private func page(_ i: Int) -> some View {
+        let here = i == tab.page
+        return Button { tab.go(page: i) } label: {
+            VStack(spacing: 6) {
+                PdfPageThumb(doc: tab.doc, index: i, version: tab.revision)
+                    .aspectRatio(PdfOrganize.aspect(tab.doc?.page(at: i)), contentMode: .fit)
+                    .frame(maxWidth: 140, maxHeight: 200)
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(here ? Theme.accent : .clear, lineWidth: 2.5).padding(-3))
+                Text("\(i + 1)").font(.nx(.caption, here ? .semibold : .regular)).foregroundStyle(here ? Theme.accent : Kit.muted)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .id(i)
+        .accessibilityLabel("Page \(i + 1)")
+        .accessibilityAddTraits(here ? .isSelected : [])
+        .accessibilityIdentifier("pdf-thumb-\(i + 1)")
     }
 }
 
@@ -108,6 +131,8 @@ struct PdfCommentItem: Identifiable {
     let mine: Bool
     let bounds: CGRect
     let color: UIColor
+    /// what a card is made from (words marked, with their own words found)
+    var light: PdfLight? = nil
 
     /// everything on the pages a person would call a comment or a mark, page by page and down each page
     @MainActor static func all(_ doc: PDFDocument?) -> [PdfCommentItem] {
@@ -116,19 +141,28 @@ struct PdfCommentItem: Identifiable {
         for i in 0..<doc.pageCount {
             guard let p = doc.page(at: i) else { continue }
             var items: [PdfCommentItem] = []
-            for a in p.annotations {
+            // (a highlight over several lines may be an annotation a line: one row)
+            var lines: [ObjectIdentifier: [PDFAnnotation]] = [:]
+            var later: Set<ObjectIdentifier> = []
+            for parts in PdfLights.joined(p.annotations) {
+                lines[ObjectIdentifier(parts[0])] = parts
+                for a in parts.dropFirst() { later.insert(ObjectIdentifier(a)) }
+            }
+            for a in p.annotations where !later.contains(ObjectIdentifier(a)) {
                 if let m = a as? PdfMarkAnnotation {
                     let k = m.mark
                     items.append(.init(id: k.id, page: i, kind: k.name, group: k.group, author: k.author, text: k.kind.isMeasure ? k.measureWords : k.text,
                                        quote: k.quote ?? "", at: k.mod > 0 ? Date(timeIntervalSince1970: k.mod / 1000) : nil, replies: k.replies,
-                                       mine: true, bounds: m.bounds, color: PdfMarkAnnotation.ui(k.color)))
+                                       mine: true, bounds: m.bounds, color: PdfMarkAnnotation.ui(k.color), light: PdfLights.of(k)))
                     continue
                 }
                 let type = a.type ?? ""
                 guard let g = Self.groupOf(type) else { continue }
+                let light: PdfLight? = lines[ObjectIdentifier(a)].flatMap { PdfLights.of($0, page: p, index: i) }
                 let words = (a.contents ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 items.append(.init(id: "a\(i)-\(Int(a.bounds.minX))-\(Int(a.bounds.minY))-\(type)", page: i, kind: Self.nameOf(type), group: g, author: a.userName ?? "",
-                                   text: words, quote: "", at: a.modificationDate, replies: [], mine: false, bounds: a.bounds, color: a.color))
+                                   text: words, quote: light?.words.quote ?? "", at: a.modificationDate, replies: [], mine: false, bounds: light?.bounds ?? a.bounds,
+                                   color: a.color, light: light))
             }
             out += items.sorted { $0.bounds.maxY > $1.bounds.maxY }
         }
@@ -183,6 +217,15 @@ private struct PdfComments: View {
                     Divider()
                     Button { UIPasteboard.general.string = Self.words(all) } label: { Label("Copy them all", systemImage: "doc.on.doc") }
                     Button { makeSummary(all) } label: { Label("Comment summary PDF…", systemImage: "doc.text") }
+                    if tab.cards.on {
+                        Divider()
+                        Button { tab.cards.makeAll() } label: { Label("Make cards from all highlights", systemImage: "note.text.badge.plus") }
+                            .disabled(!all.contains { $0.light != nil })
+                            .accessibilityIdentifier("pdf-cards-all")
+                        Button { tab.cards.askBoard(all.compactMap(\.light)) } label: { Label("Put them all on a board…", systemImage: "rectangle.on.rectangle") }
+                            .disabled(!all.contains { $0.light != nil })
+                            .accessibilityIdentifier("pdf-cards-board")
+                    }
                 } label: { Image(systemName: only == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill").frame(width: 30, height: 30) }
                     .accessibilityLabel("Show and more")
                     .accessibilityIdentifier("pdf-comments-more")
@@ -200,7 +243,23 @@ private struct PdfComments: View {
         .fileExporter(isPresented: $exporting, document: summary ?? PdfFile(data: Data()), contentType: .pdf, defaultFilename: tab.name + " comments") { _ in }
     }
 
+    /// a highlight's row can be held for its card and its boards, or dragged onto a board
+    @ViewBuilder
     private func row(_ i: PdfCommentItem) -> some View {
+        if tab.cards.on, let light = i.light {
+            HStack(alignment: .top, spacing: 0) {
+                plainRow(i)
+                    .contextMenu { PdfCardMenu(tab: tab, light: light) }
+                    .onDrag { tab.cards.provider(light) }
+                PdfCardMark(tab: tab, light: light)
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 4))
+        } else {
+            plainRow(i)
+        }
+    }
+
+    private func plainRow(_ i: PdfCommentItem) -> some View {
         Button { go(i) } label: {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {

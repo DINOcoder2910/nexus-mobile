@@ -178,7 +178,7 @@ extension PdfTab {
 
     /// The PDF as Save writes it, through `job`, shown as a change with Undo; `doing` shows while it works.
     func runEdit(_ doing: String, name: String, _ job: @escaping @MainActor (String) async throws -> (Data, String)) {
-        guard busy == nil, let data = bytes() else { return }
+        guard busy == nil, !held({ $0.runEdit(doing, name: name, job) }), let data = bytes() else { return }
         let b64 = data.base64EncodedString()
         busy = doing
         Task { @MainActor in
@@ -186,7 +186,7 @@ extension PdfTab {
             do {
                 let (out, msg) = try await job(b64)
                 guard let d = PDFDocument(data: out) else { throw PdfEngine.Failure(message: "Nexus couldn't read the changed PDF.") }
-                replace(with: d, name: name)
+                replace(with: d, from: out, name: name)
                 notice = msg
             } catch {
                 notice = error.localizedDescription
@@ -276,10 +276,12 @@ extension PdfTab {
 
     /// a link made (old nil), changed, or taken out (to nil): to a web address or a page (from 0)
     func setLink(page i: Int, old: PDFAnnotation?, rect: CGRect, url: String?, toPage: Int?) {
+        guard !held({ $0.setLink(page: i, old: old, rect: rect, url: url, toPage: toPage) }) else { return }
         let made = old == nil
         pages(made ? "Add link" : (url == nil && toPage == nil ? "Take out link" : "Change link")) { d in
             guard let p = d.page(at: i) else { return }
-            if let old { p.removeAnnotation(old) }
+            // (`old` was pressed on the pages shown, which may be a copy with some layers hidden)
+            if let old { p.removeAnnotation(self.standing(old)) }
             guard url != nil || toPage != nil else { return }
             let a = PDFAnnotation(bounds: rect, forType: .link, withProperties: nil)
             let b = PDFBorder()

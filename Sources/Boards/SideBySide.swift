@@ -22,6 +22,12 @@ final class BoardSplitController: UIViewController {
     var onSaved: ((String) -> Void)?
     /// Makes an app screen for the second pane (BoardPanes, which has the app's environment); the closure it is given closes the pane.
     var makeScreen: ((SideScreen, @escaping () -> Void) -> UIViewController)?
+    /// Another tab is shown beside this one (NexusTabs' "Show beside this tab"), so the board has only part of the window.
+    var besideTab = false
+    /// The board shares the window's width: its Writing view stays in its pane, so what is beside it stays in sight.
+    var sharesWidth: Bool { !stacked && (side != nil || besideTab) }
+    /// The Writing views open over a pane, each kept to that pane's frame (drag the divider and it follows).
+    private var covers: [(view: WritingViewController, pane: UIViewController)] = []
     /// Keeps the Files picker's delegate while it is open.
     private var filesPick: PdfFilesPick?
 
@@ -50,6 +56,7 @@ final class BoardSplitController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        defer { for c in covers { c.view.view.frame = c.pane.view.frame } }
         let b = view.bounds
         guard let side else {
             main.view.frame = b
@@ -83,6 +90,26 @@ final class BoardSplitController: UIViewController {
         view.setNeedsLayout()
     }
 
+    /// The Writing view over the pane that holds `board`, with the other pane left as it is.
+    func cover(_ writing: WritingViewController, over board: BoardController) {
+        let pane = side.flatMap { board.isInside($0) ? $0 : nil } ?? main
+        covers.append((writing, pane))
+        addChild(writing)
+        writing.view.frame = pane.view.frame
+        writing.view.clipsToBounds = true
+        writing.view.alpha = 0
+        view.addSubview(writing.view)
+        writing.didMove(toParent: self)
+        UIView.animate(withDuration: 0.2) { writing.view.alpha = 1 }
+    }
+
+    func uncover(_ writing: WritingViewController) {
+        covers.removeAll { $0.view === writing }
+        writing.willMove(toParent: nil)
+        writing.view.removeFromSuperview()
+        writing.removeFromParent()
+    }
+
     func show(_ vc: UIViewController) {
         closeSide()
         let nav = vc is UINavigationController ? vc : UINavigationController(rootViewController: vc)
@@ -97,6 +124,7 @@ final class BoardSplitController: UIViewController {
 
     func closeSide() {
         guard let side else { return }
+        covers.filter { $0.pane === side }.forEach { $0.view.close() } // its words go to the board before the board is saved
         (side as? UINavigationController)?.viewControllers.compactMap { $0 as? BoardController }.forEach { $0.saveNow() }
         side.willMove(toParent: nil)
         side.view.removeFromSuperview()
@@ -117,8 +145,8 @@ final class BoardSplitController: UIViewController {
     }
 
     /// A PDF in the second pane, from its start or from a page and how far down it (a markscheme at a question's answer).
-    func showPDF(_ url: URL, title: String, at: (page: Int, y: Double)? = nil) {
-        show(PdfPaneController(url: url, title: title, at: at, onClose: { [weak self] in self?.closeSide() }))
+    func showPDF(_ url: URL, title: String, at: (page: Int, y: Double)? = nil, card: CardNote? = nil) {
+        show(PdfPaneController(url: url, title: title, at: at, card: card, onClose: { [weak self] in self?.closeSide() }))
     }
 
     /// Today or the Calendar in the second pane (the app's own screen, with its own navigation).
@@ -168,11 +196,14 @@ final class PdfPaneController: UIViewController {
     let start: (page: Int, y: Double)?
     private let pdf = PDFView()
     private var went = false
+    /// the card it was opened from: its words are lit for a moment
+    private let card: CardNote?
 
-    init(url: URL, title: String, at start: (page: Int, y: Double)? = nil, onClose: @escaping () -> Void) {
+    init(url: URL, title: String, at start: (page: Int, y: Double)? = nil, card: CardNote? = nil, onClose: @escaping () -> Void) {
         self.url = url
         self.onClose = onClose
         self.start = start
+        self.card = card
         super.init(nibName: nil, bundle: nil)
         self.title = title
     }
@@ -183,6 +214,19 @@ final class PdfPaneController: UIViewController {
         guard !went, let s = start, pdf.bounds.height > 0 else { return }
         went = true
         go(page: s.page, y: s.y)
+        if let card { light(card, page: s.page) }
+    }
+
+    /// The passage a card was made from, brought into view and lit (as PdfCards.show does in Nexus PDF).
+    private func light(_ c: CardNote, page: Int) {
+        guard let p = pdf.document?.page(at: page), let text = p.string,
+              let r = PdfHighlight.range(of: BoardCards.quoteOf(c.text), in: text), let sel = p.selection(for: r) else { return }
+        sel.color = Kit.ui.accent.withAlphaComponent(0.4)
+        DispatchQueue.main.async { [pdf] in
+            pdf.go(to: sel)
+            pdf.highlightedSelections = [sel]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { pdf.highlightedSelections = nil }
+        }
     }
 
     /// To a page (from 0) and how far down it (0 to 1): the line there a little under the top
@@ -214,6 +258,12 @@ extension BoardController {
         var p = parent
         while let v = p { if let s = v as? BoardSplitController { return s }; p = v.parent }
         return nil
+    }
+
+    func isInside(_ container: UIViewController) -> Bool {
+        var p: UIViewController? = self
+        while let v = p { if v === container { return true }; p = v.parent }
+        return false
     }
 
     /// Side by side's choices: Today, the Calendar, this board again, another board, one of this board's PDFs, or a PDF from Files.

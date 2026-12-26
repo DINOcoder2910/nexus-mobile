@@ -180,7 +180,7 @@ extension BoardController {
             sizeGrip.isHidden = true
             return
         }
-        let box = pickedBox(p.indices, in: canvas.drawing.strokes)
+        let box = scrollBox { pickedBox(p.indices, in: canvas.drawing.strokes) }
         guard !box.isNull, box.width.isFinite else {
             turnGrip.isHidden = true
             sizeGrip.isHidden = true

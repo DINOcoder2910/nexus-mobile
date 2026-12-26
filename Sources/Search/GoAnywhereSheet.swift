@@ -69,6 +69,8 @@ struct GoAnywhereSheet: View {
     /// the types switched off in Show (NexusCore SearchTypes, the laptop's Ctrl K Show strip), kept on this device
     @AppStorage("goAnywhereOff") private var offRaw = ""
     @State private var showTypes = false
+    /// the small tools ("upper hello", "qr …", "speed test"; GoTools)
+    @State private var tools = GoTools()
 
     enum Act {
         case screen(Screen)
@@ -105,6 +107,9 @@ struct GoAnywhereSheet: View {
         case stopTimer
         /// Settings, its find field showing these words (settings + Tab)
         case settingsFind(String)
+        /// a small tool's answer: copied, and the box closes (the laptop's Enter)
+        case copyText(String)
+        case tool(GoTools.Do)
     }
 
     struct Item: Identifiable {
@@ -142,7 +147,15 @@ struct GoAnywhereSheet: View {
                                     .padding(.top, k == 0 ? 4 : 12)
                                     .padding(.bottom, 2)
                             }
-                            row(it, lit: k == hi).id(it.id)
+                            if case .tool(.paste) = it.act {
+                                GoPasteRow(item: it, lit: k == hi, tools: tools).id(it.id)
+                            } else {
+                                row(it, lit: k == hi).id(it.id)
+                            }
+                            // the iPhone: the code, a long answer or the test's numbers under the tool's rows
+                            if Device.isPhone, k == lastAnswer(shown), let t = toolNow {
+                                GoToolSide(tools: tools, tool: t.tool, rest: t.rest, item: hi <= k ? shown[hi] : shown[0])
+                            }
                         }
                     }
                     .padding(8)
@@ -156,8 +169,13 @@ struct GoAnywhereSheet: View {
             // the iPad: the row the arrows are on, read beside the list (GoPreview; the laptop's Search side column, Dec 16 2026)
             if !Device.isPhone {
                 Divider()
-                GoPreview(item: hi < shown.count ? shown[hi] : nil, query: query, open: { run($0) })
-                    .frame(width: 340)
+                if let t = toolNow, hi < shown.count, GoTools.isAnswer(shown[hi]) {
+                    GoToolSide(tools: tools, tool: t.tool, rest: t.rest, item: shown[hi])
+                        .frame(width: 340)
+                } else {
+                    GoPreview(item: hi < shown.count ? shown[hi] : nil, query: query, open: { run($0) })
+                        .frame(width: 340)
+                }
             }
             }
             if !Device.isPhone { footer }
@@ -197,8 +215,14 @@ struct GoAnywhereSheet: View {
         .task(id: "in:" + query) { await searchInside() }
         .task(id: "aim:" + query) { await readAim() }
         .task(id: "lk:" + query) { await searchLinked() }
-        .onChange(of: query) { _, _ in hi = 0 }
+        .onChange(of: query) { _, now in hi = 0; tools.typed(feature == nil ? now : "") }
+        .onDisappear { tools.left() }
     }
+
+    /// the small tool the line starts with, and the words after it
+    private var toolNow: (tool: SmallTools.Tool, rest: String)? { feature == nil ? SmallTools.toolOf(query) : nil }
+
+    private func lastAnswer(_ shown: [Item]) -> Int? { shown.lastIndex(where: GoTools.isAnswer) }
 
     // MARK: the field
 
@@ -493,6 +517,7 @@ struct GoAnywhereSheet: View {
         case .startTimer, .startTaskTimer: return "go-fx-start"
         case .stopTimer: return "go-fx-stop"
         case .settingsFind: return "go-fx-setting"
+        case .copyText, .tool: return "go-" + it.id.replacingOccurrences(of: "c:", with: "").replacingOccurrences(of: ":", with: "-")
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
             if it.id.hasPrefix("qb:") { return "go-question" }
@@ -517,6 +542,7 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "c:photo", title: "Capture a photo", sub: "the Capture box on the camera", icon: "camera", act: .photo))
         }
         out.append(contentsOf: commands)
+        out.append(contentsOf: GoTools.names)
         return out
     }
 
@@ -591,6 +617,8 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("reports", "Reports", "chart.bar.xaxis", .reports, sub: "monthly figures as a dashboard, and a report of every month", also: "live report dashboard sheet excel csv company numbers") }
         if s.isDataFolder { place("studio", "Studio", "film", .studio(""), sub: "launch films, ads and films from your laptop, to say yes to, share and trim", also: "video editor film cut trim comment ad ads advert storyboard launch") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
+        if s.isDataFolder { place("books", "Books", "books.vertical", .books, sub: "your .epub books, where you stopped and what you highlighted", also: "epub ebook reader read reading shelf novel") }
+        if !IAFacts.all(store).isEmpty { place("ias", "IAs", "text.book.closed", .ias, sub: "each IA's feedback, words and dates", also: "internal assessment teacher comments") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
@@ -673,6 +701,9 @@ struct GoAnywhereSheet: View {
         case .none: break
         }
         var out: [Item] = []
+        // a small tool's word in front: its answers before everything else, what is found by the same words under them (the laptop's)
+        let tooled: [Item] = toolNow.map { tools.rows($0.tool, $0.rest) } ?? []
+        out.append(contentsOf: tooled)
         // a feature's name: first, for Tab (or a tap) to go into it
         if let f = GoAnywhere.feature(q) {
             out.append(Item(id: "tab:" + f.rawValue, title: f.verb, sub: (Device.isPhone ? "tap, then type: " : "Tab, then type: ") + f.hint.lowercased(),
@@ -688,7 +719,8 @@ struct GoAnywhereSheet: View {
         let bareDay: Bool = GoAnywhere.day(q, today: store.today) != nil || q.trimmingCharacters(in: .whitespaces).lowercased() == "today" // (GoAnywhere.day has no "today": the pattern is the laptop's DAYISH)
         let lkFirst = linkedFor == q && linked?.ranged == true && !bareDay
         if lkFirst { out.append(contentsOf: lk) }
-        out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
+        let named: [Item] = tooled.isEmpty ? all : all.filter { !GoTools.isName($0) }
+        out.append(contentsOf: GoAnywhere.best(named, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
         if !lkFirst { out.append(contentsOf: lk) }
         // a setting by its words: two or more name it well enough to come before what is yours, one word doesn't
         let settings: [Item] = settingRows(q)
@@ -772,10 +804,11 @@ struct GoAnywhereSheet: View {
         out.append(ask)
         out.append(Item(id: "do:search", title: "Search boards for “\(q)”", sub: "handwriting, typed words and PDFs", icon: "magnifyingglass",
                         act: .boardSearch(q)))
+        if !tooled.isEmpty && out[tooled.count].head == nil { out[tooled.count].head = "Also found" }
         // the types switched off in Show leave their rows out (Dec 11); Found inside keeps its head on its first row left
         let off = SearchTypes.off(offRaw)
         if off.isEmpty { return out }
-        var kept: [Item] = out.filter { !off.contains(SearchTypes.of(goId: $0.id)) }
+        var kept: [Item] = out.filter { GoTools.isAnswer($0) || !off.contains(SearchTypes.of(goId: $0.id)) }
         if let k = kept.firstIndex(where: { $0.id.hasPrefix("in:") }) { kept[k].head = "Found inside" }
         return kept
     }
@@ -1098,6 +1131,7 @@ struct GoAnywhereSheet: View {
         case "png", "jpg", "jpeg", "heic", "gif": return "photo"
         case "mp4", "mov": return "film"
         case "m4a", "mp3": return "waveform"
+        case "epub": return "book"
         default: return "doc"
         }
     }
@@ -1155,6 +1189,12 @@ struct GoAnywhereSheet: View {
         case .tick(let id):
             if let t = store.task(id) { store.toggleDone(t); did = "Done: \(t.title)" }
             query = ""
+            return
+        case .tool(let what): runTool(what); return
+        case .copyText(let text):
+            UIPasteboard.general.string = text
+            dismiss()
+            store.toast = NexusStore.Toast(message: "Copied")
             return
         default: break
         }
@@ -1228,7 +1268,24 @@ struct GoAnywhereSheet: View {
         case .settingsFind(let q):
             store.settingsFind = q
             go(.settings)
-        case .enterFeature, .tick: break
+        case .enterFeature, .tick, .copyText, .tool: break
+        }
+    }
+
+    /// A small tool's row: another go, the test's start and stop and a tool's name stay in the box; the code's picture is copied.
+    private func runTool(_ what: GoTools.Do) {
+        switch what {
+        case .none, .paste: break
+        case .again: tools.goes += 1; focused = true
+        case .start(let t): query = t.starts; hi = 0; focused = true
+        // (the iPhone's keyboard would stand over the numbers)
+        case .speed: tools.speed.start(); focused = !Device.isPhone
+        case .stop: tools.speed.stop(); focused = !Device.isPhone
+        case .qr(let text):
+            guard let picture = tools.qr(text) else { return }
+            UIPasteboard.general.image = picture
+            dismiss()
+            store.toast = NexusStore.Toast(message: "Copied the QR code")
         }
     }
 

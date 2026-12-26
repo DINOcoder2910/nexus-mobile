@@ -13,7 +13,7 @@ final class PhoneFitPhoneTests: XCTestCase {
 
     /// Every screen with a name but Learn, the Browser and YouTube (web pages, whose words are the page's own).
     static let first = ["today", "home", "planner", "calendar", "tasks", "someday", "inbox", "time", "habits", "applications", "recordings", "drop",
-                        "mail", "messages", "money", "library"]
+                        "mail", "messages", "money", "library", "books"]
     static let second = ["study", "studyPage", "bank", "courses", "exams", "subject", "project", "ideas", "claude", "history", "notices",
                          "reports", "mytools", "printer", "files", "guide", "settings", "second"]
 
