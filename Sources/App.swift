@@ -531,7 +531,9 @@ struct RootView: View {
 
     /// A page a chip opens, on top of what is showing.
     private func showPage(_ s: Screen) {
-        if Device.isPhone { screen = s } else { PagePushes.ask(s) }
+        // (on the iPhone a board covers the tabs: it closes first; else the page goes on the tab he is in, so Back comes back)
+        if Device.isPhone { store.openBoard = nil }
+        PagePushes.ask(s)
     }
 
     /// A `nexus://` link, from the system (the Live Activity, an alert, a link tapped in another app) or from inside the app

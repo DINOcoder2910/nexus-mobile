@@ -120,6 +120,7 @@ enum CardOpen {
 private struct CardOverSheet: View {
     let id: String
     let done: () -> Void
+    @Environment(NexusStore.self) private var store
     @State private var path: [Screen] = []
 
     var body: some View {
@@ -131,7 +132,10 @@ private struct CardOverSheet: View {
     }
     /// Another card opens here; any other place is behind the sheet, which goes.
     private func go(_ s: Screen) {
-        if case .card = s { path.append(s) } else { done(); PagePushes.ask(s) }
+        if case .card = s { path.append(s); return }
+        done()
+        if Device.isPhone { store.openBoard = nil }
+        PagePushes.ask(s)
     }
 }
 
