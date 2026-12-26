@@ -58,7 +58,7 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
                 .listStyle(.insetGrouped)
             }
         }
-        .searchable(text: Binding(get: { state.q }, set: { state.q = $0 }), prompt: spec.findPrompt)
+        .modifier(TableFind(state: state, prompt: spec.ownFind ? nil : spec.findPrompt))
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task(id: store.snapshot.loadedAt) { await state.load(store.folder) } // (sync brought the laptop's views)
         .alert("Couldn't change the views", isPresented: Binding(get: { state.problem != nil }, set: { if !$0 { state.problem = nil } })) {
@@ -139,6 +139,14 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, HoldMenu:
         var l = state.look(spec)
         if let i = l.filter.rules.firstIndex(of: r) { l.filter.rules.remove(at: i) }
         state.set(l, spec)
+    }
+}
+
+/// Find in the bar at the top, unless the page has a box of its own.
+private struct TableFind: ViewModifier {
+    let state: TableState, prompt: String?
+    func body(content: Content) -> some View {
+        if let prompt { content.searchable(text: Binding(get: { state.q }, set: { state.q = $0 }), prompt: prompt) } else { content }
     }
 }
 
