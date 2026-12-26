@@ -302,23 +302,7 @@ final class LatexBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
     // MARK: changes from elsewhere, and leaving the app
 
     private func listen() {
-        let nc = NotificationCenter.default
-        for name in [NexusStore.wrote, NexusStore.readAgain] {
-            // no queue: heard while `telling` still says whose it is
-            observers.append(nc.addObserver(forName: name, object: nil, queue: nil) { [weak self] n in
-                let touched = n.userInfo?["touched"] as? [String]
-                if Thread.isMainThread {
-                    MainActor.assumeIsolated { self?.changed(touched) }
-                } else {
-                    Task { @MainActor in self?.changed(touched) }
-                }
-            })
-        }
-        for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
-            observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { _ = self?.leave() }
-            })
-        }
+        observers = WebPageHost.listen(changed: { [weak self] in self?.changed($0) }, leave: { [weak self] in _ = self?.leave() })
     }
 
     private func changed(_ touched: [String]?) {
@@ -335,33 +319,10 @@ final class LatexBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
     private func leave() -> Task<Void, Never> {
         if let leaving { return leaving }
         guard let web else { return Task {} }
-        let app = UIApplication.shared
-        var id = UIBackgroundTaskIdentifier.invalid
-        id = app.beginBackgroundTask(withName: "Nexus LaTeX") {
-            MainActor.assumeIsolated {
-                app.endBackgroundTask(id)
-                id = .invalid
-            }
-        }
+        let words = WebPageHost.lastWords(web, "if (window.__latexLeave) await window.__latexLeave(); return true", name: "Nexus LaTeX")
         let t = Task { @MainActor in
-            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) -> Void in
-                var open = true
-                func finish() {
-                    guard open else { return }
-                    open = false
-                    done.resume()
-                }
-                Task { @MainActor in
-                    _ = try? await web.callAsyncJavaScript("if (window.__latexLeave) await window.__latexLeave(); return true", arguments: [:], in: nil, contentWorld: .page)
-                    finish()
-                }
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(5))
-                    finish()
-                }
-            }
+            await words.value
             self.leaving = nil
-            if id != .invalid { app.endBackgroundTask(id); id = .invalid }
         }
         leaving = t
         return t
