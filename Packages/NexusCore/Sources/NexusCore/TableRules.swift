@@ -31,7 +31,7 @@ public struct TableOption: Equatable, Identifiable, Sendable {
     public init(_ id: String, _ name: String, mark: String? = nil) { self.id = id; self.name = name; self.mark = mark }
 }
 
-public struct TableColumn<Row>: Identifiable {
+public struct DataColumn<Row>: Identifiable {
     public let id: String, name: String
     public let kind: TableKind
     public let get: (Row) -> TableValue
@@ -123,7 +123,7 @@ public struct TableLook: Equatable, Sendable {
 
 /// A column made ready for these rows: every choice has its name and its place in the order.
 public struct TableReady<Row> {
-    public let col: TableColumn<Row>
+    public let col: DataColumn<Row>
     public let options: [TableOption]?
     let at: [String: (i: Int, option: TableOption)]?
     public func option(_ id: String) -> TableOption? { at?[id]?.option }
@@ -327,7 +327,7 @@ public enum TableRules {
         a.compare(b, options: [.caseInsensitive, .diacriticInsensitive, .numeric], range: nil, locale: english)
     }
 
-    public static func ready<Row>(_ columns: [TableColumn<Row>], _ rows: [Row], today: String, day: @escaping (String) -> String) -> TableContext<Row> {
+    public static func ready<Row>(_ columns: [DataColumn<Row>], _ rows: [Row], today: String, day: @escaping (String) -> String) -> TableContext<Row> {
         var by: [String: TableReady<Row>] = [:]
         for c in columns {
             var options = c.options
@@ -508,7 +508,7 @@ public enum TableRules {
 
     private static let counts = [("count", "Count"), ("filled", "Filled"), ("empty", "Empty"), ("unique", "Different ones")]
     /// What can be worked out for a column: its id and words.
-    public static func calcs<Row>(_ col: TableColumn<Row>, options: [TableOption]? = nil) -> [(String, String)] {
+    public static func calcs<Row>(_ col: DataColumn<Row>, options: [TableOption]? = nil) -> [(String, String)] {
         switch col.kind {
         case .number: return counts + [("sum", "Sum"), ("average", "Average"), ("median", "Middle one"), ("min", "Smallest"), ("max", "Largest")]
         case .date: return counts + [("earliest", "Earliest"), ("latest", "Latest")]
@@ -595,7 +595,7 @@ public enum TableRules {
     }
 
     /// Only what is known and well made comes through, so a view saved by another version, or by hand, can never break a screen.
-    public static func clean<Row>(_ view: JSONValue?, _ columns: [TableColumn<Row>]) -> TableLook {
+    public static func clean<Row>(_ view: JSONValue?, _ columns: [DataColumn<Row>]) -> TableLook {
         var out = clean(view, kinds: Dictionary(columns.map { ($0.id, $0.kind) }, uniquingKeysWith: { $1 }))
         if out.cols.isEmpty { out.cols = columns.filter { !$0.hide }.map(\.id) }
         let by = Dictionary(columns.map { ($0.id, $0) }, uniquingKeysWith: { $1 })

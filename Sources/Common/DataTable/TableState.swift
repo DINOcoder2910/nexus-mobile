@@ -15,7 +15,7 @@ struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
     let page: String
     /// "ask or idea", "asks and ideas"
     let one: String, many: String
-    let columns: [TableColumn<Row>]
+    let columns: [DataColumn<Row>]
     let views: [TablePageView]
     var findPrompt = "Find"
     /// Find by more than the columns on screen say

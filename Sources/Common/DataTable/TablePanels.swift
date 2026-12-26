@@ -35,8 +35,8 @@ private struct Pick<Items: View>: View {
 /// Add something out of the columns that aren't in it yet.
 private struct AddColumn<Row>: View {
     let words: String, id: String
-    let columns: [TableColumn<Row>]
-    let add: (TableColumn<Row>) -> Void
+    let columns: [DataColumn<Row>]
+    let add: (DataColumn<Row>) -> Void
     var body: some View {
         Menu {
             ForEach(columns) { c in Button { add(c) } label: { Label(c.name, systemImage: TableIcon.of(c.kind)) }.accessibilityIdentifier("\(id)-\(c.id)") }
@@ -62,7 +62,7 @@ enum TableIcon {
 // MARK: filter
 
 struct TableFilterPanel<Row>: View {
-    let columns: [TableColumn<Row>]
+    let columns: [DataColumn<Row>]
     let ctx: TableContext<Row>
     @Binding var filter: TableFilter
 
@@ -74,7 +74,7 @@ struct TableFilterPanel<Row>: View {
 
 /// The conditions of a filter, or of a group in it (one level deep, as the laptop's).
 private struct TableRuleList<Row>: View {
-    let columns: [TableColumn<Row>]
+    let columns: [DataColumn<Row>]
     let ctx: TableContext<Row>
     @Binding var filter: TableFilter
     let path: String
@@ -114,7 +114,7 @@ private struct TableRuleList<Row>: View {
         }
     }
 
-    private func fresh(_ c: TableColumn<Row>) -> TableCondition { TableCondition(col: c.id, op: TableRules.firstOp(c.kind), v: c.kind == .date ? .text(ctx.today) : nil) }
+    private func fresh(_ c: DataColumn<Row>) -> TableCondition { TableCondition(col: c.id, op: TableRules.firstOp(c.kind), v: c.kind == .date ? .text(ctx.today) : nil) }
     private func take(_ i: Int) { if filter.rules.indices.contains(i) { filter.rules.remove(at: i) } }
     // (a line drawn a moment longer than its condition lives reads what it had, not past the end)
     private func condition(_ i: Int, _ was: TableCondition) -> Binding<TableCondition> {
@@ -132,7 +132,7 @@ private struct TableRuleList<Row>: View {
 
 /// One condition: the column, what is asked, and with what under it.
 private struct TableConditionLine<Row>: View {
-    let columns: [TableColumn<Row>]
+    let columns: [DataColumn<Row>]
     let ctx: TableContext<Row>
     @Binding var rule: TableCondition
     let id: String
@@ -259,7 +259,7 @@ private struct NumberBox: View {
 // MARK: order and groups
 
 struct TableSortPanel<Row>: View {
-    let columns: [TableColumn<Row>]
+    let columns: [DataColumn<Row>]
     @Binding var sort: [TableSort]
 
     var body: some View {
@@ -282,20 +282,22 @@ struct TableSortPanel<Row>: View {
                 }
             }
             if sort.count < 5 {
-                AddColumn(words: sort.isEmpty ? "Sort by" : "then by", id: "table-sort-add", columns: columns.filter { c in !sort.contains { $0.col == c.id } }) { sort.append(TableSort($0.id, desc: $0.kind == .date)) }
+                AddColumn(words: sort.isEmpty ? "Sort by" : "then by", id: "table-sort-add", columns: unsorted) { sort.append(TableSort($0.id, desc: $0.kind == .date)) }
             }
         }
     }
+    private var unsorted: [DataColumn<Row>] { let on = Set(sort.map(\.col)); return columns.filter { !on.contains($0.id) } }
     private func name(_ id: String) -> String { columns.first { $0.id == id }?.name ?? "" }
     private func kind(_ id: String) -> TableKind { columns.first { $0.id == id }?.kind ?? .text }
     private func change(_ s: TableSort, _ f: (inout TableSort) -> Void) { if let i = sort.firstIndex(where: { $0.col == s.col }) { f(&sort[i]) } }
 }
 
 struct TableGroupPanel<Row>: View {
-    let columns: [TableColumn<Row>]
+    let columns: [DataColumn<Row>]
     @Binding var group: [TableGroup]
     let closeAll: (Bool) -> Void
 
+    private var ungrouped: [DataColumn<Row>] { let on = Set(group.map(\.col)); return columns.dropFirst().filter { !on.contains($0.id) } }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if group.isEmpty { Text("One long list. Choose what to put under headings.").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
@@ -318,7 +320,7 @@ struct TableGroupPanel<Row>: View {
             }
             // (the first column is the row's own name: a heading for each row says nothing)
             if group.count < 2 {
-                AddColumn(words: group.isEmpty ? "Group by" : "then by", id: "table-group-add", columns: columns.dropFirst().filter { c in !group.contains { $0.col == c.id } }) { c in
+                AddColumn(words: group.isEmpty ? "Group by" : "then by", id: "table-group-add", columns: ungrouped) { c in
                     group.append(TableGroup(c.id, by: c.kind == .date ? "week" : nil))
                 }
             }
@@ -353,7 +355,7 @@ enum TableWays {
 
 /// Which columns the table shows, in which order: a tap shows or hides one, its arrows move it.
 struct TableColumnsPanel<Row>: View {
-    let columns: [TableColumn<Row>]
+    let columns: [DataColumn<Row>]
     @Binding var cols: [String]
 
     var body: some View {
@@ -376,7 +378,7 @@ struct TableColumnsPanel<Row>: View {
             }
         }
     }
-    private func line(_ c: TableColumn<Row>, on: Bool) -> some View {
+    private func line(_ c: DataColumn<Row>, on: Bool) -> some View {
         Button { if !on { cols.append(c.id) } else if cols.count > 1 { cols.removeAll { $0 == c.id } } } label: {
             HStack(spacing: 10) {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Theme.accent : Kit.faint)

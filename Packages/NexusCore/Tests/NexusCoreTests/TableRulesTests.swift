@@ -5,7 +5,7 @@ import XCTest
 final class TableRulesTests: XCTestCase {
     typealias Row = JSONValue
     var doc: JSONValue!
-    var columns: [TableColumn<Row>] = []
+    var columns: [DataColumn<Row>] = []
     var rows: [Row] = []
 
     override func setUpWithError() throws {
@@ -15,7 +15,7 @@ final class TableRulesTests: XCTestCase {
         columns = (doc["columns"]?.array ?? []).map { c in
             let id = c["id"]?.string ?? "", kind = TableKind(rawValue: c["kind"]?.string ?? "")!
             let options = c["options"]?.array?.map { TableOption($0["id"]?.string ?? "", $0["name"]?.string ?? "", mark: $0["mark"]?.string) }
-            var out = TableColumn<Row>(id, c["name"]?.string ?? "", kind, options: options, none: c["none"]?.string) { r in
+            var out = DataColumn<Row>(id, c["name"]?.string ?? "", kind, options: options, none: c["none"]?.string) { r in
                 switch r[id] {
                 case .string(let s): return .text(s)
                 case .number(let n): return .number(n)

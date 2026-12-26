@@ -7,7 +7,7 @@ struct DataTableExample: View {
     @State private var list = TableMemo<Book>()
     @State private var grid = TableMemo<Book>()
 
-    private static let books = [
+    private static let books: [Book] = [
         Book(id: "a", title: "The Sea Around Us", state: "reading", shelf: "Science", due: "2026-03-14", pages: 288),
         Book(id: "b", title: "A Room of One's Own", state: "next", shelf: "Essays", due: "2026-03-28", pages: 172),
         Book(id: "c", title: "The Periodic Table", state: "next", shelf: "Science", due: "", pages: 233),
@@ -16,11 +16,11 @@ struct DataTableExample: View {
     private static let spec = TableSpec<Book>(
         page: "parts-example", one: "book", many: "books",
         columns: [
-            TableColumn("title", "Title", .text, width: 200) { .text($0.title) },
-            TableColumn("state", "State", .choice, options: [TableOption("reading", "Reading", mark: "orange"), TableOption("next", "Next"), TableOption("read", "Read", mark: "green")], width: 110) { .text($0.state) },
-            TableColumn("shelf", "Shelf", .choice, width: 100) { .text($0.shelf) },
-            TableColumn("due", "Due", .date, width: 110) { .text($0.due) },
-            TableColumn("pages", "Pages", .number, width: 80) { .number($0.pages) },
+            DataColumn("title", "Title", .text, width: 200) { .text($0.title) },
+            DataColumn("state", "State", .choice, options: [TableOption("reading", "Reading", mark: "orange"), TableOption("next", "Next"), TableOption("read", "Read", mark: "green")], width: 110) { .text($0.state) },
+            DataColumn("shelf", "Shelf", .choice, width: 100) { .text($0.shelf) },
+            DataColumn("due", "Due", .date, width: 110) { .text($0.due) },
+            DataColumn("pages", "Pages", .number, width: 80) { .number($0.pages) },
         ],
         views: [TablePageView(id: "all", name: "All", look: TableLook(group: [TableGroup("state")], calc: ["pages": "sum"])), TablePageView(id: "due", name: "By day due"), TablePageView(id: "read", name: "Read")])
 

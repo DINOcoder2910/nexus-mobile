@@ -97,7 +97,7 @@ struct RecordingsView: View {
 
     /// Said in one (its words) or in its name, its subject or its day.
     private func spec(_ said: Set<String>) -> TableSpec<RecordingTableRow> {
-        typealias C = TableColumn<RecordingTableRow>
+        typealias C = DataColumn<RecordingTableRow>
         let states = [TableOption("review", "Ready to review", mark: "green"), TableOption("working", "In progress", mark: "orange"), TableOption("filed", "Filed")]
         let newest = [TableSort("when", desc: true)]
         func only(_ s: String) -> TableFilter { TableFilter(rules: [.one(TableCondition(col: "status", op: "any", v: .list([.text(s)])))]) }

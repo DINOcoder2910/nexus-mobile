@@ -57,12 +57,12 @@ extension Roadmap {
     }
 
     /// The laptop's columns, with its ids and in its order.
-    public static func columns(_ rows: [RoadmapRow], today: String) -> [TableColumn<RoadmapRow>] {
+    public static func columns(_ rows: [RoadmapRow], today: String) -> [DataColumn<RoadmapRow>] {
         func named(_ f: (Idea) -> String?) -> [String] {
             Set(rows.compactMap { f($0.x) }.filter { !$0.isEmpty }).sorted { TableRules.natural($0, $1) == .orderedAscending }
         }
         func plain(_ f: (Idea) -> String?) -> [TableOption] { named(f).map { TableOption($0, $0) } }
-        typealias C = TableColumn<RoadmapRow>
+        typealias C = DataColumn<RoadmapRow>
         return [
             C("title", "Ask or idea", .text, width: 340) { .text($0.x.shownTitle) },
             C("stands", "Where it stands", .choice, options: stands, width: 160) { .text($0.at) },

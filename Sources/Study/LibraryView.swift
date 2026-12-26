@@ -42,7 +42,7 @@ struct LibraryView: View {
     /// The laptop's page "library" (its Library.tsx): the same views and column ids, so a view saved on one is on the other. Its
     /// "Has a PDF" isn't here: the iPad isn't told of it.
     private var spec: TableSpec<LibraryPaper> {
-        typealias C = TableColumn<LibraryPaper>
+        typealias C = DataColumn<LibraryPaper>
         func some(_ s: String) -> TableValue { s.isEmpty ? .none : .text(s) }
         let reads = [TableOption("to read", "To read"), TableOption("reading", "Reading", mark: "orange"), TableOption("read", "Read", mark: "green")]
         let kinds = ["article": "Article", "book": "Book", "online": "Web page", "misc": "Other", "inproceedings": "Conference paper", "incollection": "Chapter",
