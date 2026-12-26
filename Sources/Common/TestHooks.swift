@@ -1328,7 +1328,9 @@ enum TestHooks {
         #if targetEnvironment(simulator)
         ClientPresses.shared.reset()
         #endif
-        var files: [String: String] = ClientsSample.files(now: now)
+        // `-NexusTestClientsBuilds`: two co-developers, and what they built
+        let builds = ProcessInfo.processInfo.arguments.contains("-NexusTestClientsBuilds")
+        var files: [String: String] = ClientsSample.files(now: now, builds: builds)
         // `-NexusTestClientsBoard`: Nexus Community too, a client with a board
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsBoard") {
             files.merge(ClientsSample.boardFiles(now: now)) { a, _ in a }
@@ -1366,7 +1368,7 @@ enum TestHooks {
             ring.stroke()
             words("only my branch", 520, 400, .boldSystemFont(ofSize: 28), .systemRed)
         }
-        for path in ClientsSample.pictures(now: now) {
+        for path in ClientsSample.pictures(now: now, builds: builds) {
             let url = store.folder.appendingPathComponent(path)
             try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? png.write(to: url)
