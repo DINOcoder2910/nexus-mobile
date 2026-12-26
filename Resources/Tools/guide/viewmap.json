@@ -1280,6 +1280,10 @@
       "label": "Linked"
      },
      {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      },
@@ -1744,6 +1748,10 @@
      {
       "to": "page/LinkedSheet",
       "label": "Linked"
+     },
+     {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
      },
      {
       "to": "page/ZipView",
@@ -5065,6 +5073,25 @@
     ]
    },
    {
+    "id": "page/SmallerSheet",
+    "label": "Smaller (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Smaller"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Smaller/SmallerSheet.swift"
+    ]
+   },
+   {
     "id": "page/ZipView",
     "label": "Zip (over Files)",
     "group": "Opened over a page",
@@ -8221,6 +8248,10 @@
       "label": "Linked"
      },
      {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      },
@@ -8695,6 +8726,10 @@
      {
       "to": "page/LinkedSheet",
       "label": "Linked"
+     },
+     {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
      },
      {
       "to": "page/ZipView",
@@ -12048,6 +12083,26 @@
     ],
     "files": [
      "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "page/SmallerSheet",
+    "label": "Smaller (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Smaller"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Smaller/SmallerSheet.swift"
     ]
    },
    {
