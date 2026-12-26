@@ -360,7 +360,7 @@ public enum Queries {
 
     /// Who their email goes to, as a To line: the name without anything that could put someone else there (it was typed on a website).
     public static func toLine(_ p: Person) -> String {
-        let name = String(p.name.filter { !"<>,;\"\r\n".contains($0) }).trimmingCharacters(in: .whitespaces)
+        let name = String(p.name.filter { !"<>,;\"".contains($0) && !$0.isNewline }).trimmingCharacters(in: .whitespaces)
         return name.isEmpty ? p.email : "\(name) <\(p.email)>"
     }
 
