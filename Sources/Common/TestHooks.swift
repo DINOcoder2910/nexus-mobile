@@ -26,6 +26,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMoney") { money(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestUniversity") { university(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvening") { evening(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
@@ -1047,6 +1048,25 @@ enum TestHooks {
     /// With `-NexusTestSchoolDay`: a one-second 160×90 H.264 clip (blue), the R3.2 lesson's explainer video for Watch.
     static let schoolDayClip = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM5bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAmN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABaAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHbbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABhm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUZzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAWgBIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAGGdCwArZAo35MBEAAAMAAQAAAwAKDxImSAEABWjLg8sgAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFyAAABcgAAAAGHN0dHMAAAAAAAAAAQAAAAUAAAgAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAUAAAABAAAAKHN0c3oAAAAAAAAAAAAAAAUAAAK6AAAACwAAAAsAAAAKAAAACgAAABRzdGNvAAAAAAAAAAEAAANpAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAAAuxtZGF0AAACcAYF//9s3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDExMSBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTMgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49NSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAEJliIQEfEYoAAkvxwABHWjgACMTJycnJycnJycnXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXgAAAAHQZo4CPg9gAAAAAdBmlQCPg9gAAAABkGaYBDwewAAAAZBmoA/wew="
 
+    /// `-NexusTestLogPhoto` (with `-NexusTestWorkshop`): a photo already waiting beside the log's line, as after the camera, which a
+    /// simulator doesn't have.
+    static var logPhotos: [UIImage] { ProcessInfo.processInfo.arguments.contains("-NexusTestLogPhoto") ? [benchPhoto(0)] : [] }
+
+    /// A made-up photo of the crank on a bench; `n` moves its wheel and its light.
+    static func benchPhoto(_ n: Int) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 800, height: 600)).image { c in
+            UIColor(red: 0.80, green: 0.78 - CGFloat(n) * 0.02, blue: 0.72, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
+            UIColor(red: 0.52, green: 0.38, blue: 0.27, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 420, width: 800, height: 180))
+            UIColor(red: 0.20, green: 0.32, blue: 0.36, alpha: 1).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 210, y: 360, width: 380, height: 80), cornerRadius: 12).fill()
+            guard n < 6 else { return }
+            UIColor(red: 0.90, green: 0.49, blue: 0.25, alpha: 1).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 280 + n * 20, y: 150, width: 220, height: 220)).fill()
+            UIColor(white: 0.95, alpha: 1).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 365 + n * 20, y: 235, width: 50, height: 50)).fill()
+        }
+    }
+
     /// `-NexusTestWorkshop` (UITests/WorkshopTests): sample data and a made-up build, "Desk crank" (a crank that turns a wheel): its 3D
     /// model with its joints, six parts in every state, a print file with an older version, and four steps, one done
     static func workshopBuild(_ store: NexusStore) {
@@ -1065,6 +1085,15 @@ enum TestHooks {
         try? ModelSample.glb.write(to: dir.appendingPathComponent("Desk crank.glb"))
         try? ModelSample.joints.write(to: dir.appendingPathComponent("Desk crank.joints.json"))
         for f in ["Wheel.stl", "Wheel_v2.stl", "Crank.stl"] { try? ModelSample.beam.write(to: dir.appendingPathComponent(f)) }
+        // two dated entries with a photo each, so its log has a strip: written afresh each time
+        let project = root.appendingPathComponent(folder)
+        for f in (try? FileManager.default.contentsOfDirectory(atPath: project.path)) ?? [] where Projects.dated(f) != nil { try? FileManager.default.removeItem(at: project.appendingPathComponent(f)) }
+        try? FileManager.default.createDirectory(at: project.appendingPathComponent("files"), withIntermediateDirectories: true)
+        for (back, title, words) in [(6, "Base printed", "Three hours, no lifting at the corners."), (2, "Bearings in", "Both pressed in by hand.")] {
+            let file = "crank-\(back).jpg", day = Days.add(store.today, -back)
+            try? benchPhoto(back).jpegData(compressionQuality: 0.8)?.write(to: project.appendingPathComponent("files/\(file)"))
+            try? "*progress · Nexus*\n\n\(words)\n\n![\(title)](files/\(file))\n".write(to: project.appendingPathComponent("\(day) \(title).md"), atomically: true, encoding: .utf8)
+        }
         let yaml = """
         # One thing being built (Nexus writes this file, docs/data-format.md "Workshop"): a part or a step a line.
         format: nexus-build/1
@@ -1072,7 +1101,7 @@ enum TestHooks {
         parts:
         - {"id": "Wheel", "name": "Wheel", "group": "Drive", "how": "print", "qty": 1, "material": "PETG", "settings": "4 walls, 40% gyroid"}
         - {"id": "Crank", "name": "Crank arm", "group": "Drive", "how": "print", "qty": 1, "material": "PLA"}
-        - {"id": "bearing", "name": "Bearing 608", "group": "Drive", "how": "buy", "qty": 2, "cost": 45, "state": "ordered"}
+        - {"id": "bearing", "name": "Bearing 608", "group": "Drive", "how": "buy", "qty": 2, "cost": 45, "supplier": "Corner Hardware", "state": "ordered"}
         - {"id": "Base", "name": "Base", "group": "Frame", "how": "print", "qty": 1, "material": "PETG", "settings": "3 walls, 20% gyroid", "have": 1}
         - {"id": "screws", "name": "M4 x 16 screws", "group": "Frame", "how": "buy", "qty": 8, "cost": 6, "have": 3}
         steps:

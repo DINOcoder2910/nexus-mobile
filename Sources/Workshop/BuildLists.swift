@@ -368,24 +368,32 @@ struct BuildLog: View {
     @State private var log: [Projects.LogEntry]?
     @State private var text = ""
     @State private var kind = "progress"
+    /// photos to go with the line, not saved yet
+    @State private var photos: [UIImage] = TestHooks.logPhotos
+    @State private var saving = false
+
+    private var ready: Bool { !saving && !(photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
     var body: some View {
         List(plain: true) {
             VStack(alignment: .leading, spacing: 8) {
                 TextField("Log a step", text: $text, axis: .vertical).lineLimit(1...4).textFieldStyle(.kit).accessibilityIdentifier("build-log-box")
+                if !photos.isEmpty { PhotosWaiting(photos: $photos) }
                 HStack {
                     Picker("What kind of entry", selection: $kind) {
                         ForEach(["progress", "blocker", "idea", "decision"], id: \.self) { Text(Projects.kindName($0)).tag($0) }
                     }
                     .labelsHidden()
                     Spacer()
+                    AddPhotos(photos: $photos)
                     Button("Log it", action: save).buttonStyle(KitButtonStyle(small: true))
-                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(!ready)
                         .accessibilityIdentifier("build-log-save")
                 }
             }
             .listRowSeparator(.hidden)
             if let log {
+                if !Projects.photoStrip(log).isEmpty { LogPhotoStrip(log: log).listRowSeparator(.hidden) }
                 if log.isEmpty { Text("Nothing logged yet.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
                 ForEach(log.prefix(30)) { l in ProjectLogRow(entry: l) }
             } else {
@@ -404,13 +412,21 @@ struct BuildLog: View {
     }
 
     private func save() {
-        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty else { return }
-        let args: [(String, JSONValue)] = [("id", .string(build.id)), ("kind", .string(kind)), ("text", .string(words))]
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines), waiting = photos
+        guard ready else { return }
+        saving = true
         Task {
+            defer { saving = false }
+            let id = build.id, kind = kind
+            // upright and at most 2048 px, off the main thread: a camera's photo takes a moment
+            let args = await Task.detached(priority: .userInitiated) {
+                Projects.logArgs(project: id, kind: kind, text: words, photos: waiting.compactMap(NotebookEntrySheet.jpeg))
+            }.value
+            guard let args else { store.toast = .init(message: "Couldn’t read the photo. Take it again or choose another."); return }
             do {
                 let r = try await store.workshop("projLog", args)
                 text = ""
+                photos = []
                 store.reload()
                 store.didWrite(listChanged: true)
                 let undo = r["undo"]

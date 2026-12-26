@@ -54,6 +54,8 @@ public enum Workshop {
         public var settings: String
         public var size: String
         public var cost: Double?
+        /// where it is bought
+        public var supplier = ""
         public var link: String
         public var note: String
         /// the day its last print failed, when nothing finished after it
@@ -139,10 +141,19 @@ public enum Workshop {
         public var left = 0.0
         public var unpriced = 0
         public var currency = "INR"
+        public var budget: Double?
         public var steps = 0
         public var stepsDone = 0
 
         public var share: Double { parts == 0 ? 0 : Double(ready) / Double(parts) }
+        /// the parts' prices in one line, for the project's own page; nil while none has a price
+        public var costLine: (main: String, more: String)? {
+            guard cost > 0 else { return nil }
+            let spent = ((cost - left) * 100).rounded() / 100
+            let main = "Parts: \(Workshop.money(spent, currency)) so far, " + (left > 0 ? "\(Workshop.money(left, currency)) left to buy" : "nothing left to buy")
+            let more = [budget.flatMap { $0 > 0 ? "of a budget of \(Workshop.money($0, currency))" : nil }, unpriced > 0 ? "\(unpriced) without a price" : nil]
+            return (main, more.compactMap { $0 }.joined(separator: ", "))
+        }
         /// where a build stands, in a line
         public var stand: String {
             if parts == 0 { return "No parts yet" }
@@ -274,7 +285,7 @@ public enum Workshop {
         return Part(id: id, name: name.isEmpty ? id.replacingOccurrences(of: "_", with: " ") : name, group: str(v, "group"),
                     how: How(rawValue: str(v, "how")) ?? .make, qty: v["qty"]?.number ?? 1, ready: v["ready"]?.number ?? 0,
                     status: Status(rawValue: str(v, "status")) ?? .missing, nodes: (v["nodes"]?.array ?? []).compactMap(\.string), files: files(v["files"]),
-                    material: str(v, "material"), settings: str(v, "settings"), size: str(v, "size"), cost: v["cost"]?.number, link: str(v, "link"),
+                    material: str(v, "material"), settings: str(v, "settings"), size: str(v, "size"), cost: v["cost"]?.number, supplier: str(v, "supplier"), link: str(v, "link"),
                     note: str(v, "note"), failed: failed)
     }
     private static func change(_ v: JSONValue) -> Change? {
@@ -295,7 +306,7 @@ public enum Workshop {
         guard let v else { return Sum() }
         func n(_ k: String) -> Int { Int(v[k]?.number ?? 0) }
         return Sum(parts: n("parts"), ready: n("ready"), queued: n("queued"), ordered: n("ordered"), missing: n("missing"), cost: v["cost"]?.number ?? 0,
-                   left: v["left"]?.number ?? 0, unpriced: n("unpriced"), currency: v["currency"]?.string ?? "INR", steps: n("steps"), stepsDone: n("stepsDone"))
+                   left: v["left"]?.number ?? 0, unpriced: n("unpriced"), currency: v["currency"]?.string ?? "INR", budget: v["budget"]?.number, steps: n("steps"), stepsDone: n("stepsDone"))
     }
 
     // MARK: the lists

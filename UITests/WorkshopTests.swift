@@ -13,7 +13,7 @@ class WorkshopTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestWorkshop"]
+        app.launchArguments = ["-NexusTestWorkshop"] + (name.contains("testPhotosInTheLog") ? ["-NexusTestLogPhoto"] : [])
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
@@ -122,6 +122,42 @@ class WorkshopTests: XCTestCase {
         XCTAssertTrue(card().label.contains("2 of 5 parts ready"), "the front counts the wheel: \(card().label)")
         sleep(1)
         shot("front")
+    }
+
+    /// a photo on a one-line entry: small on its row and in the strip over time, whole when pressed; where a part is bought; and the
+    /// parts' cost on the project's own page
+    func testPhotosInTheLog() {
+        openWorkshop()
+        XCTAssertTrue(card().waitForExistence(timeout: 10), "the build's card")
+        card().tap()
+        XCTAssertTrue(el("model-stage").waitForExistence(timeout: 30), "the 3D model")
+        press("part-row-bearing", "the bearing's row")
+        XCTAssertTrue(el("part-card").waitForExistence(timeout: 5), "the picked part's card")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Corner Hardware'")).firstMatch.waitForExistence(timeout: 5), "where it is bought")
+        shot("supplier")
+        press("part-close", "the card's close")
+
+        app.buttons["Log"].firstMatch.tap()
+        XCTAssertTrue(el("log-photo-waiting").waitForExistence(timeout: 10), "the photo beside the line")
+        XCTAssertTrue(el("log-photo-add").exists, "the camera button")
+        let strip = app.buttons.matching(identifier: "log-strip-photo")
+        XCTAssertTrue(strip.firstMatch.waitForExistence(timeout: 10), "the photos over time")
+        XCTAssertEqual(strip.count, 2)
+        shot("log-waiting")
+        let box = el("build-log-box")
+        box.tap()
+        box.typeText("Wheel fitted")
+        press("build-log-save", "Log it")
+        XCTAssertTrue(el("toast-undo-log").waitForExistence(timeout: 30), "logged, with Undo")
+        XCTAssertFalse(el("log-photo-waiting").exists, "it no longer waits")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: strip)], timeout: 20), .completed, "the new photo joins the strip")
+        shot("log-photos")
+        strip.element(boundBy: 2).tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "the photo full size")
+        sleep(1)
+        shot("photo-full")
+        done.tap()
     }
 
     /// a part he asked to have changed: Claude's version beside the old one, kept with Undo; and a new one asked for
