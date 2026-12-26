@@ -69,6 +69,7 @@ enum ShortcutRegistry {
         onBoard("board.lastTool", "Last tool", "Board tools", []),
         onBoard("board.addText", "Add text", "Board tools", ["T"]),
         onBoard("board.addCard", "Add a card…", "Board tools", ["C"]),
+        onBoard("board.addMap", "Add a mind map", "Board tools", ["M"]),
         onBoard("board.addImage", "Add an image…", "Board tools", []),
         onBoard("board.addPdf", "Add a PDF printout…", "Board tools", []),
         onBoard("board.addRect", "Add a rectangle", "Board tools", []),

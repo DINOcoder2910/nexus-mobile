@@ -72,6 +72,7 @@ extension BoardController: UIEditMenuInteractionDelegate {
             holdTarget = .menu(sectionMenu(t.item))
         } else if let it = hitItem(p, pdf: true) {
             selected = it.id
+            if let n = MindMap.isMap(it) ? mapSpot(it, at: p) : nil { pick(n.spot.id, in: it.id) }
             holdTarget = .item(it.id)
         } else if let ink = inkCluster(at: p) {
             selected = nil
@@ -112,6 +113,8 @@ extension BoardController: UIEditMenuInteractionDelegate {
         switch it.type {
         case BoardCards.type:
             return cardMenu(it)
+        case MindMap.type:
+            return mapHoldMenu(it)
         case "text":
             if !readOnly {
                 out.append(UIAction(title: "Type", image: UIImage(systemName: "character.cursor.ibeam")) { [weak self] _ in self?.edit(it) })

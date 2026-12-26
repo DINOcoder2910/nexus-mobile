@@ -221,6 +221,10 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
             endWriting() // the empty block goes, and a new one starts at the tap below
             if !emptyNew, hitItem(p, pdf: false) == nil { return }
         }
+        if maps.typing != nil {
+            endMapTyping()
+            if hitItem(p, pdf: false) == nil { return }
+        }
         if recordingTap(p) { return }
         if links.mode { linkTapped(p); return }
         if let it = hitItem(p, pdf: false) {

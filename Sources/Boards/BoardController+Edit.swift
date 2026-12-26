@@ -111,6 +111,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         let start = CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
         if let section = sectionPanShouldBegin(start) { return section } // BoardController+Sections.swift
         guard !readOnly, let id = selected, let it = content.items.first(where: { $0.id == id }) else { return false }
+        if MindMap.isMap(it) { return mapPanShouldBegin(at: start) }
         let b = box(of: it)
         if it.type != "pdf", hypot(start.x - (b.maxX + 4 / z), start.y - (b.maxY + 4 / z)) < 24 / z { return true }
         return b.insetBy(dx: -8 / z, dy: -8 / z).contains(start)
@@ -119,9 +120,10 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     /// The item under a board point, top layer first (typed text, shapes, images, then PDF printouts if asked).
     func hitItem(_ p: CGPoint, pdf: Bool) -> BoardItem? {
         let z = canvas.zoomScale
-        let order = ["text": 0, "card": 0, "shape": 1, "image": 2, "tool": 2, "pdf": 3]
+        let order = ["text": 0, "card": 0, "mindmap": 0, "shape": 1, "image": 2, "tool": 2, "pdf": 3]
         let items = content.items.filter { !BoardLinks.isLink($0) && !BoardSections.isSection($0) && !sections.away.contains($0.id) && (pdf || $0.type != "pdf") }.sorted { (order[$0.type] ?? 9, $1.id) < (order[$1.type] ?? 9, $0.id) }
-        return items.first { box(of: $0).insetBy(dx: -6 / z, dy: -6 / z).contains(p) }
+        // (a mind map is there only where its nodes are: what lies between them stays in reach)
+        return items.first { MindMap.isMap($0) ? mapSpot($0, at: p) != nil : box(of: $0).insetBy(dx: -6 / z, dy: -6 / z).contains(p) }
     }
 
     @objc func tapped(_ g: UITapGestureRecognizer) {
@@ -131,6 +133,10 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         // a tap away from the block being typed in closes it
         if writing != nil { endWriting(); return }
         let p = boardPoint(g)
+        if maps.typing != nil { // away from the node typed in: done, and on to another node when it is on one
+            endMapTyping()
+            guard let it = hitItem(p, pdf: false), MindMap.isMap(it) else { return }
+        }
         if recordingTap(p) { return }
         if links.mode { linkTapped(p); return }
         if sectionTapped(p) { return }
@@ -145,6 +151,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         if it.type == "mark" { selected = nil; openMark(it.id); return }
         if it.type == "tape", selected != it.id { togglePeek(it.id); return }
         if BoardCards.isCard(it) { tapCard(it, at: p); return }
+        if MindMap.isMap(it) { tapMap(it, at: p); return }
         if it.type == "text", !readOnly {
             if let v = itemViews[it.id] as? TextBlockView,
                let line = v.taskLine(at: CGPoint(x: p.x - it.x, y: p.y - it.y)),
@@ -169,6 +176,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     @objc func panned(_ g: UIPanGestureRecognizer) {
         if links.mode || links.band != nil { linkPanned(g); return }
         if sectionPanned(g) { return }
+        if maps.drag != nil || (g.state == .began && selectedMap != nil) { mapPanned(g); return }
         let z = canvas.zoomScale
         switch g.state {
         case .began:
@@ -265,6 +273,10 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     @objc func deleteSelected() {
         guard let id = selected else { return }
         if cards.views[id] != nil { removeCard(id); return }
+        if selectedMap != nil { // a node picked in a map: its branch
+            endMapTyping()
+            if cutNode() || selected != id { return }
+        }
         selected = nil
         changeItems("Delete") { c in
             c.items.removeAll { $0.id == id || BoardLinks.side($0, on: id) != nil } // its links go with it
@@ -275,7 +287,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     /// Duplicate (as the laptop's Ctrl+D): a copy of a text box, picture or shape just below and to the right, its words with it,
     /// one Undo step; the copy is selected. A picture's copy shows the same file (Delete never removes a file).
     func duplicateItem(_ id: String) {
-        guard !readOnly, let it = content.items.first(where: { $0.id == id }), ["text", "image", "shape"].contains(it.type) else { return }
+        guard !readOnly, let it = content.items.first(where: { $0.id == id }), ["text", "image", "shape", "mindmap"].contains(it.type) else { return }
         let newId: String = BoardFormat.newId(taken: allIds)
         let x: Double = it.x + 24
         let y: Double = it.y + 24
@@ -295,6 +307,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     /// Typing in a block, in place (BoardController+Writing.swift).
     func edit(_ it: BoardItem) {
         if BoardCards.isCard(it) { openCardEditor(it.id); return }
+        if MindMap.isMap(it) { selected = it.id; typeInMap(); return }
         beginWriting(it)
     }
 
@@ -326,6 +339,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             InsertChoice(title: "Text", symbol: "textformat") { [weak self] in self?.insertText() },
             InsertChoice(title: "Card", symbol: "note.text") { [weak self] in self?.pickCard() },
             InsertChoice(title: "Section", symbol: "square.dashed") { [weak self] in self?.insertSection() },
+            InsertChoice(title: "Mind map", symbol: "point.3.connected.trianglepath.dotted") { [weak self] in self?.insertMindMap() },
             InsertChoice(title: "Paste a link", symbol: "link") { [weak self] in self?.pasteLink() },
             InsertChoice(title: "Image…", symbol: "photo") { [weak self] in self?.pickImage() },
             InsertChoice(title: "PDF printout…", symbol: "doc.richtext") { [weak self] in self?.pickPdf() },
