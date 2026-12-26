@@ -43,6 +43,11 @@ struct ClientOverviewView: View {
                     if let map {
                         line("map", "Map", "client-overview-map", { show(.map(client: c.id)) }) { Text(map).foregroundStyle(Kit.muted) }
                     }
+                    if let w = ClientProject.of(c, in: store.snapshot) {
+                        line("hammer", "Open its project", "client-project-open", { openProject(w, .overview) }) {
+                            Text(w.parked ? "\(w.name), parked" : w.name).foregroundStyle(Kit.muted)
+                        }
+                    }
                 }
                 if let w = ClientProject.of(c, in: store.snapshot) {
                     project(w)
@@ -78,12 +83,6 @@ struct ClientOverviewView: View {
     // MARK: its project
 
     @ViewBuilder private func project(_ w: Workstream) -> some View {
-        Section {
-            line("hammer", "Open its project", "client-project-open", { openProject(w, .overview) }) {
-                Text(w.parked ? "\(w.name), parked" : w.name).foregroundStyle(Kit.muted)
-            }
-        }
-        .listSectionSpacing(0)
         // (one section: the list rounds each section's corners, and cut the first and last letters of every part's heading)
         Section {
             part { SubjectNextUp(workstream: w, most: 6, adds: true) { openProject(w, .tasks) } }
@@ -92,6 +91,7 @@ struct ClientOverviewView: View {
             part { DecisionsCard(workstream: w, actions: actions) }
             part { SubjectFilesCard(workstream: w) { pushPage?(.files(w.folder)) } }
         }
+        .listSectionSpacing(0)
     }
 
     /// One part in a row of its own, its heading below the section's round corner. A list row with a plain Button in it is pressed as a whole: borderless keeps each button to itself.
