@@ -27,6 +27,7 @@ final class MindMapPadTests: XCTestCase {
         app.launchArguments = ["-NexusTestMaps"] + more
         app.launch()
         XCTAssertTrue(node("Cell").waitForExistence(timeout: 40), "the board opened without its map")
+        app.putSidebarAway()
     }
     func pick(_ words: String) {
         middle(node(words)).tap()

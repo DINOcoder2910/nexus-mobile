@@ -32,6 +32,7 @@ final class BoardOnBoardPadTests: XCTestCase {
         XCTAssertTrue(card("Acids").waitForExistence(timeout: 40), "the board opened without the one on it")
         says("Acids", "Board")
         says("Bonding", "It isn’t there any more")
+        app.putSidebarAway()
     }
 
     func testOpenedAndBack() {

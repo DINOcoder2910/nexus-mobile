@@ -33,6 +33,7 @@ final class BoardArrowsPadTests: XCTestCase {
         XCTAssertTrue(card("Redox").waitForExistence(timeout: 40), "the board opened without its cards")
         wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'Electrons move'"), evaluatedWith: card("Redox"))], timeout: 15)
         XCTAssertTrue(arrow("Redox", "Oxidation states").waitForExistence(timeout: 8), "the board has no arrow")
+        app.putSidebarAway()
     }
 
     func button(_ label: String) -> XCUIElement {
