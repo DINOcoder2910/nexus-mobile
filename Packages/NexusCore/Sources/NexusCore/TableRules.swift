@@ -380,12 +380,16 @@ public enum TableRules {
         }
     }
 
-    /// The columns Find reads: every one with words in it, hidden or not, and what else is shown (a day, a number, a tick).
+    /// The columns a search reads: every one with words in it, hidden or not, and what else is shown (a day, a number, a tick).
     static func readable<Row>(_ view: TableLook, _ ctx: TableContext<Row>) -> [TableReady<Row>] {
-        ctx.by.values.filter { [.text, .choice, .person, .many].contains($0.col.kind) || view.cols.contains($0.col.id) }
+        ctx.by.values.filter { c in
+            switch c.col.kind {
+            case .date, .number, .yesno: return view.cols.contains(c.col.id)
+            default: return true
+            }
+        }
     }
-
-    /// Every word he typed is somewhere in these columns (what a cell shorter than its value leaves out, too).
+    /// Every word he typed is somewhere in these columns.
     public static func found<Row>(_ row: Row, _ q: String, _ cols: [TableReady<Row>], _ ctx: TableContext<Row>) -> Bool {
         let words = q.lowercased().split(whereSeparator: \.isWhitespace)
         if words.isEmpty { return true }
@@ -537,16 +541,19 @@ public enum TableRules {
     /// JavaScript's Math.round: a half goes up
     private static func round(_ n: Double, _ by: Double) -> Double { (n * by + 0.5).rounded(.down) / by }
 
-    /// A number with no words of its own: thousands apart, two decimals at most ("23,000", "2.33").
+    /// A worked out number whose column has no words of its own: thousands apart, two decimals at most, no zeros after them.
     public static func plainNumber(_ n: Double) -> String {
-        let r = round(n, 100), parts = JSONValue.format(abs(r)).split(separator: ".", maxSplits: 1)
-        guard let whole = parts.first, whole.allSatisfy(\.isNumber) else { return JSONValue.format(r) }
-        var out = ""
-        for (i, c) in whole.enumerated() {
-            if i > 0, (whole.count - i) % 3 == 0 { out += "," }
-            out.append(c)
+        let r = (n * 100).rounded(.toNearestOrAwayFromZero) / 100
+        guard r.isFinite, abs(r) < 1e15 else { return JSONValue.format(r) }
+        let cents = Int64((abs(r) * 100).rounded())
+        var whole = String(cents / 100), out = ""
+        while whole.count > 3 {
+            out = "," + whole.suffix(3) + out
+            whole.removeLast(3)
         }
-        return (r < 0 ? "-" : "") + out + (parts.count > 1 ? ".\(parts[1])" : "")
+        let rest = Int(cents % 100)
+        let end = rest == 0 ? "" : rest % 10 == 0 ? ".\(rest / 10)" : rest < 10 ? ".0\(rest)" : ".\(rest)"
+        return (r < 0 ? "-" : "") + whole + out + end
     }
 
     /// The answer as ("Average", "4.5"), or nil.
@@ -579,7 +586,7 @@ public enum TableRules {
                 case .none: break
                 }
             }
-            v = plainNumber(Double(seen.count))
+            v = String(seen.count)
         case "sum": v = said(total)
         case "average": v = nums.isEmpty ? "" : said(total / Double(nums.count))
         case "median": v = nums.isEmpty ? "" : said(nums.count % 2 == 1 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2)
@@ -595,9 +602,8 @@ public enum TableRules {
     // MARK: everything at once
 
     public static func look<Row>(_ rows: [Row], _ view: TableLook, _ ctx: TableContext<Row>, q: String = "") -> TableShown<Row> {
-        let cols = view.cols.compactMap { ctx.by[$0] }
-        let read = readable(view, ctx)
-        let kept = sorted(rows.filter { passes($0, view.filter, ctx) && found($0, q, read, ctx) }, view.sort, ctx)
+        let cols = view.cols.compactMap { ctx.by[$0] }, reads = readable(view, ctx)
+        let kept = sorted(rows.filter { passes($0, view.filter, ctx) && found($0, q, reads, ctx) }, view.sort, ctx)
         let groups = grouped(kept, view.group.filter { ctx.by[$0.col] != nil }, ctx)
         return TableShown(cols: cols, rows: kept, groups: groups, lines: lines(kept, groups, shut: view.shut))
     }
@@ -605,8 +611,8 @@ public enum TableRules {
     /// When nothing is left: the one condition, or the search, without which something would show; `all` when it takes several together.
     public static func hiding<Row>(_ rows: [Row], _ view: TableLook, _ ctx: TableContext<Row>, q: String = "") -> TableHiding? {
         if rows.isEmpty { return nil }
-        let read = readable(view, ctx)
-        func left(_ f: TableFilter, _ w: String) -> Bool { rows.contains { passes($0, f, ctx) && found($0, w, read, ctx) } }
+        let reads = readable(view, ctx)
+        func left(_ f: TableFilter, _ w: String) -> Bool { rows.contains { passes($0, f, ctx) && found($0, w, reads, ctx) } }
         if !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && left(view.filter, "") { return .search }
         if !view.filter.any {
             for i in view.filter.rules.indices.reversed() {

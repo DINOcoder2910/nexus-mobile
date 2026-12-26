@@ -171,8 +171,11 @@ extension XCUIApplication {
         XCTAssertTrue(add.waitForExistence(timeout: 8), "the filter didn't open")
         add.tap()
         pickInMenu("table-add-\(column)")
-        let choose = buttons["table-rule-v-0"].firstMatch
-        XCTAssertTrue(choose.waitForExistence(timeout: 5), "the condition has nothing to choose with")
+        // (the view may filter already: the new condition is the last)
+        let values = buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-rule-v-'"))
+        XCTAssertTrue(values.firstMatch.waitForExistence(timeout: 5), "the condition has nothing to choose with")
+        sleep(1)
+        let choose = values.element(boundBy: values.count - 1)
         choose.tap()
         let pick = el(option)
         XCTAssertTrue(pick.waitForExistence(timeout: 5), "the menu has no \(option)")

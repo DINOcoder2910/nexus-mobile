@@ -223,7 +223,7 @@ class TasksLookTests: XCTestCase {
         let ticked = mine.waitForNonExistence(timeout: 8) || mine.label.hasPrefix("Mark not done")
         XCTAssertTrue(ticked, "the task isn't ticked")
         XCTAssertFalse(el("panel-title").exists, "the ring opened the task")
-        let undo = el("toast-undo-action")
+        let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
         undo.tap()
         let back = expectation(for: NSPredicate(format: "exists == true AND label BEGINSWITH 'Mark done'"), evaluatedWith: mine)

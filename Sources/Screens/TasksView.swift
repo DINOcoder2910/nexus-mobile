@@ -193,7 +193,8 @@ struct TasksView: View {
         let spent = TimeTracker.shared.byTask()
         let list = l.rows.map { TaskTable.Row($0, in: s, today: p.today, spent: spent) }
         return DataTable(tableSpec(list, p.today), rows: list) {
-            SwiftUI.Section { tableHead(p, l, days: true).bareRow() }
+            // (a row's own corners are round and cut what stands in them: the space keeps the head clear of them)
+            SwiftUI.Section { tableHead(p, l, days: true).padding(.vertical, 18).bareRow() }
         } lead: {
             // (without the line of days: the rows need the height, and a day pressed on it is still among the chips)
             tableHead(p, l, days: false)

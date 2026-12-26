@@ -143,7 +143,10 @@ class MoneyPadTests: XCTestCase {
     func testWithStreamsTable() {
         openMoney()
         let gone = app.buttons["table-view-gone"].firstMatch
-        XCTAssertTrue(down(to: gone), "no Done and cut among the table's views")
+        XCTAssertTrue(down(to: app.buttons["table-view-open"].firstMatch), "the streams have no views")
+        // (the last of five: on the iPhone it waits past the strip's end)
+        for _ in 0..<3 where !(gone.exists && gone.isHittable) { el("table-views").swipeLeft() }
+        XCTAssertTrue(gone.exists, "no Done and cut among the table's views")
         gone.tap()
         XCTAssertTrue(el("money-stream-resale").waitForExistence(timeout: 6), "the cut stream isn't under Done and cut")
         XCTAssertFalse(el("money-stream-market-app").exists, "an open stream is under Done and cut")
