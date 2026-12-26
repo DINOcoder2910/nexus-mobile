@@ -222,10 +222,9 @@ final class QueriesFake {
 
     private func compose(_ p: Someone) -> JSONValue {
         guard !p.email.isEmpty, let d = p.drafts["email"], !d.body.isEmpty else { return .null }
-        let first = "To: \(p.name) <\(p.email)>. Move this to the To field and delete this line."
-        var o: Fields = [("to", .string("")), ("cc", .string("")), ("bcc", .string(""))]
+        var o: Fields = [("to", .string("\(p.name) <\(p.email)>")), ("cc", .string("")), ("bcc", .string(""))]
         o.append(("subject", .string(d.subject)))
-        o.append(("body", .string(first + "\n\n" + d.body)))
+        o.append(("body", .string(d.body)))
         return .object(o)
     }
 }

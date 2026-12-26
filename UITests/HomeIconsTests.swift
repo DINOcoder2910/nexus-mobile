@@ -34,11 +34,7 @@ class HomeIconsTests: XCTestCase {
         _ = row.waitForExistence(timeout: 5)
         for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(row.exists, "Settings has no Home screen icons")
-        // up from the screen's foot first, where a tap can miss
-        let bar = app.navigationBars["Settings"].firstMatch
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 5)))
-        sleep(1)
+        // (the section is a page of its own with this one row at its top, and its bar says no "Settings")
         shot("1-settings")
         row.tap()
         XCTAssertTrue(app.navigationBars["Home screen icons"].waitForExistence(timeout: 10), "the icons' page didn't open")

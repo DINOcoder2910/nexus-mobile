@@ -61,12 +61,19 @@ class SmallerTests: XCTestCase {
         item.tap()
         XCTAssertTrue(app.buttons["Keep the quality"].firstMatch.waitForExistence(timeout: 10), "its ways didn't open")
     }
+    /// a row of Files, scrolled to when it is below the fold (the list builds only the rows on screen)
+    func listed(_ id: String) -> Bool {
+        let f = el(id)
+        var tries = 0
+        while !f.waitForExistence(timeout: 3) && tries < 4 { app.swipeUp(); tries += 1 }
+        return f.exists
+    }
     /// waits for the end, and that a file was made
     func sums(_ what: String, _ timeout: TimeInterval) {
         let s = el("smaller-sums"), end = Date().addingTimeInterval(timeout)
         while Date() < end, !s.waitForExistence(timeout: 2) {
             let why = el("smaller-why")
-            if why.exists { XCTFail("\(what) wasn't made smaller: \(why.label)"); return }
+            if why.exists { XCTFail("\(what) wasn't made smaller: \(why.label) [\(why.value as? String ?? "")]"); return }
         }
         XCTAssertTrue(s.exists, "\(what): no sizes before and after")
         XCTAssertTrue(s.label.contains("% smaller"), "the sizes: \(s.label)")
@@ -82,8 +89,9 @@ class SmallerTests: XCTestCase {
         XCTAssertEqual(el("smaller-how").label, "Every pixel is the same.")
         shot("done")
         el("smaller-undo").tap()
+        // (the film may have arrived meanwhile and pushed the picture below the fold: scroll to it first, where its copy stood too)
+        XCTAssertTrue(listed("file-Lab shot.png"), "the picture itself went")
         XCTAssertTrue(el("file-Lab shot (smaller).png").waitForNonExistence(timeout: 10), "Undo didn't take the new file away")
-        XCTAssertTrue(el("file-Lab shot.png").waitForExistence(timeout: 10), "the picture itself went")
 
         // it is under 5 MB already: it says so and makes nothing
         hold("Lab shot.png")
@@ -100,8 +108,7 @@ class SmallerTests: XCTestCase {
         XCTAssertTrue(el("smaller-how").label.hasPrefix("Its words and pages are untouched"), el("smaller-how").label)
         shot("done-pdf")
         el("smaller-done").tap()
-        let made = el("file-Lab sheet (smaller).pdf")
-        XCTAssertTrue(made.waitForExistence(timeout: 10), "the new file isn't beside the PDF")
+        XCTAssertTrue(listed("file-Lab sheet (smaller).pdf"), "the new file isn't beside the PDF")
         shot("beside")
     }
 
@@ -130,6 +137,10 @@ class SmallerTests: XCTestCase {
         box.tap()
         box.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "2")
         shot("size")
+        // (the keyboard covers the button: picking the way again puts it away. A swipe instead started on the keyboard's edge
+        // and left the sheet moving under the tap, which then did nothing)
+        el("smaller-size").tap()
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
         let go = el("smaller-go")
         if !go.isHittable { app.swipeUp() }
         go.tap()

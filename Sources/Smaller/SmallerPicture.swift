@@ -35,6 +35,7 @@ enum SmallerPicture {
             if let head, head.parts != 1, head.parts != 3 { throw Failure("This photo is in print colours (CMYK), which would change: it was left as it is.") }
             if let most { return try under(src, data, props, .jpeg, most, said) }
             guard let bright = brighter(src, data) else { return .none(.hdr, after: data.count) }
+            TestHooks.smallerNote("source \(data.count) B, quality \(head?.quality ?? -1), 4:4:4 \(head?.whole ?? false), layers \(bright.count)")
             if let head, head.quality <= Smaller.done { return .none(.same, after: data.count) }
             return try same(src, data, props, .jpeg, whole: head?.whole ?? false, bright, said)
         }
@@ -77,9 +78,14 @@ enum SmallerPicture {
     /// table says whether it went under the lowest quality allowed.
     private static func tried(_ img: CGImage, _ was: Smaller.Planes, _ q: Int, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer] = []) throws -> (data: Data, same: Bool) {
         let d = try encoded(img, Double(q) / 100, to, props, bright)
+        TestHooks.smallerNote("q\(q): \(d.count) B, table \(Smaller.JpegHead(d)?.quality ?? -1)")
         if to == .jpeg, let h = Smaller.JpegHead(d), h.quality < Smaller.floor { return (d, false) }
         guard let s = CGImageSourceCreateWithData(d as CFData, nil), let back = planes(try decoded(s), whole: was.whole) else { return (d, false) }
-        return (d, was.same(as: back))
+        let alike = was.same(as: back)
+        // (the light of eight bands, top to bottom, on each side: which one is wrong, and where)
+        func bands(_ y: [UInt8]) -> [Int] { (0..<8).map { i in let part = y[y.count * i / 8..<y.count * (i + 1) / 8]; return part.reduce(0) { $0 + Int($1) } / max(1, part.count) } }
+        TestHooks.smallerNote("q\(q) same \(alike), light \(Smaller.alike(was.w, was.h, was.y, back.y)), bands \(bands(was.y))/\(bands(back.y))")
+        return (d, alike)
     }
 
     /// the best no bigger than `most`; a picture with see-through parts stays a PNG
@@ -241,9 +247,9 @@ enum SmallerPicture {
         c.interpolationQuality = .none
         for y in stride(from: 0, to: h, by: tall) {
             let rows = min(tall, h - y)
-            guard let part = img.cropping(to: CGRect(x: 0, y: y, width: w, height: rows)) else { return false }
-            // (a context's first row in memory is its top one, and its zero is at the bottom)
-            c.draw(part, in: CGRect(x: 0, y: c.height - rows, width: w, height: rows))
+            // (the whole picture, moved so that row y lands on top, and the rest cut off: a context's first row in memory is its top
+            // one, and its zero is at the bottom. Pieces cut out with `cropping` measured as mostly black on one side of a JPEG)
+            c.draw(img, in: CGRect(x: 0, y: c.height + y - h, width: w, height: h))
             let p = UnsafeBufferPointer(start: mem.assumingMemoryBound(to: UInt8.self), count: c.bytesPerRow * rows)
             if !use(p, rows, c.bytesPerRow) { return true }
         }

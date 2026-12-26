@@ -140,6 +140,21 @@ final class QueriesModel {
         return d
     }
 
+    /// Sends it from the project's mailbox: it waits a few seconds on the G14 for Undo, like any mail (the bar at the page's foot).
+    func send(_ d: MailBox.Draft) async throws {
+        let mail = MailService.shared
+        var args: [(String, JSONValue)] = d.args.object ?? []
+        let html: String = RichWords.shared.mailHtml(d.body)
+        if !html.isEmpty { args.append(("html", .string(html))) }
+        args.append(("undo", .bool(true)))
+        let v = try await mail.call("mailSend", args)
+        if let q = v["queued"]?.string {
+            mail.queued(MailPending(id: q, at: v["at"]?.number ?? 0, later: false, thread: d.threadId, box: d.box))
+        } else {
+            mail.changed()
+        }
+    }
+
     // MARK: the country a number written without its code is from
 
     private static func countryKey(_ project: String) -> String { "queries.country." + project }

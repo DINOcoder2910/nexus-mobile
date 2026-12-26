@@ -150,6 +150,7 @@ final class TutorTests: XCTestCase {
         XCTAssertEqual(TutorSteps.placeBlock(.point(10, 10), size: [50, 20], look, frame: [100, 0]), [110, 10])
         XCTAssertEqual([TutorPlace.beside("below", "eq1", gap: nil), .beside("right", "eq1", gap: 10), .beside("above", "eq1", gap: nil), .beside("left", "eq1", gap: nil)]
             .map { TutorSteps.placeBlock($0, size: [50, 20], look) }, [[100, 164], [310, 110], [100, 56], [26, 110]], "a note beside a line is level with its middle")
+        XCTAssertEqual(TutorSteps.placeBlock(.beside("right", "eq9", gap: nil), size: [50, 20], { _ in TutorBox(100, 100, 200, 100) }), [324, 140], "beside a tall equation too")
         XCTAssertEqual(TutorSteps.placeBlock(nil, size: [50, 20], look, flow: [7, 9]), [7, 9])
         XCTAssertEqual(TutorSteps.placeBlock(.beside("below", "nope", gap: nil), size: [50, 20], look, flow: [7, 9]), [7, 9])
         let t = TutorSteps.estimateSize(step(#"{"type":"text","text":"a short line"}"#)!)

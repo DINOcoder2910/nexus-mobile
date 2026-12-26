@@ -98,10 +98,12 @@ class StudioPadTests: XCTestCase {
         // into the film by the strip, then a frame on
         let strip = app.buttons["studio-piece-c2@90"].firstMatch
         let grip = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: -60, dy: 0)))
+        // (held first, as a finger rests on a clip: it still moves the strip and doesn't pick the clip)
+        grip.press(forDuration: 0.4, thenDragTo: grip.withOffset(CGVector(dx: -60, dy: 0)))
         sleep(1)
         let time = app.staticTexts["studio-time"].firstMatch
         XCTAssertFalse(time.label.hasPrefix("0:00.0"), "the strip didn't move the film: \(time.label)")
+        XCTAssertFalse(app.buttons["studio-remove"].firstMatch.isEnabled, "the drag picked the clip it began on")
         app.buttons["studio-on"].firstMatch.tap()
 
         // a comment there
@@ -277,12 +279,14 @@ class StudioPadTests: XCTestCase {
         app.buttons["studio-tongue-save"].firstMatch.tap()
         let waits = el("studio-tongue-waits-line-e1")
         XCTAssertTrue(waits.waitForExistence(timeout: 6), "the line doesn't show that it waits")
+        // (the keyboard goes first, then the box, and the line stands in its place again)
+        XCTAssertTrue(app.buttons["studio-tongue-line-e1"].firstMatch.waitForExistence(timeout: 6), "the box for the words didn't close")
         XCTAssertTrue(app.buttons["studio-tongue-line-e1"].firstMatch.label.contains("Hoy"), "his words aren't in place: \(line.label)")
         shot("14-line-waits")
         let back = app.buttons["studio-tongue-takeback-line-e1"].firstMatch
         reach(back)
         back.tap()
-        XCTAssertTrue(waits.waitForNonExistence(timeout: 6), "Take back did nothing")
+        XCTAssertTrue(waits.waitForNonExistence(timeout: 6), "Take back did nothing; \(sound().asks) asks")
         XCTAssertFalse(app.buttons["studio-tongue-line-e1"].firstMatch.label.contains("Hoy"), "the film's own words didn't come back")
         app.buttons["studio-tongue-done"].firstMatch.tap()
         XCTAssertTrue(button.waitForExistence(timeout: 6) && button.label.contains("Spanish"), "the button doesn't say Spanish: \(button.label)")

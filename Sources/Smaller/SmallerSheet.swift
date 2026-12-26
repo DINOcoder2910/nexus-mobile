@@ -161,7 +161,7 @@ struct SmallerSheet: View {
         } else {
             file(ask.name, size: j.out?.before)
             Text(j.out.map { Smaller.whyNot(mb: j.mb, $0) } ?? j.error ?? "It didn’t work.").font(.nx(.body)).foregroundStyle(Kit.ink)
-                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("smaller-why")
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("smaller-why").accessibilityValue(TestHooks.smallerSaw)
             if let why = j.out?.why, why != .under {
                 Button(why == .cant ? "Another size…" : "Under a size…") { jobs.close(j.id); job = nil; bySize = true }
                     .softButton().accessibilityIdentifier("smaller-other")

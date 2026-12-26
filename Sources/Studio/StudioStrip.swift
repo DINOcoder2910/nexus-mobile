@@ -40,7 +40,7 @@ final class StudioStripView: UIView, UIScrollViewDelegate {
     var onZoom: ((CGFloat) -> Void)?
     var onDot: ((String) -> Void)?
 
-    private let scroll = UIScrollView()
+    private let scroll = StudioStripScroll()
     private let line = StudioPlayhead()
     private let startEnd = StudioHandle(start: true)
     private let endEnd = StudioHandle(start: false)
@@ -394,6 +394,12 @@ final class StudioStripView: UIView, UIScrollViewDelegate {
             r = next
         }
     }
+}
+
+/// A scroll view leaves a touch with a control it began on: a finger that rested on a clip for a moment picked it, however far it went
+/// then. Here a drag always moves the strip.
+private final class StudioStripScroll: UIScrollView {
+    override func touchesShouldCancel(in view: UIView) -> Bool { true }
 }
 
 /// A piece on the strip: its pictures side by side, the accent round it when it is picked.

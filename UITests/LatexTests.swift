@@ -52,7 +52,9 @@ class LatexTests: XCTestCase {
         try XCTSkipUnless(row.waitForExistence(timeout: 10), "the built core can't read a LaTeX IA yet")
         // the way to Overleaf is a button of its own only once the draft opens here
         try XCTSkipUnless(app.buttons["ia-overleaf"].firstMatch.waitForExistence(timeout: 5), "the built core has no LaTeX editor yet (latexPack): rebuild it from a nexus main with it")
-        row.tap()
+        // (back from the editor XCTest can give the row no hit point, {-1, -1}, with it on screen and nothing over it: touch its place,
+        // and the editor opening below is still the check that the tap did something)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         try XCTSkipIf(el("latex-failed").waitForExistence(timeout: 2), "this build carries no latex.html yet: sh tools/latex/copy.sh ../nexus")
         XCTAssertTrue(web.waitForExistence(timeout: 10), "the LaTeX editor didn't open")
         XCTAssertTrue(draft.waitForExistence(timeout: 30), "the draft isn't on the page")
