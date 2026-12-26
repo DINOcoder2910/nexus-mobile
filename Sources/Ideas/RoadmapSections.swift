@@ -1,28 +1,19 @@
 import SwiftUI
 import NexusCore
 
-/// Roadmap on the iPad and iPhone (ledger-66, the laptop's Roadmap at the top of Ideas): the user's asks by where they stand, most
-/// pressing first (Owner unclear, Waits on you, Nobody on it, Being built, Built and shipping by itself, Later, Parked folded). Each says who is
-/// on it, the next step and the branch; one waiting on him has the question and an answer box (the answer stays on the ask, where
-/// the thread on it reads it); the ⋯ menu changes where it stands (Later picks the day it comes back; Shipped ticks it done), with
-/// Undo on the bar. The same keys the laptop, Claude Duet and every thread write (NexusCore Roadmap), so the list is one list.
-struct RoadmapSections: View {
-    let model: IdeasModel
+/// Roadmap's line over the table (how many asks, how many wait on him), what each update brought, and Status where there is no column
+/// beside for it. The asks themselves are rows of the table under it (IdeasView, NexusCore RoadmapTable).
+struct RoadmapHead: View {
     let asks: [Idea]
     /// Status (the iPhone and a narrow iPad): its row stands under Roadmap's line, in the same section, so the line stays on the
     /// first screen (train 12: a Status section above it pushed the line off the iPhone's first screen)
     var status: RoadmapStatus? = nil
-    @State private var answers: [String: String] = [:]
-    @State private var parkedOpen = false
     @State private var whatsNew = false
 
-    private var today: String { Days.today() }
-
     var body: some View {
-        let secs = Roadmap.sections(asks, today: today)
-        if !secs.isEmpty {
+        if asks.contains(where: Roadmap.isAsk) {
             Section {
-                Text(Roadmap.countLine(asks, today: today)).font(.nx(.callout)).foregroundStyle(.secondary).accessibilityIdentifier("roadmap.line")
+                Text(Roadmap.countLine(asks, today: Days.today())).font(.nx(.callout)).foregroundStyle(.secondary).accessibilityIdentifier("roadmap.line")
                 // as the laptop's Roadmap › Ships: what each update brought (Screens/WhatsNewView.swift)
                 Button { whatsNew = true } label: { Label("What's new in each update", systemImage: "sparkles").font(.nx(.callout)) }
                     .buttonStyle(.borderless)
@@ -36,23 +27,23 @@ struct RoadmapSections: View {
             // nothing open to head (only landed today, say): Status stands as a section of its own
             RoadmapStatus(items: status.items, show: status.show)
         }
-        ForEach(secs) { s in
-            Section {
-                if s.key != "parked" || parkedOpen { ForEach(s.asks) { x in row(x, s.key) } }
-            } header: {
-                HStack {
-                    Text("\(s.title) · \(s.asks.count)").foregroundStyle(s.key == "unclear" ? .orange : s.key == "waiting" ? Theme.late : s.key == "built" ? Theme.accent : .secondary)
-                    if s.key == "parked" {
-                        Spacer()
-                        Button(parkedOpen ? "Fold" : "Show") { withAnimation(Kit.snap) { parkedOpen.toggle() } }.font(.nx(.footnote)).buttonStyle(.borderless)
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("roadmap.sec.\(s.key)")
-            } footer: {
-                if s.key == "waiting" || s.key == "built" || s.key == "unclear" { Text(s.line) }
-            }
-        }
+    }
+}
+
+/// An ask as a row (ledger-66, the laptop's Roadmap): who is on it, the next step and the branch; one waiting on him has the question
+/// and an answer box (the answer stays on the ask, where the thread on it reads it); the ⋯ menu changes where it stands (Later picks
+/// the day it comes back; Shipped ticks it done), with Undo on the bar. The same keys the laptop, Claude Duet and every thread write
+/// (NexusCore Roadmap), so the list is one list.
+struct RoadmapAskRow: View {
+    let model: IdeasModel
+    let x: Idea
+    @Binding var answer: String
+
+    private var today: String { Days.today() }
+
+    var body: some View {
+        // (whose it is comes first, whatever its status says)
+        row(x, Roadmap.unclear(x) ? "unclear" : Roadmap.standing(x, today: today))
     }
 
     @ViewBuilder
@@ -89,10 +80,10 @@ struct RoadmapSections: View {
             }
             if stands == "waiting" {
                 HStack(spacing: 8) {
-                    WrittenField(text: Binding(get: { answers[x.id] ?? "" }, set: { answers[x.id] = $0 }), placeholder: "Your answer", boxed: true, id: "roadmap.answer", hint: "send") { send(x) }
+                    WrittenField(text: $answer, placeholder: "Your answer", boxed: true, id: "roadmap.answer", hint: "send") { send(x) }
                     Button("Answer") { send(x) }
                         .mainButton().controlSize(.small)
-                        .disabled((answers[x.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.error != nil)
+                        .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.error != nil)
                         .accessibilityIdentifier("roadmap.answer.send")
                 }
                 .padding(.leading, 32)
@@ -105,8 +96,7 @@ struct RoadmapSections: View {
     }
 
     private func send(_ x: Idea) {
-        let t = answers[x.id] ?? ""
-        if model.answer(x, t) { answers[x.id] = nil }
+        if model.answer(x, answer) { answer = "" }
     }
 
     private func icon(_ s: String) -> String {
@@ -133,8 +123,24 @@ struct RoadmapSections: View {
     }
 
     private func menu(_ x: Idea) -> some View {
-        Menu {
-            Section("Where it stands") {
+        Menu { RoadmapAskMenu(model: model, x: x) } label: {
+            Image(systemName: "ellipsis.circle").font(.nx(.title3)).foregroundStyle(.secondary).frame(width: 36, height: 30)
+        }
+        .disabled(model.error != nil)
+        .accessibilityLabel("Where it stands")
+        .accessibilityIdentifier("roadmap.menu")
+    }
+}
+
+/// Where an ask stands and who does it: its ⋯, and its hold menu in the table.
+struct RoadmapAskMenu: View {
+    let model: IdeasModel
+    let x: Idea
+    private var today: String { Days.today() }
+
+    var body: some View {
+        Group {
+            SwiftUI.Section("Where it stands") {
                 Button { model.setAsk(x, ["status": "asked"], message: "Nobody on it: \(x.shownTitle)") } label: { Label("Nobody on it", systemImage: "tray") }
                 Button { model.setAsk(x, ["status": "building"], message: "Being built: \(x.shownTitle)") } label: { Label("Being built", systemImage: "hammer") }
                 Button { model.setAsk(x, ["status": "built"], message: "Built, ships by itself: \(x.shownTitle)") } label: { Label("Built, ships by itself", systemImage: "checkmark.seal") }
@@ -146,17 +152,13 @@ struct RoadmapSections: View {
                 Button { model.setAsk(x, ["status": "parked"], message: "Parked: \(x.shownTitle)") } label: { Label("Park", systemImage: "pause.circle") }
                 Button { model.setAsk(x, ["status": "shipped"], message: "Shipped: \(x.shownTitle)") } label: { Label("Shipped", systemImage: "checkmark.circle") }
             }
-            Section("Who does it") {
+            SwiftUI.Section("Who does it") {
                 Button { model.claude(x) } label: { Label("Claude", systemImage: "sparkles") }
                 Button { model.me(x) } label: { Label("Me", systemImage: "person") }
                 Button { model.unclear(x) } label: { Label("Owner unclear", systemImage: "person.crop.circle.badge.questionmark") }
             }
-        } label: {
-            Image(systemName: "ellipsis.circle").font(.nx(.title3)).foregroundStyle(.secondary).frame(width: 36, height: 30)
         }
         .disabled(model.error != nil)
-        .accessibilityLabel("Where it stands")
-        .accessibilityIdentifier("roadmap.menu")
     }
 
     struct LaterDay: Identifiable { let label: String; let day: String; var id: String { day } }
