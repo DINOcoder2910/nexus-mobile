@@ -6,17 +6,17 @@ import NexusCore
 @MainActor
 enum ClientUse {
     struct Answer: Sendable {
-        /// nil: nothing known of them, or not this time (`problem`)
-        var use: ClientActivity?
+        /// what the hub said, for `ClientActivity(hub:)`; nil: nothing known of them, or not this time (`problem`)
+        var use: JSONValue?
         var problem: String?
         /// asking once more can help
         var again = false
     }
 
     /// What was kept last time, to show while the hub is asked.
-    static func kept(_ client: String, _ person: String) -> ClientActivity? {
-        guard !TestHooks.clientsHub, let text = try? String(contentsOf: file(client, person), encoding: .utf8), let v = try? JSONValue.parse(text) else { return nil }
-        return ClientActivity(hub: v)
+    static func kept(_ client: String, _ person: String) -> JSONValue? {
+        guard !TestHooks.clientsHub, let text = try? String(contentsOf: file(client, person), encoding: .utf8) else { return nil }
+        return try? JSONValue.parse(text)
     }
 
     static func ask(_ page: ClientPersonPage) async -> Answer {
@@ -33,7 +33,7 @@ enum ClientUse {
                 try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? Data(found.text.utf8).write(to: url, options: .atomic)
             }
-            return Answer(use: ClientActivity(hub: found))
+            return Answer(use: found)
         } catch {
             let old = kept(page.client.id, page.person.id)
             if (error as? HubAsk.Failure)?.kind == "nohub" { return Answer(use: old, problem: "Set up sync in Settings to see this") }
