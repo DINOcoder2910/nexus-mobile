@@ -341,6 +341,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         cards.panel?.place()
         // the Tools panel follows resizes that aren't turns (the Side by side divider, the sidebar), but not while it slides in or out
         if let p = toolPanel, p.view.transform == .identity, p.view.frame != toolPanelFrame { placeToolPanel() }
+        placeCardsList()
         if !didFirstLayout && !opening {
             didFirstLayout = true
             updateContentSize()
@@ -401,6 +402,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             writingPane?.close()
         }
         cancelSpaceDrag()
+        endCardMove(keep: false)
         rememberPlace()
         tutorBoardClosing()
         recordingBoardClosing()
@@ -518,6 +520,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     /// Brings the item views in line with `content.items` (made, moved, removed).
     func rebuildItems() {
+        cards.move?.flat() // (a card in the hand is drawn a little bigger: laid out at its own size, then up again)
         askForCards()
         let ids = Set(content.items.map(\.id))
         for (id, v) in itemViews where !ids.contains(id) { v.removeFromSuperview(); itemViews[id] = nil; textSizes[id] = nil }
@@ -583,6 +586,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         updateContentSize()
         syncWorld()
         updateBar()
+        cards.move?.raised()
     }
 
     func showSelection() {
@@ -832,7 +836,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         // the pens file changed (the laptop, or another board here): the bar and the tool in hand take it in
         if !covered, !penDown, BoardTools.shared.refresh(pensRoot) { toolChanged() }
         pensProbe()
-        guard !opening, !inkComing, !rereading, !dirty, saveJob == nil, !covered, !penDown, spaceLive == nil else { return }
+        guard !opening, !inkComing, !rereading, !dirty, saveJob == nil, !covered, !penDown, spaceLive == nil, cards.move == nil else { return }
         let now = fileStamps()
         guard now != stamps else { return }
         if takeOutsideWords(now) { return } // only words changed (the laptop typing): the ink and its undo stay as they are

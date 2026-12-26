@@ -12,6 +12,8 @@ struct BookView: View {
     /// a highlight to open at (its id), or a place ("3:120")
     var mark: String?
     var at: String?
+    /// goes back to what it was opened over (a board on the iPhone); nil: the app's own Back, or Books
+    var close: (() -> Void)?
     @Environment(NexusStore.self) private var store
     @Environment(\.isPresented) private var isPresented
     @Environment(\.selectScreen) private var selectScreen
@@ -59,7 +61,12 @@ struct BookView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // on its own (a tab's first page), there is nothing under it to go back to: the shelf
-            if !isPresented {
+            if let close {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: close) { Label("Board", systemImage: "chevron.left") }
+                        .accessibilityIdentifier("book-to-board")
+                }
+            } else if !isPresented {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { selectScreen?(.books) } label: { Label("Books", systemImage: "chevron.left") }
                         .accessibilityIdentifier("book-back")

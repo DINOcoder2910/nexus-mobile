@@ -43,6 +43,14 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         canvas.addGestureRecognizer(pan)
         canvas.panGestureRecognizer.require(toFail: pan)
 
+        // a card that isn't picked, after a moment's rest (BoardController+CardMove.swift); it fails at once for any other touch
+        let lift = CardLiftGesture(target: self, action: #selector(cardLifted(_:)))
+        lift.name = "cardLift"
+        lift.allowedTouchTypes = BoardController.direct
+        lift.delegate = self
+        canvas.addGestureRecognizer(lift)
+        canvas.panGestureRecognizer.require(toFail: lift)
+
         hold.delegate = self
         canvas.addGestureRecognizer(hold)
 
@@ -88,11 +96,13 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         if g.name == "textTap", BoardTools.shared.tool == .text { quietCanvasMenus() }
         // a resting palm is a big touch: never a tap on the board
         if g.name == "tap", touch.type == .direct, touch.majorRadius > BoardController.palmRadius { return false }
+        if g.name == "cardLift" { return cardLifts(touch) }
         return true
     }
 
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         if let tool = toolGestureShouldBegin(g) { return tool }
+        if g.name == "cardLift" { return !readOnly && !palmQuiet && writing == nil && cards.move == nil }
         guard g.name == "itemPan", let pan = g as? UIPanGestureRecognizer else { return true }
         if links.mode { return linkPanShouldBegin(pan) }
         guard !readOnly, let id = selected, let it = content.items.first(where: { $0.id == id }) else { return false }
@@ -165,8 +175,10 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             let start = CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
             let b = box(of: it)
             let resize = it.type != "pdf" && hypot(start.x - (b.maxX + 4 / z), start.y - (b.maxY + 4 / z)) < 24 / z
+            if !resize, BoardCards.isCard(it) { beginCardMove(it, grab: start, finger: g.location(in: view)); return }
             drag = Drag(id: id, resize: resize, start: it, startSize: textSizes[id] ?? b.size, before: (content.items, content.texts))
         case .changed:
+            if cards.move != nil { moveCard(to: g.location(in: view)); return }
             guard let d = drag, let i = content.items.firstIndex(where: { $0.id == d.id }) else { return }
             let t = g.translation(in: canvas)
             let dx = Double(t.x / z), dy = Double(t.y / z)
@@ -174,6 +186,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             if !d.resize, d.start.type == "pdf" { movePageBlocks(of: d.id, from: d.before.0, dx: dx, dy: dy) }
             rebuildItems()
         case .ended, .cancelled, .failed:
+            if cards.move != nil { endCardMove(keep: g.state == .ended); return }
             guard let d = drag else { return }
             drag = nil
             if let i = content.items.firstIndex(where: { $0.id == d.id }) {

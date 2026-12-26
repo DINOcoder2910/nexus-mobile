@@ -93,6 +93,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         quickRing.layOut(top: topInset, covered: tutorCovers)
         view.bringSubviewToFront(quickRing)
         if let p = toolPanel?.view, p.superview == view { view.bringSubviewToFront(p) } // the Tools card sits over the ring
+        if let p = cards.list?.panel?.view, p.superview == view { view.bringSubviewToFront(p) }
         view.bringSubviewToFront(bar)
         view.bringSubviewToFront(showBarsButton)
         // an upright iPhone's tools, at the foot of the board
@@ -315,6 +316,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
                 self.showContents(from: self.bar.pagePill)
             })
         }
+        if !readOnly, view.bounds.width >= BoardBar.compactWidth { items.append(cardsListAction()) } // (a narrow bar's menu has it above)
         if !replay {
             items.append(UIAction(title: "Earlier versions", image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in self?.openHistory() })
         }

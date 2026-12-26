@@ -220,8 +220,14 @@ extension BoardController {
     /// A book in the reader, at a highlight when the card is of one.
     func openBook(_ path: String, mark: String?) {
         saveNow()
-        // (the iPhone's pages are under the board: it closes over the book)
-        if Device.isPhone { store?.openBoard = nil }
+        // (the iPhone's pages are under the board, so there the book stands on it, as a PDF does, and Back is the board)
+        if Device.isPhone, let store, let nav = navigationController {
+            let page = BookView(path: path, mark: mark, close: { [weak nav] in _ = nav?.popViewController(animated: true) })
+            let host = UIHostingController(rootView: page.environment(store).tint(Theme.accent))
+            nav.setNavigationBarHidden(false, animated: true)
+            nav.pushViewController(host, animated: true)
+            return
+        }
         DispatchQueue.main.async { PagePushes.ask(.book(path, mark, nil)) }
     }
 

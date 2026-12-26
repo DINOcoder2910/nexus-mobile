@@ -99,7 +99,7 @@ extension BoardController {
         guard !readOnly else { return }
         if selected == id { selected = nil }
         changeItems("Remove") { c in c.items.removeAll { $0.id == id || BoardLinks.side($0, on: id) != nil } }
-        cardToast("Off this board; the card stays in your Brain") { [weak self] in self?.undo() }
+        sayWithUndo("Off this board; the card stays in your Brain") { [weak self] in self?.undo() }
     }
 
     func cardToText(_ id: String) {
@@ -153,7 +153,7 @@ extension BoardController {
             case .success(let items):
                 self.store?.didWrite(touched: [b.id])
                 self.countCards()
-                self.cardToast("On “\(b.name)” too") { [weak self] in self?.take(items, off: b.id) }
+                self.sayWithUndo("On “\(b.name)” too") { [weak self] in self?.take(items, off: b.id) }
             case .failure(let e):
                 self.toast(BoardController.cardProblem(e), hold: 3)
             }
@@ -178,14 +178,21 @@ extension BoardController {
     @discardableResult
     func placeCard(_ n: CardNote, at: CGPoint? = nil, made: MadeCard? = nil) -> String {
         let v: CGRect = visibleBoard
-        let mid: CGPoint = at ?? CGPoint(x: v.midX, y: v.midY - 40)
+        // (the middle of what the Cards panel leaves)
+        let mid: CGPoint = at ?? CGPoint(x: v.midX - cardsListWidth / 2 / canvas.zoomScale, y: v.midY - 40)
         let p = BoardCards.free(Double(mid.x) - BoardCards.width / 2, Double(mid.y) - 30, among: content.items)
         let id: String = BoardFormat.newId(taken: allIds)
         let it: BoardItem = BoardCards.item(id: id, note: n, board: path, x: p.x, y: p.y)
         // (a list's words are only their start: the note itself is read as the card is drawn)
         if made != nil { cards.notes[id] = n }
-        changeItems("Add card") { c in c.items.append(it) }
-        if let made { registerMade(made) }
+        let before: ([BoardItem], [String: String]) = (content.items, content.texts)
+        content.items.append(it)
+        rebuildItems()
+        growThenUndo { [weak self] in
+            self?.registerItemsUndo(before, "Add card")
+            if let made { self?.registerMade(made) }
+        }
+        changed()
         selected = id
         return id
     }

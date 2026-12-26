@@ -59,4 +59,16 @@ final class SourceCardsPhoneTests: XCTestCase {
         XCTAssertTrue(app.buttons["src-on"].firstMatch.waitForExistence(timeout: 8), "the episode has no player")
         shot("phone-sources-episode")
     }
+
+    /// The book stands on the board, so Back is the board again.
+    func testTheBookAndBack() {
+        open()
+        press(el("src-paper"), "the book")
+        let back = app.buttons["book-to-board"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 15), "the book didn't open over the board")
+        sleep(2)
+        shot("phone-sources-book")
+        back.tap()
+        XCTAssertTrue(app.buttons["phone-tool-hand"].firstMatch.waitForExistence(timeout: 10), "Back didn't come to the board")
+    }
 }

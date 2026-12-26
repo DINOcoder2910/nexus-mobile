@@ -5,6 +5,9 @@ import NexusCore
 /// opens with six cards on it (one on both boards, one with checkboxes, one folded, one from a page of a PDF); "Paper 2 revision" has the
 /// shared one. The notes are files of the Brain, as the laptop writes them; made again at every launch.
 extension TestHooks {
+    /// `-NexusTestCardLines`: the lines a dragged card found stay a few seconds after it is let go, for a picture of them.
+    static let keepsCardLines: Bool = ProcessInfo.processInfo.arguments.contains("-NexusTestCardLines")
+
     static func cardBoards(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let fm = FileManager.default
