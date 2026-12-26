@@ -695,7 +695,8 @@ struct SlippedCard: View {
 
     private func row(_ r: TodayPlan.Slip) -> some View {
         // the one task row, with when it slipped as its own chip and Today / Tomorrow beside it
-        let was = r.late ? "was due \(TodayView.weekday(r.was, short: true))" : "was \(TodayView.weekday(r.was, short: true))"
+        let day: String = Days.past(r.was, today: v.today)
+        let was: String = r.late ? "was due \(day)" : "was \(day)"
         return TaskRow(task: r.task, showCrumb: false, note: .init(text: was, tone: Theme.late), acts: store.canEdit(r.task) ? AnyView(HStack(spacing: 6) {
             Button("Today") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: v.today) } }
                 .buttonStyle(KitButtonStyle(kind: .tone, small: true))
