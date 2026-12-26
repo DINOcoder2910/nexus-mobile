@@ -81,7 +81,10 @@ final class SmartHomeTests: XCTestCase {
         let addRow = el("smarthome-add")
         for _ in 0..<6 where !(addRow.exists && addRow.isHittable) { app.slideOpenList() }
         addRow.tap()
-        el("smarthome-add-save").tap()
+        // (the form is longer than the button it replaces, and the bar with the last change's Undo lies over the page's foot)
+        let save = el("smarthome-add-save")
+        for _ in 0..<6 where !(save.exists && save.isHittable) { app.slideOpenList() }
+        save.tap()
         let sched = app.staticTexts["smarthome-sched-s1x"].firstMatch
         XCTAssertTrue(sched.waitForExistence(timeout: 10) && sched.label == "Desk lamp off", "the schedule isn't in words")
         shot("smarthome-ipad-schedule-light")
@@ -116,14 +119,16 @@ final class SmartHomeTests: XCTestCase {
         studyRoom.tap()
         let stateA = app.staticTexts["speakers-state-a"].firstMatch
         XCTAssertTrue(stateA.waitForLabel("Playing"), "Study Room didn't start playing")
-        el("speakers-stop").tap()
+        let stop = el("speakers-stop")
+        for _ in 0..<6 where !(stop.exists && stop.isHittable) { app.slideOpenList() }
+        stop.tap()
         let stateB = app.staticTexts["speakers-state-b"].firstMatch
         XCTAssertTrue(stateB.waitForLabel("AirPlay"), "Stop didn't stop Study Room (2)")
         XCTAssertFalse(el("speakers-now").exists, "'now playing' stays with every speaker off")
         el("speakers-all").tap()
         let stateC = app.staticTexts["speakers-state-c"].firstMatch
         XCTAssertTrue(stateC.waitForLabel("Playing"), "Play on all didn't play the Beosound A5")
-        app.studyMusic(shot: { self.shot("smarthome-ipad-study-music-" + $0) }, scroll: { self.app.swipeUp(velocity: .slow) })
+        app.studyMusic(shot: { self.shot("smarthome-ipad-study-music-" + $0) }, scroll: { self.app.slideOpenList() })
     }
 }
 
@@ -151,10 +156,10 @@ final class SmartHomePhoneTests: XCTestCase {
         }
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings on Go")
         settings.tap()
+        // (Settings lists its sections, Dec 23: Smart home is a page of its own, or one row on its section's page)
+        app.openSettingsSection("smarthome")
         let row = app.descendants(matching: .any)["settings-smarthome"].firstMatch
-        for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Smart home in Settings")
-        row.tap()
+        if !app.navigationBars["Smart home"].firstMatch.waitForExistence(timeout: 5), row.exists { row.tap() }
         XCTAssertTrue(app.navigationBars["Smart home"].firstMatch.waitForExistence(timeout: 10), "Smart home didn't open")
         let studyRoom = app.buttons["speakers-toggle-a"].firstMatch
         for _ in 0..<12 where !(studyRoom.exists && studyRoom.isHittable) { app.swipeUp() }
