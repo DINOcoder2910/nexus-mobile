@@ -579,6 +579,7 @@ struct GoAnywhereSheet: View {
         }
         place("home", "Home", "house", .home)
         place("today", "Today", "sun.max", .today, key: "app.today")
+        if s.isDataFolder { place("daypage", "Today’s page", "square.and.pencil", .dayPage(store.today), sub: "a page to write on, one for each day", also: "today's page day page journal diary") }
         place("planner", "Planner", "rectangle.split.3x1", .planner, key: "app.planner")
         place("tasks", "Tasks", "checklist", .tasks, key: "app.tasks")
         place("calendar", "Calendar", "calendar", .calendar)
@@ -716,6 +717,10 @@ struct GoAnywhereSheet: View {
         if let iso = GoAnywhere.day(q, today: store.today) {
             out.append(Item(id: "d:" + iso, title: "\(GoAnywhere.dayTitle(iso, today: store.today)) in the Calendar", sub: "opens the Calendar on that day",
                             icon: "calendar", head: "Day", act: .day(iso)))
+            if store.snapshot.isDataFolder {
+                out.append(Item(id: "dp:" + iso, title: "The page of \(GoAnywhere.dayTitle(iso, today: store.today))", sub: "what you write on that day",
+                                icon: "square.and.pencil", act: .screen(.dayPage(iso))))
+            }
         }
         // a time range read in the words puts what is linked first (nothing else answers "last week"); a hub with words after the places
         let lk: [Item] = linkedFor == q ? (linked?.rows ?? []) : []

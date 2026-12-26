@@ -120,7 +120,10 @@ struct TimeGridView: View {
             ForEach(days, id: \.self) { day in
                 VStack(alignment: .leading, spacing: 4) {
                     // one day alone is named in the page's head already
-                    if days.count > 1 { Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain) }
+                    if days.count > 1 {
+                        Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain)
+                            .contextMenu { Button { PagePushes.ask(.dayPage(day)) } label: { Label("The page of this day", systemImage: "square.and.pencil") } }
+                    }
                     load(day)
                     DayRibbon(things: timed(day), now: day == today ? now : nil, past: day < today, height: narrow ? 7 : 10)
                 }

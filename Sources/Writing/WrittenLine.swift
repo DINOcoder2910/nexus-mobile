@@ -53,6 +53,8 @@ enum WrittenOpen {
             RichEditor.openTask(id, store: store)
         } else if case .card(let id)? = NexusLinkTarget.read(url.absoluteString) {
             CardOpen.open(id, store: store)
+        } else if case .dayPage(let day)? = NexusLinkTarget.read(url.absoluteString) {
+            CardOpen.open(day: day, store: store)
         } else {
             WindowRouter.shared.link = url
         }
