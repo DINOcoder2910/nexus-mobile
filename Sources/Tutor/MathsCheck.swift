@@ -282,6 +282,7 @@ extension BoardTutor {
                                                                                        .text("Copy out the question and my working.")])])
             req.maxTokens = 1024
             req.effort = "low"
+            req.part = "explain"
             guard let reply = try? await ClaudeClient.shared.stream(req, onText: { _ in }) else { return nil }
             text = reply.text
         }

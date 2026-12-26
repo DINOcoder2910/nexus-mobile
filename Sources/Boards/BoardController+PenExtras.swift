@@ -36,7 +36,7 @@ extension BoardController {
 
     /// The pick, while it still stands: PencilKit still holds it, or the board drew its own box after a restyle.
     func currentLassoPick() -> LassoPick? {
-        guard let p = lassoPick, BoardTools.shared.tool == .lasso, p.count == canvas.drawing.strokes.count else { return nil }
+        guard let p = lassoPick, BoardTools.shared.tool == .lasso, scrolling || p.count == canvas.drawing.strokes.count else { return nil }
         return p.ours || canvasHasSelection ? p : nil
     }
 
@@ -117,6 +117,7 @@ extension BoardController {
     /// The drawing changed: a lassoed stroke moved keeps the pick (the same places), anything else ends it.
     func lassoDrawingChanged() {
         if !lassoTrace.isEmpty { lassoMoved = true }
+        keptBox = nil
         guard let p = lassoPick else { return }
         if p.count != canvas.drawing.strokes.count { clearLassoPick() } else if p.ours { showPickBox() }
     }

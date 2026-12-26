@@ -138,6 +138,7 @@
   },
   "notWaysMobile": {
     "Packages/NexusCore/Sources/NexusCore/ClaudeDo.swift": "what he asks Claude to add or keep in the chat (Claude here): it goes where Claude was told, on a card with Undo",
+    "Sources/Pdf/PdfMindMapView.swift": "a PDF's mind map kept as a Brain note, from the map's own Keep menu",
     "Sources/Common/PanelChecklist.swift": "a subtask typed inside a task's checklist; it stays in that task",
     "Sources/Common/TestHooks.swift": "the UI tests' set-up, never seen in the app", "Sources/Shell/SubjectHome.swift": "a \"Go through <file>\" task made by a tap on a new Drive file on a class's home; it stays in that class"
   },

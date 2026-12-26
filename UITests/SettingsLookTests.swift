@@ -16,7 +16,6 @@ class SettingsLookTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        XCUIDevice.shared.appearance = .light
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
     }
 
@@ -31,9 +30,8 @@ class SettingsLookTests: XCTestCase {
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
     func open(_ facts: String, dark: Bool = false) {
-        XCUIDevice.shared.appearance = dark ? .dark : .light
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestSettings", facts]
+        app.launchArguments = ["-NexusTestSettings", facts] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 15) { sample.tap() }
