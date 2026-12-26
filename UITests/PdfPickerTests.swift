@@ -28,7 +28,10 @@ final class PdfPickerTests: XCTestCase {
     func openNotebook(_ name: String) {
         let make = app.buttons["New notebook…"]
         var tries = 0
-        while !make.isHittable && tries < 6 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
+        // clear of the sidebar's foot: under its two rows of places a row can still say it is hittable, and the tap opens one of them
+        let foot = app.buttons["sidebar-History"].firstMatch
+        func clear() -> Bool { make.isHittable && (!foot.exists || make.frame.maxY < foot.frame.minY - 60) }
+        while !clear() && tries < 10 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
         XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
         make.tap()
         let alert = app.alerts.firstMatch
