@@ -18,6 +18,23 @@ final class QueriesTests: XCTestCase {
     """
     private func page() throws -> Queries.Page { Queries.page(try JSONValue.parse(answer)) }
 
+    /// in the one table, with the laptop's columns and views
+    func testInTheTable() throws {
+        let people = try page().people
+        let columns = QueryTable.columns(now: Date(timeIntervalSince1970: 3 * 86_400))
+        XCTAssertEqual(columns.map(\.id), ["name", "ask", "status", "heard", "followed", "by", "wait", "prefers", "email", "phone", "at", "calls"])
+        let ctx = TableRules.ready(columns, people, today: "1970-01-04") { $0 }
+        func shown(_ id: String) throws -> [String] { TableRules.look(people, try XCTUnwrap(QueryTable.views.first { $0.id == id }).look, ctx).rows.map(\.id) }
+        XCTAssertEqual(try shown("open"), ["q4", "q3", "q2"])
+        XCTAssertEqual(try shown("needs"), ["q4", "q3"])
+        XCTAssertEqual(try shown("quiet"), ["q2"])
+        XCTAssertEqual(try shown("closed"), ["q1"])
+        func of(_ id: String, _ who: String) throws -> TableValue { try XCTUnwrap(columns.first { $0.id == id }).get(try XCTUnwrap(people.first { $0.id == who })) }
+        XCTAssertEqual(try of("name", "q2"), .text("202 555 0117"), "nobody without a name is blank")
+        XCTAssertEqual(try of("wait", "q3"), .none, "only someone he wrote to is waited for")
+        XCTAssertEqual(try of("by", "q3"), .none)
+    }
+
     func testReadsTheAnswerThoseWhoNeedHimFirst() throws {
         let p = try page()
         XCTAssertEqual(p.people.map(\.id), ["q4", "q3", "q2", "q1"])
