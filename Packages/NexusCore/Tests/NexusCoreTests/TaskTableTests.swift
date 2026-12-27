@@ -31,6 +31,7 @@ final class TaskTableTests: XCTestCase {
         XCTAssertEqual(try of("status", 2), .text("waiting"))
         XCTAssertEqual(try of("parent", 2), .text("lab"))
         let ctx = TableRules.ready(columns, rows, today: today) { $0 }
+        XCTAssertEqual(TableRules.calculate(rows, try XCTUnwrap(ctx.by["est"]), "max", ctx)?.value, "1h 30m", "hours are said as time")
         let long = try XCTUnwrap(TaskTable.views.first { $0.id == "long" }).look
         XCTAssertEqual(TableRules.look(rows, long, ctx).rows.first?.id, "lab")
     }

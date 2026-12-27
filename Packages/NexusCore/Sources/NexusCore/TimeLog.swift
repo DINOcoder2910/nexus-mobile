@@ -359,6 +359,9 @@ public enum TimeLog {
         seconds > 0 ? spentShort(seconds) : "0m"
     }
 
+    /// Hours as a table keeps them (1.5, to two places), said as time to the nearest minute: "1h 30m", "0m" for nothing.
+    public static func said(hours: Double) -> String { spentOrZero((hours * 60).rounded() * 60) }
+
     /// Days in a row with at least `bar` seconds tracked (time.rs `time_stats` without a Study habit): back from yesterday, plus
     /// today once it has met it.
     public static func dayStreak(_ all: [Entry], today: String, bar: TimeInterval = 1800, startHour: Int = Days.dayStartHour, now: Date = Date()) -> Int {
