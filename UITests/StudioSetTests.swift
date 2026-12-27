@@ -187,6 +187,9 @@ class StudioSetTests: XCTestCase {
         XCTAssertTrue(send.isEnabled, "a link isn't taken")
         sleep(1)
         shot("11-new")
+        let keys = app.keyboards.firstMatch
+        XCTAssertTrue(keys.exists, "no keyboard to check the button against")
+        XCTAssertLessThanOrEqual(send.frame.maxY, keys.frame.minY + 1, "the keyboard covers the button that sends it")
         send.tap()
         let state = app.staticTexts["studio-ask-state"].firstMatch
         XCTAssertTrue(state.waitForExistence(timeout: 8), "what he asked for isn't shown")

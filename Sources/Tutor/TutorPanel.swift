@@ -197,7 +197,7 @@ struct TutorPanel: View {
                     TutorStatus(tutor: tutor).lineLimit(1)
                     Spacer(minLength: 4)
                     modelMenu.fixedSize()
-                    ClaudeModeChip(small: true).fixedSize()
+                    ClaudeModeChip(small: true, part: "explain").fixedSize()
                 }
             }
         }

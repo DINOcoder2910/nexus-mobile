@@ -24,6 +24,7 @@ enum HubAsk {
 
     /// `method route?query` with an optional JSON body -> the answer as JSON (an empty object when it has none).
     static func call(_ method: String, _ route: String, query: [(String, String)] = [], body: JSONValue? = nil, timeout: TimeInterval = 20) async throws -> JSONValue {
+        if TestHooks.latexDemo, route == LatexPage.route { return TestHooks.latexAnswer(body) }
         guard let h = hub else { throw Failure(kind: "nohub", words: "Set up sync with the hub first (Settings › Sync).") }
         if TestHooks.extras || TestHooks.extrasTask || TestHooks.meaningDemo { return TestHooks.hubAnswer(method, route, query) }
         var c = URLComponents(url: h.url, resolvingAgainstBaseURL: false)

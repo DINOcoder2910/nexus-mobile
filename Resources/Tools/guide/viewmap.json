@@ -159,6 +159,9 @@
       "label": "Session"
      }
     ],
+    "from": [
+     "screen/second"
+    ],
     "files": [
      "Sources/Screens/TasksView.swift"
     ],
@@ -710,6 +713,7 @@
      "Look",
      "Notes",
      "Shortcuts",
+     "Home screen icons",
      "Data folder",
      "About"
     ],
@@ -753,6 +757,10 @@
      {
       "to": "page/TokenUseView",
       "label": "Token Use"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
      },
      {
       "to": "page/PartsGallery",
@@ -1086,6 +1094,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/SessionsView",
+      "label": "Sessions"
+     },
+     {
       "to": "page/FocusSetupView",
       "label": "Focus Setup"
      },
@@ -1276,15 +1288,28 @@
     "presses": 1,
     "links": [
      {
+      "to": "screen/book",
+      "label": "Book"
+     },
+     {
       "to": "page/LinkedSheet",
       "label": "Linked"
      },
      {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      }
     ],
     "from": [
+     "screen/books",
      "screen/subject"
     ],
     "files": [
@@ -1660,6 +1685,10 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
      }
     ],
     "files": [
@@ -1684,6 +1713,10 @@
      {
       "to": "page/SpanishHome",
       "label": "Spanish Home"
+     },
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
      },
      {
       "to": "screen/learn",
@@ -1730,12 +1763,24 @@
       "label": "Files"
      },
      {
+      "to": "screen/book",
+      "label": "Book"
+     },
+     {
       "to": "page/LinkedSheet",
       "label": "Linked"
      },
      {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      },
      {
       "to": "screen/library",
@@ -1914,8 +1959,28 @@
       "label": "Practice"
      },
      {
+      "to": "page/QueriesView",
+      "label": "Queries"
+     },
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     },
+     {
       "to": "screen/money",
       "label": "Money"
+     },
+     {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
      },
      {
       "to": "page/RecordingPage",
@@ -1977,6 +2042,7 @@
     "from": [
      "screen/brainHub",
      "screen/home",
+     "screen/ias",
      "screen/second",
      "screen/today"
     ],
@@ -2741,16 +2807,17 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/PrinterCameraSetup",
-      "label": "Printer Camera Setup"
-     },
-     {
       "to": "page/TimelapsePlayer",
       "label": "Timelapse Player"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      }
     ],
     "from": [
      "page/SettingsPage",
+     "screen/second",
      "screen/settings"
     ],
     "files": [
@@ -3031,6 +3098,22 @@
     "presses": null,
     "links": [
      {
+      "to": "screen/printer",
+      "label": "s2-print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/tasks",
+      "label": "Make a view in Tasks"
+     },
+     {
+      "to": "screen/tasks",
+      "label": ""
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
@@ -3045,6 +3128,10 @@
      {
       "to": "page/EveningShutdownSheet",
       "label": "Evening Shutdown"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      },
      {
       "to": "screen/bank",
@@ -3140,6 +3227,96 @@
     "files": [
      "Sources/Ideas/BrainMap.swift"
     ]
+   },
+   {
+    "id": "screen/ias",
+    "label": "IAs",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Screens/IAsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/latex",
+    "label": "Latex",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Latex"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Writing/LatexView.swift"
+    ]
+   },
+   {
+    "id": "screen/books",
+    "label": "Books",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/book",
+      "label": "Open"
+     },
+     {
+      "to": "screen/files",
+      "label": "Show in Files"
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Books/BooksView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/book",
+    "label": "Book",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Book"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/books",
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Books/BookView.swift"
+    ],
+    "goAnywhere": true
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -3374,6 +3551,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/SessionsView",
      "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
@@ -4561,6 +4739,10 @@
       "label": "Token Use"
      },
      {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
+     },
+     {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
      },
@@ -4657,6 +4839,25 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/HomeIconsView",
+    "label": "Settings › Home Icons",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Home Icons"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/HomeIcons/HomeIconsView.swift"
     ]
    },
    {
@@ -4855,6 +5056,30 @@
     ]
    },
    {
+    "id": "page/SessionsView",
+    "label": "Time › Sessions",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Time",
+     "Sessions"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/time"
+    ],
+    "files": [
+     "Sources/Time/SessionsView.swift"
+    ]
+   },
+   {
     "id": "page/FocusSetupView",
     "label": "Time › Focus Setup",
     "group": "Opened from a page",
@@ -5005,6 +5230,25 @@
     ],
     "files": [
      "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "page/SmallerSheet",
+    "label": "Smaller (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Smaller"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Smaller/SmallerSheet.swift"
     ]
    },
    {
@@ -5331,6 +5575,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "page/QueryPersonView",
      "screen/brainTopic",
      "screen/mail",
      "screen/subject"
@@ -5522,9 +5767,14 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
      }
     ],
     "from": [
+     "page/ClientFeaturePage",
      "screen/clients"
     ],
     "files": [
@@ -5543,11 +5793,60 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/ClientFeaturePage",
      "page/ClientPageView",
      "screen/clients"
     ],
     "files": [
      "Sources/Clients/ClientAccessView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientFeaturePage",
+    "label": "Clients › Client Feature",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Feature"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     }
+    ],
+    "from": [
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientFeatureView.swift"
+    ]
+   },
+   {
+    "id": "page/IAFeedbackSheet",
+    "label": "IAFeedback (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "IAFeedback"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/ias",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/IAFeedbackSheet.swift"
     ]
    },
    {
@@ -5584,6 +5883,109 @@
     ],
     "files": [
      "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/QueriesView",
+    "label": "A class › Queries",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Queries"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueriesView.swift"
+    ]
+   },
+   {
+    "id": "page/QueryPersonView",
+    "label": "Query Person (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Query Person"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/QueriesView",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueryPersonView.swift"
+    ]
+   },
+   {
+    "id": "page/TrySheet",
+    "label": "Try (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Try"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/TestLogForm",
+    "label": "Test Log Form (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Test Log Form"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TestLogForm.swift"
+    ]
+   },
+   {
+    "id": "page/TryEditSheet",
+    "label": "Try Edit (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Try Edit"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
     ]
    },
    {
@@ -6128,25 +6530,6 @@
     ]
    },
    {
-    "id": "page/PrinterCameraSetup",
-    "label": "Printer Camera Setup (over Printer)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar foot",
-     "Settings",
-     "Smart Home",
-     "Printer Camera Setup"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/printer"
-    ],
-    "files": [
-     "Sources/Printer/PrinterScreen.swift"
-    ]
-   },
-   {
     "id": "page/TimelapsePlayer",
     "label": "Timelapse Player (over Printer)",
     "group": "Opened over a page",
@@ -6160,6 +6543,26 @@
     "viaLink": true,
     "from": [
      "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/PrinterCameraSetup",
+    "label": "Printer Camera Setup (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Smart Home",
+     "Printer Camera Setup"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/printer",
+     "screen/second"
     ],
     "files": [
      "Sources/Printer/PrinterScreen.swift"
@@ -6916,6 +7319,9 @@
       "label": "Session"
      }
     ],
+    "from": [
+     "screen/second"
+    ],
     "files": [
      "Sources/Screens/TasksView.swift"
     ],
@@ -7475,6 +7881,7 @@
      "Look",
      "Notes",
      "Shortcuts",
+     "Home screen icons",
      "Data folder",
      "About"
     ],
@@ -7518,6 +7925,10 @@
      {
       "to": "page/TokenUseView",
       "label": "Token Use"
+     },
+     {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
      },
      {
       "to": "page/PartsGallery",
@@ -7853,6 +8264,10 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/SessionsView",
+      "label": "Sessions"
+     },
+     {
       "to": "page/FocusSetupView",
       "label": "Focus Setup"
      },
@@ -8046,15 +8461,28 @@
     "presses": 2,
     "links": [
      {
+      "to": "screen/book",
+      "label": "Book"
+     },
+     {
       "to": "page/LinkedSheet",
       "label": "Linked"
      },
      {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      }
     ],
     "from": [
+     "screen/books",
      "screen/subject"
     ],
     "files": [
@@ -8439,6 +8867,10 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
      }
     ],
     "files": [
@@ -8464,6 +8896,10 @@
      {
       "to": "page/SpanishHome",
       "label": "Spanish Home"
+     },
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
      },
      {
       "to": "screen/learn",
@@ -8510,12 +8946,24 @@
       "label": "Files"
      },
      {
+      "to": "screen/book",
+      "label": "Book"
+     },
+     {
       "to": "page/LinkedSheet",
       "label": "Linked"
      },
      {
+      "to": "page/SmallerSheet",
+      "label": "Smaller"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
+     },
+     {
+      "to": "screen/latex",
+      "label": ""
      },
      {
       "to": "screen/library",
@@ -8694,8 +9142,28 @@
       "label": "Practice"
      },
      {
+      "to": "page/QueriesView",
+      "label": "Queries"
+     },
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     },
+     {
       "to": "screen/money",
       "label": "Money"
+     },
+     {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
      },
      {
       "to": "page/RecordingPage",
@@ -8757,6 +9225,7 @@
     "from": [
      "screen/brainHub",
      "screen/home",
+     "screen/ias",
      "screen/second",
      "screen/today"
     ],
@@ -9526,16 +9995,17 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/PrinterCameraSetup",
-      "label": "Printer Camera Setup"
-     },
-     {
       "to": "page/TimelapsePlayer",
       "label": "Timelapse Player"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      }
     ],
     "from": [
      "page/SettingsPage",
+     "screen/second",
      "screen/settings"
     ],
     "files": [
@@ -9819,6 +10289,22 @@
     "presses": null,
     "links": [
      {
+      "to": "screen/printer",
+      "label": "s2-print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/tasks",
+      "label": "Make a view in Tasks"
+     },
+     {
+      "to": "screen/tasks",
+      "label": ""
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
@@ -9833,6 +10319,10 @@
      {
       "to": "page/EveningShutdownSheet",
       "label": "Evening Shutdown"
+     },
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
      },
      {
       "to": "screen/bank",
@@ -9928,6 +10418,102 @@
     "files": [
      "Sources/Ideas/BrainMap.swift"
     ]
+   },
+   {
+    "id": "screen/ias",
+    "label": "IAs",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "IAs"
+    ],
+    "presses": 2,
+    "links": [
+     {
+      "to": "page/IAFeedbackSheet",
+      "label": "IAFeedback"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Screens/IAsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/latex",
+    "label": "Latex",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Latex"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Writing/LatexView.swift"
+    ]
+   },
+   {
+    "id": "screen/books",
+    "label": "Books",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/book",
+      "label": "Open"
+     },
+     {
+      "to": "screen/files",
+      "label": "Show in Files"
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Books/BooksView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/book",
+    "label": "Book",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Book"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/books",
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Books/BookView.swift"
+    ],
+    "goAnywhere": true
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -10162,6 +10748,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/SessionsView",
      "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
@@ -11353,6 +11940,10 @@
       "label": "Token Use"
      },
      {
+      "to": "page/HomeIconsView",
+      "label": "Home Icons"
+     },
+     {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
      },
@@ -11453,6 +12044,26 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/HomeIconsView",
+    "label": "Settings › Home Icons",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Home Icons"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/HomeIcons/HomeIconsView.swift"
     ]
    },
    {
@@ -11656,6 +12267,31 @@
     ]
    },
    {
+    "id": "page/SessionsView",
+    "label": "Time › Sessions",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Time",
+     "Sessions"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/time"
+    ],
+    "files": [
+     "Sources/Time/SessionsView.swift"
+    ]
+   },
+   {
     "id": "page/FocusSetupView",
     "label": "Time › Focus Setup",
     "group": "Opened from a page",
@@ -11814,6 +12450,26 @@
     ],
     "files": [
      "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "page/SmallerSheet",
+    "label": "Smaller (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Smaller"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Smaller/SmallerSheet.swift"
     ]
    },
    {
@@ -12153,6 +12809,7 @@
      "page/BrainItemPage",
      "page/BrainTopicPage",
      "page/KeptThing",
+     "page/QueryPersonView",
      "screen/brainTopic",
      "screen/mail",
      "screen/subject"
@@ -12352,9 +13009,14 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
      }
     ],
     "from": [
+     "page/ClientFeaturePage",
      "screen/clients"
     ],
     "files": [
@@ -12374,11 +13036,62 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "page/ClientFeaturePage",
      "page/ClientPageView",
      "screen/clients"
     ],
     "files": [
      "Sources/Clients/ClientAccessView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientFeaturePage",
+    "label": "Clients › Client Feature",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Feature"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     }
+    ],
+    "from": [
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientFeatureView.swift"
+    ]
+   },
+   {
+    "id": "page/IAFeedbackSheet",
+    "label": "IAFeedback (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "IAFeedback"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/ias",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Shell/IAFeedbackSheet.swift"
     ]
    },
    {
@@ -12417,6 +13130,114 @@
     ],
     "files": [
      "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/QueriesView",
+    "label": "A class › Queries",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Queries"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueriesView.swift"
+    ]
+   },
+   {
+    "id": "page/QueryPersonView",
+    "label": "Query Person (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Query Person"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/QueriesView",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueryPersonView.swift"
+    ]
+   },
+   {
+    "id": "page/TrySheet",
+    "label": "Try (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Try"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/TestLogForm",
+    "label": "Test Log Form (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Test Log Form"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TestLogForm.swift"
+    ]
+   },
+   {
+    "id": "page/TryEditSheet",
+    "label": "Try Edit (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Try Edit"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
     ]
    },
    {
@@ -12966,26 +13787,6 @@
     ]
    },
    {
-    "id": "page/PrinterCameraSetup",
-    "label": "Printer Camera Setup (over Printer)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Settings",
-     "Smart Home",
-     "Printer Camera Setup"
-    ],
-    "presses": 4,
-    "viaLink": true,
-    "from": [
-     "screen/printer"
-    ],
-    "files": [
-     "Sources/Printer/PrinterScreen.swift"
-    ]
-   },
-   {
     "id": "page/TimelapsePlayer",
     "label": "Timelapse Player (over Printer)",
     "group": "Opened over a page",
@@ -13000,6 +13801,27 @@
     "viaLink": true,
     "from": [
      "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/PrinterCameraSetup",
+    "label": "Printer Camera Setup (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Smart Home",
+     "Printer Camera Setup"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "screen/printer",
+     "screen/second"
     ],
     "files": [
      "Sources/Printer/PrinterScreen.swift"

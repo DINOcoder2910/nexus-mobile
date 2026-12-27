@@ -1,0 +1,28 @@
+{
+  "about": "What Contents lists of a board (desktop/src/board/contents.ts): the sections in reading order, each with what is in it (sections in it too, which section a thing is in: dev/shared/sections), then what is in no section. Reading order: rows from the top, each from the left; what starts above the middle of a row's first thing, and no more than 120 under its top, is in that row. Arrows, comments, shapes and tape are not listed, nor a block without words. `list`: one line each, `>` for how deep, `loose` for what is in no section.",
+  "cases": [
+    { "name": "reading order, nested, loose last", "items": [
+      { "id": "s2", "type": "section", "title": "Redox", "box": [1100, 20, 2000, 700] },
+      { "id": "s1", "type": "section", "title": "Kinetics", "box": [0, 0, 1000, 700] },
+      { "id": "in", "type": "section", "title": "Rates", "box": [40, 300, 500, 650] },
+      { "id": "b", "type": "text", "title": "Order", "box": [500, 60, 800, 200] },
+      { "id": "a", "type": "text", "title": "Collision theory", "box": [40, 70, 340, 200] },
+      { "id": "c", "type": "text", "title": "Rate law", "box": [60, 340, 300, 400] },
+      { "id": "p", "type": "pdf", "title": "Past paper", "box": [1200, 100, 1800, 100] },
+      { "id": "z", "type": "text", "title": "To ask", "box": [0, 900, 300, 960] },
+      { "id": "l", "type": "link", "title": "so", "box": [0, 0, 0, 0] } ],
+      "list": ["Kinetics", "> Collision theory", "> Order", "> Rates", ">> Rate law", "Redox", "> Past paper"], "loose": ["To ask"] },
+    { "name": "names for what has none, nothing for an empty block", "items": [
+      { "id": "s", "type": "section", "box": [0, 0, 1000, 700] },
+      { "id": "i", "type": "image", "box": [40, 40, 300, 200] },
+      { "id": "t", "type": "text", "box": [40, 300, 300, 330] },
+      { "id": "h", "type": "shape", "box": [340, 40, 400, 90] },
+      { "id": "m", "type": "mindmap", "title": " ", "box": [500, 60, 900, 300] } ],
+      "list": ["Section", "> Picture", "> Mind map"], "loose": [] },
+    { "name": "no sections: all of it loose, a row from the left though one starts a little higher", "items": [
+      { "id": "r", "type": "text", "title": "Right", "box": [400, 0, 700, 200] },
+      { "id": "f", "type": "text", "title": "Left", "box": [0, 30, 300, 200] },
+      { "id": "u", "type": "text", "title": "Under", "box": [0, 210, 300, 260] } ],
+      "list": [], "loose": ["Left", "Right", "Under"] }
+  ]
+}

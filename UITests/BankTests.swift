@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,BankViewsMenu,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/{MasteryMap,BankViews,BankTable}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/QuestionRun.swift, Sources/Boards/BoardController+Run.swift, Sources/Boards/BoardPicture.swift
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -457,6 +457,52 @@ final class BankTests: XCTestCase {
         tap("bank-f-clear", "no Clear beside the questions' filters")
     }
 
+    /// The Table look: the filters over the one table, a view of its own, one saved on the laptop, which brings its filter, and one saved
+    /// here with the filters on now.
+    func testQuestionBank7TheTable() {
+        openBank()
+        bankTab("questions")
+        let look = app.segmentedControls["bank-look"].firstMatch
+        XCTAssertTrue(look.waitForExistence(timeout: 8), "no Cards | Table switch")
+        XCTAssertTrue(look.buttons["Cards"].isSelected, "the bank doesn't open on the cards")
+        look.buttons["Table"].tap()
+        let unit = app.buttons["table-view-unit"].firstMatch
+        XCTAssertTrue(unit.waitForExistence(timeout: 10), "the Table look has no views of its own")
+        XCTAssertTrue(el("bank-find").exists && el("bank-f-type").exists, "Find or the filters went with it")
+        XCTAssertFalse(el("bank-views").exists, "the Views menu stands beside the table's strip")
+        XCTAssertTrue(el("table-head-difficulty").waitForExistence(timeout: 5), "no Difficulty column")
+        shot("pad-bank-table")
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-row-'"))
+        let all = rows.count
+        let laptops = app.buttons["table-view-my-structured"].firstMatch
+        XCTAssertTrue(laptops.waitForExistence(timeout: 8), "the laptop's view isn't in the strip")
+        laptops.tap()
+        sleep(2)
+        XCTAssertTrue(el("bank-f-type").label.contains("Structured"), "the laptop's view didn't bring its filter: \(el("bank-f-type").label)")
+        XCTAssertTrue(laptops.isSelected, "he isn't on the view he pressed")
+        XCTAssertTrue(rows.count > 0 && rows.count < all, "the view leaves \(rows.count) of \(all) questions")
+        shot("pad-bank-table-laptop-view")
+        app.buttons["table-views-more"].firstMatch.tap()
+        app.pickInMenu("table-view-new")
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "nothing asks for the view's name")
+        name.typeText("Mine")
+        app.alerts.buttons["Save"].firstMatch.tap()
+        let mine = app.buttons["table-view-my-mine"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 10), "the new view isn't in the strip")
+        look.buttons["Cards"].tap()
+        // the filters stay with the look changed, and the Cards' menu has the same views
+        XCTAssertTrue(el("bank-views").waitForExistence(timeout: 8), "no Views menu over the cards")
+        XCTAssertTrue(el("bank-f-type").label.contains("Structured"), "the filter went with the table")
+        el("bank-views").tap()
+        let saved = app.buttons["Mine"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "the table's view isn't among the bank's views")
+        saved.tap()
+        XCTAssertTrue(mine.waitForExistence(timeout: 8) && mine.isSelected, "the view didn't open the table on itself")
+        look.buttons["Cards"].tap() // (the look is remembered)
+        XCTAssertTrue(el("bank-views").waitForExistence(timeout: 8), "the cards didn't come back")
+    }
+
     func testQuestionBank5Orders() {
         openBank()
         bankTab("questions")
@@ -653,11 +699,47 @@ final class BankTests: XCTestCase {
         shot("pad-bank-back-to-question")
 
         // Solve full screen (the laptop's F): the board over the whole screen from the question; Close comes back to it
+        let count = el("bq-count").label
         tap("bq-solve", "no Solve full screen")
         let back = app.buttons["Close the board"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 30), "Solve full screen didn't open the board")
         sleep(3)
         shot("pad-bank-solve")
+        // from question to question on the board itself (Dec 24), the tick marks it Done, and closing comes back to the one he is at
+        let name = app.buttons["board-title"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "solving, the bar doesn't name the question")
+        let was = name.label
+        XCTAssertTrue(was.contains("Question"), "solving, the bar says \(was) instead of the question")
+        let next = el("board-q-next"), prev = el("board-q-prev")
+        XCTAssertTrue(next.exists && prev.exists, "solving, the bar has no Previous and Next question")
+        XCTAssertTrue(next.isEnabled || prev.isEnabled, "the board knows only this one question")
+        let forward = next.isEnabled
+        (forward ? next : prev).tap()
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", was), object: name)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 20), .completed, "the bar still names \(was) after \(forward ? "Next" : "Previous") question")
+        sleep(2)
+        shot("pad-bank-solve-next")
+        let tick = el("board-q-done")
+        XCTAssertEqual(tick.label, "Mark Done")
+        tick.tap()
+        XCTAssertTrue(app.buttons["Done, tap to take it back"].firstMatch.waitForExistence(timeout: 5), "the tick doesn't show Done")
+        shot("pad-bank-solve-done")
+        app.buttons["Done, tap to take it back"].firstMatch.tap()
+        // Room to work: space under the question, and Undo takes it back
+        let room = el("board-q-room"), undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(room.waitForExistence(timeout: 10), "solving, the bar has no Room to work")
+        room.tap()
+        sleep(2)
+        shot("pad-bank-solve-room")
+        XCTAssertTrue(undo.isEnabled, "Room to work can't be undone")
+        undo.tap()
+        sleep(1)
+        // and back again, so the rest of this test is at the question it opened
+        (forward ? prev : next).tap()
+        let home = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", was), object: name)
+        XCTAssertEqual(XCTWaiter().wait(for: [home], timeout: 20), .completed, "the other way didn't go back to \(was)")
+        (forward ? next : prev).tap()
+        sleep(3)
         // the data booklet beside the board while solving (the bar's Data booklet)
         let book = el("board-booklet")
         XCTAssertTrue(book.waitForExistence(timeout: 10), "solving, the board's bar has no Data booklet")
@@ -667,6 +749,8 @@ final class BankTests: XCTestCase {
         shot("pad-bank-solve-booklet")
         back.tap()
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 15), "closing the full screen board didn't come back to the question")
+        XCTAssertNotEqual(el("bq-count").label, count, "closing the board came back to the question it was opened from, not the one he went to")
+        shot("pad-bank-back-to-next")
     }
 
     /// Insert space inside a question (Murtaza, Dec 15 2026): the room opened on the paper shows in the question's picture as

@@ -5153,6 +5153,38 @@
    "added": "2026-12-07"
   },
   {
+   "id": "source-cards",
+   "name": "Videos, podcasts and pages as cards",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "Paste a link on a board and it is a card: a YouTube video or a podcast episode plays right in it, and Note at 12:34 starts a line you can press later to go back to that second. A web page's card takes in what you highlighted on it. The same card shows in your Brain.",
+   "where": "Paste or drop a link on any board (Insert › Paste a link on the iPad and iPhone); the Brain",
+   "try": "Copy a YouTube link, press Ctrl V on a board, play it and press Alt N.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Boards/BoardController+Sources.swift",
+   "added": "2026-12-26"
+  },
+  {
+   "id": "books",
+   "name": "Books",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Read your e-books (.epub) in Nexus, as pages or as one long scroll: size, page colour, letters, contents, find, footnotes where they are, and read aloud. Select words to highlight them in eight colours, add a note, ask Claude about them or make a card for your boards. It opens where you stopped, and your highlights are a plain note in your folder.",
+   "where": "Ctrl K Books (Go anywhere on the iPad and iPhone); any .epub in Files",
+   "try": "Download a free book from standardebooks.org, press Add a book, then select a sentence and pick a colour.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Books/BookView.swift",
+   "added": "2026-12-26"
+  },
+  {
    "id": "research-library",
    "name": "Research library",
    "area": "Study",

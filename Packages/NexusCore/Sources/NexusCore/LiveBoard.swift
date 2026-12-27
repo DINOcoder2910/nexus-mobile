@@ -236,6 +236,25 @@ public enum LiveBoard {
         return r
     }
 
+    /// A save of ink alone, for the iPad's own thread for it (BoardController+Save.swift): the changed tiles written, when nothing but
+    /// tiles changed and no one else wrote one of them since it was read. Nil, with nothing written, when there is more to it (words,
+    /// board.json, another device's strokes to merge in): `reconcile` and `BoardFiles.save` then do the whole save.
+    public static func saveInk(_ c: BoardContent, read: (String) -> String?, write: (String, String) throws -> Void) rethrows -> BoardContent? {
+        guard c.readOnly == nil, c.meta == c.metaOnDisk, c.metaOnDisk?["format"]?.string == BoardFormat.format else { return nil }
+        let ch = BoardFiles.changes(c)
+        guard ch.texts.isEmpty, ch.removedTexts.isEmpty, ch.docs.isEmpty else { return nil }
+        for (key, mine) in ch.tiles {
+            guard let disk = read(BoardFormat.tileFile(key)) else { continue }
+            if disk != c.tilesOnDisk[key] ?? emptyTile, disk != mine { return nil }
+        }
+        var out = c
+        for (key, text) in ch.tiles.sorted(by: { $0.key < $1.key }) {
+            try write(BoardFormat.tileFile(key), text)
+            out.tilesOnDisk[key] = text
+        }
+        return out
+    }
+
     // MARK: who is where
 
     /// Who is typing in which block and drawing on this board (the hub's presence).

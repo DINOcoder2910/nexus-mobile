@@ -43,6 +43,14 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         canvas.addGestureRecognizer(pan)
         canvas.panGestureRecognizer.require(toFail: pan)
 
+        // a card that isn't picked, after a moment's rest (BoardController+CardMove.swift); it fails at once for any other touch
+        let lift = CardLiftGesture(target: self, action: #selector(cardLifted(_:)))
+        lift.name = "cardLift"
+        lift.allowedTouchTypes = BoardController.direct
+        lift.delegate = self
+        canvas.addGestureRecognizer(lift)
+        canvas.panGestureRecognizer.require(toFail: lift)
+
         hold.delegate = self
         canvas.addGestureRecognizer(hold)
 
@@ -56,9 +64,19 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         quietCanvasMenus()
     }
 
-    func boardPoint(_ g: UIGestureRecognizer) -> CGPoint {
-        let p = g.location(in: canvas), z = canvas.zoomScale
+    func boardPoint(_ g: UIGestureRecognizer) -> CGPoint { boardPoint(g.location(in: canvas)) }
+
+    private func boardPoint(_ p: CGPoint) -> CGPoint {
+        let z = canvas.zoomScale
         return CGPoint(x: p.x / z - offset.x, y: p.y / z - offset.y)
+    }
+
+    /// Where a drag began: where the finger came down. A pan's own translation leaves out the way it went before it was told from a tap,
+    /// so a thing moved by it trails the finger, or stays put in a quick drag.
+    func panStart(_ g: UIPanGestureRecognizer) -> CGPoint {
+        if let panDown { return panDown }
+        let t = g.translation(in: canvas), z = canvas.zoomScale, now = boardPoint(g)
+        return CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
@@ -88,18 +106,22 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         if g.name == "textTap", BoardTools.shared.tool == .text { quietCanvasMenus() }
         // a resting palm is a big touch: never a tap on the board
         if g.name == "tap", touch.type == .direct, touch.majorRadius > BoardController.palmRadius { return false }
+        if g.name == "cardLift" { return cardLifts(touch) }
+        if g.name == "itemPan", g.numberOfTouches == 0 { panDown = boardPoint(touch.location(in: canvas)) }
         return true
     }
 
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         if let tool = toolGestureShouldBegin(g) { return tool }
+        if g.name == "cardLift" { return !readOnly && !palmQuiet && writing == nil && cards.move == nil }
         guard g.name == "itemPan", let pan = g as? UIPanGestureRecognizer else { return true }
         if links.mode { return linkPanShouldBegin(pan) }
-        guard !readOnly, let id = selected, let it = content.items.first(where: { $0.id == id }) else { return false }
         let z = canvas.zoomScale
-        let t = pan.translation(in: canvas)
-        let now = boardPoint(pan)
-        let start = CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
+        let start = panStart(pan)
+        if let arrow = arrowPanShouldBegin(start) { return arrow } // BoardController+ArrowMaking.swift
+        if let section = sectionPanShouldBegin(start) { return section } // BoardController+Sections.swift
+        guard !readOnly, let id = selected, let it = content.items.first(where: { $0.id == id }) else { return false }
+        if MindMap.isMap(it) { return mapPanShouldBegin(at: start) }
         let b = box(of: it)
         if it.type != "pdf", hypot(start.x - (b.maxX + 4 / z), start.y - (b.maxY + 4 / z)) < 24 / z { return true }
         return b.insetBy(dx: -8 / z, dy: -8 / z).contains(start)
@@ -108,9 +130,10 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     /// The item under a board point, top layer first (typed text, shapes, images, then PDF printouts if asked).
     func hitItem(_ p: CGPoint, pdf: Bool) -> BoardItem? {
         let z = canvas.zoomScale
-        let order = ["text": 0, "shape": 1, "image": 2, "tool": 2, "pdf": 3]
-        let items = content.items.filter { !BoardLinks.isLink($0) && (pdf || $0.type != "pdf") }.sorted { (order[$0.type] ?? 9, $1.id) < (order[$1.type] ?? 9, $0.id) }
-        return items.first { box(of: $0).insetBy(dx: -6 / z, dy: -6 / z).contains(p) }
+        let order = ["text": 0, "card": 0, "mindmap": 0, "board": 0, "shape": 1, "image": 2, "tool": 2, "pdf": 3]
+        let items = content.items.filter { !BoardLinks.isLink($0) && !BoardSections.isSection($0) && !sections.away.contains($0.id) && (pdf || $0.type != "pdf") }.sorted { (order[$0.type] ?? 9, $1.id) < (order[$1.type] ?? 9, $0.id) }
+        // (a mind map is there only where its nodes are: what lies between them stays in reach)
+        return items.first { MindMap.isMap($0) ? mapSpot($0, at: p) != nil : box(of: $0).insetBy(dx: -6 / z, dy: -6 / z).contains(p) }
     }
 
     @objc func tapped(_ g: UITapGestureRecognizer) {
@@ -120,8 +143,15 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         // a tap away from the block being typed in closes it
         if writing != nil { endWriting(); return }
         let p = boardPoint(g)
+        if maps.typing != nil { // away from the node typed in: done, and on to another node when it is on one
+            endMapTyping()
+            guard let it = hitItem(p, pdf: false), MindMap.isMap(it) else { return }
+        }
         if recordingTap(p) { return }
         if links.mode { linkTapped(p); return }
+        if sectionTapped(p) { return }
+        if arrowTapped(p) { return }
+        if cardFootTapped(p) { return }
         guard let it = hitItem(p, pdf: false) else { selected = nil; return }
         tapItem(it, at: p)
     }
@@ -131,6 +161,9 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     func tapItem(_ it: BoardItem, at p: CGPoint) {
         if it.type == "mark" { selected = nil; openMark(it.id); return }
         if it.type == "tape", selected != it.id { togglePeek(it.id); return }
+        if BoardCards.isCard(it) { tapCard(it, at: p); return }
+        if MindMap.isMap(it) { tapMap(it, at: p); return }
+        if BoardOnBoard.isBoard(it) { tapBoard(it, at: p); return }
         if it.type == "text", !readOnly {
             if let v = itemViews[it.id] as? TextBlockView,
                let line = v.taskLine(at: CGPoint(x: p.x - it.x, y: p.y - it.y)),
@@ -154,39 +187,55 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
 
     @objc func panned(_ g: UIPanGestureRecognizer) {
         if links.mode || links.band != nil { linkPanned(g); return }
+        if arrowPanned(g) { return }
+        if sectionPanned(g) { return }
+        if maps.drag != nil || (g.state == .began && selectedMap != nil) { mapPanned(g); return }
         let z = canvas.zoomScale
         switch g.state {
         case .began:
             guard let id = selected, let it = content.items.first(where: { $0.id == id }) else { return }
-            let t = g.translation(in: canvas)
-            let now = boardPoint(g)
-            let start = CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
+            let start = panStart(g)
             let b = box(of: it)
             let resize = it.type != "pdf" && hypot(start.x - (b.maxX + 4 / z), start.y - (b.maxY + 4 / z)) < 24 / z
+            if !resize, BoardCards.isCard(it) || BoardOnBoard.isBoard(it) { beginCardMove(it, grab: start, finger: g.location(in: view)); return }
             drag = Drag(id: id, resize: resize, start: it, startSize: textSizes[id] ?? b.size, before: (content.items, content.texts))
+            if !resize { beginLanding(landingThings(items: [id]), moving: [id]) }
+            if !resize || !BoardController.sizedSides(it).isEmpty { beginLineUp(goingWith(it), from: b) }
         case .changed:
+            if cards.move != nil { moveCard(to: g.location(in: view)); return }
             guard let d = drag, let i = content.items.firstIndex(where: { $0.id == d.id }) else { return }
-            let t = g.translation(in: canvas)
-            let dx = Double(t.x / z), dy = Double(t.y / z)
+            let now = boardPoint(g), from = panStart(g)
+            let (dx, dy) = linedUp(Double(now.x - from.x), Double(now.y - from.y), can: d.resize ? BoardController.sizedSides(d.start) : .all)
             content.items[i] = d.resize ? resized(d, dx, dy) : d.start.with("x", .number(d.start.x + dx)).with("y", .number(d.start.y + dy))
+            if !d.resize { moveLanding(dx: dx, dy: dy) }
             if !d.resize, d.start.type == "pdf" { movePageBlocks(of: d.id, from: d.before.0, dx: dx, dy: dy) }
             rebuildItems()
         case .ended, .cancelled, .failed:
+            if cards.move != nil { endCardMove(keep: g.state == .ended); return }
             guard let d = drag else { return }
             drag = nil
             if let i = content.items.firstIndex(where: { $0.id == d.id }) {
                 // the laptop keeps places to 2 decimals; whole units read better
                 let it = content.items[i]
-                content.items[i] = it.with("x", .number(it.x.rounded())).with("y", .number(it.y.rounded()))
+                let x: Double = BoardCards.landed(it.x, linedUp: !d.resize && lineUp.restsX), y: Double = BoardCards.landed(it.y, linedUp: !d.resize && lineUp.restsY)
+                content.items[i] = it.with("x", .number(x)).with("y", .number(y))
             }
+            endLineUp()
             registerItemsUndo(d.before, d.resize ? "Resize" : "Move")
             rebuildItems()
             followInkMarks() // ink attached to the block's words moves with it
             growIfNeeded()
             changed()
+            endLanding(keep: g.state == .ended)
         default:
             break
         }
+    }
+
+    /// A thing and the blocks written on its pages, which move as it does.
+    private func goingWith(_ it: BoardItem) -> Set<String> {
+        guard it.type == "pdf" else { return [it.id] }
+        return Set(content.items.filter { $0.type == "text" && $0.string("on") == it.id }.map(\.id)).union([it.id])
     }
 
     func resized(_ d: Drag, _ dx: Double, _ dy: Double) -> BoardItem {
@@ -205,6 +254,10 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         case "text":
             let w0 = it.w ?? Double(d.startSize.width)
             return it.with("w", .number(max(60, (w0 + dx).rounded())))
+        case BoardCards.type:
+            return resizedCard(d, dx, dy)
+        case BoardOnBoard.type:
+            return BoardOnBoard.resized(it, from: (w: Double(d.startSize.width), h: Double(d.startSize.height)), by: dx, dy)
         case "tool":
             let w0 = Double(d.startSize.width), h0 = Double(d.startSize.height)
             return it.with("w", .number(max(ToolCatalog.minW, (w0 + dx).rounded()))).with("h", .number(max(ToolCatalog.minH, (h0 + dy).rounded())))
@@ -222,6 +275,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         rebuildItems()
         growIfNeeded()
         changed()
+        if !sections.away.isEmpty { openFolds(over: Set(content.items.map(\.id)).subtracting(before.0.map(\.id))) }
     }
 
     func registerItemsUndo(_ snap: ([BoardItem], [String: String]), _ name: String) {
@@ -240,6 +294,11 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
 
     @objc func deleteSelected() {
         guard let id = selected else { return }
+        if cards.views[id] != nil { removeCard(id); return }
+        if selectedMap != nil { // a node picked in a map: its branch
+            endMapTyping()
+            if cutNode() || selected != id { return }
+        }
         selected = nil
         changeItems("Delete") { c in
             c.items.removeAll { $0.id == id || BoardLinks.side($0, on: id) != nil } // its links go with it
@@ -250,7 +309,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     /// Duplicate (as the laptop's Ctrl+D): a copy of a text box, picture or shape just below and to the right, its words with it,
     /// one Undo step; the copy is selected. A picture's copy shows the same file (Delete never removes a file).
     func duplicateItem(_ id: String) {
-        guard !readOnly, let it = content.items.first(where: { $0.id == id }), ["text", "image", "shape"].contains(it.type) else { return }
+        guard !readOnly, let it = content.items.first(where: { $0.id == id }), ["text", "image", "shape", "mindmap"].contains(it.type) else { return }
         let newId: String = BoardFormat.newId(taken: allIds)
         let x: Double = it.x + 24
         let y: Double = it.y + 24
@@ -269,6 +328,8 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
 
     /// Typing in a block, in place (BoardController+Writing.swift).
     func edit(_ it: BoardItem) {
+        if BoardCards.isCard(it) { openCardEditor(it.id); return }
+        if MindMap.isMap(it) { selected = it.id; typeInMap(); return }
         beginWriting(it)
     }
 
@@ -277,7 +338,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         guard let md = content.texts[id], md.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               content.items.contains(where: { $0.id == id }) else { return }
         if selected == id { selected = nil }
-        content.items.removeAll { $0.id == id }
+        content.items.removeAll { goesWith(id, $0) }
         content.texts[id] = nil
         rebuildItems()
         changed()
@@ -298,6 +359,12 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     func insertChoices() -> [InsertChoice] {
         var out: [InsertChoice] = [
             InsertChoice(title: "Text", symbol: "textformat") { [weak self] in self?.insertText() },
+            InsertChoice(title: "Card", symbol: "note.text") { [weak self] in self?.pickCard() },
+            InsertChoice(title: "Section", symbol: "square.dashed") { [weak self] in self?.insertSection() },
+            InsertChoice(title: "Arrow", symbol: "arrow.triangle.branch") { [weak self] in self?.insertArrow() },
+            InsertChoice(title: "Mind map", symbol: "point.3.connected.trianglepath.dotted") { [weak self] in self?.insertMindMap() },
+            InsertChoice(title: "Board", symbol: "rectangle.on.rectangle") { [weak self] in self?.insertBoard() },
+            InsertChoice(title: "Paste a link", symbol: "link") { [weak self] in self?.pasteLink() },
             InsertChoice(title: "Image…", symbol: "photo") { [weak self] in self?.pickImage() },
             InsertChoice(title: "PDF printout…", symbol: "doc.richtext") { [weak self] in self?.pickPdf() },
         ]

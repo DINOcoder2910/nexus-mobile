@@ -88,6 +88,44 @@ final class RemindersTests: XCTestCase {
         XCTAssertEqual(r[1].body, "Starts at 07:00 (in 10 min)")
     }
 
+    /// A linked event that begins: Start timer for its task, once, for this day's event only (the laptop's notify.rs test).
+    func testALinkedEventsStartOffersItsTasksTimer() throws {
+        let lab = try add("Lab report"), other = try add("Slides"), script = try add("Script"), prep = try add("Prepare for Club")
+        let link = { (id: String, l: String) in
+            let file = self.dir.appendingPathComponent(DataFolder.load(self.dir).tasks[id]!.file)
+            var text = try String(contentsOf: file, encoding: .utf8)
+            let at = try XCTUnwrap(text.range(of: "id: \(id)"))
+            text.insert(contentsOf: "\n    event: \(l)", at: at.upperBound)
+            try text.write(to: file, atomically: true, encoding: .utf8)
+        }
+        try link(lab, "{id: abc, title: Lab session, day: \(today)}")
+        try link(other, "{title: Talk, day: \(today)}")
+        try link(script, "{title: Talk, day: \(today)}")
+        try link(prep, "{title: Club, day: \(today)}")
+        let s = DataFolder.load(dir)
+        XCTAssertEqual(s.tasks[lab]?.event?.id, "abc")
+        let next = Days.add(today, 1)
+        let events = [ReminderEvent(id: "a", title: "Lab, moved", day: today, minute: 10 * 60, hasAlarm: true, uid: "abc@google.com"),
+                      ReminderEvent(id: "b", title: "Lab session", day: next, minute: 10 * 60, hasAlarm: true, uid: "abc@google.com"),
+                      ReminderEvent(id: "c", title: "Talk", day: today, minute: 12 * 60, hasAlarm: true, uid: "t"),
+                      ReminderEvent(id: "d", title: "Club", day: today, minute: 14 * 60, hasAlarm: true, uid: "c")]
+        var settings = ReminderSettings()
+        let r = Reminders.plan(s, today: today, nowMinute: 8 * 60, events: events, settings: settings)
+        XCTAssertEqual(r.map(\.id), ["ev:start:a:\(today)", "ev:start:c:\(today)"], "the series' next day and an event with only its Prepare for offer none")
+        XCTAssertEqual(r[0].body, "Started at 10:00\nTask: Lab report")
+        XCTAssertEqual(r[0].taskIds, [lab])
+        XCTAssertEqual(r[1].body, "Started at 12:00\nTask: Slides\nAlso linked: Script")
+        // timed already, begun already, or turned off: none
+        XCTAssertEqual(Reminders.plan(s, today: today, nowMinute: 8 * 60, events: events, settings: settings, timing: [lab, script]).count, 0)
+        XCTAssertEqual(Reminders.plan(s, today: today, nowMinute: 11 * 60, events: events, settings: settings).count, 1)
+        settings.timers = false
+        XCTAssertTrue(Reminders.plan(s, today: today, nowMinute: 8 * 60, events: events, settings: settings).isEmpty)
+        // settings saved before this choice keep theirs, with the new one on
+        let old = try JSONDecoder().decode(ReminderSettings.self, from: Data(#"{"on":true,"deadlines":false,"deadlineAt":"07:15","keyLead":5,"plans":true,"lead":20,"events":false}"#.utf8))
+        XCTAssertEqual(old.deadlineAt, "07:15")
+        XCTAssertTrue(!old.deadlines && !old.events && old.lead == 20 && old.timers)
+    }
+
     func testDoneTasksEventsWithAlarmsAndSwitchedOffKindsAreLeftOut() throws {
         let id = try add("Hand in form", due: Days.add(today, 1))
         var s = DataFolder.load(dir)

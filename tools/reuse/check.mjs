@@ -54,7 +54,8 @@ const RULES = [
       'Sources/Studio/StudioComments.swift': 'a comment on a design, done or not: no task',
     },
     debt: {
-      'Sources/Screens/TasksView.swift': [1, 'SubtaskList, the steps under a row: PanelChecklist or TaskRow(compact:)'],
+      'Sources/Recordings/LiveCoach.swift': [1, 'joined before this guard saw it (live coach): TaskRow'],
+      'Sources/Screens/TasksView.swift': [2, 'SubtaskList, the steps under a row: PanelChecklist or TaskRow(compact:); the ring in the Table look is one cell of a DataTable, not a row, and stays'],
       'Sources/Screens/TodayParts.swift': [1, 'a key date\'s card, or a repeat in the day\'s line'],
       'Sources/Screens/HomeView.swift': [1, 'Home\'s next task card: TaskRow(size: .card)'],
       'Sources/Screens/ClassCard.swift': [1, 'a class\'s homework: a circle of its own, no Undo of a repeat\'s day'],
@@ -117,6 +118,10 @@ const RULES = [
       'Sources/Boards/BoardController+Snap.swift': 'a word at the top of a board (UIKit), out of the pen\'s way; it has nothing to press',
     },
     debt: {
+      'Sources/Pdf/PdfMindMapView.swift': [1, 'joined before this guard saw it: store.toast'],
+      'Sources/Smaller/SmallerSheet.swift': [1, 'joined before this guard saw it: store.toast'],
+      'Sources/TestLog/TrySheet.swift': [1, 'joined before this guard saw it: store.toast'],
+      'Sources/Translate/TranslateSheet.swift': [1, 'joined before this guard saw it: store.toast'],
       'Sources/Mail/MailView.swift': [1, 'MailPendingBar, "Sending…" with Undo: a toast that waits for the send'],
       'Sources/Recordings/LiveMoments.swift': [1, 'the pinned moment\'s bar'],
       'Sources/Screens/SmartHomeView.swift': [1, 'the note at the foot, with Undo'],
@@ -136,6 +141,10 @@ const RULES = [
     allowed: { 'Sources/Shell/OpeningSign.swift': 'the sign over the whole window while a board opens' },
     // (LoadingNote came after all of these)
     debt: {
+      'Sources/Common/CleanWords.swift': [1, 'LoadingNote'],
+      'Sources/Pdf/PdfRequestViews.swift': [2, 'LoadingNote'],
+      'Sources/Pdf/PdfSeal.swift': [1, 'LoadingNote'],
+      'Sources/Translate/TranslateSheet.swift': [1, 'LoadingNote'],
       'Sources/Claude/ClaudeChatView.swift': [1, 'LoadingNote'],
       'Sources/Claude/DayBriefCard.swift': [1, 'LoadingNote'],
       'Sources/English/EnglishQuoteFinder.swift': [1, 'LoadingNote'],

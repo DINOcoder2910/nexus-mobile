@@ -450,8 +450,8 @@ public enum TutorSteps {
                 case "below": return [b.x, b.y + b.h + gp]
                 case "above": return [b.x, b.y - gp - size[1]]
                 default:
-                    // (a note beside a line is level with its middle; beside a picture, with its top)
-                    let y = b.h <= max(80, size[1] * 1.6) ? b.y + (b.h - size[1]) / 2 : b.y
+                    // (a note beside a line is level with its middle, a tall fraction or an integral too; beside a picture, with its top)
+                    let y = b.h <= max(130, size[1] * 1.6) ? b.y + (b.h - size[1]) / 2 : b.y
                     return rel == "right" ? [b.x + b.w + gp, y] : [b.x - gp - size[0], y]
                 }
             }

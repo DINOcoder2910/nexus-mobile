@@ -63,6 +63,28 @@ final class BoardPagesTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 20), .completed, "the board from Pages didn't open in this one's place")
         sleep(1)
         shot("pages-opened-\(mode)")
+
+        // with the app's sidebar open beside the board (about 904 points on an 11-inch iPad), its name still has room and nothing
+        // of the bar is lost
+        let title = app.buttons["board-title"].firstMatch, side = app.buttons["Sidebar"].firstMatch
+        let before = title.frame.minX
+        side.tap()
+        sleep(2)
+        shot("pages-sidebar-\(mode)")
+        XCTAssertTrue(title.exists, "no name on the bar beside the sidebar")
+        XCTAssertGreaterThan(title.frame.minX, before + 150, "the sidebar didn't open beside the board")
+        XCTAssertGreaterThan(title.frame.width, 100, "the board's name is squeezed beside the sidebar")
+        for id in ["board-mode-draw", "board-page-place", "board-more"] { XCTAssertTrue(app.buttons[id].firstMatch.exists, "no \(id) beside the sidebar") }
+
+        // upright, without the sidebar
+        side.tap()
+        sleep(1)
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        shot("pages-upright-\(mode)")
+        XCTAssertTrue(title.exists, "no name on the upright bar")
+        XCTAssertGreaterThan(title.frame.width, 100, "the board's name is squeezed on an upright iPad")
+        XCUIDevice.shared.orientation = .landscapeLeft
     }
 
     func testPagesLight() { run(dark: false) }

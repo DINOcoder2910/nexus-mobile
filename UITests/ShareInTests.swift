@@ -44,6 +44,9 @@ class ShareInTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "share-item").count, 2, "not both shared things listed")
         XCTAssertTrue(el("share-capture").exists, "no Capture")
         XCTAssertTrue(el("share-notebook").exists, "no Add to a notebook")
+        // (under the other ways on, which fill the sheet: a row below the foot isn't there until scrolled to)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        for _ in 0..<5 where !(el("share-place").exists && el("share-place").isHittable) { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1) }
         XCTAssertTrue(el("share-place").exists, "no Put it in a place")
         shot("1-choices")
 

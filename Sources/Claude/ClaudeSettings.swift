@@ -38,6 +38,7 @@ struct ClaudeSettings: View {
                 .padding(24)
                 .presentationDetents([.height(280)])
         }
+        EnginesSection()
     }
 }
 

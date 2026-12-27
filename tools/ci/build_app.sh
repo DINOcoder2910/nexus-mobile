@@ -4,6 +4,12 @@
 # it goes on after the first), the slowest kinds of build step, then the
 # expressions and functions that took the type checker over half a second.
 if [ -n "$1" ]; then DEST="platform=iOS Simulator,id=$1"; else DEST="generic/platform=iOS Simulator"; fi
+# (the packages come from GitHub: a clone it dropped is asked for again, before anything is built)
+for WAIT in 15 45 0; do
+  xcodebuild -resolvePackageDependencies -project NexusMobile.xcodeproj -scheme NexusMobileUITests -derivedDataPath DerivedData > packages.log 2>&1 && break
+  tail -n 3 packages.log | cut -c1-300
+  sleep "$WAIT"
+done
 xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme NexusMobileUITests -destination "$DEST" -derivedDataPath DerivedData \
   ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
   -IDEBuildingContinueBuildingAfterErrors=YES \

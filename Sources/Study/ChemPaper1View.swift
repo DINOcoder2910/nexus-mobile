@@ -534,7 +534,13 @@ struct P1RunView: View {
     private func draw() async {
         let r = q.row
         if let p = r.place {
-            picture = BankClip.image(root: store.folder, board: p.board, rects: p.rects, width: 900)
+            // made off the main thread; the last question's picture goes meanwhile
+            let key = "p1|\(r.id)|\(p.board)|\(p.strokes)|\(p.rects)"
+            if let kept = BankClip.picture(key) { picture = kept; return }
+            picture = nil
+            let drawn = await BankClip.board(key, root: store.folder, board: p.board, rects: p.rects, width: 900)
+            guard r.id == q.row.id, !Task.isCancelled else { return }
+            picture = drawn
         } else if let f = r.from, let t = r.to, r.paper.lowercased().hasSuffix(".pdf") {
             // drawn off the main thread and kept (the bank's list keeps the same pictures); no last question's picture meanwhile
             let key = BankClip.paperKey(r, from: f, to: t)

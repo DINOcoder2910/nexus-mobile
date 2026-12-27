@@ -36,6 +36,10 @@ final class StudioModel {
     private(set) var stops = 0
     /// changes with each cut, undone or not
     private(set) var cuts = 0
+    /// the language that is heard now (StudioDub.swift)
+    private(set) var hearing = StudioTongues.first
+    /// for the UI check: the files the player's sound comes from
+    private(set) var sounding = ""
 
     let player = AVPlayer()
     /// The strip on screen: it moves with the film, between two frames too, without the screen being drawn again.
@@ -55,14 +59,18 @@ final class StudioModel {
     @ObservationIgnored private var peekWanted: Int?
     @ObservationIgnored private var peeking = false
     @ObservationIgnored private var stopped = false
+    @ObservationIgnored private var tunes = 0
 
     /// The files of one version, opened once: a composition only points into them.
     private struct Reel {
         let picture: AVURLAsset
         let video: AVAssetTrack
+        /// a dubbed language's own file; the film's own sound is in the picture's
+        let soundFile: AVURLAsset?
         let sound: AVAssetTrack?
         let underFile: AVURLAsset?
         let under: AVAssetTrack?
+        let heard: StudioHeard
     }
 
     init(id: String) { self.id = id }
@@ -119,7 +127,7 @@ final class StudioModel {
     }
 
     private func take(_ fresh: StudioEntry) async {
-        guard let old = entry, let had = edit, reel != nil else {
+        guard let old = entry, let had = edit, let reel else {
             // the first time, or its picture has come
             entry = fresh
             if fresh.picture == nil { return }
@@ -131,13 +139,15 @@ final class StudioModel {
         }
         if fresh.film.rev == old.film.rev {
             newer = false
-            let soundCame: Bool = old.under == nil && fresh.under != nil
+            // (a sound that was on its way is here, or another language was picked on another device)
+            let soundCame: Bool = fresh.plays(before: reel.heard.lang) != reel.heard
             entry = fresh
             if soundCame { _ = await open(fresh) }
-            var next = had
+            var next = edit ?? had
+            let was: [StudioRange] = next.ranges
             let sent: Int = sentNow
-            guard next.follow(fresh.notes) || soundCame else { return }
-            let same: Bool = next.ranges == had.ranges
+            guard next.follow(entry?.notes ?? fresh.notes) || soundCame else { return }
+            let same: Bool = next.ranges == was
             edit = next
             tidyPick()
             if !same || soundCame { await change(to: sent) }
@@ -166,26 +176,115 @@ final class StudioModel {
 
     private func open(_ e: StudioEntry) async -> Bool {
         guard let url = e.picture else { return false }
-        let picture = AVURLAsset(url: url)
         do {
-            let videos: [AVAssetTrack] = try await picture.loadTracks(withMediaType: .video)
-            guard let video = videos.first else { throw CocoaError(.fileReadCorruptFile) }
-            let sounds: [AVAssetTrack] = try await picture.loadTracks(withMediaType: .audio)
-            var underFile: AVURLAsset?
-            var under: AVAssetTrack?
-            if let u = e.under {
-                let file = AVURLAsset(url: u)
-                let tracks: [AVAssetTrack] = (try? await file.loadTracks(withMediaType: .audio)) ?? []
-                underFile = file
-                under = tracks.first
-            }
-            reel = Reel(picture: picture, video: video, sound: sounds.first, underFile: underFile, under: under)
+            use(try await read(e, url, had: reel))
             problem = nil
             return true
         } catch {
             problem = "This film can’t be opened: \(error.localizedDescription)"
             return false
         }
+    }
+
+    private func use(_ r: Reel) {
+        reel = r
+        hearing = r.heard.lang
+    }
+
+    /// The files of a film in the language that is to be heard. The picture stays open when only the sound is another.
+    private func read(_ e: StudioEntry, _ url: URL, had: Reel?) async throws -> Reel {
+        let same: Reel? = had?.picture.url == url ? had : nil
+        let picture: AVURLAsset = same?.picture ?? AVURLAsset(url: url)
+        var video: AVAssetTrack? = same?.video
+        if video == nil { video = try await picture.loadTracks(withMediaType: .video).first }
+        guard let video else { throw CocoaError(.fileReadCorruptFile) }
+        let heard: StudioHeard = e.plays(before: had?.heard.lang)
+        var soundFile: AVURLAsset?
+        var sound: AVAssetTrack?
+        if heard.own {
+            sound = try await picture.loadTracks(withMediaType: .audio).first
+        } else if let cut = heard.cut {
+            let file = AVURLAsset(url: cut)
+            soundFile = file
+            sound = (try? await file.loadTracks(withMediaType: .audio))?.first
+        }
+        var underFile: AVURLAsset?
+        var under: AVAssetTrack?
+        if let u = heard.under {
+            let file = AVURLAsset(url: u)
+            underFile = file
+            under = (try? await file.loadTracks(withMediaType: .audio))?.first
+        }
+        return Reel(picture: picture, video: video, soundFile: soundFile, sound: sound, underFile: underFile, under: under, heard: heard)
+    }
+
+    // MARK: languages
+
+    /// the language he wants to hear; `hearing` is another while its sound is still on its way
+    var wish: String { entry?.wish ?? hearing }
+    var soundComing: Bool {
+        guard let entry else { return false }
+        return entry.sound(entry.wish) == nil
+    }
+
+    /// Hears the film in a language from now on, here at once and on the laptop when the film is next open there.
+    func hear(_ lang: String, faint: Bool? = nil) {
+        guard let store, let entry else { return }
+        let had: Bool = entry.notes.faint(entry.film)
+        let soft: Bool = faint ?? had
+        guard lang != entry.wish || soft != had else { return }
+        add([StudioLine.speaks(lang, faint: lang == StudioTongues.first ? nil : soft, device: BoardLog.device)], store)
+        Task { await tune() }
+    }
+
+    /// Whether he is still to be told of the voice that has to be fetched.
+    func mustAskForVoice() async -> Bool {
+        guard let store, let film else { return false }
+        let root: URL = store.folder
+        return await Task.detached(priority: .userInitiated) { !StudioShelf.voiceAgreed(film, root) }.value
+    }
+
+    func dub(_ lang: String) {
+        guard let store, let film else { return }
+        // (by now he has said yes to the voice, unless the laptop has it)
+        add([StudioLine.dub(lang, voice: !film.voice, device: BoardLog.device)], store)
+    }
+
+    func reword(_ line: String, _ lang: String, _ text: String) {
+        guard let store, let film else { return }
+        add([StudioLine.words(text, line: line, lang: lang, film: film, device: BoardLog.device)], store)
+    }
+
+    func revoice(_ line: String, _ lang: String, _ voice: String) {
+        guard let store, let film else { return }
+        add([StudioLine.voice(voice, line: line, lang: lang, film: film, device: BoardLog.device)], store)
+    }
+
+    func takeBack(_ ask: StudioTongueAsk) {
+        guard let store, let entry else { return }
+        let all: [StudioTongueAsk] = entry.notes.waiting(like: ask, entry.film)
+        TestTrace.note("STUDIO take back \(ask.id): \(all.count) waiting")
+        guard !all.isEmpty else { return }
+        add(all.map { StudioLine.gone($0.id, device: BoardLog.device) }, store)
+        Task { await tune() }
+    }
+
+    /// Goes to a frame of the film sent; playing goes on from there.
+    func go(sent: Int) { seek(time.now(sent)) }
+
+    /// Changes the sound to the language he wants, when another is heard: the picture's file stays open, and playing goes on.
+    private func tune() async {
+        tunes += 1
+        let mine: Int = tunes
+        guard let e = entry, let url = e.picture, let had = reel, e.plays(before: had.heard.lang) != had.heard else { return }
+        guard let r = try? await read(e, url, had: had), mine == tunes else { return }
+        if entry?.film.rev != e.film.rev || reel?.picture !== had.picture {
+            // a new version came meanwhile
+            await tune()
+            return
+        }
+        use(r)
+        await change(to: sentNow)
     }
 
     // MARK: the film as it is now
@@ -256,10 +355,23 @@ final class StudioModel {
         seeking = false
         player.replaceCurrentItem(with: item)
         playedTime = edit.time
+        if TestHooks.studio { sounding = Self.files(made.film) }
         changing = false
         peek = nil
         seek(min(edit.time.now(from), last))
         if playing { player.play() }
+    }
+
+    /// The files a composition's sound is read from, as the composition itself has them.
+    private static func files(_ film: AVMutableComposition) -> String {
+        var names: [String] = []
+        for t in film.tracks where t.mediaType == .audio {
+            let parts: [AVCompositionTrackSegment] = t.segments
+            for p in parts {
+                if let n = p.sourceURL?.lastPathComponent, !names.contains(n) { names.append(n) }
+            }
+        }
+        return names.joined(separator: "+")
     }
 
     // MARK: playing
@@ -535,7 +647,7 @@ final class StudioModel {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let out = dir.appendingPathComponent(Self.fileName(entry.film.name) + ".mp4")
         do {
-            if edit.ranges.isEmpty && reel?.under == nil {
+            if edit.ranges.isEmpty && reel?.under == nil && reel?.heard.own != false {
                 try FileManager.default.copyItem(at: url, to: out)
             } else {
                 guard let made = compose(edit), let ex = AVAssetExportSession(asset: made.film, presetName: AVAssetExportPresetHighestQuality) else { throw CocoaError(.fileWriteUnknown) }

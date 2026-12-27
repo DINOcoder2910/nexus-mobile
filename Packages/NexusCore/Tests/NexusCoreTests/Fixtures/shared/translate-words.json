@@ -1,0 +1,43 @@
+{
+  "about": "Translate, on a screenshot and on picked words: Google's answer read, a long text cut into pieces, the way round it goes, and which Spanish words are worth a flashcard. The laptop's backend translate.rs and NexusCore's Translation.swift both run these.",
+  "read": [
+    { "about": "an answer in two sentences", "body": "[[[\"The library closes at eight. \",\"La biblioteca cierra a las ocho. \",null,null,3],[\"Thank you.\",\"Gracias.\",null,null,1]],null,\"es\",null,null,null,0.98]", "expect": {"from": "es", "text": "The library closes at eight. Thank you."} },
+    { "about": "a part with no words in it (how it sounds) is passed over", "body": "[[[\"Hello\",\"こんにちは\",null,null,1],[null,null,null,\"Kon'nichiwa\"]],null,\"ja\"]", "expect": {"from": "ja", "text": "Hello"} },
+    { "about": "no language named", "body": "[[[\"Hello\",\"hola\"]]]", "expect": {"from": "", "text": "Hello"} },
+    { "about": "a page, not an answer", "body": "<html>sorry</html>", "expect": null },
+    { "about": "an answer with nothing in it", "body": "[[],null,\"es\"]", "expect": null },
+    { "about": "only a space", "body": "[[[\" \",\" \"]],null,\"es\"]", "expect": null }
+  ],
+  "pieces": [
+    { "about": "short enough: one piece", "text": "Hola a todos.", "most": 20, "expect": [["Hola a todos.", ""]] },
+    { "about": "nothing", "text": "", "most": 20, "expect": [] },
+    { "about": "at a line's end first, and the empty line kept as the gap", "text": "Una frase. Otra\n\nLa tercera va aquí", "most": 20, "expect": [["Una frase. Otra\n", "\n"], ["La tercera va aquí", ""]] },
+    { "about": "at a sentence's end, before a space", "text": "Una frase corta. Otra frase corta. Y otra.", "most": 24, "expect": [["Una frase corta.", " "], ["Otra frase corta.", " "], ["Y otra.", ""]] },
+    { "about": "at a sentence's end that is wider than a byte", "text": "これは本です。それはペンです。", "most": 10, "expect": [["これは本です。", ""], ["それはペンです。", ""]] },
+    { "about": "at a space", "text": "palabra palabra palabra", "most": 10, "expect": [["palabra", " "], ["palabra", " "], ["palabra", ""]] },
+    { "about": "nowhere to cut", "text": "ñññññññññññññ", "most": 5, "expect": [["ñññññ", ""], ["ñññññ", ""], ["ñññ", ""]] },
+    { "about": "an accent written as a letter of its own, and two regions' flag", "text": "ae\u0301ae\u0301ae\u0301 🇪🇸🇪🇸", "most": 4, "expect": [["ae\u0301a", ""], ["e\u0301ae", ""], ["\u0301", " "], ["🇪🇸🇪🇸", ""]] },
+    { "about": "a line's end at the very start is no place to cut", "text": "\nabcdefgh ijk", "most": 6, "expect": [["\nabcde", ""], ["fgh", " "], ["ijk", ""]] }
+  ],
+  "way": [
+    { "about": "Spanish into English", "from": "es", "to": "en", "swap": true, "expect": "en" },
+    { "about": "English already: into Spanish", "from": "en", "to": "en", "swap": true, "expect": "es" },
+    { "about": "French already: into English", "from": "fr", "to": "fr", "swap": true, "expect": "en" },
+    { "about": "a language picked by hand stays", "from": "en", "to": "en", "swap": false, "expect": "en" }
+  ],
+  "bare": [
+    { "text": "El Hotel", "expect": "hotel" }, { "text": " the hotel ", "expect": "hotel" }, { "text": "a dog", "expect": "dog" }, { "text": "las casas", "expect": "casas" },
+    { "text": "the a team", "expect": "a team" }, { "text": "lago", "expect": "lago" }, { "text": "Ñandú", "expect": "ñandú" }
+  ],
+  "words": [
+    { "about": "little words, names, numbers and addresses left out; a shouted line in small letters", "text": "SE RUEGA SILENCIO\nLa biblioteca del colegio cierra a las 20:00 y una alumna, María, perdió un cuaderno.\nEscribe a info@colegio.es", "expect": ["se ruega silencio", "ruega", "silencio", "la biblioteca", "el colegio", "cierra", "la alumna", "perdió", "el cuaderno", "escribe"] },
+    { "about": "a noun and its article is one card, not two", "text": "La salida", "expect": ["la salida"] },
+    { "about": "nothing worth a card", "text": "a las 8 y de la", "expect": [] },
+    { "about": "a notice", "text": "colegio.es/avisos\nAviso a los estudiantes\nLa biblioteca cierra a las ocho esta semana.\nDevuelve los libros antes del viernes.\nSe ruega silencio", "expect": ["Aviso a los estudiantes", "Se ruega silencio", "aviso", "los estudiantes", "la biblioteca", "cierra", "semana", "devuelve", "los libros", "antes", "el viernes", "ruega", "silencio"] },
+    { "about": "a capital after a sentence's end or an opening mark is no name; one in the middle of a sentence is (Pedro)", "text": "¿Vienes mañana? Trae pan. Pregunta por «Lucía» o ¡Llama! a Pedro", "expect": ["vienes", "mañana", "trae", "pan", "pregunta", "lucía", "llama"] },
+    { "about": "a word once, whatever its case; joined words kept; brackets and quotes off", "text": "físico-químico (Agua) agua AGUA \"agua\"\nrock'n'roll", "expect": ["físico-químico (Agua) agua AGUA \"agua\"", "físico-químico", "agua"] },
+    { "about": "no more than six whole lines", "text": "pan blanco\nleche fría\nqueso curado\nvino tinto\ncafé solo\nagua mineral\nzumo natural\nsopa caliente", "expect": ["pan blanco", "leche fría", "queso curado", "vino tinto", "café solo", "agua mineral", "pan", "blanco", "leche", "fría", "queso", "curado", "vino", "tinto", "café", "agua", "mineral", "zumo", "natural", "sopa", "caliente"] },
+    { "about": "no more than 24 cards", "text": "uva pera manzana naranja limón cereza fresa mora higo coco kiwi mango papaya sandía melón ciruela melocotón albaricoque nuez almendra avellana castaña dátil pasa granada lima pomelo", "expect": ["uva", "pera", "manzana", "naranja", "limón", "cereza", "fresa", "mora", "higo", "coco", "kiwi", "mango", "papaya", "sandía", "melón", "ciruela", "melocotón", "albaricoque", "nuez", "almendra", "avellana", "castaña", "dátil", "pasa"] },
+    { "about": "an accent written as a letter of its own, blank lines and a line's end from Windows", "text": "  \r\nEl cafe\u0301\r\n\r\nLos árboles altos.\r\n", "expect": ["Los árboles altos", "el cafe", "los árboles", "altos"] }
+  ]
+}

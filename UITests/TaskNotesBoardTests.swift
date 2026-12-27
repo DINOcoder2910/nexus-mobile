@@ -69,7 +69,8 @@ final class TaskNotesBoardTests: XCTestCase {
         XCTAssertTrue(note.exists && note.isHittable, "the task's note isn't the rich text box")
         note.tap()
         sleep(1)
-        app.typeText("/task ")
+        // a line of its own: the note keeps what testASwipeDownKeepsTheNote typed, and / right after a word opens nothing
+        app.typeText("\n/task ")
         let line = el("capture-field")
         XCTAssertTrue(line.waitForExistence(timeout: 8), "/task doesn't open the capture box")
         sleep(1)
@@ -84,6 +85,42 @@ final class TaskNotesBoardTests: XCTestCase {
         let title = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'panel-title' AND (value CONTAINS 'goggles' OR label CONTAINS 'goggles')")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 8), "the chip doesn't open its task")
         shot("task-note-chip-open-ipad")
+        // the app ends right there: the note already has the chip, and not the letters it took the place of
+        app.terminate()
+        openLab()
+        let again = panelNote()
+        XCTAssertTrue(again.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Buy safety goggles'")).firstMatch.waitForExistence(timeout: 10), "the chip wasn't kept")
+        XCTAssertFalse(again.staticTexts.matching(NSPredicate(format: "label CONTAINS '/task'")).firstMatch.exists, "the note kept /task beside its chip")
+    }
+
+    /// The panel swiped away while the caret is still in the note: the words are kept, as Done keeps them.
+    func testASwipeDownKeepsTheNote() {
+        openLab()
+        let note = panelNote()
+        note.tap()
+        sleep(1)
+        app.typeText("Ask about the graph axes ")
+        XCTAssertTrue(note.staticTexts.matching(NSPredicate(format: "label CONTAINS 'axes'")).firstMatch.waitForExistence(timeout: 8), "the typed words aren't in the note")
+        // the sheet's bar, between Done and the switch in its middle
+        let done = app.buttons["Done"].firstMatch
+        let grip = done.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -40, dy: 0))
+        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: 700)))
+        XCTAssertTrue(el("panel-title").waitForNonExistence(timeout: 8), "the swipe didn't close the panel")
+        let lab = app.staticTexts["Lab report"].firstMatch
+        XCTAssertTrue(lab.waitForExistence(timeout: 10), "the Tasks screen isn't back")
+        lab.tap()
+        XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open again")
+        XCTAssertTrue(panelNote().staticTexts.matching(NSPredicate(format: "label CONTAINS 'axes'")).firstMatch.waitForExistence(timeout: 10), "the swipe lost the note")
+        shot("task-note-swiped-ipad")
+    }
+
+    /// The open panel's note, slid into view.
+    func panelNote() -> XCUIElement {
+        let note = app.webViews["panel-note"].firstMatch
+        var swipes = 0
+        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 8 { slidePanel(); swipes += 1 }
+        XCTAssertTrue(note.exists && note.isHittable, "the task's note isn't the rich text box")
+        return note
     }
 
     /// Sample data, the Tasks screen, Lab report's panel open.

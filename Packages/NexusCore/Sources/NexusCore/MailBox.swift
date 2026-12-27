@@ -273,6 +273,9 @@ public enum MailBox {
         public var remind: Double? = nil
         /// files going with it (round 7 on the laptop)
         public var files: [File] = []
+        /// the project whose own mailbox it goes from (Queries; empty: his Gmail), and that mailbox's address, for showing
+        public var box = ""
+        public var from = ""
         public init(kind: Kind) { self.kind = kind }
         public var args: JSONValue {
             var o: [(String, JSONValue)] = [("to", .string(to)), ("cc", .string(cc)), ("subject", .string(subject)), ("body", .string(body))]
@@ -282,6 +285,7 @@ public enum MailBox {
             if !references.isEmpty { o.append(("references", .string(references))) }
             if !draftId.isEmpty { o.append(("draftId", .string(draftId))) }
             if let r = remind { o.append(("remind", .number(r))) }
+            if !box.isEmpty { o.append(("box", .string(box))) }
             if !files.isEmpty {
                 o.append(("files", .array(files.map { .object([("name", .string($0.name)), ("type", .string($0.type)), ("data", .string($0.data))]) })))
             }

@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,BankViewsMenu,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar, Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Run}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan,QuestionRun}.swift
 import XCTest
 
 /// The question bank on the iPhone (Nov 23 2026): the same as BankTests on the iPad, laid out for the phone (the markscheme in a sheet,
@@ -269,6 +269,17 @@ final class BankPhoneTests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 30), "Solve full screen didn't open the board")
         sleep(3)
         shot("phone-bank-solve")
+        // from question to question on the board itself (Dec 24); closing comes back to the one he is at
+        let name = app.buttons["board-title"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "solving, the bar doesn't name the question")
+        let was = name.label, next = el("board-q-next"), prev = el("board-q-prev")
+        XCTAssertTrue(was.contains("Question"), "solving, the bar says \(was) instead of the question")
+        XCTAssertTrue(next.isHittable && prev.isHittable && el("board-q-done").isHittable, "Previous, Next and Done don't fit the iPhone's bar")
+        (next.isEnabled ? next : prev).tap()
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", was), object: name)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 20), .completed, "the bar still names \(was) after going to another question")
+        sleep(2)
+        shot("phone-bank-solve-next")
         // the data booklet under the board while solving (⋯ › Data booklet; the panes stack on a phone)
         let boardMore = el("board-more")
         XCTAssertTrue(boardMore.waitForExistence(timeout: 10), "the board has no ⋯")
@@ -297,6 +308,32 @@ final class BankPhoneTests: XCTestCase {
         sleep(2)
         bankTab("questions")
         solveFromTheList("phone")
+    }
+
+    /// A view saved on the laptop as a table, opened from the cards' Views menu: its filter comes with it, the questions one line each.
+    func testTheTableOnTheIPhone() {
+        app.launchArguments = ["-NexusTestBank"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.offered(timeout: 20) {
+            sample.tap()
+            if sample.offered(timeout: 3) { sample.tap() }
+        }
+        XCTAssertTrue(app.goStraight(to: "bank?class=chemistry-hl", until: el("bank-lede")), "the question bank didn't open")
+        sleep(2)
+        bankTab("questions")
+        tap("bank-views", "no Views menu over the cards")
+        let laptops = app.buttons["Structured ones"].firstMatch
+        XCTAssertTrue(laptops.waitForExistence(timeout: 5), "the laptop's view isn't in the menu")
+        laptops.tap()
+        let tab = app.buttons["table-view-my-structured"].firstMatch
+        for _ in 0..<4 where !tab.waitForExistence(timeout: 4) { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+        XCTAssertTrue(tab.exists && tab.isSelected, "the view didn't open the table on itself")
+        shot("phone-bank-table")
+        tap("bank-look", "no Cards | Table switch")
+        let cards = app.segmentedControls["bank-look"].buttons["Cards"].firstMatch
+        if !cards.isSelected { cards.tap() } // (the look is remembered)
+        XCTAssertTrue(el("bank-views").waitForExistence(timeout: 8), "the cards didn't come back")
     }
 
     /// Solving from the list (Murtaza, Dec 1): every question of the filter in full, Done and Hard on each, Show markschemes, Collapse

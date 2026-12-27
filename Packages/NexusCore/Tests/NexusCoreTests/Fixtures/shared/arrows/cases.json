@@ -1,0 +1,11 @@
+{
+  "about": "Where a board's arrows leave and reach their things (docs/data-format.md, Arrow). The sides face each other: left and right when the gap between the two boxes is at least as wide as it is high, else top and bottom. Arrows on one side of one thing share it evenly round its middle, at most 36 apart, in the order of the middle of the thing at their other end. Each end is 5 outside its side. `box` is [x0, y0, x1, y1]; `ends` is [from side, to side, from point, to point] of each arrow, in order.",
+  "cases": [
+    { "name": "side by side", "things": { "a": [0, 0, 200, 60], "b": [300, 100, 500, 200] }, "arrows": [["a", "b"]], "ends": [["r", "l", [205, 30], [295, 150]]] },
+    { "name": "one over the other", "things": { "a": [0, 0, 200, 60], "b": [100, 160, 300, 220] }, "arrows": [["a", "b"], ["b", "a"]], "ends": [["b", "t", [82, 65], [182, 155]], ["t", "b", [218, 155], [118, 65]]] },
+    { "name": "to the left", "things": { "a": [400, 0, 600, 60], "b": [0, 20, 200, 80] }, "arrows": [["a", "b"]], "ends": [["l", "r", [395, 30], [205, 50]]] },
+    { "name": "three on one side, in the order they go down", "things": { "a": [0, 100, 100, 300], "b": [300, 400, 400, 440], "c": [300, 0, 400, 40], "d": [300, 180, 400, 220] }, "arrows": [["a", "b"], ["a", "c"], ["d", "a"]], "ends": [["r", "l", [105, 236], [295, 420]], ["r", "l", [105, 164], [295, 20]], ["l", "r", [295, 200], [105, 200]]] },
+    { "name": "a low thing shares its side closer", "things": { "a": [0, 0, 100, 30], "b": [300, 0, 400, 30], "c": [300, 100, 400, 130] }, "arrows": [["a", "b"], ["a", "c"]], "ends": [["r", "l", [105, 10], [295, 15]], ["r", "l", [105, 20], [295, 115]]] },
+    { "name": "on each other", "things": { "a": [0, 0, 100, 100], "b": [50, 20, 150, 120] }, "arrows": [["a", "b"]], "ends": [["r", "l", [105, 50], [45, 70]]] }
+  ]
+}

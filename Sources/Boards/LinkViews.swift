@@ -165,7 +165,7 @@ struct LinksList: View {
                 Circle().fill(Color(uiColor: InkConvert.color(r.color))).frame(width: 10, height: 10)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(r.near).foregroundStyle(r.missing ? .secondary : .primary).lineLimit(1)
-                    Text("↔ " + r.far).font(.nx(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
+                    Text("↔\u{FE0E} " + r.far).font(.nx(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         }

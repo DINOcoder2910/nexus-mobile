@@ -201,9 +201,18 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {}
 
     /// The page's process ended (memory pressure): load it again; the open block is put back by the session.
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { reload() }
+
+    func reload() {
         loaded = false
-        webView.reload()
+        web.reload()
+    }
+
+    /// The words the page shows, "" for none; nil when the page doesn't answer.
+    func shownWords() async -> String? {
+        await withCheckedContinuation { done in
+            web.evaluateJavaScript("(document.querySelector('.ProseMirror')?.textContent || '').trim()") { out, _ in done.resume(returning: out as? String) }
+        }
     }
 
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {

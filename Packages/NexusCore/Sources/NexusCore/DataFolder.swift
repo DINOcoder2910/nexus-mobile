@@ -29,6 +29,14 @@ public struct Snapshot {
 
     public func workstream(of t: NexusTask) -> Workstream? { t.workstream.flatMap { workstreams[$0] } }
     public func children(of t: NexusTask) -> [NexusTask] { t.children.compactMap { tasks[$0] } }
+    /// The task and every subtask under it.
+    public func withSubtasks(_ id: String) -> Set<String> {
+        var out: Set<String> = [id], stack = [id]
+        while let x = stack.popLast() {
+            for c in tasks[x]?.children ?? [] where !out.contains(c) { out.insert(c); stack.append(c) }
+        }
+        return out
+    }
     public func ancestors(of t: NexusTask) -> [NexusTask] {
         var out: [NexusTask] = [], p = t.parent
         while let id = p, let a = tasks[id] { out.insert(a, at: 0); p = a.parent }
@@ -195,11 +203,12 @@ public enum DataFolder {
                 }
                 continue
             }
+                // (an IA's two files too, IAs.swift: the laptop reading its Docs again shows here)
             for b in FolderScan.items(dir) {
                 if b.name == "group.yaml" { stamp(dir, b.name); continue }
                 guard b.isFolder, !b.name.hasSuffix(".board") else { continue }
                 parts.append("//" + b.name)
-                for name in ["workstream.yaml", "tasks.yaml"] { stamp(dir + "/" + b.name, name) }
+                for name in ["workstream.yaml", "tasks.yaml", IA.file, IA.docsFile] { stamp(dir + "/" + b.name, name) }
             }
         }
         return parts.joined(separator: "|")
@@ -218,6 +227,7 @@ public enum DataFolder {
         let out: [(String, Date)] = FolderScan.files(root.path + "/" + folder).compactMap { f in
             let rel = folder + "/" + f.path
             if rel.hasSuffix("/tasks.yaml") || rel.hasSuffix("/workstream.yaml") { return nil }
+            if SyncPaths.isPrivate(rel) { return nil }
             return (rel, Date(timeIntervalSince1970: f.changed))
         }
         return out.sorted { $0.1 > $1.1 }

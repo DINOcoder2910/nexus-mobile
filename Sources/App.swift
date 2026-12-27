@@ -300,6 +300,16 @@ enum Screen: Hashable, Codable {
     /// The linked Brain (Sources/Ideas/BrainLinked.swift, BrainMap.swift): a hub's page by its key, a person's or topic's page by its
     /// name, and the map of everything linked, opened on a thing by its key ("" the whole of it)
     case brainHub(String), brainTopic(String), brainMap(String)
+    /// IAs: every Internal Assessment side by side, its feedback, words and dates (Sources/Screens/IAsView.swift)
+    case ias
+    /// The LaTeX editor on a project folder, a .tex or a .bib (Sources/Writing/LatexView.swift)
+    case latex(String)
+    /// Books: the shelf (Sources/Books/BooksView.swift), and a book in the reader: its .epub, a highlight's id or a place in it to open at
+    case books, book(String, String?, String?)
+}
+
+extension Screen {
+    var isBook: Bool { if case .book = self { true } else { false } }
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -339,6 +349,9 @@ struct RootView: View {
     @State private var subjectsPath: [Screen] = []
     @State private var morePath: [Screen] = []
     @State private var quickOpen = false
+    /// This window has put back what was open last time, and a link that came before that (.onOpenURL).
+    @State private var started = false
+    @State private var linkAtStart: URL?
     /// The iPad's tabs (NexusTabs.swift, Dec 15 2026), and the tab whose place is being picked (its pages and board follow it).
     @State private var tabs = NavTabs()
     @State private var pendingTab: NavTab?
@@ -357,7 +370,7 @@ struct RootView: View {
         @Bindable var store = store
         shell
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
-        .statusBarHidden(store.openBoard?.solve == true)
+        .statusBarHidden(store.openBoard?.solve == true || (Device.isPhone && BookQuiet.shared.on))
         .background {
             AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.roomBeside) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: { CmdClickWatch.clear(); runShortcut($0) })
@@ -442,7 +455,8 @@ struct RootView: View {
         }
         // the Live Activity's links (nexus://task/<id>, nexus://recordings, nexus://snap; NexusLive), and the laptop's links to
         // places in Nexus (a board, a recording, an idea, a school, a subject; NexusCore NexusLinkTarget)
-        .onOpenURL { url in openLink(url) }
+        // (as the app starts, a link waits until the tabs and the board of last time are back, or they came over the place it opened)
+        .onOpenURL { url in if started || url.isFileURL { openLink(url) } else { linkAtStart = url } }
         // every email opens in Mail (Dec 21 2026): a Gmail link any screen opens (a task's From, a notice, Claude's memory, a chat's
         // link) goes to the conversation in Mail; anything else, and Gmail when Mail isn't set up, the system opens (MailLinks)
         .environment(\.openURL, OpenURLAction { url in WrittenOpen.open(url, store: store) ? .handled : .systemAction })
@@ -490,7 +504,12 @@ struct RootView: View {
             else if start == nil, store.openBoard == nil, let path = LastBoard.toReopen(store.folder) { store.openBoard = .init(path: path) }
             // the board is gone (renamed or deleted on another device), or another tab came back: the sidebar as always
             if store.openBoard == nil, columns == .detailOnly { columns = .all }
+            started = true
             answerRouter()
+            if let url = linkAtStart {
+                linkAtStart = nil
+                openLink(url)
+            }
             InkBoardMove.runIfNeeded(store)
             TestHooks.run(store)
             RecordingDemo.atStart(store)
@@ -518,6 +537,13 @@ struct RootView: View {
         if url.isFileURL {
             // a PDF opened in Nexus from another app (Files › Share › Nexus, Open in…): Nexus PDF, the file edited where it is
             if PdfOpen.isPDF(url) { NexusPdf.shared.open(url, root: store.folder, scoped: true); return }
+            // a book handed over the same way: into Books, and open
+            if BookPage.opens(url.lastPathComponent) {
+                BookAdd.handed(url, store: store) { rel in
+                    if Device.isPhone { screen = .book(rel, nil, nil) } else { PagePushes.ask(.book(rel, nil, nil)) }
+                }
+                return
+            }
             guard SharedSound.isSound(url) else { return }
             store.openTaskId = nil
             screen = .recordings
@@ -557,6 +583,12 @@ struct RootView: View {
             let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
             if kind == "school" { screen = .school(id) } else { screen = .workstream(id) }
             return
+        case .project(let id)?:
+            // someone wrote to a side project's mailbox (Queries): its page, on the overview that shows them
+            guard store.workstream(id) != nil else { return }
+            SubjectNav.shared.tabs[id] = .overview
+            screen = .subject(id)
+            return
         case .whatsapp?:
             store.toast = .init(message: "WhatsApp chats open in Nexus on the laptop.")
             return
@@ -579,6 +611,24 @@ struct RootView: View {
             return
         default:
             break
+        }
+        // a place: what is open over the page goes first (a task beside the page stays, as when a place is picked in the sidebar;
+        // sheets with words you haven't sent, Capture and Say it, stay up over the place)
+        var place = false
+        if let host = url.host, case .place? = Launcher.link(host) { place = true }
+        let before = screen
+        if place {
+            pendingTab = nil
+            quickOpen = false
+            store.goAnywhere = false
+            if store.taskOpenAs.shown(roomBeside: store.roomBeside) != .side { store.openTaskId = nil }
+        }
+        // the place already picked, under a board or pages opened from it: back to its first page, since `screen` doesn't change
+        defer {
+            if place, let now = screen, now == before {
+                toFirstPage()
+                if Device.isPhone { showOnPhone(now); screen = nil }
+            }
         }
         switch url.host {
         case "task":
@@ -609,6 +659,7 @@ struct RootView: View {
         case "syllabus": if Device.isPhone { screen = .syllabus } else { openOnTop(.syllabus) }
         // nexus://budget: the box for what he just spent
         case "budget": screen = .budget
+        case "books": screen = .books
         case "voice": screen = .voice
         // Your tools, or one of them (the toast when Claude has made one)
         case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
@@ -683,6 +734,7 @@ struct RootView: View {
                     }
                     .overlay(alignment: .trailing) { dockAndFloat(geo.size) }
                     .modifier(TabDropPage(tabs: tabs, place: placeTab))
+                    .environment(\.besideTab, tabs.tab(tabs.beside) != nil)
                 }
             }
         }
@@ -1145,8 +1197,9 @@ struct RootView: View {
     private func openOnTop(_ s: Screen) {
         NavTrace.note("openOnTop \(s), board \(store.openBoard != nil)")
         if CmdClickWatch.take() { openTab(s, front: true); return }
-        // from a board: on top of the pages that were under it, given back when the stack shows again
-        if store.openBoard != nil, !pathUnderBoard.isEmpty, s != screen {
+        // from a board: on top of the pages that were under it (none: the screen's own first page), given back when the stack shows
+        // again. A page pushed while the board stood in the stack's place was dropped (a book's card opened Today, Dec 26 2026).
+        if store.openBoard != nil, boardShown || !pathUnderBoard.isEmpty, s != screen {
             var p = pathUnderBoard
             if let i = p.lastIndex(of: s) { p.removeSubrange((i + 1)...) } else { p.append(s) }
             pathUnderBoard = p
@@ -1200,7 +1253,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .syllabus, .brainHub, .brainTopic, .brainMap: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .syllabus, .brainHub, .brainTopic, .brainMap, .book: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1265,6 +1318,10 @@ struct RootView: View {
         case .studio(let id): return id.isEmpty ? "Studio (launch films, ads and films kept on this device: Studio/)" : "a film, launch film or ad set in Studio (Studio/\(id)/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
+        case .ias: return "IAs (each IA's feedback, words and dates: ia.yaml and ia-docs.json in its folder)"
+        case .latex(let path): return "the LaTeX editor on \(path)"
+        case .books: return "Books (every .epub in the folder; highlights in \(BookPage.notes)/)"
+        case .book(let path, _, _): return "the book \(path)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1484,6 +1541,10 @@ struct RootView: View {
             case .studio(let id): if id.isEmpty { StudioView() } else { StudioOpen(id: id) }
             case .library: LibraryView()
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
+            case .ias: IAsView(go: go)
+            case .latex(let path): LatexView(path: path)
+            case .books: BooksView(go: go)
+            case .book(let path, let mark, let at): BookView(path: path, mark: mark, at: at)
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) }
                 else if id == IntroCourse.id { IntroCoursePage(at: at) }
@@ -1793,7 +1854,8 @@ private extension View {
                         .accessibilityIdentifier("tabs-unfold")
                 }
             }
-            if s != .claude && store.snapshot.isDataFolder {
+            // (a book has Ask Claude in its own bar, about the words picked in it)
+            if s != .claude && !s.isBook && store.snapshot.isDataFolder {
                 ToolbarItem(placement: .topBarTrailing) {
                     let claude = ClaudeChatSession.shared
                     Button {

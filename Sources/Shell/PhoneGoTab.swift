@@ -34,8 +34,8 @@ struct PhoneGoTab: View {
         .refreshable { store.reload() }
         // what More's list read with the folder: the decks (Study's count), the Spanish and English workstreams (Study's links)
         .task(id: store.filesRead) { await StudyLibrary.shared.refreshSoon(store) }
-        .task(id: store.filesRead) { SpanishLibrary.shared.refreshIfChanged(store) }
-        .task(id: store.filesRead) { EnglishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { await SpanishLibrary.shared.refreshSoon(store) }
+        .task(id: store.filesRead) { await EnglishLibrary.shared.refreshSoon(store) }
         // the Claude tile's count: what today's brief says needs you
         .task(id: store.snapshot.loadedAt) { await ClaudeNow.shared.ensure(store) }
     }
