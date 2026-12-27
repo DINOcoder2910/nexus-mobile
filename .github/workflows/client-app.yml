@@ -31,7 +31,8 @@ jobs:
       version: ${{ steps.r.outputs.version }}
       to: ${{ steps.r.outputs.to }}
       link: ${{ steps.r.outputs.link }}
-      on: ${{ steps.r.outputs.on }}
+      jobs: ${{ steps.r.outputs.jobs }}
+      split: ${{ steps.r.outputs.split }}
       what: ${{ steps.r.outputs.what }}
       name: ${{ steps.r.outputs.name }}
     steps:
@@ -40,21 +41,25 @@ jobs:
       - id: r
         env:
           ASKED: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs) || '' }}
-        # (a dispatch gives the runners as text, build.json as a list)
+        # (a dispatch gives the runners as text, build.json as a list. A version to send of the kind packs takes a Mac longer than a run may last, so
+        # two Macs share it: one tries it, the other makes what is sent; `hand` below puts the two together)
         run: |
           if [ -n "$ASKED" ]; then printf '%s' "$ASKED" > asked.json; else cp tools/client-app/build.json asked.json; fi
-          jq -r '"ref=\(.ref)\nversion=\(.version)\nto=\(.to)\nlink=\(.link // "")\nwhat=\(.what // "app")\nname=\(.name // "")\non=\(.on | if type == "string" then fromjson else . end | tojson)"' asked.json >> "$GITHUB_OUTPUT"
+          jq -r '"ref=\(.ref)\nversion=\(.version)\nto=\(.to)\nlink=\(.link // "")\nwhat=\(.what // "app")\nname=\(.name // "")"' asked.json >> "$GITHUB_OUTPUT"
+          jq -r '((.name // "") != "" and .what == "packs") as $two
+            | [.on | if type == "string" then fromjson else . end | .[] | if $two and startswith("macos") then {os: ., part: ("try", "make")} else {os: .} end]
+            | "jobs=\(tojson)\nsplit=\(if any(.[]; .part) then "yes" else "" end)"' asked.json >> "$GITHUB_OUTPUT"
 
   app:
     needs: what
     # (by the result's name, so two apps never stop each other's build and a newer one of the same app takes over)
     concurrency:
-      group: client-app-${{ needs.what.outputs.name || github.ref }}-${{ matrix.os }}
+      group: client-app-${{ needs.what.outputs.name || github.ref }}-${{ matrix.os }}${{ matrix.part && format('-{0}', matrix.part) || '' }}
       cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.what.outputs.on) }}
+        include: ${{ fromJSON(needs.what.outputs.jobs) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     steps:
@@ -76,13 +81,54 @@ jobs:
           TO: ${{ needs.what.outputs.to }}
           SEALED_LINK: ${{ needs.what.outputs.link }}
           READY: ${{ needs.what.outputs.name != '' && '--ready' || '' }}
+          PART: ${{ matrix.part && format('--part {0}', matrix.part) || '' }}
         shell: bash
         # (MSYS_NO_PATHCONV: or Git Bash on Windows reads a key that starts with / as a path)
-        run: MSYS_NO_PATHCONV=1 node tools/client-ci.mjs run --what "$WHAT" --version "$VERSION" --to "$TO" --link "$SEALED_LINK" --out sealed.bin $READY
-      - if: always()
+        run: MSYS_NO_PATHCONV=1 node tools/client-ci.mjs run --what "$WHAT" --version "$VERSION" --to "$TO" --link "$SEALED_LINK" --out sealed.bin $READY $PART
+      # (what is sealed can't be read here, so a half that went well says so beside it)
+      - if: matrix.part
+        run: touch ok
+      - if: always() && matrix.part
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.what.outputs.name }}-macos-${{ matrix.part }}
+          path: |
+            sealed.bin
+            ok
+          retention-days: 1
+          if-no-files-found: ignore
+      - if: always() && !matrix.part
         uses: actions/upload-artifact@v4
         with:
           name: ${{ needs.what.outputs.name != '' && format('{0}-{1}', needs.what.outputs.name, runner.os == 'macOS' && 'macos' || 'windows') || format('sealed-{0}', matrix.os) }}
           path: sealed.bin
           retention-days: ${{ needs.what.outputs.name != '' && 30 || 1 }}
+          if-no-files-found: ignore
+
+  # the Mac's two halves as one result, under the name a whole run's has: what was made when both went well, else why not, from the half that
+  # failed. A half that was stopped left nothing to say, and then neither does this.
+  hand:
+    needs: [what, app]
+    if: always() && needs.what.outputs.split != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: "${{ needs.what.outputs.name }}-macos-try", path: try }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: "${{ needs.what.outputs.name }}-macos-make", path: make }
+      - run: |
+          from=
+          if [ -f try/ok ] && [ -f make/ok ]; then from=make
+          elif [ ! -f try/ok ] && [ -f try/sealed.bin ]; then from=try
+          elif [ ! -f make/ok ] && [ -f make/sealed.bin ]; then from=make
+          fi
+          if [ -n "$from" ]; then mv "$from/sealed.bin" sealed.bin; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.what.outputs.name }}-macos
+          path: sealed.bin
+          retention-days: 30
           if-no-files-found: ignore
