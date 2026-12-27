@@ -113,6 +113,22 @@ class LatexTests: XCTestCase {
         XCTAssertTrue(together("Yak", "leak"), "the second tap didn't put the cursor where it was: \(holds("Yak").label)")
         shot("typing-again")
 
+        // maths by eye (Dec 28 2026): a tap on the equation opens it as it looks, the keyboard types in it, and its source follows
+        let maths = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Equation V = x'")).firstMatch
+        XCTAssertTrue(maths.waitForExistence(timeout: 10), "the equation isn't on the page")
+        maths.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "a tap on the equation brought no keyboard")
+        sleep(1)
+        app.typeText("y")
+        shot("maths")
+        // (an iPhone hides the source under it at first)
+        let code = web.buttons["Show the code under it"].firstMatch
+        if code.exists { code.tap() }
+        XCTAssertTrue(holds("xy").exists || holds("yx").exists, "the letter typed in the equation isn't in its source")
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
+        shot("maths-source")
+        XCTAssertFalse(web.staticTexts.matching(NSPredicate(format: "label CONTAINS 'xy'")).firstMatch.exists, "Backspace in the equation did nothing")
+
         // straight back: the last word is saved on the way out
         app.navigationBars.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label IN {'Back', 'Maths IA'}")).firstMatch.tap()
         XCTAssertTrue(web.waitForNonExistence(timeout: 10), "Back didn't leave the editor")
