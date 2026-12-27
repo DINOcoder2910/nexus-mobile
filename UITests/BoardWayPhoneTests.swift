@@ -54,7 +54,8 @@ final class BoardWayPhoneTests: XCTestCase {
         sleep(1)
         shot("phone-way-focus" + name)
         menu("Focus")
-        app.windows.firstMatch.pinch(withScale: 0.3, velocity: -2)
+        // on a card: a pinch in starts at its element's corners, and the window's lie on the bars, which leaves the board one finger
+        card.pinch(withScale: 0.3, velocity: -2)
         sleep(1)
         XCTAssertTrue(far("Oxidation states").waitForExistence(timeout: 6), "no titles zoomed out")
         shot("phone-way-titles" + name)

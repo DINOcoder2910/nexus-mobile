@@ -79,6 +79,7 @@ enum SmallerPicture {
     private static func tried(_ img: CGImage, _ was: Smaller.Planes, _ q: Int, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer] = []) throws -> (data: Data, same: Bool) {
         let d = try encoded(img, Double(q) / 100, to, props, bright)
         TestHooks.smallerNote("q\(q): \(d.count) B, table \(Smaller.JpegHead(d)?.quality ?? -1)")
+        if q == 77, !bright.isEmpty { TestHooks.smallerNote(apart(img, was, q, to, props, bright)) }
         if to == .jpeg, let h = Smaller.JpegHead(d), h.quality < Smaller.floor { return (d, false) }
         guard let s = CGImageSourceCreateWithData(d as CFData, nil), let back = planes(try decoded(s), whole: was.whole) else { return (d, false) }
         let alike = was.same(as: back)
@@ -86,6 +87,29 @@ enum SmallerPicture {
         func bands(_ y: [UInt8]) -> [Int] { (0..<8).map { i in let part = y[y.count * i / 8..<y.count * (i + 1) / 8]; return part.reduce(0) { $0 + Int($1) } / max(1, part.count) } }
         TestHooks.smallerNote("q\(q) same \(alike), light \(Smaller.alike(was.w, was.h, was.y, back.y)), bands \(bands(was.y))/\(bands(back.y))")
         return (d, alike)
+    }
+
+    /// For the UI check, when an HDR photo doesn't measure as the same: the copy written with and without the photo's details and its
+    /// layer, and what is read back of each (its size, colours, and the light of a 4 x 4 grid), to tell which of them it is.
+    private static func apart(_ img: CGImage, _ was: Smaller.Planes, _ q: Int, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer]) -> String {
+        func grid(_ p: Smaller.Planes) -> [Int] {
+            (0..<16).map { (i: Int) -> Int in
+                var sum = 0, n = 0
+                for y in stride(from: p.h * (i / 4) / 4, to: p.h * (i / 4 + 1) / 4, by: 3) {
+                    for x in stride(from: p.w * (i % 4) / 4, to: p.w * (i % 4 + 1) / 4, by: 3) { sum += Int(p.y[y * p.w + x]); n += 1 }
+                }
+                return sum / max(1, n)
+            }
+        }
+        func kind(_ i: CGImage) -> String { "\(i.width)x\(i.height), \(i.bitsPerPixel) bits, alpha \(i.alphaInfo.rawValue), \(i.colorSpace?.name as String? ?? "?")" }
+        var out = "source \(kind(img)), grid \(grid(was))"
+        let ways: [(String, [CFString: Any], [Layer])] = [("bare", [:], []), ("details", props, []), ("layer", [:], bright)]
+        for (name, p, l) in ways + [("layer, progressive", [:], bright)] {
+            guard let d = try? encoded(img, Double(q) / 100, to, p, l, progressive: name == "layer, progressive" ? true : nil), let s = CGImageSourceCreateWithData(d as CFData, nil),
+                  let i = try? decoded(s), let back = planes(i, whole: was.whole), back.w == was.w, back.h == was.h else { out += "; \(name): unread"; continue }
+            out += "; \(name): \(d.count) B, \(kind(i)), same \(was.same(as: back)), grid \(grid(back))"
+        }
+        return out
     }
 
     /// the best no bigger than `most`; a picture with see-through parts stays a PNG
@@ -184,14 +208,15 @@ enum SmallerPicture {
         return i
     }
     /// with the photo's own details (how it turns, when and where it was taken); its colour profile goes with the picture
-    static func encoded(_ img: CGImage, _ quality: Double, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer] = []) throws -> Data {
+    static func encoded(_ img: CGImage, _ quality: Double, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer] = [], progressive: Bool? = nil) throws -> Data {
         let out = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(out, to.identifier as CFString, 1, nil) else { throw Failure("The smaller picture couldn’t be written.") }
         var o = props
         o[kCGImageDestinationLossyCompressionQuality] = quality
         if to == .jpeg {
             var j = (o[kCGImagePropertyJFIFDictionary] as? [CFString: Any]) ?? [:]
-            j[kCGImagePropertyJFIFIsProgressive] = true
+            // (never with a layer: a progressive copy with a gain map read back with a quarter of its picture black, in the UI check)
+            j[kCGImagePropertyJFIFIsProgressive] = progressive ?? bright.isEmpty
             o[kCGImagePropertyJFIFDictionary] = j
         }
         CGImageDestinationAddImage(dest, img, o as CFDictionary)

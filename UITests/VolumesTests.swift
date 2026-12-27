@@ -65,7 +65,8 @@ class VolumesTests: XCTestCase {
         let home = app.descendants(matching: .any)["settings-smarthome"].firstMatch
         app.openSettingsSection("smarthome")
         if !app.navigationBars["Smart home"].firstMatch.waitForExistence(timeout: 5), home.exists { home.tap() }
-        XCTAssertTrue(app.textFields["smarthome-key-id"].firstMatch.waitForExistence(timeout: 10), "Smart home didn't open")
+        // (not the key's box: with no lights yet it is below the fold on the iPhone, and the list builds only the rows on screen)
+        XCTAssertTrue(app.navigationBars["Smart home"].firstMatch.waitForExistence(timeout: 10), "Smart home didn't open")
     }
 
     /// a slider moved, an app muted and heard again, the laptop muted, the switch

@@ -182,7 +182,8 @@ struct StudioLanguages: View {
             VStack(alignment: .leading, spacing: 4) {
                 title("Said in \(StudioTongues.name(wish))")
                 small(model.canWrite ? "Press a time to go there, or the words to change them or the voice." : "Press a time to go there.")
-                LazyVStack(alignment: .leading, spacing: 0) {
+                // (a plain stack: in a lazy one, after a line's box and the keyboard went, the iPhone lost the next tap on Take back)
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(all) { l in line(l, wish, e) }
                 }
             }

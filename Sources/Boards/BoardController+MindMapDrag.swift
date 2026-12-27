@@ -40,9 +40,8 @@ extension BoardController {
     func mapPanned(_ g: UIPanGestureRecognizer) {
         switch g.state {
         case .began:
-            let z: CGFloat = canvas.zoomScale, t: CGPoint = g.translation(in: canvas), now: CGPoint = boardPoint(g)
-            beginMapDrag(at: CGPoint(x: now.x - t.x / z, y: now.y - t.y / z))
-            moveMapDrag(to: now)
+            beginMapDrag(at: panStart(g))
+            moveMapDrag(to: boardPoint(g))
         case .changed: moveMapDrag(to: boardPoint(g))
         case .ended: endMapDrag(at: boardPoint(g), keep: true)
         default: endMapDrag(at: boardPoint(g), keep: false)

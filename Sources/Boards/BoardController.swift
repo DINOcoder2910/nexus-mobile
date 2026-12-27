@@ -135,6 +135,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// The stroke you wrote last (board coordinates) and when: the tutor's point and ask (circle something, then ask about "this").
     var lastStroke: (box: CGRect, at: Date, asked: Bool)?
     var drag: Drag?
+    /// where the finger that may drag a thing came down, on the board (panStart)
+    var panDown: CGPoint?
     // typing (BoardController+Writing.swift)
     var writing: WritingSession?
     var pushedBottom: [String: CGFloat] = [:]

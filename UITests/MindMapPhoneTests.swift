@@ -29,6 +29,12 @@ final class MindMapPhoneTests: XCTestCase {
         if !hand.isSelected { hand.tap() }
     }
 
+    /// A new simulator's first keyboard puts its "Speed up your typing" page over what is under it.
+    func pastKeyboardTip() {
+        let tip = app.buttons["Continue"].firstMatch
+        if tip.waitForExistence(timeout: 2) { tip.tap() }
+    }
+
     func testAddABranch() {
         open()
         shot("phone-map-board")
@@ -40,6 +46,7 @@ final class MindMapPhoneTests: XCTestCase {
         let box = app.textViews["map-words"].firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 6), "+ opened nothing to type in")
         box.typeText("Shape")
+        pastKeyboardTip()
         shot("phone-map-typing")
         app.buttons["map-type-done"].firstMatch.tap()
         XCTAssertTrue(node("Shape").waitForExistence(timeout: 5), "the new branch isn't there")
@@ -55,6 +62,7 @@ final class MindMapPhoneTests: XCTestCase {
         let box = app.textViews["map-words"].firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 8), "its root isn't open for typing")
         box.typeText("Acids\nStrong")
+        pastKeyboardTip()
         app.buttons["map-type-done"].firstMatch.tap()
         XCTAssertTrue(node("Strong").waitForExistence(timeout: 5))
         shot("phone-map-dark-new")

@@ -82,7 +82,8 @@ final class SourceCardsPadTests: XCTestCase {
         XCTAssertTrue(app.textFields["card-title"].firstMatch.waitForExistence(timeout: 10), "the card didn't open for the note")
         sleep(1)
         shot("pad-sources-note")
-        el("card-edit-close").coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.6)).tap()
+        // (beside the card and above the keyboard, whose Tab key is at 0.6)
+        el("card-edit-close").coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.4)).tap()
         XCTAssertTrue(app.textFields["card-title"].firstMatch.waitForNonExistence(timeout: 6))
         // the third moment is on the card: 4:32 and then the note's own, a few seconds on
         let times = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'src-time'"))
@@ -133,8 +134,14 @@ final class SourceCardsPadTests: XCTestCase {
     func testTheBookOpens() {
         open()
         press(el("src-paper"), "the book")
-        XCTAssertTrue(el("board-card", "Redox reactions").waitForNonExistence(timeout: 10), "the board stayed")
-        sleep(2)
+        let back = app.buttons["book-to-board"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 15), "the book didn't open over the board")
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "the reader isn't there")
+        sleep(3)
         shot("pad-sources-book")
+        back.tap()
+        XCTAssertTrue(el("src-play", "Play Redox").waitForExistence(timeout: 10), "Back didn't come to the board")
+        sleep(1)
+        shot("pad-sources-book-back")
     }
 }

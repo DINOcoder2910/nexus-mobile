@@ -74,7 +74,7 @@ class QueriesTests: XCTestCase {
 
     func waitNote(_ words: String) {
         let n = app.staticTexts.matching(NSPredicate(format: "identifier == 'query-note' AND label CONTAINS %@", words)).firstMatch
-        XCTAssertTrue(n.waitForExistence(timeout: 10), "the bar doesn't say \(words)")
+        XCTAssertTrue(n.waitForExistence(timeout: 10), "the bar doesn't say \(words): it says '\(note().exists ? note().label : "nothing")', keyboard up \(app.keyboards.firstMatch.exists), call form open \(el("query-call-save").exists)")
     }
 
     func testQueries() {
@@ -134,6 +134,13 @@ class QueriesTests: XCTestCase {
         minutes.tap()
         // (Return puts the number pad away: it covers Add to the log on the iPad, and the sheet is already at its end)
         minutes.typeText("12\n")
+        // (the iPhone's number pad has no Return: drag down past it, which puts it away)
+        let pad = app.keyboards.firstMatch
+        if pad.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.3))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.98)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(pad.waitForNonExistence(timeout: 5), "the number pad stayed up")
         press("query-call-save")
         waitNote("Logged a call")
         XCTAssertTrue(el("query-status").label.contains("Called today"), "her status: \(el("query-status").label)")

@@ -64,9 +64,19 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         quietCanvasMenus()
     }
 
-    func boardPoint(_ g: UIGestureRecognizer) -> CGPoint {
-        let p = g.location(in: canvas), z = canvas.zoomScale
+    func boardPoint(_ g: UIGestureRecognizer) -> CGPoint { boardPoint(g.location(in: canvas)) }
+
+    private func boardPoint(_ p: CGPoint) -> CGPoint {
+        let z = canvas.zoomScale
         return CGPoint(x: p.x / z - offset.x, y: p.y / z - offset.y)
+    }
+
+    /// Where a drag began: where the finger came down. A pan's own translation leaves out the way it went before it was told from a tap,
+    /// so a thing moved by it trails the finger, or stays put in a quick drag.
+    func panStart(_ g: UIPanGestureRecognizer) -> CGPoint {
+        if let panDown { return panDown }
+        let t = g.translation(in: canvas), z = canvas.zoomScale, now = boardPoint(g)
+        return CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
@@ -97,6 +107,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         // a resting palm is a big touch: never a tap on the board
         if g.name == "tap", touch.type == .direct, touch.majorRadius > BoardController.palmRadius { return false }
         if g.name == "cardLift" { return cardLifts(touch) }
+        if g.name == "itemPan", g.numberOfTouches == 0 { panDown = boardPoint(touch.location(in: canvas)) }
         return true
     }
 
@@ -106,9 +117,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         guard g.name == "itemPan", let pan = g as? UIPanGestureRecognizer else { return true }
         if links.mode { return linkPanShouldBegin(pan) }
         let z = canvas.zoomScale
-        let t = pan.translation(in: canvas)
-        let now = boardPoint(pan)
-        let start = CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
+        let start = panStart(pan)
         if let arrow = arrowPanShouldBegin(start) { return arrow } // BoardController+ArrowMaking.swift
         if let section = sectionPanShouldBegin(start) { return section } // BoardController+Sections.swift
         guard !readOnly, let id = selected, let it = content.items.first(where: { $0.id == id }) else { return false }
@@ -199,9 +208,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         switch g.state {
         case .began:
             guard let id = selected, let it = content.items.first(where: { $0.id == id }) else { return }
-            let t = g.translation(in: canvas)
-            let now = boardPoint(g)
-            let start = CGPoint(x: now.x - t.x / z, y: now.y - t.y / z)
+            let start = panStart(g)
             let b = box(of: it)
             let resize = it.type != "pdf" && hypot(start.x - (b.maxX + 4 / z), start.y - (b.maxY + 4 / z)) < 24 / z
             if !resize, BoardCards.isCard(it) || BoardOnBoard.isBoard(it) { beginCardMove(it, grab: start, finger: g.location(in: view)); return }
@@ -211,8 +218,8 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         case .changed:
             if cards.move != nil { moveCard(to: g.location(in: view)); return }
             guard let d = drag, let i = content.items.firstIndex(where: { $0.id == d.id }) else { return }
-            let t = g.translation(in: canvas)
-            let (dx, dy) = linedUp(Double(t.x / z), Double(t.y / z), can: d.resize ? BoardController.sizedSides(d.start) : .all)
+            let now = boardPoint(g), from = panStart(g)
+            let (dx, dy) = linedUp(Double(now.x - from.x), Double(now.y - from.y), can: d.resize ? BoardController.sizedSides(d.start) : .all)
             content.items[i] = d.resize ? resized(d, dx, dy) : d.start.with("x", .number(d.start.x + dx)).with("y", .number(d.start.y + dy))
             if !d.resize { moveLanding(dx: dx, dy: dy) }
             if !d.resize, d.start.type == "pdf" { movePageBlocks(of: d.id, from: d.before.0, dx: dx, dy: dy) }

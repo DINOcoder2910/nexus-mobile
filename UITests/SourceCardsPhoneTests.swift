@@ -64,7 +64,15 @@ final class SourceCardsPhoneTests: XCTestCase {
     /// The book stands on the board, so Back is the board again.
     func testTheBookAndBack() {
         open()
-        press(el("src-paper"), "the book")
+        // the book is the last card, under the screen's foot
+        let book = el("src-paper"), window = app.windows.firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 10), "no book on the board")
+        for _ in 0..<5 where book.frame.midY > window.frame.height * 0.6 {
+            let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.72))
+            from.press(forDuration: 0.02, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.35)), withVelocity: .default, thenHoldForDuration: 0.3)
+            sleep(1)
+        }
+        press(book, "the book")
         let back = app.buttons["book-to-board"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 15), "the book didn't open over the board")
         sleep(2)
