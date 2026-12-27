@@ -22,9 +22,12 @@ extension BoardController {
             a.accessibilityIdentifier = key
             return a
         }
-        var first: [UIMenuElement] = []
+        let inBrain: Bool = n.map { $0.path.hasPrefix("brain/") && !$0.id.isEmpty } ?? false
+        // (the menu shows its first three beside each other, the rest behind its arrow)
+        var first: [UIMenuElement] = [
+            row(inBrain ? "Open the card" : "Open the note", inBrain ? "note.text" : "doc.text", "card-open", off: gone) { $0.openCardNote(id) },
+        ]
         if !readOnly {
-            // (the menu shows its first three beside each other, the rest behind its arrow)
             first.append(row("Edit", "pencil", "card-edit-it", off: gone) { $0.openCardEditor(id) })
             let now: String? = it.string("color")
             var colours: [UIMenuElement] = []
@@ -40,8 +43,6 @@ extension BoardController {
             first.append(UIMenu(title: "Colour…", image: UIImage(systemName: "paintpalette"), children: colours))
             first.append(row(folded ? "Unfold" : "Fold to its title", folded ? "chevron.down" : "chevron.up", "card-fold") { $0.foldCard(id) })
         }
-        let inBrain: Bool = n.map { $0.path.hasPrefix("brain/") && !$0.id.isEmpty } ?? false
-        first.append(row(inBrain ? "Open the card" : "Open the note", inBrain ? "note.text" : "doc.text", "card-open", off: gone) { $0.openCardNote(id) })
         first.append(row("On these boards…", "rectangle.on.rectangle", "card-boards", off: gone) { b in
             // (the menu that is closing goes first)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { b.showCardBoards(id, at: b.cardFoot(id)) }

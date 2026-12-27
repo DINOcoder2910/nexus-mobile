@@ -76,7 +76,7 @@ struct CardPageSide: View {
         let lit = Text(cut.name).foregroundColor(Kit.ink).bold()
         return Button { open(m) } label: {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: LinkLook.icon(m.kind == .card ? "note" : m.kind == .day ? "calendar" : m.kind.rawValue)).font(.system(size: 14)).foregroundStyle(Kit.muted).frame(width: 20).padding(.top, 2)
+                Image(systemName: LinkLook.icon(m.kind == .card ? "note" : m.kind.rawValue)).font(.system(size: 14)).foregroundStyle(Kit.muted).frame(width: 20).padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(m.kind == .day ? TableDay.words(today: store.today)(m.title) : m.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2)

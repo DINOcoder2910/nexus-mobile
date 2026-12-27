@@ -56,7 +56,8 @@ final class CardPagePhoneTests: XCTestCase {
         XCTAssertTrue(hand.waitForExistence(timeout: 8), "no hand among the tools")
         if !hand.isSelected { hand.tap() }
         card.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 22)).press(forDuration: 1)
-        let row = app.buttons["Open the card"].firstMatch
+        // (a row of this menu is a menu item, not a button)
+        let row = app.descendants(matching: .any)["card-open"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "a card's menu has no Open the card")
         row.tap()
         XCTAssertTrue(app.buttons["card-tag-Book"].firstMatch.waitForExistence(timeout: 15), "the card's page didn't open over the board")

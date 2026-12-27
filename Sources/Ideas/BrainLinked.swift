@@ -24,6 +24,7 @@ enum LinkLook {
         case "idea": return "lightbulb"
         case "brain": return "sparkles"
         case "mail": return "envelope"
+        case "day": return "calendar"
         case "file": return "doc"
         default: return "link"
         }

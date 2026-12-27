@@ -69,7 +69,9 @@ final class CardPageTests: XCTestCase {
         find.typeText("Question")
         press("tag-make", "a new tag isn't offered")
         XCTAssertTrue(app.buttons["card-tag-Question"].firstMatch.waitForExistence(timeout: 10), "the new tag isn't on the card")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        // (beside the popover: the keyboard is over the page's foot)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.4)).tap()
+        XCTAssertTrue(find.waitForNonExistence(timeout: 8), "the tags didn't close")
         press("prop-add", "no + Property")
         let name = app.textFields["prop-new-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 8), "a new property has no name")

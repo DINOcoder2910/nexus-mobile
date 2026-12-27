@@ -42,6 +42,18 @@ final class CardBackendTests: XCTestCase {
         XCTAssertEqual(names["cards"]?.array?.count, 2)
     }
 
+    /// A board's cards come with their notes' words, one by its path and one by its id after the file was renamed.
+    func testABoardsCardsHaveTheirWords() throws {
+        let items = [
+            BoardItem(id: "a", type: "card", x: 0, y: 0, fields: [("src", .string("../../../brain/2026-12-20 Dune.md")), ("card", .string("c1"))]),
+            BoardItem(id: "b", type: "card", x: 0, y: 0, fields: [("src", .string("../../../brain/2026-12-21 Its old name.md")), ("card", .string("c2"))]),
+        ]
+        let notes = try SharedBackend.shared.cardNotes(items, board: "notebooks/Books/Reading.board", folder: root)
+        XCTAssertEqual(notes.map(\.title), ["Dune", "Leaching"])
+        XCTAssertTrue(notes.first?.text.hasPrefix("Sand and") == true)
+        XCTAssertEqual(notes.last?.text.trimmingCharacters(in: .whitespacesAndNewlines), "Acid on ore.")
+    }
+
     func testAChangeAndItsUndo() throws {
         let before = file("brain/2026-12-21 Leaching.md")
         let set = try run(.set(["c1", "c2"], addTags: ["Book"], props: [("Status", .string("To read"))]))

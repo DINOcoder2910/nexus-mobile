@@ -28,7 +28,7 @@ final class CardsPagePhoneTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label == %@", "table-column-head-\(column)", says)).firstMatch
     }
     func open(_ tag: String, _ more: [String] = []) {
-        app.launchArguments = ["-NexusTestCardLibrary", "-NexusTestCardsPage", tag] + more
+        app.launchArguments = ["-NexusTestCardLibrary", "-NexusTestSlowToast", "-NexusTestCardsPage", tag] + more
         app.launch()
         XCTAssertTrue(app.buttons["cards-new"].firstMatch.waitForExistence(timeout: 40), "the library didn't open")
     }
@@ -77,7 +77,9 @@ final class CardsPagePhoneTests: XCTestCase {
         XCTAssertTrue(app.textFields["tag-find"].firstMatch.waitForExistence(timeout: 8), "the tags didn't open")
         shot("cards-phone-tags-light")
         app.buttons.matching(identifier: "tag-row").matching(NSPredicate(format: "label CONTAINS 'Experiment'")).firstMatch.tap()
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        // (over the sheet, but under the camera's island, which takes a tap itself)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+        XCTAssertTrue(app.textFields["tag-find"].firstMatch.waitForNonExistence(timeout: 8), "the tags didn't close")
         press("cards-toast-undo", "no Undo")
         press("cards-more", "no menu")
         press("cards-select", "no Select")

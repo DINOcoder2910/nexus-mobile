@@ -31,8 +31,15 @@ class CardMentionTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-NexusTestCardMentions"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.answerIfAsked()
         XCTAssertTrue(card.waitForExistence(timeout: 40), "the board opened without its card")
         wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'comes first'"), evaluatedWith: card)], timeout: 15)
+        if phone {
+            // a finger draws on an iPhone's board until the hand is picked (a tap on the tool in hand opens its sheet)
+            let hand = app.buttons["phone-tool-hand"].firstMatch
+            XCTAssertTrue(hand.waitForExistence(timeout: 8), "no hand among the tools")
+            if !hand.isSelected { hand.tap() }
+        } else { app.putSidebarAway() }
         sleep(1) // the titles, read when the first chip is drawn
     }
 

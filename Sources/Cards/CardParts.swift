@@ -67,10 +67,15 @@ extension View {
 
 private struct CardPopBox<Inside: View>: View {
     let inside: Inside
+    /// how tall what is inside is: a popover is that tall, so its last line isn't cut (past 600 points it scrolls)
+    @State private var tall: CGFloat = 420
     var body: some View {
-        ScrollView { inside.padding(16).frame(maxWidth: .infinity, alignment: .leading) }
+        ScrollView {
+            inside.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
+        }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(minWidth: 300, idealWidth: 330, minHeight: 200, idealHeight: 420)
+            .frame(minWidth: 300, idealWidth: 330, minHeight: 200, idealHeight: min(600, max(200, tall)))
             .background(Kit.paper)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
