@@ -68,10 +68,11 @@ class LearnUniTests: XCTestCase {
         openFirstLesson("python learn", "programming-in-python", "Values, names and expressions")
         let run = app.webViews.buttons.matching(NSPredicate(format: "label == 'Run'")).firstMatch
         XCTAssertTrue(run.waitForExistence(timeout: 20), "no Run beside the program")
-        XCTAssertFalse(webText("It printed").exists, "nothing has run yet")
+        // (the word over the output alone: the lesson's own sentences say "It printed 9" too)
+        let ran = app.webViews.staticTexts.matching(NSPredicate(format: "label ==[c] 'It printed'")).firstMatch
+        XCTAssertFalse(ran.exists, "nothing has run yet")
         for _ in 0..<6 where !(run.isHittable && run.frame.maxY < app.frame.height * 0.75) { app.webViews.firstMatch.swipeUp(velocity: .slow) }
         run.tap()
-        let ran = webText("It printed")
         XCTAssertTrue(ran.waitForExistence(timeout: 120), "the program didn't run: \(webText("Python").exists ? webText("Python").label : "")")
         XCTAssertTrue(webText("86400").exists, "what it printed")
         shot("python-ran")
