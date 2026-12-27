@@ -152,7 +152,7 @@ struct BillEditor: View {
     @ViewBuilder private var totals: some View {
         let s = draft.sums
         if s.off > 0 || s.taxed > 0 {
-            sum("Before that", s.sub)
+            sum("Subtotal", s.sub)
             if s.off > 0 { sum("Discount", -s.off) }
             if s.taxed > 0 { sum(draft.taxLabel.isEmpty ? "Tax" : draft.taxLabel, s.taxed) }
         }
