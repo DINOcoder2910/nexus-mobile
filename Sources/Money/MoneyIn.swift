@@ -107,14 +107,17 @@ struct MoneyInSection: View {
         let key = e["venture"]?.string ?? ""
         let name = ventures.first { $0.key == key }?.name ?? key
         let said = e["what"]?.string ?? ""
+        // (one an invoice logged names no venture; it goes with its payment, on the invoice)
+        let under = [Apps.short(e["date"]?.string), name].filter { !$0.isEmpty }.joined(separator: ", ")
+        let billed = !(e["bill"]?.string ?? "").isEmpty
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(said.isEmpty ? name : said).font(.nx(.callout)).foregroundStyle(Kit.ink)
-                Text(said.isEmpty ? Apps.short(e["date"]?.string) : "\(Apps.short(e["date"]?.string)), \(name)").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                Text(said.isEmpty ? Apps.short(e["date"]?.string) : under).font(.nx(.footnote)).foregroundStyle(Kit.muted)
             }
             Spacer(minLength: 8)
             Text(Self.words(e)).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink).monospacedDigit()
-            if store.snapshot.readOnlyReason == nil {
+            if store.snapshot.readOnlyReason == nil && !billed {
                 Button { takeOff(e) } label: {
                     Image(systemName: "xmark").font(.nx(.caption, .medium)).foregroundStyle(Kit.faint).frame(width: 36, height: 40).contentShape(Rectangle())
                 }
