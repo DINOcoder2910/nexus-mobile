@@ -54,7 +54,7 @@ class CompactTests: XCTestCase {
         open("tasks", until: "task-days")
         shot("tasks")
         low("task-days", 145)
-        let title = app.staticTexts["Tasks"].allElementsBoundByIndex.map(\.frame).filter { $0.height > 26 }.map(\.minY).min() ?? 0
+        let title = app.staticTexts.matching(identifier: "Tasks").allElementsBoundByIndex.map(\.frame).filter { $0.height > 26 }.map(\.minY).min() ?? 0
         XCTAssertLessThan(title, el("tasks-sum").frame.minY, "something stands over the title")
         if !phone {
             el("view-list").tap()

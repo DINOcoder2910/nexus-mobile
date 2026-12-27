@@ -224,6 +224,7 @@ class Judge:
         for f in os.listdir(STANDINS):
             if f.endswith('.swift'):
                 self.stood_in.update(re.findall(r'^(?:@\w+ )*(?:public |open )(?:final )?(?:struct|class|enum|protocol|typealias) ([A-Z]\w*)', read(STANDINS, f), re.M))
+        self.of_tests = names_in([read(STANDINS, 'XCTest.swift')])[0]  # what XCTest's stand-in has, whichever type has it
         self.lines = {f: t.split('\n') for f, t in sources.items()}
         known = os.path.join(HERE, 'known.txt')
         self.known = set(open(known).read().split()) if os.path.exists(known) else set()
@@ -256,6 +257,8 @@ class Judge:
         m = MEMBER.match(message)
         if m:
             kind, member = m[1], m[2]
+            if kind in ('XCUIElement', 'XCUIElementQuery') and member in self.of_tests:
+                return False                           # an element's word asked of a query, or the other way round
             types = set(re.findall(r'[A-Za-z_]\w*', kind)) - self.stood_in
             if types & self.orphans(f):
                 return True
