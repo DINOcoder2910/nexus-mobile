@@ -33,7 +33,7 @@ struct SeasonView: View {
             }
         }
         .padding(.horizontal, inset)
-        .padding(.vertical, upright ? 10 : 12)
+        .padding(.vertical, upright ? 13 : 17)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background { SeasonWash() }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -463,7 +463,7 @@ private struct SeasonUpright: View {
             }
             if let u = season.undated {
                 SeasonWork(gate: u, opened: $opened)
-                    .padding(.top, 12)
+                    .padding(.top, 15)
                     .padding(.leading, 5)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("apps-undated")

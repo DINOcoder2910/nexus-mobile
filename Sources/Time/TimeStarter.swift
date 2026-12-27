@@ -14,13 +14,13 @@ struct TimeStage<Dial: View, What: View>: View {
     @ViewBuilder let what: () -> What
 
     var body: some View {
-        let shape = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 28)) : AnyLayout(VStackLayout(alignment: .center, spacing: 12))
+        let shape = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 28)) : AnyLayout(VStackLayout(alignment: .center, spacing: 16))
         shape {
-            VStack(spacing: 8) { dial() }
-            VStack(alignment: .leading, spacing: 8) { what() }
+            VStack(spacing: 10) { dial() }
+            VStack(alignment: .leading, spacing: 10) { what() }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, wide ? 16 : 12)
+        .padding(.vertical, wide ? 20 : 15)
         .padding(.horizontal, wide ? 26 : 16)
         .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)

@@ -54,21 +54,21 @@ struct ExamRoadView: View {
                     calendar(s)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 14) {
                     side
                     calendar(s)
                 }
             }
         }
         .padding(.horizontal, CGFloat(s.pad))
-        .padding(.top, 12)
+        .padding(.top, 16)
         ExamRoadLine(placed: placed, today: today, width: look.width, pad: CGFloat(s.pad), open: open)
     }
 
     // MARK: the heading and the subjects
 
     private var side: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             heading.padding(.horizontal, 6)
             VStack(spacing: 0) {
                 ForEach(rows) { r in
@@ -156,7 +156,7 @@ struct ExamRoadView: View {
             months(s)
         }
         .padding(.horizontal, CGFloat(s.inset))
-        .padding(.vertical, 4)
+        .padding(.vertical, 7)
         .background(ExamSky.ground.opacity(s.beside ? 0.3 : 0.42), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("road-calendar")

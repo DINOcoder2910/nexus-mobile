@@ -21,7 +21,7 @@ struct BrainBandView: View {
     let keep: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Device.isPhone ? 6 : 8) {
+        VStack(alignment: .leading, spacing: Device.isPhone ? 8 : 10) {
             head
             if !small && kept > 0 && clusters?.isEmpty != true {
                 BrainSky(clusters: clusters ?? [], on: $on)
@@ -29,7 +29,7 @@ struct BrainBandView: View {
             }
         }
         .padding(.horizontal, Device.isPhone ? 14 : 22)
-        .padding(.vertical, Device.isPhone ? 10 : 12)
+        .padding(.vertical, Device.isPhone ? 12 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(BrainWash())
         .clipShape(RoundedRectangle(cornerRadius: Device.isPhone ? 20 : 26, style: .continuous))

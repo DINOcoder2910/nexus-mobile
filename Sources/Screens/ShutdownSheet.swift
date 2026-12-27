@@ -32,7 +32,7 @@ struct EveningShutdownSheet: View {
         let e = Evening(store: store, cal: cal)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 20) {
                     EveningSky(e: e, width: width, carry: $carry, moved: moved.count, shut: { shutDown(e) }, reopen: reopen, undo: undo, open: open)
                     onYourMind
                     EveningCheckIn(day: e.today, left: e.left.map(\.text))
@@ -301,7 +301,7 @@ struct EveningSky: View {
     }
 
     private func up(_ colours: SkyColours) -> some View {
-        VStack(alignment: .leading, spacing: phone ? 14 : 16) {
+        VStack(alignment: .leading, spacing: phone ? 20 : 22) {
             top(colours)
             ZStack {
                 // a new sky, so the moon comes up where the sun went down
@@ -311,7 +311,7 @@ struct EveningSky: View {
             .frame(height: phone ? 70 : 86)
         }
         .padding(.horizontal, inset)
-        .padding(.top, phone ? 14 : 16)
+        .padding(.top, phone ? 16 : 20)
         .background { SkyBack(colours: colours, stars: e.closed) }
     }
 

@@ -53,14 +53,14 @@ struct LookAlikesCard: View {
             }
             ForEach([p.a, p.b]) { t in
                 TaskRow(task: t, swipes: .none, testId: "look-alike-task")
-                    .padding(.horizontal, 10).padding(.vertical, Device.isPhone ? 2 : 0)
+                    .padding(.horizontal, 10).padding(.vertical, Device.isPhone ? 3 : 2)
                     .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
             }
             Text("Merged it will have: " + will(p))
                 .font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
                 .accessibilityIdentifier("look-alike-will")
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
+        .padding(12)
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
         // a container's id is taken by everything inside it unless it contains them (docs/ci-lessons.md)
         .accessibilityElement(children: .contain)
