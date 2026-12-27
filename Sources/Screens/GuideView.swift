@@ -62,6 +62,9 @@ struct GuideView: View {
 
     /// Go anywhere's What's new opens it here
     @State private var whatsNew = false
+    /// and a feature found there opens its card here
+    @State private var asked = FeatureAsked.shared
+    @State private var feature: String?
 
     var body: some View {
         List {
@@ -90,8 +93,17 @@ struct GuideView: View {
         .navigationDestination(isPresented: $whatsNew) { WhatsNewView() }
         .onAppear { if WhatsNew.shared.pending { WhatsNew.shared.pending = false; whatsNew = true } }
         .onChange(of: WhatsNew.shared.pending) { _, p in if p { WhatsNew.shared.pending = false; whatsNew = true } }
+        .navigationDestination(item: $feature) { FeaturesView(find: $0) }
+        .onAppear { openAsked() }
+        .onChange(of: asked.name) { _, _ in openAsked() }
         .navigationTitle("How Nexus works")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func openAsked() {
+        guard let name = asked.name else { return }
+        asked.name = nil
+        feature = name
     }
 
     private static func way(_ title: String, _ about: String, _ icon: String) -> some View {
@@ -103,6 +115,12 @@ struct GuideView: View {
             }
         }
     }
+}
+
+/// The feature Go anywhere was asked for, until How Nexus works opens on its card.
+@MainActor @Observable final class FeatureAsked {
+    static let shared = FeatureAsked()
+    var name: String?
 }
 
 /// How Nexus works › Feature map: the Atlas (Ideas › Atlas) beside Features and the View map, so the three maps of Nexus are in one

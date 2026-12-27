@@ -520,6 +520,7 @@ struct GoAnywhereSheet: View {
         case .copyText, .tool: return "go-" + it.id.replacingOccurrences(of: "c:", with: "").replacingOccurrences(of: ":", with: "-")
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
+            if it.id.hasPrefix("fe:") { return "go-feature" }
             if it.id.hasPrefix("qb:") { return "go-question" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
         case .subjectTab: return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -772,6 +773,12 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "qb:\(x.paper)#\(x.q)", title: x.line, sub: x.sub, icon: "list.bullet.rectangle", dot: store.color(workstream: x.subjectId),
                             head: k == 0 ? "Question bank" : nil, act: .screen(.bankQuestion(x.subjectId, x.paper, x.q))))
         }
+        // a feature by its name: its card (what it does, where it is, one thing to try); before what is found inside when the words name it
+        let feats = GoAnywhere.featuresNamed(q, in: FeaturesView.named)
+        let featureRows: [Item] = feats.hits.enumerated().map { k, f in
+            Item(id: "fe:" + f.name, title: f.name, sub: f.place, icon: "sparkles.rectangle.stack", head: k == 0 ? "Features" : nil, act: .screen(.guide))
+        }
+        if feats.sure { out.append(contentsOf: featureRows) }
         // found inside: what holds the words, past what was found by its name above
         let shownIds = Set(out.map(\.id))
         let more: [Inside] = (insideFor == q ? inside : []).filter { !shownIds.contains($0.shownId) }
@@ -784,6 +791,7 @@ struct GoAnywhereSheet: View {
         }
         out.append(contentsOf: claudeChats(q))
         if !settingsFirst { out.append(contentsOf: settings) }
+        if !feats.sure { out.append(contentsOf: featureRows) }
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
             for (k, h) in GoAnywhere.guideHits(q, in: paragraphs).enumerated() {
@@ -1174,7 +1182,7 @@ struct GoAnywhereSheet: View {
     private func remember(_ it: Item) {
         guard !it.id.hasPrefix("fx:"), !it.id.hasPrefix("tab:") else { return }
         guard !it.id.hasPrefix("do:"), !it.id.hasPrefix("d:"), !it.id.hasPrefix("g:"), !it.id.hasPrefix("m:") else { return }
-        guard !it.id.hasPrefix("ce:"), !it.id.hasPrefix("cc:") else { return }
+        guard !it.id.hasPrefix("fe:"), !it.id.hasPrefix("ce:"), !it.id.hasPrefix("cc:") else { return }
         var ids: [String] = recentRaw.split(separator: "|").map(String.init).filter { $0 != it.id }
         ids.insert(it.id, at: 0)
         recentRaw = ids.prefix(8).joined(separator: "|")
@@ -1205,6 +1213,7 @@ struct GoAnywhereSheet: View {
         claudeAsk = nil
         claudeAfter = ""
         if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
+        if it.id.hasPrefix("fe:") { FeatureAsked.shared.name = String(it.id.dropFirst(3)) }
         dismiss()
         switch act {
         case .screen(let s): go(s)

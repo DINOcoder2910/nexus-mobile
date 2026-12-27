@@ -55,6 +55,12 @@ struct FeaturesView: View {
         return out
     }()
 
+    /// What Go anywhere finds of them on this device.
+    static let named: [GoAnywhere.Named] = all.filter { $0.devices.contains(Device.isPhone ? "iphone" : "ipad") }
+        .map { GoAnywhere.Named(id: $0.id, name: $0.name, place: $0.place) }
+
+    init(find: String = "") { _find = State(initialValue: find) }
+
     private var since: String { Days.add(store.today, -Self.newDays) }
     private func isNew(_ f: Feature) -> Bool { f.added > since }
 

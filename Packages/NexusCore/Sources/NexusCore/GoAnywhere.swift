@@ -123,6 +123,57 @@ public enum GoAnywhere {
         return Array((exact + rest).prefix(max))
     }
 
+    /// A feature of the laptop's list (docs/features.json) as Go anywhere looks it up: its name and where it is.
+    public struct Named: Equatable, Sendable {
+        public var id: String
+        public var name: String
+        public var place: String
+        public init(id: String, name: String, place: String) { self.id = id; self.name = name; self.place = place }
+    }
+
+    /// Words that say nothing about which feature is meant ("new form", "how to dictate").
+    static let filler: Set<String> = ["a", "an", "the", "my", "to", "in", "on", "of", "for", "and", "how", "do", "i", "new", "open", "start", "make", "use"]
+
+    /// The features meant by the words (the laptop's `featuresNamed`): every word begins a word of its name or of where it is, one at
+    /// least in its name; as typed first, then without their endings. `sure`: the words name the first one, so it may come early.
+    public static func featuresNamed(_ query: String, in list: [Named], max: Int = 3) -> (hits: [Named], sure: Bool) {
+        let typed: [String] = bare(query).split(separator: " ").map(String.init)
+        let told: [String] = typed.filter { !filler.contains($0) }
+        let words: [String] = told.isEmpty ? typed : told
+        if words.joined().count < 3 { return ([], false) }
+        let all: String = typed.joined(separator: " ")
+        for by in [words, words.map(stem)] {
+            var found: [(f: Named, rank: Double, sure: Bool)] = []
+            for f in list {
+                let name: String = " " + bare(f.name)
+                let full: String = name + " " + bare(f.place)
+                let inName: Int = by.filter { name.contains(" " + $0) }.count
+                if inName == 0 || !by.allSatisfy({ full.contains(" " + $0) }) { continue }
+                let whole: Bool = inName == by.count
+                let same: Bool = name == " " + all
+                var rank: Double = Double(inName) - Double(name.count) / 100
+                if same { rank += 100 }
+                if name.contains(" " + all) { rank += 40 }
+                if whole { rank += 20 }
+                found.append((f: f, rank: rank, sure: same || (whole && typed.count > 1)))
+            }
+            if found.isEmpty { continue }
+            found.sort { $0.rank > $1.rank }
+            return (found.prefix(max).map { $0.f }, found[0].sure)
+        }
+        return ([], false)
+    }
+
+    /// Lower case, letters and numbers alone, one space between words.
+    static func bare(_ s: String) -> String {
+        s.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
+    }
+
+    static func stem(_ w: String) -> String {
+        for end in ["ing", "ers", "er", "s"] where w.hasSuffix(end) && w.count >= end.count + 4 { return String(w.dropLast(end.count)) }
+        return w
+    }
+
     /// Markdown's marks taken out: **bold**, `code`, [links](…).
     static func plain(_ s: String) -> String {
         var t = s.replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
