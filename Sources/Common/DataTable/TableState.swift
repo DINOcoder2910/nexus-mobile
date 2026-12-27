@@ -53,6 +53,15 @@ struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
     var heads: (() -> AnyView)?
     /// what a row of the table look starts with, pressed by itself (a task's ring); none otherwise
     var tick: ((Row) -> AnyView)?
+    /// a redrawn screen's list (Dec 28 2026): across its whole column on the page's own tone, hairlines between rows, quiet headings that
+    /// stay while their rows go by, and no bar over it: everything the bar does opens from a TableViewButton in the screen's own bar
+    var framed = false
+    /// framed: the row he picked, lit
+    var picked: String?
+    /// framed: where the hairlines start from the list's edge (the words of a row)
+    var lineFrom: CGFloat = 0
+    /// framed: a few quiet words beside a heading (by its key, "stands=needs"), and whether it asks something of him
+    var says: ((String) -> (words: String?, warns: Bool))?
 
     /// a row with several choices stands under each, so there its place is part of its id
     static func place(_ id: String, under key: String) -> String { key + "/" + id }
