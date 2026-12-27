@@ -995,6 +995,10 @@
       "label": "Maths Prep Home"
      },
      {
+      "to": "screen/canvas",
+      "label": ""
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
@@ -2667,6 +2671,10 @@
      {
       "to": "screen/studyPage",
       "label": "Study"
+     },
+     {
+      "to": "screen/canvas",
+      "label": ""
      }
     ],
     "from": [
@@ -2676,6 +2684,25 @@
      "Sources/Study/Courses.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/canvas",
+    "label": "From Canvas",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "From Canvas"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/CanvasFeed.swift"
+    ]
    },
    {
     "id": "screen/exams",
@@ -8075,6 +8102,10 @@
       "label": "Maths Prep Home"
      },
      {
+      "to": "screen/canvas",
+      "label": ""
+     },
+     {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
      },
@@ -9762,6 +9793,10 @@
      {
       "to": "screen/studyPage",
       "label": "Study"
+     },
+     {
+      "to": "screen/canvas",
+      "label": ""
      }
     ],
     "from": [
@@ -9771,6 +9806,25 @@
      "Sources/Study/Courses.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/canvas",
+    "label": "From Canvas",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "From Canvas"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/CanvasFeed.swift"
+    ]
    },
    {
     "id": "screen/exams",

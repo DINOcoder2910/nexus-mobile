@@ -330,6 +330,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         if !replay {
             items.append(UIAction(title: "Earlier versions", image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in self?.openHistory() })
         }
+        if let h = handInItem() { items.append(h) }
         if let t = tabsItem() { items.append(t) }
         items.append(UIAction(title: "Hide the bars", image: UIImage(systemName: "rectangle.expand.vertical")) { [weak self] _ in
             self?.setBarsHidden(true)

@@ -13,9 +13,12 @@ struct CoursesView: View {
     @State private var starting: String?
     @Environment(\.pushPage) private var pushPage
     @State private var open: String?
+    /// From Canvas as it stands; nil while it is read, and on a core from before it
+    @State private var canvas: CanvasPage?
 
     var body: some View {
         List {
+            if let canvas, StudyLibrary.shared.canWrite(store) || canvas.on { Section { CanvasFeedRow(page: canvas) } }
             Section {
                 Text("Free first and second-year university courses for engineering. Start one and it becomes a subject with its units, decks, practice and question bank.")
                     .font(.nx(.callout)).foregroundStyle(.secondary)
@@ -130,6 +133,7 @@ struct CoursesView: View {
         case .success(let v): data = v; failed = nil
         case .failure(let e): failed = (e as? SharedBackend.Failure)?.description ?? e.localizedDescription
         }
+        if case .success(let v) = await ChemP1.call("canvasTasks", [], folder: store.folder) { canvas = CanvasPage(v) }
     }
 
     private func start(_ c: Course) async {

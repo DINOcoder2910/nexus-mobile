@@ -106,7 +106,7 @@ export function mobileMap() {
   const tabs = [...app.matchAll(/phoneStack\(\.(\w+)[\s\S]{0,400}?\.tabItem \{ Label\("([^"]+)"/g)].map((m) => ({ tab: m[1], title: m[2] }));
 
   const title = new Map([...rows.map((r) => [r.screen, r.title]), ...foot.map((r) => [r.screen, r.title]), ...moreRows.map((r) => [r.screen, r.title])]);
-  const LABEL = { workstream: 'A workstream', subject: 'A class', studyPage: 'A class › Study', oralPage: 'Spanish › Oral practice', studyTheme: 'Study › A theme', studyUnit: 'Study › A unit', bankQuestion: 'Question bank › A question', bank: 'Question bank', notebook: 'A notebook', school: 'A school’s page', learn: 'A class › Learn', boardSearch: 'Search boards', boards: 'Notebooks', files: 'Files', courses: 'Courses', exams: 'Exams', guide: 'How Nexus works' };
+  const LABEL = { workstream: 'A workstream', subject: 'A class', studyPage: 'A class › Study', oralPage: 'Spanish › Oral practice', studyTheme: 'Study › A theme', studyUnit: 'Study › A unit', bankQuestion: 'Question bank › A question', bank: 'Question bank', notebook: 'A notebook', school: 'A school’s page', learn: 'A class › Learn', boardSearch: 'Search boards', boards: 'Notebooks', files: 'Files', courses: 'Courses', canvas: 'From Canvas', exams: 'Exams', guide: 'How Nexus works' };
   const labelOf = (c) => title.get(c) ?? LABEL[c] ?? human(c);
 
   // Settings: its sections, by the names their rows have (SettingsFind)

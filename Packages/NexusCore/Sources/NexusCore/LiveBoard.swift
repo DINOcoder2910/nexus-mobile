@@ -233,7 +233,27 @@ public enum LiveBoard {
                 r.drafts.append(name)
             }
         }
+        // board.json is written whole when something in it changed here (its paper, a feature): what was kept in it meanwhile stays
+        // (Hand in's matching from the shared core, another device's)
+        if let mine = r.content.meta, let base = c.metaOnDisk, mine != base,
+           let disk = read("board.json").flatMap({ try? JSONValue.parse($0) }), disk != base, disk["format"]?.string == BoardFormat.format {
+            r.content.meta = mergeMeta(base: base, theirs: disk, mine: mine)
+            r.content.metaOnDisk = disk
+        }
         return r
+    }
+
+    /// board.json as another writer left it, with what changed here since `base` laid over it, key by key; both sides' features.
+    public static func mergeMeta(base: JSONValue, theirs: JSONValue, mine: JSONValue) -> JSONValue {
+        guard let had = base.object, let have = mine.object, theirs.object != nil else { return mine }
+        var out = theirs
+        for (key, v) in have where v != base[key] {
+            if key == "features" {
+                for f in v.array?.compactMap(\.string) ?? [] { out = BoardFormat.withFeature(out, f) }
+            } else { out = out.setting(key, v) }
+        }
+        for (key, _) in had where mine[key] == nil { out = out.setting(key, nil) }
+        return out
     }
 
     /// A save of ink alone, for the iPad's own thread for it (BoardController+Save.swift): the changed tiles written, when nothing but
