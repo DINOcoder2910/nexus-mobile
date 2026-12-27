@@ -37,6 +37,10 @@
       "label": ""
      },
      {
+      "to": "screen/subject",
+      "label": "Open"
+     },
+     {
       "to": "screen/exams",
       "label": "Finals"
      },
@@ -1151,6 +1155,10 @@
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Open"
      },
      {
       "to": "page/LessonPlayerView",
@@ -3056,6 +3064,10 @@
      {
       "to": "screen/subject",
       "label": ""
+     },
+     {
+      "to": "screen/subject",
+      "label": "Open"
      },
      {
       "to": "page/EveningShutdownSheet",
@@ -7107,6 +7119,10 @@
       "label": ""
      },
      {
+      "to": "screen/subject",
+      "label": "Open"
+     },
+     {
       "to": "screen/exams",
       "label": "Finals"
      },
@@ -8234,6 +8250,10 @@
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Open"
      },
      {
       "to": "page/LessonPlayerView",
@@ -10159,6 +10179,10 @@
      {
       "to": "screen/subject",
       "label": ""
+     },
+     {
+      "to": "screen/subject",
+      "label": "Open"
      },
      {
       "to": "page/EveningShutdownSheet",
