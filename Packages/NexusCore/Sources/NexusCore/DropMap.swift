@@ -32,7 +32,7 @@ public enum DropMap {
     }
 
     /// where the curves end: behind this device
-    public static func hub(stacked: Bool) -> (x: Double, y: Double) { stacked ? (0.5, 160) : (0.56, 60) }
+    public static func hub(stacked: Bool) -> (x: Double, y: Double) { stacked ? (0.5, 160) : (0.56, 72) }
 
     /// the other devices, seen from this iPhone or iPad
     public static func places(iPhone: Bool, stacked: Bool) -> [Place] {
@@ -42,9 +42,9 @@ public enum DropMap {
                     Place(name: "Laptop", shape: .pc, x: 0.5, y: 98, bendX: 0.5, bendY: 112),
                     Place(name: "G14", shape: .pc, x: 0.83, y: 98, bendX: 0.86, bendY: 112)]
         }
-        return [Place(name: other.0, shape: other.1, x: 0.11, y: 44, bendX: 0.29, bendY: 4),
-                Place(name: "Laptop", shape: .pc, x: 0.28, y: 56, bendX: 0.37, bendY: 28),
-                Place(name: "G14", shape: .pc, x: 0.86, y: 56, bendX: 0.73, bendY: 8)]
+        return [Place(name: other.0, shape: other.1, x: 0.11, y: 66, bendX: 0.29, bendY: 10),
+                Place(name: "Laptop", shape: .pc, x: 0.28, y: 78, bendX: 0.37, bendY: 46),
+                Place(name: "G14", shape: .pc, x: 0.86, y: 78, bendX: 0.73, bendY: 14)]
     }
 
     /// which place a sender's name is ("Duo", "Alex's iPad"); nil for one with no place here

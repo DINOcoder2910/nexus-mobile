@@ -146,7 +146,8 @@ class TimeDialTests: XCTestCase {
     }
 
     private func scroll() {
-        if phone { app.swipeUpBesideTheDial() } else { app.swipeUp(velocity: .slow) }
+        // (the iPad's dial is smaller since Dec 27 and its ring stands where a swipe up the middle starts: it turned to 60)
+        app.swipeUpBesideTheDial()
         sleep(1)
     }
 

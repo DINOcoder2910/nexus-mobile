@@ -36,7 +36,7 @@ struct HabitsView: View {
                 if width > 0 { page }
             }
             .frame(width: width, alignment: .leading)
-            .padding(.top, 4)
+            .padding(.top, 10)
             .padding(.bottom, 40)
             .frame(maxWidth: .infinity)
         }
@@ -64,7 +64,7 @@ struct HabitsView: View {
         if let b = model.board {
             Text(HabitBoard.lede(b)).font(.nx(.callout)).foregroundStyle(Kit.muted)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, -18)
+                .padding(.bottom, -8)
                 .accessibilityIdentifier("habits-lede")
             if b.habits.isEmpty {
                 HabitStarters(width: width) { model.save($0, $0.count == 1 ? "Added 1 habit" : "Added \($0.count) habits", store) }

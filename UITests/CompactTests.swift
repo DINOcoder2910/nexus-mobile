@@ -75,8 +75,8 @@ class CompactTests: XCTestCase {
     func testExamsAndTime() {
         open("exams", ["-NexusTestExams"], until: "road-calendar")
         shot("exams")
-        // (546 and about 860 with six papers, before)
-        low("exam-road", phone ? 830 : 500)
+        // (the panel's own frame counts the sky behind it, which is far bigger: its months stand for it)
+        low("road-calendar", phone ? 365 : 315)
         finger("road-paper")
         finger("road-next")
         XCTAssertTrue(app.goStraight(to: "time", until: el("time-hero")), "Time didn't open")
@@ -93,7 +93,7 @@ class CompactTests: XCTestCase {
     func testDropAndHabits() {
         open("drop", ["-NexusTestDrop"], until: "drop-choose")
         shot("drop")
-        low("drop-band", phone ? 260 : 185)
+        low("drop-band", phone ? 260 : 215)
         finger("drop-choose")
         open("habits", ["-NexusTestHabits"], until: "habits-today")
         shot("habits")

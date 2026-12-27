@@ -175,7 +175,7 @@ struct TasksView: View {
                 .accessibilityIdentifier("tasks-add")
             }
             .padding(.horizontal, Device.isPhone ? 16 : 32)
-            .padding(.top, 4).padding(.bottom, 90)
+            .padding(.top, Device.isPhone ? 4 : 12).padding(.bottom, 90)
             .frame(maxWidth: 1240)
             .frame(maxWidth: .infinity)
         }
