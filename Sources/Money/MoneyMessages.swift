@@ -215,6 +215,7 @@ struct MoneyTalkSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() }.accessibilityIdentifier("money-talk-close") } }
         }
+        .modifier(SheetUndoBar())
         .presentationDetents([.large])
     }
 
