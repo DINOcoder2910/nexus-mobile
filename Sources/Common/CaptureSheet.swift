@@ -216,7 +216,7 @@ struct CaptureSheet: View {
             } else if askProj {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Which project is it for?").font(.nx(.footnote)).fontWeight(.semibold).foregroundColor(Kit.ink)
-                    Text(isSort ? "Or Add lets Claude sort it." : "Or Add puts it in Ideas.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    Text(isSort ? "Or Add lets Claude sort it." : "Or Add puts it on Roadmap.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             ForEach(allProj ? projects : Array(projects.prefix(Self.projChips))) { p in
@@ -261,7 +261,7 @@ struct CaptureSheet: View {
             if start.recording != nil { return "Claude sorts it and keeps it with “\(start.recordingTitle)” too, so its page shows it. One Undo." }
             return "Claude sorts it: a task, an event, an idea, a project’s log, a change to what’s there, a job for Claude Code or your Brain. One Undo."
         }
-        return photo == nil ? "Goes to Ideas. Claude sorts it into a topic." : "Goes to Ideas with the photo (kept in Capture). Claude sorts it into a topic."
+        return photo == nil ? "Goes to Roadmap. Claude sorts it into a topic." : "Goes to Roadmap with the photo (kept in Capture). Claude sorts it into a topic."
     }
 
     /// the workstream of the place the sheet was opened from

@@ -1270,7 +1270,7 @@ struct RootView: View {
         case .notebook(let path): return "the notebook \(path)"
         case .settings: return "Settings"
         case .study: return "Study"
-        case .ideas: return "Ideas"
+        case .ideas: return "Roadmap"
         case .time: return "Time (tracked time)"
         case .claude: return "Claude (its brief, what it did on its own, its jobs: claude/sweep, claude/did, claude/background.json)"
         case .applications: return "Applications"

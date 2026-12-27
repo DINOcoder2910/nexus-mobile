@@ -142,9 +142,9 @@ struct AtlasView: View {
         if onRoadmap {
             Label("In Roadmap › Suggestions", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.suggested")
         } else if AtlasDoc.inIdeas(title, model.items) {
-            Label("In Ideas", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.inIdeas")
+            Label("On Roadmap", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.inIdeas")
         } else {
-            Button { _ = model.add(idea) } label: { Label("Add to Ideas", systemImage: "lightbulb") }
+            Button { _ = model.add(idea) } label: { Label("Add to Roadmap", systemImage: "lightbulb") }
                 .softButton().controlSize(.small).font(.nx(.caption))
                 .accessibilityIdentifier("atlas.add")
         }
