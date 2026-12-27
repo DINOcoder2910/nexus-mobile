@@ -85,6 +85,7 @@ private struct RichFieldView: UIViewRepresentable {
         box.onTapBelow = { [weak c] in c?.tapped() }
         box.loaded = { [weak c] in c?.editor?.loaded ?? true }
         c.open()
+        c.makeSure()
         // (once the box is in its window: a view outside one can't take the keyboard)
         if takesFocus && editable { DispatchQueue.main.async { [weak c] in c?.editor?.focus() } }
         return box
@@ -94,7 +95,7 @@ private struct RichFieldView: UIViewRepresentable {
         let c = context.coordinator
         c.parent = self
         // the words changed outside the box (a template went in, the file was read again): the page follows, the caret kept
-        if text != c.held { c.held = text; c.editor?.remote(text) }
+        if text != c.held { c.held = text; c.editor?.remote(text); c.makeSure() }
         if c.locked == editable { c.locked = !editable; c.editor?.setOpts(chem: false, review: false, locked: !editable) }
         let dark = box.traitCollection.userInterfaceStyle == .dark
         if dark != c.dark { c.dark = dark; c.editor?.setLook(c.look()) }
@@ -103,6 +104,7 @@ private struct RichFieldView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ box: RichFieldBox, coordinator: Coordinator) {
+        coordinator.checking?.cancel()
         coordinator.editor?.release()
         coordinator.editor = nil
     }
@@ -121,6 +123,7 @@ private struct RichFieldView: UIViewRepresentable {
         /// the caret as the screen last asked for it (`focus`)
         private var wanted = false
         private var revealing: Task<Void, Never>?
+        var checking: Task<Void, Never>?
 
         init(_ p: RichFieldView) { parent = p }
 
@@ -135,6 +138,30 @@ private struct RichFieldView: UIViewRepresentable {
             dark = (box?.traitCollection ?? UITraitCollection.current).userInterfaceStyle == .dark
             editor?.open(md: parent.text, jsonl: nil, look: look(), caret: "end", chem: false, review: false, locked: locked, lang: nil, marked: [], focus: false,
                          line: parent.oneLine, hint: parent.hint ?? (parent.oneLine ? "done" : nil), chat: parent.chat)
+        }
+
+        /// Words given to a box that is just appearing are sometimes not on its page (Claude's box opened with a draft, empty, on
+        /// the CI's iPhone; why is not known): the page is asked a few times, and where it shows nothing they go in again.
+        func makeSure() {
+            checking?.cancel()
+            guard !parent.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            checking = Task { [weak self] in
+                for ms in [500, 1200, 2500] {
+                    try? await Task.sleep(for: .milliseconds(ms))
+                    guard !Task.isCancelled, let self, let e = self.editor else { return }
+                    guard e.loaded else { continue }
+                    let shown = await e.shownWords()
+                    guard !Task.isCancelled, self.editor === e else { return }
+                    let want = self.parent.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !want.isEmpty, (shown ?? "").isEmpty else { continue }
+                    print("RICH empty page for \(self.parent.id ?? "a box"), \(want.count) characters: \(shown == nil ? "no answer" : "nothing shown")")
+                    // (no answer at all: the page's process is gone without saying, so the page is loaded again)
+                    if shown == nil { e.reload(); continue }
+                    let was = self.typing
+                    self.open()
+                    if was { e.focus() }
+                }
+            }
         }
 
         /// A tap the page doesn't take itself: under its words, or anywhere while it still loads (the first box after Nexus opens).

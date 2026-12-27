@@ -1,14 +1,6 @@
 import UIKit
 
 extension BoardController {
-    /// The tutor, recording and read aloud buttons in the board's top row (BoardBar asks through extraBarButtons()).
-    func boardExtraButtons() -> [UIButton] {
-        var out: [UIButton] = []
-        out.append(recordButton())
-        out.append(readAloudButton())
-        return out
-    }
-
     /// Rebuilds the bar when one of these buttons changes (the bar itself only rebuilds when the board's own state does).
     func refreshExtraButtons() {
         lastBarKey = ""

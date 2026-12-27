@@ -6,7 +6,7 @@ import WebKit
 /// changed here is changed exactly as the laptop changes it. PDFs, pictures and Office files go in and out as base64.
 /// Jobs run one at a time; the view loads on the first one.
 @MainActor
-final class PdfEngine: NSObject, WKNavigationDelegate {
+final class PdfEngine: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     static let shared = PdfEngine()
 
     struct Failure: LocalizedError, Sendable {
@@ -18,6 +18,10 @@ final class PdfEngine: NSObject, WKNavigationDelegate {
     private var loaded = false
     private var waiting: [CheckedContinuation<WKWebView?, Never>] = []
     private var tail: Task<Void, Never>?
+    /// loaded from its text under a web address instead of from its file (only when the file's page may not use WebCrypto)
+    private var asWeb = false
+    /// a long job's words while it works: what it is doing, how many are done and of how many (0 when it doesn't count)
+    var onNote: (@MainActor (String, Int, Int) -> Void)?
 
     /// `window.nx[fn](...args)`'s answer (an object); its error's words when it throws
     func call(_ fn: String, _ args: [Any], within seconds: Double = 60) async throws -> [String: Any] {
@@ -98,7 +102,10 @@ final class PdfEngine: NSObject, WKNavigationDelegate {
         if let web, loaded { return web }
         if web == nil {
             guard let url = Bundle.main.url(forResource: "pdfedit", withExtension: "html", subdirectory: "PdfEdit") else { return nil }
-            let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 400), configuration: WKWebViewConfiguration())
+            let conf = WKWebViewConfiguration()
+            // the page asks for what only PDFKit has here: a page drawn to pixels (engine-scans.js)
+            conf.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "nexus")
+            let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 400), configuration: conf)
             // tiny and under everything, but not hidden: iOS suspends a hidden web view's page, and its jobs never answer
             w.frame = CGRect(x: 0, y: 0, width: 2, height: 2)
             w.alpha = 0.02
@@ -116,11 +123,43 @@ final class PdfEngine: NSObject, WKNavigationDelegate {
 
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         MainActor.assumeIsolated {
-            loaded = true
-            let all = waiting
-            waiting = []
-            for c in all { c.resume(returning: webView) }
+            _ = Task { @MainActor in await self.arrived(webView) }
         }
+    }
+
+    /// The page is in: ready, once it may use WebCrypto, which signing needs and only a secure page has. WebKit counts a page from
+    /// the app's own files as one; should it ever not, the same page is loaded again under an address that is.
+    private func arrived(_ w: WKWebView) async {
+        let ok = (try? await w.callAsyncJavaScript("return window.nx.secure().ok", arguments: [:], in: nil, contentWorld: .page)) as? Bool ?? false
+        guard web === w else { return }
+        if !ok, !asWeb, let url = Bundle.main.url(forResource: "pdfedit", withExtension: "html", subdirectory: "PdfEdit"),
+           let html = try? String(contentsOf: url, encoding: .utf8) {
+            asWeb = true
+            w.loadHTMLString(html, baseURL: URL(string: "https://localhost/"))
+            return
+        }
+        loaded = true
+        let all = waiting
+        waiting = []
+        for c in all { c.resume(returning: w) }
+    }
+
+    /// the job going on now is asked to stop after the page it is on
+    func stop() { web?.evaluateJavaScript("window.nxStop = true", completionHandler: nil) }
+
+    /// what the page asks for: `note` (words while it works) and `draw` (the first page of a small PDF as a JPEG, with its words)
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard let m = message.body as? [String: Any], let what = m["what"] as? String else { return (nil, "Nexus didn't understand the page") }
+        if what == "note" {
+            onNote?(m["text"] as? String ?? "", (m["done"] as? NSNumber)?.intValue ?? 0, (m["of"] as? NSNumber)?.intValue ?? 0)
+            return (true, nil)
+        }
+        guard what == "draw", let s = m["pdf"] as? String, let data = Data(base64Encoded: s) else { return (nil, "The page couldn’t be drawn") }
+        let scale = (m["scale"] as? NSNumber)?.doubleValue ?? 1, marks = (m["marks"] as? NSNumber)?.boolValue ?? false
+        guard let d = await Task.detached(operation: { PdfPageDrawing.draw(data, scale: scale, marks: marks) }).value else { return (nil, "The page couldn’t be drawn") }
+        let words: [[String: Any]] = d.words.map { ["str": $0.text, "x": $0.x, "y": $0.y, "w": $0.w, "h": $0.h] }
+        let answer: [String: Any] = ["jpeg": d.jpeg.base64EncodedString(), "words": words]
+        return (answer, nil)
     }
 
     nonisolated func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { gone() }

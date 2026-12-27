@@ -45,6 +45,7 @@ MoneyIn.swift:income-what | what a sum was for, one line in the money log
 MoneyStreamRow.swift:What is its next step? No next step | one plain line in money.yaml, in the row's own box
 FocusModesView.swift:focus-brief-\(m.modeId) | read by the small model as typed
 StudioComments.swift:studio-say | a comment on a film, kept as typed
+StudioDub.swift:studio-tongue-words | a line of a film as a voice says it, plain words
 StudioSetParts.swift:studio-tell-box-\(on) | an ask to Claude
 StudioSets.swift:studio-ask-link | a link
 StudioSets.swift:studio-ask-text | an ask to Claude
@@ -64,3 +65,12 @@ MyVoiceView.swift:voice-ask | an ask to Claude
 #   PdfEditSheets.swift:The words | the PDF's own words, drawn as typed
 #   PdfAllTools.swift:Words to black out, a comma between them | matched to the PDF's words
 #   RecordingsView.swift:rec-wait-add | a person and a task, read by the capture parser
+# ---- joined before this rule saw their branches (Dec 26): owed WrittenField
+QueryPersonView.swift:query-call-note | owed WrittenField
+QueryPersonView.swift:query-words | owed WrittenField
+LiveCoach.swift:live-coach-goal | owed WrittenField
+TestLogForm.swift:testlog-ask | owed WrittenField
+TrySheet.swift:trial-note | owed WrittenField
+TrySheet.swift:trial-edit-note | owed WrittenField
+TrySheet.swift:trial-why | owed WrittenField
+TranslateSheet.swift:tr-reply | owed WrittenField

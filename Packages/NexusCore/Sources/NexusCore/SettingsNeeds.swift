@@ -214,7 +214,7 @@ public enum SettingsGroups {
         Group(name: "You and your day", keys: ["calendar", "reminders", "live", "widgets"]),
         Group(name: "Connected", keys: ["sync", "laptop", "share", "smarthome"]),
         Group(name: "Claude and voice", keys: ["claude", "chat", "tutor", "recordings", "usage", "voice", "duet"]),
-        Group(name: "This app", keys: ["look", "notes", "shortcuts", "folder", "about"]),
+        Group(name: "This app", keys: ["look", "notes", "shortcuts", "homeicons", "folder", "about"]),
     ]
     /// "Your actions" and "What Claude did" are one row to History.
     static func row(_ key: String) -> String { key == "actions" ? "duet" : key }

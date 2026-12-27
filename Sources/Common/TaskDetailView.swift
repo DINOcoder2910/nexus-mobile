@@ -31,6 +31,7 @@ struct TaskDetailView: View {
     @FocusState private var focus: Field?
     /// typing in the note (the rich text box isn't a SwiftUI field, so it isn't in `focus`)
     @State private var noteTyping = false
+    @Environment(\.scenePhase) private var phase
 
     private enum Field { case waiting, note }
     static let estimates = ["15m", "30m", "45m", "1h", "1h30m", "2h", "3h"]
@@ -76,6 +77,16 @@ struct TaskDetailView: View {
             .onChange(of: store.snapshot.loadedAt) { _, _ in if focus == nil, !noteTyping, let now = store.task(taskId) { fill(now) } }
             .onChange(of: focus) { old, _ in if let old, let now = store.task(taskId) { commit(old, now) } }
             .onChange(of: titleFocused) { _, now in if !now, let cur = store.task(taskId) { commitTitle(cur) } }
+            // gone or left while he still types (swiped down, another task beside the screen, the app put away): no field says its
+            // typing ended then, so what is in them is saved here (Dec 26 2026: a note lost its last words, and a /task its chip)
+            .onDisappear { keepTyped() }
+            .onChange(of: phase) { _, now in if now == .background { keepTyped() } }
+    }
+
+    private func keepTyped() {
+        guard let now = store.task(taskId) else { return }
+        commitTitle(now)
+        commitFields(now)
     }
 
     private var stacked: some View {
@@ -675,7 +686,7 @@ struct TaskDetailView: View {
         case .calendar?: return "calendar"
         case .file?: return "doc"
         case .design?: return "rectangle.on.rectangle.angled"
-        case .task?, .subject?, .place?: return "arrow.up.right.square"
+        case .task?, .subject?, .project?, .place?: return "arrow.up.right.square"
         case nil: return "globe"
         }
     }

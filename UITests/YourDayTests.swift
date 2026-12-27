@@ -44,6 +44,8 @@ final class YourDayTests: XCTestCase {
 
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
+        // (a class before this one can leave the simulator on its side, where the strip is under the first screen)
+        XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestYourDay"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()

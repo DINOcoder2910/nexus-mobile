@@ -13,7 +13,7 @@ class WorkshopTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestWorkshop"]
+        app.launchArguments = ["-NexusTestWorkshop", "-NexusTestSlowToast"]
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }

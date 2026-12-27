@@ -57,6 +57,7 @@ struct PdfAppView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(pdf.problem ?? "") }
         .sheet(isPresented: $pdf.making) { PdfMakeSheet() }
+        .pdfRequestHost()
     }
 
     private var tabsRow: some View {
@@ -134,7 +135,7 @@ struct PdfFile: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-/// One PDF open: its tools, the side (pages, contents, comments), the page, and the bars for what is picked.
+/// One PDF open: its tools, the side (pages, contents, comments, layers), the page, and the bars for what is picked.
 struct PdfTabView: View {
     @Environment(NexusStore.self) private var store
     @Environment(SyncService.self) private var sync
@@ -151,6 +152,8 @@ struct PdfTabView: View {
     @State private var asked: PdfAsk?
     @State private var picked: PDFSelection?
     @State private var organizing = false
+    @State private var halfShare = 0.5
+    @State private var halfLink = PdfLink(same: false)
     /// Print or save, Earlier copies, All tools and Form data share one sheet
     @State private var pane: PdfPane?
     @State private var fieldsSheet = false
@@ -165,6 +168,18 @@ struct PdfTabView: View {
     @FocusState private var findFocus: Bool
 
     private var wide: Bool { !Device.isPhone }
+    /// the one sheet's screen: picked here, or asked for by the tab (a Pages tool, signing with a digital ID)
+    private var paneShown: Binding<PdfPane?> {
+        Binding(get: {
+            if let pane { return pane }
+            if let t = tab.pageTool { return .pageTool(t) }
+            if let s = tab.signing { return .digital(s) }
+            return nil
+        }, set: { p in
+            pane = p
+            if p == nil { tab.pageTool = nil; tab.signing = nil }
+        })
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -176,20 +191,18 @@ struct PdfTabView: View {
                                more: AnyView(moreMenu))
                 }
                 Divider()
+                if tab.form == nil { PdfSignedBar(tab: tab) { pane = .signatures } }
+                if tab.form == nil, tab.asking == nil { PdfAskMineBar(tab: tab) }
                 if finding && tab.form == nil { findBar; Divider() }
                 HStack(spacing: 0) {
                     if let draft = tab.form, wide {
                         PdfFieldsPanel(tab: tab, draft: draft).frame(width: 300)
                         Divider()
                     } else if sideKept && wide {
-                        PdfSide(tab: tab, pane: $side).frame(width: 260)
+                        PdfSide(tab: tab, pane: $side).frame(width: tab.layers == nil ? 260 : 310)
                         Divider()
                     }
-                    ZStack(alignment: .bottom) {
-                        PdfCanvas(tab: tab, ask: { asked = $0; afterAsk($0) }, picked: { picked = $0 })
-                            .ignoresSafeArea(.container, edges: .bottom)
-                        bars.padding(12)
-                    }
+                    if let other = besideTab { halves(other) } else { canvas }
                 }
             }
         }
@@ -200,12 +213,14 @@ struct PdfTabView: View {
             PdfSide(tab: tab, pane: $side).presentationDetents([.medium, .large])
         }
         .sheet(item: Binding(get: { sheetAsk }, set: { asked = $0 })) { a in askSheet(a) }
-        .sheet(item: Binding<PdfPane?>(get: { pane ?? tab.pageTool.map { PdfPane.pageTool($0) } }, set: { pane = $0; if $0 == nil { tab.pageTool = nil } })) { p in
+        .sheet(item: paneShown) { p in
             switch p {
             case .print: PdfPrintSheet(tab: tab)
             case .versions: PdfVersionsSheet(tab: tab)
             case .tools: PdfAllTools(tab: tab)
             case .formData: PdfFormDataSheet(tab: tab)
+            case .signatures: PdfOwnSheet { close in PdfTSignatures(tab: tab, close: close).navigationTitle("Digital signatures") }
+            case .digital(let ask): PdfOwnSheet { close in PdfTDigital(tab: tab, ask: ask, close: close) }
             case .pageTool(let t): PdfPageToolSheet(tab: tab, tool: t)
             }
         }
@@ -235,9 +250,79 @@ struct PdfTabView: View {
                     .transition(.move(edge: .bottom))
             }
         }
+        .overlay {
+            switch tab.reading {
+            case .mindMap: PdfMindMapScreen(tab: tab, close: { tab.reading = nil })
+            case .translation(let language): PdfTranslationScreen(tab: tab, language: language, close: { tab.reading = nil })
+            case nil: EmptyView()
+            }
+        }
     }
 
     // MARK: pieces
+
+    private var canvas: some View {
+        ZStack(alignment: .bottom) {
+            PdfCanvas(tab: tab, ask: { asked = $0; afterAsk($0) }, picked: { picked = $0 })
+                .ignoresSafeArea(.container, edges: .bottom)
+            if tab.placing != nil { PdfPlaceSign(tab: tab).ignoresSafeArea(.container, edges: .bottom) }
+            if let d = tab.asking {
+                PdfAskBoxes(tab: tab, draft: d, people: d.people, own: d.own, who: d.who).ignoresSafeArea(.container, edges: .bottom)
+                PdfAskBar(tab: tab, draft: d).padding(12)
+            } else if tab.placing != nil { PdfPlaceBar(tab: tab).padding(12) } else { bars.padding(12) }
+        }
+    }
+
+    /// Show beside (PdfReader.swift): the open PDF in the other half; never on the iPhone, nor while a form is prepared
+    private var besideTab: PdfTab? {
+        guard wide, tab.form == nil, let id = tab.besideId else { return nil }
+        return NexusPdf.shared.tabs.first { $0.id == id }
+    }
+
+    /// this PDF, with the tools (its name underlined), and the other to read, the divider between them
+    private func halves(_ other: PdfTab) -> some View {
+        GeometryReader { g in
+            let left = max(160, (g.size.width - 16) * halfShare)
+            HStack(spacing: 0) {
+                if tab.besideFirst {
+                    PdfHalf(tab: tab, other: other, link: halfLink).frame(width: left)
+                    PdfDivider(share: $halfShare, whole: g.size.width)
+                    activeHalf
+                } else {
+                    activeHalf.frame(width: left)
+                    PdfDivider(share: $halfShare, whole: g.size.width)
+                    PdfHalf(tab: tab, other: other, link: halfLink)
+                }
+            }
+        }
+    }
+
+    private var activeHalf: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(tab.name).font(.nx(.subheadline, .semibold)).lineLimit(1).accessibilityIdentifier("pdf-half-active")
+                Spacer(minLength: 0)
+                Text("With the tools").font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 38)
+            .background(Kit.page)
+            Rectangle().fill(Theme.accent).frame(height: 2)
+            canvas
+        }
+    }
+
+    /// ⋯ › Show beside: another place in this PDF, or another open one
+    @ViewBuilder private var besideMenu: some View {
+        if wide {
+            Menu {
+                Button("This PDF, at another place") { tab.besideId = tab.id }.accessibilityIdentifier("pdf-beside-self")
+                ForEach(NexusPdf.shared.tabs.filter { $0.id != tab.id }) { t in Button(t.name) { tab.besideId = t.id } }
+                if tab.besideId != nil { Button("Close the other half") { tab.besideId = nil } }
+            } label: { Label("Show beside", systemImage: "rectangle.split.2x1") }
+                .accessibilityIdentifier("pdf-more-beside")
+        }
+    }
 
     private var lockedPage: some View {
         VStack(spacing: 12) {
@@ -284,13 +369,10 @@ struct PdfTabView: View {
     @ViewBuilder
     private var bars: some View {
         if let sel = picked, tab.tool == .select {
-            HStack(spacing: 4) {
-                ForEach(PdfTextStyle.allCases) { s in
-                    Button(s.title) { tab.mark(sel, as: s); clearPicked() }.accessibilityIdentifier("pdf-words-" + s.rawValue)
-                }
-                Divider().frame(height: 20)
-                Button("Comment") { commentOn(sel) }.accessibilityIdentifier("pdf-words-comment")
-                Button("Copy") { UIPasteboard.general.string = sel.string; clearPicked() }
+            // the names where they fit in one line; the iPhone has the marks as pictures (six names there broke in mid-word)
+            ViewThatFits(in: .horizontal) {
+                wordsBar(sel, icons: false)
+                wordsBar(sel, icons: true)
             }
             .softButton()
             .font(.nx(.subheadline))
@@ -324,11 +406,28 @@ struct PdfTabView: View {
         }
     }
 
+    private func wordsBar(_ sel: PDFSelection, icons: Bool) -> some View {
+        HStack(spacing: 4) {
+            ForEach(PdfTextStyle.allCases) { s in
+                Button { tab.mark(sel, as: s); clearPicked() } label: { barLabel(s.title, s.icon, icons) }.accessibilityIdentifier("pdf-words-" + s.rawValue)
+            }
+            Divider().frame(height: 20)
+            Button { commentOn(sel) } label: { barLabel("Comment", "text.bubble", icons) }.accessibilityIdentifier("pdf-words-comment")
+            Button { UIPasteboard.general.string = sel.string; clearPicked() } label: { barLabel("Copy", "doc.on.doc", icons) }
+                .accessibilityIdentifier("pdf-words-copy")
+        }
+    }
+    @ViewBuilder
+    private func barLabel(_ title: String, _ icon: String, _ icons: Bool) -> some View {
+        if icons { Image(systemName: icon).frame(minWidth: 22, minHeight: 22).accessibilityLabel(title) } else { Text(title).lineLimit(1).fixedSize() }
+    }
+
     private var moreMenu: some View {
         Menu {
             Section("View") {
                 Picker("Pages", selection: $tab.layout) { ForEach(PdfLayout.allCases) { Text($0.title).tag($0) } }
                 Toggle("Dark pages", isOn: $tab.dark)
+                besideMenu
             }
             Section("Form") {
                 Button { tab.startForm() } label: { Label("Prepare form", systemImage: "rectangle.and.pencil.and.ellipsis") }
@@ -384,14 +483,21 @@ struct PdfTabView: View {
         switch a {
         case .note(let id), .callout(let id): PdfCommentSheet(tab: tab, id: id)
         case .textBox(let p, let at, let existing): PdfTextBoxSheet(tab: tab, page: p, at: at, existing: existing)
-        case .sign(let p, let at): PdfSignSheet { png in place(png, kind: "signature", page: p, at: at, width: 160) }
+        case .sign(let p, let at): PdfSignSheet(digital: { signDigitally(nil) }) { png in place(png, kind: "signature", page: p, at: at, width: 160) }
         case .image: EmptyView()
         case .date(let a, let fmt): PdfDateSheet(tab: tab, field: a, fmt: fmt)
-        case .signField(let p, let r): PdfSignSheet { png in placeIn(png, page: p, rect: r) }
+        case .signField(let p, let r): PdfSignSheet(digital: { signDigitally(PdfSignAsk.Field(page: p, rect: r)) }) { png in placeIn(png, page: p, rect: r) }
         case .editWords(let p, let l): PdfWordsSheet(tab: tab, page: p, line: l)
         case .addWords(let p, let at, let dir): PdfWordsSheet(tab: tab, page: p, line: nil, at: at, dir: dir)
         case .link(let p, let a, let r): PdfLinkSheet(tab: tab, page: p, existing: a, rect: r)
         }
+    }
+
+    /// With a digital ID… in Sign: its own sheet once this one is gone
+    private func signDigitally(_ field: PdfSignAsk.Field?) {
+        asked = nil
+        tab.tool = .select
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { tab.signing = PdfSignAsk(field: field) }
     }
 
     /// Sign here: the signature fitted into the form's signature field
@@ -433,7 +539,7 @@ struct PdfTabView: View {
     }
 
     private func commentOn(_ sel: PDFSelection) {
-        guard let p = sel.pages.first, let d = tab.doc else { return }
+        guard let p = sel.pages.first, let d = tab.doc, !tab.held({ t in if t === tab { commentOn(sel) } }) else { return }
         let b = sel.bounds(for: p)
         let m = PdfMark(page: d.index(for: p), kind: .note, color: tab.colors[.note] ?? "#ffd54a", width: 1,
                         rect: [Double(b.maxX) + 4, Double(b.maxY) - 22, Double(b.maxX) + 26, Double(b.maxY)], quote: sel.string)
@@ -510,7 +616,9 @@ struct PdfColours: View {
 
 /// The sheets the PDF window opens from its toolbar and ⋯ menu.
 enum PdfPane: Identifiable {
-    case print, versions, tools, formData
+    case print, versions, tools, formData, signatures
+    /// signing with a digital ID, asked for from Sign through `tab.signing`
+    case digital(PdfSignAsk)
     /// one of Edit's Pages tools (page numbers, watermark, crop…), asked for through `tab.pageTool`
     case pageTool(PdfPageTool)
     var id: String {
@@ -519,6 +627,8 @@ enum PdfPane: Identifiable {
         case .versions: return "versions"
         case .tools: return "tools"
         case .formData: return "formData"
+        case .signatures: return "signatures"
+        case .digital: return "digital"
         case .pageTool(let t): return "page-" + t.rawValue
         }
     }

@@ -15,6 +15,8 @@ struct ProjectPart: View {
     @Environment(\.pushPage) private var pushPage
     let workstream: Workstream
     var part: Part = .all
+    /// an IA's page (the laptop's ProjectGlance `plain`): its questions, and its log once it has one; no stage, pulse or Claude project
+    var plain = false
 
     @State private var standing = Projects.Standing()
     @State private var log: [Projects.LogEntry] = []
@@ -31,6 +33,8 @@ struct ProjectPart: View {
     @State private var writing = false
     /// a stopped timer's Notebook entry for this project (NotebookAsk): the sheet opens with it filled in
     @State private var asked: NotebookAsk.Ask?
+    /// the people who write to the project's own mailbox, when it has one (Sources/Queries)
+    @State private var queries = QueriesModel.shared
 
     private var questions: [NexusTask] {
         let s = store.snapshot
@@ -39,8 +43,9 @@ struct ProjectPart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            if part != .side { standingCard }
-            if part != .side && hasBuild {
+            if part != .side && !plain { standingCard }
+            if part != .side && queries.shows(workstream.id) { QueriesCard(project: workstream.id) }
+            if part != .side && !plain && hasBuild {
                 Button { pushPage?(.workshop(workstream.id)) } label: { Label("Its Workshop page", systemImage: "cube") }
                     .font(.nx(.subheadline, .medium))
                     .softButton()
@@ -48,7 +53,7 @@ struct ProjectPart: View {
             }
             if isMoneyIdeas && part != .main { MoneyProjectCard() }
             // the side column's top on a wide iPad; under where it stands on the iPhone and a narrow window
-            if part != .main { pulseCard }
+            if part != .main && !plain { pulseCard }
             let qs = part == .main ? [] : questions
             if !qs.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
@@ -63,8 +68,9 @@ struct ProjectPart: View {
                 }
             }
             if !messages.isEmpty && part != .main { messagesCard }
-            if part != .side { ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject) }
-            if part != .side { logCard }
+            if part != .side && !plain { ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject) }
+            if part != .side && !plain { TestLogSection(workstream: workstream) }
+            if part != .side && !(plain && log.isEmpty) { logCard }
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
         .task(id: workstream.id) {
@@ -73,6 +79,8 @@ struct ProjectPart: View {
             canLog = await Task.detached(priority: .utility) { SharedBackend.shared.knows("projLog", folder: folder) }.value
             takeAsk()
         }
+        // asked while the page shows; on a view that is always there, since the answer decides whether the section shows
+        .task(id: workstream.id) { if part != .side { await QueriesModel.shared.watch(workstream.id) } }
         .onChange(of: NotebookAsk.shared.pending) { _, _ in takeAsk() }
         .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream, ask: asked).environment(store) }
     }

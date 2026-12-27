@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "ias", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
     }
 
     /// deadline-hint/cases.json: the day a message names after "by" or "due" (MailBox.deadlineHint), null for none.
@@ -37,6 +37,38 @@ final class SharedCasesTests: XCTestCase {
         for x in all {
             let text = x["text"]?.string ?? ""
             XCTAssertEqual(MailBox.deadlineHint(text), x["expect"]?.string, text)
+        }
+    }
+
+
+    /// ias/cases.json: which projects are IAs, and how one IA's two files become its page: each piece's place, what is counted and
+    /// the To do list's groups (IA; the laptop's backend ias.rs).
+    func testIAs() throws {
+        let c = try cases("ias")
+        let kinds = c["kinds"]?.array ?? [], views = c["views"]?.array ?? []
+        XCTAssertFalse(kinds.isEmpty || views.isEmpty)
+        for k in kinds {
+            let name = k["name"]?.string ?? ""
+            XCTAssertEqual(IA.kind(name)?.rawValue, k["kind"]?.string, name)
+        }
+        for v in views {
+            let about = v["name"]?.string ?? ""
+            let docs: JSONValue? = v["docs"]?.object == nil ? nil : v["docs"]
+            let ia = IA(kind: .science, ia: v["ia"] ?? .null, docs: docs)
+            let want = v["expect"]
+            let wantPlaces: [(String, JSONValue)] = want?["places"]?.object ?? []
+            XCTAssertEqual(ia.items.count, wantPlaces.count, about)
+            for (id, place) in wantPlaces {
+                XCTAssertEqual(ia.items.first { $0.itemId == id }?.place.rawValue, place.string, "\(about): \(id)")
+            }
+            let n = want?["counts"]
+            func count(_ k: String) -> Int { Int(n?[k]?.number ?? -1) }
+            XCTAssertEqual(ia.counts, IA.Counts(todo: count("todo"), answered: count("answered"), settled: count("settled"), notes: count("notes")), about)
+            let got: [String] = ia.groups().map { g in g.part + ": " + g.items.map(\.itemId).joined(separator: ",") }
+            let groups: [String] = (want?["groups"]?.array ?? []).map { g in
+                (g["part"]?.string ?? "") + ": " + (g["ids"]?.array ?? []).compactMap(\.string).joined(separator: ",")
+            }
+            XCTAssertEqual(got, groups, about)
         }
     }
 

@@ -32,6 +32,10 @@ final class ReminderCenter {
     nonisolated static let prefixes = ["dl:", "pl:", "ev:", "rm:"]
     nonisolated private static let tellLock = NSLock()
     static let category = "nexus.task"
+    /// a linked event that began: Start timer
+    static let startCategory = "nexus.event.start"
+    /// Start timer pressed before the folder was read (the app was closed): started once it is
+    @ObservationIgnored private var toTime: String?
     /// keys of digests that came on this device, with the day they came (kept 21 days, as the laptop's notified.json)
     @ObservationIgnored private var shown: [String: String] = (UserDefaults.standard.dictionary(forKey: "reminders.shown") as? [String: String]) ?? [:]
     /// the digests handed to iOS: their keys and when they come; once that time has passed they count as shown
@@ -51,11 +55,28 @@ final class ReminderCenter {
             guard let store = self?.store, let t = store.task(id), !t.isDone(on: store.today) else { return }
             store.toggleDone(t)
         }
+        delegate.onTimer = { [weak self] id in
+            self?.toTime = id
+            self?.startTimer()
+        }
         UNUserNotificationCenter.current().delegate = delegate
         UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [
             UNNotificationAction(identifier: NoticeDelegate.done, title: "Done", options: []),
             UNNotificationAction(identifier: NoticeDelegate.snooze, title: "Snooze 10 min", options: []),
+        ], intentIdentifiers: [], options: []), UNNotificationCategory(identifier: Self.startCategory, actions: [
+            // it opens Nexus: a timer's Live Activity can only start with the app in front
+            UNNotificationAction(identifier: NoticeDelegate.timer, title: "Start timer", options: [.foreground]),
+            UNNotificationAction(identifier: NoticeDelegate.snooze, title: "Snooze 10 min", options: []),
         ], intentIdentifiers: [], options: [])])
+    }
+
+    /// Starts the timer a notice's Start timer asked for, once the folder is read, and shows Time.
+    private func startTimer() {
+        guard let id = toTime, let store, store.snapshot.isDataFolder else { return }
+        toTime = nil
+        guard let t = store.task(id), !t.isDone(on: store.today), !TimeTracker.shared.isRunning(id) else { return }
+        TimeTracker.shared.start(t, store: store)
+        WindowRouter.shared.link = URL(string: "nexus://time")
     }
 
     func attach(_ store: NexusStore, _ calendar: CalendarStore) {
@@ -87,6 +108,7 @@ final class ReminderCenter {
     /// reports, Dec 17-18 2026). The newest ask wins; `settled()` waits for it (the background refresh, before iOS suspends the app).
     func reschedule() {
         guard let store else { return }
+        startTimer()
         let center = UNUserNotificationCenter.current()
         guard settings.on, store.snapshot.isDataFolder, allowed == .authorized || allowed == .provisional || allowed == .ephemeral else {
             if !lastKey.isEmpty || !settings.on { Self.removeOurs(center); lastKey = "" }
@@ -107,6 +129,7 @@ final class ReminderCenter {
         shown = shown.filter { $0.value >= cutoff }
         UserDefaults.standard.set(shown, forKey: "reminders.shown")
         let snapshot = store.snapshot, folder = store.folder, rules = settings, told = Set(shown.keys), dayStart = Days.dayStartHour
+        let timing = Set(TimeTracker.shared.running.map(\.task))
         let evs = events(from: today)
         // this sideloaded install stops in a few days: 9:00 two days before and on the last morning (Sources/Common/ThisInstall.swift)
         let expiry = ThisInstall.expiry, device = Device.name
@@ -115,7 +138,7 @@ final class ReminderCenter {
         working = Task {
             let (list, held): ([Reminder], [String]) = await Task.detached(priority: .utility) { () -> ([Reminder], [String]) in
                 var made: [Reminder] = Reminders.plan(snapshot, today: today, nowMinute: nowMinute, events: evs, settings: rules,
-                                                      told: told, dayStartHour: dayStart)
+                                                      told: told, timing: timing, dayStartHour: dayStart)
                 if let expiry { made += InstallExpiry.notices(expiry: expiry, now: now, device: device, calendar: c) }
                 // a focus mode that will be on then and doesn't let it through: it still comes, quietly (no sound, no banner)
                 let quiet = ReminderCenter.holds(made, folder: folder, calendar: c)
@@ -155,6 +178,10 @@ final class ReminderCenter {
             content.threadIdentifier = r.kind.rawValue
             if let first = r.taskIds.first { content.userInfo = ["task": first] }
             if r.kind == .event { content.userInfo = ["event": true] }
+            if r.kind == .event, let first = r.taskIds.first {
+                content.userInfo = ["event": true, "timer": first]
+                content.categoryIdentifier = Self.startCategory
+            }
             if r.kind == .remind || (r.kind == .plan && r.taskIds.count == 1) { content.categoryIdentifier = Self.category }
             if i < held.count, !held[i].isEmpty {
                 content.interruptionLevel = .passive
@@ -294,13 +321,13 @@ final class ReminderCenter {
 
     /// The next week's timed events from the calendars shown in Nexus.
     private func events(from today: String) -> [ReminderEvent] {
-        guard settings.events, let calendar else { return [] }
+        guard settings.events || settings.timers, let calendar else { return [] }
         let c = Calendar.current
         // timetable periods aren't the calendar's events: no reminder for every class
         return calendar.events(from: today, through: Days.add(today, 6)).filter { !$0.allDay && !$0.isPeriod }.map { e in
             ReminderEvent(id: e.id, title: e.title, day: Days.iso(e.start),
                           minute: c.component(.hour, from: e.start) * 60 + c.component(.minute, from: e.start),
-                          hasAlarm: e.event?.hasAlarms ?? false, block: e.block)
+                          hasAlarm: e.event?.hasAlarms ?? false, block: e.block, uid: e.event.map { EventLinks.id($0) } ?? "")
         }
     }
 
@@ -316,9 +343,10 @@ final class ReminderCenter {
 
 /// Shows a notice while the app is open too, and hands a tap to the shell.
 private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
-    static let done = "nexus.done", snooze = "nexus.snooze"
+    static let done = "nexus.done", snooze = "nexus.snooze", timer = "nexus.timer"
     var onTap: (@MainActor (String) -> Void)?
     var onDone: (@MainActor (String) -> Void)?
+    var onTimer: (@MainActor (String) -> Void)?
     var onCalendar: (@MainActor () -> Void)?
     var onNotices: (@MainActor () -> Void)?
 
@@ -338,6 +366,7 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
             await NoticeBook.shared.written()
             return
         }
+        if response.actionIdentifier == Self.timer, let id = info["timer"] as? String { await MainActor.run { onTimer?(id) }; return }
         if info["event"] as? Bool == true { await MainActor.run { onCalendar?() }; return }
         if info["notices"] as? Bool == true { await MainActor.run { onNotices?() }; return }
         guard let id = info["task"] as? String else { return }

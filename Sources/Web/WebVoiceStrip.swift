@@ -52,6 +52,7 @@ struct WebVoiceStrip: View {
         }
         .buttonStyle(.borderless)
         .modifier(Under())
+        .ownFoot() // (the iPhone's + and the iPad's feedback button covered Stop listening)
     }
 
     private var words: Text {

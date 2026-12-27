@@ -34,7 +34,8 @@ struct NoticesScreen: View {
                     if width > 0 { page(scroll) }
                 }
                 .frame(width: width, alignment: .leading)
-                .padding(.top, 4)
+                // (the iPhone's big title gives its own room; under the iPad's tab row the first line needs some)
+                .padding(.top, Device.isPhone ? 4 : 20)
                 .padding(.bottom, 40)
                 .frame(maxWidth: .infinity)
             }

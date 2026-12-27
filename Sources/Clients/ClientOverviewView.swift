@@ -2,7 +2,7 @@ import NexusCore
 import SwiftUI
 
 /// A client's overview, opened by its name in the list as on the laptop: its people with the ones who need him first and what each has,
-/// then where its requests, board, invitations, updates and the map of its app stand, each opening its own page. What is left to set up, making codes and sending stay on the laptop.
+/// then where its requests, board, builds, invitations, updates and the map of its app stand, each opening its own page. What is left to set up, making codes and sending stay on the laptop.
 struct ClientOverviewView: View {
     let client: String
     let pushed: Bool
@@ -26,6 +26,11 @@ struct ClientOverviewView: View {
                 Section {
                     line("tray", "Requests", "client-overview-requests", { show(.requests(client: c.id, open: nil)) }) {
                         Text(c.requestWords).foregroundStyle(c.requests.ready + c.requests.stuck > 0 ? Kit.ink : Kit.muted)
+                    }
+                    if c.hasBuilds {
+                        line("terminal", "Builds", "client-overview-builds", { show(.builds(client: c.id, person: nil, open: nil)) }) {
+                            Text(c.newBuilds > 0 ? "\(c.newBuilds) new" : "Nothing new").foregroundStyle(c.newBuilds > 0 ? Kit.ink : Kit.muted)
+                        }
                     }
                     if let b = c.board {
                         line("list.bullet", "Board", "client-overview-board", { show(.board(client: c.id, news: b.draft != nil)) }) {
@@ -103,9 +108,10 @@ struct ClientOverviewView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(p.name).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                    CoDeveloperMark(person: p)
                     if let at = p.last?.date { Text(ClientWords.short(at)).font(.nx(.caption)).foregroundStyle(Kit.muted) }
                     Spacer(minLength: 4)
-                    if p.unread > 0 { ClientCount(n: p.unread, words: "unread") }
+                    if p.toLook > 0 { ClientCount(n: p.toLook, words: p.toLookWords) }
                 }
                 ClientSaid(person: p).lineLimit(1)
                 versions(p)

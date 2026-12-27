@@ -59,8 +59,8 @@ struct SpanishHomeContent: View {
             Button("OK") { lib.problem = nil }
         } message: { Text(lib.problem ?? "") }
         .task(id: store.snapshot.loadedAt) {
-            lib.refreshIfChanged(store)
-            if let w = lib.workstream(workstreamId) { OralLibrary.shared.refreshIfChanged(store, w) }
+            await lib.refreshSoon(store)
+            if let w = lib.workstream(workstreamId) ?? store.workstream(workstreamId) { OralLibrary.shared.refreshIfChanged(store, w) }
         }
     }
 

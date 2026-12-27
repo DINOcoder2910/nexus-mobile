@@ -21,6 +21,8 @@ final class NexusStore {
 
     /// The last edit, for the undo bar.
     var toast: Toast?
+    /// Sheets up in this window that show the undo bar themselves (SheetUndoBar): the window's own stays away meanwhile.
+    var sheetBars = 0
     /// An edit's Actions log line being written (NexusStore+Actions.swift), by its bar, so the bar's Undo marks it undone there.
     @ObservationIgnored var recorded: [UUID: Task<String?, Never>] = [:]
     /// An edit that could not be made, shown as an alert.
@@ -106,6 +108,8 @@ final class NexusStore {
         var record = false
         /// Open the board's tutor panel once it has arrived (Learn's "Work it out with the tutor on a board", LearnWeb.swift).
         var tutor = false
+        /// The bank's questions this one is among: Previous and Next question on the board (BoardController+Run.swift).
+        var run: QuestionRun? = nil
     }
 
     struct Toast: Identifiable, Equatable {

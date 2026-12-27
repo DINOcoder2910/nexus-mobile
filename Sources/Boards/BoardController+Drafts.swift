@@ -55,6 +55,7 @@ extension BoardController {
     func changeDrafts(_ id: String, _ name: String, _ body: (BoardContent) -> BoardContent?) -> Bool {
         commitTyping(id)
         loadDraftFiles(id)
+        settleSave() // (the whole content is read, changed and put back: a save's result must not come in between)
         guard let next = body(content) else { return false }
         let before = (content.items, content.texts)
         content = next

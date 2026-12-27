@@ -52,14 +52,17 @@ struct TaskViewsMenu: View {
         .task(id: store.snapshot.loadedAt) { await load() }
     }
 
-    private func load() async {
-        let folder = store.folder
-        let got: Result<JSONValue, Error> = await Task.detached(priority: .utility) { [folder] in
-            Result(catching: { try SharedBackend.shared.call("taskViews", [], folder: folder) })
+    /// the saved views as the folder has them now (the Second screen's menu asks too)
+    static func saved(_ folder: URL) async -> Result<[TaskView], Error> {
+        await Task.detached(priority: .utility) { [folder] in
+            Result(catching: { TaskView.list(try SharedBackend.shared.call("taskViews", [], folder: folder)) })
         }.value
-        switch got {
+    }
+
+    private func load() async {
+        switch await Self.saved(store.folder) {
         case .success(let v):
-            views = TaskView.list(v)
+            views = v
             known = true
         case .failure(let e):
             // an older core answers "unknown command": no Views until the app's next update
@@ -77,6 +80,40 @@ struct TaskViewsMenu: View {
             case .success(let v): views = TaskView.list(v)
             case .failure(let e): problem = String(describing: e)
             }
+        }
+    }
+}
+
+/// A section's heading in a list of tasks: its dot (By day's tone, else the subject's colour), its name, how many. The Tasks screen's
+/// and the Second screen's.
+struct TaskSectionHead: View {
+    @Environment(NexusStore.self) private var store
+    let name: String
+    let count: Int
+    let key: String
+    let workstream: String?
+    let tone: Color?
+
+    var body: some View {
+        HStack(spacing: 7) {
+            if let tone {
+                Circle().fill(tone).frame(width: 8, height: 8)
+            } else {
+                SubjectDot(color: store.color(workstream: workstream))
+            }
+            Text(name).font(.nx(.subheadline, .semibold)).foregroundStyle(tone == Theme.late ? Theme.late : Kit.ink)
+                .accessibilityIdentifier(key.hasPrefix("when-") ? key : "")
+            Text("\(count)").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
+        }
+    }
+
+    /// By day's dot: Late in the late colour, Today in the accent, the rest quiet
+    static func tone(_ w: TaskWhen) -> Color {
+        switch w {
+        case .late: return Theme.late
+        case .today: return Theme.accent
+        case .none: return Kit.line
+        default: return Kit.faint
         }
     }
 }

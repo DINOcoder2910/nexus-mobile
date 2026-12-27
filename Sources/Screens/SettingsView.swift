@@ -133,7 +133,7 @@ struct SettingsSections: View {
 
     /// (tools/viewmap/gen.mjs reads each `if shows(W.…)`; the words that find them live in NexusCore SettingsFind.sections)
     private enum W {
-        static let folder = "folder", shortcuts = "shortcuts", notes = "notes", look = "look", about = "about"
+        static let folder = "folder", shortcuts = "shortcuts", homeicons = "homeicons", notes = "notes", look = "look", about = "about"
         static let sync = "sync", laptop = "laptop", share = "share", smarthome = "smarthome"
         static let calendar = "calendar", reminders = "reminders", live = "live", widgets = "widgets"
         static let claude = "claude", voice = "voice", duet = "duet", actions = "actions", usage = "usage", chat = "chat", tutor = "tutor", recordings = "recordings"
@@ -197,6 +197,7 @@ struct SettingsSections: View {
         } footer: {
             Text("Every key and gesture that does something in Nexus, on the iPad and on the laptop, and changing them.")
         } }
+        if shows(W.homeicons) { HomeIconsSettings() } // Sources/HomeIcons
         if shows(W.folder) { FolderSettings() }
         if shows(W.about) { AboutSettings() }
     }

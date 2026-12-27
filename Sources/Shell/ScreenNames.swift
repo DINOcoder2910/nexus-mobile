@@ -37,6 +37,7 @@ extension Screen {
         case "exams": return .exams
         case "habits": return .habits
         case "sticky", "stickies": return .stickyNotes
+        case "ias": return .ias
         case "printer": return .printer
         case "workshop": return .workshop("")
         case "reports": return .reports

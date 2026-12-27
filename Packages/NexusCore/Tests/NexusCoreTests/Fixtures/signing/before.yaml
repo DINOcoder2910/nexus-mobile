@@ -1,0 +1,15 @@
+# A PDF sent for signatures (Nexus writes this file; docs/data-format.md "Signature requests").
+format: nexus-signing/1
+made: "2026-12-23T10:00:00Z"
+name: "Lease.pdf"
+state: "open"
+order: "all"
+message: "line one\nline: two  / \\ "
+by: "2026-12-25"
+pdf: "school/Lease.pdf"
+copy: "school/Lease to sign.pdf"
+latest: "school/Lease to sign.pdf"
+updated: "2026-12-23T10:04:00Z"
+people:
+  - {"id":"p1","name":"Zoë \"Z\" Ångström","email":"asha@example.com","role":"sign","boxes":[{"kind":"sign","page":0,"rect":[56,300.5,236,340],"field":"Zoë \"Z\" Ångström signature"},{"kind":"date","page":1,"rect":[260,300,356,320],"field":"Zoë \"Z\" Ångström date"}],"state":"ready","readyAt":"2026-12-23T10:04:00.123Z","sent":"school/Lease to sign.pdf","reply":{"message":"m2","file":"a1","name":"Lease.pdf","at":1766484300000,"from":"asha@example.com"}}
+  - {"id":"p2","name":"Daniel Kim","email":"daniel@example.com","role":"copy","boxes":[],"state":"waiting"}

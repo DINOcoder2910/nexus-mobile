@@ -74,6 +74,12 @@ class WebVoiceTests: XCTestCase {
         XCTAssertTrue(text("web-voice-words").waitForExistence(timeout: 5), "no strip")
         // both steps are done while the sentence is still going on
         wait("web-voice-steps", has: "lab report", 12, "the lab report wasn't clicked mid-sentence")
+        // nothing of the app's own lies over Stop listening (the + on the iPhone, the feedback button on the iPad)
+        let off = app.buttons["web-voice-off"].firstMatch
+        for id in ["phone-add", "feedback-button"] {
+            let over = app.buttons[id].firstMatch
+            if over.exists { XCTAssertFalse(over.frame.intersects(off.frame), "\(id) covers Stop listening") }
+        }
         shot("webvoice-midsentence")
         // Send asks first, with nothing sent yet
         XCTAssertTrue(text("web-voice-question").waitForExistence(timeout: 25), "it didn't ask before Send")

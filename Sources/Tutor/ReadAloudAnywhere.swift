@@ -53,7 +53,7 @@ enum ReadAloudAnywhere {
         let from = UIResponder.nxFirst ?? responder
         guard !hasOwn(from), hasWords(from) else { return }
         let read = UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { _ in readSelection(from) }
-        var rows: [UIMenuElement] = [read]
+        var rows: [UIMenuElement] = [read, translateRow { translateSelection(from) }]
         // (after Read aloud: an iPhone's bar fits one of the two beside Copy, and this long one would push Read aloud behind the arrow)
         if canLookUp(from) {
             rows.append(UIAction(title: lookUpTitle(from), image: UIImage(systemName: "text.magnifyingglass")) { _ in lookUp(from) })
@@ -95,6 +95,19 @@ enum ReadAloudAnywhere {
             // the keyboard goes first, or it comes back up over the page when the box closes
             from.resignFirstResponder()
             WindowRouter.shared.lookUp = line
+        }
+    }
+
+    /// **Translate in Nexus**, beside Read aloud (TranslateSheet). Named so because iOS puts a Translate of its own in many of these menus.
+    static func translateRow(_ go: @escaping @MainActor () -> Void) -> UIAction {
+        UIAction(title: "Translate in Nexus", image: UIImage(systemName: "character.bubble")) { _ in go() }
+    }
+
+    private static func translateSelection(_ from: UIResponder) {
+        let window = (from as? UIView)?.window
+        words(from) { text in
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            TranslateSheet.show(.words(text), in: window, store: AppServices.store)
         }
     }
 

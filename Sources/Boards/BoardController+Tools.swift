@@ -169,7 +169,7 @@ extension BoardController {
         c.image = UIImage(systemName: "ellipsis")
         c.cornerStyle = .capsule
         c.buttonSize = .small
-        let more = UIButton(configuration: c)
+        let more: UIButton = BarButton(configuration: c)
         more.menu = UIMenu(children: actions)
         more.showsMenuAsPrimaryAction = true
         var out = [more]

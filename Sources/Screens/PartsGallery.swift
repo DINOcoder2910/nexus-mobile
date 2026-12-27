@@ -8,8 +8,7 @@ import NexusCore
 /// They are pictures: nothing in one can be pressed, and its tasks are in a store of their own (PartsExample), never in his folder.
 ///
 /// Not here, since there is no shared view to draw yet: ClaudeResult, PaperClock, Place, Triage; WaitChip is drawn inside TaskRow; Menu,
-/// PageHead and ToolBar are iOS's own bars and menus, which show only around a page. LoadingNote (Loading), ProblemNote (Problem), the
-/// kit's fields and lists come with iPad train 20: add them to `Part.all` then.
+/// PageHead and ToolBar are iOS's own bars and menus, which show only around a page.
 struct PartsGallery: View {
     var body: some View {
         ScrollView {
@@ -165,6 +164,19 @@ struct Part: Identifiable {
         },
         Part("Empty", "What a list or a place says when it holds nothing yet.") {
             EmptyNote(title: "Nothing due", detail: "Tasks with a deadline show here.")
+        },
+        Part("Loading", "Something being fetched or made: what is happening, in words. Claude's work is in Claude's colour, with its time and Stop.") {
+            VStack(alignment: .leading, spacing: 18) {
+                LoadingNote(what: "Opening the paper", now: true)
+                LoadingNote(what: "Getting your mail", rows: 3, now: true)
+                LoadingNote(what: "Claude is writing the questions", claude: true, since: Date().addingTimeInterval(-24), onStop: {}, now: true)
+            }
+        },
+        Part("Problem", "Something that didn't work, said where it happened: what, what is still safe, and the one thing to press.") {
+            VStack(alignment: .leading, spacing: 12) {
+                ProblemNote(what: "The laptop didn't answer", safe: "What you wrote is kept here.", action: {})
+                ProblemNote(what: "This page couldn't be saved", safe: "Your last saved version is still there.", details: "No space left on the device", tone: .bad, action: {})
+            }
         },
     ]
 
