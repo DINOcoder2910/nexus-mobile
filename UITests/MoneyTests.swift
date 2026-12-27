@@ -2,9 +2,9 @@
 import XCTest
 import UIKit
 
-/// Money (Dec 23 2026, the laptop's redesign: one step to do now, every stream in a picture, one table), on sample data: Set up reads
+/// Money (Dec 23 2026, the laptop's redesign: one step to do now; Dec 27: the streams by where each stands), on sample data: Set up reads
 /// the Money ideas brief into streams, the link thrown into capture waits to be weighed, a next step typed in a stream's row goes to
-/// What to do now, and Done takes it off; with fourteen streams (`-NexusTestMoney`), a mark in the picture goes to its row. Screenshots are "money-…" (iPad) and "phone-money-…" (iPhone).
+/// What to do now, and Done takes it off; with fifteen streams (`-NexusTestMoney`), a line opens to its rows, and an idea is started. Screenshots are "money-…" (iPad) and "phone-money-…" (iPhone).
 class MoneyPadTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -110,24 +110,27 @@ class MoneyPadTests: XCTestCase {
         XCTAssertEqual(el("money-earned").label.contains("$12"), true, "the sum doesn't say what is left: \(el("money-earned").label)")
     }
 
-    /// fourteen streams on their verdicts: what to do now, a mark that opens its row, the table's view of Claude's, and dark.
+    /// fifteen streams: what to do now with the rest of its steps in place, Claude's line, and dark.
     /// The testWithStreams ones are last by name: their streams stay in the sample folder the other tests share.
     func testWithStreams() {
         openMoney()
         XCTAssertTrue(el("money-now-websites-for-shops-you-know").waitForExistence(timeout: 10), "the step worth most doesn't lead")
         shot("streams-1-top")
-        let mark = el("money-mark-packs")
-        XCTAssertTrue(down(to: mark), "Study packs isn't in the picture")
-        shot("streams-2-picture")
-        mark.tap()
-        let notes = el("money-notes-packs")
-        XCTAssertTrue(notes.waitForExistence(timeout: 8), "the mark didn't open its row")
-        shot("streams-3-row")
-        let claudes = app.buttons["table-view-claude"].firstMatch
-        XCTAssertTrue(up(to: claudes), "no With Claude among the table's views")
+        XCTAssertTrue(app.staticTexts["6 moving"].firstMatch.exists, "the head doesn't say how many move")
+        XCTAssertTrue(app.staticTexts["8 for later"].firstMatch.exists, "the head doesn't say how many are for later")
+        // (four wait on him: one to do now, two under Then, one more)
+        let more = el("money-more-steps")
+        XCTAssertTrue(down(to: more), "no more steps under Then")
+        XCTAssertFalse(el("money-now-channel").exists, "the last step shows before it is asked for")
+        more.tap()
+        XCTAssertTrue(el("money-now-channel").waitForExistence(timeout: 5), "the rest of the steps didn't open in place")
+        shot("streams-2-steps")
+        let claudes = el("money-stand-claude")
+        XCTAssertTrue(down(to: claudes), "no line for what Claude is on")
+        clear(claudes)
         claudes.tap()
-        XCTAssertTrue(el("money-stream-guides").waitForExistence(timeout: 5), "Claude's streams aren't in its list")
-        XCTAssertFalse(el("money-stream-market-app").exists, "his own stream is in Claude's list")
+        XCTAssertTrue(el("money-stream-guides").waitForExistence(timeout: 5), "Claude's streams aren't under its line")
+        XCTAssertFalse(el("money-stream-market-app").exists, "his own stream is under Claude's line")
         shot("streams-4-claudes")
         app.terminate()
         app.launchArguments = ["-NexusTestMoney", "-NexusTestDark"]
@@ -138,10 +141,75 @@ class MoneyPadTests: XCTestCase {
         shot("streams-5-dark")
     }
 
-    /// The one table: Done and cut is a view of it; a filter of his own on the iPhone and the iPad; the iPad's table look, where a row
+    /// Where each idea stands: four lines, each with its count and its first step; For later opens to why each one waits, where an idea
+    /// with only a title has its place too, and starting it moves it to Your move.
+    func testWithStreamsStands() {
+        openMoney()
+        XCTAssertTrue(el("money-now").waitForExistence(timeout: 10), "Money isn't up")
+        let telescope = el("money-stream-telescope")
+        line("you", says: ["Your move", "4", "1 without a next step", "List 10 shops near home with no website"])
+        shot("stands-1-closed")
+        line("claude", says: ["Claude is on it", "2", "Draft the first guide"])
+        line("other", says: ["Waiting on someone", "You are not waiting for anybody."])
+        XCTAssertFalse(app.buttons["money-stand-other"].exists, "a line with nothing in it opens")
+        let later = line("later", says: ["For later", "8", "1 went quiet, 6 ideas to pick up, 1 paused"])
+        XCTAssertFalse(telescope.exists, "a closed line shows its rows")
+        clear(later)
+        later.tap()
+        XCTAssertTrue(down(to: el("money-later-quiet")), "no Went quiet")
+        XCTAssertTrue(down(to: el("money-stream-portal")), "the quiet one isn't under For later")
+        shot("stands-2-later")
+        let ideas = el("money-later-ideas")
+        XCTAssertTrue(down(to: ideas), "no Ideas to pick up")
+        XCTAssertTrue(down(to: telescope), "an idea with only a title has no place")
+        if ideas.exists { XCTAssertLessThan(ideas.frame.minY, telescope.frame.minY, "the idea isn't under Ideas to pick up") }
+        let paused = el("money-later-paused")
+        if paused.exists { XCTAssertLessThan(telescope.frame.minY, paused.frame.minY, "the idea is under Paused") }
+        let menu = app.buttons["money-menu-telescope"].firstMatch
+        XCTAssertTrue(down(to: menu), "the row has no menu")
+        clear(menu)
+        menu.tap()
+        let start = app.buttons["Start it"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "an idea can't be started from its menu")
+        shot("stands-3-menu")
+        start.tap()
+        XCTAssertTrue(telescope.waitForNonExistence(timeout: 15), "a started idea is still for later")
+        XCTAssertTrue(down(to: paused), "no Paused")
+        let gone = el("money-gone")
+        XCTAssertTrue(down(to: gone), "no line for done and dropped ones")
+        clear(gone)
+        gone.tap()
+        XCTAssertTrue(down(to: el("money-stream-resale")), "the cut stream isn't under it")
+        let yours = el("money-stand-you")
+        XCTAssertTrue(up(to: yours), "Your move is gone")
+        XCTAssertTrue(yours.label.contains("5") && yours.label.contains("2 without a next step"), "the started idea isn't counted: \(yours.label)")
+        clear(yours)
+        yours.tap()
+        XCTAssertTrue(down(to: telescope), "the started idea isn't under Your move")
+        shot("stands-4-started")
+    }
+
+    /// one of the four lines, brought on screen, saying these words
+    @discardableResult func line(_ id: String, says words: [String]) -> XCUIElement {
+        let e = el("money-stand-\(id)")
+        XCTAssertTrue(down(to: e), "no line \(id)")
+        let label = e.label
+        for w in words { XCTAssertTrue(label.contains(w), "the line \(id) doesn't say \(w): \(label)") }
+        return e
+    }
+
+    /// up from the screen's foot, where the app's own bar takes the tap
+    func clear(_ e: XCUIElement) {
+        if e.frame.maxY > app.windows.firstMatch.frame.height * 0.75 { page().swipeUp(velocity: .slow) }
+    }
+
+    /// The one table, behind the bar's button: Done and cut is a view of it; a filter of his own on the iPhone and the iPad; the iPad's table look, where a row
     /// opens the stream with its notes. (A `-NexusTest…` launch starts on the first view, as the list, and keeps neither.)
     func testWithStreamsTable() {
         openMoney()
+        let asTable = app.buttons["money-table"].firstMatch
+        XCTAssertTrue(asTable.waitForExistence(timeout: 10), "no way to every stream in a table")
+        asTable.tap()
         let gone = app.buttons["table-view-gone"].firstMatch
         XCTAssertTrue(down(to: app.buttons["table-view-open"].firstMatch), "the streams have no views")
         // (the last of five: on the iPhone it waits past the strip's end)

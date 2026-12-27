@@ -2,8 +2,8 @@ import Foundation
 import NexusCore
 
 extension TestHooks {
-    /// `-NexusTestMoney`: sample data with fourteen money streams on every verdict: some Claude's, one waiting on others, three without
-    /// a next step, one paused, two gone quiet, one cut (MoneyTests.testWithStreams).
+    /// `-NexusTestMoney`: sample data with fifteen money streams on every verdict: some Claude's, one waiting on others, four without
+    /// a next step, one paused, one gone quiet, one cut, one with only a title (MoneyTests.testWithStreams).
     static func money(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         func d(_ n: Int) -> String { Days.add(store.today, n) }
@@ -21,6 +21,7 @@ extension TestHooks {
             "id: prints, title: Print shop designs, tier: bet, rank: 3, who: you, touched: \(d(-16))",
             "id: diagrams, title: Licensing lab diagrams, tier: watch, who: you, next: Look at one licence, worth: 700, touched: \(d(-30))",
             "id: chat-apps, title: Chat apps, tier: watch, who: you",
+            "id: telescope, title: Rent out a telescope",
             "id: resale, title: Book resale, tier: watch, state: cut, touched: \(d(-40))",
         ]
         let yaml = "reviewed: \(store.today)\nstreams:\n" + streams.map { "  - { \($0) }\n" }.joined()
