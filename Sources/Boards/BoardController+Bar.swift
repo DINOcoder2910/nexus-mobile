@@ -146,9 +146,12 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
     /// Puts the current tool on the canvas; tools that don't draw turn the Pencil's drawing off (it scrolls, types or makes space).
     func applyTool() {
         let tools = BoardTools.shared
-        canvas.drawingPolicy = Device.isPhone || tools.fingersDraw ? .anyInput : .pencilOnly // an iPhone has no Pencil
+        let pk: PKTool? = readOnly ? nil : tools.pkTool(tools.tool, dark: boardIsDark)
+        // a finger draws only with a tool that draws (an iPhone has no Pencil): with the hand, PencilKit's finger drawing held a finger's
+        // scroll or drag back by more than half a second, so a quick one did nothing
+        canvas.drawingPolicy = pk != nil && (Device.isPhone || tools.fingersDraw) ? .anyInput : .pencilOnly
         hold.fingers = canvas.drawingPolicy == .anyInput // hold to make a shape with the finger too
-        if !readOnly, let pk = tools.pkTool(tools.tool, dark: boardIsDark) {
+        if let pk {
             canvas.tool = pk
             canvas.drawingGestureRecognizer.isEnabled = true
         } else {

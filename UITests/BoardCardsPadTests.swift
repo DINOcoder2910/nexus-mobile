@@ -164,7 +164,7 @@ final class BoardCardsPadTests: XCTestCase {
         let zoom: CGFloat = was.width / 320
         // two points short of lined up, both ways
         let dx: CGFloat = beside.minX - 28 * zoom - was.maxX - 2
-        let dy: CGFloat = beside.minY - was.minY + 2
+        let dy: CGFloat = beside.minY - was.minY - 2
         let from = touch(redox, 120, 22)
         from.press(forDuration: 0.3, thenDragTo: from.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: .slow, thenHoldForDuration: 0.3)
         shot("pad-cards-lines")
