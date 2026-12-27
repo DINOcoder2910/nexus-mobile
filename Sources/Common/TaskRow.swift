@@ -616,6 +616,10 @@ struct TaskMenu: View {
     var waiting: (() -> Void)? = nil
     /// Give it a time: these hours on `day` (Home's sky)
     var hours: [Int] = []
+    /// The menu stands in a sheet (the one box): closes it, then does what opens a page or a sheet of its own.
+    var leaving: ((@escaping @MainActor () -> Void) -> Void)? = nil
+
+    private func out(_ f: @escaping @MainActor () -> Void) { if let leaving { leaving(f) } else { f() } }
 
     /// The hours still to come of a day that ends at 11 pm.
     static func hours(from now: Int) -> [Int] {
@@ -625,7 +629,7 @@ struct TaskMenu: View {
 
     var body: some View {
         let today = store.today
-        Button { store.open(task) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        Button { out { store.open(task) } } label: { Label("Open", systemImage: "arrow.up.right.square") }
         if store.canEdit(task) {
             let doneThen = task.isDone(on: day ?? today)
             Button { store.toggleDone(task, on: day) } label: { Label(doneThen ? "Not done" : "Done", systemImage: doneThen ? "circle" : "checkmark.circle") }
@@ -647,7 +651,7 @@ struct TaskMenu: View {
             }
             Button { store.setKey(task, !task.key) } label: { Label(task.key ? "Not a key date" : "Key date ★", systemImage: task.key ? "star.slash" : "star") }
             if let waiting { Button(action: waiting) { Label("Waiting on…", systemImage: "hourglass") } }
-            Button { store.capture = .init(workstream: task.workstream, parent: task.id) } label: { Label("Add a subtask", systemImage: "plus") }
+            Button { out { store.capture = .init(workstream: task.workstream, parent: task.id) } } label: { Label("Add a subtask", systemImage: "plus") }
             Button { store.setSomeday(task, !task.ownSomeday) } label: { Label(task.ownSomeday ? "Back from Someday" : "Someday", systemImage: "moon.zzz") }
             Menu {
                 Button { store.moveTask(task, to: nil) } label: { Text("Inbox") }
