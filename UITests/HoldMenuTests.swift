@@ -1,4 +1,4 @@
-// covers: Sources/Calendar/{EventMenu,CalendarGrids,CalendarView,EventSheets,CalendarClaude}.swift, Sources/Search/GoAnywhereSheet.swift, Sources/Common/{TaskRow,TestHooks+CallEvent}.swift, NC/EventCopy.swift
+// covers: Sources/Calendar/{EventMenu,CalendarGrids,CalendarView,EventSheets,CalendarClaude}.swift, Sources/Search/GoAnywhereSheet.swift, Sources/Common/{TaskRow,TestHooks+CallEvent}.swift, Sources/Screens/{TodayParts,PlannerParts}.swift, NC/EventCopy.swift
 import XCTest
 
 /// Press and hold (a trackpad's right-click too) where there was no menu: an event on the Calendar's hours and in its list, and a task
@@ -38,6 +38,18 @@ class HoldMenuTests: DayLoadTests {
         XCTAssertTrue(callEvent().waitForNonExistence(timeout: 5), "the event stayed")
         undo.tap()
         XCTAssertTrue(callEvent().waitForExistence(timeout: 8), "Undo didn't bring it back")
+    }
+
+    /// The same menu on Today's hours, which are drawn beside the list on the iPad (the iPhone's Today is the list).
+    func testAnEventOnToday() throws {
+        try XCTSkipIf(phone, "the iPhone's Today shows its events in the list")
+        launchWithCall(dark: true)
+        go("Today")
+        let event = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'day-event' AND label CONTAINS 'Maths help call'")).firstMatch
+        guard event.waitForExistence(timeout: 10) else { return XCTFail("the call isn't on Today's hours") }
+        reach(event)
+        XCTAssertTrue(hold(event, for: "event-menu-copy"), "a hold on Today's event opens no menu")
+        shot("hold-event-today")
     }
 
     /// A task found in the one box: its own actions, and Open closes the box first.

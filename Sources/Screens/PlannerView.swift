@@ -414,7 +414,7 @@ struct PlannerView: View {
     private func band(_ items: [BandItem], _ day: String, key: String, width: CGFloat) -> some View {
         DayBandView(items: items, day: day, width: width, open: bandsOpen.contains(key)) {
             if bandsOpen.contains(key) { bandsOpen.remove(key) } else { bandsOpen.insert(key) }
-        } openEvent: { e in eventSheet = e.sheet }
+        } openEvent: { eventSheet = $0 }
     }
 
     /// A subject's days: its cards, then a line of ticks for each task that comes back.

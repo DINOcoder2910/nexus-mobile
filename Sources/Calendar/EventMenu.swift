@@ -2,7 +2,7 @@ import EventKit
 import NexusCore
 import SwiftUI
 
-/// An event's hold menu on the Calendar (a trackpad's right-click opens it too). A timetable period has no event of its own, so it
+/// An event's hold menu on the Calendar, Today, the Planner and Home's sky (a trackpad's right-click opens it too). A timetable period has no event of its own, so it
 /// has only its class's page and Copy.
 struct EventMenu: View {
     @Environment(NexusStore.self) private var store
