@@ -205,7 +205,7 @@ struct ExamRoadView: View {
     @ViewBuilder
     private func months(_ s: ExamRoad.Shape) -> some View {
         // a week's row is lower than a finger (a calendar's rows can't overlap), so a day is wider than it is tall
-        let tall: CGFloat = Device.isPhone ? 34 : 32
+        let tall: CGFloat = Device.isPhone ? 42 : 38
         // months turned by the arrows take the weeks they have; one swiped to keeps room for six, or the page would move under the finger
         let weeks: Int = s.months > 1 ? (at..<(at + s.months)).map { m in ExamRoad.weeks(m).filter { week in week.contains { $0 != nil } }.count }.max() ?? 6 : 6
         let height: CGFloat = ExamMonth.head + tall * CGFloat(weeks)

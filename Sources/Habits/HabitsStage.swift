@@ -42,7 +42,7 @@ struct HabitsStage: View {
                 ForEach(HabitStage.lines(p.habits.count, columns: b.columns), id: \.lowerBound) { line in
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(p.habits[line]) { h in
-                            HabitToday(h: h, ring: narrow ? 60 : 68, acts: acts).frame(width: one)
+                            HabitToday(h: h, ring: narrow ? 70 : 80, acts: acts).frame(width: one)
                         }
                     }
                 }

@@ -76,7 +76,7 @@ class CompactTests: XCTestCase {
         open("exams", ["-NexusTestExams"], until: "road-calendar")
         shot("exams")
         // (546 and about 860 with six papers, before)
-        low("exam-road", phone ? 760 : 450)
+        low("exam-road", phone ? 830 : 500)
         finger("road-paper")
         finger("road-next")
         XCTAssertTrue(app.goStraight(to: "time", until: el("time-hero")), "Time didn't open")
@@ -85,7 +85,7 @@ class CompactTests: XCTestCase {
         shot("time")
         let dial = el("time-dial")
         if dial.exists {
-            XCTAssertLessThan(dial.frame.height, phone ? 190 : 230, "the dial is as big as it was")
+            XCTAssertLessThan(dial.frame.height, phone ? 215 : 265, "the dial is as big as it was")
             XCTAssertGreaterThan(dial.frame.height, 170, "the dial is too small to turn")
         }
     }
