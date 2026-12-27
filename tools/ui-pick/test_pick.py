@@ -228,6 +228,8 @@ class TheMode(unittest.TestCase):
         self.assertEqual(mode.decide('push', 'claude/x', 'Rows [ui]')['pick'], 'changed')
         self.assertEqual(mode.decide('push', 'claude/x', 'Rows [ui-dark]')['light'], 'no')
         self.assertEqual(mode.decide('push', 'claude/x', 'Rows [ui-only: BankTests+DropTests]')['only'], 'BankTests+DropTests')
+        # (Dec 26 2026: commas matched nothing, so three pushes that named their tests only compiled)
+        self.assertEqual(mode.decide('push', 'claude/x', 'Rows [ui-only: BankTests, DropTests]')['only'], 'BankTests+DropTests')
         self.assertEqual(mode.decide('push', 'claude/x', 'the [ui-only: …] marker')['mode'], 'compile')
         self.assertEqual(mode.decide('push', 'claude/x', '[ui-all]')['pick'], 'all')
 

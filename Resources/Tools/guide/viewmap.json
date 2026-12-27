@@ -1086,6 +1086,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/SessionsView",
+      "label": "Sessions"
+     },
+     {
       "to": "page/FocusSetupView",
       "label": "Focus Setup"
      },
@@ -1945,6 +1949,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/QueriesView",
+      "label": "Queries"
      },
      {
       "to": "page/QueryPersonView",
@@ -3475,6 +3483,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/SessionsView",
      "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
@@ -4979,6 +4988,30 @@
     ]
    },
    {
+    "id": "page/SessionsView",
+    "label": "Time › Sessions",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Time",
+     "Sessions"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/time"
+    ],
+    "files": [
+     "Sources/Time/SessionsView.swift"
+    ]
+   },
+   {
     "id": "page/FocusSetupView",
     "label": "Time › Focus Setup",
     "group": "Opened from a page",
@@ -5785,6 +5818,30 @@
     ]
    },
    {
+    "id": "page/QueriesView",
+    "label": "A class › Queries",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Queries"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueriesView.swift"
+    ]
+   },
+   {
     "id": "page/QueryPersonView",
     "label": "Query Person (over A class)",
     "group": "Opened over a page",
@@ -5802,6 +5859,7 @@
      }
     ],
     "from": [
+     "page/QueriesView",
      "screen/subject"
     ],
     "files": [
@@ -8110,6 +8168,10 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/SessionsView",
+      "label": "Sessions"
+     },
+     {
       "to": "page/FocusSetupView",
       "label": "Focus Setup"
      },
@@ -8982,6 +9044,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/QueriesView",
+      "label": "Queries"
      },
      {
       "to": "page/QueryPersonView",
@@ -10526,6 +10592,7 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
+     "page/SessionsView",
      "page/StickyEditor",
      "page/TaskDetailView",
      "screen/browser",
@@ -12044,6 +12111,31 @@
     ]
    },
    {
+    "id": "page/SessionsView",
+    "label": "Time › Sessions",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Time",
+     "Sessions"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "screen/time"
+    ],
+    "files": [
+     "Sources/Time/SessionsView.swift"
+    ]
+   },
+   {
     "id": "page/FocusSetupView",
     "label": "Time › Focus Setup",
     "group": "Opened from a page",
@@ -12885,6 +12977,31 @@
     ]
    },
    {
+    "id": "page/QueriesView",
+    "label": "A class › Queries",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Queries"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueriesView.swift"
+    ]
+   },
+   {
     "id": "page/QueryPersonView",
     "label": "Query Person (over A class)",
     "group": "Opened over a page",
@@ -12903,6 +13020,7 @@
      }
     ],
     "from": [
+     "page/QueriesView",
      "screen/subject"
     ],
     "files": [

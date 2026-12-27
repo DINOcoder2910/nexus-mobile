@@ -5,12 +5,22 @@ import UIKit
 import UniformTypeIdentifiers
 import NexusCore
 
-/// The Recordings screen: start one, and every recording by state (recording, being worked on, ready to review, filed).
+/// A recording as a row of the table: its title as shown (Claude's while it waits for review) and what is being done to it now.
+struct RecordingTableRow: Equatable, Identifiable {
+    let e: Recordings.Entry
+    let title: String
+    let working: String?
+    /// in the Recordings screen's three places: review, working, filed
+    var at: String { e.status == .review ? "review" : e.status == .filed ? "filed" : "working" }
+    var id: String { e.path }
+}
+
+/// The Recordings screen: start one, and every recording as the one table (DataTable, page "recordings"): by where it stands, by subject,
+/// or any view he saves.
 struct RecordingsView: View {
     @Environment(NexusStore.self) private var store
     @State private var rec = RecordingService.shared
-    @State private var find = ""
-    @State private var allFiled = false
+    @State private var table = TableState.of("recordings")
     /// A recording asked for from elsewhere (the one box, a nexus://recording link): its page, pushed over the list.
     @State private var opened: Opened?
     /// Another tab or a recording's page is in front. This list stays alive behind it, and iOS quit the app when a recording's live
@@ -31,13 +41,12 @@ struct RecordingsView: View {
     var body: some View {
         let _ = rec.version
         let all = away ? kept : Recordings.list(store.folder)
-        List {
-            if !find.trimmingCharacters(in: .whitespaces).isEmpty {
-                let hits = RecordingFind.hits(all, find, folder: store.folder)
-                Section {
-                    ForEach(hits) { h in foundRow(h) }
-                    if hits.isEmpty { Text("Nothing said in a recording has that.").foregroundStyle(.secondary) }
-                } header: { Text("Said in recordings") }
+        let q = table.q.trimmingCharacters(in: .whitespaces)
+        let hits = q.isEmpty ? [] : RecordingFind.hits(all, q, folder: store.folder)
+        let rows = all.map { RecordingTableRow(e: $0, title: shownTitle($0), working: rec.working[$0.path]) }
+        DataTable(spec(Set(hits.map(\.entry.path))), rows: rows, loaded: !all.isEmpty) {
+            if !q.isEmpty {
+                if !hits.isEmpty { Section { ForEach(hits) { h in foundRow(h) } } header: { Text("Said in recordings") } }
             } else {
             if all.isEmpty {
                 Section {
@@ -72,35 +81,49 @@ struct RecordingsView: View {
                     }
                 }
             }
-            let review = all.filter { $0.status == .review }
-            if !review.isEmpty {
-                Section("Ready to review") { ForEach(review) { row($0) } }
             }
-            let busy = all.filter { [.recording, .transcribing, .preparing, .failed].contains($0.status) }
-            if !busy.isEmpty {
-                Section("In progress") { ForEach(busy) { row($0) } }
-            }
-            let filed = all.filter { $0.status == .filed }
-            if !filed.isEmpty {
-                // a term of classes files a lot: the newest twelve, the rest a tap away (Find what was said reaches every one)
-                Section("Filed") {
-                    ForEach(allFiled ? filed : Array(filed.prefix(12))) { row($0) }
-                    if !allFiled && filed.count > 12 {
-                        Button("Show \(filed.count - 12) older") { allFiled = true }
-                            .accessibilityIdentifier("rec-filed-more")
-                    }
-                }
-            }
-            }
+        } lead: {
+            RecordButtons(big: false)
+        } menu: { _ in
+            EmptyView()
+        } row: { r in
+            row(r)
         }
         .onAppear { away = false }
         .onDisappear { kept = Recordings.list(store.folder); away = true }
         .navigationTitle("Recordings")
-        .searchable(text: $find, prompt: "Find what was said")
         .task { RecordingDemo.seed(store); rec.resume(); rec.changed(); takeOpen() }
         .onChange(of: store.recordingOpen) { _, _ in takeOpen() }
         .navigationDestination(item: $opened) { o in RecordingPage(path: o.path, startAt: o.at) }
     }
+
+    /// Said in one (its words) or in its name, its subject or its day.
+    private func spec(_ said: Set<String>) -> TableSpec<RecordingTableRow> {
+        typealias C = DataColumn<RecordingTableRow>
+        let states = [TableOption("review", "Ready to review", mark: "green"), TableOption("working", "In progress", mark: "orange"), TableOption("filed", "Filed")]
+        let newest = [TableSort("when", desc: true)]
+        func only(_ s: String) -> TableFilter { TableFilter(rules: [.one(TableCondition(col: "status", op: "any", v: .list([.text(s)])))]) }
+        let columns: [C] = [
+            C("title", "Title", .text, width: 320) { .text($0.title) },
+            C("status", "Where it stands", .choice, options: states, width: 150) { .text($0.at) },
+            C("kind", "Kind", .choice, options: Recordings.Kind.allCases.map { TableOption($0.rawValue, $0.word) }, width: 110) { .text($0.e.meta.kind.rawValue) },
+            C("subject", "Subject", .choice, none: "No subject", width: 170, label: { [name(of: $0)] }) { .text($0.e.meta.subject) },
+            C("when", "Recorded", .date, width: 120) { $0.e.meta.startedDate.map { .text(Days.iso($0)) } ?? .none },
+            C("length", "Minutes", .number, width: 100) { .number(($0.e.meta.duration / 60).rounded()) },
+            C("device", "Recorded on", .choice, hide: true, width: 140) { .text($0.e.meta.device) },
+        ]
+        let views: [TablePageView] = [TablePageView(id: "stands", name: "All", look: TableLook(group: [TableGroup("status")])),
+            TablePageView(id: "review", name: "To review", look: TableLook(filter: only("review")), empty: "Nothing waits for review."),
+            TablePageView(id: "subject", name: "By subject", look: TableLook(sort: newest, group: [TableGroup("subject")])),
+            TablePageView(id: "week", name: "By week", look: TableLook(sort: newest, group: [TableGroup("when", desc: true, by: "week")]))]
+        return TableSpec(
+            page: "recordings", one: "recording", many: "recordings",
+            columns: columns, views: views,
+            findPrompt: "Find what was said",
+            find: { r, q in said.contains(r.id) || q.split(separator: " ").allSatisfy { "\(r.title) \(name(of: r))".localizedCaseInsensitiveContains($0) } },
+            open: { opened = Opened(path: $0.id) })
+    }
+    private func name(of r: RecordingTableRow) -> String { r.e.meta.subject.map { store.workstream($0)?.name ?? $0 } ?? "" }
 
     /// Add a sound file: UIKit's Files picker (FilePicker.swift; SwiftUI's `.fileImporter` opened empty on the iPad), a local copy in.
     private func addSound() {
@@ -131,8 +154,9 @@ struct RecordingsView: View {
         .accessibilityIdentifier("rec-found")
     }
 
-    private func row(_ e: Recordings.Entry) -> some View {
-        NavigationLink {
+    private func row(_ r: RecordingTableRow) -> some View {
+        let e = r.e
+        return NavigationLink {
             RecordingPage(path: e.path)
         } label: {
             HStack(spacing: 12) {
@@ -140,18 +164,18 @@ struct RecordingsView: View {
                     .foregroundStyle(e.status == .review ? Theme.accent : .secondary)
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(shownTitle(e)).font(.body.weight(e.status == .review ? .semibold : .regular)).lineLimit(Device.isPhone ? 2 : 1)
+                    Text(r.title).font(.body.weight(e.status == .review ? .semibold : .regular)).lineLimit(Device.isPhone ? 2 : 1)
                     Text(subtitle(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                if let w = rec.working[e.path] {
+                if let w = r.working {
                     ProgressView().controlSize(.small).accessibilityLabel(w)
                 } else if e.status == .review {
                     Chip(text: "Review", color: Theme.accent, strong: true)
                 }
             }
         }
-        .accessibilityIdentifier("rec-row-\(shownTitle(e))")
+        .accessibilityIdentifier("rec-row-\(r.title)")
     }
 
     /// Waiting for review, a recording goes by the title Claude prepared (as on the laptop); its own title is only "Meeting" or

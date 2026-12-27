@@ -4,16 +4,21 @@ import NexusCore
 /// The Ideas screen (the sidebar's Ideas row; on the iPhone in More): add an idea (type or dictate), Claude sorts the new ones into
 /// topics, and on each idea Claude or Me. The laptop shows the same file on its Customize screen (nexus docs/guide.md "Ideas").
 /// Its Atlas tab (AtlasView) is the daily run's map of Nexus, findings and ideas for improving it, each one an Add to Ideas away.
-/// At the top, Roadmap (RoadmapSections): the user's asks by where they stand, as on the laptop, with Status (RoadmapStatus: Roadmap
-/// read as a status reply) folded under Roadmap's line; a wide iPad has Status in the column beside instead (RoadmapSide).
+/// The user's asks and ideas are one table (DataTable, page "roadmap", the laptop's views and columns): by where they stand, by area, or
+/// any view he saves. Over it Roadmap's line (RoadmapHead) with Status (RoadmapStatus: Roadmap read as a status reply) folded under it;
+/// a wide iPad has Status in the column beside instead (RoadmapSide).
 struct IdeasView: View {
     @Environment(NexusStore.self) private var store
     @State private var model = IdeasModel()
     @State private var draft = ""
     @State private var renaming: Idea?
     @State private var newTitle = ""
-    /// Find: only the ideas whose words hold every word typed (an idea's repeats come with it)
-    @State private var find = ""
+    /// the table under the add box (Common/DataTable; page "roadmap", as on the laptop): its views, Find, filter, order and groups
+    @State private var table = TableState.of("roadmap")
+    /// answers being written, kept while their rows scroll out of sight
+    @State private var answers: [String: String] = [:]
+    /// a row of the table look tapped: the row as the list has it, in a sheet
+    @State private var card: RoadmapRow?
     @State private var adding = false
     /// Ideas, the Brain (BrainView: what you kept, people and topics) or its Atlas tab (AtlasView): the toolbar's switch
     @State private var tab = "ideas"
@@ -33,7 +38,7 @@ struct IdeasView: View {
                         HStack(spacing: 0) {
                             list(wide: true)
                             Divider()
-                            RoadmapSide(asks: Self.found(model.items, find)).frame(width: 300)
+                            RoadmapSide(asks: Self.found(model.items, table.q)).frame(width: 300)
                         }
                     } else { list(wide: false) }
                 }
@@ -69,20 +74,12 @@ struct IdeasView: View {
 
     /// `wide`: the column beside the list holds Status (RoadmapSide), so the list leaves it out and Roadmap stays on the first screen
     @ViewBuilder private func list(wide: Bool) -> some View {
-        // Roadmap's open asks stand at the top by where they stand (RoadmapSections), shown once: not again in a topic
-        let shown = Self.found(model.items, find)
-        // the daily run's suggestions stand on their own (SuggestionsSection) until he takes one: not among the ideas
-        let g = Ideas.group(shown.filter { !Roadmap.isAsk($0) && !Roadmap.isSuggested($0) })
+        // the daily run's suggestions stand on their own (SuggestionsSection) until he takes one: not among the rows
+        let rows = Roadmap.rows(model.items, today: Days.today())
         ScrollViewReader { proxy in
-        List {
+        DataTable(spec(rows), rows: rows, loaded: model.loaded) {
             Section {
-                HStack(alignment: .bottom, spacing: 10) {
-                    WrittenField(text: $draft, placeholder: "An idea: an app, a project, something for your life…", id: "ideas.input", focus: $adding, onSubmit: add)
-                    Button("Add", action: add)
-                        .mainButton()
-                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.error != nil)
-                        .accessibilityIdentifier("ideas.add")
-                }
+                addBox
             } header: {
                 Text(Ideas.countLine(model.items)).accessibilityIdentifier("ideas.count")
             } footer: {
@@ -101,7 +98,7 @@ struct IdeasView: View {
                     HStack(spacing: 10) {
                         Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles").lineLimit(1).fixedSize() }
                             .softButton().controlSize(.small)
-                            .disabled(model.sorting || g.waiting.isEmpty || model.error != nil)
+                            .disabled(model.sorting || !rows.contains { $0.at == "new" } || model.error != nil)
                         Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist").lineLimit(1).fixedSize() }
                             .softButton().controlSize(.small)
                             .accessibilityIdentifier("ideas-tidy")
@@ -109,31 +106,27 @@ struct IdeasView: View {
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
             }
+            let shown = Self.found(model.items, table.q)
             SuggestionsSection(model: model, items: shown)
             // Status under Roadmap's line (a wide iPad has it in the column beside instead, RoadmapSide)
-            RoadmapSections(model: model, asks: shown,
-                            status: find.isEmpty && !wide ? RoadmapStatus(items: model.items, show: { store.ideaFocus = $0 }, ownSection: false) : nil)
-            if !g.waiting.isEmpty {
-                Section { ForEach(g.waiting) { x in row(x, repeats: []) } } header: { Text("New · \(g.waiting.count)").foregroundStyle(Theme.accent) }
-            }
-            ForEach(g.topics) { t in
-                Section("\(t.name) · \(t.rows.count)") { ForEach(t.rows) { r in row(r.idea, repeats: r.repeats) } }
-            }
-            if !g.done.isEmpty {
-                Section("Done · \(g.done.count)") { ForEach(g.done) { r in row(r.idea, repeats: r.repeats) } }
-            }
-            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty && (g.done.isEmpty || find.isEmpty) && !shown.contains(where: Roadmap.isAsk) && !shown.contains(where: Roadmap.isSuggested) {
-                Text(!find.isEmpty ? "No idea holds “\(find)”." : model.items.isEmpty ? "Nothing yet. Write down the first idea above." : "Nothing open.")
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("ideas.none")
-            }
+            RoadmapHead(asks: shown, status: table.q.isEmpty && !wide ? RoadmapStatus(items: model.items, show: { store.ideaFocus = $0 }, ownSection: false) : nil)
+        } lead: {
+            addBox
+        } menu: { r in
+            menu(r)
+        } row: { r in
+            row(r)
         }
-        .listStyle(.insetGrouped)
-        .textCase(nil)
+        .sheet(item: $card) { c in
+            NavigationStack {
+                List { Section { if let r = rows.first(where: { $0.id == c.id }) { row(r) } else { Text("It isn't in the list any more.").foregroundStyle(.secondary) } } }
+                    .navigationTitle(Roadmap.stands.first { $0.id == c.at }?.name ?? "Idea").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { card = nil }.accessibilityIdentifier("ideas-card-done") } }
+            }
+            .presentationDetents([.medium, .large])
+        }
         .navigationTitle("Ideas")
         .sheet(isPresented: $tidy) { NavigationStack { TidyView(list: "ideas") { model.load() } } }
-        .searchable(text: $find, prompt: "Find an idea")
-        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {
             if WindowRouter.shared.focusIdeas { WindowRouter.shared.focusIdeas = false; adding = true }
             model.attach(store)
@@ -161,9 +154,10 @@ struct IdeasView: View {
     private func takeFocus(_ proxy: ScrollViewProxy) {
         guard let id = store.ideaFocus, model.loaded else { return }
         store.ideaFocus = nil
-        find = ""
         var shown = id
         if let x = model.items.first(where: { $0.id == id }), let same = x.sameAs { shown = same }
+        let rows = Roadmap.rows(model.items, today: Days.today())
+        table.show(shown, spec(rows), rows, else: "done")
         lit = shown
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(150))
@@ -171,6 +165,40 @@ struct IdeasView: View {
             try? await Task.sleep(for: .seconds(2.5))
             withAnimation { if lit == shown { lit = nil } }
         }
+    }
+
+    private var addBox: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            WrittenField(text: $draft, placeholder: "An idea: an app, a project, something for your life…", id: "ideas.input", focus: $adding, onSubmit: add)
+            Button("Add", action: add)
+                .mainButton()
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.error != nil)
+                .accessibilityIdentifier("ideas.add")
+        }
+    }
+
+    /// The laptop's page "roadmap": the same views and column ids, so a view saved on one is on the other.
+    private func spec(_ rows: [RoadmapRow]) -> TableSpec<RoadmapRow> {
+        let asks = rows.contains { Roadmap.isAsk($0.x) }
+        return TableSpec(page: "roadmap", one: asks ? "ask or idea" : "idea", many: asks ? "asks and ideas" : "ideas", columns: Roadmap.columns(rows, today: Days.today()),
+                         views: Roadmap.views(asks: asks).map { TablePageView(id: $0.id, name: $0.name, look: $0.look, empty: $0.empty) },
+                         findPrompt: "Find an idea", find: { r, q in !Self.found([r.x] + r.repeats, q).isEmpty }, open: { card = $0 }, empty: "Nothing yet. Write down the first idea above.")
+    }
+
+    @ViewBuilder private func row(_ r: RoadmapRow) -> some View {
+        if Roadmap.isAsk(r.x) {
+            RoadmapAskRow(model: model, x: r.x, answer: Binding(get: { answers[r.id] ?? "" }, set: { answers[r.id] = $0.isEmpty ? nil : $0 }))
+                .listRowBackground(lit == r.id ? Kit.accentWash : Kit.rests)
+        } else { row(r.x, repeats: r.repeats) }
+    }
+
+    @ViewBuilder private func menu(_ r: RoadmapRow) -> some View {
+        if Roadmap.isAsk(r.x) { RoadmapAskMenu(model: model, x: r.x) } else { ideaMenu(r.x) }
+    }
+    @ViewBuilder private func ideaMenu(_ x: Idea) -> some View {
+        Button { newTitle = x.shownTitle; renaming = x } label: { Label("Rename…", systemImage: "pencil") }
+        Button { model.tick(x) } label: { Label(x.done != nil ? "Not done" : "Done", systemImage: "checkmark.circle") }
+        Button(role: .destructive) { model.remove(x) } label: { Label("Remove", systemImage: "trash") }
     }
 
     private func add() { if model.add(draft) { draft = "" } }
@@ -217,11 +245,7 @@ struct IdeasView: View {
         .padding(.vertical, 2)
         .swipeActions(edge: .trailing) { Button("Remove", role: .destructive) { model.remove(x) } }
         .swipeActions(edge: .leading) { Button(done ? "Not done" : "Done") { model.tick(x) }.tint(Theme.accent) }
-        .contextMenu {
-            Button { newTitle = x.shownTitle; renaming = x } label: { Label("Rename…", systemImage: "pencil") }
-            Button { model.tick(x) } label: { Label(done ? "Not done" : "Done", systemImage: "checkmark.circle") }
-            Button(role: .destructive) { model.remove(x) } label: { Label("Remove", systemImage: "trash") }
-        }
+        .contextMenu { ideaMenu(x) }
         .listRowBackground(lit == x.id ? Kit.accentWash : Kit.rests)
         .id(x.id)
         .accessibilityIdentifier("idea." + x.id)

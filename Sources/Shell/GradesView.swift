@@ -4,48 +4,13 @@ import UniformTypeIdentifiers
 import NexusCore
 
 /// A class's grades from Schoology on the iPad and iPhone (Dec 3 2026), the laptop's subject Grades tab: each course's grading
-/// periods with their grade, then every graded item (score, grade, category, due day) opening to the teacher's comment, your notes
-/// and copies of the test. The data is `<subject>/grades/grades.yaml`, read from Schoology on the laptop; the laptop's backend
+/// periods with their grade, then every graded item as the one table (DataTable, page "grades", its columns and views in NexusCore
+/// GradesTable: by period, weakest first, by kind), each opening to the teacher's comment, your notes and copies of the test. The data is `<subject>/grades/grades.yaml`, read from Schoology on the laptop; the laptop's backend
 /// (nexus `desktop/backend` grades.rs: `grades`, `gradeNote`, `gradeAttach`, `gradeOwn` for a fixed score or a hidden item) reads and writes it here too, through NexusCore
 /// SharedBackend, so notes and copies keep the file's comments and order and a later read from Schoology never touches them.
 enum Grades {
     static func has(_ store: NexusStore, _ w: Workstream) -> Bool {
         FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(w.folder + "/grades/grades.yaml").path)
-    }
-
-    static func text(_ v: JSONValue?) -> String {
-        switch v {
-        case .string(let s)?: return s
-        case .number(let n)?: return n == n.rounded() && abs(n) < 1e15 ? String(Int(n)) : String(n)
-        default: return ""
-        }
-    }
-    static func isNum(_ v: JSONValue?) -> Bool { Double(text(v)) != nil }
-    /// "34 / 40" from a score and what it was out of
-    static func score(_ i: JSONValue) -> String {
-        guard isNum(i["score"]) else { return text(i["score"]) }
-        return isNum(i["max"]) ? "\(text(i["score"])) / \(text(i["max"]))" : text(i["score"])
-    }
-    /// an IB-scale item: its grade is its score (6 of 7), shown once, as the grade
-    static func ibScale(_ i: JSONValue) -> Bool { !text(i["grade"]).isEmpty && text(i["grade"]) == text(i["score"]) }
-    /// the grade as Schoology gave it ("6 / 7" for an IB-scale item), else the percentage from the score
-    static func grade(_ i: JSONValue) -> String {
-        if ibScale(i) { return score(i) }
-        if !text(i["grade"]).isEmpty { return text(i["grade"]) }
-        if let s = Double(text(i["score"])), let m = Double(text(i["max"])), m > 0 { return "\((s / m * 1000).rounded() / 10)%" }
-        return ""
-    }
-    /// hidden by him (`hidden: true`): left out of the list until "Show"
-    static func hidden(_ i: JSONValue) -> Bool { i["hidden"]?.bool == true || text(i["hidden"]) == "true" }
-    /// the item as he says it is: his `fixed` score in place of Schoology's (the laptop's `ownItem`)
-    static func own(_ i: JSONValue) -> JSONValue {
-        guard isNum(i["fixed"]), case .object(var pairs) = i else { return i }
-        let f = i["fixed"]!
-        let ib = ibScale(i)
-        pairs.removeAll { $0.0 == "score" || $0.0 == "grade" }
-        pairs.append(("score", f))
-        if ib { pairs.append(("grade", .string(text(f)))) }
-        return .object(pairs)
     }
 }
 
@@ -53,54 +18,106 @@ struct GradesView: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String
     @State private var data: JSONValue?
+    @State private var rows: [GradeRow] = []
     @State private var problem: String?
     @State private var open: String?
     @State private var preview: URL?
-    @State private var showHidden = false
+    @State private var table: TableState
+    /// a row of the table look tapped: the item on a sheet
+    @State private var boxed: Boxed?
+    private struct Boxed: Identifiable { let id: String }
+
+    init(workstreamId: String) {
+        self.workstreamId = workstreamId
+        _table = State(initialValue: TableState.of("grades", workstreamId))
+    }
+
+    private var courses: [JSONValue] { data?["courses"]?.array ?? [] }
 
     var body: some View {
-        List {
+        let spec = spec
+        let grouped: Bool = table.look(spec).group.contains { $0.col == "period" }
+        // (with no grades at all the note says it)
+        DataTable(spec, rows: rows, loaded: !rows.isEmpty) {
             if let problem { ProblemNote(what: problem, id: "grades-problem").bareRow() }
-            if let d = data {
-                let courses = d["courses"]?.array ?? []
-                if courses.isEmpty {
-                    Text("No grades yet. Read them from Schoology on the laptop (the subject's Grades).").foregroundStyle(Kit.muted)
-                }
-                let read = courses.compactMap { $0["read"]?.string }.filter { $0.count >= 10 }.sorted().last
-                if let read { Text("Read from Schoology \(String(read.prefix(10))) on the laptop.").font(.nx(.caption)).foregroundStyle(Kit.faint) }
-                ForEach(Array(courses.enumerated()), id: \.offset) { _, co in course(co) }
-            }
+            said
+            ForEach(Array(courses.enumerated()), id: \.offset) { _, co in course(co) }
+        } lead: {
+            if let problem { ProblemNote(what: problem, id: "grades-problem") }
+            said
+            ForEach(Array(courses.enumerated()), id: \.offset) { _, co in cards(co) }
+        } menu: { r in
+            hide(r)
+        } row: { r in
+            line(r, period: !grouped)
+            if open == r.id { detail(r) }
         }
-        .accessibilityIdentifier("grades")
         .task(id: store.snapshot.loadedAt) { await load() } // again after Undo on the bar
         .onAppear { Task { await load() } }
-        .quickLookPreview($preview)
+        .quickLookPreview(Binding(get: { boxed == nil ? preview : nil }, set: { preview = $0 }))
+        .sheet(item: $boxed) { b in
+            NavigationStack {
+                List { if let r = rows.first(where: { $0.id == b.id }) { line(r, period: true); detail(r) } }
+                    .navigationTitle("Graded item")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { boxed = nil }.accessibilityIdentifier("grades-box-done") } }
+                    .quickLookPreview($preview)
+            }
+            .environment(store)
+        }
+    }
+
+    private var spec: TableSpec<GradeRow> {
+        let courses = courses
+        return TableSpec(page: "grades", one: "grade", many: "grades",
+                         columns: GradeRow.columns(rows, courses),
+                         views: GradeRow.views(rows, courses: courses.count).map { TablePageView(id: $0.id, name: $0.name, look: $0.look, empty: $0.empty) },
+                         of: workstreamId, findPrompt: "Find a grade", open: { boxed = Boxed(id: $0.id) })
+    }
+
+    /// None yet, or when they were read.
+    @ViewBuilder private var said: some View {
+        if data != nil, courses.isEmpty {
+            Text("No grades yet. Read them from Schoology on the laptop (the subject's Grades).").foregroundStyle(Kit.muted)
+        }
+        let read = courses.compactMap { $0["read"]?.string }.filter { $0.count >= 10 }.sorted().last
+        if let read { Text("Read from Schoology \(String(read.prefix(10))) on the laptop.").font(.nx(.caption)).foregroundStyle(Kit.faint) }
     }
 
     private func load() async {
         do {
-            data = try await Task.detached(priority: .userInitiated) { [folder = store.folder, workstreamId] in
+            let got = try await Task.detached(priority: .userInitiated) { [folder = store.folder, workstreamId] in
                 try SharedBackend.shared.call("grades", [("id", .string(workstreamId))], folder: folder)
             }.value
+            data = got
+            rows = GradeRow.rows(got["courses"]?.array ?? [])
+            // the last hidden one shown again takes its view with it: hiding another later doesn't bring him back there
+            if table.current == "hidden", !rows.contains(where: \.hidden) { table.go("period") }
             problem = nil
         } catch { problem = "\(error)" }
     }
 
-    @ViewBuilder
-    private func course(_ co: JSONValue) -> some View {
+    /// The course's and its periods' grades, side by side.
+    private func cards(_ co: JSONValue) -> some View {
         let periods = co["periods"]?.array ?? []
-        Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(Array(periods.enumerated()), id: \.offset) { _, p in
-                        card(p["name"]?.string ?? "", Grades.text(p["grade"]), "\((p["items"]?.array ?? []).count) graded")
-                    }
-                    if !Grades.text(co["grade"]).isEmpty { card("Course", Grades.text(co["grade"]), "") }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Array(periods.enumerated()), id: \.offset) { _, p in
+                    card(p["name"]?.string ?? "", GradeRow.text(p["grade"]), "\((p["items"]?.array ?? []).count) graded")
                 }
-                .padding(.vertical, 4)
+                if !GradeRow.text(co["grade"]).isEmpty { card("Course", GradeRow.text(co["grade"]), "") }
             }
-            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func course(_ co: JSONValue) -> some View {
+        Section {
+            cards(co).listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             if let c = co["comment"]?.string, !c.isEmpty { Label(c, systemImage: "text.bubble").font(.nx(.callout)) }
+            ForEach(Array((co["periods"]?.array ?? []).enumerated()), id: \.offset) { _, p in
+                if let c = p["comment"]?.string, !c.isEmpty { Label("\(p["name"]?.string ?? ""): \(c)", systemImage: "text.bubble").font(.nx(.callout)) }
+            }
             notes(co["notes"]?.string ?? "", "Your notes on this course", at: at(co, nil, nil))
         } header: {
             HStack {
@@ -108,26 +125,6 @@ struct GradesView: View {
                 Spacer()
                 if let link = co["link"]?.string, let u = URL(string: link) {
                     Link(destination: u) { Label("Schoology", systemImage: "arrow.up.right.square").font(.nx(.caption)) }
-                }
-            }
-        }
-        ForEach(Array(periods.enumerated()), id: \.offset) { _, p in
-            Section {
-                if let c = p["comment"]?.string, !c.isEmpty { Label(c, systemImage: "text.bubble").font(.nx(.callout)) }
-                let all = p["items"]?.array ?? []
-                let hid = all.filter(Grades.hidden).count
-                ForEach(Array(all.filter { showHidden || !Grades.hidden($0) }.enumerated()), id: \.offset) { _, i in item(co, p, i) }
-                if hid > 0 {
-                    Button { withAnimation(Kit.snap) { showHidden.toggle() } } label: {
-                        Text(showHidden ? "Leave the hidden ones out" : "\(hid) hidden · Show").font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("gr-hidden")
-                }
-            } header: {
-                HStack {
-                    SectionTitle(title: p["name"]?.string ?? "")
-                    if !Grades.text(p["grade"]).isEmpty { Text(Grades.text(p["grade"])).font(.nx(.caption, .medium)).foregroundStyle(Theme.accent) }
                 }
             }
         }
@@ -146,89 +143,92 @@ struct GradesView: View {
     }
 
     private func at(_ co: JSONValue, _ p: JSONValue?, _ i: JSONValue?) -> [(String, JSONValue)] {
-        [("id", .string(workstreamId)), ("course", .string(Grades.text(co["id"]))), ("period", .string(p?["name"]?.string ?? "")), ("item", .string(i.map { Grades.text($0["id"]) } ?? ""))]
+        [("id", .string(workstreamId)), ("course", .string(GradeRow.text(co["id"]))), ("period", .string(p?["name"]?.string ?? "")), ("item", .string(i.map { GradeRow.text($0["id"]) } ?? ""))]
     }
 
-    @ViewBuilder
-    private func item(_ co: JSONValue, _ p: JSONValue, _ i: JSONValue) -> some View {
-        let key = "\(Grades.text(co["id"]))|\(p["name"]?.string ?? "")|\(Grades.text(i["id"]))"
-        let on = open == key
-        let mine = Grades.own(i)
-        let fixed = Grades.isNum(i["fixed"])
-        Button { withAnimation(Kit.snap) { open = on ? nil : key } } label: {
+    /// `period`: say its period too, where no heading does
+    private func line(_ r: GradeRow, period: Bool) -> some View {
+        let on = open == r.id
+        let under: [String] = [r.category, String(r.due.prefix(10)), period ? r.periodName : ""].filter { !$0.isEmpty }
+        return Button { withAnimation(Kit.snap) { open = on ? nil : r.id } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(i["title"]?.string ?? "").foregroundStyle(Kit.ink)
-                    Text([i["category"]?.string, i["due"]?.string.map { String($0.prefix(10)) }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.nx(.caption)).foregroundStyle(Kit.faint)
+                    Text(r.title).foregroundStyle(Kit.ink)
+                    Text(under.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Kit.faint)
                 }
                 Spacer()
-                if !(i["comment"]?.string ?? "").isEmpty { Image(systemName: "text.bubble").font(.caption).foregroundStyle(Kit.muted) }
-                if !(i["notes"]?.string ?? "").isEmpty { Image(systemName: "pencil").font(.caption).foregroundStyle(Kit.muted) }
-                if Grades.hidden(i) { Text("hidden").font(.nx(.caption)).foregroundStyle(Kit.faint) }
-                if fixed {
-                    Chip(text: "your fix", color: Theme.accent)
-                        .accessibilityIdentifier("gr-fixed")
-                }
-                if !Grades.ibScale(mine) { Text(Grades.score(mine)).font(.nx(.callout)).foregroundStyle(Kit.muted).monospacedDigit() }
-                Text(Grades.grade(mine)).font(.nx(.body, .semibold)).monospacedDigit().accessibilityIdentifier("grades-grade")
+                marks(r)
             }
             .contentShape(Rectangle()) // a plain button takes taps only on what it draws: the gap between title and grade too
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("grades-item")
-        if on {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Teacher's comment").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                if let c = i["comment"]?.string, !c.isEmpty { Text(c).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("grades-teacher") } else { Text("No comment on this one.").font(.nx(.callout)).foregroundStyle(Kit.faint) }
-                notes(i["notes"]?.string ?? "", "Your notes: what to fix next time", at: at(co, p, i))
-                Text("Copies of the test").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                ForEach((i["files"]?.array ?? []).compactMap(\.string), id: \.self) { f in
-                    Button {
-                        if let folder = data?["folder"]?.string { preview = store.folder.appendingPathComponent(folder + "/grades/" + f) }
-                    } label: { Label((f as NSString).lastPathComponent, systemImage: f.lowercased().hasSuffix(".pdf") ? "doc.richtext" : "photo") }
-                    .accessibilityIdentifier("grades-file")
-                }
-                // UIKit's Files picker (FilePicker.swift): SwiftUI's `.fileImporter` opened empty on the iPad
-                Button {
-                    let to = at(co, p, i)
-                    FilePicker.pick([.pdf, .image, .item]) { urls in if !urls.isEmpty { Task { await attach(to, urls) } } }
-                } label: { Label("Add a copy", systemImage: "plus") }
-                    .font(.nx(.callout))
-                    .disabled(store.snapshot.readOnlyReason != nil)
-                    .accessibilityIdentifier("grades-attach")
-                // a copy copied in the Files app (press and hold › Copy), or dragged here from Files: no picker needed (Dec 12)
-                PasteButton(supportedContentTypes: [.pdf, .image, .data]) { providers in
-                    let to = at(co, p, i)
-                    Task { @MainActor in
-                        let urls = await FilePicker.pasted(providers)
-                        if !urls.isEmpty { await attach(to, urls) }
-                    }
-                }
-                .labelStyle(.titleAndIcon)
-                .disabled(store.snapshot.readOnlyReason != nil)
-                .accessibilityIdentifier("grades-paste")
-                wrong(co, p, i)
-            }
-            .padding(.vertical, 4)
-            .onDrop(of: [.item], isTargeted: nil) { providers in
-                let to = at(co, p, i)
-                return FilePicker.dropped(providers) { urls in if !urls.isEmpty { Task { await attach(to, urls) } } }
-            }
-            .accessibilityElement(children: .contain) // its own id, the comment keeps "grades-teacher"
-            .accessibilityIdentifier("grades-open")
+    }
+    @ViewBuilder private func marks(_ r: GradeRow) -> some View {
+        if !r.comment.isEmpty { Image(systemName: "text.bubble").font(.caption).foregroundStyle(Kit.muted) }
+        if !r.notes.isEmpty { Image(systemName: "pencil").font(.caption).foregroundStyle(Kit.muted) }
+        if r.hidden { Text("hidden").font(.nx(.caption)).foregroundStyle(Kit.faint) }
+        if r.fixed {
+            Chip(text: "your fix", color: Theme.accent)
+                .accessibilityIdentifier("gr-fixed")
         }
+        if !GradeRow.ibScale(r.item) { Text(GradeRow.score(r.item)).font(.nx(.callout)).foregroundStyle(Kit.muted).monospacedDigit() }
+        Text(GradeRow.grade(r.item)).font(.nx(.body, .semibold)).monospacedDigit().accessibilityIdentifier("grades-grade")
+    }
+
+    private func detail(_ r: GradeRow) -> some View {
+        let co = r.course, p = r.period, i = r.given
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Teacher's comment").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
+            if let c = i["comment"]?.string, !c.isEmpty { Text(c).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("grades-teacher") } else { Text("No comment on this one.").font(.nx(.callout)).foregroundStyle(Kit.faint) }
+            notes(i["notes"]?.string ?? "", "Your notes: what to fix next time", at: at(co, p, i))
+            Text("Copies of the test").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
+            ForEach((i["files"]?.array ?? []).compactMap(\.string), id: \.self) { f in
+                Button {
+                    if let folder = data?["folder"]?.string { preview = store.folder.appendingPathComponent(folder + "/grades/" + f) }
+                } label: { Label((f as NSString).lastPathComponent, systemImage: f.lowercased().hasSuffix(".pdf") ? "doc.richtext" : "photo") }
+                .accessibilityIdentifier("grades-file")
+            }
+            // UIKit's Files picker (FilePicker.swift): SwiftUI's `.fileImporter` opened empty on the iPad
+            Button {
+                let to = at(co, p, i)
+                FilePicker.pick([.pdf, .image, .item]) { urls in if !urls.isEmpty { Task { await attach(to, urls) } } }
+            } label: { Label("Add a copy", systemImage: "plus") }
+                .font(.nx(.callout))
+                .disabled(store.snapshot.readOnlyReason != nil)
+                .accessibilityIdentifier("grades-attach")
+            // a copy copied in the Files app (press and hold › Copy), or dragged here from Files: no picker needed (Dec 12)
+            PasteButton(supportedContentTypes: [.pdf, .image, .data]) { providers in
+                let to = at(co, p, i)
+                Task { @MainActor in
+                    let urls = await FilePicker.pasted(providers)
+                    if !urls.isEmpty { await attach(to, urls) }
+                }
+            }
+            .labelStyle(.titleAndIcon)
+            .disabled(store.snapshot.readOnlyReason != nil)
+            .accessibilityIdentifier("grades-paste")
+            wrong(r)
+        }
+        .padding(.vertical, 4)
+        .onDrop(of: [.item], isTargeted: nil) { providers in
+            let to = at(co, p, i)
+            return FilePicker.dropped(providers) { urls in if !urls.isEmpty { Task { await attach(to, urls) } } }
+        }
+        .accessibilityElement(children: .contain) // its own id, the comment keeps "grades-teacher"
+        .accessibilityIdentifier("grades-open")
     }
 
     /// "If Schoology has it wrong": the real score (kept across reads, shown in place of Schoology's) and Hide / Show, each with Undo
     /// on the bar (the laptop's Grades `gradeOwn`).
     @ViewBuilder
-    private func wrong(_ co: JSONValue, _ p: JSONValue, _ i: JSONValue) -> some View {
+    private func wrong(_ r: GradeRow) -> some View {
+        let co = r.course, p = r.period, i = r.given
         let title = i["title"]?.string ?? "it"
-        let fixed = Grades.isNum(i["fixed"])
+        let fixed = GradeRow.isNum(i["fixed"])
         Text("If Schoology has it wrong").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted).padding(.top, 4)
         HStack(spacing: 8) {
-            FixScore(now: fixed ? Grades.text(i["fixed"]) : "", outOf: Grades.text(i["max"])) { v in
+            FixScore(now: fixed ? GradeRow.text(i["fixed"]) : "", outOf: GradeRow.text(i["max"])) { v in
                 Task { await own(at(co, p, i), [("fixed", .string(v))], v.isEmpty ? "Back to Schoology's score: \(title)" : "Score fixed to \(v): \(title)") }
             }
             if fixed {
@@ -236,12 +236,18 @@ struct GradesView: View {
                     .font(.nx(.callout)).buttonStyle(.borderless).accessibilityIdentifier("gr-unfix")
             }
         }
-        if Grades.hidden(i) {
-            Button { Task { await own(at(co, p, i), [("hidden", .bool(false))], "Shown again: \(title)") } } label: { Label("Show it again", systemImage: "eye") }
-                .font(.nx(.callout)).buttonStyle(.borderless).accessibilityIdentifier("gr-show")
+        hide(r).font(.nx(.callout)).buttonStyle(.borderless)
+    }
+
+    /// Hide it, or Show it again: on the item, and in a table row's hold menu.
+    @ViewBuilder private func hide(_ r: GradeRow) -> some View {
+        let to = at(r.course, r.period, r.given), title = r.title
+        if r.hidden {
+            Button { Task { await own(to, [("hidden", .bool(false))], "Shown again: \(title)") } } label: { Label("Show it again", systemImage: "eye") }
+                .accessibilityIdentifier("gr-show")
         } else {
-            Button { Task { await own(at(co, p, i), [("hidden", .bool(true))], "Hidden: \(title)") } } label: { Label("Hide it", systemImage: "eye.slash") }
-                .font(.nx(.callout)).buttonStyle(.borderless).accessibilityIdentifier("gr-hide")
+            Button { Task { await own(to, [("hidden", .bool(true))], "Hidden: \(title)") } } label: { Label("Hide it", systemImage: "eye.slash") }
+                .accessibilityIdentifier("gr-hide")
         }
     }
 

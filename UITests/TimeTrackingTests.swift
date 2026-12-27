@@ -1,4 +1,4 @@
-// covers: Sources/Time/**, NC/TimeLog.swift, Sources/Calendar/PlaceTasks.swift, Sources/Common/TaskRow.swift, Sources/LiveActivity/{LiveActivities,LiveActivityViews}.swift
+// covers: Sources/Time/**, NC/{TimeLog,SessionTable}.swift, Sources/Calendar/PlaceTasks.swift, Sources/Common/TaskRow.swift, Sources/LiveActivity/{LiveActivities,LiveActivityViews}.swift
 import XCTest
 import UIKit
 
@@ -152,6 +152,33 @@ class TimeTrackingTests: XCTestCase {
     }
 
     /// A focus: the running timer made a 25-minute focus (a countdown), the Focus setup page, then Stop and what was done.
+    /// Every session, from the Time screen's own row: this week's by day, then by task, with the hours added up; a tap still changes one.
+    func testEverySession() {
+        openTimeScreen()
+        let door = app.buttons["time-sessions"].firstMatch
+        var tries = 0
+        while !(door.exists && door.isHittable) && tries < 10 { app.swipeUp(); tries += 1 }
+        XCTAssertTrue(door.exists, "Time has no Every session")
+        door.tap()
+        let task = app.buttons["table-view-task"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 10), "Every session has no views")
+        XCTAssertTrue(app.buttons["table-view-week"].firstMatch.isSelected, "it doesn't open on this week")
+        XCTAssertTrue(app.buttons["session-row"].firstMatch.waitForExistence(timeout: 5), "this week has no sessions")
+        shot("time-sessions")
+        task.tap()
+        XCTAssertTrue(task.isSelected, "By task wasn't picked")
+        if !phone {
+            app.tableLook("Table")
+            XCTAssertTrue(app.el("table-head-hours").waitForExistence(timeout: 8), "the table has no Hours column")
+            shot("time-sessions-table")
+            app.tableLook("List")
+        }
+        let session = app.buttons["session-row"].firstMatch
+        XCTAssertTrue(session.waitForExistence(timeout: 8), "By task has no sessions")
+        session.tap()
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5), "a session didn't open to change it")
+    }
+
     func testFocus() {
         openTimeScreen()
         sleep(1)

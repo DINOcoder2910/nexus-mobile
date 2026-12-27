@@ -189,14 +189,12 @@ extension BoardBar {
         func width(_ v: UIView) -> CGFloat { v.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width }
         // tight (a pane beside): "Draw ▾" stands in for the name and the switch, and the pills are in the row under it
         let short = tight && !b.readOnly, solving = b.run != nil
-        var room = bounds.width - safeAreaInsets.left - safeAreaInsets.right - 16 - width(lead) - 44
-        if folded {
+        let row = bounds.width - safeAreaInsets.left - safeAreaInsets.right - 16
+        var room = folded
             // the tools and colours are in this row too
-            room = min(room, bounds.width * 0.42)
-        } else {
-            if !solving && !short { room -= 110 } // the name
-            if !b.readOnly { room -= (short ? 84 : width(modePill)) + 16 }
-        }
+            ? min(CGFloat(BarLayout.room(row: Double(row), lead: Double(width(lead)))), bounds.width * 0.42)
+            : CGFloat(BarLayout.room(row: Double(row), lead: Double(width(lead)), name: !solving && !short,
+                                     modes: b.readOnly ? nil : Double(short ? 84 : width(modePill))))
         for x in b.snipBarButtons() + (solving && !b.readOnly ? [roomButton(b)].compactMap { $0 } : []) {
             trail.addArrangedSubview(x)
             room -= width(x)
@@ -209,9 +207,32 @@ extension BoardBar {
                 made.append((id, holdMenu(x, id, b)))
             }
         }
-        let n = bounds.width > 1 ? BarLayout.fitting(made.map { Double(width($0.view)) }, room: Double(room)) : made.count
+        trailRoom = Double(room)
+        trailWidths = made.map { ($0.id, pillWidth($0.id) ?? Double(width($0.view))) }
+        let n = bounds.width > 1 ? BarLayout.fitting(trailWidths.map(\.width), room: trailRoom) : made.count
         for m in made.prefix(n) { trail.addArrangedSubview(m.view) }
         overflow = made.dropFirst(n).map(\.id)
+    }
+
+    /// The page or zoom pill's width by its words (nil: another button). The zoom counts as 100% at least, so pinching moves nothing.
+    private func pillWidth(_ id: String) -> Double? {
+        func words(_ s: String) -> Double {
+            let font = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+            return Double((s as NSString).size(withAttributes: [.font: font]).width.rounded(.up)) + 20 // (the pill's own insets)
+        }
+        switch id {
+        case "page": return words(pagePill.configuration?.title ?? "—")
+        case "zoom": return max(words("100%"), words(zoomPill.configuration?.title ?? ""))
+        default: return nil
+        }
+    }
+
+    /// The page pill's words changed: "—" as the board opens, then "p. 3 of 24", with the printout's name before it when there are
+    /// several. The row is built again only when that changes what fits: left alone, the longer words would take the board name's room.
+    func fitPills() {
+        guard !compact, !folded, !tight, bounds.width > 1, trailWidths.contains(where: { $0.id == "page" || $0.id == "zoom" }) else { return }
+        let now = trailWidths.map { pillWidth($0.id) ?? $0.width }
+        if BarLayout.fitting(now, room: trailRoom) != trailWidths.count - overflow.count { refresh() }
     }
 
     /// Touch and hold a button: move it to the menu, or edit the toolbar. Those with a menu or a hold of their own keep it.

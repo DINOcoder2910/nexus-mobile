@@ -77,40 +77,23 @@ struct QueriesCard: View {
             }
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, p in
                 if i > 0 { Kit.line.frame(height: 1) }
-                row(p)
+                QueryRow(person: p) { opened = Opened(id: p.id) }.padding(.horizontal, 14)
             }
-            if !page.closed.isEmpty {
-                Button(closedToo ? "Hide closed" : "\(page.closed.count) closed") { withAnimation(Kit.spring) { closedToo.toggle() } }
-                    .font(.nx(.subheadline, .medium)).padding(12)
-                    .accessibilityIdentifier("queries-closed")
+            HStack(spacing: 4) {
+                if !page.closed.isEmpty {
+                    Button(closedToo ? "Hide closed" : "\(page.closed.count) closed") { withAnimation(Kit.spring) { closedToo.toggle() } }
+                        .padding(12)
+                        .accessibilityIdentifier("queries-closed")
+                }
+                // a handful is read here; more of them are looked through on their own page
+                if page.people.count > 3 {
+                    NavigationLink { QueriesView(project: project) } label: { Label("Sort and filter", systemImage: "tablecells").padding(12).contentShape(Rectangle()) }
+                        .accessibilityIdentifier("queries-all")
+                }
             }
+            .font(.nx(.subheadline, .medium))
         }
         .kitSurface()
-    }
-
-    private func row(_ p: Queries.Person) -> some View {
-        let status = Queries.statusWords(p, now: Date())
-        let heard = Queries.day(p.heard, now: Date())
-        return Button { opened = Opened(id: p.id) } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(p.who).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
-                    QueryStatusChip(person: p, words: status)
-                    Spacer(minLength: 8)
-                    Text(heard).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
-                }
-                if !p.ask.isEmpty {
-                    Text(p.ask).font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(2).multilineTextAlignment(.leading)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel([p.who, status, p.ask, "wrote " + heard].filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityHint("Opens their words and the follow-ups")
-        .accessibilityIdentifier("query-row-" + p.id)
     }
 
     private func readNow() {
@@ -119,6 +102,37 @@ struct QueriesCard: View {
             do { try await model.readNow(project) } catch { store.toast = .init(message: QueriesModel.words(error)) }
             looking = false
         }
+    }
+}
+
+/// One of them in a list (the project's page and QueriesView): who, how it stands, when they wrote and what they ask.
+struct QueryRow: View {
+    let person: Queries.Person
+    let open: () -> Void
+
+    var body: some View {
+        let status = Queries.statusWords(person, now: Date())
+        let heard = Queries.day(person.heard, now: Date())
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(person.who).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
+                    QueryStatusChip(person: person, words: status)
+                    Spacer(minLength: 8)
+                    Text(heard).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                }
+                if !person.ask.isEmpty {
+                    Text(person.ask).font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(2).multilineTextAlignment(.leading)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel([person.who, status, person.ask, "wrote " + heard].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityHint("Opens their words and the follow-ups")
+        .accessibilityIdentifier("query-row-" + person.id)
     }
 }
 

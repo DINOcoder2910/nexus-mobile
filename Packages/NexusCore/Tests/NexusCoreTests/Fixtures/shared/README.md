@@ -95,6 +95,8 @@ core passes the same answers as its own Swift.
 - `school-stretch/cases.json`: one school's own stretch of the season (`desktop/src/apps/stretch.ts`, run by
   `dev/unit-school-stretch.mjs`; NexusCore `SchoolStretch.swift`): `phase`, where it stands (what its page shows); `says`, that in words
   (the bold part, the rest, whether it is late); `stops`, its days in order as `kind|day|label|under it`, `|late` when it went by.
+- `table-view.json`: every table's rules (filters, order, groups, sums, what a chip says, a saved view made safe): `clients/shared/table/<v>/logic.js`, run by
+  `dev/unit-tableview.mjs` (`--write` works the answers out again); the iPad's table is written from it. Its `about` says how to read each list.
 
 ## Adding a case or a rule
 
