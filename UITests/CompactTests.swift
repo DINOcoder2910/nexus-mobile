@@ -93,7 +93,9 @@ class CompactTests: XCTestCase {
     func testDropAndHabits() {
         open("drop", ["-NexusTestDrop"], until: "drop-choose")
         shot("drop")
-        low("drop-band", phone ? 260 : 215)
+        // (the iPhone's counts what of this device runs past the foot: 454 before)
+        low("drop-band", phone ? 340 : 215)
+        XCTAssertGreaterThanOrEqual(el("drop-place-Laptop").frame.minY, el("drop-band").frame.minY, "a device is cut off at the top")
         finger("drop-choose")
         open("habits", ["-NexusTestHabits"], until: "habits-today")
         shot("habits")

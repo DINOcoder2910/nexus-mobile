@@ -19,8 +19,8 @@ final class DropMapTests: XCTestCase {
         let at = p.file(to: DropMap.hub(stacked: false))
         XCTAssertEqual(at.x, 0.3125, accuracy: 0.0001)
         XCTAssertEqual(at.y, 31, accuracy: 0.0001)
-        // over this device, never behind it (its top is at 138, a file is 34 high)
-        for p in DropMap.places(iPhone: true, stacked: true) { XCTAssertLessThan(p.file(to: DropMap.hub(stacked: true)).y + 17, 138) }
+        // over this device, never behind it (its top is at 158, a file is 34 high)
+        for p in DropMap.places(iPhone: true, stacked: true) { XCTAssertLessThan(p.file(to: DropMap.hub(stacked: true)).y + 17, 158) }
     }
 
     func testWhatEachSent() {

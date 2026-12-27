@@ -16,7 +16,7 @@ struct DropBand<Choices: View>: View {
     @State private var width: CGFloat = 0
 
     private var stacked: Bool { width > 0 ? width < 640 : Device.isPhone }
-    private var tall: CGFloat { stacked ? 246 : 200 }
+    private var tall: CGFloat { stacked ? 276 : 200 }
     private var hub: (x: Double, y: Double) { DropMap.hub(stacked: stacked) }
     private var records: [DropItem] { items.compactMap(\.record) }
     private var standing: [DropMap.Standing] { DropMap.standing(records, unopened: unopened, iPhone: Device.isPhone, stacked: stacked) }
@@ -52,7 +52,8 @@ struct DropBand<Choices: View>: View {
                 ForEach(all) { arriving($0) }
             }
         }
-        .frame(height: tall)
+        // (what is taller, the iPhone rising from the foot, runs past the foot and never pushes the rest up past the top)
+        .frame(height: tall, alignment: .top)
     }
 
     private func line(_ s: DropMap.Standing) -> some View {
@@ -67,7 +68,7 @@ struct DropBand<Choices: View>: View {
 
     /// a device's own picture stands on one line with the others', its name and what it sent under it
     private func device(_ s: DropMap.Standing) -> some View {
-        let foot: CGFloat = stacked ? 60 : 128
+        let foot: CGFloat = stacked ? 66 : 128
         let across: CGFloat = stacked ? width * 0.31 : 120
         return VStack(spacing: stacked ? 4 : 6) {
             DropDevice(shape: s.place.shape, small: stacked, news: s.news > 0).frame(height: foot, alignment: .bottom)
@@ -113,8 +114,8 @@ struct DropBand<Choices: View>: View {
     /// this device: an iPad on its side with room, else the top of the device rising from the band's foot
     private var here: some View {
         let w: CGFloat = stacked ? min(220, width * 0.56) : 244
-        let top: CGFloat = stacked ? 138 : 14
-        let h: CGFloat = stacked ? 260 : 122
+        let top: CGFloat = stacked ? 158 : 14
+        let h: CGFloat = stacked ? 158 : 122
         return VStack(spacing: 6) {
             VStack(spacing: stacked ? 6 : 9) { screen }
                 .frame(width: w - 16, height: stacked ? tall - top - 8 : h - 16)

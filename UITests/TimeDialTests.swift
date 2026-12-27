@@ -86,7 +86,8 @@ class TimeDialTests: XCTestCase {
 
         // turned by its knob to 40; the page under it stays where it was
         let top = dial.frame.minY
-        onRing(25).press(forDuration: 0.1, thenDragTo: onRing(40))
+        // (held before it lets go: a quick one ended a step short on the smaller ring)
+        onRing(25).press(forDuration: 0.1, thenDragTo: onRing(40), withVelocity: .slow, thenHoldForDuration: 0.3)
         XCTAssertTrue(says("40 minutes"), "turned to 40, the dial says \(String(describing: dial.value))")
         XCTAssertEqual(dial.frame.minY, top, accuracy: 2, "turning the dial scrolled the page")
         shot("time-dial-2-set")
