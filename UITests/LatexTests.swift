@@ -113,6 +113,17 @@ class LatexTests: XCTestCase {
         XCTAssertTrue(made.waitForExistence(timeout: 30), "the PDF from the G14 doesn't show")
         sleep(1)
         shot("pdf")
+
+        // Claude beside the draft (over it on an iPhone): what it does here, then an answer the G14 made up
+        let claude = web.buttons["Claude"].firstMatch
+        XCTAssertTrue(claude.waitForExistence(timeout: 5), "no Claude button on the bar")
+        claude.tap()
+        let start = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Make tables match'")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "Claude didn't open with its list")
+        shot("claude")
+        start.tap()
+        XCTAssertTrue(holds("Nothing to change here").exists, "Claude's answer doesn't show")
+        shot("claude-answer")
     }
 }
 

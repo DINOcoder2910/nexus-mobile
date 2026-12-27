@@ -26,6 +26,8 @@ final class LatexPageTests: XCTestCase {
         XCTAssertEqual(LatexPage.timeout("latexPut"), 60)
         XCTAssertEqual(LatexPage.timeout("latexPdf"), 60)
         XCTAssertEqual(LatexPage.timeout("latexTool"), 20)
+        XCTAssertEqual(LatexPage.timeout("latexClaude"), 60)
+        XCTAssertEqual(LatexPage.timeout("latexClaudeAt"), 20)
     }
 
     func testAnswers() throws {
@@ -46,6 +48,8 @@ final class LatexPageTests: XCTestCase {
         let file = try json(#"{"path":"a/latex/main.tex","text":"x","base":1}"#), at = try json(#"{"folder":"a/latex"}"#)
         XCTAssertEqual(LatexPage.wrote("writeText", file, try json(#"{"path":"a/latex/main.tex","mtime":2}"#)), .paths(["a/latex/main.tex"]))
         XCTAssertEqual(LatexPage.wrote("writeText", file, try json(#"{"conflict":true,"mtime":2}"#)), .nothing)
+        XCTAssertEqual(LatexPage.wrote("claudeChatSave", try json(#"{"chat":{"id":"c1"}}"#), .null), .paths(["claude/chats"]))
+        XCTAssertEqual(LatexPage.wrote("claudeChats", .null, .null), .nothing)
         XCTAssertEqual(LatexPage.wrote("latexSet", at, .null), .paths(["a/latex.yaml"]))
         XCTAssertEqual(LatexPage.wrote("latexKeepPdf", at, try json(#"{"ok":true,"kept":true}"#)), .paths(["a/latex.pdf"]))
         XCTAssertEqual(LatexPage.wrote("latexKeepPdf", at, try json(#"{"ok":true,"kept":false}"#)), .nothing)
