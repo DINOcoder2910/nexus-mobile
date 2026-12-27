@@ -116,6 +116,27 @@ extension CalendarStore {
         reloadCalendars()
     }
 
+    // MARK: the hold menu's Delete (EventMenu.swift)
+
+    /// Only what Nexus may change by itself, and never one of a repeating event's days.
+    func canDelete(_ e: EKEvent) -> Bool { canRead && !e.hasRecurrenceRules && !e.isDetached && Self.leaveAlone(e) == nil }
+
+    /// Deleted as an accepted change of Claude's is, with its Undo on the bar.
+    func delete(_ e: EKEvent, store: NexusStore) {
+        let input: JSONValue = .object([("id", .string(Self.claudeId(e)))])
+        Task { @MainActor in
+            do {
+                let done = try await claudeMake("calendar_delete", input)
+                store.toast = .init(message: done.words, action: .init(label: "Undo", testId: "event-undo", run: {
+                    do {
+                        try self.claudeUndo(done.undo)
+                        store.toast = .init(message: "Back on your calendar")
+                    } catch { store.toast = .init(message: "Couldn't put it back: \(error)") }
+                }))
+            } catch { store.toast = .init(message: "Couldn't delete it: \(error)") }
+        }
+    }
+
     // MARK: helpers
 
     private static let noAccess = "Nexus may not read his calendars on this device: he can allow it in iOS Settings › Nexus › Calendars. Nothing was done."

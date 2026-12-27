@@ -191,11 +191,13 @@ struct CalendarView: View {
                              tap: { open($0) }, openDay: { openDay($0) },
                              newEvent: { day, minute in sheet = .new(date(day, minute)) },
                              dropTask: { id, day, minute in plan(id, on: day, at: minute, shown: shown) },
+                             show: { sheet = $0 },
                              stretches: cal.showTasks ? stretches : nil)
             case .month:
                 MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: store.today, compact: compact, now: now, loads: loads,
                               things: { allDay(on: $0, events: events, p: p) + timed(on: $0, events: events, p: p).sorted { $0.start < $1.start } },
                               openDay: { openDay($0) },
+                              show: { sheet = $0 },
                               stretches: cal.showTasks ? stretches : nil)
             case .list:
                 agenda(shown, events: events, p: p)
@@ -418,6 +420,7 @@ struct CalendarView: View {
                                 }
                             } else {
                                 Button { self.open(th) } label: { EventLine(thing: th) }.buttonStyle(.plain)
+                                    .calendarMenu(th) { sheet = $0 }
                                     .opacity(isPast(th, entry.day) ? 0.55 : 1)
                             }
                         }
