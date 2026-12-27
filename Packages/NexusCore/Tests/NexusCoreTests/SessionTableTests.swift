@@ -14,6 +14,7 @@ final class SessionTableTests: XCTestCase {
         XCTAssertEqual(columns.first { $0.id == "hours" }?.get(rows[0]), .number(1.5))
         XCTAssertEqual(try says("hours", 0), "1h 30m")
         XCTAssertEqual(try says("hours", 1), "running")
+        XCTAssertEqual(TableRules.calculate([rows[0], rows[0]], try XCTUnwrap(ctx.by["hours"]), "sum", ctx)?.value, "3h", "added up as time, not 3")
         XCTAssertEqual(try says("subject", 0), "Physics HL")
         XCTAssertEqual(try says("task", 0), "Physics")
         XCTAssertEqual(columns.first { $0.id == "task" }?.get(rows[0]), .text("study:physics\nPhysics"))

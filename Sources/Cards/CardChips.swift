@@ -118,7 +118,7 @@ enum CardOpen {
         host.modalPresentationStyle = .popover
         host.popoverPresentationController?.sourceView = view
         host.popoverPresentationController?.sourceRect = box
-        host.popoverPresentationController?.delegate = PopoverEnds.shared
+        host.presentationController?.delegate = PopoverEnds.shared
         top.present(host, animated: true)
     }
 }

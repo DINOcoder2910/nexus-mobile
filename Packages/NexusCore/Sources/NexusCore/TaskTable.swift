@@ -56,12 +56,19 @@ public enum TaskTable {
         let tags = Set(rows.flatMap(\.task.tags)).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { TableOption($0, $0) }
         let status = [TableOption("open", "Open"), TableOption("waiting", "Waiting", mark: "orange"), TableOption("someday", "Someday"), TableOption("done", "Done", mark: "done")]
         let when = TaskWhen.allCases.map { TableOption($0.rawValue, $0.label, mark: $0 == .late ? "orange" : nil) }
+        // (hours are said as time, in a cell and added up at the foot: "1h 30m")
+        var est = C("est", "Hours", .number, none: "No length", width: 86) { number($0.hours) }
+        est.say = TimeLog.said(hours:)
+        var spent = C("spent", "Hours tracked", .number, hide: true, width: 110, label: { [TimeLog.spent(TimeInterval($0.tracked * 60))] }) {
+            number($0.tracked > 0 ? (Double($0.tracked) / 60 * 100).rounded() / 100 : nil)
+        }
+        spent.say = TimeLog.said(hours:)
         let shown: [C] = [
             C("title", "Task", .text, width: 340) { some($0.task.title) },
             C("ws", "Subject", .choice, options: subjects, width: 150) { .text($0.task.workstream ?? "inbox") },
             C("due", "Deadline", .date, none: "No deadline", width: 116) { day($0.task.due) },
             C("plan", "Planned", .date, none: "Not planned", width: 124) { day($0.plan(today)) },
-            C("est", "Hours", .number, none: "No length", width: 86) { number($0.hours) },
+            est,
             C("star", "Starred", .yesno, width: 84) { .bool($0.task.key) },
             C("tags", "Tags", .many, options: tags, none: "No tags", width: 140) { .many($0.task.tags) },
             C("status", "Status", .choice, options: status, width: 110) { .text($0.status) },
@@ -73,9 +80,7 @@ public enum TaskTable {
             C("done", "Done on", .date, none: "Not done", hide: true, width: 110) { day($0.task.doneOn) },
             C("when", "When", .choice, options: when, hide: true, width: 120) { .text($0.when.rawValue) },
             C("sometime", "Sometime", .text, none: "No week or month", hide: true, width: 130) { some($0.sometime) },
-            C("spent", "Hours tracked", .number, hide: true, width: 110, label: { [TimeLog.spent(TimeInterval($0.tracked * 60))] }) {
-                number($0.tracked > 0 ? (Double($0.tracked) / 60 * 100).rounded() / 100 : nil)
-            },
+            spent,
             C("steps", "Steps left", .number, hide: true, width: 100) { number($0.stepsLeft.map { Double($0) }) },
             C("parent", "Part of", .text, hide: true, width: 180) { some($0.partOf) },
             C("by", "Added by", .text, none: "You", hide: true, width: 130) { some($0.task.by.map { ClaudeAsks.addedBy($0) }) },

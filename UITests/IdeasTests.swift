@@ -103,6 +103,18 @@ final class IdeasTests: XCTestCase {
         shot("ideas-ipad-atlas-dark")
     }
 
+    /// Roadmap's line of counts, back at the top of the list: a row scrolled away is not built, so it can't be read from further down.
+    private func roadmapLine(says words: String, _ why: String, file: StaticString = #filePath, at row: UInt = #line) {
+        let line = app.staticTexts["roadmap.line"].firstMatch
+        for _ in 0..<6 where !(line.exists && line.isHittable) { app.swipeDown() }
+        let right = app.staticTexts[words].firstMatch.waitForExistence(timeout: 10)
+        XCTAssertTrue(right, "\(why): \(line.exists ? line.label : "the line isn't on screen")", file: file, line: row)
+    }
+
+    private func scrollDown(to thing: XCUIElement) {
+        for _ in 0..<8 where !(thing.exists && thing.isHittable) { app.swipeUp(velocity: .slow) }
+    }
+
     /// Roadmap at the top of Ideas (-NexusTestRoadmap: IdeasModel.roadmapAsks): his asks by where they stand, the question waiting
     /// on him answered in its box, and one moved from its menu (Undo on the bar).
     func testRoadmapIPad() throws {
@@ -139,21 +151,23 @@ final class IdeasTests: XCTestCase {
         let built = app.buttons["Built, ships by itself"].firstMatch
         XCTAssertTrue(built.waitForExistence(timeout: 5), "no Built in the menu")
         built.tap()
-        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves"].firstMatch.waitForExistence(timeout: 10), "the line didn't move: \(line.label)")
+        roadmapLine(says: "6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves", "the line didn't move")
         shot("roadmap-ipad-moved-light")
         // owner unclear (Dec 8): from the ⋯ menu, it comes first until he picks; one tap on Claude takes it back to Being built
         let rq4 = app.descendants(matching: .any)["roadmap.ask.rq4"].firstMatch
+        scrollDown(to: rq4.buttons["roadmap.menu"])
         rq4.buttons["roadmap.menu"].tap()
         let unclearPick = app.buttons["Owner unclear"].firstMatch
         XCTAssertTrue(unclearPick.waitForExistence(timeout: 5), "no Owner unclear in the menu")
         unclearPick.tap()
-        XCTAssertTrue(app.staticTexts["6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves"].firstMatch.waitForExistence(timeout: 10), "the line didn't count it: \(line.label)")
-        XCTAssertTrue(app.descendants(matching: .any)["roadmap.ask.rq4"].firstMatch.buttons["roadmap.claude"].exists, "an unclear ask doesn't ask whose it is")
+        roadmapLine(says: "6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves", "the line didn't count it")
+        scrollDown(to: rq4.buttons["roadmap.claude"])
+        XCTAssertTrue(rq4.buttons["roadmap.claude"].exists, "an unclear ask doesn't ask whose it is")
         shot("roadmap-ipad-owner-unclear-light")
         let takeIt = app.descendants(matching: .any)["roadmap.ask.rq4"].firstMatch.buttons["roadmap.claude"]
         XCTAssertTrue(takeIt.waitForExistence(timeout: 5), "no Claude button on the unclear ask")
         takeIt.tap()
-        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves"].firstMatch.waitForExistence(timeout: 10), "Claude didn't take it: \(line.label)")
+        roadmapLine(says: "6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves", "Claude didn't take it")
         // last, as it scrolls: a later whose day came is with nobody on it, lower in the list (a List row off screen is never built)
         let later = app.staticTexts["University bridge courses"].firstMatch
         for _ in 0..<8 where !(later.exists && later.isHittable) { app.swipeUp(velocity: .slow) }

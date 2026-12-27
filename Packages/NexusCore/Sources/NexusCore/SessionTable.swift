@@ -35,13 +35,15 @@ public enum SessionTable {
         typealias C = DataColumn<Row>
         let devices = [TableOption("laptop", "Laptop"), TableOption("ipad", "iPad"), TableOption("iphone", "iPhone")]
         func some(_ s: String?) -> TableValue { .text(s.flatMap { $0.isEmpty ? nil : $0 }) }
+        var hours = C("hours", "Hours", .number, width: 110, label: { [$0.entry.running ? "running" : TimeLog.spentShort($0.seconds)] }) { .number(($0.seconds / 36).rounded() / 100) }
+        hours.say = TimeLog.said(hours:)
         let shown: [C] = [
             C("title", "What", .text, width: 320) { some($0.title) },
             C("subject", "Subject", .choice, options: subjects, none: "No subject", width: 170) { some($0.subject) },
             C("on", "Day", .date, width: 120) { some($0.on) },
             C("from", "Started", .number, width: 100, label: { [clock($0.from)] }) { .number(Double($0.from)) },
             C("to", "Ended", .number, hide: true, width: 100, label: { r in r.to.map { [clock($0)] } }) { r in r.to.map { .number(Double($0)) } ?? .none },
-            C("hours", "Hours", .number, width: 110, label: { [$0.entry.running ? "running" : TimeLog.spentShort($0.seconds)] }) { .number(($0.seconds / 36).rounded() / 100) },
+            hours,
             C("note", "What you got done", .text, width: 240) { some($0.entry.note) },
         ]
         let more: [C] = [
