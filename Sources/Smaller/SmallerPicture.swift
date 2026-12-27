@@ -76,14 +76,14 @@ enum SmallerPicture {
 
     /// one quality written, and whether it still is the same picture. ImageIO's numbers aren't the laptop's encoder's, so a JPEG's own
     /// table says whether it went under the lowest quality allowed.
-    private static func tried(_ src: CGImageSource, _ img: CGImage, _ was: Smaller.Planes, _ q: Int, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer]) throws -> (data: Data, same: Bool) {
+    private static func tried(_ src: CGImageSource?, _ img: CGImage, _ was: Smaller.Planes, _ q: Int, _ to: UTType, _ props: [CFString: Any], _ bright: [Layer] = []) throws -> (data: Data, same: Bool) {
         let d = try encoded(img, Double(q) / 100, to, props, bright)
         TestHooks.smallerNote("q\(q): \(d.count) B, table \(Smaller.JpegHead(d)?.quality ?? -1)")
-        if q == 77, !bright.isEmpty { TestHooks.smallerNote(apart(src, img, was, q, to, props, bright)) }
+        if let src, q == 77, !bright.isEmpty { TestHooks.smallerNote(apart(src, img, was, q, to, props, bright)) }
         if try reads(d, was, q, to) { return (d, true) }
         // (a layer handed over by itself can spoil the picture under it, as the UI check showed: then ImageIO copies both from the file.
         // Either copy is only taken when it reads back as the same picture)
-        if !bright.isEmpty, let c = copied(src, Double(q) / 100, to), try reads(c, was, q, to) { return (c, true) }
+        if let src, !bright.isEmpty, let c = copied(src, Double(q) / 100, to), try reads(c, was, q, to) { return (c, true) }
         return (d, false)
     }
 
@@ -202,7 +202,7 @@ enum SmallerPicture {
         }
         guard var img, img.width == p.w, img.height == p.h else { return nil }
         guard let level else {
-            guard let was = planes(img, whole: head?.whole ?? true), let r = try Smaller.lightest(low: 60, make: { q in try autoreleasepool { try tried(img, was, q, .jpeg, [:]) } }),
+            guard let was = planes(img, whole: head?.whole ?? true), let r = try Smaller.lightest(low: 60, make: { q in try autoreleasepool { try tried(nil, img, was, q, .jpeg, [:]) } }),
                   Smaller.JpegHead(r.data)?.parts == p.parts else { return nil }
             return .init(jpeg: r.data, w: p.w, h: p.h)
         }
