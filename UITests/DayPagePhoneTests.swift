@@ -31,6 +31,7 @@ final class DayPagePhoneTests: XCTestCase {
         open()
         XCTAssertTrue(app.webViews["day-words"].firstMatch.waitForExistence(timeout: 40), "the day's page didn't open")
         XCTAssertTrue(boxHolds("better", in: "day-words", app), "his words aren't in the box")
+        XCTAssertTrue(any("day-checkin").waitForExistence(timeout: 12), "the evening's check-in isn't under them")
         shot("day-page-phone-light")
         press("day-month-open", "no month")
         XCTAssertTrue(any("day-month").waitForExistence(timeout: 8), "the month didn't open")

@@ -105,8 +105,8 @@ struct DayHeld: View {
 
 /// The evening check-in's summary; a press shows the whole of it. Written on the evening shutdown, only read here.
 private struct DayCheckIn: View {
-    /// the words' own, which reads the file for both (handed in, not fetched in `onAppear`: with nothing to show yet that never came
-    /// on the iPad, so the check-in stayed away)
+    /// the words' own, which reads the file for both (handed in, not fetched in `onAppear`: with nothing to show yet that never came,
+    /// so the check-in stayed away)
     let model: DayPageModel
     @State private var all = false
 
