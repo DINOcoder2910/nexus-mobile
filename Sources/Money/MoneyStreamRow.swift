@@ -8,6 +8,10 @@ struct MoneyStreamRow: View {
     let colour: String?
     let brands: [String]
     let states: [String]
+    /// an idea to pick up: its menu starts it
+    let idea: Bool
+    /// every row beside it waits on the same side, so none says whose move it is
+    var own = false
     let on: Bool
     let wide: Bool
     let press: () -> Void
@@ -32,11 +36,11 @@ struct MoneyStreamRow: View {
         .accessibilityIdentifier("money-stream-\(s.id)")
     }
 
-    static var heading: some View {
+    static func heading(own: Bool = false) -> some View {
         HStack(spacing: 14) {
-            Text("Stream").frame(width: nameWidth, alignment: .leading)
+            Text("Idea").frame(width: nameWidth, alignment: .leading)
             Text("Next step").frame(maxWidth: .infinity, alignment: .leading)
-            Text("Whose move").frame(width: whoWidth, alignment: .leading)
+            if !own { Text("Whose move").frame(width: whoWidth, alignment: .leading) }
             Text("Could bring").frame(width: worthWidth, alignment: .leading)
             Color.clear.frame(width: 44, height: 1)
         }
@@ -48,7 +52,7 @@ struct MoneyStreamRow: View {
         HStack(alignment: .center, spacing: 14) {
             name.frame(width: Self.nameWidth, alignment: .leading)
             step.frame(maxWidth: .infinity, alignment: .leading)
-            who.frame(width: Self.whoWidth, alignment: .leading)
+            if !own { who.frame(width: Self.whoWidth, alignment: .leading) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(amount).font(.nx(.subheadline, hasWorth ? .medium : .regular)).foregroundStyle(hasWorth ? Kit.ink : Kit.faint).monospacedDigit()
                 moved
@@ -68,7 +72,7 @@ struct MoneyStreamRow: View {
             // under the name, past its dot (the step's own words start 10 in from its box)
             step.padding(.leading, 9)
             FlowRow(spacing: 10) {
-                who
+                if !own { who }
                 Text(hasWorth ? "\(amount) a month" : amount).font(.nx(.footnote)).foregroundStyle(Kit.muted)
                 moved
             }
@@ -104,7 +108,7 @@ struct MoneyStreamRow: View {
 
     /// its verdict, its state when it isn't simply moving, the brands it is part of
     private var under: String {
-        ([s.verdict.word] + (s.state == "moving" ? [] : [s.stateWord]) + brands).joined(separator: " · ")
+        ([s.verdict.word] + (s.state == "moving" ? [] : [s.stateWord]) + (own && s.who == "parent" ? [MoneyMap.whoWord(s.who)] : []) + brands).joined(separator: " · ")
     }
 
     private var step: some View {
@@ -128,7 +132,7 @@ struct MoneyStreamRow: View {
 
     private var menu: some View {
         Menu {
-            MoneyStreamMenu(s: s, states: states, talk: talk, set: set)
+            MoneyStreamMenu(s: s, states: states, idea: idea, talk: talk, set: set)
         } label: {
             Image(systemName: "ellipsis").font(.nx(.body, .medium)).foregroundStyle(Kit.muted).frame(width: 44, height: 44).contentShape(Rectangle())
         }
@@ -156,6 +160,8 @@ struct MoneyStreamRow: View {
 struct MoneyStreamMenu: View {
     let s: MoneyMap.Stream
     let states: [String]
+    /// an idea to pick up: nobody has started it
+    let idea: Bool
     let talk: () -> Void
     let set: ([(String, JSONValue)]) -> Void
 
@@ -165,7 +171,12 @@ struct MoneyStreamMenu: View {
             Button(action: talk) { Label("Talk it through with Claude", systemImage: "sparkles") }
         }
         SwiftUI.Section("State") {
-            ForEach(states, id: \.self) { st in
+            if idea {
+                Button { set([("state", .string("moving"))]) } label: { Label("Start it", systemImage: "play") }
+                    .accessibilityIdentifier("money-start-it")
+            }
+            // (one nobody has started isn't moving, whatever it says when nothing is written)
+            ForEach(idea ? states.filter { $0 != "moving" } : states, id: \.self) { st in
                 Button { if st != s.state { set([("state", .string(st))]) } } label: {
                     if st == s.state { Label(MoneyMap.stateWord(st), systemImage: "checkmark") } else { Text(MoneyMap.stateWord(st)) }
                 }

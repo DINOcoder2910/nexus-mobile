@@ -2,8 +2,8 @@ import SwiftUI
 import NexusCore
 
 /// Money on the iPad and iPhone, as the laptop's (nexus `desktop/src/income/Money.tsx`, backend `money.rs` through SharedBackend,
-/// docs/data-format.md "Money streams"): the one step to do now, every stream in a picture placed by its verdict and sized by what it
-/// could bring (MoneyHero), every stream in the one table (DataTable, NexusCore MoneyTable) with its next step typed in place (MoneyStreamRow), what he threw into Money
+/// docs/data-format.md "Money streams"): the one step to do now (MoneyHero), every way to make money by where it stands, a line each that
+/// opens (MoneyWays) with each next step typed in place (MoneyStreamRow), every stream as the one table behind the bar's button (DataTable, NexusCore MoneyTable), what he threw into Money
 /// ideas waiting for Claude to weigh, what came in (MoneyIn.swift), and the brands. Done logs the step in Money ideas. The morning money run (the laptop's daily run
 /// through the connector) weighs, fills next steps and marks Reviewed.
 struct MoneyView: View {
@@ -13,7 +13,10 @@ struct MoneyView: View {
     @State private var v: JSONValue?
     @State private var streams: [MoneyMap.Stream] = []
     @State private var rows: [MoneyTable.Row] = []
+    @State private var stands = MoneyMap.Stands()
     @State private var colours: [String: String] = [:]
+    /// every stream in the one table (Find, filters, his own views) in place of the lines
+    @State private var table = false
     @State private var loaded = false
     @State private var problem: String?
     /// the stream whose row is lit and shows its notes
@@ -31,18 +34,29 @@ struct MoneyView: View {
     private var wide: Bool { width >= 720 && !type.isAccessibilitySize }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            if ready { page(proxy) } else { start }
-        }
+        shown
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .bottom) {
             // in sight wherever the row that failed is
             if let problem { ProblemNote(what: problem).padding(.horizontal, 16).padding(.bottom, 8) }
         }
         .navigationTitle("Money")
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task(id: store.snapshot.loadedAt) { await load() }
         .refreshable { await load() }
         .sheet(item: $opened) { sheet($0) }
+        .toolbar {
+            if ready {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { table.toggle() } label: { Label(table ? "Back to Money" : "Every stream in a table", systemImage: table ? "list.bullet" : "tablecells") }
+                        .accessibilityIdentifier("money-table")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var shown: some View {
+        if !ready { start } else if table { every } else { page }
     }
 
     private var ready: Bool { loaded && v?["broken"]?.string == nil && v?["project"]?["id"]?.string != nil && v?["set"]?.bool == true }
@@ -73,42 +87,51 @@ struct MoneyView: View {
         .padding(.vertical, 8)
     }
 
-    /// The streams are the page's table; what to do now stands over them, what came in, the ideas to weigh and the brands under them.
-    private func page(_ proxy: ScrollViewProxy) -> some View {
-        DataTable(spec, rows: rows, loaded: loaded) {
-            hero(proxy)
-        } lead: {
-            facts.padding(.horizontal, 4)
-        } foot: {
+    /// What to do now, every way to make money, then what came in, the ideas to weigh and the brands.
+    private var page: some View {
+        List {
+            hero
+            MoneyWays(stands: stands, gone: streams.filter(MoneyMap.isGone), wide: wide) { row($0, own: $1) }
             if let income { MoneyInSection(income: income, wide: wide) }
             weigh
             if let list = brands?["brands"]?.array, !list.isEmpty { BrandsSection(brands: list) }
+        }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(wide ? 16 : 12)
+    }
+
+    private var every: some View {
+        DataTable(spec, rows: rows, loaded: loaded) {
+            EmptyView()
+        } lead: {
+            facts.padding(.horizontal, 4)
         } menu: { r in
-            MoneyStreamMenu(s: r.stream, states: states, talk: { talk(r.stream) }, set: { args in Task { await set(r.stream.id, args) } })
+            MoneyStreamMenu(s: r.stream, states: states, idea: isIdea(r.stream), talk: { talk(r.stream) }, set: { args in Task { await set(r.stream.id, args) } })
         } row: { r in
             row(r.stream)
         }
     }
 
-    private func hero(_ proxy: ScrollViewProxy) -> some View {
+    private var hero: some View {
         SwiftUI.Section {
             VStack(alignment: .leading, spacing: 14) {
-                // in line with the words in the picture under it (a row's rounded corner cut the first figure off nearer the edge)
+                // in line with the words in the card under it (a row's rounded corner cut the first figure off nearer the edge)
                 facts.padding(.horizontal, 16).padding(.top, 4)
-                MoneyHero(now: lines("now").map { MoneyMap.Stream($0) }, streams: streams, colours: colours, earned: earned, on: on, brands: brandNames,
-                          done: { id in Task { await set(id, [("did", .bool(true))]) } }, talk: talk, pick: { show($0, proxy) })
+                MoneyHero(now: lines("now").map { MoneyMap.Stream($0) }, streams: streams, colours: colours, earned: earned, brands: brandNames,
+                          done: { id in Task { await set(id, [("did", .bool(true))]) } }, talk: talk)
             }
             .bareRow()
         }
     }
 
-    /// how many streams are open, what is missing, when Claude last went through them
+    /// how many streams move and are kept for later, what is missing, when Claude last went through them
     private var facts: some View {
-        let open = streams.filter(\.open).count
+        let later = stands.later.count
         let missing = MoneyMap.missing(streams, needLook: lines("quiet").count)
         let reviewed = v?["reviewed"]?.string ?? ""
         return FlowRow(spacing: 14) {
-            Text("\(open) \(open == 1 ? "stream" : "streams") open").foregroundStyle(Kit.ink)
+            Text("\(stands.moving) moving").foregroundStyle(Kit.ink).accessibilityIdentifier("money-moving")
+            if later > 0 { Text("\(later) for later").foregroundStyle(Kit.ink) }
             if missing.noStep > 0 { Text("\(missing.noStep) without a next step").foregroundStyle(Theme.soon) }
             if missing.quiet > 0 { Text("\(missing.quiet) gone quiet").foregroundStyle(Theme.soon) }
             Text(reviewed.isEmpty ? "Not reviewed yet" : reviewed == store.today ? "Reviewed today" : "Reviewed \(Days.label(reviewed))")
@@ -119,6 +142,7 @@ struct MoneyView: View {
 
     // MARK: the table
 
+    private func isIdea(_ x: MoneyMap.Stream) -> Bool { stands.ideas.contains { $0.id == x.id } }
     private static let slug = "money-streams"
     private var states: [String] { (v?["states"]?.array ?? []).compactMap(\.string) }
 
@@ -128,12 +152,12 @@ struct MoneyView: View {
         var spec = TableSpec(page: Self.slug, one: "stream", many: "streams", columns: MoneyTable.columns(rows, states: states), views: views,
                              findPrompt: "Find a stream", open: { opened = $0 }, empty: MoneyTable.noStreams)
         spec.title = "Every stream"
-        if wide { spec.heads = { AnyView(MoneyStreamRow.heading) } }
+        if wide { spec.heads = { AnyView(MoneyStreamRow.heading()) } }
         return spec
     }
 
-    private func row(_ x: MoneyMap.Stream) -> some View {
-        MoneyStreamRow(s: x, colour: colours[x.id], brands: brandNames(x.id), states: states, on: on == x.id, wide: wide,
+    private func row(_ x: MoneyMap.Stream, own: Bool = false) -> some View {
+        MoneyStreamRow(s: x, colour: colours[x.id], brands: brandNames(x.id), states: states, idea: isIdea(x), own: own, on: on == x.id, wide: wide,
                        press: { withAnimation(still ? nil : Kit.snap) { on = on == x.id ? nil : x.id } }, talk: { talk(x) },
                        set: { args in Task { await set(x.id, args) } })
     }
@@ -145,7 +169,7 @@ struct MoneyView: View {
         return NavigationStack {
             List {
                 if let problem { ProblemNote(what: problem).bareRow() }
-                MoneyStreamRow(s: x, colour: colours[x.id], brands: brandNames(x.id), states: states, on: true, wide: false,
+                MoneyStreamRow(s: x, colour: colours[x.id], brands: brandNames(x.id), states: states, idea: isIdea(x), on: true, wide: false,
                                press: { opened = nil }, talk: { opened = nil; talk(x) }, set: { args in Task { await set(x.id, args) } })
             }
             .listStyle(.insetGrouped)
@@ -154,18 +178,6 @@ struct MoneyView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { opened = nil }.accessibilityIdentifier("money-sheet-done") } }
         }
         .presentationDetents([.medium, .large])
-    }
-
-    /// a mark opens its stream's row: the view he is on if it has it, else one that does
-    private func show(_ id: String, _ proxy: ScrollViewProxy) {
-        guard streams.contains(where: { $0.id == id }) else { return }
-        let place = TableState.of(Self.slug).show(MoneyTable.key(id), spec, rows, else: "gone")
-        on = id
-        Task {
-            // the list has the row once this change is drawn
-            try? await Task.sleep(for: .milliseconds(60))
-            withAnimation(still ? nil : Kit.spring) { proxy.scrollTo(place, anchor: .center) }
-        }
     }
 
     // MARK: to weigh
@@ -224,6 +236,7 @@ struct MoneyView: View {
         do {
             v = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("money", [], folder: folder) }.value
             streams = lines("streams").map { MoneyMap.Stream($0) }
+            stands = MoneyMap.stands(v, streams)
             colours = MoneyMap.colours(streams)
             fill()
             problem = nil
