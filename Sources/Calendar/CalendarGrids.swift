@@ -9,7 +9,7 @@ import NexusCore
 struct TimeGridView: View {
     let days: [String]
     let today: String
-    /// The time now in minutes of `today` (past 24:00 until the app's day turns).
+    /// The time now in minutes of `today`, the date by the clock.
     let now: Int
     /// How full each day is, by day (empty: not said).
     let loads: [String: WeekPlan.Day]
