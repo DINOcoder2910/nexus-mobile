@@ -170,6 +170,7 @@ struct KitSwitch<T: Hashable>: View {
                                     .matchedGeometryEffect(id: "lift", in: lift)
                             }
                         }
+                        .contentShape(Rectangle()) // (the whole segment takes the press, not only its letters)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])

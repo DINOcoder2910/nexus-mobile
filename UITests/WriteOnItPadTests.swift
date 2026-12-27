@@ -49,7 +49,9 @@ final class WriteOnItPadTests: XCTestCase {
         let search = el("study-sheets-search")
         XCTAssertTrue(search.waitForExistence(timeout: 10), "no sheets beside the Study page")
         search.tap()
-        search.typeText("acids\n") // Return puts the keyboard away: left up, it covers the sidebar's foot and swipes type on it
+        // (the list keeps what was found last while the app runs)
+        if !((search.value as? String) ?? "").lowercased().contains("acids") { search.typeText("acids") }
+        search.typeText("\n") // Return puts the keyboard away: left up, it covers the sidebar's foot and swipes type on it
         sleep(1)
         hideKeyboard()
     }

@@ -383,4 +383,32 @@ final class SheetsTests: XCTestCase {
         let pdf = String(decoding: files[paths.first { $0.hasSuffix(".pdf") }!]!, as: UTF8.self)
         XCTAssertTrue(pdf.hasPrefix("%PDF-1.4") && pdf.hasSuffix("%%EOF\n"))
     }
+
+    /// The one table's columns and views, as the laptop's Sheets.tsx has them.
+    func testSheetsAsATable() throws {
+        let root = "classes/chem/files/Sheets"
+        let model = StudySheets.build([
+            "\(root)/R1 Energetics/Hess (MCQ, R1.2, HL, 20 marks, MS).pdf", "\(root)/R1 Energetics/Entropy (Test, R1.4, 40 marks, no MS).pdf", "\(root)/Loose (Worksheet).pdf",
+        ], root: root)
+        let sheets = model.sheets, columns = StudySheets.columns(model.groups, units: ["R1.2": "Energy cycles"])
+        XCTAssertEqual(columns.map(\.id), ["title", "folder", "kind", "ms", "marks", "files", "units", "level", "era", "pages"])
+        let ctx = TableRules.ready(columns, sheets, today: "2026-12-26") { $0 }
+        var shown: [String: TableShown<StudySheets.Sheet>] = [:]
+        for v in StudySheets.views {
+            XCTAssertEqual(TableRules.clean(v.look.json(), columns).filter, v.look.filter, v.name)
+            shown[v.id] = TableRules.look(sheets, v.look, ctx)
+        }
+        XCTAssertEqual(shown["unit"]?.groups?.count, 2)
+        XCTAssertEqual(shown["unit"]?.groups?.last?.name, "Not in a unit folder")
+        XCTAssertEqual(shown["marks"]?.rows.first?.marks, sheets.compactMap(\.marks).max())
+        XCTAssertEqual(shown["noms"]?.rows.map(\.id), sheets.filter { $0.ms == "none" }.map(\.id))
+        XCTAssertTrue(ctx.by["units"]?.options?.contains { $0.id == "R1.2" && $0.name == "R1.2 Energy cycles" } == true, "a unit isn't named")
+        // a unit tapped on a row, then its theme: one condition, and a theme has all its units
+        func rows(_ f: TableFilter) -> [String] { TableRules.look(sheets, TableLook(filter: f), ctx).rows.map(\.title) }
+        let one = StudySheets.only(unit: "R1.2", TableFilter(), in: sheets), theme = StudySheets.only(unit: "R1", one, in: sheets)
+        XCTAssertEqual(rows(one), StudySheets.sheetsFor(unit: "R1.2", in: sheets).map(\.title))
+        XCTAssertEqual(theme.rules.count, 1)
+        XCTAssertEqual(rows(theme), StudySheets.sheetsFor(unit: "R1", in: sheets).map(\.title))
+        XCTAssertEqual(rows(theme).count, 2)
+    }
 }

@@ -29,6 +29,14 @@ public struct Snapshot {
 
     public func workstream(of t: NexusTask) -> Workstream? { t.workstream.flatMap { workstreams[$0] } }
     public func children(of t: NexusTask) -> [NexusTask] { t.children.compactMap { tasks[$0] } }
+    /// The task and every subtask under it.
+    public func withSubtasks(_ id: String) -> Set<String> {
+        var out: Set<String> = [id], stack = [id]
+        while let x = stack.popLast() {
+            for c in tasks[x]?.children ?? [] where !out.contains(c) { out.insert(c); stack.append(c) }
+        }
+        return out
+    }
     public func ancestors(of t: NexusTask) -> [NexusTask] {
         var out: [NexusTask] = [], p = t.parent
         while let id = p, let a = tasks[id] { out.insert(a, at: 0); p = a.parent }

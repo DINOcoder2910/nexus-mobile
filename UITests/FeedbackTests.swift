@@ -59,7 +59,7 @@ final class FeedbackTests: XCTestCase {
         let row = app.buttons["sidebar-Ideas"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Ideas icon in the sidebar")
         row.tap()
-        XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 15), "the feedback didn't go to Ideas")
+        XCTAssertTrue(app.descendants(matching: .any)["table-group-area=App feedback"].firstMatch.waitForExistence(timeout: 15), "the feedback didn't go to Ideas")
         XCTAssertTrue(app.staticTexts["The planner jumps when I drag a task"].firstMatch.exists, "the feedback's words aren't in Ideas")
         shot("feedback-ipad-in-ideas")
     }
@@ -79,7 +79,7 @@ final class FeedbackTests: XCTestCase {
         }
         XCTAssertTrue(ideas.exists, "no Ideas tile on Go")
         ideas.tap()
-        XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 15), "the feedback didn't go to Ideas")
+        XCTAssertTrue(app.descendants(matching: .any)["table-group-area=App feedback"].firstMatch.waitForExistence(timeout: 15), "the feedback didn't go to Ideas")
         shot("feedback-phone-in-ideas")
     }
 }

@@ -29,7 +29,7 @@ final class IdeasTests: XCTestCase {
         let row = app.buttons["sidebar-Ideas"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Ideas row in the sidebar")
         row.tap()
-        XCTAssertTrue(app.staticTexts[waitFor].firstMatch.waitForExistence(timeout: 15), "the seeded ideas didn't show")
+        XCTAssertTrue(app.descendants(matching: .any)[waitFor].firstMatch.waitForExistence(timeout: 15), "the seeded ideas didn't show")
     }
 
     func testIdeasIPad() throws {
@@ -49,7 +49,7 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Make a playlist for the long drive"].firstMatch.exists, "the idea wasn't added")
         shot("ideas-ipad-added-light")
         undoAdd.tap()
-        XCTAssertTrue(app.staticTexts["New · 2"].firstMatch.waitForExistence(timeout: 10), "Undo didn't take the idea out")
+        XCTAssertTrue(app.buttons["New · 2"].firstMatch.waitForExistence(timeout: 10), "Undo didn't take the idea out")
         // Settings › Usage
         // the keyboard stays up after Add (for the next idea) and covers the sidebar's lower half: put it away
         if app.keyboards.count > 0 {
@@ -90,7 +90,7 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["You wrote: “an app that reminds me to stretch every hour when im at the desk”"].firstMatch.waitForExistence(timeout: 5), "the idea with those words isn't found")
         shot("ideas-ipad-find")
         find.typeText(" zebra")
-        XCTAssertTrue(app.staticTexts["ideas.none"].firstMatch.waitForExistence(timeout: 5), "no word for none found")
+        XCTAssertTrue(app.descendants(matching: .any)["table-none"].firstMatch.waitForExistence(timeout: 5), "no word for none found")
     }
 
     func testIdeasIPadDark() throws {
@@ -101,6 +101,18 @@ final class IdeasTests: XCTestCase {
         shot("ideas-ipad-list-dark")
         openAtlas()
         shot("ideas-ipad-atlas-dark")
+    }
+
+    /// Roadmap's line of counts, back at the top of the list: a row scrolled away is not built, so it can't be read from further down.
+    private func roadmapLine(says words: String, _ why: String, file: StaticString = #filePath, at row: UInt = #line) {
+        let line = app.staticTexts["roadmap.line"].firstMatch
+        for _ in 0..<6 where !(line.exists && line.isHittable) { app.swipeDown() }
+        let right = app.staticTexts[words].firstMatch.waitForExistence(timeout: 10)
+        XCTAssertTrue(right, "\(why): \(line.exists ? line.label : "the line isn't on screen")", file: file, line: row)
+    }
+
+    private func scrollDown(to thing: XCUIElement) {
+        for _ in 0..<8 where !(thing.exists && thing.isHittable) { app.swipeUp(velocity: .slow) }
     }
 
     /// Roadmap at the top of Ideas (-NexusTestRoadmap: IdeasModel.roadmapAsks): his asks by where they stand, the question waiting
@@ -139,21 +151,23 @@ final class IdeasTests: XCTestCase {
         let built = app.buttons["Built, ships by itself"].firstMatch
         XCTAssertTrue(built.waitForExistence(timeout: 5), "no Built in the menu")
         built.tap()
-        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves"].firstMatch.waitForExistence(timeout: 10), "the line didn't move: \(line.label)")
+        roadmapLine(says: "6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves", "the line didn't move")
         shot("roadmap-ipad-moved-light")
         // owner unclear (Dec 8): from the ⋯ menu, it comes first until he picks; one tap on Claude takes it back to Being built
         let rq4 = app.descendants(matching: .any)["roadmap.ask.rq4"].firstMatch
+        scrollDown(to: rq4.buttons["roadmap.menu"])
         rq4.buttons["roadmap.menu"].tap()
         let unclearPick = app.buttons["Owner unclear"].firstMatch
         XCTAssertTrue(unclearPick.waitForExistence(timeout: 5), "no Owner unclear in the menu")
         unclearPick.tap()
-        XCTAssertTrue(app.staticTexts["6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves"].firstMatch.waitForExistence(timeout: 10), "the line didn't count it: \(line.label)")
-        XCTAssertTrue(app.descendants(matching: .any)["roadmap.sec.unclear"].firstMatch.exists, "no Owner unclear section")
+        roadmapLine(says: "6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves", "the line didn't count it")
+        scrollDown(to: rq4.buttons["roadmap.claude"])
+        XCTAssertTrue(rq4.buttons["roadmap.claude"].exists, "an unclear ask doesn't ask whose it is")
         shot("roadmap-ipad-owner-unclear-light")
         let takeIt = app.descendants(matching: .any)["roadmap.ask.rq4"].firstMatch.buttons["roadmap.claude"]
         XCTAssertTrue(takeIt.waitForExistence(timeout: 5), "no Claude button on the unclear ask")
         takeIt.tap()
-        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves"].firstMatch.waitForExistence(timeout: 10), "Claude didn't take it: \(line.label)")
+        roadmapLine(says: "6 open asks: 1 waits on you, 1 with nobody on it, 2 built, shipping by themselves", "Claude didn't take it")
         // last, as it scrolls: a later whose day came is with nobody on it, lower in the list (a List row off screen is never built)
         let later = app.staticTexts["University bridge courses"].firstMatch
         for _ in 0..<8 where !(later.exists && later.isHittable) { app.swipeUp(velocity: .slow) }
@@ -415,7 +429,7 @@ final class IdeasTests: XCTestCase {
         add.tap()
         XCTAssertTrue(app.descendants(matching: .any)["atlas.inIdeas"].firstMatch.waitForExistence(timeout: 10), "the row didn't say In Ideas")
         tab("Ideas").tap()
-        XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 10), "the idea wasn't added")
+        XCTAssertTrue(app.buttons["New · 3"].firstMatch.waitForExistence(timeout: 10), "the idea wasn't added")
         shot("ideas-ipad-atlas-added-light")
         // Where it runs (atlas.json `runs`): each feature under where it works with the Duo shut, the Duo's with its plan
         openAtlas()
@@ -527,7 +541,7 @@ final class IdeasPhoneTests: XCTestCase {
         }
         XCTAssertTrue(row.exists, "no Ideas tile on Go")
         row.tap()
-        XCTAssertTrue(app.staticTexts["New · 2"].firstMatch.waitForExistence(timeout: 15), "the seeded ideas didn't show")
+        XCTAssertTrue(app.buttons["New · 2"].firstMatch.waitForExistence(timeout: 15), "the seeded ideas didn't show")
         let shot = { (name: String) in
             print("UISTEP \(Date().timeIntervalSince1970) \(name)")
             let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; self.add(a)

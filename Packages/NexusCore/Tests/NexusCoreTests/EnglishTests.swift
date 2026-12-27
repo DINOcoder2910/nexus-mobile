@@ -189,4 +189,27 @@ final class EnglishTests: XCTestCase {
         XCTAssertEqual(English.parseFocus(English.focusText(["effects", "register"])), ["effects", "register"])
         XCTAssertTrue(English.focusText([]).contains("focus: []"))
     }
+
+    /// The one table's columns and views, as the laptop's English.tsx has them.
+    func testQuotesAsATable() throws {
+        let home = try XCTUnwrap(English.parseWorks("works:\n  - id: tiger\n    title: The White Tiger\n    themes: [power]\n    characters: [Balram]\n  - id: persepolis\n    title: Persepolis\n"))
+        let quotes = try English.parseQuotes("""
+        quotes:
+          - { id: q1, work: persepolis, text: one, where: Chapter 2, themes: [identity], learn: false }
+          - { id: q2, work: tiger, text: two, where: Night 4, themes: [power, identity], characters: [Balram], speaker: Ashok, added: 2026-12-01 }
+          - { id: q3, work: tiger, text: three, where: Night 2, page: 41, speaker: Balram }
+        """)
+        let rows = English.inOrder(quotes, home.works), columns = English.columns(rows, home.works)
+        XCTAssertEqual(rows.map(\.id), ["q3", "q2", "q1"])
+        XCTAssertEqual(columns.map(\.id), ["text", "work", "part", "themes", "characters", "learn", "note", "techniques", "speaker", "page", "added"])
+        let ctx = TableRules.ready(columns, rows, today: "2026-12-26") { $0 }
+        func shown(_ f: TableFilter) -> [String] { TableRules.look(rows, TableLook(filter: f), ctx).rows.map(\.id) }
+        let views = Dictionary(uniqueKeysWithValues: English.views.map { ($0.id, TableRules.look(rows, $0.look, ctx)) })
+        XCTAssertEqual(views["learning"]?.rows.map(\.id), ["q3", "q2"])
+        XCTAssertEqual(views["theme"]?.groups?.map(\.name), ["power", "identity", "No theme"])
+        // a square of the map; who says it is a character too
+        XCTAssertEqual(shown(English.rules(.init(work: "tiger", theme: "power"))), ["q2"])
+        XCTAssertEqual(shown(English.rules(.init(character: "Balram"))), ["q3", "q2"])
+        XCTAssertEqual(rows.map { q in columns.last?.get(q) }, [TableValue.none, .text("2026-12-01"), TableValue.none])
+    }
 }
