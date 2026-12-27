@@ -115,14 +115,14 @@ import SwiftUI
     }
     static let why = "You set it aside"
 
-    /// A paused one moves again. One set aside for its age or its date was never paused: he has looked at it now, which is enough, and
+    /// A paused one is open again, not started. One set aside for its age or its date was never paused: he has looked at it now, which is enough, and
     /// starts nothing.
     func back(_ x: MoneyMap.Stream, why: String, _ store: NexusStore) async {
         guard x.state == "paused" else {
             if await set(x.id, [("looked", .bool(true))], store) { store.toast = .init(message: "Back: \(x.title)") }
             return
         }
-        guard await set(x.id, [("state", .string("moving"))], store) else { return }
+        guard await set(x.id, [("state", .string("")), ("looked", .bool(true))], store) else { return }
         say("Back: \(x.title)", store) { await self.set(x.id, [("aside", .string(why)), ("state", .string("paused"))], store) }
     }
 
