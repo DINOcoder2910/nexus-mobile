@@ -6,6 +6,8 @@ import NexusCore
 struct DayPage: View {
     let day: String
     let go: (Screen) -> Void
+    /// In a pane beside a board on the iPad, which has no bar: its ⋯ stands in the page's head.
+    var barless = false
     @Environment(NexusStore.self) private var store
     @State private var shown: String?
     @State private var width: CGFloat = 0
@@ -41,7 +43,7 @@ struct DayPage: View {
         .background(Kit.page)
         .navigationTitle("Day")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .primaryAction) { menu } }
+        .toolbar { if !barless { ToolbarItem(placement: .primaryAction) { menu } } }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task { await readPages() }
         .onReceive(NotificationCenter.default.publisher(for: NexusStore.wrote)) { heard($0) }
@@ -90,6 +92,7 @@ struct DayPage: View {
                 arrow("calendar", "Another day", "day-month-open") { picking = true }
                     .cardPop($picking) { DayMonth(day: at, today: store.today, pages: pages, pick: turn) }
             }
+            if barless { menu.frame(width: 44, height: 44).foregroundStyle(Kit.muted) }
         }
     }
 

@@ -119,6 +119,7 @@ final class DayPageTests: XCTestCase {
         if !dark {
             writeWords(" Beside", in: "day-words", app)
             shot("day-page-pad-beside-board-light")
+            XCTAssertTrue(app.buttons["day-more"].firstMatch.isHittable, "the page has no ⋯ in the pane")
             press("pane-close", "the pane has no close button")
             press("board-more", "the board has no ⋯")
             press("board-day-page", "⋯ has no Today's page beside")
