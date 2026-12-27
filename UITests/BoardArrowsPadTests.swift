@@ -57,7 +57,7 @@ final class BoardArrowsPadTests: XCTestCase {
         let from = top(card("Half equations"))
         XCTAssertTrue(arrow("Half equations", "Winkler").exists)
         let last: CGRect = arrow("Half equations", "Winkler").frame
-        from.press(forDuration: 0.5, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        from.press(forDuration: 0.3, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: .slow, thenHoldForDuration: 0.3)
         sleep(1)
         XCTAssertGreaterThan(arrow("Half equations", "Winkler").frame.midY, last.midY + 15, "the arrow stayed behind")
         XCTAssertEqual(a.frame.midY, was.midY, accuracy: 2, "another arrow moved")
@@ -122,7 +122,7 @@ final class BoardArrowsPadTests: XCTestCase {
         button("Arrow").tap()
         XCTAssertTrue(app.descendants(matching: .any)["arrow-drawer"].firstMatch.waitForExistence(timeout: 6))
         top(card("Why does")).press(forDuration: 0.05, thenDragTo: top(card("Half equations")), withVelocity: .slow, thenHoldForDuration: 0.3)
-        XCTAssertTrue(arrow("Why does", "Half equations").waitForExistence(timeout: 6), "Insert › Arrow drew none")
+        XCTAssertTrue(arrow("Why does Cu not react with HCl?", "Half equations").waitForExistence(timeout: 6), "Insert › Arrow drew none")
         shot("pad-arrows-new-dark")
     }
 }
