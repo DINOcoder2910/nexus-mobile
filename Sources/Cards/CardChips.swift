@@ -80,7 +80,7 @@ final class CardChip: @unchecked Sendable {
 /// What a tap and a hold on a card's chip do, wherever it is.
 @MainActor
 enum CardOpen {
-    /// The card's page, on top of what is showing; over an open sheet it comes over it, as a task does.
+    /// The card's page, on top of what is showing; over an open sheet or a board it comes over it, as a task does: the board stays.
     static func open(_ ref: String, store: NexusStore?) {
         let id = CardLink.id(ref)
         if CardStore.shared.titleOf(id) == .gone {
@@ -93,7 +93,7 @@ enum CardOpen {
     static func open(day: String, store: NexusStore?) { show(.dayPage(day), URL(string: "nexus://day/" + day), store) }
 
     private static func show(_ page: Screen, _ link: URL?, _ store: NexusStore?) {
-        if let store, let top = FilePicker.topController(), top.presentingViewController != nil {
+        if let store, let top = FilePicker.topController(), top.presentingViewController != nil || store.openBoard != nil {
             let sheet = CardOverSheet(first: page, done: { [weak top] in top?.dismiss(animated: true) })
                 .environment(store).environment(AppServices.calendar).tint(Theme.accent)
             let host = UIHostingController(rootView: sheet)

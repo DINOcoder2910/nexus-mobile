@@ -1205,8 +1205,9 @@ struct RootView: View {
     private func openOnTop(_ s: Screen) {
         NavTrace.note("openOnTop \(s), board \(store.openBoard != nil)")
         if CmdClickWatch.take() { openTab(s, front: true); return }
-        // from a board: on top of the pages that were under it, given back when the stack shows again
-        if store.openBoard != nil, !pathUnderBoard.isEmpty, s != screen {
+        // from a board: on top of the pages that were under it (none too: pushed at once it was lost, since the stack isn't there
+        // while a board shows), given back when the stack shows again
+        if store.openBoard != nil, s != screen {
             var p = pathUnderBoard
             if let i = p.lastIndex(of: s) { p.removeSubrange((i + 1)...) } else { p.append(s) }
             pathUnderBoard = p

@@ -109,6 +109,11 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
     var sentSpanish: [[String]] = []
     private var practiceOver = false
     private var keyboard: CGRect = .zero
+    /// What the page was last told about the room its menus have (`giveMenuRoom`).
+    private var menuRoom = ""
+    private var menuOpen = false
+    /// The words' box in the page back to filling it, as it is without a menu.
+    private static let wordsFill = "Object.assign(document.getElementById('ed').style,{width:'',minHeight:'',background:'',borderRadius:''})"
     lazy var bar = FormatBar(session: self)
     /// The block's drafts as tabs above it (only when it has drafts).
     lazy var tabs = DraftTabs(session: self)
@@ -731,7 +736,10 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
             guard let c = r.state.caret, r.web.window != nil, c.minY.isFinite else { return }
             if fullscreen { scrollPage(r.web, toShow: c); return }
             guard let b = board else { return }
-            scrollBoard(b, toShow: r.web.convert(c, to: b.view))
+            giveMenuRoom(r, b, caret: c)
+            // an open menu (/ or @) hangs under the caret: it shows whole too
+            let menu: CGRect? = r.menuBottom > 0 ? CGRect(x: 0, y: c.minY, width: r.web.bounds.width, height: max(1, r.menuBottom - c.minY)) : nil
+            scrollBoard(b, toShow: r.web.convert(c, to: b.view), menu: menu.map { r.web.convert($0, to: b.view) })
             return
         }
         if fullscreen {
@@ -758,19 +766,50 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
         sv.setContentOffset(CGPoint(x: o.x, y: min(max(0, o.y + dy), maxY)), animated: false)
     }
 
-    /// Scroll the board so `caret` (in the board view) is clear of the keyboard and the board's bar.
-    private func scrollBoard(_ b: BoardController, toShow caret: CGRect) {
+    /// The page is only as big as its block, so a menu in it was cut off at a narrow block's edge and hung behind the keyboard. While one
+    /// is open the web view is wide enough for it (`placeRich`) and the words keep the block's own width and fill; a menu is never taller
+    /// than the room between the board's bar and the keyboard.
+    private func giveMenuRoom(_ r: RichEditor, _ b: BoardController, caret: CGRect) {
+        let k = max(0.05, b.canvas.zoomScale / scale)
+        let free: CGFloat = keyboardTop(b) - b.topInset - 16
+        var js = "document.documentElement.style.setProperty('--room','\(Int(max(96, free / k - caret.height - 20)))px');"
+        if r.menuBottom > 0 {
+            let own = blockSize(r)
+            var c = (red: CGFloat(0), green: CGFloat(0), blue: CGFloat(0), alpha: CGFloat(0))
+            (look.fill ?? .clear).resolvedColor(with: r.web.traitCollection).getRed(&c.red, green: &c.green, blue: &c.blue, alpha: &c.alpha)
+            let fill = "rgba(\(Int(c.red * 255)),\(Int(c.green * 255)),\(Int(c.blue * 255)),\(Double(c.alpha)))"
+            js += "Object.assign(document.getElementById('ed').style,{width:'\(Int(own.width))px',minHeight:'\(Int(own.height))px',background:'\(fill)',borderRadius:'\(Int(4 * scale))px'})"
+        } else {
+            js += WritingSession.wordsFill
+        }
+        guard js != menuRoom else { return }
+        menuRoom = js
+        r.call(js)
+    }
+
+    /// Where the keyboard (with its bar) starts in the board's view, or the view's foot.
+    private func keyboardTop(_ b: BoardController) -> CGFloat {
+        keyboard == .zero ? b.view.bounds.maxY : min(b.view.bounds.maxY, b.view.convert(keyboard, from: nil).minY)
+    }
+
+    /// Scroll the board so `caret` (in the board view) is clear of the keyboard and the board's bar, and an open `menu` under it with it.
+    private func scrollBoard(_ b: BoardController, toShow caret: CGRect, menu: CGRect? = nil) {
         guard caret.minY.isFinite, caret.height > 0 else { return }
-        let kb = b.view.convert(keyboard, from: nil)
-        let bottom = keyboard == .zero ? b.view.bounds.maxY : min(b.view.bounds.maxY, kb.minY)
+        let bottom = keyboardTop(b)
         let margin: CGFloat = 40
         var dy: CGFloat = 0
         if caret.maxY > bottom - margin { dy = caret.maxY - (bottom - margin) }
+        var dx: CGFloat = 0
+        if let menu {
+            dy = max(dy, menu.maxY - bottom)
+            dx = max(0, min(menu.maxX - b.view.bounds.maxX, menu.minX))
+        }
         // the board's bar covers topInset (the safe area and the bar), not just the safe area
         let top = b.topInset + 16
-        if caret.minY < top { dy = caret.minY - top }
-        guard abs(dy) > 1 else { return }
+        if caret.minY - dy < top { dy = caret.minY - top }
+        guard abs(dy) > 1 || dx > 1 else { return }
         var o = b.canvas.contentOffset
+        o.x += dx
         o.y = max(0, o.y + dy)
         b.canvas.setContentOffset(o, animated: false)
     }
@@ -788,6 +827,8 @@ extension WritingSession {
     /// The words into the page (again): caret "start" | "end" | "all", a range (RichEditor.caret), or a point in the page (["x", "y"]).
     func openRich(caret: Any) {
         guard let r = rich, let b = board else { return }
+        menuRoom = ""
+        r.call(WritingSession.wordsFill) // (the page may have gone back to the pool, or to the Writing view, with a menu open)
         r.open(md: richText, jsonl: key == id ? b.content.docsOnDisk[id] : nil, look: richLook(), caret: caret,
                chem: look.chem && WritingSession.chemAuto && !practicing, review: look.review, locked: b.blockLocked(id), lang: item?.string("lang"),
                marked: fullscreen ? b.markedRanges(id) : [], spanish: spanishList())
@@ -810,7 +851,20 @@ extension WritingSession {
     }
 
     /// The words' height in the page changed: the web view follows it on the board.
-    func richSized() { place() }
+    func richSized() {
+        place()
+        // a menu opened, changed or closed
+        let open = (rich?.menuBottom ?? 0) > 0
+        if !fullscreen, open || menuOpen { keepCaretVisible() }
+        menuOpen = open
+    }
+
+    /// The block's own size in its page (at the styling scale).
+    func blockSize(_ r: RichEditor) -> CGSize {
+        // a block without its own width is as wide as its words: a little room so the page's font never wraps a line the board didn't
+        let slack: CGFloat = item.map { TextBlockRender.width($0) == nil } == true ? 6 * scale : 0
+        return CGSize(width: ceil(displaySize.width * scale + slack), height: ceil(displaySize.height * scale))
+    }
 
     /// The page loaded again (its process had ended): the open words go back in, the caret at the end.
     func richReloaded() {
@@ -828,16 +882,16 @@ extension WritingSession {
     func placeRich(_ r: RichEditor, _ b: BoardController, _ it: BoardItem) {
         let z = b.canvas.zoomScale
         let s = scale
-        // a block without its own width is as wide as its words: a little room so the page's font never wraps a line the board didn't
-        let slack: CGFloat = TextBlockRender.width(it) == nil ? 6 * s : 0
-        let size = CGSize(width: ceil(displaySize.width * s + slack), height: ceil(max(displaySize.height * s, r.contentHeight)))
+        let own = blockSize(r), menu = r.menuBottom > 0
+        // (346: the / and @ menu is 330 wide with 8 at each side)
+        let size = CGSize(width: menu ? max(own.width, 346) : own.width, height: ceil(max(own.height, r.contentHeight)))
         let web = r.web
         if web.bounds.size != size { web.bounds = CGRect(origin: .zero, size: size) }
         web.layer.position = b.viewPoint(board: CGPoint(x: it.x, y: it.y))
         let k = z / s
         web.transform = abs(k - 1) < 0.0005 ? .identity : CGAffineTransform(scaleX: k, y: k)
         tabs.place(over: web.frame)
-        if let fill = look.fill {
+        if let fill = look.fill, !menu { // (a menu open: the page paints the fill, giveMenuRoom)
             web.backgroundColor = fill
             web.layer.cornerRadius = 4 * s
             web.layer.masksToBounds = true

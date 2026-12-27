@@ -73,7 +73,7 @@ final class DayPageTests: XCTestCase {
         press("day-prev", "no arrow to the day before")
         shows(-1, "the arrow didn't go to yesterday")
         XCTAssertTrue(any("day-checkin").waitForExistence(timeout: 12), "yesterday's check-in isn't there")
-        XCTAssertFalse(any("day-part-cards").exists, "a part with nothing is shown")
+        XCTAssertFalse(any("day-part-done").exists, "a part with nothing is shown")
         press("day-today", "no Today")
         shows(0, "Today didn't go to today")
         XCTAssertTrue(boxHolds("wins", in: "day-words", app), "the typed words are gone")
@@ -115,7 +115,7 @@ final class DayPageTests: XCTestCase {
         press("board-day-page", "⋯ has no Today's page beside")
         XCTAssertTrue(app.webViews["day-words"].firstMatch.waitForExistence(timeout: 20), "the page isn't beside the board")
         XCTAssertTrue(boxHolds("better", in: "day-words", app), "his words aren't in the pane")
-        XCTAssertTrue(app.buttons["board-more"].firstMatch.exists, "the board is gone")
+        XCTAssertTrue(any("board-card").exists, "the board is gone") // (its narrow bar has no ⋯: that is in the Draw menu)
         if !dark {
             writeWords(" Beside", in: "day-words", app)
             shot("day-page-pad-beside-board-light")

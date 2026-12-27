@@ -70,6 +70,9 @@ class CardMentionTests: XCTestCase {
         launch()
         blockChip.tap()
         XCTAssertTrue(any("card-page").waitForExistence(timeout: 10), "a tap on the chip opens no card")
+        app.buttons["card-sheet-done"].firstMatch.tap()
+        XCTAssertTrue(any("card-page").waitForNonExistence(timeout: 8), "Done didn't close the card")
+        XCTAssertTrue(card.exists, "the board is gone")
     }
 
     /// Typed in the block: @ finds a card, and makes one of words no card has.
@@ -89,6 +92,10 @@ class CardMentionTests: XCTestCase {
         let row = page.staticTexts["Oxidation states"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "@ finds no card")
         shot("mention-menu-\(mode)")
+        // the menu is over the keyboard and its bar, whole, although the block is narrower than it
+        XCTAssertTrue(row.isHittable, "the card @ found can't be tapped")
+        let foot: CGFloat = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : app.frame.maxY
+        XCTAssertLessThan(row.frame.maxY, foot - 44, "the menu is behind the keyboard")
         row.tap()
         sleep(1)
         XCTAssertTrue(page.staticTexts["Oxidation states"].firstMatch.exists, "no chip in the words")
