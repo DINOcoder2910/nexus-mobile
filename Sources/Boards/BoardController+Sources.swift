@@ -222,14 +222,10 @@ extension BoardController {
     func openBook(_ path: String, mark: String?) {
         saveNow()
         // (it stands on the board, as a PDF does, so Back is the board; asked for as a page of its own, the iPad closed the board and
-        // showed the page under it)
+        // showed the page under it). In a stack of its own: the board's bar shows none of the reader's buttons, only a Back.
         if let store, let nav = navigationController {
-            let page = BookView(path: path, mark: mark, close: { [weak nav] in
-                nav?.setNavigationBarHidden(true, animated: true)
-                nav?.popViewController(animated: true)
-            })
+            let page = NavigationStack { BookView(path: path, mark: mark, close: { [weak nav] in _ = nav?.popViewController(animated: true) }) }
             let host = UIHostingController(rootView: page.environment(store).tint(Theme.accent))
-            nav.setNavigationBarHidden(false, animated: true)
             nav.pushViewController(host, animated: true)
             return
         }
