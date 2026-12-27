@@ -21,6 +21,11 @@ extension TestHooks {
             return ok([("boxes", .array([]))])
         case "latexToSource":
             return .object([("ok", .null)])
+        case "latexClaude":
+            return ok([("job", .number(1))])
+        case "latexClaudeAt":
+            return ok([("done", .bool(true)), ("now", .object([("text", .string("Nothing to change here.")), ("steps", .array([])), ("changes", .array([])),
+                                                               ("session", .string("demo")), ("kept", .array([])), ("model", .string("demo"))]))])
         case "latexLog":
             return ok([("text", .string("Output written on main.pdf (1 page)."))])
         default:

@@ -23,7 +23,7 @@ public enum LatexPage {
     public static func timeout(_ cmd: String) -> TimeInterval {
         switch cmd {
         case "latexCompile": return 300
-        case "latexPut", "latexPdf": return 60
+        case "latexPut", "latexPdf", "latexClaude": return 60
         default: return 20
         }
     }
@@ -78,6 +78,9 @@ public enum LatexPage {
             return .paths([p == folder || p.hasPrefix(folder + "/") ? p : folder + "/" + p])
         case "latexComment":
             return folder.isEmpty ? .something : .paths([folder + "-comments.json"])
+        case "claudeChatSave", "claudeChatDrop":
+            // a chat with Claude in the editor, kept with the laptop's
+            return .paths([LaptopChats.folder])
         case "latexRestore":
             return folder.isEmpty ? .something : .paths([folder])
         case "paperAdd", "paperSet":
