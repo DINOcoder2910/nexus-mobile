@@ -2830,12 +2830,37 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
       "to": "page/BrandPage",
       "label": "Brand"
      }
     ],
     "from": [
      "screen/subject"
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/paying",
+    "label": "Paying",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
@@ -6501,6 +6526,25 @@
     ]
    },
    {
+    "id": "page/PayingSheet",
+    "label": "Paying (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Paying"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/PayingSheet.swift"
+    ]
+   },
+   {
     "id": "page/BrandPage",
     "label": "Money › Brand",
     "group": "Opened from a page",
@@ -6512,7 +6556,8 @@
     "presses": 2,
     "viaLink": true,
     "from": [
-     "screen/money"
+     "screen/money",
+     "screen/paying"
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
@@ -9932,12 +9977,37 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
       "to": "page/BrandPage",
       "label": "Brand"
      }
     ],
     "from": [
      "screen/subject"
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/paying",
+    "label": "Paying",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
@@ -13672,6 +13742,26 @@
     ]
    },
    {
+    "id": "page/PayingSheet",
+    "label": "Paying (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Paying"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/PayingSheet.swift"
+    ]
+   },
+   {
     "id": "page/BrandPage",
     "label": "Money › Brand",
     "group": "Opened from a page",
@@ -13684,7 +13774,8 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "screen/money"
+     "screen/money",
+     "screen/paying"
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
