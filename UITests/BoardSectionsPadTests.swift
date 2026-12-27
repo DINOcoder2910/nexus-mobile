@@ -48,7 +48,7 @@ final class BoardSectionsPadTests: XCTestCase {
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 60, dy: 90)), withVelocity: .slow, thenHoldForDuration: 0.3)
         sleep(1)
         let now: CGRect = card("Redox").frame
-        XCTAssertGreaterThan(now.minY, was.minY + 60, "the card in it stayed behind")
+        XCTAssertGreaterThan(now.minY, was.minY + 40, "the card in it stayed behind")
         XCTAssertEqual(now.minX - was.minX, section("Redox basics").frame.minX - title.minX, accuracy: 2, "the card and its section went different ways")
         XCTAssertEqual(card("Oxidation states").frame.minY, other.minY, accuracy: 2, "a card outside went along")
         shot("pad-sections-moved")

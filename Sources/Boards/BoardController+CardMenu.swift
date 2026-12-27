@@ -23,7 +23,23 @@ extension BoardController {
             return a
         }
         var first: [UIMenuElement] = []
-        if !readOnly { first.append(row("Edit", "pencil", "card-edit-it", off: gone) { $0.openCardEditor(id) }) }
+        if !readOnly {
+            // (the menu shows its first three beside each other, the rest behind its arrow)
+            first.append(row("Edit", "pencil", "card-edit-it", off: gone) { $0.openCardEditor(id) })
+            let now: String? = it.string("color")
+            var colours: [UIMenuElement] = []
+            let white = UIAction(title: "White", image: BoardController.cardDot(nil), state: now == nil ? .on : .off) { [weak self] _ in self?.colourCard(id, nil) }
+            white.accessibilityIdentifier = "card-color-none"
+            colours.append(white)
+            for c in CardColor.allCases {
+                let a = UIAction(title: c.title, image: BoardController.cardDot(c), state: now == c.rawValue ? .on : .off) { [weak self] _ in self?.colourCard(id, c) }
+                a.accessibilityIdentifier = "card-color-" + c.rawValue
+                colours.append(a)
+            }
+            let folded: Bool = BoardCards.isFolded(it)
+            first.append(UIMenu(title: "Colour…", image: UIImage(systemName: "paintpalette"), children: colours))
+            first.append(row(folded ? "Unfold" : "Fold to its title", folded ? "chevron.down" : "chevron.up", "card-fold") { $0.foldCard(id) })
+        }
         let inBrain: Bool = n.map { $0.path.hasPrefix("brain/") && !$0.id.isEmpty } ?? false
         first.append(row(inBrain ? "Open the card" : "Open the note", inBrain ? "note.text" : "doc.text", "card-open", off: gone) { $0.openCardNote(id) })
         first.append(row("On these boards…", "rectangle.on.rectangle", "card-boards", off: gone) { b in
@@ -37,21 +53,6 @@ extension BoardController {
         var out: [UIMenuElement] = [UIMenu(title: "", options: .displayInline, children: first)]
         guard !readOnly else { return out }
 
-        let now: String? = it.string("color")
-        var colours: [UIMenuElement] = []
-        let white = UIAction(title: "White", image: BoardController.cardDot(nil), state: now == nil ? .on : .off) { [weak self] _ in self?.colourCard(id, nil) }
-        white.accessibilityIdentifier = "card-color-none"
-        colours.append(white)
-        for c in CardColor.allCases {
-            let a = UIAction(title: c.title, image: BoardController.cardDot(c), state: now == c.rawValue ? .on : .off) { [weak self] _ in self?.colourCard(id, c) }
-            a.accessibilityIdentifier = "card-color-" + c.rawValue
-            colours.append(a)
-        }
-        let folded: Bool = BoardCards.isFolded(it)
-        out.append(UIMenu(title: "", options: .displayInline, children: [
-            UIMenu(title: "Colour…", image: UIImage(systemName: "paintpalette"), children: colours),
-            row(folded ? "Unfold" : "Fold to its title", folded ? "chevron.down" : "chevron.up", "card-fold") { $0.foldCard(id) },
-        ]))
         let remove = UIAction(title: "Remove from the board", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in self?.removeCard(id) }
         remove.accessibilityIdentifier = "card-remove"
         out.append(UIMenu(title: "", options: .displayInline, children: [
