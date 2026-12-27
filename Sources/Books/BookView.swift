@@ -9,6 +9,18 @@ struct BookOpen: Identifiable, Hashable {
     var id: String { path }
 }
 
+/// The board a book was opened from on the iPad, for the page it opens on: asked for once, by that book's page.
+@MainActor
+struct BookFrom {
+    static var shared: BookFrom?
+    let book: String
+    let board: String
+    static func take(_ book: String) -> String? {
+        defer { shared = nil }
+        return shared?.book == book ? shared?.board : nil
+    }
+}
+
 /// The book reader on the iPad and iPhone: the laptop's own reader laid out for touch, in a web view, for any .epub of the data folder.
 /// The page is nexus `desktop/src/books/pad`, built into Resources/Tools/book.html; what they say to each other is BookPage.swift.
 /// Its commands are answered by the shared Rust backend (nexus books.rs), and each file one writes (Book highlights/<book>.md: his
@@ -22,10 +34,13 @@ struct BookView: View {
     var close: (() -> Void)?
     @Environment(NexusStore.self) private var store
     @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.selectScreen) private var selectScreen
     @Environment(\.pushPage) private var pushPage
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var scheme
+    /// the board it was opened from (the iPad)
+    @State private var board: String?
     @State private var title = ""
     @State private var state = BookPage.State()
     @State private var ready = false
@@ -67,9 +82,10 @@ struct BookView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // on its own (a tab's first page), there is nothing under it to go back to: the shelf
-            if let close {
+            if let close = close ?? toBoard {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: close) { Label("Board", systemImage: "chevron.left") }
+                        .tint(Kit.ink)
                         .accessibilityIdentifier("book-to-board")
                 }
             } else if !isPresented {
@@ -103,6 +119,8 @@ struct BookView: View {
                 } main: { } more: { }
             }
         }
+        .navigationBarBackButtonHidden(toBoard != nil)
+        .onAppear { if board == nil { board = BookFrom.take(path) } }
         // reading in peace: a tap on the words hides the bars, another brings them back (the status bar: RootView)
         .toolbar(quiet ? .hidden : .automatic, for: .navigationBar)
         .toolbar(quiet && Device.isPhone ? .hidden : .automatic, for: .tabBar)
@@ -111,6 +129,18 @@ struct BookView: View {
         .onChange(of: failed) { _, f in if f { BookQuiet.shared.on = false } }
         .quickLookPreview($preview)
         .pdfPage($pdf)
+    }
+
+    /// Back to the board: this page goes first, or it would be under the board when that closes.
+    private var toBoard: (() -> Void)? {
+        guard let board else { return nil }
+        return {
+            dismiss()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(100))
+                store.openBoard = .init(path: board, focus: nil)
+            }
+        }
     }
 
     private var marksName: String { state.marks == 0 ? "Highlights" : "Highlights, \(state.marks)" }
