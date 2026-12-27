@@ -154,7 +154,7 @@ struct RoadmapPicked: View {
 
     @ViewBuilder private var who: some View {
         if model.working.contains(x.id) {
-            LoadingNote("Claude is on it…")
+            LoadingNote(what: "Claude is on it…")
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 KitSwitch(items: [("claude", "Claude"), ("me", "Me"), ("unclear", "Unclear")], selection: Binding(get: { x.who ?? "" }, set: { give($0) }))
