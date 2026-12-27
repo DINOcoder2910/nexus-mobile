@@ -28,3 +28,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/ask_again.py --repo "$GITHUB_REPOSITORY"
+      - name: Start main's app build when a merge did not
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/build_main.py --repo "$GITHUB_REPOSITORY"
