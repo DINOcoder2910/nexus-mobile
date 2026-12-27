@@ -379,9 +379,8 @@ extension BoardController {
     func sectionPanned(_ g: UIPanGestureRecognizer) -> Bool {
         guard let grab = sections.grab else { return false }
         guard let it = sectionItem(selected) else { sections.grab = nil; dropGroup(0, 0, keep: false); return true }
-        let z: CGFloat = max(canvas.zoomScale, 0.1)
-        let t: CGPoint = g.translation(in: view)
-        let dx: CGFloat = t.x / z, dy: CGFloat = t.y / z
+        let now: CGPoint = boardPoint(g), from: CGPoint = panStart(g)
+        let dx: CGFloat = now.x - from.x, dy: CGFloat = now.y - from.y
         let over: Bool = g.state == .ended || g.state == .cancelled || g.state == .failed
         if over { sections.grab = nil }
         switch grab {

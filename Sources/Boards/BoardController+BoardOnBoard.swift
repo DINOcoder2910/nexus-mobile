@@ -171,7 +171,7 @@ extension BoardController {
         }
         b.isHidden = false
         let w: CGFloat = min(240, max(44, b.intrinsicContentSize.width))
-        let f = CGRect(x: view.safeAreaInsets.left + 10, y: topInset + 8, width: w, height: 44)
+        let f = CGRect(x: view.safeAreaInsets.left + 10, y: view.bounds.height - bottomInset - 14 - 44, width: w, height: 44)
         if b.frame != f { b.frame = f }
     }
 

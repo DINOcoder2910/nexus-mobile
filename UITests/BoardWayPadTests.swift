@@ -49,7 +49,8 @@ final class BoardWayPadTests: XCTestCase {
         sleep(1)
     }
     func zoomOut() {
-        app.windows.firstMatch.pinch(withScale: 0.3, velocity: -2)
+        // on a card: a pinch in starts at its element's corners, and the window's lie on the bars, which leaves the board one finger
+        card("Redox").pinch(withScale: 0.3, velocity: -2)
         sleep(1)
     }
     func drag(_ c: XCUIElement, _ x: CGFloat, _ y: CGFloat, by d: CGVector) {
