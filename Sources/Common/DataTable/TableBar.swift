@@ -111,14 +111,22 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
 
     // MARK: the tools of a wide iPad
 
+    /// A narrow page beside another drops the count first, then the tools' words (green still says one is on).
     private var tools: some View {
+        ViewThatFits(in: .horizontal) {
+            toolRow(counted: true).labelStyle(.titleAndIcon)
+            toolRow(counted: false).labelStyle(.titleAndIcon)
+            toolRow(counted: false).labelStyle(.iconOnly)
+        }
+    }
+    private func toolRow(counted: Bool) -> some View {
         HStack(spacing: 6) {
             tool(.filter, "Filter", "line.3.horizontal.decrease", look.filter.rules.count) { TableFilterPanel(columns: spec.columns, ctx: got.ctx, filter: filter) }
             tool(.sort, "Sort", "arrow.up.arrow.down", look.sort.count) { TableSortPanel(columns: spec.columns, sort: bind(\.sort)) }
             tool(.group, "Group", "rectangle.grid.1x2", look.group.count) { TableGroupPanel(columns: spec.columns, group: bind(\.group), closeAll: closeAll) }
             if state.asTable || spec.ownHead { tool(.columns, "Columns", "slider.horizontal.3", 0) { TableColumnsPanel(columns: spec.columns, cols: bind(\.cols)) } }
             Spacer(minLength: 8)
-            count
+            if counted { count }
             if !spec.ownHead { looks }
         }
     }
