@@ -2,22 +2,14 @@ import NexusCore
 import SwiftUI
 
 /// One stream in Money's table: its next step typed where it stands, whose move it is, what it could bring, when it last moved, and its
-/// state. Columns with room, lines on the iPhone and in a narrow window. Its name opens its notes.
+/// state. Columns with room, lines on the iPhone and in a narrow window. Its name opens its page.
 struct MoneyStreamRow: View {
+    @Environment(NexusStore.self) private var store
+    let model: MoneyModel
     let s: MoneyMap.Stream
-    let colour: String?
-    let brands: [String]
-    let states: [String]
-    /// an idea to pick up: its menu starts it
-    let idea: Bool
-    /// every row beside it waits on the same side, so none says whose move it is
-    var own = false
-    let on: Bool
     let wide: Bool
+    /// opens its page
     let press: () -> Void
-    let talk: () -> Void
-    /// what changed: the backend's `moneyStream` with these
-    let set: ([(String, JSONValue)]) -> Void
 
     /// the columns' widths, the heading's too
     static let nameWidth: CGFloat = 190
@@ -27,20 +19,19 @@ struct MoneyStreamRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if wide { columns } else { lines }
-            if on { notes }
         }
         .padding(.vertical, 4)
         .opacity(s.open ? 1 : 0.6)
-        .listRowBackground(on ? Kit.accentWash : Kit.rests)
+        .listRowBackground(Kit.rests)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("money-stream-\(s.id)")
     }
 
-    static func heading(own: Bool = false) -> some View {
+    static func heading() -> some View {
         HStack(spacing: 14) {
             Text("Idea").frame(width: nameWidth, alignment: .leading)
             Text("Next step").frame(maxWidth: .infinity, alignment: .leading)
-            if !own { Text("Whose move").frame(width: whoWidth, alignment: .leading) }
+            Text("Whose move").frame(width: whoWidth, alignment: .leading)
             Text("Could bring").frame(width: worthWidth, alignment: .leading)
             Color.clear.frame(width: 44, height: 1)
         }
@@ -52,7 +43,7 @@ struct MoneyStreamRow: View {
         HStack(alignment: .center, spacing: 14) {
             name.frame(width: Self.nameWidth, alignment: .leading)
             step.frame(maxWidth: .infinity, alignment: .leading)
-            if !own { who.frame(width: Self.whoWidth, alignment: .leading) }
+            who.frame(width: Self.whoWidth, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(amount).font(.nx(.subheadline, hasWorth ? .medium : .regular)).foregroundStyle(hasWorth ? Kit.ink : Kit.faint).monospacedDigit()
                 moved
@@ -72,7 +63,7 @@ struct MoneyStreamRow: View {
             // under the name, past its dot (the step's own words start 10 in from its box)
             step.padding(.leading, 9)
             FlowRow(spacing: 10) {
-                if !own { who }
+                who
                 Text(hasWorth ? "\(amount) a month" : amount).font(.nx(.footnote)).foregroundStyle(Kit.muted)
                 moved
             }
@@ -91,7 +82,7 @@ struct MoneyStreamRow: View {
     private var name: some View {
         Button(action: press) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                MoneyDot(colour: colour)
+                MoneyDot(colour: model.colours[s.id])
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s.title).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
                     Text(under).font(.nx(.footnote)).foregroundStyle(Kit.muted)
@@ -102,18 +93,18 @@ struct MoneyStreamRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint(on ? "Closes its notes" : "Opens its notes")
+        .accessibilityHint("Opens its page")
         .accessibilityIdentifier("money-open-\(s.id)")
     }
 
     /// its verdict, its state when it isn't simply moving, the brands it is part of
     private var under: String {
-        ([s.verdict.word] + (s.state == "moving" ? [] : [s.stateWord]) + (own && s.who == "parent" ? [MoneyMap.whoWord(s.who)] : []) + brands).joined(separator: " · ")
+        ([s.verdict.word] + (s.state == "moving" ? [] : [s.stateWord]) + model.brandNames(s.id)).joined(separator: " · ")
     }
 
     private var step: some View {
         VStack(alignment: .leading, spacing: 4) {
-            MoneyStepField(id: s.id, title: s.title, was: s.next, open: s.open) { set([("next", .string($0))]) }
+            MoneyStepField(id: s.id, title: s.title, was: s.next, open: s.open) { words in Task { await model.set(s.id, [("next", .string(words))], store) } }
             if s.whose == .other && !s.waits.isEmpty { Text("Waiting for \(s.waits)").font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.leading, 10) }
         }
     }
@@ -132,7 +123,7 @@ struct MoneyStreamRow: View {
 
     private var menu: some View {
         Menu {
-            MoneyStreamMenu(s: s, states: states, idea: idea, talk: talk, set: set)
+            MoneyStreamMenu(model: model, s: s)
         } label: {
             Image(systemName: "ellipsis").font(.nx(.body, .medium)).foregroundStyle(Kit.muted).frame(width: 44, height: 44).contentShape(Rectangle())
         }
@@ -140,49 +131,35 @@ struct MoneyStreamRow: View {
         .accessibilityLabel("More for \(s.title)")
         .accessibilityIdentifier("money-menu-\(s.id)")
     }
-
-    private var notes: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if !s.note.isEmpty { Text(s.note) }
-            if let m = s.mins, m > 0 { Text("The next step takes about \(m) min.") }
-            if !s.kill.isEmpty { Text("Drop it if: \(s.kill)") }
-            if s.note.isEmpty && s.kill.isEmpty && (s.mins ?? 0) == 0 { Text("No notes on this one yet.") }
-        }
-        .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.leading, 19)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("money-notes-\(s.id)")
-    }
 }
 
 /// What can be done with a stream: its row's menu, and a hold on it in the table look.
 struct MoneyStreamMenu: View {
+    @Environment(NexusStore.self) private var store
+    let model: MoneyModel
     let s: MoneyMap.Stream
-    let states: [String]
-    /// an idea to pick up: nobody has started it
-    let idea: Bool
-    let talk: () -> Void
-    let set: ([(String, JSONValue)]) -> Void
+
+    /// nobody has started it
+    private var idea: Bool { model.isIdea(s) }
 
     var body: some View {
         if !s.next.isEmpty {
-            Button { set([("did", .bool(true))]) } label: { Label("Done with this step", systemImage: "checkmark") }
-            Button(action: talk) { Label("Talk it through with Claude", systemImage: "sparkles") }
+            Button { Task { await model.done(s, store) } } label: { Label("Done with this step", systemImage: "checkmark") }
+            Button { model.talk(s) } label: { Label("Talk it through with Claude", systemImage: "sparkles") }
         }
+        if idea { Button { to("moving") } label: { Label("Start it", systemImage: "play") }.accessibilityIdentifier("money-start-it") }
+        if s.open { Button { Task { await model.aside(s, store) } } label: { Label("Set aside", systemImage: "tray.and.arrow.down") }.accessibilityIdentifier("money-aside-it") }
         SwiftUI.Section("State") {
-            if idea {
-                Button { set([("state", .string("moving"))]) } label: { Label("Start it", systemImage: "play") }
-                    .accessibilityIdentifier("money-start-it")
-            }
             // (one nobody has started isn't moving, whatever it says when nothing is written)
-            ForEach(idea ? states.filter { $0 != "moving" } : states, id: \.self) { st in
-                Button { if st != s.state { set([("state", .string(st))]) } } label: {
+            ForEach(idea ? model.states.filter { $0 != "moving" } : model.states, id: \.self) { st in
+                Button { if st != s.state { to(st) } } label: {
                     if st == s.state { Label(MoneyMap.stateWord(st), systemImage: "checkmark") } else { Text(MoneyMap.stateWord(st)) }
                 }
             }
         }
     }
+
+    private func to(_ state: String) { Task { await model.set(s.id, [("state", .string(state))], store) } }
 }
 
 /// The next step, typed in its place: Return or leaving keeps it, Escape (or clearing it) puts it back.

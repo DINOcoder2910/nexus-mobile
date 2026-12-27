@@ -10,6 +10,7 @@ struct PayingView: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.openURL) private var openURL
     @Binding var part: MoneyView.Part
+    @Binding var side: MoneyView.Side
     @State private var page: Paying.Page?
     @State private var problem: String?
     @State private var sheet: PayingSheet.Which?
@@ -21,7 +22,7 @@ struct PayingView: View {
 
     var body: some View {
         List {
-            Section { MoneyPartSwitch(part: $part).bareRow() }
+            Section { MoneyTop(part: $part, side: $side).bareRow() }
             if let problem { Section { ProblemNote(what: "Couldn’t read what you pay for", details: problem, action: { Task { await load() } }).bareRow() } }
             if let page { sections(page) } else if problem == nil { Section { LoadingNote(what: "Reading what you pay for", rows: 4).bareRow() } }
         }

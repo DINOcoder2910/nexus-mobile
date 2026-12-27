@@ -1528,7 +1528,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
-            case .paying: MoneyView(part: .paying)
+            case .paying: MoneyView(part: .inOut, side: .paying)
             case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .clients: ClientsView()

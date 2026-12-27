@@ -43,6 +43,19 @@ public enum MoneyMap {
         public var open: Bool
         /// `state: moving` is written: somebody started it, whatever its verdict
         public var started: Bool
+        /// what it is in a sentence, what we make, who buys it, where it is sold, the price
+        public var what = ""
+        public var make = ""
+        public var buyer = ""
+        public var place = ""
+        public var price = ""
+        /// when the next step has to be done (a day, or a local day and time), and what doing it lets go ahead
+        public var due = ""
+        public var unlocks = ""
+        /// the day Claude wrote what it thinks
+        public var thought = ""
+        /// its folder in the data folder
+        public var folder = ""
 
         public init(id: String, title: String, verdict: Verdict = .bet, rank: Int? = nil, state: String = "moving", who: String = "you", next: String = "",
                     mins: Int? = nil, worth: Int? = nil, waits: String = "", kill: String = "", note: String = "", think: String = "", touched: String = "", quiet: Int = 0, late: Bool = false, open: Bool = true, started: Bool = false) {
@@ -236,5 +249,14 @@ extension MoneyMap.Stream {
         self.init(id: text("id"), title: text("title"), verdict: MoneyMap.Verdict(rawValue: text("tier")) ?? .bet, rank: whole("rank"),
                   state: v["state"]?.string ?? "moving", who: v["who"]?.string ?? "you", next: text("next"), mins: whole("mins"), worth: whole("worth"),
                   waits: text("waits"), kill: text("kill"), note: text("note"), think: text("think"), touched: text("touched"), quiet: whole("quiet") ?? 999, late: v["late"]?.bool == true, open: v["open"]?.bool != false, started: v["state"]?.string == "moving")
+        what = text("what")
+        make = text("make")
+        buyer = text("buyer")
+        place = text("where")
+        price = text("price")
+        due = text("due")
+        unlocks = text("unlocks")
+        thought = text("thought")
+        folder = text("folder")
     }
 }
