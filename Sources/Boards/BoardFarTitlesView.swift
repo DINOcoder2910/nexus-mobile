@@ -19,6 +19,8 @@ final class BoardFarTitlesView: UIView {
     fileprivate var open: String?
     /// what each block is called, while its words are these
     fileprivate var called: [String: (md: String, is: (text: String, head: Bool)?)] = [:]
+    /// the UI tests' (farSpoken)
+    fileprivate var spoken: [String: UIAccessibilityElement] = [:]
     private var widths: [String: Double] = [:]
     private static let measure: [NSAttributedString.Key: Any] = [.font: UIFont.nx(100, .semibold)]
 
@@ -30,7 +32,7 @@ final class BoardFarTitlesView: UIView {
         alpha = 0
         addSubview(plates)
         addSubview(labels)
-        accessibilityElementsHidden = !TestHooks.isWayRun // (the things say their own names)
+        accessibilityElementsHidden = true // (the things say their own names; the UI tests get these from farSpoken)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -48,7 +50,8 @@ final class BoardFarTitlesView: UIView {
 /// One title, and the plate that fades its thing's own words.
 @MainActor
 final class FarTitleView {
-    struct Shown: Equatable { var p: BoardFarTitles.Placed; var box: CGRect; var zoom: CGFloat; var dark: Bool; var plate: Bool }
+    /// `foot`: where its plate ends (screen points, as `p`): the thing's own foot, or a section's title lying over it.
+    struct Shown: Equatable { var p: BoardFarTitles.Placed; var box: CGRect; var foot: CGFloat; var zoom: CGFloat; var dark: Bool; var plate: Bool }
     let label = UILabel(), pill = UIView()
     let plate = CAGradientLayer(), under = UIView()
     private(set) var shown: Shown?
@@ -56,8 +59,6 @@ final class FarTitleView {
     init() {
         label.numberOfLines = 2
         label.lineBreakMode = .byClipping
-        label.isAccessibilityElement = true
-        label.accessibilityIdentifier = "far-title"
         pill.addSubview(label)
         pill.layer.cornerCurve = .continuous
         under.layer.addSublayer(plate)
@@ -84,7 +85,7 @@ final class FarTitleView {
         // (under a section's title, where one lies over the thing's top: the plate leaves it to be read)
         let z: CGFloat = s.zoom, y = CGFloat(p.y), foot = CGFloat(p.y + p.h)
         let top: CGFloat = y > s.box.minY * z + 1 ? y : s.box.minY * z
-        under.frame = CGRect(x: s.box.minX * z, y: top, width: s.box.width * z, height: max(s.box.maxY * z, foot) - top)
+        under.frame = CGRect(x: s.box.minX * z, y: top, width: s.box.width * z, height: max(s.foot, foot) - top)
         let h: CGFloat = max(1, under.bounds.height), strong: CGColor = paper.withAlphaComponent(0.97).cgColor, thin: CGColor = paper.withAlphaComponent(0.8).cgColor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -209,7 +210,13 @@ extension BoardController {
                 t.hide(false)
                 if !plate { t.under.isHidden = true }
                 t.shift(.identity)
-                t.show(.init(p: p, box: boxes[p.id] ?? .zero, zoom: z, dark: dark, plate: plate)) {
+                let box: CGRect = boxes[p.id] ?? .zero
+                // (a section's title over its lower part is left to be read, as one over its top is)
+                let end: CGFloat = CGFloat(p.y + p.h)
+                let low: CGFloat = taken.map { BoardController.rect($0) }
+                    .filter { $0.minY >= end && $0.minY < box.maxY * z && $0.maxX > box.minX * z && $0.minX < box.maxX * z }
+                    .map(\.minY).min() ?? box.maxY * z
+                t.show(.init(p: p, box: box, foot: low, zoom: z, dark: dark, plate: plate)) {
                     let lines: [String] = p.rest.isEmpty ? [p.text] : [p.text, p.rest]
                     return lines.map { BoardFarTitles.cut($0, font: p.font, room: p.w - 10, wide: f.wide) }.joined(separator: "\n")
                 }
@@ -231,6 +238,22 @@ extension BoardController {
             let b: CGRect = box(of: it)
             t.shift(CGAffineTransform(translationX: (b.minX - s.box.minX) * z, y: (b.minY - s.box.minY) * z))
         }
+    }
+
+    /// The titles for the UI tests, beside the cards' (BoardController+Cards.swift CardsSpoken). VoiceOver has the things themselves.
+    func farSpoken(in container: UIView) -> [UIAccessibilityElement] {
+        let f = farTitles
+        guard TestHooks.isWayRun, f.on else { return [] }
+        var now: [String: UIAccessibilityElement] = [:]
+        for (id, t) in f.shown where !t.pill.isHidden {
+            let e: UIAccessibilityElement = f.spoken[id] ?? UIAccessibilityElement(accessibilityContainer: container)
+            e.accessibilityIdentifier = "far-title"
+            e.accessibilityLabel = t.label.text?.replacingOccurrences(of: "\n", with: " ")
+            e.accessibilityFrame = UIAccessibility.convertToScreenCoordinates(t.pill.bounds, in: t.pill)
+            now[id] = e
+        }
+        f.spoken = now
+        return now.sorted { $0.key < $1.key }.map(\.value)
     }
 
     func farTitlesFade() {

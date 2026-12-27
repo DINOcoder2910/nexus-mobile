@@ -511,6 +511,7 @@ final class CardsSpoken: UIView {
             }
             kept = now
             return out + board.sourceSpoken(in: self) + board.sectionSpoken(in: self) + board.arrowSpoken(in: self) + board.mapSpoken(in: self) + board.boardSpoken(in: self)
+                + board.farSpoken(in: self)
         }
         set {}
     }

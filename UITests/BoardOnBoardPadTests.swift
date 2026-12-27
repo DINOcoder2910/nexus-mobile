@@ -55,7 +55,7 @@ final class BoardOnBoardPadTests: XCTestCase {
         open()
         let was = card("Acids").frame
         // rested on, then moved: no tap first
-        middle(card("Acids")).press(forDuration: 0.4, thenDragTo: middle(card("Acids")).withOffset(CGVector(dx: 260, dy: 90)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        middle(card("Acids")).press(forDuration: 0.3, thenDragTo: middle(card("Acids")).withOffset(CGVector(dx: 260, dy: 90)), withVelocity: .slow, thenHoldForDuration: 0.3)
         sleep(1)
         XCTAssertEqual(card("Acids").frame.minX, was.minX + 260, accuracy: 24)
         XCTAssertEqual(card("Acids").frame.width, was.width, accuracy: 2)
