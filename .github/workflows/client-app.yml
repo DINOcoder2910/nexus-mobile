@@ -42,12 +42,12 @@ jobs:
         env:
           ASKED: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs) || '' }}
         # (a dispatch gives the runners as text, build.json as a list. A version to send of the kind packs takes a Mac longer than a run may last, so
-        # two Macs share it: one tries it, the other makes what is sent; `hand` below puts the two together)
+        # two Macs share it: one tries it, the other makes what is sent; `hand` below puts the two together. "one+other": tried on one kind of Mac, made on the other)
         run: |
           if [ -n "$ASKED" ]; then printf '%s' "$ASKED" > asked.json; else cp tools/client-app/build.json asked.json; fi
           jq -r '"ref=\(.ref)\nversion=\(.version)\nto=\(.to)\nlink=\(.link // "")\nwhat=\(.what // "app")\nname=\(.name // "")"' asked.json >> "$GITHUB_OUTPUT"
           jq -r '((.name // "") != "" and .what == "packs") as $two
-            | [.on | if type == "string" then fromjson else . end | .[] | if $two and startswith("macos") then {os: ., part: ("try", "make")} else {os: .} end]
+            | [.on | if type == "string" then fromjson else . end | .[] | if $two and startswith("macos") then split("+") as $macs | {os: $macs[0], part: "try"}, {os: $macs[-1], part: "make"} else {os: .} end]
             | "jobs=\(tojson)\nsplit=\(if any(.[]; .part) then "yes" else "" end)"' asked.json >> "$GITHUB_OUTPUT"
 
   app:
