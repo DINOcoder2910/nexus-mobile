@@ -883,8 +883,8 @@ extension WritingSession {
         let z = b.canvas.zoomScale
         let s = scale
         let own = blockSize(r), menu = r.menuBottom > 0
-        // (346: the / and @ menu is 330 wide with 8 at each side)
-        let size = CGSize(width: menu ? max(own.width, 346) : own.width, height: ceil(max(own.height, r.contentHeight)))
+        // (358: the / and @ menu is 342 wide, with 8 at each side)
+        let size = CGSize(width: menu ? max(own.width, 358) : own.width, height: ceil(max(own.height, r.contentHeight)))
         let web = r.web
         if web.bounds.size != size { web.bounds = CGRect(origin: .zero, size: size) }
         web.layer.position = b.viewPoint(board: CGPoint(x: it.x, y: it.y))
