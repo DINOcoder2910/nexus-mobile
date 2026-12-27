@@ -21,7 +21,7 @@ struct BrainBandView: View {
     let keep: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Device.isPhone ? 8 : 12) {
+        VStack(alignment: .leading, spacing: Device.isPhone ? 6 : 8) {
             head
             if !small && kept > 0 && clusters?.isEmpty != true {
                 BrainSky(clusters: clusters ?? [], on: $on)
@@ -29,7 +29,7 @@ struct BrainBandView: View {
             }
         }
         .padding(.horizontal, Device.isPhone ? 14 : 22)
-        .padding(.vertical, Device.isPhone ? 14 : 20)
+        .padding(.vertical, Device.isPhone ? 10 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(BrainWash())
         .clipShape(RoundedRectangle(cornerRadius: Device.isPhone ? 20 : 26, style: .continuous))
@@ -39,7 +39,7 @@ struct BrainBandView: View {
 
     @ScaledMetric(relativeTo: .footnote) private var line: CGFloat = 22
     /// (larger text gets the room its names need: two rows of them)
-    private var skyHeight: CGFloat { (Device.isPhone ? 142 : 218) + 2 * max(0, line - 22) }
+    private var skyHeight: CGFloat { (Device.isPhone ? 120 : 160) + 2 * max(0, line - 22) }
 
     private var head: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -132,7 +132,7 @@ private struct BrainSky: View {
         let base = UIFont.preferredFont(forTextStyle: .footnote)
         let font = UIFont.systemFont(ofSize: base.pointSize, weight: .semibold)
         // (more than these never fit; the list and Linked have them all)
-        return BrainBand.pack(Array(clusters.prefix(80)), w: Double(size.width), h: Double(size.height), name: Double(line)) { t in
+        return BrainBand.pack(Array(clusters.prefix(80)), w: Double(size.width), h: Double(size.height), name: Double(line), top: Device.isPhone ? 28 : 42) { t in
             Double((t as NSString).size(withAttributes: [.font: font]).width) + 14
         }
     }

@@ -15,11 +15,11 @@ final class DropMapTests: XCTestCase {
 
     /// the laptop's sum: a quarter of the start, half of the bend, a quarter of the end
     func testAFileStandsInTheMiddleOfItsCurve() {
-        let p = DropMap.Place(name: "iPhone", shape: .phone, x: 0.11, y: 104, bendX: 0.29, bendY: 4)
+        let p = DropMap.Place(name: "iPhone", shape: .phone, x: 0.11, y: 44, bendX: 0.29, bendY: 4)
         let at = p.file(to: DropMap.hub(stacked: false))
         XCTAssertEqual(at.x, 0.3125, accuracy: 0.0001)
         XCTAssertEqual(at.y, 28, accuracy: 0.0001)
-        // over this device, never behind it (its top is at 186, a file is 34 high)
+        // over this device, never behind it (its top is at 138, a file is 34 high)
         for p in DropMap.places(iPhone: true, stacked: true) { XCTAssertLessThan(p.file(to: DropMap.hub(stacked: true)).y + 17, 138) }
     }
 

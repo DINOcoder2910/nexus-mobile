@@ -32,7 +32,7 @@ struct EveningShutdownSheet: View {
         let e = Evening(store: store, cal: cal)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 16) {
                     EveningSky(e: e, width: width, carry: $carry, moved: moved.count, shut: { shutDown(e) }, reopen: reopen, undo: undo, open: open)
                     onYourMind
                     EveningCheckIn(day: e.today, left: e.left.map(\.text))
@@ -286,7 +286,7 @@ struct EveningSky: View {
         VStack(alignment: .leading, spacing: 0) {
             up(colours)
             names(colours)
-                .padding(.horizontal, inset).padding(.vertical, 14)
+                .padding(.horizontal, inset).padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                 .background(alignment: .top) { SkyGround(colours: colours) }
                 .overlay(alignment: .top) { Rectangle().fill(colours.words.opacity(0.22)).frame(height: 1).allowsHitTesting(false) }
@@ -301,17 +301,17 @@ struct EveningSky: View {
     }
 
     private func up(_ colours: SkyColours) -> some View {
-        VStack(alignment: .leading, spacing: phone ? 34 : 30) {
+        VStack(alignment: .leading, spacing: phone ? 14 : 16) {
             top(colours)
             ZStack {
                 // a new sky, so the moon comes up where the sun went down
                 SkyAir(at: DoneStars.sun, night: e.closed, colours: colours, reach: phone ? 230 : 380).id(e.closed)
                 SkyDoneStars(stars: e.done, to: DoneStars.eveningTo, night: e.closed)
             }
-            .frame(height: phone ? 104 : 136)
+            .frame(height: phone ? 70 : 86)
         }
         .padding(.horizontal, inset)
-        .padding(.top, phone ? 18 : 26)
+        .padding(.top, phone ? 14 : 16)
         .background { SkyBack(colours: colours, stars: e.closed) }
     }
 
@@ -323,7 +323,7 @@ struct EveningSky: View {
                 acts(colours).frame(width: 250, alignment: .leading)
             }
         } else {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 words(colours)
                 acts(colours)
             }
@@ -332,17 +332,27 @@ struct EveningSky: View {
 
     private func words(_ colours: SkyColours) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(TodayView.weekday(e.today)).font(.nx(.subheadline, .medium)).foregroundStyle(colours.words.opacity(0.78))
-            Text(e.closed ? "The day is closed" : "Evening shutdown")
-                .font(.nx(size: phone ? 29 : 34, .bold, display: true, relativeTo: .largeTitle))
-                .foregroundStyle(colours.words)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("shutdown-title")
+            // the day beside the title, or under it where the two don't fit
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) { title(colours).fixedSize(); weekday(colours) }
+                VStack(alignment: .leading, spacing: 2) { title(colours).fixedSize(horizontal: false, vertical: true); weekday(colours) }
+            }
             sentence(colours)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("shutdown-intro")
         }
+    }
+
+    private func title(_ colours: SkyColours) -> some View {
+        Text(e.closed ? "The day is closed" : "Evening shutdown")
+            .font(.nx(size: phone ? 28 : 32, .bold, display: true, relativeTo: .largeTitle))
+            .foregroundStyle(colours.words)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("shutdown-title")
+    }
+
+    private func weekday(_ colours: SkyColours) -> some View {
+        Text(TodayView.weekday(e.today)).font(.nx(.subheadline, .medium)).foregroundStyle(colours.words.opacity(0.78)).fixedSize()
     }
 
     private func sentence(_ colours: SkyColours) -> Text {

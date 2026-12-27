@@ -87,13 +87,15 @@ struct EmptyNote: View {
     var title: String
     var detail: String?
     var icon = "checkmark.circle"
+    /// over a page's own buttons, which should stay in sight: a smaller picture and less round it
+    var tight = false
     var body: some View {
-        VStack(spacing: 8) {
-            EmptyArt(icon: icon).padding(.bottom, 8)
+        VStack(spacing: tight ? 5 : 8) {
+            if tight { EmptyArt(icon: icon).scaleEffect(0.75).frame(width: 99, height: 72) } else { EmptyArt(icon: icon).padding(.bottom, 8) }
             Text(title).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).multilineTextAlignment(.center)
             if let detail { Text(detail).font(.nx(.subheadline)).foregroundStyle(Kit.muted).multilineTextAlignment(.center).frame(maxWidth: 380) }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
+        .padding(.vertical, tight ? 6 : 40)
     }
 }

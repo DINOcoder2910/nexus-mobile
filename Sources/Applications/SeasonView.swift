@@ -33,7 +33,7 @@ struct SeasonView: View {
             }
         }
         .padding(.horizontal, inset)
-        .padding(.vertical, upright ? 16 : 22)
+        .padding(.vertical, upright ? 10 : 12)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background { SeasonWash() }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -314,10 +314,10 @@ private struct SeasonAcross: View {
     private func pages(_ start: Int, _ fit: Int, _ count: Int) -> some View {
         HStack(spacing: 2) {
             Spacer()
-            Button { from = start - 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 36).contentShape(Rectangle()) }
+            Button { from = start - 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 36).contentShape(Rectangle().inset(by: -4)) }
                 .disabled(start == 0)
                 .accessibilityLabel("Earlier deadlines").accessibilityIdentifier("season-back")
-            Button { from = start + 1 } label: { Image(systemName: "chevron.right").frame(width: 44, height: 36).contentShape(Rectangle()) }
+            Button { from = start + 1 } label: { Image(systemName: "chevron.right").frame(width: 44, height: 36).contentShape(Rectangle().inset(by: -4)) }
                 .disabled(start + fit >= count)
                 .accessibilityLabel("Later deadlines").accessibilityIdentifier("season-on")
         }
@@ -463,7 +463,7 @@ private struct SeasonUpright: View {
             }
             if let u = season.undated {
                 SeasonWork(gate: u, opened: $opened)
-                    .padding(.top, 18)
+                    .padding(.top, 12)
                     .padding(.leading, 5)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("apps-undated")
