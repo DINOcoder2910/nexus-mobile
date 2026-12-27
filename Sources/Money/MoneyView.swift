@@ -7,6 +7,8 @@ import NexusCore
 /// ideas waiting for Claude to weigh, what came in (MoneyIn.swift), and the brands. Done logs the step in Money ideas. The morning money run (the laptop's daily run
 /// through the connector) weighs, fills next steps and marks Reviewed.
 struct MoneyView: View {
+    /// the streams, or What I pay for (MoneyParts.swift)
+    @State var part = Part.streams
     @Environment(NexusStore.self) private var store
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var still
@@ -34,7 +36,10 @@ struct MoneyView: View {
     private var wide: Bool { width >= 720 && !type.isAccessibilitySize }
 
     var body: some View {
-        shown
+        switch part {
+        case .streams: shown
+        case .paying: PayingView(part: $part).navigationTitle("Money")
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .bottom) {
             // in sight wherever the row that failed is
@@ -63,6 +68,7 @@ struct MoneyView: View {
     /// nothing to list yet: a file that can't be read, no project, or not set up
     private var start: some View {
         List {
+            Section { MoneyPartSwitch(part: $part).bareRow() }
             if !loaded {
                 EmptyView()
             } else if let file = v?["broken"]?.string {
@@ -90,6 +96,7 @@ struct MoneyView: View {
     /// What to do now, every way to make money, then what came in, the ideas to weigh and the brands.
     private var page: some View {
         List {
+            Section { MoneyPartSwitch(part: $part).bareRow() }
             hero
             MoneyWays(stands: stands, gone: streams.filter(MoneyMap.isGone), wide: wide) { row($0, own: $1) }
             if let income { MoneyInSection(income: income, wide: wide) }

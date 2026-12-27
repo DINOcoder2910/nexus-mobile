@@ -136,6 +136,7 @@ struct NoticesScreen: View {
     private func open(_ n: NoticeEntry) {
         switch n.kind {
         case "event": go("nexus://calendar")
+        case "paying": go("nexus://paying")
         case "claude", "sweep": openClaude()
         case "timer": go("nexus://screen/time")
         case "live": go("nexus://recordings")

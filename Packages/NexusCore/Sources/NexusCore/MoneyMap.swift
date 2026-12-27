@@ -216,7 +216,7 @@ public enum MoneyMap {
         }.map(\.element)
     }
 
-    private static func grouped(_ n: Int, indian: Bool) -> String {
+    static func grouped(_ n: Int, indian: Bool) -> String {
         var rest = String(abs(n)), out = ""
         var take = 3
         while rest.count > take {
