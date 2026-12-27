@@ -1,0 +1,20 @@
+# For this branch only (taken away before it merges): a small window tried with a real mouse on Windows
+name: rightclick-try
+on:
+  push:
+    branches: ["claude/project-thread-y4qdsn"]
+    paths: ["tools/rightclick-try/**", ".github/workflows/rightclick-try.yml"]
+permissions: { contents: read }
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/rightclick-try }
+      - shell: bash
+        working-directory: tools/rightclick-try
+        run: timeout 200 ./keys.exe 2>&1 | tee out.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: try, path: "tools/rightclick-try/*.png" }
