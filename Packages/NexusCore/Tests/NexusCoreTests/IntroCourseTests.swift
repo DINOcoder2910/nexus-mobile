@@ -41,6 +41,7 @@ final class IntroCourseTests: XCTestCase {
         XCTAssertEqual(Launcher.link("physics10"), .place("physics10"))
         XCTAssertEqual(PlacePath("physics10"), .screen("physics10"))
         XCTAssertTrue(IntroCourse.writes("learnLog"))
+        XCTAssertTrue(IntroCourse.writes("studyUnitSet"), "a unit a lesson covers reaches the laptop")
         XCTAssertFalse(IntroCourse.writes("learnActivity"))
     }
 

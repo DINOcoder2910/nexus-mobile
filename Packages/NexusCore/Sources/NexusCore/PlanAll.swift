@@ -26,6 +26,14 @@ public enum PlanAll {
         return out
     }
 
+    /// What the line at the top says is in it: the tasks (the number Tasks shows), then the steps it lists on their own.
+    public static func count(_ p: Planning) -> String {
+        let tasks = p.tasks(.all).count, steps = sections(p).reduce(0) { $0 + $1.rows.count } - tasks
+        let first = "\(tasks) \(tasks == 1 ? "task" : "tasks") to do"
+        if steps <= 0 { return first }
+        return first + " and \(steps) \(steps == 1 ? "step with its own deadline" : "steps with their own deadlines")"
+    }
+
     /// The day a drop moves it from: its next planned day, else the last one that went by (a slipped task moves, it isn't planned
     /// twice); none for a repeat.
     public static func movesFrom(_ t: NexusTask, today: String) -> String? {

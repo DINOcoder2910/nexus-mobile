@@ -19,7 +19,7 @@ struct PlannerAll: View {
         let all = PlanAll.sections(p)
         let total = all.reduce(0) { $0 + $1.rows.count }
         VStack(alignment: .leading, spacing: 14) {
-            sum(all, total, parked: p.tasks(.someday).count)
+            sum(all, PlanAll.count(p), parked: p.tasks(.someday).count)
             HeadInSight(spacing: 12, back: AnyView(Kit.page), reach: 8) {
                 strip
             } rest: {
@@ -41,12 +41,14 @@ struct PlannerAll: View {
         .accessibilityIdentifier("plan-all")
     }
 
-    private func sum(_ all: [PlanAll.Section], _ total: Int, parked: Int) -> some View {
+    private func sum(_ all: [PlanAll.Section], _ count: String, parked: Int) -> some View {
         let late = all.first { $0.id == "late" }?.rows.count ?? 0
         let none = all.first { $0.id == "none" }?.rows.count ?? 0
-        return (Text("\(total) \(total == 1 ? "task" : "tasks") to do").fontWeight(.medium).foregroundColor(Kit.ink)
+        let repeats = all.first { $0.id == "repeats" }?.rows.count ?? 0
+        return (Text(count).fontWeight(.medium).foregroundColor(Kit.ink)
             + Text(late > 0 ? ", " : "") + Text(late > 0 ? "\(late) late" : "").fontWeight(.medium).foregroundColor(Theme.late)
-            + Text(none > 0 ? ", \(none) with no day" : "") + Text(". Drag any of them onto a day.")
+            + Text(none > 0 ? ", \(none) with no day" : "")
+            + Text(repeats > 0 ? ", \(repeats) \(repeats == 1 ? "repeats" : "repeat")" : "") + Text(". Drag any of them onto a day.")
             + Text(parked > 0 ? " \(parked) parked for someday \(parked == 1 ? "is" : "are") in Tasks." : "").foregroundColor(Kit.faint))
             .font(.nx(.callout)).foregroundStyle(Kit.muted)
             .accessibilityIdentifier("plan-all-sum")

@@ -21,6 +21,8 @@ public enum IntroCourse {
 
     /// The page's commands that write in the course's folder: sync is told after each.
     public static func writes(_ command: String) -> Bool {
-        ["learnLog", "learnCheck", "learnDone", "learnShow", "learnChain", "learnNoteAdd", "learnNoteFlag", "learnNoteDrop", "learnNotesSave", "learnTutor"].contains(command)
+        ["learnLog", "learnCheck", "learnDone", "learnShow", "learnChain", "learnNoteAdd", "learnNoteFlag", "learnNoteDrop", "learnNotesSave", "learnTutor",
+         // a lesson done covers its unit in a course started in Nexus, and "Covered in class too?" in a class (study/units.yaml)
+         "studyUnitSet"].contains(command)
     }
 }

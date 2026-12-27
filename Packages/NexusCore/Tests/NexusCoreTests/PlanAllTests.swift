@@ -42,6 +42,11 @@ final class PlanAllTests: XCTestCase {
 
     func planning() -> Planning { Planning(DataFolder.load(dir), today: "2026-11-20") }
 
+    func testItsNumberIsTheOneTasksShows() {
+        let p = planning()
+        XCTAssertEqual(PlanAll.count(p), "\(p.tasks(.all).count) tasks to do and 1 step with its own deadline")
+    }
+
     func testEveryOpenTaskOnceInOrder() {
         let s = PlanAll.sections(planning())
         XCTAssertEqual(s.map(\.id), ["late", "week", "later", "none", "repeats"])
