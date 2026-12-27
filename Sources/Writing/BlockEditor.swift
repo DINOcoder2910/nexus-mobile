@@ -250,6 +250,7 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
             v.update(md: text, item: it)
             v.frame.origin = CGPoint(x: it.x + b.offset.x, y: it.y + b.offset.y)
         }
+        b.arrowsMoved([id])
     }
 
     /// Put the text view over the block (screen space), scaled from its styling scale to the board's zoom.

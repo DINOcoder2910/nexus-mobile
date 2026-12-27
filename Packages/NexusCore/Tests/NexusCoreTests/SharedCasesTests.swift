@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "ias", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
+        XCTAssertEqual(dirs(shared), ["arrows", "capture", "capture-kind", "capture-project", "day-order-file", "deadline-hint", "fsrs", "ias", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sections", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor", "watch", "webvoice"])
     }
 
     /// deadline-hint/cases.json: the day a message names after "by" or "due" (MailBox.deadlineHint), null for none.

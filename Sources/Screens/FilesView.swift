@@ -19,6 +19,8 @@ struct FilesView: View {
     @State private var entries: [FileEntry] = []
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
+    /// an .epub open on top of this folder, so Back is the folder (`go` from a folder's own page changes nothing on the iPad)
+    @State private var book: BookOpen?
     @State private var solid: ModelOpen?
     @State private var renaming: FileEntry?
     @State private var newName = ""
@@ -86,6 +88,7 @@ struct FilesView: View {
         .refreshable { reload() }
         .quickLookPreview($preview)
         .pdfPage($pdf)
+        .navigationDestination(item: $book) { BookView(path: $0.path) }
         .modelPage($solid)
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newName)
@@ -134,11 +137,7 @@ struct FilesView: View {
 
     /// into the bin of this device's Nexus folder (.trash/<time>/<path>), as Delete does
     private func toBin(_ rel: String) throws {
-        let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).replacingOccurrences(of: ":", with: "")
-        let bin = store.folder.appendingPathComponent(".trash/\(stamp)", isDirectory: true).appendingPathComponent(rel)
-        try FileManager.default.createDirectory(at: bin.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: store.folder.appendingPathComponent(rel), to: bin)
-        store.didWrite(listChanged: true, touched: [rel])
+        try FilesBin.put(rel, store)
         reload()
     }
 
@@ -213,7 +212,7 @@ struct FilesView: View {
         guard let rel = store.fileOpen else { return }
         store.fileOpen = nil
         let url = store.folder.appendingPathComponent(rel)
-        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else if LatexPage.opens(rel) { openTex(rel) } else { show(url) }
+        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else if LatexPage.opens(rel) { openTex(rel) } else if BookPage.opens(rel) { book = BookOpen(path: rel) } else { show(url) }
     }
 
     /// a 3D model on its page (ModelPage), anything else in Quick Look
@@ -228,6 +227,7 @@ struct FilesView: View {
         if PdfOpen.isPDF(e.url) { pdf = PdfOpen(path: e.rel); return }
         if e.ext == "zip" { zip = e; return }
         if LatexPage.opens(e.rel) { openTex(e.rel); return }
+        if BookPage.opens(e.rel) { book = BookOpen(path: e.rel); return }
         show(e.url)
     }
 
@@ -368,6 +368,7 @@ struct FileEntry: Identifiable, Equatable {
         case "mp4", "mov", "m4v": return "film"
         case "glb", "stl", "3mf", "step", "stp", "f3d", "obj", "usdz": return "cube"
         case "zip", "onepkg", "one": return "archivebox"
+        case "epub": return "book"
         default: return "doc"
         }
     }
@@ -438,5 +439,17 @@ struct FileEntry: Identifiable, Equatable {
             if a.isFolder != b.isFolder { return a.isFolder }
             return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
+    }
+}
+
+/// The bin of this device's Nexus folder (.trash/<time>/<path>).
+enum FilesBin {
+    @MainActor
+    static func put(_ rel: String, _ store: NexusStore) throws {
+        let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).replacingOccurrences(of: ":", with: "")
+        let bin = store.folder.appendingPathComponent(".trash/\(stamp)", isDirectory: true).appendingPathComponent(rel)
+        try FileManager.default.createDirectory(at: bin.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: store.folder.appendingPathComponent(rel), to: bin)
+        store.didWrite(listChanged: true, touched: [rel])
     }
 }

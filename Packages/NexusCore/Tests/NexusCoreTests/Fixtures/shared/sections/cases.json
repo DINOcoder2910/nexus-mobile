@@ -1,0 +1,24 @@
+{
+  "about": "What a board's section holds (docs/data-format.md, Section): a thing is in the smallest section its middle is in. A section can only be in a bigger one. The same size: the later one. `box` is as drawn [x0, y0, x1, y1]; a printout's is the line along its top. `in` is the section each thing is in (null: none).",
+  "cases": [
+    { "name": "in the smallest of two", "things": [
+      { "id": "big", "section": true, "box": [0, 0, 1000, 800], "in": null },
+      { "id": "small", "section": true, "box": [100, 100, 500, 400], "in": "big" },
+      { "id": "a", "box": [120, 120, 220, 180], "in": "small" },
+      { "id": "b", "box": [600, 500, 700, 560], "in": "big" },
+      { "id": "c", "box": [1100, 10, 1200, 60], "in": null } ] },
+    { "name": "its middle decides, not its corner", "things": [
+      { "id": "s", "section": true, "box": [0, 0, 300, 200], "in": null },
+      { "id": "most in", "box": [200, 50, 380, 100], "in": "s" },
+      { "id": "most out", "box": [250, 50, 400, 100], "in": null },
+      { "id": "on the edge", "box": [250, 50, 350, 100], "in": "s" } ] },
+    { "name": "a section is never in a smaller or an equal one", "things": [
+      { "id": "outer", "section": true, "box": [0, 0, 600, 600], "in": null },
+      { "id": "middle", "section": true, "box": [250, 250, 350, 350], "in": "outer" },
+      { "id": "twin", "section": true, "box": [250, 250, 350, 350], "in": "outer" },
+      { "id": "dot", "box": [299, 299, 301, 301], "in": "twin" } ] },
+    { "name": "a printout by its top edge", "things": [
+      { "id": "s", "section": true, "box": [0, 0, 900, 700], "in": null },
+      { "id": "pdf", "box": [20, 60, 840, 60], "in": "s" } ] }
+  ]
+}

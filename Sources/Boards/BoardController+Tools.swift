@@ -37,6 +37,7 @@ extension BoardController {
     func openToolPanel(src: String? = nil, state: JSONValue? = nil, card: String? = nil) {
         let p: ToolPanelController
         if let open = toolPanel { p = open } else {
+            closeCardsList() // (it stands in the same place)
             p = ToolPanelController()
             p.board = self
             addChild(p)

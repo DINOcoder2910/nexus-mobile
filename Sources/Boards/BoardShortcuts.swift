@@ -21,22 +21,29 @@ final class BoardNavigationController: UINavigationController {
     override var keyCommands: [UIKeyCommand]? {
         // a sheet over the board (the text editor, a picker) keeps the keyboard to itself
         guard let b = board, presentedViewController == nil, !b.covered else { return [] }
-        var out: [UIKeyCommand] = []
+        // a mind map's node picked: its keys, and letters are its words (MindMapTools.swift)
+        var out: [UIKeyCommand] = b.mapKeyCommands(#selector(runMapKey(_:)))
+        let map: Bool = !out.isEmpty || b.maps.typing != nil
+        // the laptop's keys for Focus: F, and Esc ends it
+        if !map, b.writing == nil {
+            if b.focused.on { out.append(UIKeyCommand(title: "End Focus", action: #selector(endFocus), input: UIKeyCommand.inputEscape)) }
+            out.append(UIKeyCommand(title: "Focus", action: #selector(toggleFocus), input: "f"))
+        }
         for s in ShortcutCenter.shared.ipad.shortcuts where s.scope == "board" && s.kind == .key && b.canRunShortcut(s.id) {
             for k in s.keys {
-                if let c = KeyMap.keyCommand(k, title: s.name, id: s.id, action: #selector(runKey(_:))) { out.append(c) }
+                if let c = KeyMap.keyCommand(k, title: s.name, id: s.id, action: #selector(runKey(_:))), !map || !c.modifierFlags.subtracting(.shift).isEmpty { out.append(c) }
             }
         }
         // solving a question full screen: Esc goes back to it, as on the laptop (unless Esc has a selection to let go of)
-        if b.solving && b.selected == nil {
+        if b.solving && b.selected == nil && !map {
             out.append(UIKeyCommand(title: "Back to the question", action: #selector(backToQuestion), input: UIKeyCommand.inputEscape))
         }
         // solving: D puts the data booklet beside the board, or takes it away, as on the laptop
-        if b.solving && b.writing == nil {
+        if b.solving && b.writing == nil && !map {
             out.append(UIKeyCommand(title: "Data booklet", action: #selector(toggleBooklet), input: "d"))
         }
         // from question to question, by the keys the question's own page has
-        if b.run != nil && b.writing == nil {
+        if b.run != nil && b.writing == nil && !map {
             out.append(UIKeyCommand(title: "Next question", action: #selector(nextQuestion), input: "j"))
             out.append(UIKeyCommand(title: "Previous question", action: #selector(previousQuestion), input: "k"))
             out.append(UIKeyCommand(title: "Mark Done", action: #selector(markDone), input: "1"))
@@ -49,6 +56,11 @@ final class BoardNavigationController: UINavigationController {
         return out
     }
 
+    @objc func runMapKey(_ c: UIKeyCommand) {
+        if let id = c.propertyList as? String { board?.runMapKey(id) }
+    }
+    @objc func toggleFocus() { board?.toggleFocus() }
+    @objc func endFocus() { board?.endFocus() }
     @objc func nextPage() { board?.goToSibling(1) }
     @objc func previousPage() { board?.goToSibling(-1) }
     @objc func nextQuestion() { board?.goQuestion(1) }
@@ -68,7 +80,7 @@ extension BoardController {
         switch id {
         case "board.close", "board.zoomIn", "board.zoomOut", "board.zoomReset": return true
         case "board.contents": return !pdfs.isEmpty
-        case "board.edit": return !readOnly && selectedItem?.type == "text"
+        case "board.edit": return !readOnly && (selectedItem?.type == "text" || selectedItem?.type == BoardCards.type || selectedMap != nil)
         case "board.delete", "board.deselect": return !readOnly && selected != nil
         default: return !readOnly
         }
@@ -96,6 +108,8 @@ extension BoardController {
         case "board.lasso": selectTool(.lasso)
         case "board.lastTool", "gesture.lastTool": tools?.last()
         case "board.addText": insertText()
+        case "board.addCard": pickCard()
+        case "board.addMap": insertMindMap()
         case "board.addImage": pickImage()
         case "board.addPdf": pickPdf()
         case "board.addRect": insertShape("rect")

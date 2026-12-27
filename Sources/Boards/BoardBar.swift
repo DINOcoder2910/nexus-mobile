@@ -446,6 +446,13 @@ final class BoardBar: UIView {
                 let delete = textButton("Delete", "trash") { [weak b] in b?.deleteLassoed() }
                 delete.accessibilityIdentifier = "lasso-delete"
                 rowStack.addArrangedSubview(delete)
+                if b.lassoedToSetOut.count > 1 { rowStack.addArrangedSubview(setOutButton(b)) } // BoardController+CardMove.swift
+            }
+            if n + m > 0, !b.readOnly {
+                let round = textButton("Section", "square.dashed") { [weak b] in b?.sectionRoundPick() } // BoardController+SectionTools.swift
+                round.accessibilityIdentifier = "lasso-section"
+                round.accessibilityHint = "Puts a section round what is picked"
+                rowStack.addArrangedSubview(round)
             }
             if n > 0, !b.readOnly {
                 // with the Select tool a touch and hold on ink is PencilKit's (its colour menu), so attaching lives here

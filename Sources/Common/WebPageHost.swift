@@ -1,8 +1,9 @@
 import Foundation
 import NexusCore
+import UIKit
 import WebKit
 
-/// What the screens that are a laptop page in a web view have in common (Learn, the LaTeX editor): the page and the data folder's files
+/// What the screens that are a laptop page in a web view have in common (Learn, the LaTeX editor, a book): the page and the data folder's files
 /// under the screen's own address, a command answered by the shared Rust backend off the main thread, and the reply.
 @MainActor
 enum WebPageHost {
@@ -60,6 +61,61 @@ enum WebPageHost {
     nonisolated static func reply(_ id: Int, _ json: String, _ err: String?) -> String {
         let e = err.map { JSONValue.string($0).text } ?? "undefined"
         return "window.__nexusReply && __nexusReply(\(id), \(json), \(e))"
+    }
+
+    /// Hears what other screens and sync wrote (`changed`: the paths, nil when not known) and the app going to the background (`leave`).
+    static func listen(changed: @escaping @MainActor ([String]?) -> Void, leave: @escaping @MainActor () -> Void) -> [NSObjectProtocol] {
+        let nc = NotificationCenter.default
+        var out: [NSObjectProtocol] = []
+        for name in [NexusStore.wrote, NexusStore.readAgain] {
+            // no queue: heard while a page's `telling` still says whose it is
+            out.append(nc.addObserver(forName: name, object: nil, queue: nil) { n in
+                let touched = n.userInfo?["touched"] as? [String]
+                if Thread.isMainThread {
+                    MainActor.assumeIsolated { changed(touched) }
+                } else {
+                    Task { @MainActor in changed(touched) }
+                }
+            })
+        }
+        for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
+            out.append(nc.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { leave() }
+            })
+        }
+        return out
+    }
+
+    /// Runs `js`, with which a page saves what was typed or read last: done when it has, or after 5 s. iOS is asked for the time at once,
+    /// before the app is in the background.
+    static func lastWords(_ web: WKWebView, _ js: String, name: String) -> Task<Void, Never> {
+        let app = UIApplication.shared
+        var id = UIBackgroundTaskIdentifier.invalid
+        id = app.beginBackgroundTask(withName: name) {
+            MainActor.assumeIsolated {
+                app.endBackgroundTask(id)
+                id = .invalid
+            }
+        }
+        return Task { @MainActor in
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) -> Void in
+                var open = true
+                func finish() {
+                    guard open else { return }
+                    open = false
+                    done.resume()
+                }
+                Task { @MainActor in
+                    _ = try? await web.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: .page)
+                    finish()
+                }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(5))
+                    finish()
+                }
+            }
+            if id != .invalid { app.endBackgroundTask(id); id = .invalid }
+        }
     }
 
     nonisolated static func words(_ error: Error) -> String { (error as? SharedBackend.Failure)?.description ?? error.localizedDescription }

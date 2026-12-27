@@ -21,23 +21,14 @@ final class LassoMover: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 }
 
-/// A move of the board's own pick under way: the drawing before it, the strokes and items moving, and the picture of the ink.
-struct MoverDrag {
-    var before: PKDrawing
-    var indices: [Int]
-    var items: [String]
-    /// The ink marks on the moving blocks: their x, y follow (BoardMarks.follow's rule), so the attached ink isn't moved twice.
-    var marks: [String]
-    var preview: UIImageView?
-    var frame: CGRect
-}
-
 extension BoardController {
     /// The items a lasso along `poly` (drawing units) holds, by the middle of their drawn box as on the laptop: typed blocks and the
     /// tutor's (whose box is its words'), pictures, shapes, tool cards, tape. Not a printout, a link or a comment.
     func lassoedItems(_ poly: [SIMD2<Double>]) -> [String] {
         content.items.filter { it in
-            guard it.type != "pdf", it.type != "mark", !BoardLinks.isLink(it) else { return false }
+            guard it.type != "pdf", it.type != "mark", !BoardLinks.isLink(it), !sections.away.contains(it.id) else { return false }
+            // (a section by its title's corner: a loop inside it takes what is there, not the section)
+            if BoardSections.isSection(it) { return PenExtras.lassoed([SIMD2<Double>(it.x + Double(offset.x), it.y + Double(offset.y))], by: poly) }
             let b = box(of: it).offsetBy(dx: offset.x, dy: offset.y)
             guard !b.isNull, b.width.isFinite, b.height.isFinite else { return false }
             return PenExtras.lassoed(box: (x: Double(b.minX), y: Double(b.minY), w: Double(b.width), h: Double(b.height)), by: poly)
@@ -109,20 +100,20 @@ extension BoardController {
     @objc func moverDragged(_ g: UIPanGestureRecognizer) {
         let z = max(canvas.zoomScale, 0.1)
         let t = g.translation(in: view)
-        let dx = t.x / z, dy = t.y / z
+        if g.state == .began { beginMove() }
+        let to = linedUp(Double(t.x / z), Double(t.y / z))
+        let dx = CGFloat(to.dx), dy = CGFloat(to.dy)
         switch g.state {
         case .began:
-            beginMove()
+            break
         case .changed:
-            guard let d = moverDrag else { return }
-            let move = CGAffineTransform(translationX: dx, y: dy)
-            d.preview?.transform = move
-            for id in d.items + d.marks { itemViews[id]?.transform = move }
+            guard moverDrag != nil else { return }
+            shiftGroup(dx, dy)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            pickRing.setAffineTransform(move)
+            pickRing.setAffineTransform(CGAffineTransform(translationX: dx, y: dy))
             CATransaction.commit()
-            lassoMover.frame = d.frame.offsetBy(dx: t.x, dy: t.y)
+            lassoMover.transform = CGAffineTransform(translationX: dx * z, y: dy * z)
         case .ended:
             endMove(dx: Double(dx), dy: Double(dy), keep: true)
         default:
@@ -130,118 +121,43 @@ extension BoardController {
         }
     }
 
+    /// The pick lifts (BoardController+GroupMove.swift): a section in it with what it holds.
     func beginMove() {
         guard !readOnly, moverDrag == nil, let p = currentLassoPick(), p.ours else { return }
         if writing != nil { endWriting() }
-        // nothing is saved mid-move (the picked ink is drawn clear while its picture moves): the move saves when it lands
-        saveWork?.cancel()
-        let before = canvas.drawing
-        let items = p.items.filter { id in content.items.contains { $0.id == id } }
-        // ink attached to a moving block's words goes with it
-        let blocks = Set(items)
-        let marks = content.items.filter { BoardMarks.isMark($0) && BoardMarks.kind($0) == "ink" && BoardMarks.on($0).map { blocks.contains($0) } == true }.map(\.id)
-        var indices = Set(p.indices)
-        if !marks.isEmpty {
-            syncStrokes()
-            let ids = ledger.lastIds, held = Set(marks)
-            for (i, id) in ids.enumerated() where inkMark(ofStroke: id).map { held.contains($0) } == true { indices.insert(i) }
-        }
-        let picked = indices.sorted().filter { before.strokes.indices.contains($0) }
-        var preview: UIImageView?
-        if !picked.isEmpty {
-            let box = pickedBox(picked, in: before.strokes)
-            var hidden = before.strokes
-            var ink: [PKStroke] = []
-            for i in picked {
-                let k = hidden[i]
-                ink.append(k)
-                hidden[i] = PKStroke(ink: PKInk(k.ink.inkType, color: .clear), path: k.path, transform: k.transform, mask: k.mask)
-            }
-            if !box.isNull {
-                let scale = (traitCollection.displayScale > 0 ? traitCollection.displayScale : 2) * canvas.zoomScale
-                var picture = UIImage()
-                canvas.traitCollection.performAsCurrent { picture = PKDrawing(strokes: ink).image(from: box, scale: min(scale, 3)) }
-                let v = UIImageView(image: picture)
-                v.frame = box
-                overWorld.addSubview(v)
-                preview = v
-                shifting = true
-                canvas.drawing = PKDrawing(strokes: hidden)
-                shifting = false
-            }
-        }
+        syncStrokes()
+        let ids: [String] = ledger.lastIds
+        let picked = Set(p.indices.compactMap { ids.indices.contains($0) ? ids[$0] : nil })
+        let held = sectionHolds(p.items)
         turnGrip.isHidden = true
         sizeGrip.isHidden = true
-        moverDrag = MoverDrag(before: before, indices: picked, items: items, marks: marks, preview: preview, frame: lassoMover.frame)
+        let landers: [BoardSections.Thing] = landingThings(items: p.items, strokes: picked)
+        liftGroup(items: p.items + held.items.subtracting(p.items).sorted(), strokes: picked.union(held.strokes))
+        beginLanding(landers, moving: moverDrag?.ids ?? [])
+        beginLineUp(moverDrag?.ids ?? [], from: pickBox(p).offsetBy(dx: -offset.x, dy: -offset.y))
     }
 
     /// The finger lifted (keep) or the drag was called off: ink and items move together as one step of Undo, or all goes back.
     func endMove(dx: Double, dy: Double, keep: Bool) {
-        guard let d = moverDrag else { return }
-        moverDrag = nil
-        d.preview?.removeFromSuperview()
-        for id in d.items + d.marks { itemViews[id]?.transform = .identity }
+        defer { endLineUp() }
+        guard moverDrag != nil else { return }
+        let p: LassoPick? = lassoPick
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         pickRing.setAffineTransform(.identity)
         CATransaction.commit()
-        // the ink as it was (its ids are the ledger's), then moved in the files' form so ids and attachments stay
-        shifting = true
-        canvas.drawing = d.before
-        shifting = false
-        let mx = dx.rounded(), my = dy.rounded()
-        guard keep, mx != 0 || my != 0 else {
-            if dirty { changed() }
+        lassoMover.transform = .identity
+        // the same strokes stay picked where they are now (the drawing is made again from the files)
+        let ids: [String] = ledger.lastIds
+        let picked = Set((p?.indices ?? []).compactMap { ids.indices.contains($0) ? ids[$0] : nil })
+        guard let d = dropGroup(dx, dy, keep: keep) else {
+            endLanding(keep: false)
             showPickBox()
             placeLassoGrips()
             return
         }
-        syncStrokes()
-        let ids = ledger.lastIds
-        let movedIds = Set(d.indices.compactMap { ids.indices.contains($0) ? ids[$0] : nil })
-        let beforeStrokes = content.strokes, beforeItems = (content.items, content.texts)
-        content.strokes = content.strokes.map { s in
-            guard movedIds.contains(s.id) else { return s }
-            var s = s
-            s.points = s.points.map { p in
-                var q = p
-                if q.count >= 2 { q[0] = ((q[0] + mx) * 100).rounded() / 100; q[1] = ((q[1] + my) * 100).rounded() / 100 }
-                return q
-            }
-            return s
-        }
-        let moving = Set(d.items + d.marks)
-        content.items = content.items.map { it in
-            moving.contains(it.id) ? it.with("x", .number(it.x + mx)).with("y", .number(it.y + my)) : it
-        }
-        redrawStrokes()
-        rebuildItems()
-        // moved near the board's top or left edge, the board grows first: growIfNeeded drops every Undo step and puts the ink's
-        // back on the next turn of the run loop, so the move's own step goes in after those, on top (else Undo lost the move)
-        let was = offset
-        growIfNeeded()
-        if offset == was {
-            registerBoardUndo(strokes: beforeStrokes, items: beforeItems, "Move")
-        } else {
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let um = self.canvas.undoManager, um.groupingLevel == 0 else { return }
-                um.groupsByEvent = false
-                um.beginUndoGrouping()
-                self.registerBoardUndo(strokes: beforeStrokes, items: beforeItems, "Move")
-                um.endUndoGrouping()
-                um.groupsByEvent = true
-            }
-        }
-        // the same strokes stay picked where they are now (the drawing was made again from the files)
-        syncStrokes()
-        let now = ledger.lastIds, strokes = canvas.drawing.strokes
-        let indices = now.indices.filter { movedIds.contains(now[$0]) && strokes.indices.contains($0) }
-        lassoPick = LassoPick(indices: indices, count: strokes.count, ours: true, boxes: indices.map { strokes[$0].renderBounds }, items: d.items)
-        updateContentSize()
-        changed()
-        showPickBox()
-        placeLassoGrips()
-        bar.refresh()
+        endLanding(keep: true)
+        pickGroup(items: p?.items ?? [], strokes: picked)
         undoToast.show(PenExtras.lassoText("Moved", strokes: d.indices.count, items: d.items.count), in: view) { [weak self] in
             self?.undo()
             self?.clearLassoPick()
@@ -257,22 +173,6 @@ extension BoardController {
         syncStrokes()
         let ids = ledger.lastIds
         let gone = Set(p.indices.compactMap { ids.indices.contains($0) ? ids[$0] : nil })
-        let items = Set(p.items)
-        guard !gone.isEmpty || !items.isEmpty else { return }
-        let beforeStrokes = content.strokes, beforeItems = (content.items, content.texts)
-        content.strokes.removeAll { gone.contains($0.id) }
-        content.items.removeAll { it in items.contains(it.id) || items.contains { BoardLinks.side(it, on: $0) != nil } }
-        for id in items { content.texts[id] = nil }
-        if let s = selected, items.contains(s) { selected = nil }
-        redrawStrokes()
-        registerBoardUndo(strokes: beforeStrokes, items: beforeItems, "Delete")
-        clearLassoPick()
-        rebuildItems()
-        changed()
-        bar.refresh()
-        undoToast.show(PenExtras.lassoText("Deleted", strokes: p.indices.count, items: p.items.count), in: view) { [weak self] in
-            self?.undo()
-            self?.bar.refresh()
-        }
+        removeGroup(items: Set(p.items), strokes: gone)
     }
 }

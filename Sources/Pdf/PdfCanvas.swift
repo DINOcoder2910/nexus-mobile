@@ -189,6 +189,11 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
             t.startPage = nil
             DispatchQueue.main.async { t.go(page: p) }
         }
+        if let c = t.startCard {
+            t.startCard = nil
+            // (once the pages have their size: a jump before that lands at the top)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { t.cards.show(c) }
+        }
         DispatchQueue.main.async { [weak self] in self?.watchScroll() }
     }
 
@@ -322,6 +327,23 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         picked?((s?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : s)
     }
 
+    /// Make a card and Put on a board… in the menu over picked words too (the bar at the foot has them as well)
+    override func buildMenu(with builder: any UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .context, let t = tab, t.tool == .select, t.cards.on, t.form == nil,
+              let sel = pdf.currentSelection, let light = PdfLights.of(sel, in: t.doc) else { return }
+        let make = UIAction(title: "Make a card", image: UIImage(systemName: "note.text.badge.plus")) { [weak self] _ in
+            self?.pdf.clearSelection()
+            t.cards.make(light)
+        }
+        let put = UIAction(title: "Put on a board…", image: UIImage(systemName: "rectangle.on.rectangle")) { [weak self] _ in
+            self?.pdf.clearSelection()
+            t.cards.askBoard([light])
+        }
+        let rows = UIMenu(title: "", options: .displayInline, children: [make, put])
+        builder.insertSibling(rows, afterMenu: .standardEdit)
+    }
+
     /// a press on a plain text box (the laptop's or another app's) opens its words; links and forms PDFKit takes itself
     @objc private func annotationHit(_ n: Notification) {
         guard let t = tab, t.tool == .select, t.form == nil, let a = n.userInfo?["PDFAnnotationHit"] as? PDFAnnotation, !(a is PdfMarkAnnotation),
@@ -453,6 +475,7 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         switch t.tool {
         case .select:
             let hit = page.annotations.reversed().compactMap { $0 as? PdfMarkAnnotation }.first { $0.mark.hit(x, y, slop: 8 / zoom) }
+            if hit == nil { t.cards.press(pt, on: page, index: i) } else { t.cards.picked = nil }
             guard t.selected != hit?.mark.id else { return }
             t.selected = hit?.mark.id
             apply()

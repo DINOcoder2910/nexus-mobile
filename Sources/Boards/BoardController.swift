@@ -93,7 +93,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var pdfs: [String: PdfPrintout] = [:]
     var itemViews: [String: UIView] = [:]
     var textSizes: [String: CGSize] = [:]
-    var selected: String? { didSet { showSelection(); updateBar(); paintLinks() } }
+    var selected: String? { didSet { sectionPicked(oldValue); showSelection(); updateBar(); paintLinks(); focusFollows() } }
 
     var offset = CGPoint(x: 1200, y: 1200)
     let pad: CGFloat = 1200
@@ -105,6 +105,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// the page smart reading follows beside the board (BoardController+Reading.swift)
     var readingFollow: ReadingFollow?
     var zoomingNow: Bool { canvas.isZooming || canvas.isZoomBouncing || canvas.pinchGestureRecognizer?.state == .changed || canvas.pinchGestureRecognizer?.state == .began }
+    /// Two fingers are zooming (scrollViewWillBeginZooming to scrollViewDidEndZooming): the canvas's size waits for the end.
+    var pinching = false
     var didFirstLayout = false
     /// Where showStart put a question asked for (`focus`), at what width: while the view is still as it put it, a new width (the
     /// sidebar going, a turn) fits the question to it again, instead of leaving it where the old width had it.
@@ -113,10 +115,30 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var saveWork: DispatchWorkItem?
     var poll: Timer?
     let live = LiveState()
+    /// the cards on it: their notes, their views (BoardController+Cards.swift)
+    let cards = CardsOnBoard()
+    /// the tinted boxes that group things (BoardController+Sections.swift)
+    let sections = SectionsOnBoard()
+    /// the links drawn as arrows (BoardController+Arrows.swift)
+    let arrows = ArrowsOnBoard()
+    /// the mind maps (BoardController+MindMap.swift)
+    let maps = MindMapsOnBoard()
+    /// the boards on this board (BoardController+BoardOnBoard.swift)
+    let boards = BoardsOnBoard()
+    /// finding your way (BoardContentsPanel.swift, BoardMinimap.swift)
+    var contentsList: BoardContentsList?
+    var minimap: BoardMinimap?
+    /// all but what is picked faded (BoardController+Focus.swift), titles when zoomed out (BoardFarTitlesView.swift), lining up
+    /// (BoardLineUp.swift)
+    let focused = FocusOnBoard()
+    let farTitles = BoardFarTitlesView(frame: .zero)
+    let lineUp = LineUpOnBoard()
     var strokeCount = 0
     /// The stroke you wrote last (board coordinates) and when: the tutor's point and ask (circle something, then ask about "this").
     var lastStroke: (box: CGRect, at: Date, asked: Bool)?
     var drag: Drag?
+    /// where the finger that may drag a thing came down, on the board (panStart)
+    var panDown: CGPoint?
     // typing (BoardController+Writing.swift)
     var writing: WritingSession?
     var pushedBottom: [String: CGFloat] = [:]
@@ -128,7 +150,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// The Writing view when it is open in this board's own pane (Side by side), not over the whole screen.
     weak var writingPane: WritingViewController?
     /// Something is open over the board: a sheet, or the Writing view in its pane.
-    var covered: Bool { presentedViewController != nil || writingPane != nil }
+    var covered: Bool { presentedViewController != nil || cards.panel != nil || writingPane != nil }
     /// Where each comment's bubble is drawn (board units), for taps and selection.
     var markBoxes: [String: CGRect] = [:]
     /// The user's tasks, for "Add a Nexus task" from typed words.
@@ -176,7 +198,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     // the pen panel's extras (BoardController+PenExtras.swift): the lasso's path being drawn, the strokes it holds, copying a pen
     var lassoTrace: [CGPoint] = []
     var lassoMoved = false
-    var lassoPick: LassoPick? { didSet { placeLassoGrips() } }
+    var lassoPick: LassoPick? { didSet { placeLassoGrips(); focusFollows() } }
     /// a scroll is placing things, and the selection's box as last worked out (BoardController+Lasso.swift scrollBox)
     var scrolling = false, keptBox: CGRect?
     // turning and sizing the lassoed ink (BoardController+Tidy.swift)
@@ -253,6 +275,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         overWorld.layer.position = .zero
         overWorld.isUserInteractionEnabled = false
         view.insertSubview(overWorld, aboveSubview: canvas)
+        setUpCards()
+        setUpSections()
+        setUpArrows()
+        setUpBoards()
+        setUpFarTitles()
 
         if !openInBackground() { load() }
         canvas.delegate = self
@@ -335,8 +362,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         layOutBar()
         layOutTutorPanel()
         layOutSitStrip()
+        cards.panel?.place()
         // the Tools panel follows resizes that aren't turns (the Side by side divider, the sidebar), but not while it slides in or out
         if let p = toolPanel, p.view.transform == .identity, p.view.frame != toolPanelFrame { placeToolPanel() }
+        placeCardsList()
         if !didFirstLayout && !opening {
             didFirstLayout = true
             updateContentSize()
@@ -380,14 +409,31 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         }
     }
 
+    // ⌘V (BoardController+Sources.swift)
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(UIResponderStandardEditActions.paste(_:)) { return canPasteLink }
+        return super.canPerformAction(action, withSender: sender)
+    }
+    override func paste(_ sender: Any?) { if selectedMap != nil { pasteBranches() } else { pasteFromKeys() } }
+
+    // a letter with a mind map's node picked (MindMapTools.swift)
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if !mapTakesPress(presses) { super.pressesBegan(presses, with: event) }
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         HangWatch.note("board: view will disappear")
+        sourceStop()
         if presentedViewController == nil {
             endWriting()
+            endMapTyping()
+            endArrowNaming(keep: true)
+            closeCardEditor()
             writingPane?.close()
         }
         cancelSpaceDrag()
+        endCardMove(keep: false)
         rememberPlace()
         tutorBoardClosing()
         recordingBoardClosing()
@@ -411,6 +457,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         loadProblem = r.problem
         stamps = r.stamps
         ledger = r.ledger
+        sectionsRead(firstLook: r.firstLook)
         offset = r.offset
         shifting = true
         canvas.drawing = r.drawing
@@ -445,7 +492,15 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     func box(of it: BoardItem) -> CGRect {
+        let b: CGRect = restingBox(of: it)
+        // (on the move with others: where it is now)
+        if let d = moverDrag, d.ids.contains(it.id) { return b.offsetBy(dx: d.by.x, dy: d.by.y) }
+        return b
+    }
+
+    private func restingBox(of it: BoardItem) -> CGRect {
         if it.type == "pdf", let p = pdfs[it.id] { return p.box }
+        if MindMap.isMap(it), let b = mapBox(it) { return b }
         if it.type == "mark" { return markBoxes[it.id] ?? CGRect(x: it.x, y: it.y, width: MarkView.size, height: MarkView.size) }
         return boardBox(it, textSize: textSizes[it.id])
     }
@@ -505,8 +560,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     /// Brings the item views in line with `content.items` (made, moved, removed).
     func rebuildItems() {
+        cards.move?.flat() // (a card in the hand is drawn a little bigger: laid out at its own size, then up again)
+        askForCards()
         let ids = Set(content.items.map(\.id))
         for (id, v) in itemViews where !ids.contains(id) { v.removeFromSuperview(); itemViews[id] = nil; textSizes[id] = nil }
+        dropTurnedViews()
         for (id, p) in pdfs where !ids.contains(id) { p.remove(); pdfs[id] = nil }
         for it in content.items.sorted(by: { $0.id < $1.id }) {
             switch it.type {
@@ -546,6 +604,14 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
                 v.setRenderScale(canvas.zoomScale)
                 textSizes[it.id] = v.frame.size
                 v.frame.origin = CGPoint(x: it.x + offset.x, y: it.y + offset.y)
+            case BoardCards.type:
+                drawCard(it)
+            case BoardSections.type:
+                break // drawn below, once everything that can be in one is laid out
+            case MindMap.type:
+                drawMap(it)
+            case BoardOnBoard.type:
+                drawBoard(it)
             case "mark":
                 break // placed below, once the blocks they sit on are laid out
             case "tape":
@@ -561,18 +627,32 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         for it in content.items where it.type == "mark" { placeMark(it) }
         markTextOnPages()
         placeBlankCovers()
+        cardsDrawn()
+        drawSections()
+        drawArrows()
+        lookAtBoards()
+        focusAgain()
+        farTitlesStale()
+        minimap?.changed()
         showSelection()
         updateContentSize()
         syncWorld()
         updateBar()
+        cards.move?.raised()
     }
 
     func showSelection() {
+        mapsFollowSelection()
+        placeArrowTools()
+        defer { placeBoardTools() }
         guard let id = selected, let it = content.items.first(where: { $0.id == id }) else {
             selection.isHidden = true
+            placeSectionTools()
             return
         }
-        selection.isHidden = false
+        placeSectionTools()
+        if BoardSections.isSection(it) || BoardLinks.isLink(it) { selection.isHidden = true; return } // (their own handles)
+        selection.isHidden = MindMap.isMap(it) // (its picked node has a ring instead)
         selection.resizable = it.type != "pdf" && !readOnly
         selection.show(box(of: it).offsetBy(dx: offset.x, dy: offset.y), zoom: canvas.zoomScale)
         world.bringSubviewToFront(selection)
@@ -581,6 +661,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     // MARK: scroll, zoom, growing
 
     func updateContentSize(_ bounds: CGRect? = nil) {
+        // Not in the middle of a pinch (each new % on the zoom pill lays the board out, which comes here): below about 75% the least
+        // height is more than the zoomed one, and set then it slid the board up from under the fingers, off the screen (Dec 27).
+        // The end of the pinch sets it.
+        if pinching, zoomingNow { return }
         let z = canvas.zoomScale
         let b = bounds ?? contentBounds() ?? CGRect(x: 0, y: 0, width: 1, height: 1)
         let w = max(b.maxX + offset.x + 1400, view.bounds.width / z)
@@ -591,6 +675,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         if abs(canvas.contentSize.width - target.width) > 1 || abs(canvas.contentSize.height - target.height) > 1 {
             canvas.contentSize = target
         }
+        if canvas.contentInset != .zero { canvas.contentInset = .zero }
     }
 
     /// The part of the board on screen (board units).
@@ -620,6 +705,14 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             bar.updatePills()
         }
         writing?.place()
+        cardsFollowView()
+        sectionsFollowView()
+        arrowsFollowView()
+        placeMapTools()
+        placeBoardTools()
+        minimap?.follow()
+        farFollowView()
+        focusFollowView()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
         placeLassoGrips()
@@ -632,11 +725,17 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         defer { scrolling = false }
         syncWorld()
     }
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow(); runSeen() } }
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow(); runSeen() }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow(); runSeen(); contentsLook() } }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow(); runSeen(); contentsLook() }
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { markschemeFollow() }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { syncWorld(); showSelection() }
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+        pinching = true
+        // room past the end while it lasts, so that a small board zoomed far out stays under the fingers (updateContentSize takes it away)
+        canvas.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: canvas.bounds.height * 2, right: canvas.bounds.width)
+    }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        pinching = false
         if growAfterZoom { growAfterZoom = false; growIfNeeded() }
         updateContentSize()
         syncWorld()
@@ -648,6 +747,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     func sharpenText() {
         let z = canvas.zoomScale
         for v in itemViews.values { (v as? TextBlockView)?.setRenderScale(z) }
+        sharpenCards()
+        sharpenSections()
+        sharpenArrows()
+        sharpenMaps()
+        sharpenBoards()
     }
 
     /// Something near the left or top edge: move everything right or down and scroll by the same amount, so nothing moves on screen.
@@ -683,6 +787,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             if inkTrail.count > 40 { inkTrail.removeFirst(inkTrail.count - 40) }
         }
         noteInk()
+        arrowInkChanged()
         // (each look at `drawing.strokes` makes a list of every stroke on the board: once here, not five times a stroke)
         var strokes = canvas.drawing.strokes
         let landed = strokes.count == strokeCount + 1
@@ -708,11 +813,17 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             if !growIfNeeded(b) { updateContentSize(b) }
         }
         changed()
+        if landed, !sections.shut.isEmpty, let k = strokes.last {
+            // written where a folded section is: it opens, or the new ink would be hidden with the rest
+            let b: CGRect = k.renderBounds.offsetBy(dx: -offset.x, dy: -offset.y)
+            DispatchQueue.main.async { [weak self] in self?.openFold(at: CGPoint(x: b.midX, y: b.midY)) }
+        }
     }
 
     // MARK: saving
 
     func changed() {
+        focusStale()
         guard !readOnly else { return }
         dirty = true
         saveWork?.cancel()
@@ -733,7 +844,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         return canvas.isTracking || g == .began || g == .changed
     }
 
-    @objc func saveNowSelector() { HangWatch.note("board: app resigning active, saving"); saveNow(); BoardTools.shared.saveShared() }
+    @objc func saveNowSelector() { HangWatch.note("board: app resigning active, saving"); saveOpenCard(); endMapTyping(); saveNow(); BoardTools.shared.saveShared() }
 
     /// The data folder, for the pens file (NexusCore Pens): only a board of the data folder itself, not a tutor replay's or a copy's.
     var pensRoot: URL? { store?.folder == root ? root : nil }
@@ -812,7 +923,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         // the pens file changed (the laptop, or another board here): the bar and the tool in hand take it in
         if !covered, !penDown, BoardTools.shared.refresh(pensRoot) { toolChanged() }
         pensProbe()
-        guard !opening, !inkComing, !rereading, !dirty, saveJob == nil, !covered, !penDown, spaceLive == nil else { return }
+        guard !opening, !inkComing, !rereading, !dirty, saveJob == nil, !covered, !penDown, spaceLive == nil, cards.move == nil else { return }
         let now = fileStamps()
         guard now != stamps else { return }
         if takeOutsideWords(now) { return } // only words changed (the laptop typing): the ink and its undo stay as they are

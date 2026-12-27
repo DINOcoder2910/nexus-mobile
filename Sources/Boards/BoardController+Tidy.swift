@@ -282,6 +282,7 @@ extension BoardController {
         canvas.drawing = PKDrawing(strokes: hidden)
         shifting = false
         let c = SIMD2<Double>(Double(box.midX), Double(box.midY))
+        focused.ink.isHidden = true // (its picture has them as they were)
         gripDrag = GripDrag(kind: grip.kind, before: before, indices: p.indices, center: c, start: drawingPoint(g), angle: 0, scale: 1, preview: preview)
         let other: LassoGrip = grip.kind == .turn ? sizeGrip : turnGrip
         other.isHidden = true
