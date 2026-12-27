@@ -109,6 +109,9 @@ struct MoneyIdeasPart: View {
         if !page.cards.isEmpty {
             Section { cards(page.cards) } header: { SectionTitle(title: "Selling", count: page.cards.count) }
         }
+        if !page.making.isEmpty {
+            Section { cards(page.making) } header: { SectionTitle(title: "Being made", count: page.making.count) }
+        }
         if !page.fresh.isEmpty {
             Section {
                 ForEach(page.fresh) { line($0) }
@@ -251,7 +254,7 @@ struct MoneyIdeasPart: View {
     // MARK: what was looked for
 
     @ViewBuilder private var found: some View {
-        let l = hits(page.cards + page.others), put = page.aside.filter { MoneyIdeas.finds($0.stream, find) }, old = hits(page.gone)
+        let l = hits(page.cards + page.making + page.others), put = page.aside.filter { MoneyIdeas.finds($0.stream, find) }, old = hits(page.gone)
         Section {
             if l.isEmpty && put.isEmpty && old.isEmpty { Text("No idea has these words.").font(.nx(.callout)).foregroundStyle(Kit.muted).frame(minHeight: 36).accessibilityIdentifier("money-find-none") }
             ForEach(l) { line($0) }
@@ -263,7 +266,7 @@ struct MoneyIdeasPart: View {
     // MARK: the list beside the open one (iPad)
 
     private var split: some View {
-        let groups: [(String, [MoneyMap.Stream])] = [("Selling", hits(page.cards)), (page.cards.isEmpty ? "Every idea" : "Every other idea", hits(page.others)),
+        let groups: [(String, [MoneyMap.Stream])] = [("Selling", hits(page.cards)), ("Being made", hits(page.making)), (page.cards.isEmpty ? "Every idea" : "Every other idea", hits(page.others)),
                                                      ("Set aside", hits(page.aside.map(\.stream))), ("Done and dropped", hits(page.gone))].filter { !$0.1.isEmpty }
         let all = groups.flatMap(\.1)
         let on = all.first { $0.id == pick } ?? all.first

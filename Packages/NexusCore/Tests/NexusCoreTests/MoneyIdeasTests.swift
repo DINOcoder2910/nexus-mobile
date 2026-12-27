@@ -26,15 +26,18 @@ final class MoneyIdeasTests: XCTestCase {
     func testEveryIdeaHasOnePlace() throws {
         let p = try page(#","fresh":["maps"],"look":["maps","lamps"],"aside":[{"id":"book","why":"Needs a printer","kind":"him"}]"#)
         XCTAssertEqual(p.cards.map(\.id), ["rooms", "toys"])
-        XCTAssertEqual(p.others.map(\.id), ["lamps", "maps"])
+        XCTAssertEqual(p.making.map(\.id), ["lamps"])
+        XCTAssertEqual(p.others.map(\.id), ["maps"])
         XCTAssertEqual(p.aside.map(\.why), ["Needs a printer"])
         XCTAssertEqual(p.gone.map(\.id), ["old"])
         XCTAssertEqual(p.fresh.map(\.id), ["maps"])
         XCTAssertEqual(p.look.map(\.id), ["maps", "lamps"])
-        XCTAssertEqual(Set((p.cards + p.others + p.gone).map(\.id) + p.aside.map(\.stream.id)), Set(p.streams.map(\.id)))
+        XCTAssertEqual(Set((p.cards + p.making + p.others + p.gone).map(\.id) + p.aside.map(\.stream.id)), Set(p.streams.map(\.id)))
         XCTAssertEqual([p.written, p.sent, p.back], [5, 1, 0])
-        // his steps: the backend's first ones, then the rest; Claude's and the Watch ones are not his
+        // his steps: the backend's first ones, then the ones it says are left; an older core says nothing, and the open ones with his step stand in
         XCTAssertEqual(p.needs.map(\.id), ["rooms", "lamps"])
+        XCTAssertEqual(try page(#","nowRest":[]"#).needs.map(\.id), ["rooms"])
+        XCTAssertEqual(try page(#","nowRest":["lamps"]"#).needs.map(\.id), ["rooms", "lamps"])
     }
 
     /// a core built before `selling`, `stages`, `fresh`, `look` and `aside`: nothing is lost, only plainer

@@ -55,7 +55,9 @@ public enum MoneyIdeas {
         public var fresh: [MoneyMap.Stream] = []
         /// the order to go through
         public var look: [MoneyMap.Stream] = []
-        /// open, and not among the cards
+        /// started, with nothing ready to go yet
+        public var making: [MoneyMap.Stream] = []
+        /// open, and not among the cards or the ones being made
         public var others: [MoneyMap.Stream] = []
         public var aside: [(stream: MoneyMap.Stream, why: String)] = []
         public var gone: [MoneyMap.Stream] = []
@@ -65,7 +67,7 @@ public enum MoneyIdeas {
         public init() {}
         public static func == (a: Page, b: Page) -> Bool {
             a.streams == b.streams && a.needs == b.needs && a.selling == b.selling && a.cards == b.cards && a.fresh == b.fresh && a.look == b.look
-                && a.others == b.others && a.gone == b.gone && a.stages == b.stages && a.written == b.written && a.sent == b.sent && a.back == b.back
+                && a.making == b.making && a.others == b.others && a.gone == b.gone && a.stages == b.stages && a.written == b.written && a.sent == b.sent && a.back == b.back
                 && a.aside.map(\.stream) == b.aside.map(\.stream) && a.aside.map(\.why) == b.aside.map(\.why)
         }
         public func stream(_ id: String) -> MoneyMap.Stream? { streams.first { $0.id == id } }
@@ -103,15 +105,16 @@ public enum MoneyIdeas {
         let ordered = stands.you + stands.claude + stands.other + stands.quiet + stands.ideas + all
         for s in ordered where s.open && !away.contains(s.id) && placed.insert(s.id).inserted { out.stages[.rest, default: []].append(s) }
         let far: [Stage] = [.paid, .talking, .sent, .ready, .making, .rest]
-        out.others = far.flatMap { out.stages[$0] ?? [] }.filter { !carded.contains($0.id) }
+        out.making = (out.stages[.making] ?? []).filter { !carded.contains($0.id) }
+        out.others = far.filter { $0 != .making }.flatMap { out.stages[$0] ?? [] }.filter { !carded.contains($0.id) }
 
         out.look = ids(v?["look"]) ?? out.others
         out.fresh = ids(v?["fresh"]) ?? Array(out.look.prefix(6))
 
-        // his steps: `now` has the first ones in order, the streams have the rest
+        // his steps: `now` has the first ones in order, `nowRest` the ids after them; before the backend had it, the streams have the rest
         let now = (v?["now"]?.array ?? []).compactMap { n in n["id"]?.string.flatMap { by[$0] } }
         let top = Set(now.map(\.id))
-        out.needs = now + all.filter { $0.open && !$0.next.isEmpty && $0.verdict != .watch && $0.whose == .you && !top.contains($0.id) && !away.contains($0.id) }
+        out.needs = now + (ids(v?["nowRest"]) ?? all.filter { $0.open && !$0.next.isEmpty && $0.verdict != .watch && $0.whose == .you && !top.contains($0.id) && !away.contains($0.id) })
 
         let t = v?["totals"]
         func n(_ k: String) -> Int { Int(t?[k]?.number ?? 0) }
