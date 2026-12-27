@@ -78,6 +78,13 @@ public enum LatexPage {
             return .paths([p == folder || p.hasPrefix(folder + "/") ? p : folder + "/" + p])
         case "latexComment":
             return folder.isEmpty ? .something : .paths([folder + "-comments.json"])
+        case "latexLink":
+            // what a figure or table came from in Nexus
+            return folder.isEmpty ? .something : .paths([folder + "-links.json"])
+        case "latexSwap":
+            // a linked picture's bytes for newer ones
+            guard !folder.isEmpty, let f = args["file"]?.string, !f.isEmpty else { return .something }
+            return .paths([folder + "/" + clean(f)])
         case "claudeChatSave", "claudeChatDrop":
             // a chat with Claude in the editor, kept with the laptop's
             return .paths([LaptopChats.folder])
@@ -99,7 +106,8 @@ public enum LatexPage {
     }
 
     /// What of `touched` (files or folders changed by sync or another screen) is the project's: inside it, a folder it is in, its
-    /// settings (`<folder>.yaml`), its comments or its PDF. nil: anything may have changed. Empty: nothing the page shows.
+    /// settings (`<folder>.yaml`), its comments, its links or its PDF; and what a linked figure can come from, wherever it is: a board
+    /// or a Grapher sheet. nil: anything may have changed. Empty: nothing the page shows.
     public static func changed(_ touched: [String]?, project: String) -> [String]? {
         guard let touched else { return nil }
         let at = clean(project)
@@ -107,7 +115,17 @@ public enum LatexPage {
         return touched.filter {
             let p = clean($0)
             return p.isEmpty || p == at || p.hasPrefix(at + "/") || at.hasPrefix(p + "/") || p == at + ".yaml" || p == at + ".pdf" || p == at + "-comments.json"
+                || p == at + "-links.json" || linkable(p)
         }
+    }
+
+    /// The Grapher's sheets, `<name>.json` each (nexus boardstudy.rs GRAPHER_DIR).
+    public static let sheets = "Grapher"
+
+    /// A board, something in one, or a Grapher sheet.
+    private static func linkable(_ p: String) -> Bool {
+        if p == sheets || (p.hasPrefix(sheets + "/") && p.lowercased().hasSuffix(".json")) { return true }
+        return p.split(separator: "/").contains { $0.lowercased().hasSuffix(".board") }
     }
 
     /// `__latexChanged`'s argument.
