@@ -1,85 +1,150 @@
 import SwiftUI
 import NexusCore
 
-/// Roadmap's column beside the list on a wide iPad (Dec 10 2026, his "views like Roadmap are cut off to part of the screen, there
-/// is space for a sidebar"): Status (RoadmapStatusCard: the asks read as a status reply), where the asks stand, the questions waiting on him and the areas, each with its count; a tap goes to
-/// the first ask of it in the list (store.ideaFocus, as a nexus://idea link does). The laptop's Roadmap (Ideas.tsx, kit/SideCol.tsx)
-/// has the same cards.
-struct RoadmapSide: View {
-    @Environment(NexusStore.self) private var store
-    let asks: [Idea]
-    private var today: String { Days.today() }
+/// Beside the Roadmap while nothing is picked (the laptop's AsksAside.tsx), a sheet where there is no room: where his asks stand in one
+/// bar, the questions waiting on him, and what shipped lately. A group goes to it in the list, anything else opens that ask.
+struct RoadmapStands: View {
+    let page: RoadmapPage
+    let toGroup: (Roadmap.Stand) -> Void
+    let toAsk: (String) -> Void
+    @Environment(\.space) private var space
 
     var body: some View {
-        let secs = Roadmap.sections(asks, today: today)
-        let open = asks.filter(Roadmap.isAsk)
-        let waits = open.filter { Roadmap.status($0) == "waiting" && Roadmap.get($0, "waits") != nil }
-        let areas = Dictionary(grouping: open) { x -> String in
-            let t = (x.topic ?? "").trimmingCharacters(in: .whitespaces)
-            return t.isEmpty ? "Other" : t
-        }
-        .map { (name: $0.key, asks: $0.value) }
-        .sorted { $0.asks.count != $1.asks.count ? $0.asks.count > $1.asks.count : $0.name < $1.name }
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                // (the column's test id on its title: an id on the scroll view would be taken by every row inside it)
-                Text("At a glance").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).accessibilityIdentifier("roadmap.side")
-                // Status first (the list leaves it out on a wide iPad, IdeasView `wide`)
-                RoadmapStatusCard(items: asks) { store.ideaFocus = $0 }
-                card("Where it stands", "flag") {
-                    if secs.isEmpty { Text("Nothing asked yet.").font(.nx(.callout)).foregroundStyle(.secondary) }
-                    ForEach(secs) { s in
-                        line(s.title, "\(s.asks.count)", warn: s.key == "waiting" || s.key == "unclear") { go(s.asks.first) }
-                            .accessibilityIdentifier("roadmap.side.\(s.key)")
-                    }
-                }
-                if !waits.isEmpty {
-                    card("Waiting on your answer", "questionmark.circle") {
-                        ForEach(waits.prefix(6)) { x in
-                            Button { go(x) } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(written: x.shownTitle, links: false).font(.nx(.callout)).lineLimit(1)
-                                    Text(Roadmap.get(x, "waits") ?? "").font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 3).contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: space.partGap + 6) {
+                if !page.stands.isEmpty {
+                    DetailPart("Where your asks stand") {
+                        bar.padding(.vertical, 4)
+                        VStack(spacing: 0) {
+                            ForEach(page.stands) { s in
+                                line(s.name, dot: Self.color(s.id), end: "\(s.count)") { toGroup(s) }.accessibilityIdentifier("roadmap.side.\(s.id)")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("roadmap.side.wait")
                         }
                     }
                 }
-                if areas.count > 1 {
-                    card("By area", "tag") {
-                        ForEach(areas.prefix(8), id: \.name) { a in line(a.name, "\(a.asks.count)") { go(a.asks.first) } }
+                if !page.questions.isEmpty {
+                    DetailPart("Questions for you") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(page.questions.prefix(6)) { x in question(x) }
+                            if page.questions.count > 6, let needs = page.stands.first(where: { $0.id == "needs" }) {
+                                Button("\(page.questions.count - 6) more") { toGroup(needs) }.buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                            }
+                        }
                     }
                 }
+                DetailPart("Shipped lately") {
+                    if page.shipped.isEmpty { Text("Nothing in the last two weeks.").foregroundStyle(Kit.muted) }
+                    VStack(spacing: 0) {
+                        ForEach(page.shipped) { x in
+                            line(x.shownTitle, end: Roadmap.dayName(x.done ?? "", today: page.today), quiet: true) { toAsk(x.id) }.accessibilityIdentifier("roadmap.side.shipped")
+                        }
+                    }
+                }
+                HStack(spacing: 8) {
+                    Text("Claude runs on").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    Spacer(minLength: 8)
+                    ClaudeModeChip(small: true)
+                }
             }
-            .padding(16)
+            .padding(.horizontal, space.colPad)
+            .padding(.vertical, 16)
         }
-        .background(Kit.page)
     }
 
-    private func go(_ x: Idea?) { if let x { store.ideaFocus = x.id } }
-
-    private func card<C: View>(_ title: String, _ icon: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: icon).font(.nx(.subheadline, .semibold))
-            content()
+    static func color(_ stand: String) -> Color {
+        switch stand {
+        case "needs": return Theme.soon
+        case "building": return Theme.claude
+        case "ship": return Theme.accent
+        case "asked": return Kit.muted
+        case "later": return Kit.faint
+        default: return Kit.faint.opacity(0.5)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Kit.rests))
     }
 
-    private func line(_ label: String, _ value: String, warn: Bool = false, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(label).font(.nx(.callout)).lineLimit(1)
-                Spacer(minLength: 8)
-                Text(value).font(.nx(.callout, warn ? .semibold : .regular)).monospacedDigit().foregroundStyle(warn ? Theme.late : .secondary)
+    private var bar: some View {
+        let all = max(1, page.stands.reduce(0) { $0 + $1.count })
+        return GeometryReader { g in
+            let room = max(0, g.size.width - 2 * CGFloat(page.stands.count - 1))
+            HStack(spacing: 2) {
+                ForEach(page.stands) { s in Self.color(s.id).frame(width: room * CGFloat(s.count) / CGFloat(all)) }
             }
-            .padding(.vertical, 4).contentShape(Rectangle())
+        }
+        .frame(height: 6)
+        .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+        .accessibilityElement()
+        .accessibilityLabel(page.stands.map { "\($0.name) \($0.count)" }.joined(separator: ", "))
+        .accessibilityIdentifier("roadmap.side")
+    }
+
+    private func line(_ name: String, dot: Color? = nil, end: String, quiet: Bool = false, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            HStack(spacing: 10) {
+                if let dot { Circle().fill(dot).frame(width: 8, height: 8) }
+                Text(written: name, links: false).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                Text(end).foregroundStyle(quiet ? Kit.muted : Kit.ink).monospacedDigit().lineLimit(1).fixedSize()
+            }
+            .frame(minHeight: max(36, space.tap))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private func question(_ x: Idea) -> some View {
+        Button { toAsk(x.id) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(written: x.shownTitle, links: false).fontWeight(.medium)
+                Text(written: Roadmap.get(x, "waits") ?? "", links: false).foregroundStyle(Kit.muted)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("roadmap.side.wait")
+    }
+}
+
+/// Everything the Roadmap draws out of its file, worked out once for each change of it: an ask's keys are YAML, too slow to read for
+/// every row on every draw.
+struct RoadmapPage {
+    var today = ""
+    var rows: [RoadmapRow] = []
+    var columns: [DataColumn<RoadmapRow>] = []
+    var said: [String: RoadmapSaid] = [:]
+    var stands: [Roadmap.Stand] = []
+    var questions: [Idea] = []
+    var shipped: [Idea] = []
+    /// "6 open asks: 1 waits on you, …"
+    var line = ""
+    /// waiting to be sorted
+    var new = 0
+    var asks: Bool { !stands.isEmpty }
+
+    init(_ items: [Idea], today: String) {
+        self.today = today
+        rows = Roadmap.rows(items, today: today)
+        columns = Roadmap.columns(rows, today: today)
+        said = Dictionary(rows.map { ($0.id, Roadmap.said($0.x, today: today)) }, uniquingKeysWith: { a, _ in a })
+        stands = Roadmap.stand(rows)
+        questions = rows.filter { $0.at == "needs" && Roadmap.status($0.x) == "waiting" && Roadmap.get($0.x, "waits") != nil }.map(\.x)
+        shipped = Roadmap.shippedLately(items, today: today)
+        line = Roadmap.countLine(items, today: today)
+        new = rows.filter { $0.at == "new" }.count
+    }
+}
+
+/// the page as last worked out, while the list and the day are the same
+@MainActor
+final class RoadmapPageMemo {
+    private var items: [Idea] = []
+    private var page: RoadmapPage?
+    func page(_ items: [Idea]) -> RoadmapPage {
+        let today = Days.today()
+        if let page, page.today == today, self.items == items { return page }
+        let p = RoadmapPage(items, today: today)
+        (self.items, page) = (items, p)
+        return p
     }
 }
