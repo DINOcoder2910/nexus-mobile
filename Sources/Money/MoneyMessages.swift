@@ -275,9 +275,19 @@ struct MoneyTalkSheet: View {
         return l.filter { !$0.1.isEmpty }.map { (name: $0.0, words: $0.1) }
     }
 
+    private func emailFacts(_ e: MoneyTried.Email) -> [(name: String, words: String)] {
+        let to: String = [e.person, e.to].filter { !$0.isEmpty }.joined(separator: ", ")
+        var next: String = e.next
+        if !next.isEmpty && !e.due.isEmpty {
+            let day: String = MoneyIdeas.when(e.due, today: store.today).text
+            next += ", " + MoneyIdeas.inside(day)
+        }
+        let l: [(name: String, words: String)] = [(name: "To", words: to), (name: "Why them", words: e.why), (name: "Next", words: next)]
+        return l.filter { !$0.words.isEmpty }
+    }
+
     @ViewBuilder private func email(_ e: MoneyTried.Email) -> some View {
-        MoneyFactRows(facts: [("To", [e.person, e.to].filter { !$0.isEmpty }.joined(separator: ", ")), ("Why them", e.why), ("Next", e.next + (e.due.isEmpty || e.next.isEmpty ? "" : ", \(MoneyIdeas.inside(MoneyIdeas.when(e.due, today: store.today).text))"))]
-            .filter { !$0.1.isEmpty }.map { (name: $0.0, words: $0.1) })
+        MoneyFactRows(facts: emailFacts(e))
         if e.talk.isEmpty {
             words(e.text.isEmpty ? "Nothing written yet." : e.text)
         } else {
@@ -391,11 +401,16 @@ struct MoneyTestCard: View {
 
 struct MoneyArmLine: View {
     let a: MoneyTried.Test.Arm
+    private var came: String {
+        if a.sent == 0 { return "None sent" }
+        let wrote = "\(a.replied) of \(a.sent) wrote back"
+        return a.good > 0 ? wrote + ", \(a.good) good" : wrote
+    }
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(a.name).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
             Spacer(minLength: 8)
-            Text(a.sent == 0 ? "None sent" : "\(a.replied) of \(a.sent) wrote back" + (a.good > 0 ? ", \(a.good) good" : "")).font(.nx(.subheadline)).foregroundStyle(Kit.muted).monospacedDigit()
+            Text(came).font(.nx(.subheadline)).foregroundStyle(Kit.muted).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }
