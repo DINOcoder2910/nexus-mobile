@@ -137,6 +137,7 @@ final class SourceCardsPadTests: XCTestCase {
         let back = app.buttons["book-to-board"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 15), "the book didn't open over the board")
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "the reader isn't there")
+        XCTAssertTrue(app.buttons["book-contents"].firstMatch.waitForExistence(timeout: 10), "the reader has no buttons")
         sleep(3)
         shot("pad-sources-book")
         back.tap()

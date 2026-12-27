@@ -50,8 +50,13 @@ final class BoardWayPadTests: XCTestCase {
     }
     func zoomOut() {
         // on a card: a pinch in starts at its element's corners, and the window's lie on the bars, which leaves the board one finger
+        let was = card("Redox").frame
         card("Redox").pinch(withScale: 0.3, velocity: -2)
         sleep(1)
+        let now = card("Redox").frame
+        XCTAssertLessThan(now.width, was.width * 0.6, "it didn't zoom out")
+        XCTAssertEqual(now.midX, was.midX, accuracy: 24, "the board slid sideways from under the fingers")
+        XCTAssertEqual(now.midY, was.midY, accuracy: 24, "the board slid up or down from under the fingers")
     }
     func drag(_ c: XCUIElement, _ x: CGFloat, _ y: CGFloat, by d: CGVector) {
         let from = c.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))

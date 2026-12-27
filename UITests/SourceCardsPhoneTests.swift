@@ -75,6 +75,7 @@ final class SourceCardsPhoneTests: XCTestCase {
         press(book, "the book")
         let back = app.buttons["book-to-board"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 15), "the book didn't open over the board")
+        XCTAssertTrue(app.buttons["book-contents"].firstMatch.waitForExistence(timeout: 15), "the reader has no buttons")
         sleep(2)
         shot("phone-sources-book")
         back.tap()

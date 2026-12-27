@@ -52,7 +52,7 @@ struct TaskViewsMenu: View {
     /// the saved views as the folder has them now (the Second screen's menu asks too)
     static func saved(_ folder: URL) async -> [TaskView] {
         let url = folder.appendingPathComponent(TaskViewsFile.path)
-        return TaskViewsFile.list(await Task.detached(priority: .utility) { try? FolderAccess.read(url) }.value)
+        return await Task.detached(priority: .utility) { TaskViewsFile.list(try? FolderAccess.read(url)) }.value
     }
 
     private func load() async {

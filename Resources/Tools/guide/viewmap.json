@@ -1951,6 +1951,10 @@
       "label": "Practice"
      },
      {
+      "to": "page/QueriesView",
+      "label": "Queries"
+     },
+     {
       "to": "page/QueryPersonView",
       "label": "Query Person"
      },
@@ -5814,6 +5818,30 @@
     ]
    },
    {
+    "id": "page/QueriesView",
+    "label": "A class › Queries",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Queries"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueriesView.swift"
+    ]
+   },
+   {
     "id": "page/QueryPersonView",
     "label": "Query Person (over A class)",
     "group": "Opened over a page",
@@ -5831,6 +5859,7 @@
      }
     ],
     "from": [
+     "page/QueriesView",
      "screen/subject"
     ],
     "files": [
@@ -9015,6 +9044,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/QueriesView",
+      "label": "Queries"
      },
      {
       "to": "page/QueryPersonView",
@@ -12944,6 +12977,31 @@
     ]
    },
    {
+    "id": "page/QueriesView",
+    "label": "A class › Queries",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Queries"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueriesView.swift"
+    ]
+   },
+   {
     "id": "page/QueryPersonView",
     "label": "Query Person (over A class)",
     "group": "Opened over a page",
@@ -12962,6 +13020,7 @@
      }
     ],
     "from": [
+     "page/QueriesView",
      "screen/subject"
     ],
     "files": [

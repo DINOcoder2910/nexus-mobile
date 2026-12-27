@@ -90,6 +90,15 @@ public struct BarLayout: Codable, Equatable, Sendable {
         return out
     }
 
+    /// What the board's name keeps of the top row: a long one is shortened in its middle, and this much is enough to know it by.
+    public static let nameRoom = 110.0
+
+    /// What is left of a top row `row` wide for his buttons: beside `lead` (Close, Sidebar, the page arrows), the ⋯, the board's
+    /// name where it shows, and the Draw, Insert, View switch (`modes` wide; nil: none).
+    public static func room(row: Double, lead: Double, name: Bool = false, modes: Double? = nil) -> Double {
+        row - lead - 44 - (name ? nameRoom : 0) - (modes.map { $0 + 16 } ?? 0)
+    }
+
     /// How many of the bar's buttons fit, in order, when each is `widths` wide and `room` is left: the rest go to the menu for now.
     public static func fitting(_ widths: [Double], room: Double) -> Int {
         var used = 0.0

@@ -105,6 +105,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// the page smart reading follows beside the board (BoardController+Reading.swift)
     var readingFollow: ReadingFollow?
     var zoomingNow: Bool { canvas.isZooming || canvas.isZoomBouncing || canvas.pinchGestureRecognizer?.state == .changed || canvas.pinchGestureRecognizer?.state == .began }
+    /// Two fingers are zooming (scrollViewWillBeginZooming to scrollViewDidEndZooming): the canvas's size waits for the end.
+    var pinching = false
     var didFirstLayout = false
     /// Where showStart put a question asked for (`focus`), at what width: while the view is still as it put it, a new width (the
     /// sidebar going, a turn) fits the question to it again, instead of leaving it where the old width had it.
@@ -661,6 +663,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     // MARK: scroll, zoom, growing
 
     func updateContentSize(_ bounds: CGRect? = nil) {
+        // Not in the middle of a pinch (each new % on the zoom pill lays the board out, which comes here): below about 75% the least
+        // height is more than the zoomed one, and set then it slid the board up from under the fingers, off the screen (Dec 27).
+        // The end of the pinch sets it.
+        if pinching, zoomingNow { return }
         let z = canvas.zoomScale
         let b = bounds ?? contentBounds() ?? CGRect(x: 0, y: 0, width: 1, height: 1)
         let w = max(b.maxX + offset.x + 1400, view.bounds.width / z)
@@ -671,6 +677,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         if abs(canvas.contentSize.width - target.width) > 1 || abs(canvas.contentSize.height - target.height) > 1 {
             canvas.contentSize = target
         }
+        if canvas.contentInset != .zero { canvas.contentInset = .zero }
     }
 
     /// The part of the board on screen (board units).
@@ -698,6 +705,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             lastZoomLabel = zl
             title = page.isEmpty ? boardName : boardName + " · " + page
             bar.updatePills()
+            bar.fitPills()
         }
         writing?.place()
         cardsFollowView()
@@ -724,7 +732,13 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow(); runSeen(); contentsLook() }
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { markschemeFollow() }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { syncWorld(); showSelection() }
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+        pinching = true
+        // room past the end while it lasts, so that a small board zoomed far out stays under the fingers (updateContentSize takes it away)
+        canvas.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: canvas.bounds.height * 2, right: canvas.bounds.width)
+    }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        pinching = false
         if growAfterZoom { growAfterZoom = false; growIfNeeded() }
         updateContentSize()
         syncWorld()

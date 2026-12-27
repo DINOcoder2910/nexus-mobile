@@ -79,8 +79,9 @@ public enum Queries {
         public var followedAt: Double = 0
         /// nil when it was a call, or he hasn't
         public var followedBy: Channel?
-        /// when they last wrote (ms)
+        /// when they last wrote (ms), and when they first did
         public var heard: Double = 0
+        public var wrote: Double = 0
         /// the log: mails, marks and calls, oldest first
         public var lines: [Line] = []
         public var drafts: [Channel: Draft] = [:]
@@ -185,6 +186,7 @@ public enum Queries {
         p.ask = text("ask")
         p.status = Status(rawValue: text("status")) ?? .new
         p.heard = v["heard"]?.number ?? v["at"]?.number ?? 0
+        p.wrote = v["at"]?.number ?? 0
         p.followedAt = v["followed"]?["at"]?.number ?? 0
         p.followedBy = Channel(rawValue: v["followed"]?["channel"]?.string ?? "")
         p.contacts = (v["contacts"]?.array ?? []).compactMap { c in
