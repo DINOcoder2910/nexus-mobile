@@ -68,7 +68,7 @@ public struct ReminderEvent: Equatable {
 }
 
 public struct Reminder: Equatable {
-    public enum Kind: String { case deadline, plan, event, install, remind }
+    public enum Kind: String { case deadline, plan, event, install, remind, paying }
     /// Stable for the same notice, so scheduling again replaces it instead of adding one.
     public var id: String
     public var kind: Kind

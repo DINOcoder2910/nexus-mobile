@@ -7,6 +7,8 @@ import NexusCore
 /// ideas waiting for Claude to weigh, what came in (MoneyIn.swift), and the brands. Done logs the step in Money ideas. The morning money run (the laptop's daily run
 /// through the connector) weighs, fills next steps and marks Reviewed.
 struct MoneyView: View {
+    /// the streams, or What I pay for (MoneyParts.swift)
+    @State var part = Part.streams
     @Environment(NexusStore.self) private var store
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var still
@@ -31,6 +33,13 @@ struct MoneyView: View {
     private var wide: Bool { width >= 720 && !type.isAccessibilitySize }
 
     var body: some View {
+        switch part {
+        case .streams: streamsPage
+        case .paying: PayingView(part: $part).navigationTitle("Money")
+        }
+    }
+
+    private var streamsPage: some View {
         ScrollViewReader { proxy in
             if ready { page(proxy) } else { start }
         }
@@ -49,6 +58,7 @@ struct MoneyView: View {
     /// nothing to list yet: a file that can't be read, no project, or not set up
     private var start: some View {
         List {
+            Section { MoneyPartSwitch(part: $part).bareRow() }
             if !loaded {
                 EmptyView()
             } else if let file = v?["broken"]?.string {
@@ -76,8 +86,10 @@ struct MoneyView: View {
     /// The streams are the page's table; what to do now stands over them, what came in, the ideas to weigh and the brands under them.
     private func page(_ proxy: ScrollViewProxy) -> some View {
         DataTable(spec, rows: rows, loaded: loaded) {
+            Section { MoneyPartSwitch(part: $part).bareRow() }
             hero(proxy)
         } lead: {
+            MoneyPartSwitch(part: $part)
             facts.padding(.horizontal, 4)
         } foot: {
             if let income { MoneyInSection(income: income, wide: wide) }
