@@ -15,9 +15,9 @@ struct HabitsStage: View {
 
     var body: some View {
         let parts: [HabitBoard.Part] = HabitBoard.groups(board)
-        let cell: CGFloat = (narrow ? 98 : 124) * max(1, type)
+        let cell: CGFloat = (narrow ? 98 : 116) * max(1, type)
         let rows = HabitStage.rows(parts.map(\.habits.count), width: Double(width - 2 * inset), cell: Double(cell), gap: 20)
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: 14) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(alignment: .top, spacing: 20) {
                     ForEach(row, id: \.part) { b in part(parts[b.part], b) }
@@ -25,8 +25,8 @@ struct HabitsStage: View {
             }
         }
         .padding(.horizontal, inset)
-        .padding(.top, 20)
-        .padding(.bottom, 24)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
         .frame(width: width)
         .background { HabitWarmth(full: HabitBoard.full(board)) }
         .accessibilityElement(children: .contain)
@@ -35,14 +35,14 @@ struct HabitsStage: View {
 
     private func part(_ p: HabitBoard.Part, _ b: HabitStage.Block) -> some View {
         let one: CGFloat = min(190, CGFloat(b.width) / CGFloat(b.columns))
-        return VStack(spacing: 14) {
+        return VStack(spacing: 8) {
             Text(p.label).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
                 .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 22) {
+            VStack(spacing: 12) {
                 ForEach(HabitStage.lines(p.habits.count, columns: b.columns), id: \.lowerBound) { line in
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(p.habits[line]) { h in
-                            HabitToday(h: h, ring: narrow ? 82 : 96, acts: acts).frame(width: one)
+                            HabitToday(h: h, ring: narrow ? 60 : 68, acts: acts).frame(width: one)
                         }
                     }
                 }
@@ -79,10 +79,10 @@ struct HabitToday: View {
     private var slipped: Bool { h.avoid && h.value > 0 && !off }
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 1) {
             press.opacity(off ? 0.5 : 1)
             Text(h.name).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink).opacity(off ? 0.5 : 1)
-                .padding(.top, 8)
+                .padding(.top, 3)
             Text(HabitBoard.now(h)).font(.nx(.subheadline)).foregroundStyle(slipped ? Theme.late : Kit.muted).monospacedDigit()
                 .accessibilityIdentifier("habit-sub-\(h.id)")
             if !HabitBoard.more(h).isEmpty {
@@ -102,7 +102,7 @@ struct HabitToday: View {
     private var more: some View {
         Menu { HabitMenu(h: h, acts: acts) } label: {
             Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)).foregroundStyle(Kit.muted)
-                .frame(width: 34, height: 34).contentShape(Rectangle())
+                .frame(width: 34, height: 34).contentShape(Rectangle().inset(by: -5))
         }
         .accessibilityLabel("More for \(h.name)")
         .accessibilityIdentifier("habit-more-\(h.id)")

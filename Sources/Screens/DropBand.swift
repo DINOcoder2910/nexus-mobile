@@ -16,7 +16,7 @@ struct DropBand<Choices: View>: View {
     @State private var width: CGFloat = 0
 
     private var stacked: Bool { width > 0 ? width < 640 : Device.isPhone }
-    private var tall: CGFloat { stacked ? 336 : 250 }
+    private var tall: CGFloat { stacked ? 246 : 170 }
     private var hub: (x: Double, y: Double) { DropMap.hub(stacked: stacked) }
     private var records: [DropItem] { items.compactMap(\.record) }
     private var standing: [DropMap.Standing] { DropMap.standing(records, unopened: unopened, iPhone: Device.isPhone, stacked: stacked) }
@@ -24,7 +24,7 @@ struct DropBand<Choices: View>: View {
 
     var body: some View {
         Group {
-            if type.isAccessibilitySize { plain } else { map }
+            if type > .xLarge { plain } else { map }
         }
         .frame(maxWidth: .infinity)
         .background(Theme.accent.opacity(over ? 0.2 : 0.1))
@@ -67,9 +67,9 @@ struct DropBand<Choices: View>: View {
 
     /// a device's own picture stands on one line with the others', its name and what it sent under it
     private func device(_ s: DropMap.Standing) -> some View {
-        let foot: CGFloat = stacked ? 70 : 168
+        let foot: CGFloat = stacked ? 60 : 106
         let across: CGFloat = stacked ? width * 0.31 : 120
-        return VStack(spacing: 8) {
+        return VStack(spacing: stacked ? 4 : 6) {
             DropDevice(shape: s.place.shape, small: stacked, news: s.news > 0).frame(height: foot, alignment: .bottom)
             VStack(spacing: 1) {
                 Text(s.place.name).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
@@ -113,10 +113,10 @@ struct DropBand<Choices: View>: View {
     /// this device: an iPad on its side with room, else the top of the device rising from the band's foot
     private var here: some View {
         let w: CGFloat = stacked ? min(220, width * 0.56) : 244
-        let top: CGFloat = stacked ? 186 : 16
-        let h: CGFloat = stacked ? 260 : 152
-        return VStack(spacing: 8) {
-            VStack(spacing: 8) { screen }
+        let top: CGFloat = stacked ? 138 : 10
+        let h: CGFloat = stacked ? 260 : 102
+        return VStack(spacing: 6) {
+            VStack(spacing: 6) { screen }
                 .frame(width: w - 16, height: stacked ? tall - top - 8 : h - 16)
                 .frame(width: w, height: h, alignment: stacked ? .top : .center)
                 .padding(.top, stacked ? 8 : 0)
@@ -144,8 +144,10 @@ struct DropBand<Choices: View>: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("drop-here")
         } else {
-            Image(systemName: "paperplane.fill").font(.nx(.title3)).foregroundStyle(Theme.accent).accessibilityHidden(true)
-            Text(over ? "Let go to send" : "Drop files here").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.8)
+            HStack(spacing: 7) {
+                Image(systemName: "paperplane.fill").font(.nx(.callout)).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                Text(over ? "Let go to send" : "Drop files here").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.8)
+            }
         }
         choose
     }
@@ -163,7 +165,7 @@ struct DropBand<Choices: View>: View {
         .accessibilityIdentifier("drop-choose")
     }
 
-    // MARK: in words, at the largest text sizes
+    // MARK: in words, at the larger text sizes (the picture is too low for them)
 
     private var plain: some View {
         VStack(alignment: .leading, spacing: 14) {

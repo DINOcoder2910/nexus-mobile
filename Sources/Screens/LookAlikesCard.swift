@@ -46,21 +46,21 @@ struct LookAlikesCard: View {
     }
 
     private func pair(_ p: Pair, more: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { head(more); Spacer(minLength: 8); buttons(p) }
                 VStack(alignment: .leading, spacing: 8) { head(more); buttons(p) }
             }
             ForEach([p.a, p.b]) { t in
                 TaskRow(task: t, swipes: .none, testId: "look-alike-task")
-                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .padding(.horizontal, 10).padding(.vertical, Device.isPhone ? 2 : 0)
                     .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
             }
             Text("Merged it will have: " + will(p))
                 .font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
                 .accessibilityIdentifier("look-alike-will")
         }
-        .padding(12)
+        .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
         // a container's id is taken by everything inside it unless it contains them (docs/ci-lessons.md)
         .accessibilityElement(children: .contain)
