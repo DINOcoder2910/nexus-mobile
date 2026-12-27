@@ -253,7 +253,7 @@ struct TasksView: View {
     private func header(_ p: Planning) -> some View {
         let all = count(p, .all), dl = count(p, .deadlines), sl = count(p, .slipped), wt = count(p, .waiting)
         let hiddenAll = TaskLenses.count(p, .all) - all
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center) {
                 Text(lens == .someday ? "Someday" : "Tasks").font(.nx(size: Device.isPhone ? 28 : 32, .bold, display: true)).foregroundStyle(Kit.ink)
                 Spacer()

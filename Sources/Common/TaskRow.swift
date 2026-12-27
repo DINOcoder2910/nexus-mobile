@@ -172,8 +172,8 @@ struct TaskRow: View {
                     if let pr = store.planning.progress(task), !stepsOpen { stepsBar(pr) }
                     if let below { below }
                 }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
                 .background(Kit.page, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(inline ? color.opacity(0.45) : Kit.line, lineWidth: inline ? 1.5 : 1))
                 .shadow(color: .black.opacity(0.04), radius: 2, y: 1)
