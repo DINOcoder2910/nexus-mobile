@@ -39,6 +39,8 @@ struct NexusMobileApp: App {
                 .tint(Theme.accent)
                 // text that names no style of its own is the kit's body type
                 .font(.nx(.body))
+                // Normal or Compact (Kit/LayoutMode.swift), for every page and sheet
+                .layoutSpacing()
         }
         .onChange(of: phase) { _, now in appPhase(now) }
         // iOS wakes the app now and then: sync once, read the folder, and give iOS the reminders again
