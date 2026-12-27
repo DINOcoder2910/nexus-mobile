@@ -154,7 +154,9 @@ class MoneyPadTests: XCTestCase {
         app.buttons["table-view-open"].firstMatch.tap()
         XCTAssertTrue(el("money-stream-resale").waitForNonExistence(timeout: 6), "a cut stream is under Current")
         app.addTableCondition("tier", "table-option-watch", phone: phone)
-        XCTAssertTrue(el("money-stream-diagrams").waitForExistence(timeout: 6), "the Watch streams aren't listed")
+        // (on the iPhone the second row waits under the tab bar: the list has only the rows near the screen)
+        let watch = el("money-stream-diagrams")
+        XCTAssertTrue(phone ? down(to: watch) : watch.waitForExistence(timeout: 6), "the Watch streams aren't listed")
         XCTAssertFalse(el("money-stream-market-app").exists, "a Check first stream is listed under Watch")
         shot("table-2-watch")
         guard !phone else { return }
@@ -181,9 +183,11 @@ class MoneyPadTests: XCTestCase {
         return e.exists
     }
 
+    /// clear of the title bar too: it is glass, so what lies under it says it can be tapped, and the tap goes to the bar
     func up(to e: XCUIElement) -> Bool {
+        let bar = app.navigationBars["Money"].firstMatch
         for _ in 0..<8 {
-            if e.waitForExistence(timeout: 2) && e.isHittable { return true }
+            if e.waitForExistence(timeout: 2) && e.isHittable && (!bar.exists || e.frame.minY >= bar.frame.maxY) { return true }
             page().swipeDown(velocity: .slow)
         }
         return e.exists
