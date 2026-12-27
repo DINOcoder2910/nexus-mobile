@@ -7,7 +7,7 @@ import NexusCore
 /// Browser keeps no downloads, so there is none for them.
 struct BrowserLibrary: View {
     enum Page: String, CaseIterable, Identifiable {
-        case history, bookmarks, highlights, later
+        case history, bookmarks, highlights, later, alerts
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -15,6 +15,7 @@ struct BrowserLibrary: View {
             case .bookmarks: return "Bookmarks"
             case .highlights: return "Highlights"
             case .later: return "Read later"
+            case .alerts: return "Page alerts"
             }
         }
         var icon: String {
@@ -23,6 +24,7 @@ struct BrowserLibrary: View {
             case .bookmarks: return "bookmark"
             case .highlights: return "highlighter"
             case .later: return "text.badge.plus"
+            case .alerts: return "bell"
             }
         }
     }
@@ -112,6 +114,7 @@ struct BrowserLibrary: View {
         case .bookmarks: return n(lists.bookmarks.count, "bookmark")
         case .highlights: return n(lists.highlights.count, "highlight")
         case .later: return "\(n(lists.kept.count, "page")), readable offline"
+        case .alerts: return n(PageAlertsModel.shared.items.count, "page alert")
         }
     }
 
@@ -158,6 +161,7 @@ struct BrowserLibrary: View {
         case .bookmarks: bookmarkFolders
         case .highlights: highlightDays
         case .later: laterDays
+        case .alerts: alertRows
         }
     }
 
@@ -382,6 +386,13 @@ struct BrowserLibrary: View {
                 .kitSurface()
             }
         }
+    }
+
+    // MARK: Page alerts
+
+    @ViewBuilder private var alertRows: some View {
+        if PageAlertRows.found(PageAlertsModel.shared.items, query).isEmpty { nothing("A page's ⋯ › Tell me when this changes… puts it here.") }
+        else { PageAlertRows(query: query, open: open) }
     }
 
     private func laterRow(_ k: WebLists.Kept) -> some View {

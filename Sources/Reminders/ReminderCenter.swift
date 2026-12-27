@@ -50,6 +50,7 @@ final class ReminderCenter {
         // a tapped notice opens its task in the window in front (an event's: the Calendar); Done ticks it, Snooze tells it again
         delegate.onTap = { id in WindowRouter.shared.openTask = id }
         delegate.onCalendar = { WindowRouter.shared.link = URL(string: "nexus://calendar") }
+        delegate.onPage = { link in WindowRouter.shared.link = PageAlerts.tap(link) }
         delegate.onNotices = { WindowRouter.shared.link = URL(string: "nexus://notices") }
         delegate.onDone = { [weak self] id in
             guard let store = self?.store, let t = store.task(id), !t.isDone(on: store.today) else { return }
@@ -143,6 +144,7 @@ final class ReminderCenter {
                 // a focus mode that will be on then and doesn't let it through: it still comes, quietly (no sound, no banner)
                 let quiet = ReminderCenter.holds(made, folder: folder, calendar: c)
                 ReminderCenter.tellClaude(folder: folder, now: now)
+                if rules.pages { ReminderCenter.tellPages(folder: folder, now: now) }
                 return (made, quiet)
             }.value
             guard mine == self.planRound else { return }
@@ -284,6 +286,36 @@ final class ReminderCenter {
         }
     }
 
+    /// What the computer at home found on the web pages he watches (`page-alerts/looks`, come by sync), told once on this device. A tap
+    /// opens the page. (Off the main thread, one at a time, as `tellClaude`.)
+    nonisolated static func tellPages(folder: URL, now: Date) {
+        tellLock.lock(); defer { tellLock.unlock() }
+        let d = UserDefaults.standard
+        let told: [String] = d.stringArray(forKey: "reminders.pagesTold") ?? []
+        let at: Double = now.timeIntervalSince1970 * 1000
+        guard !NoticeSeed.on, let v = try? SharedBackend.shared.call("pageAlerts", [], folder: folder) else { return }
+        let out = PageAlerts.notices(v, now: at, told: Set(told))
+        guard !out.isEmpty else { return }
+        d.set(Array((told + out.flatMap(\.keys)).suffix(800)), forKey: "reminders.pagesTold")
+        let item: JSONValue = .object([("at", .number(at)), ("kind", .string("page")), ("who", .string(""))])
+        let held = (try? SharedBackend.shared.call("focusHolds", [("items", .array([item]))], folder: folder))?["held"]?.array?.first?.string
+        for n in out {
+            let content = UNMutableNotificationContent()
+            content.title = n.title
+            content.body = n.body
+            content.sound = .default
+            content.threadIdentifier = "page"
+            content.userInfo = ["page": n.link]
+            if let held {
+                content.interruptionLevel = .passive
+                content.sound = nil
+                content.subtitle = "Waited: \(held) is on"
+            }
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: n.id, content: content, trigger: nil))
+            NoticeBook.shared.told(NoticeEntry(nid: n.id, at: at, kind: "page", title: n.title, body: n.body, held: held, link: n.link))
+        }
+    }
+
     /// Snooze pressed in Notifications: the notice again in ten minutes, as Snooze on the notification itself makes it.
     static func snooze(_ n: NoticeEntry) async throws -> NoticeEntry {
         let later: Date = NoticeSeed.now.addingTimeInterval(600)
@@ -349,6 +381,7 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
     var onTimer: (@MainActor (String) -> Void)?
     var onCalendar: (@MainActor () -> Void)?
     var onNotices: (@MainActor () -> Void)?
+    var onPage: (@MainActor (String) -> Void)?
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
@@ -369,6 +402,7 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
         if response.actionIdentifier == Self.timer, let id = info["timer"] as? String { await MainActor.run { onTimer?(id) }; return }
         if info["event"] as? Bool == true { await MainActor.run { onCalendar?() }; return }
         if info["notices"] as? Bool == true { await MainActor.run { onNotices?() }; return }
+        if let link = info["page"] as? String { await MainActor.run { onPage?(link) }; return }
         guard let id = info["task"] as? String else { return }
         if response.actionIdentifier == Self.done {
             await MainActor.run { onDone?(id) }

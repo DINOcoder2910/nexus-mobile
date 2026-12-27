@@ -20,9 +20,12 @@ public struct NoticeEntry: Codable, Equatable, Identifiable, Sendable {
     public var acted: String?
     /// who planned it, so planning again replaces only its own: plan, timer, snooze, once
     public var source: String
+    /// what pressing it opens, when its kind alone doesn't say (a page alert's page)
+    public var link: String?
 
     public init(nid: String, at: Double, kind: String, title: String, body: String = "", tasks: [String] = [], held: String? = nil,
-                source: String = "once", actions: [String]? = nil, sticky: Bool? = nil, acted: String? = nil) {
+                source: String = "once", actions: [String]? = nil, sticky: Bool? = nil, acted: String? = nil,
+                link: String? = nil) {
         self.id = "\(nid)@\(Int(at / 1000))"
         self.nid = nid
         self.at = at
@@ -35,6 +38,7 @@ public struct NoticeEntry: Codable, Equatable, Identifiable, Sendable {
         self.actions = actions ?? Self.actions(kind: kind, tasks: tasks.count)
         self.sticky = sticky ?? ["event", "remind", "message", "call"].contains(kind)
         self.acted = acted
+        self.link = link
     }
 
     /// The laptop's buttons for each kind (notices.rs `actions`), for the kinds this device tells.
@@ -54,7 +58,7 @@ public struct NoticeEntry: Codable, Equatable, Identifiable, Sendable {
     public func again(at: Double) -> NoticeEntry {
         let base: String = nid.replacingOccurrences(of: ":snooze", with: "")
         return NoticeEntry(nid: base + ":snooze", at: at, kind: kind, title: title, body: body, tasks: tasks, held: held, source: "snooze",
-                           actions: actions, sticky: sticky)
+                           actions: actions, sticky: sticky, link: link)
     }
 }
 

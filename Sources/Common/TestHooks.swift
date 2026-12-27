@@ -472,6 +472,7 @@ enum TestHooks {
         if let d = try? JSONSerialization.data(withJSONObject: duo, options: [.prettyPrinted, .sortedKeys]) {
             try? FolderAccess.writeData(root.appendingPathComponent(DeviceLink.filePath("Duo")), d)
         }
+        if PageAlertTest.on { PageAlertTest.seed(root) } else { try? FileManager.default.removeItem(at: root.appendingPathComponent("page-alerts")) }
         store.reload()
     }
 

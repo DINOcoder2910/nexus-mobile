@@ -139,6 +139,7 @@ struct NoticesScreen: View {
         case "claude", "sweep": openClaude()
         case "timer": go("nexus://screen/time")
         case "live": go("nexus://recordings")
+        case "page": if let u = PageAlerts.tap(n.link ?? PageAlerts.listLink) { openURL(u) }
         default:
             if n.tasks.count > 1 { go("nexus://today"); return }
             guard let id = n.tasks.first else { return }
