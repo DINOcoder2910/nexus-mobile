@@ -11,6 +11,7 @@ struct StudioFilmView: View {
     @State private var model: StudioModel
     @State private var zoom: CGFloat = 1
     @State private var full = false
+    @State private var languages = false
     @State private var typing: StudioTyping = .new
     @FocusState private var focused: Bool
 
@@ -69,7 +70,7 @@ struct StudioFilmView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         screen(film).frame(maxWidth: .infinity).frame(height: height(film, size))
-                        controls(film)
+                        controls(film, wide: false)
                         StudioComments(model: model, typing: $typing, focus: $focused).padding(.horizontal, 16).padding(.top, 8)
                     }
                     .padding(.bottom, 16)
@@ -98,7 +99,7 @@ struct StudioFilmView: View {
     private func beside(_ film: StudioFilm, _ size: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             screen(film).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 16).padding(.top, 8)
-            controls(film)
+            controls(film, wide: true)
         }
         .padding(.bottom, 12)
     }
@@ -125,9 +126,11 @@ struct StudioFilmView: View {
 
     // MARK: under the film
 
-    private func controls(_ film: StudioFilm) -> some View {
+    private func controls(_ film: StudioFilm, wide: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            StudioTransport(model: model, film: film, full: $full).padding(.horizontal, 12)
+            StudioTransport(model: model, film: film, full: $full, languages: wide ? $languages : nil).padding(.horizontal, 12)
+            // (on the iPhone the time and the keys fill their line)
+            if !wide { StudioTongueButton(model: model, shown: $languages).padding(.horizontal, 12) }
             StudioStrip(model: model, zoom: $zoom, dots: dots, onDot: { id in
                 if let n = model.entry?.notes.notes.first(where: { $0.id == id }) { model.go(to: n) }
             })
@@ -252,7 +255,7 @@ struct StudioFilmView: View {
             Button("Split") { model.split() }.keyboardShortcut("b", modifiers: .command)
             Button("Remove") { if let p = model.pick { model.remove(p.id) } }.keyboardShortcut(.delete, modifiers: [])
         }
-        .disabled(focused || full || model.edit == nil)
+        .disabled(focused || full || languages || model.edit == nil)
         .opacity(0)
         .accessibilityHidden(true)
     }
@@ -339,6 +342,8 @@ private struct StudioTransport: View {
     let model: StudioModel
     let film: StudioFilm
     @Binding var full: Bool
+    /// the languages' button, where there is room for it here
+    let languages: Binding<Bool>?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -350,6 +355,7 @@ private struct StudioTransport: View {
                 .padding(.leading, 8)
                 .accessibilityIdentifier("studio-time")
             Spacer(minLength: 8)
+            if let languages { StudioTongueButton(model: model, shown: languages).padding(.trailing, 4) }
             key("arrow.up.left.and.arrow.down.right", "Full screen", "studio-full") { full = true }
         }
     }

@@ -39,6 +39,19 @@ public indirect enum PdfObj: Equatable, Sendable {
         return [0xFE, 0xFF] + s.utf16.flatMap { [UInt8($0 >> 8), UInt8($0 & 0xFF)] }
     }
 
+    /// A name's bytes as text: as UTF-8 when they are, else each byte over 0x7F as a character of its own that `nameBytes` turns back,
+    /// so a name some old program wrote in its own alphabet still fits the page's drawing, which uses the same bytes.
+    static func nameText(_ b: [UInt8]) -> String {
+        let s = String(decoding: b, as: UTF8.self)
+        if Array(s.utf8) == b { return s }
+        var out = String.UnicodeScalarView()
+        for c in b { out.append(Unicode.Scalar(c < 0x80 ? UInt32(c) : 0x10FF00 + UInt32(c)) ?? "?") }
+        return String(out)
+    }
+    static func nameBytes(_ s: String) -> [UInt8] {
+        s.unicodeScalars.flatMap { c -> [UInt8] in c.value >= 0x10FF80 ? [UInt8(c.value - 0x10FF00)] : Array(String(c).utf8) }
+    }
+
     /// the object written out as PDF
     public func write() -> String {
         switch self {
@@ -46,9 +59,10 @@ public indirect enum PdfObj: Equatable, Sendable {
         case .bool(let b): return b ? "true" : "false"
         case .num(let n):
             if n == n.rounded(), abs(n) < 1e15 { return String(Int64(n)) }
-            var s = String(format: "%.4f", n)
+            var s = String(format: "%.10f", n)
             while s.hasSuffix("0") { s.removeLast() }
-            return s
+            if s.hasSuffix(".") { s.removeLast() }
+            return s == "-0" ? "0" : s
         case .str(let b):
             if b.allSatisfy({ $0 >= 0x20 && $0 < 0x7F }) {
                 var s = "("
@@ -58,7 +72,7 @@ public indirect enum PdfObj: Equatable, Sendable {
             return "<" + b.map { String(format: "%02X", $0) }.joined() + ">"
         case .name(let n):
             var s = "/"
-            for c in n.utf8 {
+            for c in PdfObj.nameBytes(n) {
                 if c < 0x21 || c > 0x7E || "#()<>[]{}/%".utf8.contains(c) { s += String(format: "#%02X", c) } else { s += String(UnicodeScalar(c)) }
             }
             return s
@@ -155,7 +169,7 @@ public struct PdfParser {
                 if raw[k] == 0x23, k + 2 < raw.count, let v = UInt8(String(decoding: raw[k + 1...k + 2], as: UTF8.self), radix: 16) { out.append(v); k += 3 } else { out.append(raw[k]); k += 1 }
             }
             raw = out
-            return .name(String(decoding: raw, as: UTF8.self))
+            return .name(PdfObj.nameText(raw))
         }
         if c == 0x3E || c == 0x5D || c == 0x29 || c == 0x7B || c == 0x7D { i += 1; return value() }
         let w = word()
@@ -206,41 +220,22 @@ public struct PdfParser {
 }
 
 /// A PDF's objects found by looking for "n g obj" (the last one of a number wins, as an incremental update's does); objects packed
-/// into object streams are not seen, which is fine for the files PDFKit writes.
+/// into object streams are not seen, which is fine for the files PDFKit writes (`init(whole:)` in PdfWhole.swift sees them too).
 public struct PdfRawFile {
     public let bytes: [UInt8]
-    public private(set) var offsets: [Int: (gen: Int, at: Int)] = [:]
-    public private(set) var trailer = PdfDict()
+    public internal(set) var offsets: [Int: (gen: Int, at: Int)] = [:]
+    public internal(set) var trailer = PdfDict()
     public private(set) var lastXref = 0
     public private(set) var xrefIsStream = false
+    /// the objects packed into object streams, when it was read with `init(whole:)`: which unpacked stream, and where in it
+    var packed: [Int: (pack: Int, at: Int)] = [:]
+    var packs: [[UInt8]] = []
 
     public init?(_ bytes: [UInt8]) {
         self.bytes = bytes
         guard bytes.count > 8, bytes.starts(with: Array("%PDF".utf8)) else { return nil }
-        // every "n g obj" that starts a line
-        var k = 0
         let n = bytes.count
-        while k < n - 4 {
-            if bytes[k] == 0x6F, bytes[k + 1] == 0x62, bytes[k + 2] == 0x6A, k > 4 {
-                // walk back over "g " and "n "
-                var j = k - 1
-                while j > 0, bytes[j] == 0x20 { j -= 1 }
-                let gEnd = j + 1
-                while j > 0, (0x30...0x39).contains(bytes[j]) { j -= 1 }
-                let gStart = j + 1
-                if gStart < gEnd, bytes[j] == 0x20 {
-                    while j > 0, bytes[j] == 0x20 { j -= 1 }
-                    let nEnd = j + 1
-                    while j >= 0, (0x30...0x39).contains(bytes[j]) { if j == 0 { j = -1; break }; j -= 1 }
-                    let nStart = j + 1
-                    if nStart < nEnd, j < 0 || PdfParser.isWhite(bytes[j]) || bytes[j] == 0x3E,
-                       let num = Int(String(decoding: bytes[nStart..<nEnd], as: UTF8.self)), let gen = Int(String(decoding: bytes[gStart..<gEnd], as: UTF8.self)) {
-                        offsets[num] = (gen, k + 3)
-                    }
-                }
-                k += 3
-            } else { k += 1 }
-        }
+        for h in Self.heads(bytes) { offsets[h.num] = (h.gen, h.at) }
         // the last cross-reference section and its trailer
         if let sx = Self.lastIndex(of: Array("startxref".utf8), in: bytes) {
             var p = PdfParser(bytes, at: sx + 9)
@@ -267,6 +262,35 @@ public struct PdfRawFile {
         }
     }
 
+    /// every "n g obj" that starts a line, in the order they stand, and where each one's value starts
+    static func heads(_ bytes: [UInt8]) -> [(num: Int, gen: Int, at: Int)] {
+        var out: [(num: Int, gen: Int, at: Int)] = []
+        var k = 0
+        let n = bytes.count
+        while k < n - 4 {
+            if bytes[k] == 0x6F, bytes[k + 1] == 0x62, bytes[k + 2] == 0x6A, k > 4 {
+                // walk back over "g " and "n "
+                var j = k - 1
+                while j > 0, bytes[j] == 0x20 { j -= 1 }
+                let gEnd = j + 1
+                while j > 0, (0x30...0x39).contains(bytes[j]) { j -= 1 }
+                let gStart = j + 1
+                if gStart < gEnd, bytes[j] == 0x20 {
+                    while j > 0, bytes[j] == 0x20 { j -= 1 }
+                    let nEnd = j + 1
+                    while j >= 0, (0x30...0x39).contains(bytes[j]) { if j == 0 { j = -1; break }; j -= 1 }
+                    let nStart = j + 1
+                    if nStart < nEnd, j < 0 || PdfParser.isWhite(bytes[j]) || bytes[j] == 0x3E,
+                       let num = Int(String(decoding: bytes[nStart..<nEnd], as: UTF8.self)), let gen = Int(String(decoding: bytes[gStart..<gEnd], as: UTF8.self)) {
+                        out.append((num, gen, k + 3))
+                    }
+                }
+                k += 3
+            } else { k += 1 }
+        }
+        return out
+    }
+
     static func lastIndex(of needle: [UInt8], in hay: [UInt8]) -> Int? {
         guard hay.count >= needle.count else { return nil }
         var k = hay.count - needle.count
@@ -278,6 +302,10 @@ public struct PdfRawFile {
     }
 
     public func object(_ num: Int) -> PdfObj? {
+        if let k = packed[num] {
+            var p = PdfParser(packs[k.pack], at: k.at)
+            return p.value()
+        }
         guard let o = offsets[num] else { return nil }
         var p = PdfParser(bytes, at: o.at)
         return p.value()

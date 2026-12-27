@@ -1,0 +1,66 @@
+{
+  "about": "How one IA's two files become the page (docs/data-format.md \"IAs\"): which place each piece of feedback is in, what is counted, and in what order. ia.yaml is given here as JSON.",
+  "kinds": [
+    { "name": "Physics IA — torsional pendulum", "kind": "science" },
+    { "name": "Chemistry IA", "kind": "science" },
+    { "name": "Mathematcs AA HL IA", "kind": "maths" },
+    { "name": "Economics IA", "kind": "economics" },
+    { "name": "Spanish internal assessment", "kind": "other" },
+    { "name": "Paper binder", "kind": null },
+    { "name": "Extended Essay", "kind": null },
+    { "name": "Media trial", "kind": null }
+  ],
+  "views": [
+    {
+      "name": "teacher comments fall into to do, answered and settled; his own notes stay apart",
+      "ia": {
+        "docs": [{ "url": "https://docs.google.com/document/d/draft00001/edit", "label": "Draft", "main": true }],
+        "ticks": { "c4": "2026-12-20" },
+        "feedback": [
+          { "id": "f1", "who": "Ms Rivera", "from": "in person", "at": "2026-12-01", "part": "Conclusion", "text": "Say what the gradient means" },
+          { "id": "f2", "who": "Ms Rivera", "from": "WhatsApp", "at": "2026-11-30", "text": "Shorten the theory", "done": "2026-12-02" }
+        ]
+      },
+      "docs": {
+        "syncedAt": 1766000000000,
+        "docs": [
+          {
+            "id": "draft00001", "name": "IA draft", "modified": "2026-12-04T09:37:25Z", "words": 2229,
+            "parts": [{ "name": "1 Research design", "words": 1000 }, { "name": "2 Data", "words": 900 }, { "name": "3 Conclusion", "words": 329 }],
+            "sources": ["Homer, David. Physics. 2023."],
+            "comments": [
+              { "id": "c1", "who": "Ms Rivera", "mine": false, "at": "2026-11-29T08:00:00Z", "text": "Put the word count", "quote": "N/A", "part": "", "placed": true, "resolved": false, "replies": [] },
+              { "id": "c2", "who": "Ms Rivera", "mine": false, "at": "2026-11-29T09:00:00Z", "text": "SF", "quote": "0.1778", "part": "2 Data", "placed": true, "resolved": false, "replies": [{ "who": "Sam", "mine": true, "at": "2026-11-30T09:00:00Z", "text": "Fixed" }] },
+              { "id": "c3", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T09:00:00Z", "text": "Not clear", "quote": "xpos", "part": "", "placed": false, "resolved": false, "replies": [{ "who": "Sam", "mine": true, "at": "2026-10-09T09:00:00Z", "text": "Changed" }, { "who": "Ms Rivera", "mine": false, "at": "2026-10-10T09:00:00Z", "text": "Still not clear" }] },
+              { "id": "c4", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T10:00:00Z", "text": "Units?", "quote": "3.2", "part": "2 Data", "placed": true, "resolved": false, "replies": [] },
+              { "id": "c5", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T11:00:00Z", "text": "Check the list", "quote": "Variables", "part": "1 Research design", "placed": true, "resolved": true, "replies": [] },
+              { "id": "c6", "who": "Sam", "mine": true, "at": "2026-12-04T09:00:00Z", "text": "Add a photo", "quote": "A phone", "part": "1 Research design", "placed": true, "resolved": false, "replies": [] },
+              { "id": "c7", "who": "Sam", "mine": true, "at": "2026-11-20T09:00:00Z", "text": "Round these", "quote": "0.0416", "part": "2 Data", "placed": true, "resolved": true, "replies": [] },
+              { "id": "c8", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T12:00:00Z", "text": "Write this first", "quote": "This gauge", "part": "", "tab": "Draft 1", "placed": true, "resolved": false, "replies": [] }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "places": { "c1": "todo", "c2": "answered", "c3": "todo", "c4": "settled", "c5": "settled", "c6": "note", "c7": "note-settled", "c8": "todo", "f1": "todo", "f2": "settled" },
+        "counts": { "todo": 4, "answered": 1, "settled": 3, "notes": 1 },
+        "groups": [
+          { "part": "Before the first part", "ids": ["c1"] },
+          { "part": "3 Conclusion", "ids": ["f1"] },
+          { "part": "In the tab Draft 1", "ids": ["c8"] },
+          { "part": "Its words have changed since", "ids": ["c3"] }
+        ]
+      }
+    },
+    {
+      "name": "nothing linked yet: only what he added, with no part of the draft to go under",
+      "ia": { "feedback": [{ "id": "f1", "who": "Mr Lopez", "from": "in person", "at": "2026-12-01", "text": "Start with the data" }] },
+      "docs": null,
+      "expect": {
+        "places": { "f1": "todo" },
+        "counts": { "todo": 1, "answered": 0, "settled": 0, "notes": 0 },
+        "groups": [{ "part": "The whole IA", "ids": ["f1"] }]
+      }
+    }
+  ]
+}

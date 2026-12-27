@@ -81,7 +81,7 @@ extension BoardBar {
         let prev = icon("chevron.left", "Previous page", size: 14) { [weak b] in b?.goToSibling(-1) }
         prev.isEnabled = place.at > 1
         prev.accessibilityIdentifier = "board-page-prev"
-        let mid = UIButton(type: .system)
+        let mid = BarButton(type: .system)
         var c = UIButton.Configuration.plain()
         c.title = "\(place.at) of \(place.of)"
         c.baseForegroundColor = Kit.ui.muted
@@ -130,7 +130,9 @@ extension BoardBar {
         }
         // (not on a printout's board: its page and zoom pills and paper buttons fill the row, and the arrows pushed the zoom pill
         // off it, Dec 5 train 2 PdfZoomTests; its pages are still in the title menu and on ⌃⇟ / ⌃⇞)
-        if !folded && !tight && b.pdfs.isEmpty, let nav = pageArrows(b) {
+        if let q = questionRow(b) {
+            lead.addArrangedSubview(q)
+        } else if !folded && !tight && b.pdfs.isEmpty && BoardBarLayout.shared.now.noArrows != true, let nav = pageArrows(b) {
             nav.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
             lead.addArrangedSubview(nav)
         }
@@ -139,13 +141,15 @@ extension BoardBar {
         let trail = UIStackView()
         trail.axis = .horizontal
         trail.spacing = 0
-        if !readOnly {
-            trail.addArrangedSubview(icon("arrow.uturn.backward", "Undo") { [weak b] in b?.undo() })
-            trail.addArrangedSubview(icon("arrow.uturn.forward", "Redo") { [weak b] in b?.redo() })
-        }
-        b.extraBarButtons().forEach { trail.addArrangedSubview($0) }
+        // what he put on the bar, in his order, as far as it fits; the rest is in ⋯ (BoardBar+Layout.swift). At a question of the
+        // bank: Room to work first, and no page or zoom
+        fillTrail(trail, lead: lead, b)
         // tight (a pane beside): the board menu goes in "Draw ▾" with the name's menu, since the buttons fill the row
-        if !(tight && !readOnly && !folded) { trail.addArrangedSubview(menuButton("ellipsis.circle", "Board menu", b.boardMenu())) }
+        if b.run != nil || !(tight && !readOnly && !folded) {
+            let more = menuButton("ellipsis.circle", "Board menu", b.moreMenu())
+            more.accessibilityIdentifier = "board-more"
+            trail.addArrangedSubview(more)
+        }
 
         if folded {
             // B: one bar
@@ -169,7 +173,8 @@ extension BoardBar {
         // tight (a pane beside, about 600 points): no room for the name and the three-way switch beside the buttons, so
         // "Draw ▾" stands for both, as on the folded bar (its menu has the modes and the board's own menu)
         let short = tight && !readOnly
-        if !short {
+        if !short && b.run == nil {
+            titleButton.contentHorizontalAlignment = .leading
             titleButton.configuration = titleConfig(b)
             titleButton.menu = b.titleMenu()
             topRow.addArrangedSubview(titleButton)
@@ -181,16 +186,6 @@ extension BoardBar {
         let even = left.widthAnchor.constraint(equalTo: right.widthAnchor)
         even.priority = .init(200)
         even.isActive = true
-        // the page and zoom pills sit in the top row, so the row under it keeps its room for the tools, colours and sizes;
-        // when the bar is tight (a pane beside) they go to the right of the row under it instead
-        if !readOnly && !tight {
-            if !b.pdfs.isEmpty {
-                pagePill.menu = b.pageMenu()
-                trail.insertArrangedSubview(pagePill, at: 0)
-            }
-            zoomPill.menu = b.zoomMenu()
-            trail.insertArrangedSubview(zoomPill, at: b.pdfs.isEmpty ? 0 : 1)
-        }
         topRow.addArrangedSubview(trail)
 
         // the row under it
@@ -227,13 +222,12 @@ extension BoardBar {
             toolRow.addArrangedSubview(rowScroll)
             toolRow.addArrangedSubview(spacer())
         }
+        // the page and zoom pills sit in the top row, so the row under it keeps its room for the tools, colours and sizes;
+        // when the bar is tight (a pane beside) they go to the right of the row under it instead
         if tight {
-            if !b.pdfs.isEmpty {
-                pagePill.menu = b.pageMenu()
-                rightStack.addArrangedSubview(pagePill)
+            for id in BoardBarLayout.shared.now.top.on where id == "page" || id == "zoom" {
+                if let p = pill(id, b) { rightStack.addArrangedSubview(p) }
             }
-            zoomPill.menu = b.zoomMenu()
-            rightStack.addArrangedSubview(zoomPill)
         }
         rightStack.addArrangedSubview(icon("chevron.up", "Fold the bar") { [weak self] in self?.setFolded(true) })
         toolRow.addArrangedSubview(rightStack)
@@ -263,7 +257,7 @@ extension BoardBar {
     /// and size.
     func fillTools(_ b: BoardController) {
         let tools = BoardTools.shared
-        for t in BoardTool.allCases {
+        for t in BoardBarLayout.shared.tools(with: tools.tool) {
             let on = tools.tool == t
             let button = icon(t.symbol, t.title, selected: on) { [weak b] in b?.selectTool(t) }
             button.accessibilityIdentifier = "board-tool-" + t.rawValue
@@ -333,7 +327,7 @@ extension BoardBar {
         c.background.strokeWidth = 1
         c.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
         c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in var o = a; o.font = UIFont.nx(14, .semibold); return o }
-        let button = UIButton(configuration: c)
+        let button = BarButton(configuration: c)
         let modes = BarMode.allCases.map { m in
             UIAction(title: m.title, state: m == mode ? .on : .off) { [weak self] _ in self?.setMode(m) }
         }
@@ -342,7 +336,7 @@ extension BoardBar {
             UIMenu(title: b.boardName, options: .displayInline, children: b.titleMenu().children),
         ]
         // the tight bar's: the board menu too, as a submenu (its ⋯ has no room there)
-        if boardMenu { sections.append(UIMenu(options: .displayInline, children: [UIMenu(title: "Board menu", image: UIImage(systemName: "ellipsis.circle"), children: b.boardMenu().children)])) }
+        if boardMenu { sections.append(UIMenu(options: .displayInline, children: [UIMenu(title: "Board menu", image: UIImage(systemName: "ellipsis.circle"), children: b.moreMenu().children)])) }
         button.menu = UIMenu(children: sections)
         button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = "Bar: " + mode.title
@@ -366,7 +360,7 @@ extension BoardBar {
             c.title = a.title
             c.image = a.image
             // the menu's own action runs as the button's: menus here are built fresh each time, so nothing else holds it
-            let b = UIButton(configuration: c, primaryAction: a)
+            let b = BarButton(configuration: c, primaryAction: a)
             b.accessibilityLabel = a.title
             if a.state == .on { b.configuration?.background.backgroundColor = Kit.ui.accentWash; b.accessibilityTraits.insert(.selected) }
             return b
@@ -376,7 +370,7 @@ extension BoardBar {
             c.title = m.title
             c.image = m.image
             c.indicator = .popup
-            let b = UIButton(configuration: c)
+            let b = BarButton(configuration: c)
             b.menu = m
             b.showsMenuAsPrimaryAction = true
             b.accessibilityLabel = m.title
@@ -429,6 +423,9 @@ extension BoardBar {
         rowStack.addArrangedSubview(rowButton(UIAction(title: "Ruler", image: UIImage(systemName: "ruler"), state: b.canvas.isRulerActive ? .on : .off) { [weak b] _ in
             b?.toggleRuler()
         })!)
+        let edit = rowButton(UIAction(title: "Edit toolbar…", image: UIImage(systemName: "slider.horizontal.3")) { [weak b] _ in b?.editBar() })!
+        edit.accessibilityIdentifier = "view-edit-toolbar"
+        rowStack.addArrangedSubview(edit)
         rowStack.addArrangedSubview(rowButton(UIAction(title: "Quick ring", image: UIImage(systemName: "circle.circle"), state: QuickRingPrefs.on ? .on : .off) { [weak b] _ in
             QuickRingPrefs.on.toggle()
             b?.quickRingChanged()
@@ -484,7 +481,7 @@ final class ModePill: UIView {
             var c = UIButton.Configuration.plain()
             c.title = m.title
             c.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 14)
-            let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.pick(m) })
+            let b = BarButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.pick(m) })
             b.accessibilityLabel = m.title
             b.accessibilityIdentifier = "board-mode-" + m.title.lowercased()
             // keeps its word: the board's name gives way first (Nov 23: beside the markscheme it was squeezed to letters)

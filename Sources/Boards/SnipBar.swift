@@ -4,7 +4,7 @@ import NexusCore
 /// Snip anything to a live board (Dec 15 2026, Roadmap i6emuw0j; the laptop's src/board/SnipBar.tsx and backend snip.rs).
 /// Ctrl+Alt+S on the laptop clips part of its screen into a board of its own in `notebooks/Snips`; it opens here by itself
 /// (SnipArrival) and both write on it live. On a snip's board the scissors in the top row hold what to do with it, always with the
-/// writing on the picture: Share (the system's sheet: Copy, Save Image, Messages, WhatsApp, AirDrop), Copy as picture, Move to a
+/// writing on the picture: Translate (TranslateSheet, the words in it), Share (the system's sheet: Copy, Save Image, Messages, WhatsApp, AirDrop), Copy as picture, Move to a
 /// notebook, To the question bank (a subject's: Claude reads the question and files it, Dec 24 2026), and Sort it, which hands the picture to the one sorter (SortIt.run, as the Capture box's photos) to file it.
 extension BoardController {
     static let snipsFolder = "notebooks/Snips/"
@@ -24,9 +24,11 @@ extension BoardController {
         let bank = UIDeferredMenuElement.uncached { [weak self] done in self?.snipBankMenu(done) ?? done([]) }
         let sort = UIAction(title: "Sort it", subtitle: "Nexus's sorter files it where it belongs", image: UIImage(systemName: "sparkles")) { [weak self] _ in self?.sortSnip() }
         sort.accessibilityIdentifier = "snip-sort"
-        let b = extraButton("scissors", "Snip", tinted: true, menu: UIMenu(title: "Snip", children: [share, copy, move, bank, sort]))
+        let translate = UIAction(title: "Translate", subtitle: "The words in it, in another language", image: UIImage(systemName: "character.bubble")) { [weak self] _ in self?.translateSnip() }
+        translate.accessibilityIdentifier = "snip-translate"
+        let b = extraButton("scissors", "Snip", tinted: true, menu: UIMenu(title: "Snip", children: [share, copy, translate, move, bank, sort]))
         b.accessibilityIdentifier = "board-snip"
-        b.toolTip = "Snip: share it, copy it, move it, send its question to a question bank or sort it"
+        b.toolTip = "Snip: share it, copy it, translate it, move it, send its question to a question bank or sort it"
         return [b]
     }
 
@@ -53,6 +55,11 @@ extension BoardController {
         // 3 s, as the bank's note: 1.4 s was gone before a cold CI simulator came back from the menu's tap (train 16+17).
         // UI checks (-NexusTestSlowToast) keep it 12 s, as the Undo bar.
         toast("Copied as a picture", hold: ProcessInfo.processInfo.arguments.contains("-NexusTestSlowToast") ? 12 : 3)
+    }
+
+    func translateSnip() {
+        guard let img = snipPicture() else { return }
+        TranslateSheet.show(.picture(img), in: view.window, store: store ?? AppServices.store)
     }
 
     /// The notebooks to move it to: the ones moved into lately first, then every top-level notebook (Snips itself left out).

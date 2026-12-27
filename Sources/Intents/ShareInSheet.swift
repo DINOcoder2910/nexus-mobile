@@ -40,6 +40,9 @@ struct ShareInSheet: View {
     @State private var done: String?
     /// the notebook or place list pushed; emptied once one is picked, so the result shows (train 12, Dec 11: it stayed pushed)
     @State private var path: [String] = []
+    /// Make smaller's box, and the shared things that go on as their smaller files (Sources/Smaller)
+    @State private var smaller: SmallerAsk?
+    @State private var lighter: [UUID: URL] = [:]
 
     private struct Loaded: Identifiable {
         let id: UUID
@@ -51,7 +54,8 @@ struct ShareInSheet: View {
 
     private var loaded: [Loaded] {
         var out: [Loaded] = []
-        for it in share.items {
+        for var it in share.items {
+            if let u = lighter[it.id] { it.url = u; it.name = u.lastPathComponent }
             // a sound or a film stays in its file (an hour's voice memo is hundreds of MB): it goes to Recordings from there
             if Shared.isSound(typeId: it.type, name: it.name) { out.append(Loaded(id: it.id, item: it, data: Data(), kind: .sound, image: nil)); continue }
             guard let data = try? Data(contentsOf: it.url) else { continue }
@@ -74,6 +78,12 @@ struct ShareInSheet: View {
         return nil
     }
 
+    /// Shared words that aren't a link, for Translate.
+    private func plain(_ l: [Loaded]) -> String? {
+        for x in l { if case .text(let t) = x.kind { return t } }
+        return nil
+    }
+
     var body: some View {
         let l: [Loaded] = loaded
         let photo: Loaded? = l.first { $0.image != nil }
@@ -84,6 +94,7 @@ struct ShareInSheet: View {
                     ForEach(l) { x in row(x) }
                     if l.isEmpty { Text("Nothing Nexus can keep was shared.").foregroundStyle(Kit.muted) }
                 } header: { SectionTitle(title: l.count == 1 ? "Shared" : "Shared (\(l.count))") }
+                if done == nil { shrink }
                 if let done {
                     Section {
                         Label(done, systemImage: "checkmark.circle").accessibilityIdentifier("share-done")
@@ -107,6 +118,7 @@ struct ShareInSheet: View {
                             }
                             .accessibilityIdentifier("share-capture")
                         }
+                        TranslateShareRow(picture: photo?.image, words: plain(l)) { choice("Translate", "The words in it, in another language", "character.bubble") }
                         NavigationLink(value: "notebook") {
                             choice("Add to a notebook", "a PDF or a photo becomes a board", "rectangle.on.rectangle")
                         }
@@ -125,6 +137,10 @@ struct ShareInSheet: View {
             .navigationDestination(for: String.self) { d in
                 if d == "notebook" { notebooks(l) } else { places(l) }
             }
+            .sheet(item: $smaller) { a in
+                SmallerSheet(ask: a, keep: store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
+                    ? { u in if let it = share.items.first(where: { $0.url == a.url }) { lighter[it.id] = u } } : nil)
+            }
             .navigationTitle("Share to Nexus")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -132,6 +148,24 @@ struct ShareInSheet: View {
             }
         }
         .onDisappear { ShareInSheet.clean(share) }
+    }
+
+    /// Make smaller, for each shared picture, film or PDF not made smaller yet: straight on to the system's Share sheet, nothing kept.
+    /// (Asked of its name: a film is "a sound" here, and its bytes were never read.)
+    @ViewBuilder private var shrink: some View {
+        let can: [ShareIn.Item] = share.items.filter { lighter[$0.id] == nil && Smaller.kind(name: $0.name, type: $0.type) != nil }
+        if !can.isEmpty {
+            Section {
+                ForEach(can) { it in
+                    Button {
+                        if let k = Smaller.kind(name: it.name, type: it.type) { smaller = SmallerAsk(url: it.url, name: it.name, kind: k) }
+                    } label: {
+                        choice("Make smaller", can.count == 1 ? "for WhatsApp or email, then share it on; nothing is kept here" : it.name, "arrow.down.right.and.arrow.up.left")
+                    }
+                    .accessibilityIdentifier("share-smaller")
+                }
+            }
+        }
     }
 
     private func row(_ x: Loaded) -> some View {

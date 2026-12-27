@@ -26,6 +26,7 @@ struct BoardHost: UIViewControllerRepresentable {
         vc.onTabs = onTabs
         vc.focusEnd = target.focusEnd
         vc.solving = target.solve
+        vc.run = target.run
         vc.recordOnOpen = target.record
         vc.tutorOnOpen = target.tutor
         // the board in its own navigation, with room for a second pane beside it (Side by side)
@@ -36,7 +37,19 @@ struct BoardHost: UIViewControllerRepresentable {
         return split
     }
 
-    func updateUIViewController(_ controller: BoardSplitController, context: Context) {}
+    func updateUIViewController(_ controller: BoardSplitController, context: Context) {
+        controller.besideTab = context.environment.besideTab
+    }
+}
+
+private struct BesideTabKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Two tabs are shown beside each other (NexusTabs), so each has only part of the window.
+    var besideTab: Bool {
+        get { self[BesideTabKey.self] }
+        set { self[BesideTabKey.self] = newValue }
+    }
 }
 
 /// The ink test's boards (Documents/Boards) copied once into the data folder as boards in the laptop's format, in the notebook

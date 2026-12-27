@@ -1,7 +1,8 @@
 import Foundation
 import NexusCore
 
-/// A page of Clients: a client's overview, a person's talk, what a client asked for (one of them opened), who can come in and what each gets, its updates, its board, the map of its app.
+/// A page of Clients: a client's overview, a person's talk, what a client asked for (one of them opened), who can come in and what each gets,
+/// its updates, its board, the map of its app, what its co-developers built (`person`: only theirs; `open`: a feature's id or a build's key).
 enum ClientPage: Hashable, Identifiable {
     case overview(client: String)
     case person(client: String, person: String)
@@ -12,18 +13,19 @@ enum ClientPage: Hashable, Identifiable {
     case board(client: String, news: Bool)
     /// what each screen of its app is for
     case map(client: String)
+    case builds(client: String, person: String?, open: String?)
 
     var id: Self { self }
 
     var client: String {
         switch self {
-        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _), .map(let c): return c
+        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _), .map(let c), .builds(let c, _, _): return c
         }
     }
 }
 
 /// The clients in the data folder, as the laptop writes them (`clients/`, NexusCore `Clients`), read once for the sidebar's count, Go, Home
-/// and the place itself, and again when a sync brings something in. The app writes `seen.json`, the files
+/// and the place itself, and again when a sync brings something in. The app writes `seen.json`, a build's `read.json`, the files
 /// under `drafts/` and the news that waits (`news-draft.json`) there, and what a paired device asks the laptop for (ClientPresses); what goes to a client goes from the laptop.
 @MainActor
 @Observable
@@ -156,6 +158,28 @@ final class ClientsLibrary {
         let w = await Task.detached(priority: .userInitiated) { Clients.markRead(person, of: client, in: data) }.value
         // not told: it only means the count stays until the next time
         if let w { try? await write(w, store) }
+    }
+
+    /// He has looked at these builds: a `read.json` beside each that isn't marked yet, then one read of the whole.
+    func markBuildsRead(_ builds: [ClientBuild], _ store: NexusStore) async throws {
+        guard store.snapshot.readOnlyReason == nil, !builds.isEmpty else { return }
+        let data = store.folder
+        let (paths, failed) = await Task.detached(priority: .userInitiated) { () -> ([String], Error?) in
+            var out: [String] = []
+            for b in builds {
+                guard let w = Clients.markBuildRead(b, in: data) else { continue }
+                do {
+                    _ = try SharedBackend.shared.call("writeText", [("path", .string(w.path)), ("text", .string(w.text))], folder: data)
+                    out.append(w.path)
+                } catch { return (out, error) }
+            }
+            return (out, nil)
+        }.value
+        if !paths.isEmpty {
+            store.didWrite(touched: paths)
+            await load(data)
+        }
+        if let failed { throw failed }
     }
 
     /// A change to a draft: its new file first, then the old one goes.

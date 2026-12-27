@@ -10,8 +10,7 @@ struct SayItSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var said = ""
-    @State private var listener: Listener?
-    @State private var listening = false
+    @State private var dictation = Dictation()
     @State private var working = false
     @State private var outcome: SortIt.Outcome?
     @State private var problem: String?
@@ -35,20 +34,21 @@ struct SayItSheet: View {
                         .font(.nx(.body))
                         .accessibilityIdentifier("sayit-field")
                     HStack(spacing: 12) {
-                        Button { Task { await toggleMic() } } label: {
-                            Label(listening ? "Stop" : "Talk", systemImage: listening ? "stop.circle.fill" : "mic.circle.fill")
-                                .font(.nx(.body, .semibold))
+                        DictationMic(title: dictation.listening ? "Stop" : "Talk", icon: dictation.listening ? "stop.circle.fill" : "mic.circle.fill") {
+                            Task { problem = await dictation.toggle($said, folder: store.folder) }
                         }
+                        .font(.nx(.body, .semibold))
                         .softButton()
-                        .tint(listening ? Theme.late : Theme.accent)
+                        .tint(dictation.listening ? Theme.late : Theme.accent)
                         .accessibilityIdentifier("sayit-mic")
                         Spacer()
                         if working { ProgressView().controlSize(.small) }
                         Button("File them") { Task { await file() } }
                             .mainButton()
-                            .disabled(working || listening || said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .disabled(working || dictation.listening || said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("sayit-file")
                     }
+                    DictationLine(dictation: dictation, text: said)
                 } footer: {
                     Text("Claude files each thing where it belongs, as the Add sheet does: a task under its course, an event, an idea, a project's log, or kept in your Brain.")
                 }
@@ -90,35 +90,10 @@ struct SayItSheet: View {
             .navigationTitle("Say it")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(outcome == nil ? "Cancel" : "Done") { stopMic(); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(outcome == nil ? "Cancel" : "Done") { dictation.leave(); dismiss() } }
             }
         }
-        .onDisappear { stopMic() }
-    }
-
-    // MARK: listening
-
-    private func toggleMic() async {
-        if listening {
-            guard let l = listener else { return }
-            listening = false
-            let text = await l.stop()
-            if !text.isEmpty { said = text }
-            return
-        }
-        if let why = await Listener.ask() { problem = why; return }
-        let l = Listener()
-        let before = said.trimmingCharacters(in: .whitespacesAndNewlines)
-        l.onPartial = { t in said = before.isEmpty ? t : before + " " + t }
-        if let why = l.start() { problem = why; return }
-        listener = l
-        listening = true
-        problem = nil
-    }
-
-    private func stopMic() {
-        if listening { listener?.cancel() }
-        listening = false
+        .onDisappear { dictation.leave() }
     }
 
     // MARK: filing
@@ -128,6 +103,7 @@ struct SayItSheet: View {
         guard !words.isEmpty else { return }
         // the keyboard goes, so what was filed shows under it
         typing = false
+        dictation.leave()
         working = true
         defer { working = false }
         let o = await SortIt.run(words: words, photo: nil, voice: true, folder: store.folder, demo: Self.demoPlan)

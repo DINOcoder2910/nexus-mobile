@@ -8,8 +8,8 @@ import NexusCore
 /// smaller pill above it. Only on an iPhone held upright: a turned iPhone has room for the wide bar, and an iPad keeps its bar.
 final class PhoneToolPill: UIView {
     static let height: CGFloat = 54
-    /// The pill's tools, in the mockup's order; Hand last. The Pencil is reached from the Pen's sheet and Insert space from +.
-    static let tools: [BoardTool] = [.pen, .highlighter, .eraser, .lasso, .text, .shapes, .hand]
+    // The pill's tools are BoardBarLayout's (⋯ › Edit toolbar), at first the mockup's, Hand last: the Pencil is reached from the Pen's
+    // sheet and Insert space from +.
 
     weak var bar: BoardBar?
     private let back = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
@@ -129,13 +129,16 @@ final class PhoneToolPill: UIView {
         let tools = BoardTools.shared
         let now = tools.tool
         // Insert space picked adds its button: the tools narrow a little so + stays on an iPhone's screen
-        let width: CGFloat = now == .space ? 36 : 42
-        for t in PhoneToolPill.tools {
+        let row = BoardBarLayout.shared.tools(with: nil)
+        // (a tool that isn't in his row shows at its end while it is picked)
+        let extra = !row.contains(now) && !(now == .pencil && row.contains(.pen))
+        let width: CGFloat = row.count + (extra ? 1 : 0) > 7 ? 36 : 42
+        for t in row {
             // the Pen's place shows the Pencil while it is picked (its sheet switches between the two)
-            let shown: BoardTool = t == .pen && now == .pencil ? .pencil : t
+            let shown: BoardTool = t == .pen && now == .pencil && !row.contains(.pencil) ? .pencil : t
             stack.addArrangedSubview(toolButton(shown, picked: now == shown, b: b, width: width))
         }
-        if now == .space { stack.addArrangedSubview(toolButton(.space, picked: true, b: b, width: width)) }
+        if extra { stack.addArrangedSubview(toolButton(now, picked: true, b: b, width: width)) }
         let line = bar.divider()
         stack.addArrangedSubview(line)
         // + opens a sheet like the tools', not a menu: on iOS 26 a menu from the pill brought the keyboard up over itself

@@ -76,8 +76,10 @@ final class PdfZoomTests: XCTestCase {
             let side = app.buttons["Sidebar"].firstMatch
             if side.exists { side.tap(); sleep(2) }
         }
-        let syllabus = app.buttons["board-reading"].firstMatch
-        XCTAssertTrue(syllabus.waitForExistence(timeout: 10), "the PDF board's bar has no Syllabus")
+        // (Syllabus starts in the bar's ⋯ since Dec 24)
+        app.buttons["board-more"].firstMatch.tap()
+        let syllabus = app.buttons["Syllabus"].firstMatch
+        XCTAssertTrue(syllabus.waitForExistence(timeout: 10), "the PDF board's menu has no Syllabus")
         syllabus.tap()
         let pane = app.descendants(matching: .any)["reading-pane"].firstMatch
         XCTAssertTrue(pane.waitForExistence(timeout: 15), "smart reading didn't open beside the board")

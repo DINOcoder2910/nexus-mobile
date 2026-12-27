@@ -1,4 +1,4 @@
-// covers: Sources/Sticky/*.swift, Sources/Common/CaptureSheet.swift, Sources/Common/TaskRow.swift, NC/StickyNotes.swift, Sources/Search/GoAnywhereSheet.swift, Sources/Shell/Sidebar.swift, Sources/Screens/PhoneLauncher.swift
+// covers: Sources/Sticky/*.swift, Sources/Common/CaptureSheet.swift, Sources/Common/{TaskRow,UndoBar}.swift, NC/StickyNotes.swift, Sources/Search/GoAnywhereSheet.swift, Sources/Shell/Sidebar.swift, Sources/Screens/PhoneLauncher.swift
 import XCTest
 import UIKit
 
@@ -15,6 +15,7 @@ class StickyNotesPadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+        app.launchArguments = ["-NexusTestSlowToast"] // the bar's words are counted
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
@@ -136,7 +137,11 @@ class StickyNotesPadTests: XCTestCase {
         card.tap()
         XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 8), "the two tasks aren't rows on the note")
         app.buttons["sticky-task-tick"].firstMatch.tap()
+        // what the tick did shows once: on the note, not on the window behind it too
+        let words = app.staticTexts.matching(identifier: "undo-bar-words")
+        XCTAssertTrue(words.firstMatch.waitForExistence(timeout: 8), "no word of the tick on the note")
         sleep(1)
+        XCTAssertEqual(words.count, 1, "the note's message shows more than once")
         shot("task-ticked")
         rows.element(boundBy: 1).tap()
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 12), "the row doesn't open the task with its notes")

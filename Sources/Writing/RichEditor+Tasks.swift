@@ -30,6 +30,8 @@ extension RichEditor {
     /// A task's chip pressed: the task, over whatever is open. A task no longer in the data folder opens nothing.
     func openTask(_ id: String) {
         guard let store else { return }
+        // the typing here ends first, so a box that saves when it ends has saved these words (a sheet over it doesn't end it)
+        web.resignFirstResponder()
         RichEditor.openTask(id, store: store)
     }
 

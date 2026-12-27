@@ -7,6 +7,8 @@ import NexusCore
 /// changed to `history/<this iPad>-<month>.jsonl`; the picture is drawn again at most once a minute, and when the board closes.
 final class BoardLog {
     let rec = HistoryRecorder()
+    /// `saved` runs on the save's own thread (BoardController+Save.swift); the ids read below arrive on the main one.
+    private let lock = NSLock()
     var last: BoardState?
     var thumbAt = Date.distantPast
     var thumbDirty = false
@@ -22,9 +24,9 @@ final class BoardLog {
     func loaded(_ c: BoardContent, board: URL) {
         if last == nil {
             // the ids already in some log: erasing anything else writes it whole (`was`), so the player can show it before it went
-            DispatchQueue.global(qos: .utility).async { [rec] in
+            DispatchQueue.global(qos: .utility).async { [weak self, rec] in
                 let ids = BoardHistory.knownIds(BoardHistory.readLogs(board: board))
-                DispatchQueue.main.async { rec.known.formUnion(ids) }
+                DispatchQueue.main.async { [weak self] in self?.lock.withLock { rec.known.formUnion(ids) } }
             }
         } else {
             for it in c.items where it.type == "text" { rec.seen(id: it.id, md: c.texts[it.id] ?? "", d: BoardHistory.draftKey(it.json["draft"])) }
@@ -34,6 +36,8 @@ final class BoardLog {
 
     /// After a save: the lines for what changed, appended to this iPad's log file.
     func saved(_ c: BoardContent, board: URL, born: [String: Double]) {
+        lock.lock()
+        defer { lock.unlock() }
         let now = BoardState(c)
         defer { last = now }
         guard let last, c.readOnly == nil else { return }
@@ -62,16 +66,23 @@ extension BoardController {
 
     // MARK: the picture
 
-    /// After a save: the picture now, or when the minute since the last one is up.
+    /// The Pencil has rested this long (seconds) before the picture is drawn: it is only for the notebook page's cards, and drawing it
+    /// between two words held up the second one (Dec 24 2026).
+    static let thumbQuiet = 6.0
+
+    /// After a save: the picture once the Pencil has rested and the minute since the last one is up.
     func thumbSoon() {
         log.thumbDirty = true
         guard log.thumbWork == nil else { return }
-        let wait = max(0, log.thumbAt.timeIntervalSinceNow + BoardThumb.every)
-        if wait == 0 { writeThumb(); return }
+        thumbLater(max(Self.thumbQuiet, log.thumbAt.timeIntervalSinceNow + BoardThumb.every))
+    }
+
+    private func thumbLater(_ wait: Double) {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
+            if self.penDown || CACurrentMediaTime() - self.pencilUpAt < Self.thumbQuiet { self.thumbLater(Self.thumbQuiet); return }
             self.log.thumbWork = nil
-            if self.log.thumbDirty { self.writeThumb(); self.onSaved?(self.path) }
+            if self.log.thumbDirty { self.writeThumb() }
         }
         log.thumbWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
@@ -81,22 +92,19 @@ extension BoardController {
     func boardClosing() {
         log.thumbWork?.cancel()
         log.thumbWork = nil
-        if log.thumbDirty, !replay, FileManager.default.fileExists(atPath: boardURL.path) { writeThumb(); onSaved?(path) }
-    }
-
-    func writeThumb() {
-        log.thumbDirty = false
-        log.thumbAt = Date()
-        guard let png = thumbPNG() else { return }
-        try? FolderAccess.writeData(boardURL.appendingPathComponent(BoardThumb.file), png)
+        if log.thumbDirty, !replay, FileManager.default.fileExists(atPath: boardURL.path) { writeThumb() }
     }
 
     /// The board drawn 480 x 360 from the top left of what is on it (BoardThumb.frame): white paper, the items as they are on screen
     /// (PDF pages drawn where they are drawn), then the ink. Always drawn as on a light board: on a dark board the ink and words show
-    /// white, which vanished on the picture's white paper.
-    func thumbPNG() -> Data? {
-        let empty = content.items.isEmpty && canvas.drawing.strokes.isEmpty
-        let b = empty ? nil : contentBounds()
+    /// white, which vanished on the picture's white paper. The items are views, so they are drawn here; the ink, the file and
+    /// `onSaved` after it wait on another thread (a long board's ink takes a while, also as the board closes).
+    func writeThumb() {
+        log.thumbDirty = false
+        log.thumbAt = Date()
+        let drawing = canvas.drawing
+        let inked = !drawing.strokes.isEmpty
+        let b = content.items.isEmpty && !inked ? nil : contentBounds()
         let fr = BoardThumb.frame(b.map { (Double($0.minX), Double($0.minY), Double($0.maxX), Double($0.maxY)) })
         let size = CGSize(width: BoardThumb.width, height: BoardThumb.height)
         let k = CGFloat(BoardThumb.width / fr.w)
@@ -104,6 +112,30 @@ extension BoardController {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
+        let items = content.items.isEmpty ? nil : thumbItems(rect, size: size, k: k, format)
+        let url = boardURL.appendingPathComponent(BoardThumb.file), path = path, saved = onSaved
+        DispatchQueue.global(qos: .utility).async {
+            var png: Data?
+            // PencilKit draws ink for the current appearance (black turns white in dark): ask for light
+            UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+                png = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                    let all = CGRect(origin: .zero, size: size)
+                    if let items { items.draw(in: all) } else {
+                        UIColor.white.setFill()
+                        ctx.fill(all)
+                    }
+                    if inked { drawing.image(from: rect, scale: min(2, max(0.5, k * 2))).draw(in: all) }
+                }.pngData()
+            }
+            // (a board deleted meanwhile isn't made again by its picture)
+            guard let png, FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path) else { return }
+            try? FolderAccess.writeData(url, png)
+            DispatchQueue.main.async { saved?(path) }
+        }
+    }
+
+    /// The items of the picture, on white.
+    private func thumbItems(_ rect: CGRect, size: CGSize, k: CGFloat, _ format: UIGraphicsImageRendererFormat) -> UIImage {
         let hid = selection.isHidden
         selection.isHidden = true
         defer { selection.isHidden = hid }
@@ -112,24 +144,18 @@ extension BoardController {
         let lent = overrideUserInterfaceStyle == .dark ? itemViews.values.filter { $0 is TextBlockView || $0 is ShapeItemView } : []
         setItemsLight(lent, true)
         defer { setItemsLight(lent, false) }
-        var img: UIImage?
-        // PencilKit draws ink for the current appearance (black turns white in dark): ask for light
+        var img = UIImage()
         UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
             img = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
                 UIColor.white.setFill()
                 ctx.fill(CGRect(origin: .zero, size: size))
                 let cg = ctx.cgContext
-                cg.saveGState()
                 cg.scaleBy(x: k, y: k)
                 cg.translateBy(x: -rect.minX, y: -rect.minY)
                 world.layer.render(in: cg)
-                cg.restoreGState()
-                if !canvas.drawing.strokes.isEmpty {
-                    canvas.drawing.image(from: rect, scale: min(2, max(0.5, k * 2))).draw(in: CGRect(origin: .zero, size: size))
-                }
             }
         }
-        return img?.pngData()
+        return img
     }
 
     /// Gives `views` (text blocks and shapes) light traits and redraws them now (`light`), or hands them back the board's own.
