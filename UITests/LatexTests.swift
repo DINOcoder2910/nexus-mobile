@@ -1,4 +1,4 @@
-// covers: Sources/Writing/LatexView.swift, Sources/Common/WebPageHost.swift, Sources/Shell/IAPage.swift, NC/LatexPage.swift
+// covers: Sources/Writing/LatexView.swift, Sources/Writing/GrapherSheetPage.swift, Sources/Common/WebPageHost.swift, Sources/Shell/IAPage.swift, NC/LatexPage.swift
 import XCTest
 import UIKit
 
@@ -14,7 +14,7 @@ class LatexTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = false
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestIAs"]
+        app.launchArguments = ["-NexusTestIAs"] + (name.contains("Report") ? ["-NexusTestNoG14"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 5) { sample.tap() }
@@ -114,9 +114,9 @@ class LatexTests: XCTestCase {
         shot("typing-again")
 
         // maths by eye (Dec 28 2026): a tap on the equation opens it as it looks, the keyboard types in it, and its source follows
-        let maths = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Equation V = x'")).firstMatch
-        XCTAssertTrue(maths.waitForExistence(timeout: 10), "the equation isn't on the page")
-        maths.tap()
+        let equation = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Equation V = x'")).firstMatch
+        XCTAssertTrue(equation.waitForExistence(timeout: 10), "the equation isn't on the page")
+        equation.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "a tap on the equation brought no keyboard")
         sleep(1)
         app.typeText("y")
@@ -156,6 +156,69 @@ class LatexTests: XCTestCase {
         start.tap()
         XCTAssertTrue(holds("Nothing to change here").exists, "Claude's answer doesn't show")
         shot("claude-answer")
+    }
+
+    /// Anything on the page that says it.
+    func says(_ words: String, _ how: String = "CONTAINS") -> XCUIElement {
+        web.descendants(matching: .any).matching(NSPredicate(format: "label \(how) %@", words)).firstMatch
+    }
+
+    /// Hold a letter, the symbols, the algebra check, Listen and From Nexus, on a made-up report with no G14 to ask
+    /// (TestHooks.latexReport, -NexusTestNoG14): one launch for all of them.
+    func testReportsTools() throws {
+        let opened = app.goStraight(to: "nexus://file/reports/roof-garden/latex/main.tex", until: web)
+        try XCTSkipIf(el("latex-failed").exists, "this build carries no latex.html yet: sh tools/latex/copy.sh ../nexus")
+        XCTAssertTrue(opened, "the report didn't open in the LaTeX editor")
+        XCTAssertTrue(holds("The roof has to drain").exists, "the report's words aren't on the page")
+        sleep(1)
+
+        // Q stands in the middle of the line of maths
+        let maths = says("Equation 0", "BEGINSWITH")
+        XCTAssertTrue(maths.waitForExistence(timeout: 10), "the line of maths isn't on the page")
+        let uses = says("Show all uses")
+        for dx in [0.5, 0.49, 0.51] where !uses.exists {
+            maths.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)).press(forDuration: 1)
+            _ = uses.waitForExistence(timeout: 4)
+        }
+        shot("letter-held")
+        XCTAssertTrue(uses.exists, "holding a letter brought no card")
+        XCTAssertTrue(says("Rename", "==").exists, "the letter's card has no Rename")
+        uses.tap()
+        XCTAssertTrue(web.buttons["All symbols"].firstMatch.waitForExistence(timeout: 10), "Show all uses didn't open the letter in Symbols")
+        shot("symbol-uses")
+        web.buttons["All symbols"].firstMatch.tap()
+        XCTAssertTrue(says("rainfall").waitForExistence(timeout: 5), "the list of symbols doesn't say what r is")
+        shot("symbols")
+        web.buttons["Close"].firstMatch.tap()
+
+        // the check needs no G14: what it found is in the comments, or in Claude's panel
+        web.buttons["Claude"].firstMatch.tap()
+        let check = says("Check the algebra")
+        XCTAssertTrue(check.waitForExistence(timeout: 10), "Claude's list has no Check the algebra")
+        check.tap()
+        let found = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'equal to the one before' OR label CONTAINS 'to look at'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 15), "the check doesn't say which line is wrong")
+        shot("algebra")
+        web.buttons["Close"].firstMatch.tap()
+
+        web.buttons["More"].firstMatch.tap()
+        let listen = says("Listen", "BEGINSWITH")
+        XCTAssertTrue(listen.waitForExistence(timeout: 5), "the page's menu has no Listen")
+        listen.tap()
+        XCTAssertTrue(web.buttons["Pause"].firstMatch.waitForExistence(timeout: 10), "Listen brought no player that reads")
+        shot("listen")
+        web.buttons["Stop and close"].firstMatch.tap()
+        XCTAssertTrue(web.buttons["Stop and close"].firstMatch.waitForNonExistence(timeout: 5), "the player didn't close")
+
+        // behind + where the bar is narrow
+        let plus = web.buttons["Insert"].firstMatch
+        if plus.exists { plus.tap() }
+        let nexus = says("From Nexus", "BEGINSWITH")
+        XCTAssertTrue(nexus.waitForExistence(timeout: 5), "nothing puts in a graph from Nexus")
+        nexus.tap()
+        XCTAssertTrue(says("Outflow by rainfall").waitForExistence(timeout: 10), "the graph from the Grapher isn't in the list")
+        sleep(1)
+        shot("from-nexus")
     }
 }
 
