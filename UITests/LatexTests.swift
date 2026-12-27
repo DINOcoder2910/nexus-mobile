@@ -114,9 +114,9 @@ class LatexTests: XCTestCase {
         shot("typing-again")
 
         // maths by eye (Dec 28 2026): a tap on the equation opens it as it looks, the keyboard types in it, and its source follows
-        let maths = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Equation V = x'")).firstMatch
-        XCTAssertTrue(maths.waitForExistence(timeout: 10), "the equation isn't on the page")
-        maths.tap()
+        let equation = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Equation V = x'")).firstMatch
+        XCTAssertTrue(equation.waitForExistence(timeout: 10), "the equation isn't on the page")
+        equation.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "a tap on the equation brought no keyboard")
         sleep(1)
         app.typeText("y")
