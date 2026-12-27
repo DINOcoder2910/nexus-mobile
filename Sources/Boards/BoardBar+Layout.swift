@@ -145,6 +145,12 @@ extension BoardController {
                     UIAction(title: t.title, image: UIImage(systemName: t.symbol)) { [weak self] _ in self?.selectTool(t) }
                 }))
             }
+            // (as on the laptop: a board's ⋯ › Today's page beside)
+            if self.split?.makeScreen != nil {
+                let page = UIAction(title: Device.isPhone ? "Today’s page" : "Today’s page beside", image: UIImage(systemName: SideScreen.dayPage.symbol)) { [weak self] _ in self?.split?.showDayPage() }
+                page.accessibilityIdentifier = "board-day-page"
+                out.append(page)
+            }
             out.append(self.editBarAction())
             done([UIMenu(options: .displayInline, children: out)] + self.boardMenu().children)
         }])

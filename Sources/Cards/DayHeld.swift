@@ -17,7 +17,7 @@ struct DayHeld: View {
     var body: some View {
         let events = events, done = done, cards = cards
         VStack(alignment: .leading, spacing: 26) {
-            DayCheckIn(day: day)
+            DayCheckIn(model: DayPageModel.of(day, store))
             if !events.isEmpty { part("Events", "events", events) { eventRow($0) } }
             if !done.isEmpty { part("Done", "done", done) { TaskRow(task: $0, compact: true) } }
             if !cards.isEmpty { part("Cards kept", "cards", cards) { c in line(c.title, "note.text", id: "day-card") { go(.card(c.id)) } } }
@@ -105,31 +105,27 @@ struct DayHeld: View {
 
 /// The evening check-in's summary; a press shows the whole of it. Written on the evening shutdown, only read here.
 private struct DayCheckIn: View {
-    let day: String
-    @Environment(NexusStore.self) private var store
-    @State private var model: DayPageModel?
+    /// the words' own, which reads the file for both (handed in, not fetched in `onAppear`: with nothing to show yet that never came
+    /// on the iPad, so the check-in stayed away)
+    let model: DayPageModel
     @State private var all = false
 
     var body: some View {
-        Group {
-            if let f = model?.file, let said = f.checkin {
-                let short = f.summary
-                VStack(alignment: .leading, spacing: 6) {
-                    SectionTitle(title: "Check-in")
-                    Text(written: all ? said : short).font(.nx(.subheadline)).foregroundStyle(Kit.ink).textSelection(.enabled)
-                        .accessibilityIdentifier("day-checkin-words")
-                    if said != short {
-                        Button(all ? "Less" : "All of it") { all.toggle() }
-                            .buttonStyle(.plain).font(.nx(.subheadline)).foregroundStyle(Theme.accent)
-                            .frame(minHeight: 44).accessibilityIdentifier("day-checkin-open")
-                    }
+        if let f = model.file, let said = f.checkin {
+            let short = f.summary
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(title: "Check-in")
+                Text(written: all ? said : short).font(.nx(.subheadline)).foregroundStyle(Kit.ink).textSelection(.enabled)
+                    .accessibilityIdentifier("day-checkin-words")
+                if said != short {
+                    Button(all ? "Less" : "All of it") { all.toggle() }
+                        .buttonStyle(.plain).font(.nx(.subheadline)).foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44).accessibilityIdentifier("day-checkin-open")
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("day-checkin")
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("day-checkin")
         }
-        // (the words' own model, which reads the file for both)
-        .onAppear { model = DayPageModel.of(day, store) }
     }
 }

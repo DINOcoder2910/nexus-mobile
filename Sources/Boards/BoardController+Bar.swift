@@ -270,11 +270,6 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         top.append(UIMenu(title: Device.isPhone ? "Split screen" : "Side by side", image: UIImage(systemName: Device.isPhone ? "rectangle.split.1x2" : "rectangle.split.2x1"), children: [
             UIDeferredMenuElement.uncached { [weak self] done in done(self?.sideBySideMenu() ?? []) },
         ]))
-        if split?.makeScreen != nil {
-            let page = UIAction(title: Device.isPhone ? "Today’s page" : "Today’s page beside", image: UIImage(systemName: SideScreen.dayPage.symbol)) { [weak self] _ in self?.split?.showDayPage() }
-            page.accessibilityIdentifier = "board-day-page"
-            top.append(page)
-        }
         return UIMenu(children: top + [
             UIMenu(options: .displayInline, children: [
                 UIAction(title: "All comments", image: UIImage(systemName: "text.bubble")) { [weak self] _ in self?.openComments() },

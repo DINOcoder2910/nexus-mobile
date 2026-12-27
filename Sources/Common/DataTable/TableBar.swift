@@ -40,7 +40,7 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
         }
         .padding(.vertical, 4)
         .alert("Name this view", isPresented: $naming) {
-            TextField("Name", text: $name).accessibilityIdentifier("table-view-name")
+            TextField("Name", text: $name)
             Button("Save") { if !blank { state.saveNew(name, spec, store) } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your other devices get it too.") }

@@ -77,10 +77,10 @@ final class CardsPageTests: XCTestCase {
         XCTAssertTrue(head("Read", "Read · 3").waitForExistence(timeout: 10), "the card didn't move")
         press("cards-toast-undo", "no Undo")
         XCTAssertTrue(head("Reading", "Reading · 1").waitForExistence(timeout: 10), "Undo didn't move it back")
-        // dragged across (held shorter than the menu takes)
+        // dragged across (held shorter than the menu takes), to a column that is whole: held at the row's edge, the columns scroll on
         let from = app.buttons["table-card-lib-kuhn-book"].firstMatch
-        from.press(forDuration: 0.6, thenDragTo: any("table-column-Read"), withVelocity: .slow, thenHoldForDuration: 0.5)
-        XCTAssertTrue(head("Read", "Read · 3").waitForExistence(timeout: 12), "dragging didn't move the card")
+        from.press(forDuration: 0.6, thenDragTo: any("table-column-To read"), withVelocity: .slow, thenHoldForDuration: 0.5)
+        XCTAssertTrue(head("To read", "To read · 3").waitForExistence(timeout: 12), "dragging didn't move the card")
         press("table-column-add-To read", "no New card in a column")
         XCTAssertTrue(app.buttons["Status: To read"].firstMatch.waitForExistence(timeout: 15), "the new card hasn't the column's choice")
         shot("cards-pad-new-in-column-light")
@@ -96,11 +96,11 @@ final class CardsPageTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.95)).tap()
         press("table-views-more", "no menu of views")
         press("table-view-new", "the view can't be kept")
-        let name = app.textFields["table-view-name"].firstMatch
+        let name = app.alerts.textFields.firstMatch // (a field in an alert keeps no name of its own)
         XCTAssertTrue(name.waitForExistence(timeout: 8), "no name asked")
         name.tap()
         name.typeText("Longest")
-        app.buttons["Save"].firstMatch.tap()
+        app.alerts.buttons["Save"].firstMatch.tap()
         let kept = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-view-' AND label == 'Longest'")).firstMatch
         XCTAssertTrue(kept.waitForExistence(timeout: 10), "the view isn't in the strip")
         shot("cards-pad-view-light")
