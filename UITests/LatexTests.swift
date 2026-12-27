@@ -45,6 +45,12 @@ class LatexTests: XCTestCase {
         return line.waitForExistence(timeout: 15) ? line : web.textViews.matching(has).firstMatch
     }
 
+    /// Both in one line of the draft: the word typed can stand anywhere in it ("A Zebracone.", "A cone.Zebra").
+    func together(_ word: String, _ words: String) -> Bool {
+        let letters = holds(word).label.replacingOccurrences(of: word, with: "")
+        return letters.contains(words) && !letters.contains("The cone")
+    }
+
     /// From the Maths IA's page.
     func openDraft() throws {
         let row = app.buttons["ia-latex"].firstMatch
@@ -85,6 +91,7 @@ class LatexTests: XCTestCase {
         sleep(1)
         shot("open")
 
+        let tapped = line.frame
         line.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "a tap in the draft brought no keyboard")
         app.typeText("Zebra")
@@ -96,6 +103,15 @@ class LatexTests: XCTestCase {
         }
         XCTAssertTrue(holds("Zebra").exists, "the word typed isn't in the draft")
         shot("typing")
+        // under the finger, not at the top of the text (before the heading), where the first tap once left it
+        XCTAssertTrue(together("Zebra", "cone."), "the first tap didn't put the cursor where it was: \(holds("Zebra").label), tapped at \(tapped)")
+        // and a tap while the keyboard is up
+        let next = holds("It leaks.")
+        next.tap()
+        app.typeText("Yak")
+        XCTAssertTrue(holds("Yak").exists, "the second word typed isn't in the draft")
+        XCTAssertTrue(together("Yak", "leak"), "the second tap didn't put the cursor where it was: \(holds("Yak").label)")
+        shot("typing-again")
 
         // straight back: the last word is saved on the way out
         app.navigationBars.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label IN {'Back', 'Maths IA'}")).firstMatch.tap()
