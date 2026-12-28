@@ -2,7 +2,7 @@
 import XCTest
 
 /// The 10-hour intro to physics (its folder made by -NexusTestIntro on the sample data): its row in the sidebar (iPad) or tile on Go
-/// (iPhone), its page with the week and the topics, a lesson, back; and no way to it where the folder isn't. Screenshots are
+/// (iPhone), its page with the topics, a topic a step at a time, a question, a test, back; and no way to it where the folder isn't. Screenshots are
 /// "intro-…" (iPad) and "phone-intro-…" (iPhone).
 class IntroCoursePadTests: XCTestCase {
     var app = XCUIApplication()
@@ -32,6 +32,11 @@ class IntroCoursePadTests: XCTestCase {
 
     func webText(_ words: String) -> XCUIElement {
         app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
+    }
+
+    /// anything on the page whose name holds the words: a menu's row and a tab are no buttons to XCTest
+    func webAny(_ words: String) -> XCUIElement {
+        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
     }
 
     func launch(_ args: [String]) {
@@ -67,36 +72,92 @@ class IntroCoursePadTests: XCTestCase {
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the course's page didn't open")
     }
 
+    /// Continue, or Skip for now on a question
+    func onward() {
+        let next = app.webViews.buttons["Continue"].firstMatch
+        if next.exists { next.tap() } else { app.webViews.buttons["Skip for now"].firstMatch.tap() }
+        usleep(400_000)
+    }
+
     func testCourse() {
         launch(["-NexusTestIntro", "-NexusClaudeDemo"])
         openCourse()
-        XCTAssertTrue(webText("A suggested week").waitForExistence(timeout: 40), "the course has no suggested week")
-        XCTAssertTrue(webText("topics done").exists, "the page says how far")
+        let start = webButton("Start")
+        XCTAssertTrue(start.waitForExistence(timeout: 40), "the course has nothing to start")
+        XCTAssertTrue(webText("How things move").exists, "the topics are not there")
+        // the app has the one bar: the page's menu is its button
+        XCTAssertTrue(el("tool-more").waitForExistence(timeout: 10), "no menu in the app's bar")
         sleep(1)
         shot("top")
-
-        let page = app.webViews.firstMatch
-        let topics = app.webViews.staticTexts["Topics"].firstMatch
-        var n = 0
-        while !topics.isHittable && n < 8 { page.swipeUp(); n += 1 }
-        page.swipeUp()
-        sleep(1)
-        shot("topics")
-        n = 0
-        let start = webButton("Start")
-        while !start.isHittable && n < 12 { page.swipeDown(); n += 1 }
-        XCTAssertTrue(start.isHittable, "no Start button")
         start.tap()
-        XCTAssertTrue(webButton("notes").waitForExistence(timeout: 20), "the lesson didn't open")
-        XCTAssertTrue(webText("By the end of this topic").waitForExistence(timeout: 20), "the lesson doesn't open on its words")
-        sleep(2)
-        shot("lesson")
-        page.swipeUp()
+
+        // a step at a time; the way back is the app's
+        XCTAssertTrue(app.webViews.buttons["Continue"].firstMatch.waitForExistence(timeout: 20), "the topic didn't open on a step")
+        XCTAssertTrue(el("tool-up").waitForExistence(timeout: 10), "no way back to the course in the app's bar")
+        XCTAssertFalse(webText("A suggested week").exists)
         sleep(1)
-        shot("lesson-down")
+        shot("step")
+        el("tool-more").tap()
+        XCTAssertTrue(webAny("Everything on one page").waitForExistence(timeout: 10), "the step's menu didn't open")
+        shot("menu")
+        app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.75)).tap()
+        sleep(1)
+
+        // on to the car's simulation: what moves it is under its picture on the iPhone
+        let play = app.webViews.buttons["Play"].firstMatch, page = app.webViews.firstMatch
+        var n = 0
+        while !play.exists && n < 30 { onward(); n += 1 }
+        XCTAssertTrue(play.exists, "no simulation in the topic")
+        // a finger on the picture itself scrolls the page
+        let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.62))
+        let was = play.frame.minY
+        from.press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.32)))
+        sleep(1)
+        XCTAssertLessThan(play.frame.minY, was - 40, "a swipe on the simulation doesn't scroll")
+        shot("simulation")
+
+        // a question, answered by touch
+        let first = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Question 1")).firstMatch
+        n = 0
+        while !first.exists && n < 8 { onward(); n += 1 }
+        XCTAssertTrue(first.exists, "no questions after the simulation")
+        shot("question")
+        webAny("11 m and 5 m").tap()
+        XCTAssertTrue(app.webViews.buttons["Continue"].firstMatch.waitForExistence(timeout: 10), "an answer isn't taken")
+        sleep(1)
+        shot("answered")
+
+        // back to the course, which goes on from here
+        el("tool-up").tap()
+        XCTAssertTrue(webButton("Carry on").waitForExistence(timeout: 15), "the course doesn't carry on where it was left")
+        XCTAssertFalse(el("tool-up").exists, "the course's page has a way back to itself")
+        sleep(1)
+        shot("carry-on")
+        webAny("My record").tap()
+        sleep(1)
+        shot("record")
     }
 
-    /// (after testCourse, by name: it also leaves the sample data as the other tests know it)
+    /// a test: the clock, Pause and Hand it in are all in the window
+    func testATest() {
+        launch(["-NexusTestIntro", "-NexusClaudeDemo"])
+        openCourse()
+        let row = webButton("Test 1"), page = app.webViews.firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 40), "no first test")
+        var n = 0
+        while !row.isHittable && n < 6 { page.swipeUp(); n += 1 }
+        row.tap()
+        let start = webButton("Start")
+        XCTAssertTrue(start.waitForExistence(timeout: 20), "the test didn't open")
+        start.tap()
+        let hand = webButton("Hand it in")
+        XCTAssertTrue(hand.waitForExistence(timeout: 20), "the test didn't start")
+        XCTAssertLessThanOrEqual(hand.frame.maxX, app.frame.maxX, "Hand it in runs off the side")
+        sleep(1)
+        shot("test")
+    }
+
+    /// (after the others, by name: it also leaves the sample data as the other tests know it)
     func testNotThereWithoutItsFolder() {
         launch(["-NexusTestNoIntro"])
         openGo()

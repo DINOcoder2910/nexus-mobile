@@ -61,6 +61,7 @@ struct LearnView: View {
                 }
                 if let b = bar, !b.claude.isEmpty { claudeItem(b.claude) }
                 if let b = bar, !b.more.isEmpty { moreItem(b.more) }
+                if bar?.menu == true { menuItem }
             }
             .overlay(alignment: .topLeading) { markers }
             .modifier(LearnClaudeColumn(shown: $beside))
@@ -92,6 +93,15 @@ struct LearnView: View {
             Menu {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in Button(r) { press.run?("more:\(i)") } }
             } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("tool-more")
+        }
+    }
+
+    /// the page's own ⋯ menu (the 10-hour intro), which it opens under this button
+    private var menuItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { press.run?("menu") } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("tool-more")
         }
@@ -187,7 +197,7 @@ private struct SitePage: UIViewControllerRepresentable {
     func updateUIViewController(_ c: SFSafariViewController, context: Context) {}
 }
 
-/// A workbench's own bar as its page tells it (nexus desktop/src/learn/pad/host.ts HostBar).
+/// A workbench's own bar, or the 10-hour intro's, as its page tells it (nexus desktop/src/learn/pad/host.ts HostBar).
 struct LearnBar: Equatable {
     var title: String
     /// where in Learn it was opened from ("Lesson"), "" when it is the first page
@@ -196,6 +206,8 @@ struct LearnBar: Equatable {
     var claude: String
     /// the ⋯ menu's rows
     var more: [String]
+    /// the page has a ⋯ menu of its own, opened by a press of "menu"
+    var menu: Bool
 
     init?(_ v: Any) {
         guard let d = v as? [String: Any], let t = d["title"] as? String, !t.isEmpty else { return nil }
@@ -203,6 +215,7 @@ struct LearnBar: Equatable {
         back = d["back"] as? String ?? ""
         claude = d["claude"] as? String ?? ""
         more = d["more"] as? [String] ?? []
+        menu = d["menu"] as? Bool ?? false
     }
 
     /// the shelf's key for a workbench's place ("physics:bench:projectile" is "physics-bench")
@@ -259,6 +272,7 @@ struct LearnWebView: UIViewRepresentable {
             URLQueryItem(name: "ws", value: workstream.id), URLQueryItem(name: "name", value: workstream.name),
             URLQueryItem(name: "theme", value: dark ? "dark" : "light"), URLQueryItem(name: "color", value: dark ? hex.dark : hex.light),
             URLQueryItem(name: "bar", value: "1"), // the app draws a workbench's bar
+            URLQueryItem(name: "cbar", value: "1"), // and the 10-hour intro's (nexus learn/pad/CourseBar.tsx)
         ]
         if !at.isEmpty { q.queryItems?.append(URLQueryItem(name: "at", value: at)) }
         if let url = URL(string: "\(LearnBridge.scheme)://app/\(page).html?\(q.percentEncodedQuery ?? "")") { web.load(URLRequest(url: url)) }
