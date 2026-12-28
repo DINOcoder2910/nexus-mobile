@@ -51,6 +51,7 @@ struct WorkstreamView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listTop(!inPage)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .titleOnScroll(name, on: !inPage)

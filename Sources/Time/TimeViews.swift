@@ -425,6 +425,7 @@ struct TimeView: View {
         let per: [TimeInterval] = days.map { TimeLog.daySeconds(all, $0, now: now) }
         return List {
             Section { header(days: days, per: per, today: today, now: now, all: all).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+                .listSectionSpacing(4) // its words belong to the dial under them
             stage(all, now: now)
             numbers(days: days, per: per, shown: shown, today: today, now: now)
             pictures(all, shown: shown, today: today, now: now)
@@ -446,6 +447,7 @@ struct TimeView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listTop()
     }
 
     /// The one card that starts a timer and then is it (TimeStarter.swift), with Start studying under it: a block filled with what is

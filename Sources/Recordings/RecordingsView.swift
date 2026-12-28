@@ -52,7 +52,7 @@ struct RecordingsView: View {
                 Section {
                     EmptyNote(title: "Record a class or a meeting",
                               detail: "Claude turns it into a summary, tasks and dates for you to check. Nothing is filed until you accept it. What you record on your other devices comes here too.",
-                              icon: "mic")
+                              icon: "mic", tight: true)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("rec-empty")
                         .bareRow()

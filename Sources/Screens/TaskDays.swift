@@ -41,7 +41,7 @@ struct TaskDays: View {
         return Widths(late: late, today: now, day: day, stretch: 58 * unit, none: 76 * unit, whole: false)
     }
 
-    private var high: CGFloat { widths.whole ? 72 : 56 }
+    private var high: CGFloat { widths.whole ? 46 : 38 }
     private var days: [TaskSpot] { (1...7).map { TaskSpot.day(Days.add(today, $0)) } }
     private var stretches: [TaskSpot] { TaskSpot.stretches.indices.map { TaskSpot.stretch($0) } }
 
@@ -57,7 +57,7 @@ struct TaskDays: View {
                 stretch(.later, stretches, at, w.stretch, size)
                 part(.none, at, w.none, size)
             }
-            .padding(.horizontal, Self.edge).padding(.bottom, 6)
+            .padding(.horizontal, Self.edge).padding(.bottom, 4)
             .background(wash(late: !(at[.late] ?? []).isEmpty))
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
@@ -161,11 +161,14 @@ struct TaskDays: View {
         let l = places.flatMap { at[$0] ?? [] }
         return VStack(alignment: .leading, spacing: 0) {
             Button { press(s) } label: {
-                figure(s, l.count).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                figure(s, l.count).frame(maxWidth: .infinity, alignment: .leading)
+                    // a whole finger tall: it reaches down over its days' hours, which are above the days' own middles
+                    .padding(.bottom, 14 * unit).contentShape(Rectangle()).padding(.bottom, -14 * unit)
             }
             .buttonStyle(.plain)
             .modifier(Said(name: s.name(today: today), count: said(l), on: spot == s, id: "days-\(Self.id(s))"))
             .disabled(l.isEmpty && spot != s)
+            .zIndex(1)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(places, id: \.self) { d in day(d, at[d] ?? [], width, size) }
             }
@@ -197,7 +200,7 @@ struct TaskDays: View {
         if on {
             RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous).fill(Kit.page)
                 .overlay(RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous).strokeBorder(Kit.line))
-                .padding(.top, 5)
+                .padding(.top, 2)
         }
     }
 
@@ -210,14 +213,14 @@ struct TaskDays: View {
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .padding(.leading, 6).padding(.bottom, 2)
-        .frame(height: 44 * unit, alignment: .bottomLeading)
+        .frame(height: 30 * unit, alignment: .bottomLeading)
     }
 
     private func load(_ words: String, leading: Bool) -> some View {
         Text(words.isEmpty ? " " : words).font(.nx(size: 11.5)).monospacedDigit().foregroundStyle(Kit.muted)
             .lineLimit(1).minimumScaleFactor(0.75)
             .padding(.leading, leading ? 6 : 0)
-            .frame(height: 18 * unit)
+            .frame(height: 16 * unit)
     }
 
     /// the ground the blocks stand on; dashed where there is no day
@@ -243,7 +246,7 @@ struct TaskDays: View {
         .lineLimit(1).minimumScaleFactor(0.7)
         .padding(.leading, leading ? 6 : 0)
         .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
-        .frame(height: 36 * unit)
+        .frame(height: 31 * unit)
     }
 
     private func partFoot(_ s: TaskSpot) -> (String, String) {

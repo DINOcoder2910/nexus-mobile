@@ -227,12 +227,13 @@ public enum BrainBand {
 
     /// Where each cluster goes in a band `w` by `h`: a big one in a column of its own, small ones two to a column, never touching and
     /// with room for the name under each (`widthOf`, points; `name` its height); the ones that don't fit are left to the list below.
-    public static func pack(_ list: [Cluster], w: Double, h: Double, name: Double = 22, widthOf: (String) -> Double) -> [Placed] {
+    /// `top`: the biggest a disc gets (a low band has smaller ones, so two small ones still stand over each other in it)
+    public static func pack(_ list: [Cluster], w: Double, h: Double, name: Double = 22, top: Double = 72, widthOf: (String) -> Double) -> [Placed] {
         struct Sized { var c: Cluster; var r: Double; var w: Double }
         struct Col { var l: [Sized]; var w: Double }
         let gap = 26.0, minR = 13.0
         let most = Double(max(24, list.map(\.count).max() ?? 1))
-        let maxR = max(minR, min(72, (h - name) / 2 - 6))
+        let maxR = max(minR, min(top, (h - name) / 2 - 6))
         let half = (h - 2 * name) / 4 - 3
         var cols: [Col] = []
         var used = 0.0

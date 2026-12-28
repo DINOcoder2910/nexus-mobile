@@ -14,13 +14,13 @@ struct TimeStage<Dial: View, What: View>: View {
     @ViewBuilder let what: () -> What
 
     var body: some View {
-        let shape = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 32)) : AnyLayout(VStackLayout(alignment: .center, spacing: 20))
+        let shape = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 28)) : AnyLayout(VStackLayout(alignment: .center, spacing: 16))
         shape {
-            VStack(spacing: 12) { dial() }
-            VStack(alignment: .leading, spacing: 12) { what() }
+            VStack(spacing: 10) { dial() }
+            VStack(alignment: .leading, spacing: 10) { what() }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, wide ? 24 : 18)
+        .padding(.vertical, wide ? 20 : 15)
         .padding(.horizontal, wide ? 26 : 16)
         .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)
@@ -31,7 +31,7 @@ struct TimeStage<Dial: View, What: View>: View {
 /// The dial's width, and the colour a session wears.
 private enum StageLook {
     /// (an iPhone is wide only on its side, where the page is about 300 points tall)
-    static func side(_ wide: Bool) -> CGFloat { wide ? (Device.isPhone ? 210 : 300) : 240 }
+    static func side(_ wide: Bool) -> CGFloat { wide ? (Device.isPhone ? 200 : 250) : 204 }
 
     /// the class or project a session counts toward (its task's, or the one its study time is on)
     static func place(_ e: TimeLog.Entry, _ store: NexusStore) -> String? {
@@ -123,7 +123,7 @@ struct TimeStarter: View {
             Button { go() } label: { Label("Start", systemImage: "play.fill") }
                 .mainButton()
                 .disabled(store.snapshot.readOnlyReason != nil)
-                .padding(.top, 6)
+                .padding(.top, 2)
                 .accessibilityIdentifier("time-dial-start")
         }
     }
@@ -283,7 +283,7 @@ struct TimeRunning: View {
             }
             Button { tracker.stop(store: store) } label: { Label("Stop", systemImage: "stop.fill") }
                 .mainButton()
-                .padding(.top, 6)
+                .padding(.top, 2)
                 .accessibilityIdentifier("time-stop")
         }
     }
