@@ -1,7 +1,7 @@
 import NexusCore
 import SwiftUI
 
-/// A client's Invitations (Codes and versions, where a code is the only way in), as the laptop's: who asks to come in, the links and codes
+/// A client's Invitations (Codes and access, where a code is the only way in), as the laptop's: who asks to come in, the links and codes
 /// he gave out and where each stands, who came in, and the versions they start from. The client's key is on the laptop alone, so a change
 /// made here is an ask the laptop carries out (ClientPresses), once this device is paired with it.
 struct ClientAccessView: View {

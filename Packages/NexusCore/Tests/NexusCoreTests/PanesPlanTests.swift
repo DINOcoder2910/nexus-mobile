@@ -21,6 +21,25 @@ final class PanesPlanTests: XCTestCase {
         XCTAssertEqual(PanesPlan.at(1600, slim: false), .columns(left: 260, side: 440))
     }
 
+    /// List, page, side (PagePanesPlan): the side folds first, then the list.
+    func testListPageAndSide() {
+        XCTAssertEqual(PagePanesPlan.at(402, slim: true, side: true), .pushed)
+        XCTAssertEqual(PagePanesPlan.at(1366, slim: false, side: true), .columns(list: 320, side: 355))
+        XCTAssertEqual(PagePanesPlan.at(1046, slim: false, side: true), .columns(list: 270, side: 290), "a big iPad beside its sidebar")
+        XCTAssertEqual(PagePanesPlan.at(999, slim: false, side: true), .list(270, over: 380), "the side goes first")
+        XCTAssertEqual(PagePanesPlan.at(690, slim: false, side: true), .list(270, over: 420), "no sliver of the page beside the side")
+        XCTAssertEqual(PagePanesPlan.at(689, slim: false, side: true), .page(over: 380), "then the list")
+        XCTAssertEqual(PagePanesPlan.at(1366, slim: false, side: false), .list(320, over: 380), "a page without a side has its room")
+        for w in stride(from: 500.0, through: 1600, by: 1) {
+            switch PagePanesPlan.at(w, slim: false, side: true) {
+            case .columns(let l, let s): XCTAssertGreaterThanOrEqual(w - l - s, 440)
+            case .list(let l, let over): XCTAssertGreaterThanOrEqual(w - l, 420); XCTAssertLessThanOrEqual(over, w - l)
+            case .page(let over): XCTAssertLessThanOrEqual(over, w)
+            case .pushed: XCTFail("an iPad page isn't pushed")
+            }
+        }
+    }
+
     func testCompactIsAStepTighterAndPressesKeepTheirSize() {
         for phone in [false, true] {
             let n = LayoutMode.normal.space(phone: phone), c = LayoutMode.compact.space(phone: phone)

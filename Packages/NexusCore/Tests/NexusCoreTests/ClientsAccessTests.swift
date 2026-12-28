@@ -86,7 +86,7 @@ final class ClientsAccessTests: XCTestCase {
         try put("clients/northgate/came.json", "{not json")
         var a = try XCTUnwrap(Clients.all(in: data)["northgate"]).access
         XCTAssertEqual(a.signIn, ["code"], "one set up before there was a choice uses a code")
-        XCTAssertEqual(a.title, "Codes and versions")
+        XCTAssertEqual(a.title, "Codes and access")
         XCTAssertEqual(a.line, "Nobody can come in yet")
         XCTAssertEqual(a.person("asha")?.state, ClientAccessPerson.State.none)
         XCTAssertTrue(a.features.groups.isEmpty)

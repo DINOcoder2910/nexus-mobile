@@ -491,3 +491,52 @@ public enum ClientsSample {
         return o(("profile", o(("tz", .string(TimeZone.current.identifier)))), ("days", days))
     }
 }
+
+// MARK: an app with a version that is ready, its project, and one with many people
+
+extension ClientsSample {
+    public static let harbour = "harbour"
+    /// The version that waits at Northgate.
+    public static let readyVersion = "1.4.0"
+    /// Northgate's project in the sample.
+    public static let project = "northgate"
+
+    /// Beside `files` (`-NexusTestClientsApp`): a version of Northgate's app that is ready, its project with two tasks, and Harbour Club,
+    /// eight people with one who wrote. `today` and `tomorrow` are the days the tasks are planned on.
+    public static func appFiles(now: Date, today: String, tomorrow: String) -> [String: String] {
+        func at(_ minutes: Double) -> JSONValue { .string(Clients.stamp(now.addingTimeInterval(-minutes * 60), TimeZone(secondsFromGMT: 0) ?? .current)) }
+        func id(_ minutes: Double) -> String { String(format: "%013lld-ab12cd", Int64((now.timeIntervalSince1970 - minutes * 60) * 1000)) }
+        func s(_ t: String) -> JSONValue { .string(t) }
+        func o(_ pairs: (String, JSONValue)...) -> JSONValue { .object(pairs) }
+        let day = 1440.0
+        let file: (String) -> JSONValue = { os in o(("os", s(os)), ("size", .number(1000)), ("sha256", s(String(repeating: "0", count: 64)))) }
+        let build = o(("version", s(readyVersion)), ("builtAt", at(20)), ("commit", s("1a2b3c4")), ("title", s("The branch total is right")),
+                      ("note", s("The total follows the branch, and statements open faster.")), ("files", .array([file("macos"), file("windows")])))
+        var files: [String: String] = [
+            "\(Clients.folder)/\(client)/ready.json": o(("format", .number(1)), ("at", at(20)), ("builds", .array([build])), ("making", .null), ("problem", .null)).text + "\n",
+            "projects/\(project)/workstream.yaml": "id: \(project)\nname: Northgate\nstatus: active\nclient: \(client)\ngoal: Orders and customers for every branch in one app\n",
+            "projects/\(project)/tasks.yaml": """
+            tasks:
+              - id: t-ng-excel
+                title: Add the Excel button
+                planned: \(today)
+              - id: t-ng-columns
+                title: Send Asha the columns
+                planned: \(tomorrow)
+
+            """,
+        ]
+        // (who wrote last, and how long ago: Omar's is not read)
+        let people: [(id: String, name: String, minutes: Double)] = [("omar", "Omar Said", 9 * day), ("zara", "Zara Noor", 1 * day), ("hamid", "Hamid Rao", 2 * day), ("mila-h", "Mila Hart", 3 * day),
+                                                                     ("tomas-b", "Tomas Berg", 4 * day), ("ines-d", "Ines Duarte", 5 * day), ("noah-l", "Noah Lind", 6 * day), ("lena-f", "Lena Fox", 8 * day)]
+        let base = "\(Clients.folder)/\(harbour)"
+        let list = people.map { p in o(("id", s(p.id)), ("name", s(p.name)), ("role", s("")), ("added", at(40 * day)), ("off", .bool(false))) }
+        files["\(base)/client.json"] = o(("id", s(harbour)), ("name", s("Harbour Club")), ("app", s("harbour-club")), ("appName", s("Harbour Club")), ("look", o(("main", s("#8A5A1F")))),
+                                         ("people", .array(list)), ("signIn", .array([s("code")])), ("loop", o(("read", .bool(true)), ("fix", s("ask"))))).text + "\n"
+        for (i, p) in people.enumerated() {
+            let said = i == 0 ? "Where is the statement of last month?" : "Thank you for trying it."
+            files["\(base)/\(p.id)/talk.jsonl"] = o(("id", s(id(p.minutes))), ("from", s(i == 0 ? "them" : "me")), ("at", at(p.minutes)), ("kind", s("message")), ("text", s(said)), ("state", s("got"))).text + "\n"
+        }
+        return files
+    }
+}
