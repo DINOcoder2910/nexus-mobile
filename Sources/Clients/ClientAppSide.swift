@@ -32,16 +32,17 @@ struct ClientAppSide: View {
             if c.lastVersions.isEmpty { Text("Nothing sent yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
             ForEach(c.lastVersions) { v in
                 if v.id != c.lastVersions.first?.id { Kit.line.frame(height: 1) }
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(v.version).font(.nx(.subheadline, .semibold)).monospacedDigit().foregroundStyle(Kit.ink).frame(minWidth: 52, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if !v.title.isEmpty { Text(v.title).font(.nx(.subheadline)).foregroundStyle(Kit.ink) }
-                        Text([v.at.map { ClientWords.short($0) } ?? "", v.words].filter { !$0.isEmpty }.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                ClientVersionButton(client: c, versions: [v.version], id: "client-overview-version") {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(v.name).font(.nx(.subheadline, .semibold)).monospacedDigit().foregroundStyle(Kit.ink).frame(minWidth: 52, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            if !v.title.isEmpty { Text(v.title).font(.nx(.subheadline)).foregroundStyle(Kit.ink) }
+                            Text([v.at.map { ClientWords.short($0) } ?? "", v.words].filter { !$0.isEmpty }.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        }
                     }
+                    .padding(.vertical, 8)
+                    .accessibilityElement(children: .combine)
                 }
-                .padding(.vertical, 8)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("client-overview-version")
             }
         }
     }

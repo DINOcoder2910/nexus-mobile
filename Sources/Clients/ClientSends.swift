@@ -201,7 +201,7 @@ struct ClientSendUpdateSheet: View {
     private var picked: [ClientReady.File] { build.files.filter { systems.contains($0.os) } }
     private var to: [String] { all ? ["*"] : client.reachable.map(\.id).filter { who.contains($0) } }
     private var can: Bool { !picked.isEmpty && !to.isEmpty && !trimmed(title).isEmpty }
-    private var what: String { "\(build.version) for \(picked.map(\.os.word).joined(separator: " and "))" }
+    private var what: String { "\(client.versionName(build.version)) for \(picked.map(\.os.word).joined(separator: " and "))" }
     private var summary: String {
         if picked.isEmpty { return "Pick Mac or Windows." }
         if to.isEmpty { return "Pick who gets it." }
@@ -209,7 +209,7 @@ struct ClientSendUpdateSheet: View {
     }
 
     var body: some View {
-        PressForm(title: "Send \(build.version)", foot: PressFoot(does: "Send the update", summary: summary, problem: problem, can: can, go: go)) {
+        PressForm(title: "Send \(client.versionName(build.version))", foot: PressFoot(does: "Send the update", summary: summary, problem: problem, can: can, go: go)) {
             Section("What is new") {
                 TextField("Title", text: $title).accessibilityIdentifier("client-send-title")
                 TextField("Note", text: $note, axis: .vertical).lineLimit(3...).accessibilityIdentifier("client-send-note")
@@ -252,10 +252,10 @@ struct ClientOfferSheet: View {
 
     private var others: [ClientPerson] { client.reachable.filter { !update.isFor($0.id) } }
     private var to: [String] { all ? ["*"] : others.map(\.id).filter { who.contains($0) } }
-    private var what: String { "\(update.version) for \(update.os?.word ?? update.system)" }
+    private var what: String { "\(client.versionName(update.version)) for \(update.os?.word ?? update.system)" }
 
     var body: some View {
-        PressForm(title: "Offer \(update.version)", foot: PressFoot(does: "Offer it", summary: to.isEmpty ? "Pick who gets it too." : "\(what) goes to \(client.to(to)) too.", problem: problem, can: !to.isEmpty, go: go)) {
+        PressForm(title: "Offer \(client.versionName(update.version))", foot: PressFoot(does: "Offer it", summary: to.isEmpty ? "Pick who gets it too." : "\(what) goes to \(client.to(to)) too.", problem: problem, can: !to.isEmpty, go: go)) {
             Section {
                 PressPeople(people: others, everyone: "Everyone with \(client.id == "community" ? client.name : client.appName)", all: $all, who: $who)
             } header: {

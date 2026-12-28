@@ -36,14 +36,14 @@ struct ClientReadyCard: View {
         let day: String = b.date.map { "Made \(made($0)), for " } ?? "For "
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(client.appName) \(b.version) is ready").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                Text("\(client.appName) \(client.versionName(b.version)) is ready").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("client-ready-title")
                 Text(day + ClientReady.words(b.systems)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
             }
             if !b.title.isEmpty || !b.note.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     if !b.title.isEmpty { Text(b.title).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink) }
-                    if !b.note.isEmpty { Text(b.note).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+                    ClientNoteView(note: ClientNote(b.note)).padding(.top, 2)
                 }
             }
             if !w.went.isEmpty { note("checkmark", "The \(ClientReady.words(w.went)) one went. The \(ClientReady.words(w.rest)) one is left.", "client-ready-half") }
