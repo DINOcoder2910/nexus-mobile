@@ -1,4 +1,4 @@
-// covers: Sources/Screens/GuideView.swift, Sources/Guide/**, Sources/Kit/Panes.swift, Resources/Tools/guide/features.json, NC/{GuideFeatures,PanesPlan}.swift
+// covers: Sources/Screens/{GuideView,FeaturesView}.swift, Sources/Guide/**, Sources/Kit/Panes.swift, Resources/Tools/guide/features.json, NC/{GuideFeatures,PanesPlan}.swift
 import XCTest
 
 extension XCUIApplication {
