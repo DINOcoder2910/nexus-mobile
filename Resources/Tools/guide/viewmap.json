@@ -3297,6 +3297,7 @@
     "from": [
      "page/EveningShutdownSheet",
      "page/FileAsSheetView",
+     "page/ReviewView",
      "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -3364,6 +3365,7 @@
     ],
     "from": [
      "page/FileAsSheetView",
+     "page/ReviewView",
      "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -3402,6 +3404,7 @@
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
+     "page/ReviewView",
      "screen/claude",
      "screen/learn",
      "screen/school",
@@ -3426,6 +3429,7 @@
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
+     "page/ReviewView",
      "screen/claude",
      "screen/learn",
      "screen/school",
@@ -3634,10 +3638,6 @@
       "label": "Practice"
      },
      {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
       "to": "page/ReviewView",
       "label": "Review"
      }
@@ -3651,7 +3651,7 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/StudyViews.swift"
+     "Sources/Study/DeckView.swift"
     ]
    },
    {
@@ -6074,7 +6074,6 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "page/DeckView",
      "page/ListenPaperPage",
      "page/SpanishChatView",
      "page/SpanishGuideView",
@@ -6359,6 +6358,24 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     }
+    ],
     "from": [
      "page/CramView",
      "page/DeckView",
@@ -10342,6 +10359,7 @@
     "from": [
      "page/EveningShutdownSheet",
      "page/FileAsSheetView",
+     "page/ReviewView",
      "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -10409,6 +10427,7 @@
     ],
     "from": [
      "page/FileAsSheetView",
+     "page/ReviewView",
      "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -10447,6 +10466,7 @@
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
+     "page/ReviewView",
      "screen/claude",
      "screen/learn",
      "screen/school",
@@ -10471,6 +10491,7 @@
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
+     "page/ReviewView",
      "screen/claude",
      "screen/learn",
      "screen/school",
@@ -10681,10 +10702,6 @@
       "label": "Practice"
      },
      {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
       "to": "page/ReviewView",
       "label": "Review"
      }
@@ -10698,7 +10715,7 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/StudyViews.swift"
+     "Sources/Study/DeckView.swift"
     ]
    },
    {
@@ -13179,7 +13196,6 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "page/DeckView",
      "page/ListenPaperPage",
      "page/SpanishChatView",
      "page/SpanishGuideView",
@@ -13464,6 +13480,24 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     }
+    ],
     "from": [
      "page/CramView",
      "page/DeckView",
