@@ -284,7 +284,11 @@ struct MailView: View {
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     .accessibilityIdentifier("mail-tab-empty")
             }
-            ForEach(onPeople ? [] : shown) { r in row(r) }
+            let days = MailBox.bands(onPeople ? [] : shown, in: searched.isEmpty ? view : "", today: Days.today())
+            ForEach(onPeople ? [] : shown) { r in
+                if let day = days[r.id] { MailBand(day: day, first: r.id == shown.first?.id) }
+                row(r)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -584,6 +588,21 @@ private struct MailListRow: ViewModifier {
             .listRowInsets(EdgeInsets(top: top, leading: space.colPad, bottom: bottom, trailing: space.colPad))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+    }
+}
+
+/// A day over the conversations that came in it.
+private struct MailBand: View {
+    let day: String
+    let first: Bool
+    @Environment(\.space) private var space
+
+    var body: some View {
+        Text(day).font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("mail-band")
+            .modifier(MailListRow(top: first ? 6 : space.partGap, bottom: 4))
     }
 }
 

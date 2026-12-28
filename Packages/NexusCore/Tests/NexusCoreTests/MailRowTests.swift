@@ -63,6 +63,13 @@ final class MailRowTests: XCTestCase {
         XCTAssertEqual(g.map { $0.map(\.id) }, [["inbox", "flagged", "label:W", "label:D"], ["starred", "snoozed", "drafts", "sent", "all"], ["people"], ["label:C", "label:X"]])
     }
 
+    func testDayBands() throws {
+        func ms(_ day: Int) -> Double { Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: day, hour: 9))!.timeIntervalSince1970 * 1000 }
+        XCTAssertEqual([28, 29, 27, 26, 22, 21].map { MailBox.band(ms($0), today: "2026-12-28") },
+                       ["Today", "Today", "Yesterday", "This week", "This week", "Earlier"])
+        XCTAssertEqual(MailBox.band(0, today: "2026-12-28"), "")
+    }
+
     func testReplyAllOnlyWhereItReachesMore() {
         func to(_ to: String, _ cc: String = "", mine: Bool = false) -> Bool {
             let m = MailBox.Message(id: "m", from: "Ms Rao", fromAddr: mine ? "me@example.com" : "rao@school.example", mine: mine, to: to, cc: cc, replyTo: "",

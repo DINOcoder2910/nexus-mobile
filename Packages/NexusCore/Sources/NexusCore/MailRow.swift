@@ -40,6 +40,26 @@ extension MailBox {
         }
     }
 
+    /// A list's day bands, on the first row of each: Today, Yesterday, This week, Earlier. Only over a list in the order it came
+    /// (Snoozed and Scheduled go by when they come back or leave), and only from three rows on.
+    public static func bands(_ rows: [Row], in view: String, today: String) -> [String: String] {
+        guard view != "snoozed", view != "outbox", rows.count > 2 else { return [:] }
+        var out: [String: String] = [:]
+        var last = ""
+        for r in rows {
+            let b = band(r.at, today: today)
+            if b != last, !b.isEmpty { out[r.id] = b }
+            last = b
+        }
+        return out
+    }
+
+    static func band(_ ms: Double, today: String) -> String {
+        guard ms > 0 else { return "" }
+        let n = Days.between(today, Days.iso(Date(timeIntervalSince1970: ms / 1000)))
+        return n >= 0 ? "Today" : n == -1 ? "Yesterday" : n > -7 ? "This week" : "Earlier"
+    }
+
     /// The lists as they stand in the left column, a gap between the groups: the Inbox with Claude's, the places, People, his labels.
     public static func groups(_ views: [ViewItem]) -> [[ViewItem]] {
         func group(_ v: ViewItem) -> Int { v.id == "inbox" || v.duet ? 0 : v.id == "people" ? 2 : v.id.hasPrefix("label:") ? 3 : 1 }

@@ -25,6 +25,7 @@ final class MailLayoutTests: XCTestCase {
         open(["-NexusTestDark"])
         for kind in ["reply", "due", "draft"] { XCTAssertTrue(app.el("mail-needs-\(kind)").exists, "Needs you has no \(kind)") }
         checkMailRows(app)
+        XCTAssertTrue(app.el("mail-band").exists, "no day over the conversations")
         tableShot("mail-pad-normal-dark-needs")
 
         app.el("mail-row-t11").tap()
