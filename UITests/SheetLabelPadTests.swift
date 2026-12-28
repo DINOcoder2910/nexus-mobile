@@ -27,6 +27,7 @@ final class SheetLabelPadTests: XCTestCase {
 
     /// Taps what has this identifier, scrolling the list it is in until it can be tapped.
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
+        if app.studyTap(id) { return }
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         let l = list ?? app.collectionViews.firstMatch
@@ -55,6 +56,7 @@ final class SheetLabelPadTests: XCTestCase {
         tap("sidebar-Study", "no Study row", in: sidebar)
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
+        tap("study-sheets", "no way to every sheet")
         let search = el("study-sheets-search")
         XCTAssertTrue(search.waitForExistence(timeout: 10), "no sheets beside the Study page")
         search.tap()

@@ -33,47 +33,15 @@ final class SidebarBackTests: XCTestCase {
     /// Study's units, below the subject's tools (StudyShelf.swift)
     func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
 
-    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
-    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
-    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
-        let row = el(id)
-        let shelf = el("shelf-learn")
-        let start = Date()
-        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
-        let top = el("start-studying")
-        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout {
-            if top.exists && Date().timeIntervalSince(start) > 6 { break }
-            sleep(1)
-        }
-        var index: Int?
-        var n = 0
-        while !(row.exists && row.isHittable) && n < 14 {
-            if index == nil {
-                let probe = shelf.exists ? shelf : row.exists ? row : top
-                if probe.exists {
-                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
-                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
-                }
-            }
-            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
-            if row.exists {
-                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
-            } else if n < 6 {
-                list.swipeUp()
-            } else {
-                list.swipeDown()
-            }
-            sleep(1)
-            n += 1
-        }
-        return row.waitForExistence(timeout: 2)
-    }
+    /// A row of the Study page, scrolled onto the screen
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool { app.studyReach(id, timeout: timeout) }
 
     /// The sidebar's list (by its own label, not by a row scrolling can take away).
     var sidebar: XCUIElement { app.collectionViews["Sidebar"].exists ? app.collectionViews["Sidebar"] : app.collectionViews.firstMatch }
 
     /// Swipes the sidebar up (then back down, for a row above the screen) until `e` can be tapped, clear of the footer icons.
     func reach(_ e: XCUIElement, _ what: String) {
+        if app.studyShow(e) { return }
         var tries = 0
         while !(e.exists && e.isHittable) && tries < 10 { sidebar.swipeUp(velocity: .slow); tries += 1 }
         var back = 0
@@ -155,23 +123,20 @@ final class SidebarBackTests: XCTestCase {
         sleep(2)
         shot("nav-subject-study-\(mode)")
 
-        // 3. Two pages in: a theme, then a unit
+        // 3. A page in: a theme's (a unit is the Study tab's own page on the iPad)
         el("study-theme-R1").tap()
-        let unitRow = el("study-unit-R1.2")
-        XCTAssertTrue(unitRow.waitForExistence(timeout: 10), "R1's units didn't open")
-        unitRow.tap()
-        let unitBar = app.navigationBars["R1.2"].firstMatch
-        XCTAssertTrue(unitBar.waitForExistence(timeout: 10), "R1.2 didn't open")
+        let unitBar = app.navigationBars["R1"].firstMatch
+        XCTAssertTrue(unitBar.waitForExistence(timeout: 10), "R1 didn't open")
         sleep(1)
         shot("nav-unit-\(mode)")
-        trace("on R1.2")
+        trace("on R1")
 
-        // 4. A board over the unit (found from the sidebar), closed: the unit is still there, not the subject's first page
+        // 4. A board over the theme (found from the sidebar), closed: the theme is still there, not the subject's first page
         // the sidebar stepping back out of the subject leaves the page where it is
         el("subject-back").tap()
         sleep(2)
         trace("after stepping out")
-        XCTAssertTrue(unitBar.exists, "stepping out of the subject in the sidebar took the page off R1.2")
+        XCTAssertTrue(unitBar.exists, "stepping out of the subject in the sidebar took the page off R1")
         let field = app.textFields["notebook-find"].firstMatch
         var up = 0
         while !(field.exists && field.isHittable) && up < 8 { sidebar.swipeDown(velocity: .slow); up += 1 }
@@ -186,16 +151,13 @@ final class SidebarBackTests: XCTestCase {
         close.tap()
         sleep(1)
         trace("after closing the board")
-        XCTAssertTrue(unitBar.waitForExistence(timeout: 15), "closing the board didn't come back to R1.2")
+        XCTAssertTrue(unitBar.waitForExistence(timeout: 15), "closing the board didn't come back to R1")
         sleep(1)
         shot("nav-after-board-\(mode)")
 
-        // 5. Back one step at a time: the unit's theme, then the subject's Study tab (still on Study)
-        pageBack("no Back on R1.2")
-        XCTAssertTrue(unitRow.waitForExistence(timeout: 10), "Back from R1.2 didn't go to R1's units")
-        shot("nav-back-1-\(mode)")
-        pageBack("no Back on R1's units")
-        XCTAssertTrue(reachUnits(timeout: 10), "Back from R1's units didn't go to the Study tab")
+        // 5. Back one step at a time: the subject's Study tab (still on Study)
+        pageBack("no Back on R1")
+        XCTAssertTrue(reachUnits(timeout: 10), "Back from R1 didn't go to the Study tab")
         XCTAssertTrue(el("ws-menu").exists, "Back went past Chemistry HL's page")
         shot("nav-back-2-\(mode)")
     }

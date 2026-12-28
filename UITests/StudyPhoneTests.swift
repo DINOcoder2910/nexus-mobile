@@ -26,43 +26,11 @@ final class StudyPhoneTests: XCTestCase {
     /// Study's units, below the subject's tools (StudyShelf.swift)
     func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
 
-    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
-    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
-    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
-        let row = el(id)
-        let shelf = el("shelf-learn")
-        let start = Date()
-        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
-        let top = el("start-studying")
-        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout {
-            if top.exists && Date().timeIntervalSince(start) > 6 { break }
-            sleep(1)
-        }
-        var index: Int?
-        var n = 0
-        while !(row.exists && row.isHittable) && n < 14 {
-            if index == nil {
-                let probe = shelf.exists ? shelf : row.exists ? row : top
-                if probe.exists {
-                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
-                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
-                }
-            }
-            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
-            if row.exists {
-                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
-            } else if n < 6 {
-                list.swipeUp()
-            } else {
-                list.swipeDown()
-            }
-            sleep(1)
-            n += 1
-        }
-        return row.waitForExistence(timeout: 2)
-    }
+    /// A row of the Study page, scrolled onto the screen
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool { app.studyReach(id, timeout: timeout) }
 
     func tap(_ id: String, _ why: String) {
+        if app.studyTap(id) { return }
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
@@ -104,7 +72,7 @@ final class StudyPhoneTests: XCTestCase {
         XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         sleep(1)
         shot("phone-study-page")
-        app.collectionViews.firstMatch.swipeUp()
+        app.swipeUp()
         sleep(1)
         shot("phone-study-page-lower")
 
@@ -122,11 +90,12 @@ final class StudyPhoneTests: XCTestCase {
 
         tap("study-theme-R1", "no R1 theme row")
         sleep(1)
-        shot("phone-study-units")
+        shot("phone-study-theme")
+        back()
         tap("study-unit-R1.2", "no R1.2 unit row")
         sleep(1)
         shot("phone-study-unit")
-        back(); back()
+        back()
 
         tap("study-practice-acids", "no Practice classifying row")
         XCTAssertTrue(el("practice-start").waitForExistence(timeout: 8), "Practice has no Start")
@@ -145,7 +114,6 @@ final class StudyPhoneTests: XCTestCase {
             // train 7 run 6 (twice): the VSEPR row sat under the nav bar, so the tap hit the bar and the Study page stayed (the video
             // shows it): when no web page came, pull the list down a little and tap the row again
             if !app.webViews.firstMatch.waitForExistence(timeout: 10) {
-                app.collectionViews.firstMatch.swipeDown(velocity: .slow); sleep(1)
                 tap("study-tool-" + tool, "no \(tool) row")
             }
             XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 20), "the \(tool) tool didn't open")

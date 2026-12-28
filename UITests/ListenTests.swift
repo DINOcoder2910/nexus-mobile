@@ -22,6 +22,7 @@ class ListenSteps: XCTestCase {
 
     /// Scrolls (down, then back up) until the element can be tapped.
     func reveal(_ e: XCUIElement, _ what: String) {
+        if app.studyShow(e) { return }
         var swipes = 0
         while !(e.exists && e.isHittable) && swipes < 10 { app.swipeUp(velocity: .slow); swipes += 1 }
         while !(e.exists && e.isHittable) && swipes < 22 { app.swipeDown(velocity: .slow); swipes += 1 }

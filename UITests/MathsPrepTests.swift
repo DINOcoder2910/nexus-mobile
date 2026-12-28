@@ -27,6 +27,7 @@ final class MathsPrepTests: XCTestCase {
 
     /// Taps what has this identifier, scrolling the list it is in until it can be tapped (BankTests.tap).
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
+        if app.studyTap(id) { return }
         let e = el(id)
         _ = e.waitForExistence(timeout: 8)
         let l = list ?? app.collectionViews.firstMatch

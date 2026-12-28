@@ -29,6 +29,7 @@ class OneMistakesTests: XCTestCase {
 
     /// Scrolls the list the row is in (or the page's first) a short step at a time until the row is clear of the screen's foot.
     func reach(_ id: String, in list: XCUIElement? = nil) -> XCUIElement {
+        if app.studyShow(app.el(id)) { return app.el(id) }
         let e = el(id)
         _ = e.waitForExistence(timeout: 10)
         var tries = 0
@@ -50,6 +51,7 @@ class OneMistakesTests: XCTestCase {
     }
 
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
+        if app.studyTap(id) { return }
         let e = reach(id, in: list)
         XCTAssertTrue(e.exists, why)
         e.tap()

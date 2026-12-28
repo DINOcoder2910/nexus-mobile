@@ -33,43 +33,11 @@ final class BankPhoneTests: XCTestCase {
     /// Study's units, below the subject's tools (StudyShelf.swift)
     func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
 
-    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
-    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
-    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
-        let row = el(id)
-        let shelf = el("shelf-learn")
-        let start = Date()
-        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
-        let top = el("start-studying")
-        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout {
-            if top.exists && Date().timeIntervalSince(start) > 6 { break }
-            sleep(1)
-        }
-        var index: Int?
-        var n = 0
-        while !(row.exists && row.isHittable) && n < 14 {
-            if index == nil {
-                let probe = shelf.exists ? shelf : row.exists ? row : top
-                if probe.exists {
-                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
-                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
-                }
-            }
-            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
-            if row.exists {
-                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
-            } else if n < 6 {
-                list.swipeUp()
-            } else {
-                list.swipeDown()
-            }
-            sleep(1)
-            n += 1
-        }
-        return row.waitForExistence(timeout: 2)
-    }
+    /// A row of the Study page, scrolled onto the screen
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool { app.studyReach(id, timeout: timeout) }
 
     func tap(_ id: String, _ why: String) {
+        if app.studyTap(id) { return }
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
@@ -121,8 +89,7 @@ final class BankPhoneTests: XCTestCase {
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
         XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         // the bank's row is below the units: swipe up to it (tap() looks up first, and its query timed out at the page's top, Dec 8)
-        var toBank = 0
-        while !el("study-bank").exists && toBank < 6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sleep(1); toBank += 1 }
+        XCTAssertTrue(reachRow("study-bank", timeout: 20), "no Question bank on the Study page")
 
         tap("study-bank", "no Question bank on the Study page")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")

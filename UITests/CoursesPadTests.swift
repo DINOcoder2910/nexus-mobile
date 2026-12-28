@@ -25,6 +25,7 @@ final class CoursesPadTests: XCTestCase {
 
     /// Brings what has this identifier on screen by scrolling its list up (it is further down), and taps it if asked.
     func reach(_ id: String, _ why: String, in list: XCUIElement? = nil, tap: Bool = true) {
+        if tap ? app.studyTap(id) : app.studyShow(app.el(id)) { return }
         let e = el(id)
         _ = e.waitForExistence(timeout: 8)
         let l = list ?? app.collectionViews.firstMatch
@@ -110,13 +111,11 @@ final class CoursesPadTests: XCTestCase {
         sleep(1)
         shot("pad-courses-started")
 
-        let theme = el("study-theme-1")
-        if theme.waitForExistence(timeout: 5) {
-            theme.tap()
+        do {
             let unit = el("study-unit-1.1")
-            if unit.waitForExistence(timeout: 5) {
+            if app.studyReach("study-unit-1.1") {
                 unit.tap()
-                let learn = el("unit-learn").waitForExistence(timeout: 10)
+                let learn = el("learn-unit").waitForExistence(timeout: 10)
                 if !learn { shot("pad-courses-unit") }
                 XCTAssertTrue(learn, "a course unit has no Learn it")
                 shot("pad-courses-learn")

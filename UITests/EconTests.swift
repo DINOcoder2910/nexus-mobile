@@ -28,6 +28,7 @@ final class EconTests: XCTestCase {
 
     /// Taps a row of a list by its identifier, scrolling the list until it can be tapped.
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
+        if app.studyTap(id) { return }
         let e = el(id)
         _ = e.waitForExistence(timeout: 8)
         let l = list ?? app.collectionViews.firstMatch
@@ -55,6 +56,7 @@ final class EconTests: XCTestCase {
 
     /// Scrolls the page until the element is on screen, clear of the foot (a drag also puts the keyboard away).
     func reveal(_ e: XCUIElement, _ why: String) {
+        if app.studyShow(e) { return }
         XCTAssertTrue(e.waitForExistence(timeout: 10), why)
         if app.keyboards.count > 0 { scrollPage(); sleep(1) }
         var swipes = 0

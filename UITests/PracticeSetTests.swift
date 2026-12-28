@@ -27,6 +27,7 @@ class PracticeSetTests: XCTestCase {
 
     /// On the page's scroll view until it can be pressed.
     func tap(_ id: String, _ why: String) {
+        if app.studyTap(id) { return }
         let e = el(id)
         _ = e.waitForExistence(timeout: 10)
         for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
