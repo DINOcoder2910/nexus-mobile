@@ -74,7 +74,7 @@ struct ReviewView: View {
             CardAsked(session: session, workstream: lib.study(workstreamId)?.workstream.name ?? "", isNew: past == nil, typed: $typed,
                      typing: $typing, pick: { session.pick($0) }, submit: submit)
             ReviewFoot(session: session, canCheck: !typed.trimmingCharacters(in: .whitespaces).isEmpty,
-                       reveal: { session.reveal() }, submit: submit, grade: grade)
+                       reveal: { session.reveal() }, submit: submit, giveUp: giveUp, grade: grade)
         }
         .frame(maxWidth: 860)
         .padding(.horizontal, space.colPad)
@@ -181,6 +181,12 @@ struct ReviewView: View {
         typing = false
     }
 
+    /// the answer, whatever half a word he had typed
+    private func giveUp() {
+        typed = ""
+        submit()
+    }
+
     private func grade(_ g: Int) {
         guard session.phase == .shown, let card = session.current else { return }
         let deckId = session.deck.id, dir = session.dir, now = StudyLibrary.now
@@ -212,6 +218,7 @@ private struct ReviewFoot: View {
     let canCheck: Bool
     let reveal: () -> Void
     let submit: () -> Void
+    let giveUp: () -> Void
     let grade: (Int) -> Void
 
     @ScaledMetric(relativeTo: .subheadline) private var tall: CGFloat = 62
@@ -234,7 +241,7 @@ private struct ReviewFoot: View {
                 .accessibilityIdentifier("review-show")
         case .type:
             HStack(spacing: 8) {
-                Button(action: submit) { whole("I don't know") }.softButton()
+                Button(action: giveUp) { whole("I don't know") }.softButton()
                 Button(action: submit) { whole("Check") }.mainButton().disabled(!canCheck)
                     .accessibilityIdentifier("review-check")
             }
