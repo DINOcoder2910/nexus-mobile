@@ -68,7 +68,8 @@ class TasksLookTests: XCTestCase {
         XCTAssertTrue(el("task-card").exists, "no task card")
 
         // a card's subtasks open in place (the physics sheet's or Northwestern's)
-        let bar = app.staticTexts["Physics HW sheet"].firstMatch
+        // (a key date's words start with its star)
+        let bar = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'Physics HW sheet'")).firstMatch
         // by day, the sheet stands under what is late and today's: scroll to it
         var down = 0
         while !(bar.waitForExistence(timeout: 2) && bar.isHittable) && down < 8 { app.swipeUp(velocity: .slow); down += 1 }
@@ -110,7 +111,7 @@ class TasksLookTests: XCTestCase {
         sleep(1)
 
         // capture: "task:" reads the words as they are typed (without it Claude sorts the line, below)
-        el("new-task").tap()
+        app.tapNewTask()
         let field = el("capture-field")
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open")
         field.tap()
@@ -124,7 +125,7 @@ class TasksLookTests: XCTestCase {
 
         // Dec 10 2026: any other line is sorted by Claude (a task, an event, an idea, a project, a change, a job for Claude Code),
         // with the Task | Idea | Keep | Sort it switch over it
-        el("new-task").tap()
+        app.tapNewTask()
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open again")
         field.tap()
         field.typeText("what if my grades showed on Home")
@@ -140,7 +141,7 @@ class TasksLookTests: XCTestCase {
         sleep(1)
 
         // Capture to a project (Dec 10 2026): an idea that names one goes to its log; a talk that names none asks which
-        el("new-task").tap()
+        app.tapNewTask()
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open a third time")
         field.tap()
         field.typeText("idea: a hinge sketch for Nexus")
@@ -151,7 +152,7 @@ class TasksLookTests: XCTestCase {
         XCTAssertTrue(el("capture-idea-line").waitForExistence(timeout: 4), "Not a project didn't send it back to Ideas")
         app.buttons["Cancel"].firstMatch.tap()
         sleep(1)
-        el("new-task").tap()
+        app.tapNewTask()
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open a fourth time")
         field.tap()
         field.typeText("idea: after the talk with my friend today")

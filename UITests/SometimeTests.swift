@@ -71,12 +71,12 @@ class SometimeTests: XCTestCase {
         openTasks()
         // a new task (the sample folder is shared by the tests on one simulator, so the title carries the run's time)
         let title = "Sort the desk drawer \(Int(Date().timeIntervalSince1970) % 100000)"
-        el("new-task").tap()
+        app.tapNewTask()
         let field = el("capture-field")
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open")
         // (train 19: there, then gone by the tap on a Mac that ran two tests at once: opened again)
         sleep(1)
-        if !field.exists { el("new-task").tap(); _ = field.waitForExistence(timeout: 8) }
+        if !field.exists { app.tapNewTask(); _ = field.waitForExistence(timeout: 8) }
         field.tap()
         field.typeText("task: " + title)
         sleep(1)

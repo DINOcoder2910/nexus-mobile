@@ -21,10 +21,13 @@ final class TodayLayoutPhoneTests: XCTestCase {
 
     func testListDayAndTask() {
         open(["-NexusTestDark"])
-        for id in ["today-day", "today-add", "today-more"] {
+        for id in ["today-day", "today-more"] {
             XCTAssertTrue(app.el(id).isHittable, "the bar has no \(id)")
             XCTAssertGreaterThanOrEqual(app.el(id).frame.height, 33, "\(id) is too low to press")
         }
+        // one green +, the floating one
+        XCTAssertTrue(app.buttons["phone-add"].firstMatch.isHittable, "no way to add a task")
+        XCTAssertFalse(app.el("today-add").exists, "a second + in the bar")
         XCTAssertFalse(app.el("today-side").exists, "the iPhone has a side column")
         tableShot("today-phone-normal-dark")
         openTheDay(in: app)

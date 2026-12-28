@@ -31,6 +31,13 @@ extension XCUIApplication {
         return sign.exists
     }
 
+    /// A new task from Tasks: the bar's + on the iPad, the floating one on the iPhone (its bar has none).
+    func tapNewTask() {
+        let add = buttons[UIDevice.current.userInterfaceIdiom == .phone ? "phone-add" : "new-task"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "no + on Tasks")
+        add.tap()
+    }
+
     /// Tasks' View (Dec 28 2026: how the tasks look, the filters, the saved views): each of these pressed in it, then Done.
     func tasksView(_ ids: String...) {
         let open = descendants(matching: .any)["tasks-filter"].firstMatch
