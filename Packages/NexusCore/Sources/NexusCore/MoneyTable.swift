@@ -14,7 +14,6 @@ public enum MoneyTable {
         public let brands: [Brand]
         /// it has no next step, or has gone quiet (the backend's `quiet` list)
         public let look: Bool
-        /// apart from its mark's in the picture, which is on the same page
         public var id: String { MoneyTable.key(stream.id) }
 
         public init(_ s: MoneyMap.Stream, brands: [Brand] = [], look: Bool = false) {

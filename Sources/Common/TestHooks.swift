@@ -27,6 +27,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMoney") { money(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPaying") { paying(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvening") { evening(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
