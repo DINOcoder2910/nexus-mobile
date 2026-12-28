@@ -82,8 +82,10 @@ final class SchoolGroupsTests: XCTestCase {
     }
 
     func testThePastFoldsBeforeTheDaysAhead() throws {
-        // too narrow for the past's names to stand beside the deadline's: they stand over them, and would be six high
-        let p = try points(sent: 5, due: 3), f = AppsSeason.fit(p, w: 330, today: today)
+        // too narrow for the past's long names to stand beside the deadline's: they stand over them, and would be six high
+        var p = try points(sent: 5, due: 3)
+        for i in p[0].marks.indices { p[0].marks[i].name = "A long school name" }
+        let f = AppsSeason.fit(p, w: 330, today: today)
         XCTAssertLessThanOrEqual(f.layout.rows, AppsSeason.tall)
         XCTAssertLessThan(f.past, 3)
         XCTAssertEqual(f.ahead, 3)
