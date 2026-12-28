@@ -1,4 +1,4 @@
-// covers: Sources/Clients/{ClientGoing,ClientGoingPage,ClientGoingSide,ClientUse}.swift, Sources/Kit/Panes.swift, NC/{ClientsGoing,ClientsSampleGoing,PanesPlan}.swift
+// covers: Sources/Clients/{ClientGoing,ClientGoingPage,ClientGoingSide,ClientUse}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsGoing,ClientsSampleGoing,PagePanesPlan}.swift
 import XCTest
 
 /// Clients, "How it's going" on the iPad (Dec 28 2026, the laptop's Health): the Community's invented people (-NexusTestClientsBoard), the hub's
@@ -22,7 +22,7 @@ final class ClientGoingTests: XCTestCase {
     /// Everyone is beside the page where there is room, else behind People.
     private func showPeople() {
         let people = app.buttons["client-going-people"].firstMatch
-        if people.waitForExistence(timeout: 3) { people.tap() }
+        if !app.el("page-side").exists, people.waitForExistence(timeout: 3) { people.tap() }
         XCTAssertTrue(app.buttons["client-going-need"].firstMatch.waitForExistence(timeout: 8), "nobody needs a look")
     }
 
@@ -30,6 +30,10 @@ final class ClientGoingTests: XCTestCase {
         open(["-NexusTestDark"])
         XCTAssertTrue(app.el("client-going-errors").label.contains("3, errors in 30 days, from one person"), app.el("client-going-errors").label)
         XCTAssertTrue(app.el("client-going-start").exists, "no time to start")
+        if app.frame.width >= 1300 {
+            XCTAssertTrue(app.el("page-side").exists && app.buttons["client-name-community"].firstMatch.exists, "a wide iPad doesn't show the list, the page and the people together")
+            XCTAssertFalse(app.buttons["client-going-people"].firstMatch.exists, "a People button beside the people")
+        }
         tableShot("going-pad-normal-dark")
         app.segmentedControls.buttons["Actions"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Tasks ticked, 148'")).firstMatch.waitForExistence(timeout: 5), "Actions doesn't show what they did")
@@ -42,9 +46,9 @@ final class ClientGoingTests: XCTestCase {
         XCTAssertEqual(app.el("detail-title").label, "Tomas Berg")
         sleep(1)
         tableShot("going-pad-picked-dark")
-        app.buttons["detail-close"].firstMatch.tap()
-        XCTAssertTrue(app.el("detail-title").waitForNonExistence(timeout: 5), "Close left the card")
-        showPeople()
+        app.buttons["client-going-back"].firstMatch.tap()
+        XCTAssertTrue(app.el("detail-title").waitForNonExistence(timeout: 5), "Everyone left the card")
+        XCTAssertTrue(app.buttons["client-going-need"].firstMatch.waitForExistence(timeout: 5), "Everyone didn't bring them back")
         app.buttons["client-going-need"].firstMatch.tap()
         let chat = app.buttons["client-going-chat"].firstMatch
         XCTAssertTrue(chat.waitForExistence(timeout: 8), "no Open the chat")
@@ -56,9 +60,28 @@ final class ClientGoingTests: XCTestCase {
         open()
         tableShot("going-pad-normal-light")
         let row = app.buttons["client-going-activity"].firstMatch
-        app.dragUp(row, x: 0.75)
+        app.dragUp(row, x: 0.6)
         XCTAssertTrue(row.isHittable, "everyone's days aren't further down")
         tableShot("going-pad-further-light")
+        row.tap()
+        XCTAssertTrue(app.el("detail-title").waitForExistence(timeout: 8), "a press on someone's days didn't bring their card")
+    }
+
+    /// Upright the people are behind their button, and it brings everyone, not whoever was picked last.
+    func testUprightThePeopleFold() {
+        open(["-NexusTestDark"])
+        showPeople()
+        app.buttons["client-going-need"].firstMatch.tap()
+        XCTAssertTrue(app.el("detail-title").waitForExistence(timeout: 8), "the card didn't open")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        let people = app.buttons["client-going-people"].firstMatch
+        XCTAssertTrue(people.waitForExistence(timeout: 8), "no People button upright")
+        tableShot("going-pad-portrait-dark")
+        if app.el("page-side").exists { app.buttons["page-side-close"].firstMatch.tap() }
+        people.tap()
+        XCTAssertTrue(app.buttons["client-going-need"].firstMatch.waitForExistence(timeout: 8), "People didn't bring everyone")
+        tableShot("going-pad-portrait-people-dark")
     }
 
     func testCompact() {

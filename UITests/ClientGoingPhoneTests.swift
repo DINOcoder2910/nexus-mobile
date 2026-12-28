@@ -1,4 +1,4 @@
-// covers: Sources/Clients/{ClientGoing,ClientGoingPage,ClientGoingSide,ClientUse}.swift, Sources/Kit/Panes.swift, NC/{ClientsGoing,ClientsSampleGoing,PanesPlan}.swift
+// covers: Sources/Clients/{ClientGoing,ClientGoingPage,ClientGoingSide,ClientUse}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsGoing,ClientsSampleGoing,PagePanesPlan}.swift
 import XCTest
 
 /// "How it's going" on the iPhone (ClientGoingTests' twin): one column with the people under it, and a person as a page. Screenshots "going-phone-…".

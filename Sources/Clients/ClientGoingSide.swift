@@ -1,6 +1,23 @@
 import NexusCore
 import SwiftUI
 
+/// The side of How it's going in Clients' frame: who needs a look and everyone, or the one he picked. Its content alone (PagePanes scrolls it).
+struct ClientGoingColumn: View {
+    let client: String
+    let state: ClientGoingState
+    /// it lies over the page, so Esc closes the whole side
+    let over: Bool
+    let open: (ClientPage) -> Void
+
+    var body: some View {
+        if let who = state.picked {
+            ClientGoingCard(client: client, who: who, state: state, over: over, open: open).id(who)
+        } else {
+            ClientGoingSide(client: client, state: state, pick: { state.pick($0) }, open: open)
+        }
+    }
+}
+
 /// Beside How it's going while nobody is picked: who needs a look (errors first, then who hasn't opened it for long), then everyone. It
 /// scrolls with whatever holds it. A chat opens as it is; nothing is sent from here.
 struct ClientGoingSide: View {
@@ -44,7 +61,6 @@ struct ClientGoingSide: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, space.colPad)
     }
 
     private func part<Content: View>(_ name: String, _ count: Int, id: String, @ViewBuilder content: () -> Content) -> some View {
@@ -80,11 +96,13 @@ struct ClientGoingSide: View {
     }
 }
 
-/// The one he picked: their account, minutes a day, their screens, errors, computer and settings, with their chat at the foot when they have one.
+/// The one he picked: their account, minutes a day, their screens, errors, computer and settings, with their chat when
+/// they have one. In the side it is content alone, with a way back to everyone; on a page of its own it is a Detail.
 struct ClientGoingCard: View {
     let client: String
     let who: ClientGoingPick
     let state: ClientGoingState
+    var over = false
     let open: (ClientPage) -> Void
 
     @State private var person: ClientGoingPerson?
@@ -92,8 +110,9 @@ struct ClientGoingCard: View {
     @State private var again = false
     @State private var tries = 0
     /// on a page of its own the chat comes over it, so Back is this person again
-    @State private var over: ClientPage?
+    @State private var next: ClientPage?
     @Environment(\.detailPushed) private var pushed
+    @Environment(\.space) private var space
 
     private struct Ask: Hashable { var version: Int, tries: Int }
     private var chat: String? { state.going?.people.first { $0.id == who.id }?.chat }
@@ -101,22 +120,47 @@ struct ClientGoingCard: View {
     var body: some View {
         card
             .task(id: Ask(version: state.version, tries: tries)) { await read() }
-            .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { over = $0 }).id(p) }
+            .navigationDestination(item: $next) { p in ClientPageView(page: p, pushed: true, go: { next = $0 }).id(p) }
     }
 
     @ViewBuilder private var card: some View {
-        if let chat {
-            Detail(who.name, id: who, onClose: close) { content } head: { tag } foot: {
-                Button {
-                    let to = ClientPage.person(client: client, person: chat)
-                    if pushed { over = to } else { open(to) }
-                } label: { Label("Open the chat", systemImage: "bubble.left") }
-                    .buttonStyle(.kitPrimary)
-                    .accessibilityIdentifier("client-going-chat")
-            }
+        if !pushed {
+            beside
+        } else if let chat {
+            Detail(who.name, id: who, onClose: close) { content } head: { tag } foot: { chatButton { next = .person(client: client, person: chat) } }
         } else {
             Detail(who.name, id: who, onClose: close) { content } head: { tag }
         }
+    }
+
+    private var beside: some View {
+        VStack(alignment: .leading, spacing: space.partGap) {
+            VStack(alignment: .leading, spacing: 8) {
+                Button(action: close) { Label("Everyone", systemImage: "chevron.left").frame(minHeight: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    .hoverEffect()
+                    .keyboardShortcut(over ? nil : KeyboardShortcut.cancelAction)
+                    .accessibilityIdentifier("client-going-back")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(who.name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("detail-title")
+                    if person?.tag.isEmpty == false { tag }
+                }
+                if let chat { chatButton { open(.person(client: client, person: chat)) }.padding(.top, 4) }
+            }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func chatButton(_ press: @escaping () -> Void) -> some View {
+        Button(action: press) { Label("Open the chat", systemImage: "bubble.left") }
+            .buttonStyle(.kitPrimary)
+            .accessibilityIdentifier("client-going-chat")
     }
 
     private var tag: some View { Text(person?.tag ?? "").font(.nx(.footnote)).foregroundStyle(Kit.muted) }

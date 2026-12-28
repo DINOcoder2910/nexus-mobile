@@ -12,6 +12,8 @@ struct ClientsView: View {
     @State private var presses = ClientPresses.shared
     @State private var open: ClientPage?
     @State private var panes = PagePanesState()
+    /// How it's going, for its page and its side
+    @State private var going = ClientGoingState()
     /// the apps whose people all show
     @State private var everyone: Set<String> = []
     @State private var sheet: Sheet?
@@ -34,12 +36,12 @@ struct ClientsView: View {
                 }
                 .background(Kit.page)
             } else {
-                PagePanes(picked: $open, state: $panes, back: "All clients", hasSide: ClientPageSide.has) {
+                PagePanes(picked: $open, state: $panes, back: "All clients", hasSide: ClientPageSide.has, sideTop: going.picked.map { AnyHashable($0) }) {
                     list
                 } page: { p in
-                    ClientPageView(page: p, pushed: slim, go: { open = $0 })
+                    ClientPageView(page: p, pushed: slim, going: going, go: { open = $0 })
                 } side: { p in
-                    ClientPageSide(page: p, go: { open = $0 })
+                    ClientPageSide(page: p, going: going, over: panes.sideOpen, go: { open = $0 })
                 }
             }
         }
@@ -49,6 +51,7 @@ struct ClientsView: View {
         .sheet(item: $sheet) { ClientAccessSheet(client: $0.client, item: $0.item) }
         .task(id: store.snapshot.loadedAt) { await lib.load(store.folder); settle() }
         .onChange(of: lib.ask) { _, _ in settle() }
+        .onChange(of: open) { _, _ in going.picked = nil }
         .onChange(of: panes.listStands) { _, _ in settle() }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
     }
@@ -270,15 +273,24 @@ struct ClientsView: View {
 /// What stands beside an open page of Clients: its content alone (PagePanes scrolls it), for the pages that have one.
 struct ClientPageSide: View {
     let page: ClientPage
+    let going: ClientGoingState
+    /// it lies over the page
+    let over: Bool
     let go: (ClientPage) -> Void
 
     static func has(_ p: ClientPage) -> Bool {
-        if case .overview = p { return true }
-        return false
+        switch p {
+        case .overview, .going: return true
+        default: return false
+        }
     }
 
     var body: some View {
-        if case .overview(let c) = page { ClientAppSide(client: c, show: go) }
+        switch page {
+        case .overview(let c): ClientAppSide(client: c, show: go)
+        case .going(let c): ClientGoingColumn(client: c, state: going, over: over, open: go)
+        default: EmptyView()
+        }
     }
 }
 
@@ -286,6 +298,8 @@ struct ClientPageSide: View {
 struct ClientPageView: View {
     let page: ClientPage
     let pushed: Bool
+    /// what the frame's page and side of How it's going share; nil on a page pushed from another
+    var going: ClientGoingState?
     let go: (ClientPage) -> Void
 
     var body: some View {
@@ -298,7 +312,7 @@ struct ClientPageView: View {
         case .board(let c, let news): ClientBoardView(client: c, news: news, pushed: pushed, go: go)
         case .map(let c): ClientMapView(client: c, pushed: pushed, go: go)
         case .builds(let c, let who, let one): ClientBuildsView(client: c, person: who, first: one, pushed: pushed, go: go)
-        case .going(let c): ClientGoingView(client: c, pushed: pushed, go: go)
+        case .going(let c): ClientGoingView(client: c, pushed: pushed, shared: going, go: go)
         }
     }
 }

@@ -7,8 +7,8 @@ struct ClientGoingPick: Hashable {
     var name: String
 }
 
-/// What the page (ClientGoingPage) and its side (ClientGoingSide, ClientGoingCard) share: everyone's reports, and who is picked. Whoever
-/// holds the page holds one: ClientGoingView where the page stands by itself, or a frame that has the two in columns of its own.
+/// What the page (ClientGoingPage) and its side (ClientGoingColumn) share: everyone's reports, and who is picked. Clients' frame
+/// (ClientsView) holds the one its columns share; a page pushed from another page has its own.
 @MainActor
 @Observable
 final class ClientGoingState {
@@ -23,10 +23,15 @@ final class ClientGoingState {
     /// goes up with every answer, so an open card is read again too
     private(set) var version = 0
     @ObservationIgnored private var hub: JSONValue?
+    /// which showing of the page asks: what an earlier one still waits for no longer counts
+    @ObservationIgnored private var turn = 0
 
     /// Asks the hub now and again each minute, for as long as the page shows (`.task`).
     func watch(_ client: String) async {
-        if hub == nil, let old = ClientUse.keptEveryone() { hub = old; work(client) }
+        turn += 1
+        asking = false
+        if hub == nil { hub = ClientUse.keptEveryone() }
+        work(client)
         while !Task.isCancelled {
             await ask(client)
             try? await Task.sleep(for: .seconds(60))
@@ -36,15 +41,16 @@ final class ClientGoingState {
     func ask(_ client: String) async {
         guard !asking else { return }
         asking = true
-        defer { asking = false }
+        let mine = turn
+        defer { if mine == turn { asking = false } }
         do {
             let got = try await ClientUse.everyone()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, mine == turn else { return }
             (hub, problem, again) = (got, nil, false)
             version += 1
             work(client)
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, mine == turn else { return }
             (problem, again) = ClientUse.said(error)
         }
     }
@@ -58,40 +64,41 @@ final class ClientGoingState {
     func pick(_ p: ClientGoing.Person) { picked = ClientGoingPick(id: p.id, name: p.name) }
 }
 
-/// "How it's going" of the Community (the laptop's community/Health.tsx) as a page that stands by itself: how it runs for everyone, with who
-/// needs a look and everyone at its side, or the one he picked. Where there is no room the side is behind People; on an iPhone the people
-/// are under the page and each is a page of their own.
+/// "How it's going" of the Community (the laptop's community/Health.tsx): how it runs for everyone. In Clients' frame who needs a look and
+/// everyone, or the one he picked, are its side (ClientGoingColumn): beside it, or behind People. On an iPhone, and pushed from another
+/// page, the people are under the page and each is a page of their own.
 struct ClientGoingView: View {
     let client: String
     let pushed: Bool
+    /// what Clients' frame holds; nil: the page keeps its own
+    var shared: ClientGoingState?
     /// opens a page in this one's place (the iPad)
     let go: (ClientPage) -> Void
 
-    @State private var state = ClientGoingState()
-    @State private var panes = PanesState()
+    @State private var own = ClientGoingState()
     /// on the iPhone a chat comes over this page, so Back is this page again
     @State private var over: ClientPage?
-    @Environment(\.horizontalSizeClass) private var size
+    @Environment(\.pageSide) private var side
 
-    private var slim: Bool { Device.isPhone || size == .compact }
+    private var state: ClientGoingState { shared ?? own }
 
     private var people: ClientGoingPage.People {
-        if slim { return .under }
-        return panes.restHidden ? .behind({ panes.showRest = true }) : .beside
+        switch side.place {
+        case .beside: return .beside
+        case .button: return .behind(side.toggle)
+        case .under: return .under
+        }
     }
 
     var body: some View {
-        Panes(picked: $state.picked, state: $panes) {
-            ClientGoingPage(client: client, state: state, pushed: pushed, people: people, open: show)
-        } side: { who in
-            ClientGoingCard(client: client, who: who, state: state, open: show)
-        } rest: {
-            ScrollView {
-                ClientGoingSide(client: client, state: state, pick: { panes.showRest = false; state.pick($0) }, open: { panes.showRest = false; show($0) })
-                    .padding(.top, 16).padding(.bottom, 72)
+        ClientGoingPage(client: client, state: state, pushed: pushed, people: people, open: show)
+            .navigationDestination(item: Binding(get: { pushed ? state.picked : nil }, set: { if pushed { state.picked = $0 } })) { who in
+                ClientGoingCard(client: client, who: who, state: state, open: show).id(who)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(Kit.page)
+                    .environment(\.detailPushed, true)
             }
-        }
-        .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { over = $0 }).id(p) }
+            .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { over = $0 }).id(p) }
     }
 
     private func show(_ p: ClientPage) {

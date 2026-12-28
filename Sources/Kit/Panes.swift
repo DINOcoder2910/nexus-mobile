@@ -187,7 +187,7 @@ private struct DetailPushedKey: EnvironmentKey { static let defaultValue = false
 
 extension EnvironmentValues {
     /// a Detail on a page of its own: Back closes it
-    fileprivate(set) var detailPushed: Bool {
+    var detailPushed: Bool {
         get { self[DetailPushedKey.self] }
         set { self[DetailPushedKey.self] = newValue }
     }

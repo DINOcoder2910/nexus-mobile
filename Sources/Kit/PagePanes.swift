@@ -11,12 +11,14 @@ import NexusCore
 /// A page's side is its content alone, no ScrollView and no air round it: this scrolls it, beside the page or over it. The page asks
 /// `@Environment(\.pageSide)` where that is: `beside` (nothing to do), `button` (it shows a PageSideButton in its head) or `under` (an
 /// iPhone, or pushed from another page: it puts the same content under its own). The page scrolls itself.
+/// `sideTop`: what the side is about besides the page (someone picked in it); another one starts at its top.
 /// Like Panes it stands at a stack's first page: the iPhone's page is a `navigationDestination(item:)`.
 struct PagePanes<Item: Hashable, Rows: View, Page: View, Side: View>: View {
     @Binding private var picked: Item?
     @Binding private var state: PagePanesState
     private let back: String
     private let hasSide: (Item) -> Bool
+    private let sideTop: AnyHashable?
     private let list: Rows
     private let page: (Item) -> Page
     private let side: (Item) -> Side
@@ -28,12 +30,13 @@ struct PagePanes<Item: Hashable, Rows: View, Page: View, Side: View>: View {
     /// kept as state, not read from `size`, as in Panes: as the window widens the stack puts nil in the binding after its page went
     @State private var pushes = Device.isPhone
 
-    init(picked: Binding<Item?>, state: Binding<PagePanesState>, back: String, hasSide: @escaping (Item) -> Bool, @ViewBuilder list: () -> Rows,
-         @ViewBuilder page: @escaping (Item) -> Page, @ViewBuilder side: @escaping (Item) -> Side) {
+    init(picked: Binding<Item?>, state: Binding<PagePanesState>, back: String, hasSide: @escaping (Item) -> Bool, sideTop: AnyHashable? = nil,
+         @ViewBuilder list: () -> Rows, @ViewBuilder page: @escaping (Item) -> Page, @ViewBuilder side: @escaping (Item) -> Side) {
         _picked = picked
         _state = state
         self.back = back
         self.hasSide = hasSide
+        self.sideTop = sideTop
         self.list = list()
         self.page = page
         self.side = side
@@ -161,7 +164,7 @@ struct PagePanes<Item: Hashable, Rows: View, Page: View, Side: View>: View {
                     // (the feedback button floats over an iPad page's corner: the last line scrolls clear of it)
                     .padding(.bottom, space.partGap + 56)
             }
-            .id(item)
+            .id([AnyHashable(item), sideTop])
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)

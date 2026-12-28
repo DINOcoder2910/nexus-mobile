@@ -74,7 +74,8 @@ struct ClientGoingPage: View {
             if let g = state.going, !g.people.isEmpty {
                 switch people {
                 case .beside: EmptyView()
-                case .behind(let show): peopleButton(g, show)
+                // (everyone, not whoever was picked last)
+                case .behind(let show): peopleButton(g) { state.picked = nil; show() }
                 case .under: peopleButton(g, toPeople)
                 }
             }
@@ -109,7 +110,6 @@ struct ClientGoingPage: View {
         }
         if case .under = people {
             ClientGoingSide(client: client, state: state, pick: { state.pick($0) }, open: open)
-                .padding(.horizontal, -space.colPad)
                 .id("people")
         }
     }
@@ -204,10 +204,16 @@ struct ClientGoingPage: View {
 
     // MARK: everyone's days
 
+    /// where their card is behind People, it comes with the press
+    private func pick(_ p: ClientGoing.Person) {
+        state.pick(p)
+        if case .behind(let show) = people { show() }
+    }
+
     private func squares(_ g: ClientGoing) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(g.people) { p in
-                Button { state.pick(p) } label: { squaresRow(p).contentShape(Rectangle()) }
+                Button { pick(p) } label: { squaresRow(p).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .accessibilityLabel([p.name, p.lastHere, p.mostUsed, p.total.isEmpty ? nil : "\(p.total) in 14 days"].compactMap { $0 }.joined(separator: ", "))
                     .accessibilityIdentifier("client-going-activity")
