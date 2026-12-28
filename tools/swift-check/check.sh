@@ -47,4 +47,8 @@ echo Packages/NexusCore/Sources/NexusCore/MsgRich.swift >> "$out/apple.txt"
 if grep "$at" "$out/core.txt" | grep -v "in reasonable time" | grep -vFf "$out/apple.txt"; then bad=1; else echo "NexusCore type-checks (but for $(wc -l < "$out/apple.txt" | tr -d ' ') files on Apple's own modules)"; fi
 # not failed here (Linux gives up on some the Mac takes), but one in a file you wrote fails the Mac build too: write it in steps
 grep "$at" "$out/core.txt" | grep "in reasonable time" | sort -u | sed 's/ error: .*/ too long for the type checker, write it in steps/' || true
+# A thread that has written its iPad half would now wait hours for a Mac with its whole history. Its hooks don't run in the cloud and it
+# can't see its own size, so this says it here (nexus tools/queue-tip.mjs says the same once a laptop branch is queued).
+id=${CLAUDE_CODE_REMOTE_SESSION_ID#*_}
+[ $bad = 0 ] && [ -n "$id" ] && echo "Written and pushed? Hand over (message_coordinator: branch, what to check, left) and stop: one finishing thread takes the Mac runs. Your size now: list_events session_id=session_$id kinds=[\"assistant\"] limit=3, the last usage's cache_read + cache_creation; past about 150k hand over whatever is left too."
 exit $bad
