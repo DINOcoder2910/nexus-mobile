@@ -61,7 +61,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.what.outputs.jobs) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+    # (GitHub's own limit is 360. A slow Intel Mac needs 140 for a try, Dec 28 2026)
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,6 +82,7 @@ jobs:
           TO: ${{ needs.what.outputs.to }}
           SEALED_LINK: ${{ needs.what.outputs.link }}
           READY: ${{ needs.what.outputs.name != '' && '--ready' || '' }}
+          STOP_AFTER: 225
           PART: ${{ matrix.part && format('--part {0}', matrix.part) || '' }}
         shell: bash
         # (MSYS_NO_PATHCONV: or Git Bash on Windows reads a key that starts with / as a path)
