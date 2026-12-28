@@ -22,10 +22,7 @@ final class ClientsLayoutTests: XCTestCase {
     /// Harbour Club comes first, so Northgate can stand under the list's foot
     private func openNorthgate() {
         let row = app.buttons["client-name-northgate"].firstMatch
-        let x = app.buttons["client-name-harbour"].firstMatch.frame.midX / app.frame.width
-        for _ in 0..<6 where !(row.exists && row.frame.maxY < app.frame.height * 0.8) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.45)))
-        }
+        listTo(row)
         row.tap()
         XCTAssertTrue(app.el("client-ready").waitForExistence(timeout: 12), "no card for the version that is ready")
     }
@@ -73,12 +70,18 @@ final class ClientsLayoutTests: XCTestCase {
         XCTAssertTrue(app.el("client-talk").waitForNonExistence(timeout: 10), "the request didn't open in the chat's place")
     }
 
+    /// Slides the list until the row is well on the page: a slow drag from the box over it, which stays put (a quick one by the app's own
+    /// place opened the row it began on and moved nothing).
+    private func listTo(_ row: XCUIElement) {
+        let foot = app.textFields["clients-find"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
+        for _ in 0..<8 where !(row.exists && row.frame.maxY < app.windows.firstMatch.frame.maxY * 0.8) {
+            foot.withOffset(CGVector(dx: 0, dy: 440)).press(forDuration: 0.05, thenDragTo: foot.withOffset(CGVector(dx: 0, dy: 190)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+    }
+
     private func aPerson(_ id: String) {
         let row = app.buttons["client-person-\(id)"].firstMatch
-        let x = app.buttons["client-name-harbour"].firstMatch.frame.midX / app.frame.width
-        for _ in 0..<6 where !(row.exists && row.frame.maxY < app.frame.height * 0.8) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.45)))
-        }
+        listTo(row)
         row.tap()
     }
 
@@ -162,6 +165,7 @@ final class ClientsLayoutTests: XCTestCase {
         XCTAssertTrue(hit.label.contains("Asha") && hit.label.contains("counts every branch"), hit.label)
         tableShot("clients-pad-find-dark")
         hit.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard stays over her chat")
         let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The total here counts every branch'")).firstMatch
         XCTAssertTrue(said.waitForExistence(timeout: 12), "her chat didn't open")
         // the page goes there twice in its first half second
