@@ -15,8 +15,6 @@ final class DropDesk {
 
     var preview: URL?
     var solid: ModelOpen?
-    var deleting: DropRow?
-    var clearing = false
     /// Make a task…: the file it is for, and the words typed as in capture
     var makingTask: DropRow?
     var taskText = ""
@@ -413,7 +411,7 @@ struct DropMenu: View {
         Menu { DropHomes(acts: acts, row: row) } label: { Label("Keep it in…", systemImage: "folder.badge.plus") }
             .accessibilityIdentifier("drop-keep")
             .disabled(!acts.canEdit)
-        Button(role: .destructive) { desk.deleting = row } label: { Label("Delete…", systemImage: "trash") }
+        Button(role: .destructive) { acts.remove([row]) } label: { Label("Delete", systemImage: "trash") }
     }
 }
 
@@ -429,17 +427,12 @@ struct DropQuestions: ViewModifier {
         guard let n = desk.banking?.count else { return "" }
         return n == 1 ? "Put this photo in the question bank" : "Put these \(n) photos in the question bank"
     }
-    private var deleteTitle: String {
-        guard let name = desk.deleting?.name else { return "" }
-        return "Delete “\(name)”?"
-    }
     private func shown<T>(_ which: ReferenceWritableKeyPath<DropDesk, T?>) -> Binding<Bool> {
         Binding(get: { on && desk[keyPath: which] != nil }, set: { if !$0 && on { desk[keyPath: which] = nil } })
     }
     private func item<T>(_ which: ReferenceWritableKeyPath<DropDesk, T?>) -> Binding<T?> {
         Binding(get: { on ? desk[keyPath: which] : nil }, set: { if on { desk[keyPath: which] = $0 } })
     }
-    private var clearing: Binding<Bool> { Binding(get: { on && desk.clearing }, set: { if on { desk.clearing = $0 } }) }
     private var taskText: Binding<String> { Binding(get: { desk.taskText }, set: { desk.taskText = $0 }) }
     private var bankNote: Binding<String> { Binding(get: { desk.bankNote }, set: { desk.bankNote = $0 }) }
 
@@ -461,16 +454,6 @@ struct DropQuestions: ViewModifier {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Type it as you would in capture: \"by fri\" gives it a deadline. The file moves out of Drop, beside the task, and the task links it.")
-            }
-            .confirmationDialog(deleteTitle, isPresented: shown(\.deleting), titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { [i = desk.deleting] in if let i { acts.remove([i]) } }
-            } message: {
-                Text("It goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
-            }
-            .confirmationDialog("Clear Drop?", isPresented: clearing, titleVisibility: .visible) {
-                Button("Delete all \(desk.items.count)", role: .destructive) { acts.remove(desk.items) }
-            } message: {
-                Text("Everything in Drop goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
             }
     }
 }

@@ -139,12 +139,10 @@ class DropTests: XCTestCase {
         let share = app.buttons["Share…"].firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 10), "no Share in the menu")
         shot("drop-4-menu")
-        let del = app.buttons["Delete…"].firstMatch
+        let del = app.buttons["Delete"].firstMatch
         XCTAssertTrue(del.exists, "no Delete in the menu")
+        // (at once, with Undo: nothing asks first)
         del.tap()
-        let sure = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(sure.waitForExistence(timeout: 10), "Delete didn't ask first")
-        sure.tap()
         var waits = 0
         while mine.exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(mine.exists, "the deleted photo is still listed")

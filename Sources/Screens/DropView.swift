@@ -89,7 +89,7 @@ struct DropView: View {
                 DropRowLine(acts: acts, row: i, isNew: desk.waits(i))
                     .framedRow(from: space.colPad + DropRowView.pic + 12, picked: !pushed && desk.picked == i.rel)
                     .contextMenu { DropMenu(acts: acts, row: i) }
-                    .swipeActions(edge: .trailing) { Button(role: .destructive) { desk.deleting = i } label: { Label("Delete", systemImage: "trash") } }
+                    .swipeActions(edge: .trailing) { Button(role: .destructive) { acts.remove([i]) } label: { Label("Delete", systemImage: "trash") } }
             }
         }
         .listStyle(.plain)
@@ -130,7 +130,7 @@ struct DropView: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("drop-here-now")
             Spacer(minLength: 8)
-            Button { desk.clearing = true } label: {
+            Button { acts.remove(desk.items) } label: {
                 Text("Clear all").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
