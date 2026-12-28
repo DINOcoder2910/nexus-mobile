@@ -2,9 +2,10 @@ import NexusCore
 import QuickLook
 import SwiftUI
 
-/// One person at a client: the talk as a chat, with the updates that went out between the words, the drafts that wait (Claude's
-/// and his own) under it, and their computers. Opens at the newest and marks it read. A draft is written and changed here; it goes from
-/// the laptop.
+/// One person at a client: the talk as a chat, with the updates that went out between the words, and the drafts that wait (Claude's and
+/// his own) over the reply box, as on the laptop (Chat.tsx). Opens at the newest and marks it read, or at the message find picked. Their
+/// computers, what they asked for and what they use stand beside it (ClientPersonSide): behind a button where there is no room, in a
+/// sheet on the iPhone. A draft is written and changed here; it goes only by his own press on Send, from the laptop or a paired device.
 struct ClientPersonView: View {
     let client: String
     let person: String
@@ -18,11 +19,19 @@ struct ClientPersonView: View {
     @State private var gone = false
     @State private var problem: String?
     @State private var preview: URL?
+    /// what stands beside the chat, over it (the iPhone)
     @State private var computers = false
+    /// the page pressed in there, opened once that is away
+    @State private var after: ClientPage?
     /// what they have of the app, over the talk
     @State private var access = false
-    @State private var width: CGFloat = 0
     @State private var tall: CGFloat = 0
+    /// the talk, the drafts and the reply box together
+    @State private var column: CGFloat = 0
+    /// all the drafts, however much of them is in sight
+    @State private var draftsTall: CGFloat = 200
+    /// the message find opened the chat at, marked for a moment
+    @State private var lit: String?
     /// how many of the latest items show; Earlier adds more
     @State private var most = 80
     @State private var keeping = false
@@ -35,25 +44,19 @@ struct ClientPersonView: View {
     /// their builds, over the talk on the iPhone, so Back is the talk again
     @State private var over: ClientPage?
     @State private var presses = ClientPresses.shared
+    @Environment(\.pageSide) private var side
+    @Environment(\.accessibilityReduceMotion) private var still
     @FocusState private var focus: Box?
 
     private enum Box: Hashable { case reply, draft(String) }
 
-    private var sideColumn: Bool { !pushed && width > 780 }
     private var typed: String? { lib.typed(client, person) }
     private var canWrite: Bool { store.snapshot.readOnlyReason == nil }
 
     var body: some View {
         Group {
             if let page {
-                HStack(spacing: 0) {
-                    talk(page)
-                    if sideColumn {
-                        ScrollView { ClientComputers(page: page).padding(20) }
-                            .frame(width: width > 900 ? 340 : 280)
-                            .background(Kit.page)
-                    }
-                }
+                talk(page)
             } else if gone {
                 EmptyNote(title: "They aren't in your clients any more", icon: "briefcase").frame(maxHeight: .infinity)
             } else {
@@ -62,7 +65,6 @@ struct ClientPersonView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Kit.rests)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .modifier(ClientBar(pushed: pushed, title: page?.person.name ?? ""))
         .toolbar {
             if pushed, page != nil {
@@ -71,15 +73,16 @@ struct ClientPersonView: View {
                         .accessibilityIdentifier("client-access-open")
                 }
             }
-            if pushed, let page {
+            // (a chat has no "under" to put its side in)
+            if side.place == .under, page != nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { computers = true } label: { Label(page.hasActivity ? "Activity and computers" : "Computers", systemImage: page.hasActivity ? "chart.bar" : "laptopcomputer") }
+                    Button { computers = true } label: { Label("Computers", systemImage: "laptopcomputer") }
                         .accessibilityIdentifier("client-computers")
                 }
             }
         }
-        .sheet(isPresented: $computers) {
-            if let page { ClientComputersSheet(page: page) }
+        .sheet(isPresented: $computers, onDismiss: { if let p = after { after = nil; show(p) } }) {
+            ClientPersonSheet(client: client, person: person, name: page?.person.name ?? "") { after = $0; computers = false }
         }
         .sheet(isPresented: $access) { ClientAccessSheet(client: client, item: .person(person)) }
         .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { back($0) }).id(p) }
@@ -88,8 +91,9 @@ struct ClientPersonView: View {
         .task(id: lib.version) { await load() }
     }
 
-    private func builds(_ key: String?) {
-        let p = ClientPage.builds(client: client, person: person, open: key)
+    private func builds(_ key: String?) { show(.builds(client: client, person: person, open: key)) }
+
+    private func show(_ p: ClientPage) {
         if pushed { over = p } else { go(p) }
     }
 
@@ -107,6 +111,36 @@ struct ClientPersonView: View {
         if let got {
             lib.forgetGone(c, p, data, had: had, now: got.drafts)
             await lib.markRead(c, p, store)
+        } else if jumpHere != nil {
+            lib.jump = nil
+        }
+    }
+
+    // MARK: a message find picked
+
+    private var jumpHere: ClientChatJump? { lib.jump.flatMap { $0.client == client && $0.person == person ? $0 : nil } }
+
+    /// To the message, with what is over the chat away and as many earlier ones as it takes, and marked for a moment. One that is gone
+    /// leaves the chat as it opens.
+    private func jump(_ proxy: ScrollViewProxy) {
+        guard let to = jumpHere else { return }
+        lib.jump = nil
+        focus = nil
+        (over, after, computers, access) = (nil, nil, false, false)
+        if side.isOpen { side.toggle() }
+        Task {
+            // (find may have read a message this page hasn't yet)
+            if page?.talk.contains(where: { $0.id == to.message }) != true { await load() }
+            guard let page, let n = ClientChatRoom.rows(toReach: to.message, in: TalkRow.all(page).map(\.id), showing: most) else { return }
+            most = n
+            lit = to.message
+            // once the earlier ones are there, and again when their pictures have their height
+            for ms in [150, 350] {
+                try? await Task.sleep(for: .milliseconds(ms))
+                proxy.scrollTo(to.message, anchor: .center)
+            }
+            try? await Task.sleep(for: .milliseconds(2000))
+            if lit == to.message { lit = nil }
         }
     }
 
@@ -115,40 +149,55 @@ struct ClientPersonView: View {
     private func talk(_ page: ClientPersonPage) -> some View {
         let all = TalkRow.all(page)
         let days = TalkDay.split(Array(all.suffix(most)))
+        let left: [ClientDraft] = waitingDrafts(page)
+        let room: Double? = draftRoom
         return ScrollViewReader { proxy in
             VStack(spacing: 0) {
                 if !pushed { head(page) }
                 if pushed, page.person.hasBuilds { strip(page.person) }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if all.count > most {
-                            Button("Earlier messages") { most += 80 }.buttonStyle(.kit).frame(maxWidth: .infinity)
-                                .accessibilityIdentifier("client-earlier")
+                VStack(spacing: 0) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 10) {
+                            if all.count > most {
+                                Button("Earlier messages") { most += 80 }.buttonStyle(.kit).frame(maxWidth: .infinity)
+                                    .accessibilityIdentifier("client-earlier")
+                            }
+                            if all.isEmpty && sending(page).isEmpty && refused.isEmpty {
+                                Text("Nothing said yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.vertical, 30)
+                            }
+                            ForEach(days) { d in
+                                Text(d.title).font(.nx(.footnote)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.top, 8)
+                                    .accessibilityAddTraits(.isHeader)
+                                ForEach(d.rows) { r in
+                                    row(r, page)
+                                        .background {
+                                            RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous)
+                                                .fill(Theme.accent.opacity(lit == r.id ? 0.22 : 0)).padding(-5)
+                                        }
+                                        .animation(still ? nil : .easeOut(duration: 0.35), value: lit)
+                                        .id(r.id)
+                                }
+                            }
+                            pressed(page)
                         }
-                        if all.isEmpty && sending(page).isEmpty && refused.isEmpty {
-                            Text("Nothing said yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.vertical, 30)
-                        }
-                        ForEach(days) { d in
-                            Text(d.title).font(.nx(.footnote)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.top, 8)
-                                .accessibilityAddTraits(.isHeader)
-                            ForEach(d.rows) { r in row(r, page) }
-                        }
-                        pressed(page)
-                        let left: [ClientDraft] = waitingDrafts(page)
-                        if !left.isEmpty { drafts(left, proxy).padding(.top, 8) }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .frame(maxWidth: 760)
+                        .frame(maxWidth: .infinity, minHeight: tall, alignment: .top)
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .frame(maxWidth: 760)
-                    .frame(maxWidth: .infinity, minHeight: tall, alignment: .top)
+                    .defaultScrollAnchor(.bottom)
+                    .scrollDismissesKeyboard(.interactively)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
+                    .accessibilityIdentifier("client-talk")
+                    if !left.isEmpty, let room { pinned(left, room, proxy) }
+                    // the box he writes a draft in has the room to itself
+                    if !inDraft { foot(page, saysLaptop: left.isEmpty || room == nil) }
                 }
-                .defaultScrollAnchor(.bottom)
-                .scrollDismissesKeyboard(.interactively)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
-                .accessibilityIdentifier("client-talk")
-                // the box he writes a draft in has the room to itself
-                if !inDraft { foot(page) }
+                // (what there is room for, not what stands in it: the drafts give way when the keyboard comes)
+                .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { column = $0 }
             }
             .frame(maxWidth: .infinity)
+            .onChange(of: lib.jump, initial: true) { jump(proxy) }
             .onChange(of: focus) {
                 // the card's foot over the keyboard, once that is up
                 if case .draft(let id)? = focus { show(id, proxy, after: 500, anchor: .bottom) }
@@ -176,10 +225,7 @@ struct ClientPersonView: View {
             Button { access = true } label: { Label("What they get", systemImage: "lock") }.buttonStyle(.kit)
                 .accessibilityIdentifier("client-access-open")
             if page.person.hasBuilds { buildsButton(page.person) }
-            if !sideColumn {
-                Button { computers = true } label: { Label(page.hasActivity ? "Activity" : "Computers", systemImage: page.hasActivity ? "chart.bar" : "laptopcomputer") }.buttonStyle(.kit)
-                    .accessibilityIdentifier("client-computers")
-            }
+            PageSideButton(name: "Computers", icon: "laptopcomputer")
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -430,6 +476,28 @@ struct ClientPersonView: View {
     }
     private var canSend: Bool { presses.paired && page?.person.off == false }
 
+    private var draftRoom: Double? {
+        // (the column isn't known in the first moment)
+        column > 0 ? ClientChatRoom.drafts(column: column, editing: inDraft, replying: focus == .reply) : 352
+    }
+
+    /// The drafts over the reply box, whatever part of the talk is in sight; more than their room scrolls by itself.
+    private func pinned(_ all: [ClientDraft], _ room: Double, _ proxy: ScrollViewProxy) -> some View {
+        ScrollView {
+            drafts(all, proxy)
+                .padding(.vertical, 8)
+                .frame(maxWidth: 728)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { draftsTall = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        .frame(height: min(draftsTall, room))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("client-drafts")
+    }
+
     /// The drafts that wait, the oldest first: one open, the others a line each, so the talk stays in sight.
     private func drafts(_ all: [ClientDraft], _ proxy: ScrollViewProxy) -> some View {
         let open: String? = all.first { $0.id == opened }?.id ?? all.first?.id
@@ -575,7 +643,7 @@ struct ClientPersonView: View {
         if typed == text { lib.setTyped(nil, client, person) }
     }
 
-    @ViewBuilder private func foot(_ page: ClientPersonPage) -> some View {
+    @ViewBuilder private func foot(_ page: ClientPersonPage, saysLaptop: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if let problem { ProblemNote(what: "The draft couldn't be kept.", safe: "Your words are still here.", details: problem) }
             if page.person.off {
@@ -596,7 +664,7 @@ struct ClientPersonView: View {
                             .accessibilityIdentifier("client-reply-cancel")
                         Spacer(minLength: 4)
                         // (the drafts above say it already)
-                        if page.drafts.isEmpty { fromLaptop }
+                        if saysLaptop { fromLaptop }
                     }
                 }
             }
@@ -797,114 +865,8 @@ private struct TalkDay: Identifiable {
         var out: [TalkDay] = []
         for r in rows {
             let title: String = r.date.map(ClientWords.day) ?? out.last?.title ?? ""
-            if let last = out.indices.last, out[last].title == title { out[last].rows.append(r) } else { out.append(TalkDay(id: r.id, title: title, rows: [r])) }
+            if let last = out.indices.last, out[last].title == title { out[last].rows.append(r) } else { out.append(TalkDay(id: "day-" + r.id, title: title, rows: [r])) }
         }
         return out
-    }
-}
-
-// MARK: their computers
-
-/// When they use the app and how they get on with a course he gave them (ClientActivityView), then their computers: the version each has, when it was last seen, how fast the app opens there and what went wrong.
-struct ClientComputers: View {
-    var page: ClientPersonPage
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if page.hasActivity { ClientActivityView(page: page).id(page.person.id).padding(.bottom, 8) }
-            Text("\(page.person.name)'s computers").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
-            if page.computers.isEmpty {
-                Text("None has opened \(page.client.appName) yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-            }
-            ForEach(page.computers) { c in card(c) }
-            if let b = page.client.board { testing(b) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private static let most = 3
-
-    /// where there is a board: whether they get beta updates, and what they voted for
-    private func testing(_ b: ClientBoard) -> some View {
-        let voted: [ClientAsk] = b.voted(by: page.person.id)
-        let first: String = page.person.name.split(separator: " ").first.map { String($0) } ?? page.person.name
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text("Testing").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 4)
-                if b.beta.contains(page.person.id) {
-                    Chip(text: "Beta updates", color: Theme.accent).accessibilityIdentifier("client-person-beta")
-                }
-            }
-            Text(voted.isEmpty ? "No votes on the board yet." : "\(first) voted for").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-            ForEach(voted.prefix(Self.most)) { a in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(a.title).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
-                    Text(a.state.word).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("client-person-vote")
-            }
-            if voted.count > Self.most { Text("and \(voted.count - Self.most) more").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, 8)
-    }
-
-    /// "Windows 11, seen 4 min ago"
-    private func seen(_ c: ClientComputer) -> String {
-        let when = c.seenDate.map { "seen " + MadeAgo.ago($0, now: Date()) } ?? "not seen yet"
-        return c.osVersion.isEmpty ? when.prefix(1).uppercased() + when.dropFirst() : "\(c.osVersion), \(when)"
-    }
-
-    private func card(_ c: ClientComputer) -> some View {
-        let up = c.updateWords
-        return VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                Label(c.os?.word ?? "Computer", systemImage: c.os == .macos ? "laptopcomputer" : "desktopcomputer")
-                    .font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
-                Text(seen(c)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(up.text).font(.nx(.subheadline, .medium)).foregroundStyle(up.tone == .plain ? Kit.ink : up.tone.color)
-                if let why = up.why { Text(why).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-            }
-            HStack(alignment: .top, spacing: 20) {
-                if let ms = c.startMs { fact("Opens in", String(format: "%.1f s", Double(ms) / 1000), Kit.ink) }
-                if let n = c.errors { fact("Errors", n == 0 ? "None" : "\(n)", n == 0 ? Kit.ink : Theme.soon) }
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .kitSurface()
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("client-computer")
-    }
-
-    private func fact(_ name: String, _ value: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(name).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-            Text(value).font(.nx(.subheadline, .medium)).foregroundStyle(color)
-        }
-    }
-}
-
-private struct ClientComputersSheet: View {
-    var page: ClientPersonPage
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView { ClientComputers(page: page).padding(20) }
-                .background(Kit.page)
-                .navigationTitle(page.hasActivity ? "Activity and computers" : "Computers")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("client-computers-done") }
-                }
-        }
-        // (when they use it is a page to read: half a sheet showed two of its days)
-        .presentationDetents(page.hasActivity ? [.large] : [.medium, .large])
     }
 }

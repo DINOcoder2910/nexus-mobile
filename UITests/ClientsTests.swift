@@ -2,7 +2,7 @@
 import XCTest
 import UIKit
 
-// covers: NC/ClientsActivityWords.swift, NC/ClientsSittings.swift, NC/ClientsLessons.swift, NC/ClientsKnown.swift
+// covers: NC/ClientsActivityWords.swift, NC/ClientsSittings.swift, NC/ClientsLessons.swift, NC/ClientsKnown.swift, NC/ClientsPersonSide.swift
 
 /// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a client's overview, a person's talk, several
 /// drafts (opened, edited, reverted, put away and put back), a new reply, what two co-developers built (looked at, a change's code, who is starting), a request opened in place and its chat, the updates. Unpaired, nothing here can go to a client: the page
@@ -410,8 +410,7 @@ class ClientsTests: XCTestCase {
         openClients("mila")
         press("client-person-ines", "Ines isn't in the list")
         XCTAssertTrue(app.staticTexts["Nothing said yet"].firstMatch.waitForExistence(timeout: 10), "her page didn't open")
-        let computers = button("client-computers")
-        if computers.waitForExistence(timeout: 4) { computers.tap() }
+        openTheirSide()
         XCTAssertTrue(app.staticTexts["client-person-beta"].firstMatch.waitForExistence(timeout: 8), "it doesn't say she has beta updates")
         XCTAssertTrue(piece("client-person-vote").exists, "what she voted for isn't there")
         shot("26-person")
@@ -444,12 +443,20 @@ class ClientsTests: XCTestCase {
         shot("38-activity-known-course")
     }
 
+    /// What stands beside a chat: a sheet on the iPhone, behind its button on a narrower iPad.
+    private func openTheirSide() {
+        if phone { return press("client-computers", "no Computers button on the chat") }
+        let more = button("page-side-open")
+        if !piece("page-side").waitForExistence(timeout: 4), more.exists { more.tap() }
+        XCTAssertTrue(piece("page-side").waitForExistence(timeout: 8), "nothing stands beside the chat")
+    }
+
     private func openActivity(_ person: String) {
         openClients(person)
         press("client-person-\(person)", "\(person) isn't in the list")
-        // a wide window has it beside the talk
-        let computers = button("client-computers")
-        if computers.waitForExistence(timeout: 6) { computers.tap() }
+        openTheirSide()
+        XCTAssertTrue(piece("client-person-used").waitForExistence(timeout: 10), "what they use isn't beside their chat")
+        press("client-person-use", "no way to when they use it")
         XCTAssertTrue(piece("client-activity").waitForExistence(timeout: 10), "no Activity on their page")
     }
 

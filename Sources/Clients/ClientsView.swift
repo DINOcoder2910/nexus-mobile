@@ -273,12 +273,18 @@ struct ClientPageSide: View {
     let go: (ClientPage) -> Void
 
     static func has(_ p: ClientPage) -> Bool {
-        if case .overview = p { return true }
-        return false
+        switch p {
+        case .overview, .person: return true
+        default: return false
+        }
     }
 
     var body: some View {
-        if case .overview(let c) = page { ClientAppSide(client: c, show: go) }
+        switch page {
+        case .overview(let c): ClientAppSide(client: c, show: go)
+        case .person(let c, let who): ClientPersonSide(client: c, person: who, show: go)
+        default: EmptyView()
+        }
     }
 }
 

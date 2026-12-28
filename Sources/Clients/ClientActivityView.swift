@@ -6,6 +6,8 @@ import SwiftUI
 /// course has its card first. What isn't known yet is one quiet line. NexusCore `ClientActivity` works it all out.
 struct ClientActivityView: View {
     let page: ClientPersonPage
+    /// what the side it was opened from was just told, so the G14 isn't asked twice
+    var known: ClientUse.Answer?
 
     @State private var chosen = ""
     @State private var use: JSONValue?
@@ -105,6 +107,10 @@ struct ClientActivityView: View {
 
     private func ask() async {
         guard page.sharesUse else { return }
+        if tries == 0, let known {
+            (use, problem, again, asking) = (known.use, known.problem, known.again, false)
+            return
+        }
         asking = true
         if tries == 0 {
             use = ClientUse.kept(page.client.id, page.person.id)
