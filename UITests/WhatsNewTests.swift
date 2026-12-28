@@ -73,7 +73,9 @@ class WhatsNewTests: XCTestCase {
         let ideas = app.buttons["sidebar-Ideas"].firstMatch
         XCTAssertTrue(ideas.waitForExistence(timeout: 15), "no Ideas in the sidebar")
         ideas.tap()
-        let button = el("roadmap-whats-new")
+        XCTAssertTrue(app.buttons["ideas.more"].firstMatch.waitForExistence(timeout: 15), "the Roadmap has no ⋯")
+        app.buttons["ideas.more"].firstMatch.tap()
+        let button = app.buttons["What's new in each update"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15), "Roadmap has no What's new in each update")
         button.tap()
         XCTAssertTrue(el("whatsnew-lede").waitForExistence(timeout: 10), "What's new didn't open from Roadmap")

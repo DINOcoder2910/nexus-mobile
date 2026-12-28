@@ -22,6 +22,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMailFirstTime") { UserDefaults.standard.removeObject(forKey: "nexus-mail-tab-2") }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestCallEvent") { callEvent() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }

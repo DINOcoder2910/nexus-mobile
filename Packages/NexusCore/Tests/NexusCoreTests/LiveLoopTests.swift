@@ -120,7 +120,7 @@ final class LiveLoopTests: XCTestCase {
     }
 
     func testOnlyASurePlaceOpens() async {
-        let t = ["Home", "Planner", "Tasks", "Search boards", "Ideas", "Mail", "Chemistry HL", "Chemistry HL › Tasks", "Chemistry HL › Question bank",
+        let t = ["Home", "Planner", "Tasks", "Search boards", "Roadmap", "Mail", "Chemistry HL", "Chemistry HL › Tasks", "Chemistry HL › Question bank",
                  "Physics HL", "Physics HL › Tasks", "Physics HL › Question bank", "3D printer", "Economics", "Economics › Tasks"]
         func name(_ s: String) -> String? { LivePlace.pick(s, among: t).map { t[$0] } }
         XCTAssertEqual(name("tasks"), "Tasks")
@@ -129,7 +129,7 @@ final class LiveLoopTests: XCTestCase {
         XCTAssertEqual(name("econ"), "Economics")
         XCTAssertEqual(name("chemistry tasks"), "Chemistry HL › Tasks")
         XCTAssertEqual(name("physics question bank"), "Physics HL › Question bank")
-        XCTAssertEqual(name("roadmap"), "Ideas")
+        XCTAssertEqual(name("ideas"), "Roadmap")
         XCTAssertEqual(name("notebooks"), "Search boards")
         XCTAssertEqual(name("3D printer"), "3D printer")
         XCTAssertNil(name("question bank"), "one in each subject")

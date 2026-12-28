@@ -62,6 +62,26 @@ public struct Planning {
         DayOrder.sorted(open.filter { $0.plannedDays.contains(day) && !$0.ticked(on: day) }, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
     }
 
+    // MARK: the Calendar's dates
+
+    /// The date a planned time is on: one before the day start is the night after its planned day (the laptop's `cal_tasks`).
+    public func date(of e: PlanEntry) -> String {
+        (DayOrder.minutes(e.time, dayStart: dayStart) ?? 0) >= 24 * 60 ? Days.add(e.day, 1) : e.day
+    }
+
+    /// The planned day of a time on a date: the small hours belong to the day before.
+    public func planDay(date: String, minute: Int) -> String { minute < dayStart * 60 ? Days.add(date, -1) : date }
+
+    /// The open tasks planned at a time on a date, with the minute of it: the night of the day before first, then the day's own.
+    public func timed(onDate date: String) -> [(task: NexusTask, minute: Int)] {
+        [Days.add(date, -1), date].flatMap { day in
+            planned(on: day).compactMap { t in
+                guard let time = t.time(on: day), let m = DayLayout.minutes(time), planDay(date: date, minute: m) == day else { return nil }
+                return (t, m)
+            }
+        }
+    }
+
     /// A day's tasks as the Planner's days have them (the laptop's `planned_days`): planned that day, and from today on the repeats
     /// that fall that day; a repeat ticked that day is left out. In the one order.
     public func dayRows(on day: String) -> [NexusTask] {

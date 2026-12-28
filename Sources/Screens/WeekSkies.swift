@@ -97,8 +97,8 @@ private struct WeekSky: View {
         VStack(alignment: .leading, spacing: 0) {
             picture(colours, night: hour == .night)
             words(ink)
-                .padding(.horizontal, 10).padding(.top, 7).padding(.bottom, 9)
-                .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
+                .padding(.horizontal, 10).padding(.top, 5).padding(.bottom, 7)
+                .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
                 .background(ahead ? Color.clear : colours.ground.opacity(colours.groundShare))
         }
         .coordinateSpace(.named(SkyAir.card))
@@ -132,8 +132,8 @@ private struct WeekSky: View {
                 .opacity(day.when == .gone && !best ? 0.5 : 1)
             SkyDoneStars(stars: day.stars, to: air.to, night: night, size: best ? 14 : 11, press: false)
         }
-        .frame(height: 58)
-        .padding(.horizontal, 10).padding(.top, 34).padding(.bottom, 10)
+        .frame(height: 42)
+        .padding(.horizontal, 10).padding(.top, 18).padding(.bottom, 6)
     }
 
     private func name(_ ink: Color) -> some View {

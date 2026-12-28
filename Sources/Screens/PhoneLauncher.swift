@@ -188,7 +188,7 @@ struct PhoneLauncherGrid: View {
             return Tile(id: id, title: "Clients", icon: "briefcase", count: ClientsLibrary.shared.badge, ax: "sidebar-clients", screen: .clients)
         case "studio": return data ? Tile(id: id, title: "Studio", icon: "film", ax: "sidebar-studio", screen: .studio("")) : nil
         case "history": return data ? Tile(id: id, title: "History", icon: "clock.arrow.circlepath", ax: "sidebar-history", screen: .history) : nil
-        case "ideas": return Tile(id: id, title: "Ideas", icon: "lightbulb", screen: .ideas)
+        case "ideas": return Tile(id: id, title: "Roadmap", icon: "lightbulb", ax: "sidebar-Ideas", screen: .ideas)
         case "browser": return data ? Tile(id: id, title: "Browser", icon: "globe", ax: "sidebar-browser", screen: .browser) : nil
         case "youtube": return Tile(id: id, title: "YouTube", icon: "play.rectangle", ax: "sidebar-youtube", screen: .youtube)
         case "files": return data ? Tile(id: id, title: "Files", icon: "folder", screen: .files("")) : nil

@@ -85,9 +85,9 @@ struct CalendarView: View {
         guard let m = CalMode(rawValue: modeRaw), CalMode.available.contains(m) else { return .day }
         return m
     }
-    /// Counted from the app's day, which turns after midnight: until then the small hours are still yesterday's, past its 24:00.
-    private var now: Int { store.today == Days.iso(Date()) ? clock : clock + 24 * 60 }
-    private var focus: String { anchor ?? store.today }
+    /// The clock's date. A calendar shows real dates, though the app's day (store.today) is yesterday's until 4 am.
+    @State private var date = Days.iso(Date())
+    private var focus: String { anchor ?? date }
     private var compact: Bool { sizeClass == .compact }
 
     /// The days the view shows.
@@ -144,6 +144,7 @@ struct CalendarView: View {
         .task {
             while !Task.isCancelled {
                 clock = PlanTools.nowMinutes
+                date = Days.iso(Date())
                 try? await Task.sleep(for: .seconds(61 - Calendar.current.component(.second, from: Date())))
             }
         }
@@ -157,14 +158,14 @@ struct CalendarView: View {
     /// Today's timed events, study blocks aside (the laptop's lede counts the same).
     private func todaysTimed() -> Int {
         var n = 0
-        for e in cal.events(on: store.today) where !e.allDay { n += 1 }
+        for e in cal.events(on: date) where !e.allDay { n += 1 }
         return n
     }
 
     private func takeDay() {
         guard let day = store.calendarDay else { return }
         store.calendarDay = nil
-        anchor = day == store.today ? nil : day
+        anchor = day == date ? nil : day
     }
 
     @ViewBuilder
@@ -185,17 +186,19 @@ struct CalendarView: View {
             let loads: [String: WeekPlan.Day] = cal.showTasks && mode != .list ? PlanNumbers.loads(store, cal, days: shown) : [:]
             switch mode {
             case .day, .three, .week:
-                TimeGridView(days: shown, today: store.today, now: now, loads: loads,
+                TimeGridView(days: shown, today: date, now: clock, loads: loads,
                              timed: { timed(on: $0, events: events, p: p) },
                              allDay: { allDay(on: $0, events: events, p: p) },
                              tap: { open($0) }, openDay: { openDay($0) },
-                             newEvent: { day, minute in sheet = .new(date(day, minute)) },
+                             newEvent: { day, minute in sheet = .new(moment(day, minute)) },
                              dropTask: { id, day, minute in plan(id, on: day, at: minute, shown: shown) },
+                             show: { sheet = $0 },
                              stretches: cal.showTasks ? stretches : nil)
             case .month:
-                MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: store.today, compact: compact, now: now, loads: loads,
+                MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: date, compact: compact, now: clock, loads: loads,
                               things: { allDay(on: $0, events: events, p: p) + timed(on: $0, events: events, p: p).sorted { $0.start < $1.start } },
                               openDay: { openDay($0) },
+                              show: { sheet = $0 },
                               stretches: cal.showTasks ? stretches : nil)
             case .list:
                 agenda(shown, events: events, p: p)
@@ -254,7 +257,7 @@ struct CalendarView: View {
                     ForEach(CalMode.available) { m in Text(m.label).tag(m.rawValue) }
                 }
                 Toggle("Show tasks and deadlines", isOn: Binding(get: { cal.showTasks }, set: { cal.showTasks = $0 }))
-                if cal.showTasks { StretchAddItem(board: stretches, today: store.today) }
+                if cal.showTasks { StretchAddItem(board: stretches, today: date) }
             } label: {
                 HStack(spacing: 5) {
                     Text(mode.label)
@@ -308,12 +311,12 @@ struct CalendarView: View {
         case .week, .list: next = Days.add(focus, 7 * n)
         case .month: next = DayLayout.addMonths(focus, n)
         }
-        anchor = next == store.today ? nil : next
+        anchor = next == date ? nil : next
     }
 
     private func openDay(_ day: String) {
         withAnimation(.snappy) {
-            anchor = day == store.today ? nil : day
+            anchor = day == date ? nil : day
             modeRaw = CalMode.day.rawValue
         }
     }
@@ -327,10 +330,9 @@ struct CalendarView: View {
                             allDay: false, color: e.color)
         }
         if cal.showTasks {
-            for t in p.planned(on: day) {
-                guard let m = DayLayout.minutes(t.time(on: day)) else { continue }
+            for (t, m) in p.timed(onDate: day) {
                 let length = Int(((p.estimate(t) ?? 0.5) * 60).rounded())
-                out.append(CalThing(id: "t|\(t.id)|\(day)", kind: .task(t), title: t.text, start: m, end: min(24 * 60, m + max(15, length)),
+                out.append(CalThing(id: "t|\(t.id)|\(day) \(m)", kind: .task(t), title: t.text, start: m, end: min(24 * 60, m + max(15, length)),
                                     allDay: false, color: store.color(t)))
             }
         }
@@ -343,10 +345,10 @@ struct CalendarView: View {
         }
         if cal.showTasks {
             // a task due on a day it is also planned at a time there shows once, as its block with a flag (Dec 20 2026, "no duplicates")
-            let blocks = Set(p.planned(on: day).filter { DayLayout.minutes($0.time(on: day)) != nil }.map(\.id))
+            let blocks = Set(p.timed(onDate: day).map(\.task.id))
             for t in p.due(on: day) where !blocks.contains(t.id) {
                 out.append(CalThing(id: "d|\(t.id)|\(day)", kind: .deadline(t), title: (t.key ? "★ " : "") + t.text, start: 0, end: 0,
-                                    allDay: true, color: day < store.today ? Theme.late : t.key ? Theme.key : Theme.soon))
+                                    allDay: true, color: day < date ? Theme.late : t.key ? Theme.key : Theme.soon))
             }
         }
         return out
@@ -359,30 +361,33 @@ struct CalendarView: View {
         }
     }
 
-    private func date(_ day: String, _ minute: Int) -> Date {
+    private func moment(_ day: String, _ minute: Int) -> Date {
         (Days.date(day) ?? Date()).addingTimeInterval(Double(minute * 60))
     }
 
     /// A new event from the toolbar: the next whole hour today, 9:00 on another day.
     private func newEventStart() -> Date {
-        if focus == store.today {
+        if focus == date {
             let now = Date()
             let c = Calendar.current
             let hour = c.date(bySettingHour: c.component(.hour, from: now), minute: 0, second: 0, of: now) ?? now
             return hour.addingTimeInterval(3600)
         }
-        return date(focus, 9 * 60)
+        return moment(focus, 9 * 60)
     }
 
-    /// A task dropped on a time: planned then. It moves from the day it was shown on here, if any (the drag carries only its id).
+    /// A task dropped on a time: planned then (before 4 am: the night of the day before). It moves from the day it was shown on
+    /// here, if any (the drag carries only its id).
     private func plan(_ id: String, on day: String, at minute: Int, shown: [String]) -> Bool {
         guard let t = store.task(id), store.canEdit(t) else { return false }
         var plan = t.plan
-        if let from = shown.first(where: { d in d != day && plan.contains { $0.day == d } }) {
-            plan.removeAll { $0.day == from }
+        let on = store.planning.planDay(date: day, minute: minute)
+        // the days shown here, by the date each entry is drawn on
+        if let from = plan.first(where: { $0.day != on && shown.contains(store.planning.date(of: $0)) }) {
+            plan.removeAll { $0.day == from.day }
         }
-        plan.removeAll { $0.day == day }
-        plan.append(PlanEntry(day: day, time: DayLayout.hhmm(minute)))
+        plan.removeAll { $0.day == on }
+        plan.append(PlanEntry(day: on, time: DayLayout.hhmm(minute)))
         plan.sort { $0.day < $1.day }
         withAnimation(.snappy) { store.setPlan(t, plan) }
         return true
@@ -401,7 +406,7 @@ struct CalendarView: View {
                     .listRowBackground(Color.clear)
             }
             if cal.showTasks && !stretches.base.isEmpty {
-                StretchLines(board: stretches, rows: stretches.base, today: store.today)
+                StretchLines(board: stretches, rows: stretches.base, today: date)
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(byDay) { entry in
@@ -413,23 +418,24 @@ struct CalendarView: View {
                             ForEach(open.filter { $0.before == th.id }) { openLine($0.open, entry.day) }
                             if let t = th.task {
                                 HStack(alignment: .top) {
-                                    TaskRow(task: t, day: entry.day, compact: true)
+                                    TaskRow(task: t, day: th.allDay ? entry.day : p.planDay(date: entry.day, minute: th.start), compact: true)
                                     if case .deadline = th.kind { Chip(text: "Deadline", icon: "flag", color: th.color) }
                                 }
                             } else {
                                 Button { self.open(th) } label: { EventLine(thing: th) }.buttonStyle(.plain)
+                                    .calendarMenu(th) { sheet = $0 }
                                     .opacity(isPast(th, entry.day) ? 0.55 : 1)
                             }
                         }
                         ForEach(open.filter { $0.before == nil }) { openLine($0.open, entry.day) }
                     } header: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text((entry.day == store.today ? "Today · " : entry.day == Days.add(store.today, 1) ? "Tomorrow · " : "") + Days.label(entry.day))
+                            Text((entry.day == date ? "Today · " : entry.day == Days.add(date, 1) ? "Tomorrow · " : "") + Days.label(entry.day))
                                 .font(.nx(.subheadline, .semibold)).textCase(nil)
-                                .foregroundStyle(entry.day == store.today ? Theme.accent : .secondary)
+                                .foregroundStyle(entry.day == date ? Theme.accent : .secondary)
                             let at = entry.things.filter { !$0.allDay }
                             if !at.isEmpty {
-                                DayRibbon(things: at, now: entry.day == store.today ? now : nil, past: entry.day < store.today, height: 8)
+                                DayRibbon(things: at, now: entry.day == date ? clock : nil, past: entry.day < date, height: 8)
                                     .frame(maxWidth: 360)
                             }
                         }
@@ -453,19 +459,19 @@ extension CalendarView {
 
     /// The open hours of today and tomorrow, an hour at least.
     fileprivate func openTimes(_ entry: DayThings) -> [OpenAt] {
-        guard entry.day == store.today || entry.day == Days.add(store.today, 1) else { return [] }
+        guard entry.day == date || entry.day == Days.add(date, 1) else { return [] }
         let at = entry.things.filter { !$0.allDay }
-        return OpenDay.open(at.map(\.seg), least: 60, after: entry.day == store.today ? now : 0).map { o in
+        return OpenDay.open(at.map(\.seg), least: 60, after: entry.day == date ? clock : 0).map { o in
             OpenAt(open: o, before: at.first { $0.start > o.start }?.id)
         }
     }
 
     fileprivate func openLine(_ o: OpenDay.Open, _ day: String) -> some View {
-        OpenLine(day: day, open: o) { minute in sheet = .new(date(day, minute)) }
+        OpenLine(day: day, open: o) { minute in sheet = .new(moment(day, minute)) }
     }
 
     fileprivate func isPast(_ th: CalThing, _ day: String) -> Bool {
-        day < store.today || (day == store.today && !th.allDay && th.end <= now)
+        day < date || (day == date && !th.allDay && th.end <= clock)
     }
 }
 

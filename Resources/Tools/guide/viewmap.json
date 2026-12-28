@@ -37,6 +37,10 @@
       "label": ""
      },
      {
+      "to": "screen/subject",
+      "label": "Open"
+     },
+     {
       "to": "screen/exams",
       "label": "Finals"
      },
@@ -1026,18 +1030,14 @@
    },
    {
     "id": "screen/ideas",
-    "label": "Ideas",
+    "label": "Roadmap",
     "group": "Sidebar foot",
     "how": [
      "Sidebar foot",
-     "Ideas"
+     "Roadmap"
     ],
     "presses": 1,
     "links": [
-     {
-      "to": "page/TidyView",
-      "label": "Tidy"
-     },
      {
       "to": "screen/library",
       "label": "Library"
@@ -1059,12 +1059,12 @@
       "label": "Brain Topic"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
       "to": "page/FeaturesView",
       "label": "Features"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      }
     ],
     "from": [
@@ -1151,6 +1151,10 @@
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Open"
      },
      {
       "to": "page/LessonPlayerView",
@@ -3058,6 +3062,10 @@
       "label": ""
      },
      {
+      "to": "screen/subject",
+      "label": "Open"
+     },
+     {
       "to": "page/EveningShutdownSheet",
       "label": "Evening Shutdown"
      },
@@ -3586,7 +3594,6 @@
     "presses": 2,
     "viaLink": true,
     "from": [
-     "screen/ideas",
      "screen/someday",
      "screen/tasks"
     ],
@@ -4881,11 +4888,11 @@
    },
    {
     "id": "page/BrainItemPage",
-    "label": "Ideas › Brain Item",
+    "label": "Roadmap › Brain Item",
     "group": "Opened from a page",
     "how": [
      "Sidebar foot",
-     "Ideas",
+     "Roadmap",
      "Brain Item"
     ],
     "presses": 2,
@@ -4924,11 +4931,11 @@
    },
    {
     "id": "page/BrainTopicPage",
-    "label": "Ideas › Brain Topic",
+    "label": "Roadmap › Brain Topic",
     "group": "Opened from a page",
     "how": [
      "Sidebar foot",
-     "Ideas",
+     "Roadmap",
      "Brain Topic"
     ],
     "presses": 2,
@@ -4969,11 +4976,11 @@
    },
    {
     "id": "page/FeaturesView",
-    "label": "Ideas › Features",
+    "label": "Roadmap › Features",
     "group": "Opened from a page",
     "how": [
      "Sidebar foot",
-     "Ideas",
+     "Roadmap",
      "Features"
     ],
     "presses": 2,
@@ -7107,6 +7114,10 @@
       "label": ""
      },
      {
+      "to": "screen/subject",
+      "label": "Open"
+     },
+     {
       "to": "screen/exams",
       "label": "Finals"
      },
@@ -8106,19 +8117,15 @@
    },
    {
     "id": "screen/ideas",
-    "label": "Ideas",
+    "label": "Roadmap",
     "group": "Go",
     "how": [
      "Tab bar",
      "Go",
-     "Ideas"
+     "Roadmap"
     ],
     "presses": 2,
     "links": [
-     {
-      "to": "page/TidyView",
-      "label": "Tidy"
-     },
      {
       "to": "screen/library",
       "label": "Library"
@@ -8140,12 +8147,12 @@
       "label": "Brain Topic"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
       "to": "page/FeaturesView",
       "label": "Features"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      }
     ],
     "from": [
@@ -8234,6 +8241,10 @@
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Open"
      },
      {
       "to": "page/LessonPlayerView",
@@ -10161,6 +10172,10 @@
       "label": ""
      },
      {
+      "to": "screen/subject",
+      "label": "Open"
+     },
+     {
       "to": "page/EveningShutdownSheet",
       "label": "Evening Shutdown"
      },
@@ -10697,7 +10712,6 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "screen/ideas",
      "screen/someday",
      "screen/tasks"
     ],
@@ -12001,12 +12015,12 @@
    },
    {
     "id": "page/BrainItemPage",
-    "label": "Ideas › Brain Item",
+    "label": "Roadmap › Brain Item",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Go",
-     "Ideas",
+     "Roadmap",
      "Brain Item"
     ],
     "presses": 3,
@@ -12045,12 +12059,12 @@
    },
    {
     "id": "page/BrainTopicPage",
-    "label": "Ideas › Brain Topic",
+    "label": "Roadmap › Brain Topic",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Go",
-     "Ideas",
+     "Roadmap",
      "Brain Topic"
     ],
     "presses": 3,
@@ -12091,12 +12105,12 @@
    },
    {
     "id": "page/FeaturesView",
-    "label": "Ideas › Features",
+    "label": "Roadmap › Features",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Go",
-     "Ideas",
+     "Roadmap",
      "Features"
     ],
     "presses": 3,

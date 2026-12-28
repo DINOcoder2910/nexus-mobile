@@ -386,6 +386,8 @@ struct FinalsStrip: View {
     @State private var hard: [String: [String]] = [:]
     /// Plan revision's revision days just added, per exam id, for its Undo (examsUnplan)
     @State private var added: [String: [String]] = [:]
+    /// a card's hold menu: its subject's own actions (WorkstreamMenu)
+    @State private var wsActions = WorkstreamActions()
 
     var body: some View {
         let rows = DayLibrary.shared.finals
@@ -418,6 +420,8 @@ struct FinalsStrip: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("finals")
         .sheet(isPresented: $editing) { ExamsSheet() }
+        .workstreamPrompts(wsActions, store: store)
+        .onAppear { wsActions.made = { id in go(.subject(id)) } }
     }
 
     /// A paper that is over: how did it go? Well, okay or badly ticks it (`examSat`), and its subject stops pushing that paper.
@@ -522,6 +526,16 @@ struct FinalsStrip: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .contextMenu {
+                if let w = wsId.flatMap({ store.workstream($0) }) {
+                    Button { go(.subject(w.id)) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+                    if let t = store.task(examId) {
+                        Button { store.open(t) } label: { Label("Open its task", systemImage: "checklist") }
+                    }
+                    NewTabItem(screen: .subject(w.id))
+                    WorkstreamMenu(workstream: w, actions: wsActions)
+                }
+            }
             .accessibilityIdentifier("finals-exam")
             InviteWaitLine(exam: examId, compact: true)
             if width != nil { Spacer(minLength: 0) }

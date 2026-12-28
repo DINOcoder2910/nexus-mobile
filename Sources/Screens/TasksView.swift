@@ -145,10 +145,10 @@ struct TasksView: View {
     private func page(_ p: Planning, _ l: Listed) -> some View {
         let on = l.on, rows = l.rows
         return ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 header(p)
                 if !l.line.isEmpty { dayLine(p, l).padding(.horizontal, Device.isPhone ? -16 : 0) }
-                lensTabs(p)
+                lensTabs(p).padding(.top, -8)
                 toolbar(l.pool, l.raw)
                 used(on, l.pool, l.raw, rows.count)
                 if lens == .all && subjects.isEmpty && on == nil { LookAlikesCard(planning: p) }
@@ -175,7 +175,7 @@ struct TasksView: View {
                 .accessibilityIdentifier("tasks-add")
             }
             .padding(.horizontal, Device.isPhone ? 16 : 32)
-            .padding(.top, 8).padding(.bottom, 90)
+            .padding(.top, Device.isPhone ? 4 : 12).padding(.bottom, 90)
             .frame(maxWidth: 1240)
             .frame(maxWidth: .infinity)
         }
@@ -194,7 +194,7 @@ struct TasksView: View {
         let list = l.rows.map { TaskTable.Row($0, in: s, today: p.today, spent: spent) }
         return DataTable(tableSpec(list, p.today), rows: list) {
             // (a row's own corners are round and cut what stands in them: the space keeps the head clear of them)
-            SwiftUI.Section { tableHead(p, l, days: true).padding(.vertical, 18).bareRow() }
+            SwiftUI.Section { tableHead(p, l, days: true).padding(.vertical, 10).bareRow() }
         } lead: {
             // (without the line of days: the rows need the height, and a day pressed on it is still among the chips)
             tableHead(p, l, days: false)
@@ -208,10 +208,10 @@ struct TasksView: View {
     }
 
     private func tableHead(_ p: Planning, _ l: Listed, days: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             header(p)
             if days && !l.line.isEmpty { dayLine(p, l) }
-            lensTabs(p)
+            lensTabs(p).padding(.top, -8)
             toolbar(l.pool, l.raw)
             used(l.on, l.pool, l.raw, l.rows.count)
             if l.rows.isEmpty { empty(l) }
@@ -244,7 +244,7 @@ struct TasksView: View {
 
     // MARK: the header
 
-    /// what the tab holds; under the title on the iPhone, where it would stand alone below the back button
+    /// what the tab holds, under the title: nothing stands above a page's title
     @ViewBuilder
     private var lensWords: some View {
         if lens != .all && lens != .someday { Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
@@ -253,11 +253,9 @@ struct TasksView: View {
     private func header(_ p: Planning) -> some View {
         let all = count(p, .all), dl = count(p, .deadlines), sl = count(p, .slipped), wt = count(p, .waiting)
         let hiddenAll = TaskLenses.count(p, .all) - all
-        return VStack(alignment: .leading, spacing: 4) {
-            // (on All it would say "Open tasks" over "Tasks" over "20 open tasks")
-            if !Device.isPhone { lensWords }
-            HStack(alignment: .firstTextBaseline) {
-                Text(lens == .someday ? "Someday" : "Tasks").font(.nx(size: Device.isPhone ? 30 : 36, .bold, display: true)).foregroundStyle(Kit.ink)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center) {
+                Text(lens == .someday ? "Someday" : "Tasks").font(.nx(size: Device.isPhone ? 28 : 32, .bold, display: true)).foregroundStyle(Kit.ink)
                 Spacer()
                 if !Device.isPhone {
                     Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles") }
@@ -281,7 +279,7 @@ struct TasksView: View {
                 .font(.nx(.body)).foregroundStyle(Kit.muted)
                 .accessibilityIdentifier("tasks-sum")
             }
-            if Device.isPhone { lensWords }
+            lensWords
         }
     }
 
@@ -303,7 +301,8 @@ struct TasksView: View {
                                     Text("\(counts[l] ?? 0)").foregroundStyle(Kit.faint)
                                 }
                                 .font(.nx(.body, on ? .medium : .regular))
-                                .padding(.vertical, 8)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                                 .overlay(alignment: .bottom) { if on { Rectangle().fill(Kit.ink).frame(height: 2) } }
                             }
                             .buttonStyle(.plain)
@@ -816,7 +815,7 @@ struct TasksView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("task-items")
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Device.isPhone ? 280 : 300), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: Device.isPhone ? 280 : 300), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
                 ForEach(rows) { t in TaskCard(task: t, lens: lens, open: $open, adding: $adding) }
             }
             .accessibilityElement(children: .contain)
@@ -861,7 +860,7 @@ struct TaskListRow: View {
                 below: shown ? AnyView(SubtaskList(task: task, adding: $adding).padding(.leading, 32)) : nil,
                 onSteps: { toggle(open: $open, adding: $adding, task.id) }, stepsOpen: shown,
                 testId: "task-row", stepsId: "row-subcount", menu: menu)
-            .padding(.horizontal, 6).padding(.vertical, 7)
+            .padding(.horizontal, 6).padding(.vertical, Device.isPhone ? 4 : 1)
     }
 }
 

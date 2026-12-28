@@ -446,6 +446,7 @@ struct DayCard: View {
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(e.color.opacity(0.16), in: Capsule())
                                 .onTapGesture { eventSheet = e.sheet }
+                                .contextMenu { EventMenu(event: e) { eventSheet = $0 } }
                         }
                     }
                     .padding(.horizontal, 8)
@@ -543,6 +544,7 @@ struct DayCard: View {
             .shadow(color: .black.opacity(0.07), radius: 2, y: 1)
             .contentShape(Rectangle())
             .onTapGesture { eventSheet = e.sheet }
+            .contextMenu { EventMenu(event: e) { eventSheet = $0 } }
             .accessibilityIdentifier("day-event")
         case .task(let t):
             let color = store.color(t)

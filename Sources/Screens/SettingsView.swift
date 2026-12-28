@@ -190,7 +190,10 @@ struct SettingsSections: View {
     }
 
     @ViewBuilder private var app: some View {
-        if shows(W.look) { GlassSettings() }
+        if shows(W.look) {
+            LayoutSettings() // Sources/Kit/LayoutMode.swift
+            GlassSettings()
+        }
         if shows(W.notes) { NotesSettings() }
         if shows(W.shortcuts) { Section {
             NavigationLink { ShortcutsView() } label: { Label("Shortcuts", systemImage: "keyboard") }

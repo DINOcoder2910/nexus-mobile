@@ -124,10 +124,11 @@ public enum Roadmap {
             return changed
         }
     }
-    /// his answer to the question waiting on him: kept on the ask with the day, where the thread on it reads it
+    /// his answer to the question waiting on him: kept on the ask with the day, where the thread on it reads it; the ask goes back to
+    /// that thread, or to nobody (roadmap.ts answerAsk)
     public static func answer(_ items: [Idea], _ id: String, _ text: String, today: String, now: String?) -> [Idea] {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { return items }
-        return set(items, id, ["answer": t, "answered": today], today: today, now: now)
+        guard !t.isEmpty, let x = items.first(where: { $0.id == id }) else { return items }
+        return set(items, id, ["answer": t, "answered": today, "status": get(x, "owner") == nil ? "asked" : "building"], today: today, now: now)
     }
 }

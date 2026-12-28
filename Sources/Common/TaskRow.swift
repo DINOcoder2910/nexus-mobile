@@ -1,6 +1,50 @@
 import SwiftUI
 import NexusCore
 
+/// A task's words and its chips (Dec 27 2026): on one line where both fit, else the chips under the words. One layout that measures
+/// them once, not ViewThatFits, which would build every chip and its menu twice for each row of a long list.
+private struct WordsThenChips: Layout {
+    /// between the two lines
+    var gap: CGFloat
+    /// how much wider than the words the chips' own line may be
+    var spill: CGFloat = 0
+    private static let between: CGFloat = 12
+
+    /// each one's size on a line of its own
+    func makeCache(subviews: Subviews) -> [CGSize] { subviews.map { $0.sizeThatFits(.unspecified) } }
+
+    private func oneLine(_ own: [CGSize], _ width: CGFloat?) -> Bool {
+        guard own.count > 1, let width else { return true }
+        return own[0].width + Self.between + own[1].width <= width + 0.5
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache own: inout [CGSize]) -> CGSize {
+        guard let words = own.first else { return .zero }
+        let line = CGSize(width: own.count > 1 ? words.width + Self.between + own[1].width : words.width, height: own.map(\.height).max() ?? 0)
+        if oneLine(own, proposal.width), line.width <= (proposal.width ?? .infinity) { return line }
+        let width: CGFloat = proposal.width ?? line.width
+        let w = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        guard own.count > 1 else { return w }
+        let c = subviews[1].sizeThatFits(ProposedViewSize(width: width + spill, height: nil))
+        return CGSize(width: width, height: w.height + gap + c.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache own: inout [CGSize]) {
+        guard !own.isEmpty else { return }
+        if own.count > 1, oneLine(own, bounds.width) {
+            let mid = bounds.midY
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: mid), anchor: .leading, proposal: ProposedViewSize(own[0]))
+            subviews[1].place(at: CGPoint(x: bounds.minX + own[0].width + Self.between, y: mid), anchor: .leading, proposal: ProposedViewSize(own[1]))
+            return
+        }
+        let wide = ProposedViewSize(width: bounds.width, height: nil)
+        subviews[0].place(at: bounds.origin, proposal: wide)
+        guard own.count > 1 else { return }
+        let y = bounds.minY + subviews[0].sizeThatFits(wide).height + gap
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width + spill, height: nil))
+    }
+}
+
 /// The one way Nexus shows a task (his ask Dec 19 2026, "one task row, everywhere"; the laptop's twin is nexus
 /// `desktop/src/parts/TaskLine/TaskLine.tsx`). Today, Tasks (list and cards), the Planner, a subject, the drawer, search and
 /// Look-alikes all draw this row, so a fix or a new way to act on a task reaches every list at once.
@@ -10,6 +54,7 @@ import NexusCore
 ///   - facts are chips, each its own small picker: subject (Move to), day, length, deadline, waiting; "3/5" opens the steps
 ///   - swipe right: done; swipe left: ⋯ (Open, Rename, Waiting on, Park, Move to, Delete with Undo); a long press has the same
 ///   - with a pointer, on hover: the timer, add a step, ⋯
+///   - on the iPad the chips stand right after the words where both fit; else, and on the iPhone, under them
 ///   - sizes: row (Today, Tasks' list, a subject), card (Tasks' cards), lane (a Planner day)
 struct TaskRow: View {
     enum Size { case row, card, lane }
@@ -107,18 +152,28 @@ struct TaskRow: View {
         Group {
             switch size {
             case .card:
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .top, spacing: 10) {
                         ring
-                        words(size: 16, weight: .medium, lines: 3).frame(maxWidth: .infinity, alignment: .leading)
-                        hoverActs
+                        if Device.isPhone {
+                            words(size: 16, weight: .medium, lines: 3).frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            // (on two lines the chips may run on under the add-a-step button)
+                            WordsThenChips(gap: 6, spill: stepButtonShows ? 38 : 0) {
+                                words(size: 16, weight: .medium, lines: 3)
+                                chipRow
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .overlay(alignment: .topTrailing) { hoverActs }
+                        }
+                        if stepButtonShows { stepButton }
                     }
-                    chipRow.padding(.leading, 32)
+                    if Device.isPhone { chipRow.padding(.leading, 32) }
                     if let pr = store.planning.progress(task), !stepsOpen { stepsBar(pr) }
                     if let below { below }
                 }
-                .padding(.horizontal, 14).padding(.vertical, 13)
-                .frame(maxWidth: .infinity, minHeight: hours.isEmpty ? 88 : 72, alignment: .topLeading) // Home's are only words and chips
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
                 .background(Kit.page, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(inline ? color.opacity(0.45) : Kit.line, lineWidth: inline ? 1.5 : 1))
                 .shadow(color: .black.opacity(0.04), radius: 2, y: 1)
@@ -142,18 +197,28 @@ struct TaskRow: View {
             case .row:
                 HStack(alignment: .top, spacing: 10) {
                     ring
-                    VStack(alignment: .leading, spacing: 4) {
-                        words(size: compact ? 14 : 15.5, weight: .regular, lines: compact ? 2 : 3)
-                        chipRow
-                        // (beside the words they left the iPhone's title half the row)
-                        if let acts, Device.isPhone { acts.padding(.top, 2) }
+                    if Device.isPhone {
+                        VStack(alignment: .leading, spacing: 4) {
+                            words(size: compact ? 14 : 15.5, weight: .regular, lines: compact ? 2 : 3)
+                            chipRow
+                            // (beside the words they left the iPhone's title half the row)
+                            if let acts { acts.padding(.top, 2) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        WordsThenChips(gap: 4) {
+                            words(size: compact ? 14 : 15.5, weight: .regular, lines: compact ? 2 : 3)
+                            chipRow
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(alignment: .topTrailing) { hoverActs }
+                        if let acts { acts.padding(.top, 1) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if let acts, !Device.isPhone { acts.padding(.top, 1) }
-                    hoverActs
                     if let after { after.padding(.top, 2) }
                 }
                 .padding(.vertical, compact ? 2 : 4)
+                // one line is still a whole finger tall (a step's words alone stay as close as they were)
+                .frame(minHeight: Device.isPhone || (compact && !hasChips) ? nil : 44)
             }
         }
         .opacity(task.isDone(on: day ?? store.today) && size != .row ? 0.55 : 1)
@@ -292,6 +357,8 @@ struct TaskRow: View {
         }
         return out
     }
+
+    private var hasChips: Bool { note != nil || !facts().isEmpty }
 
     @ViewBuilder
     private var chipRow: some View {
@@ -473,7 +540,8 @@ struct TaskRow: View {
         }
     }
 
-    // with a pointer: the timer, add a step and ⋯, as the laptop shows on hover (a running timer is its chip)
+    // with a pointer: the timer, add a step and ⋯, as the laptop shows on hover (a running timer is its chip). They stand over the end
+    // of the line, so it doesn't break in two as the pointer passes.
     @ViewBuilder
     private var hoverActs: some View {
         if hovering && live && size != .lane {
@@ -481,16 +549,19 @@ struct TaskRow: View {
                 if !task.done && !TimeTracker.shared.isRunning(task.id) {
                     iconButton("play.fill", "Start a timer", "tl-start") { TimeTracker.shared.toggle(task, store: store) }
                 }
-                if !task.done && size == .card {
-                    iconButton("checklist", "Add a subtask", "card-addsub") { if let onAddStep { withAnimation(Kit.snap) { onAddStep() } } else { tap() } }
-                }
+                if !task.done && size == .card && !stepButtonShows { stepButton }
                 iconButton("ellipsis", "More", "tl-more") { more = true }
             }
+            .background(Kit.page, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .transition(.opacity)
-        } else if size == .card && live && !task.done && onAddStep != nil {
-            // touch has no hover: a card keeps its add-a-step button
-            iconButton("checklist", "Add a subtask", "card-addsub") { withAnimation(Kit.snap) { onAddStep?() } }
         }
+    }
+
+    /// touch has no hover: a card keeps its add-a-step button
+    private var stepButtonShows: Bool { size == .card && live && !task.done && onAddStep != nil }
+
+    private var stepButton: some View {
+        iconButton("checklist", "Add a subtask", "card-addsub") { if let onAddStep { withAnimation(Kit.snap) { onAddStep() } } else { tap() } }
     }
 
     private func iconButton(_ icon: String, _ label: String, _ id: String, _ run: @escaping () -> Void) -> some View {
@@ -616,6 +687,10 @@ struct TaskMenu: View {
     var waiting: (() -> Void)? = nil
     /// Give it a time: these hours on `day` (Home's sky)
     var hours: [Int] = []
+    /// The menu stands in a sheet (the one box): closes it, then does what opens a page or a sheet of its own.
+    var leaving: ((@escaping @MainActor () -> Void) -> Void)? = nil
+
+    private func out(_ f: @escaping @MainActor () -> Void) { if let leaving { leaving(f) } else { f() } }
 
     /// The hours still to come of a day that ends at 11 pm.
     static func hours(from now: Int) -> [Int] {
@@ -625,7 +700,7 @@ struct TaskMenu: View {
 
     var body: some View {
         let today = store.today
-        Button { store.open(task) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        Button { out { store.open(task) } } label: { Label("Open", systemImage: "arrow.up.right.square") }
         if store.canEdit(task) {
             let doneThen = task.isDone(on: day ?? today)
             Button { store.toggleDone(task, on: day) } label: { Label(doneThen ? "Not done" : "Done", systemImage: doneThen ? "circle" : "checkmark.circle") }
@@ -647,7 +722,7 @@ struct TaskMenu: View {
             }
             Button { store.setKey(task, !task.key) } label: { Label(task.key ? "Not a key date" : "Key date ★", systemImage: task.key ? "star.slash" : "star") }
             if let waiting { Button(action: waiting) { Label("Waiting on…", systemImage: "hourglass") } }
-            Button { store.capture = .init(workstream: task.workstream, parent: task.id) } label: { Label("Add a subtask", systemImage: "plus") }
+            Button { out { store.capture = .init(workstream: task.workstream, parent: task.id) } } label: { Label("Add a subtask", systemImage: "plus") }
             Button { store.setSomeday(task, !task.ownSomeday) } label: { Label(task.ownSomeday ? "Back from Someday" : "Someday", systemImage: "moon.zzz") }
             Menu {
                 Button { store.moveTask(task, to: nil) } label: { Text("Inbox") }

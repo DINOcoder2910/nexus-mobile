@@ -2,12 +2,14 @@ import SwiftUI
 import NexusCore
 
 /// Over the rows: the views, then the tools (a wide iPad) or one button for all of them (an iPhone), then what is filtered as chips.
+/// `panel`: all of it under each other, as TableViewButton opens it for a framed list.
 struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
     let spec: TableSpec<Row>
     let state: TableState
     let got: TableMemo<Row>.Answer
     let total: Int
     let slim: Bool
+    var panel = false
 
     @Environment(NexusStore.self) private var store
     @State private var open: Tool?
@@ -28,6 +30,72 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
     }
 
     var body: some View {
+        Group { if panel { whole } else { bar } }
+        .alert("Name this view", isPresented: $naming) {
+            TextField("Name", text: $name).accessibilityIdentifier("table-view-name")
+            Button("Save") { if !blank { state.saveNew(name, spec, store) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Your other devices get it too.") }
+        .alert("Rename the view", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $name).accessibilityIdentifier("table-view-rename")
+            Button("Rename") { if let v = renaming, !blank { state.rename(v, name, spec, store) }; renaming = nil }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+    }
+
+    // MARK: all of it in one panel
+
+    private var whole: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Views").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                    Spacer(minLength: 8)
+                    more
+                }
+                ForEach(spec.views, id: \.id) { v in line(v.id, v.name) }
+                ForEach(state.saved.filter { s in !spec.views.contains { $0.id == s.id } }) { v in line(v.id, v.name) }
+                if state.isChanged(spec) {
+                    HStack(spacing: 8) {
+                        Button("Save as a view…") { name = ""; naming = true }.buttonStyle(KitButtonStyle(small: true)).accessibilityIdentifier("table-view-save")
+                        Button("Undo the changes") { undo() }.buttonStyle(KitButtonStyle(kind: .plain, small: true)).accessibilityIdentifier("table-panel-reset")
+                    }
+                    .padding(.top, 8)
+                }
+            }
+            part("Filter") { TableFilterPanel(columns: spec.columns, ctx: got.ctx, filter: filter) }
+            part("Sort") { TableSortPanel(columns: spec.columns, sort: bind(\.sort)) }
+            part("Group") { TableGroupPanel(columns: spec.columns, group: bind(\.group), closeAll: closeAll) }
+            if !slim {
+                HStack {
+                    Text("Shown as").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                    Spacer(minLength: 8)
+                    looks
+                }
+                if state.asTable { part("Columns") { TableColumnsPanel(columns: spec.columns, cols: bind(\.cols)) } }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    /// a view as a line, the one on screen ticked
+    private func line(_ id: String, _ name: String) -> some View {
+        let on = state.at(spec) == id
+        return Button { withAnimation(Kit.snap) { state.go(id); spec.keeping?.pressed(id) } } label: {
+            HStack(spacing: 10) {
+                Text(name).font(.nx(.subheadline, on ? .semibold : .regular)).foregroundStyle(Kit.ink).lineLimit(1)
+                Spacer(minLength: 8)
+                if on { Image(systemName: "checkmark").font(.nx(.footnote, .semibold)).foregroundStyle(Theme.accent) }
+            }
+            .frame(minHeight: slim ? 44 : 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("table-view-\(id)")
+    }
+
+    private var bar: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 views
@@ -39,16 +107,6 @@ struct TableBar<Row: Identifiable & Equatable>: View where Row.ID == String {
             if !look.filter.rules.isEmpty && (state.isChanged(spec) || state.savedNow(spec) != nil) { chips }
         }
         .padding(.vertical, 4)
-        .alert("Name this view", isPresented: $naming) {
-            TextField("Name", text: $name).accessibilityIdentifier("table-view-name")
-            Button("Save") { if !blank { state.saveNew(name, spec, store) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("Your other devices get it too.") }
-        .alert("Rename the view", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Name", text: $name).accessibilityIdentifier("table-view-rename")
-            Button("Rename") { if let v = renaming, !blank { state.rename(v, name, spec, store) }; renaming = nil }
-            Button("Cancel", role: .cancel) { renaming = nil }
-        }
     }
     private var blank: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 

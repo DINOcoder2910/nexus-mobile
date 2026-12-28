@@ -87,6 +87,7 @@ struct GuideView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listTop()
         .navigationDestination(isPresented: $whatsNew) { WhatsNewView() }
         .onAppear { if WhatsNew.shared.pending { WhatsNew.shared.pending = false; whatsNew = true } }
         .onChange(of: WhatsNew.shared.pending) { _, p in if p { WhatsNew.shared.pending = false; whatsNew = true } }

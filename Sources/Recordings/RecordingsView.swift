@@ -52,7 +52,7 @@ struct RecordingsView: View {
                 Section {
                     EmptyNote(title: "Record a class or a meeting",
                               detail: "Claude turns it into a summary, tasks and dates for you to check. Nothing is filed until you accept it. What you record on your other devices comes here too.",
-                              icon: "mic")
+                              icon: "mic", tight: true)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("rec-empty")
                         .bareRow()
@@ -84,8 +84,8 @@ struct RecordingsView: View {
             }
         } lead: {
             RecordButtons(big: false)
-        } menu: { _ in
-            EmptyView()
+        } menu: { r in
+            menu(r.e, r.title)
         } row: { r in
             row(r)
         }
@@ -151,7 +151,23 @@ struct RecordingsView: View {
                 Text(h.line).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
         }
+        .contextMenu { menu(h.entry, h.title, at: h.at) }
         .accessibilityIdentifier("rec-found")
+    }
+
+    /// A recording's hold menu: what its page offers without its words read first (its page's ⋯ needs them).
+    @ViewBuilder
+    private func menu(_ e: Recordings.Entry, _ title: String, at: Double? = nil) -> some View {
+        Button { opened = Opened(path: e.path, at: at) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+            .accessibilityIdentifier("rec-menu-open")
+        Button {
+            store.capture = .init(workstream: nil, parent: nil, plan: nil, recording: e.path, recordingTitle: title)
+        } label: { Label("Capture", systemImage: "plus.bubble") }
+            .disabled(store.snapshot.readOnlyReason != nil)
+            .accessibilityIdentifier("rec-menu-capture")
+        if rec.working[e.path] == nil, rec.problems[e.path] != nil || e.meta.state == "failed" {
+            Button { Task { await rec.process(e.path) } } label: { Label("Try again", systemImage: "arrow.clockwise") }
+        }
     }
 
     private func row(_ r: RecordingTableRow) -> some View {
@@ -175,6 +191,7 @@ struct RecordingsView: View {
                 }
             }
         }
+        .contextMenu { menu(e, r.title) }
         .accessibilityIdentifier("rec-row-\(r.title)")
     }
 

@@ -16,12 +16,13 @@ final class DataTablePhoneTests: XCTestCase {
         app.launchForTables(["-NexusTestIdeas", "-NexusTestRoadmap"])
         app.openPlace("ideas", "go-p-ideas")
         XCTAssertTrue(app.el("roadmap.line").waitForExistence(timeout: 15), "Ideas didn't open")
-        let area = app.buttons["table-view-area"].firstMatch
-        for _ in 0..<5 where !(area.exists && area.isHittable) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(area.exists, "no strip of views")
-        XCTAssertFalse(app.el("table-look").exists, "the iPhone has no table look")
         shot("roadmap")
+        app.openTableView()
+        let area = app.buttons["table-view-area"].firstMatch
+        XCTAssertTrue(area.exists, "no views in View")
+        XCTAssertFalse(app.el("table-look").exists, "the iPhone has no table look")
         area.tap()
+        app.buttons["table-sheet-done"].firstMatch.tap()
         XCTAssertTrue(app.el("table-group-area=~new").waitForExistence(timeout: 5), "By area doesn't start with the new ones")
         shot("roadmap-by-area")
     }

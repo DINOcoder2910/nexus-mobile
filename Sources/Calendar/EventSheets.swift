@@ -7,11 +7,14 @@ import SwiftUI
 enum EventSheet: Identifiable {
     case show(EKEvent)
     case new(Date)
+    /// the tasks linked to an event, with the line to add one (its Tasks button's page, opened from its hold menu)
+    case tasks(EKEvent)
 
     var id: String {
         switch self {
         case .show(let e): return "show|\(e.eventIdentifier ?? "")|\(e.startDate?.timeIntervalSince1970 ?? 0)"
         case .new(let d): return "new|\(d.timeIntervalSince1970)"
+        case .tasks(let e): return "tasks|\(EventLinks.id(e))|\(e.startDate?.timeIntervalSince1970 ?? 0)"
         }
     }
 }
@@ -26,8 +29,30 @@ extension View {
             case .new(let d):
                 EventEditSheet(store: store.ek, start: d, calendar: store.newEventCalendar) { item.wrappedValue = nil; store.reloadCalendars() }
                     .ignoresSafeArea()
+            case .tasks(let e):
+                EventTasksShow(event: e) { item.wrappedValue = nil }
             }
         }
+    }
+}
+
+/// An event's tasks as a sheet of their own, in the event's class when it has one.
+private struct EventTasksShow: View {
+    @Environment(NexusStore.self) private var store
+    let event: EKEvent
+    let onDone: () -> Void
+
+    var body: some View {
+        EventTasksView(store: store, event: event, subject: CaptureParse.eventWorkstream(event.title ?? "", in: store.snapshot)?.id,
+                       onOpen: { id in
+                           onDone()
+                           // once this sheet is away: the task's page is a sheet too
+                           Task { @MainActor in
+                               try? await Task.sleep(for: .milliseconds(450))
+                               store.openTaskId = id
+                           }
+                       }, onClose: onDone)
+            .modifier(SheetUndoBar())
     }
 }
 

@@ -36,6 +36,7 @@ struct CoursesView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listTop()
         .navigationTitle("Courses beyond IB")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }

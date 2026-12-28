@@ -84,7 +84,7 @@ class WrittenWordsUITests: XCTestCase {
         writeBold(in: "ideas.input")
         shot("written-idea-\(mode)")
         app.buttons["ideas.add"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["ask about acids first"].firstMatch.waitForExistence(timeout: 15), "the idea shows its marks")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'idea.' AND label CONTAINS 'ask about acids first'")).firstMatch.waitForExistence(timeout: 15), "the idea shows its marks")
         shot("written-idea-added-\(mode)")
     }
 

@@ -53,9 +53,9 @@ final class BrainBandTests: XCTestCase {
         for i in 0..<30 {
             list.append(BrainBand.Cluster(key: "topic:\(i)", title: "Topic number \(i)", kind: "topic", hue: .kind("topic"), count: 1 + (i * 37) % 90, items: [], points: [], near: [:]))
         }
-        for (w, h, name) in [(1000.0, 250.0, 22.0), (343.0, 156.0, 22.0), (343.0, 210.0, 40.0)] {
-            let at = BrainBand.pack(list, w: w, h: h, name: name) { Double($0.count) * 7 }
-            XCTAssertGreaterThan(at.count, 2)
+        for (w, h, name, top) in [(1000.0, 250.0, 22.0, 72.0), (810.0, 160.0, 22.0, 42.0), (343.0, 156.0, 22.0, 72.0), (343.0, 120.0, 22.0, 28.0), (343.0, 210.0, 40.0, 72.0)] {
+            let at = BrainBand.pack(list, w: w, h: h, name: name, top: top) { Double($0.count) * 7 }
+            XCTAssertGreaterThan(at.count, h < 130 ? 1 : 2)
             // the room each takes: its dots and the name under them
             let boxes: [CGRect] = at.map { p in
                 let half = max(p.r, p.width / 2)
@@ -66,6 +66,16 @@ final class BrainBandTests: XCTestCase {
                 for b in boxes[(i + 1)...] { XCTAssertFalse(a.insetBy(dx: 0.01, dy: 0.01).intersects(b), "\(a) over \(b)") }
             }
         }
+    }
+
+    /// The band a third lower (Dec 27 2026) holds as many as it did: its discs are smaller, not fewer.
+    func testALowerBandHoldsAsMany() {
+        let list: [BrainBand.Cluster] = (0..<13).map { i in
+            BrainBand.Cluster(key: "topic:\(i)", title: "Common App", kind: "topic", hue: .kind("topic"), count: i == 0 ? 40 : 1 + i % 7, items: [], points: [], near: [:])
+        }
+        func held(_ w: Double, _ h: Double, _ top: Double) -> Int { BrainBand.pack(list, w: w, h: h, top: top) { Double($0.count) * 7 }.count }
+        XCTAssertGreaterThanOrEqual(held(810, 160, 42), held(810, 218, 72))
+        XCTAssertGreaterThanOrEqual(held(343, 120, 28), held(343, 142, 72))
     }
 
     func testKeptByDayInOnePass() {

@@ -27,7 +27,7 @@ struct WeeklyReviewSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 16) {
                     if let v { content(v) } else if let problem {
                         ProblemNote(what: problem)
                     } else { LoadingNote(what: "Looking back over your week") }
@@ -74,7 +74,7 @@ struct WeeklyReviewSheet: View {
         let week = WeekPlan.week(store.planning, start: next, now: PlanTools.nowMinutes, days: 7, events: events)
         let days: [DoneStars.Day] = Self.days(v, today: store.today)
         let best: String? = DoneStars.most(days)
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 12) {
             ReviewHead(v: v, card: card, best: best, busiest: week.days.max { $0.load < $1.load }, wide: width >= 620)
             WeekSkies(days: days, best: best, studied: studied, now: HomeClock.minute(Date()), width: width, open: open)
         }
@@ -281,13 +281,24 @@ private struct ReviewHead: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(DayWords.day(v["from"]?.string ?? "")) to \(DayWords.day(v["to"]?.string ?? ""))").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
-            Text("Weekly review").font(.nx(size: wide ? 32 : 28, .bold, display: true, relativeTo: .largeTitle)).foregroundStyle(Kit.ink)
-                .accessibilityAddTraits(.isHeader)
+            // the week beside the title, or under it where the two don't fit
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) { title.fixedSize(); dates.fixedSize() }
+                VStack(alignment: .leading, spacing: 2) { title; dates }
+            }
             sentence.font(.nx(wide ? .body : .subheadline)).foregroundStyle(Kit.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("review-sum")
         }
+    }
+
+    private var title: some View {
+        Text("Weekly review").font(.nx(size: wide ? 32 : 28, .bold, display: true, relativeTo: .largeTitle)).foregroundStyle(Kit.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var dates: some View {
+        Text("\(DayWords.day(v["from"]?.string ?? "")) to \(DayWords.day(v["to"]?.string ?? ""))").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
     }
 
     private var sentence: Text {

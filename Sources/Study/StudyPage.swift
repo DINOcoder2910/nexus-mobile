@@ -161,6 +161,7 @@ struct StudyPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listTop(!wide)
         .refreshable { lib.load(store) }
         .readsStand(workstreamId, store: store)
     }

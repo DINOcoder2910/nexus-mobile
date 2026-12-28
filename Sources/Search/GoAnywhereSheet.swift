@@ -181,6 +181,8 @@ struct GoAnywhereSheet: View {
             if !Device.isPhone { footer }
         }
         .background(glass ? Color.clear : Kit.paper)
+        // a task ticked, planned or deleted from its row's menu: the Undo shows here, not behind the box
+        .modifier(SheetUndoBar())
         .presentationBackground(glass ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Kit.paper))
         .presentationDetents([.large])
         .goWideOnPad()
@@ -486,7 +488,32 @@ struct GoAnywhereSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu { menu(it) }
         .accessibilityIdentifier(testId(it))
+    }
+
+    /// A result's hold menu: Open, with a task's or a file's own actions. What does something in place (an answer, a command, a new
+    /// task) has none.
+    @ViewBuilder
+    private func menu(_ it: Item) -> some View {
+        let open = Button { run(it) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        switch it.act {
+        case .task(let id), .tick(let id):
+            if let t = store.task(id) { TaskMenu(task: t, leaving: { leave($0) }) }
+        case .file(let path):
+            open
+            FileItems(url: store.folder.appendingPathComponent(path), rel: path, leaving: { leave($0) })
+        case .screen, .subjectTab, .board, .day, .recording, .idea, .mail, .earlierChat, .laptopChat:
+            open
+        default:
+            EmptyView()
+        }
+    }
+
+    /// Closes the box, then does what opens a page or a sheet of its own.
+    private func leave(_ f: @escaping @MainActor () -> Void) {
+        dismiss()
+        afterClose(f)
     }
 
     private func testId(_ it: Item) -> String {
@@ -598,7 +625,7 @@ struct GoAnywhereSheet: View {
             if !ClientsLibrary.shared.clients.isEmpty { place("clients", "Clients", "briefcase", .clients, sub: "what they say, what they asked for, their updates") }
             place("claude", "Claude", "sparkles", .claude)
         }
-        place("ideas", "Ideas", "lightbulb", .ideas, also: "Roadmap project status ship queue shipping what is shipping landed")
+        place("ideas", "Roadmap", "lightbulb", .ideas, also: "Ideas asks project status ship queue shipping what is shipping landed")
         place("time", "Time", "timer", .time, sub: "tracked time")
         if s.isDataFolder { place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study") }
         if s.introCourse {
@@ -1258,8 +1285,8 @@ struct GoAnywhereSheet: View {
         case .addIdea(let text):
             let said = Ideas.captureKind(text, hasFacts: false)
             let words: String = said.kind == "idea" ? said.text : text
-            let ok: Bool = IdeasFile.add(words, store: store, undo: "Added “\(words)” to Ideas")
-            if let a = asked { handToClaude(a, made: ok ? "the idea “\(words)” (in Ideas)" : nil) }
+            let ok: Bool = IdeasFile.add(words, store: store, undo: "Added “\(words)” to Roadmap")
+            if let a = asked { handToClaude(a, made: ok ? "the idea “\(words)” (on Roadmap)" : nil) }
         case .claudeDo(let words): handToClaude(words, made: nil)
         case .startTimer(let title, let goal, let subject): TimeTracker.shared.start(title: title, goal: goal, subject: subject, store: store)
         case .startTaskTimer(let id, let goal):
@@ -1481,7 +1508,7 @@ struct GoAnywhereSheet: View {
         }
         func ideaRow() {
             guard writable, !q.isEmpty else { return }
-            out.append(Item(id: "fx:idea", title: "Add “\(q)” to Ideas", sub: "your list of ideas", icon: "lightbulb", act: .addIdea(q)))
+            out.append(Item(id: "fx:idea", title: "Add “\(q)” to Roadmap", sub: "your list of asks and ideas", icon: "lightbulb", act: .addIdea(q)))
         }
         switch f {
         case .capture:
@@ -1562,7 +1589,7 @@ struct GoAnywhereSheet: View {
             for x in found {
                 out.append(Item(id: "i:" + x.id, title: x.title ?? x.text, sub: x.topic.map { "Idea · \($0)" } ?? "Idea", icon: "lightbulb", act: .idea(x.id)))
             }
-            if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Ideas", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
+            if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Roadmap", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
         case .settings:
             // Settings' sections the words find, the way its own find field does (a typo forgiven); a tap opens Settings showing them
             let found: [SettingsFind.Section] = SettingsFind.found(q)

@@ -39,6 +39,8 @@ struct NexusMobileApp: App {
                 .tint(Theme.accent)
                 // text that names no style of its own is the kit's body type
                 .font(.nx(.body))
+                // Normal or Compact (Kit/LayoutMode.swift), for every page and sheet
+                .layoutSpacing()
         }
         .onChange(of: phase) { _, now in appPhase(now) }
         // iOS wakes the app now and then: sync once, read the folder, and give iOS the reminders again
@@ -1268,7 +1270,7 @@ struct RootView: View {
         case .notebook(let path): return "the notebook \(path)"
         case .settings: return "Settings"
         case .study: return "Study"
-        case .ideas: return "Ideas"
+        case .ideas: return "Roadmap"
         case .time: return "Time (tracked time)"
         case .claude: return "Claude (its brief, what it did on its own, its jobs: claude/sweep, claude/did, claude/background.json)"
         case .applications: return "Applications"
