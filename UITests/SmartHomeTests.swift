@@ -1,4 +1,4 @@
-// covers: Sources/Screens/SmartHome*.swift, Sources/Screens/HomeItem.swift, Sources/Screens/SpeakersSection.swift, Sources/Screens/AppVolumesSection.swift, Sources/Printer/PrinterPart.swift, NC/SmartHome.swift, NC/Speakers.swift, Sources/Screens/SettingsView.swift
+// covers: Sources/Screens/SmartHome*.swift, Sources/Screens/HomeItem.swift, Sources/Screens/SpeakersSection.swift, Sources/Screens/AppVolumesSection.swift, Sources/Printer/PrinterPart.swift, NC/SmartHome.swift, NC/Speakers.swift, Sources/Screens/SettingsView.swift, UITests/Support/SlidePage.swift
 import XCTest
 
 /// Smart home (SmartHomeView.swift) on the iPad, and on the iPhone below: adding the lights from nothing (a wrong Access Secret said in

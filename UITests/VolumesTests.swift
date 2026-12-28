@@ -1,4 +1,4 @@
-// covers: Sources/Screens/AppVolumesSection.swift, Sources/Screens/SmartHomeView.swift, Sources/Common/LaptopAsk.swift, NC/AppVolumes.swift
+// covers: Sources/Screens/AppVolumesSection.swift, Sources/Screens/SmartHomeView.swift, Sources/Common/LaptopAsk.swift, NC/AppVolumes.swift, UITests/Support/SlidePage.swift
 import XCTest
 import UIKit
 
