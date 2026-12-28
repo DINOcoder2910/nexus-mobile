@@ -234,7 +234,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -407,6 +407,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -468,7 +472,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -641,6 +645,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -827,7 +835,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -1000,6 +1008,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -1727,7 +1739,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -1991,6 +2003,10 @@
       "label": ""
      },
      {
+      "to": "screen/bankTest",
+      "label": ""
+     },
+     {
       "to": "screen/bankSet",
       "label": ""
      },
@@ -2060,7 +2076,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -2233,6 +2249,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -2546,7 +2566,7 @@
       "label": "Bank Set"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -2555,6 +2575,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -2659,7 +2683,7 @@
       "label": "Bank Set"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -2673,10 +2697,39 @@
      {
       "to": "screen/bankSet",
       "label": ""
+     },
+     {
+      "to": "screen/bankTest",
+      "label": ""
      }
     ],
     "files": [
      "Sources/Study/BankPaperSide.swift"
+    ]
+   },
+   {
+    "id": "screen/bankTest",
+    "label": "Bank Test",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Maths Prep Paper"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/bankPaper",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/Maths/MathsPrepPaperView.swift"
     ]
    },
    {
@@ -3780,31 +3833,6 @@
     ]
    },
    {
-    "id": "page/MathsPrepPaperView",
-    "label": "Inbox › Maths Prep Paper",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Maths Prep Paper"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/MathsPrepHome",
-     "screen/bank",
-     "screen/bankPaper",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/Maths/MathsPrepPaperView.swift"
-    ]
-   },
-   {
     "id": "page/UploadSheetView",
     "label": "Upload Sheet (over Inbox)",
     "group": "Opened over a page",
@@ -4238,7 +4266,7 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -7332,7 +7360,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -7505,6 +7533,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -7567,7 +7599,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -7740,6 +7772,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -7931,7 +7967,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -8104,6 +8140,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -8846,7 +8886,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -9110,6 +9150,10 @@
       "label": ""
      },
      {
+      "to": "screen/bankTest",
+      "label": ""
+     },
+     {
       "to": "screen/bankSet",
       "label": ""
      },
@@ -9179,7 +9223,7 @@
       "label": "Bank"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -9352,6 +9396,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -9665,7 +9713,7 @@
       "label": "Bank Set"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -9674,6 +9722,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankTest",
       "label": ""
      },
      {
@@ -9778,7 +9830,7 @@
       "label": "Bank Set"
      },
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
@@ -9792,10 +9844,39 @@
      {
       "to": "screen/bankSet",
       "label": ""
+     },
+     {
+      "to": "screen/bankTest",
+      "label": ""
      }
     ],
     "files": [
      "Sources/Study/BankPaperSide.swift"
+    ]
+   },
+   {
+    "id": "screen/bankTest",
+    "label": "Bank Test",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Maths Prep Paper"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/bankPaper",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/Maths/MathsPrepPaperView.swift"
     ]
    },
    {
@@ -10915,31 +10996,6 @@
     ]
    },
    {
-    "id": "page/MathsPrepPaperView",
-    "label": "Inbox › Maths Prep Paper",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Maths Prep Paper"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/MathsPrepHome",
-     "screen/bank",
-     "screen/bankPaper",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/Maths/MathsPrepPaperView.swift"
-    ]
-   },
-   {
     "id": "page/UploadSheetView",
     "label": "Upload Sheet (over Inbox)",
     "group": "Opened over a page",
@@ -11373,7 +11429,7 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/MathsPrepPaperView",
+      "to": "screen/bankTest",
       "label": "Maths Prep Paper"
      },
      {
