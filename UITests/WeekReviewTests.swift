@@ -99,6 +99,8 @@ class WeekReviewTests: XCTestCase {
         shot("\(pic)-all-tomorrow")
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo in the review")
+        // (the shutdown behind it showed the same bar, and a tap on that Undo did nothing)
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "undo-bar-words").count, 1, "the same Undo bar stands behind the review too")
         undo.tap()
         XCTAssertTrue(second.waitForExistence(timeout: 10), "Undo didn't bring the first back")
         XCTAssertTrue(third.waitForExistence(timeout: 5), "one Undo didn't bring both back")

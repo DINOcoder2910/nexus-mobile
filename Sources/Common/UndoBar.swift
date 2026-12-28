@@ -64,12 +64,16 @@ struct SlidingUndoBar: View {
 /// showed on the sheet and again behind it. `covered`: another sheet, with a bar of its own, is over this one.
 struct SheetUndoBar: ViewModifier {
     var covered = false
+    /// not a sheet but a column beside the page (an opened task): the window's bar is in view there and stays
+    var beside = false
     @Environment(NexusStore.self) private var store
-    func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .bottom) { ZStack(alignment: .bottom) { if !covered { UndoBar() } }.animation(.snappy, value: store.toast) }
-            .onAppear { store.sheetBars += 1 }
-            .onDisappear { store.sheetBars = max(0, store.sheetBars - 1) }
+    @ViewBuilder func body(content: Content) -> some View {
+        if beside { content } else {
+            content
+                .safeAreaInset(edge: .bottom) { ZStack(alignment: .bottom) { if !covered { UndoBar() } }.animation(.snappy, value: store.toast) }
+                .onAppear { store.sheetBars += 1 }
+                .onDisappear { store.sheetBars = max(0, store.sheetBars - 1) }
+        }
     }
 }
 

@@ -57,7 +57,8 @@ struct EveningShutdownSheet: View {
             .sheet(isPresented: $reviewing) { WeeklyReviewSheet(leaving: { dismiss() }) }
             .sheet(item: $opened) { t in TaskDetailView(taskId: t.id) }
         }
-        .modifier(SheetUndoBar(covered: opened != nil))
+        // (the review and an opened task show their own: the same words stood here again behind them)
+        .modifier(SheetUndoBar(covered: opened != nil || reviewing))
         .task { await AlsoUpNextLibrary.shared.load(store) }
         .task(id: e.wantFits) { await evening.findRoom(e.wantFits, store: store) }
         .onAppear { evening.begin(store) }

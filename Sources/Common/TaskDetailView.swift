@@ -77,8 +77,9 @@ struct TaskDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Kit.page.ignoresSafeArea())
         // its own Undo bar: the window's sits under this sheet, and a tap there closes the sheet instead (train 3, Dec 6 2026);
-        // beside the screen the window's own bar is in view
-        .overlay(alignment: .bottom) { if place != .side { UndoBar().animation(.snappy, value: store.toast) } }
+        // beside the screen the window's own bar is in view. While this one stands the window's stays away (SheetUndoBar): on the iPad
+        // both showed, one under the other, and the lower one's × closed the task (Dec 28 2026)
+        .modifier(SheetUndoBar(beside: place == .side))
     }
 
     /// keeps the fields in step with the task and saves what was typed as focus leaves a field
