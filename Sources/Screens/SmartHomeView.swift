@@ -21,7 +21,7 @@ struct SmartHomeView: View {
     @State private var note: String?
     @State private var undo: JSONValue?
     @State private var sheet: Side?
-    /// pulled down to look again: the laptop's volumes too
+    /// pulled down to look again: the speakers and the laptop's volumes too
     @State private var pulls = 0
     @State private var width: CGFloat = 0
     @State private var printer = false
@@ -92,15 +92,14 @@ struct SmartHomeView: View {
         }
     }
 
-    /// the speakers and the laptop's app volumes, still written as a List's sections: out of a List their rows stand one under the other
+    /// the speakers, and the laptop's app volumes as their last row
     private var speakers: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SpeakersSection()
-            Rectangle().fill(Kit.line).frame(height: 1)
+        VStack(alignment: .leading, spacing: 0) {
+            SpeakersSection(pulls: pulls)
             AppVolumesSection(pulls: pulls)
         }
         .padding(.horizontal, space.colPad)
-        .padding(.vertical, 16)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .kitSurface()
         .accessibilityElement(children: .contain)

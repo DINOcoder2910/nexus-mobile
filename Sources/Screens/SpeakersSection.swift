@@ -8,6 +8,8 @@ import NexusCore
 /// answered by Nexus on the laptop while it is open. `-NexusTestSmartHome` answers from SpeakersDemo, without a hub.
 @MainActor
 struct SpeakersSection: View {
+    /// goes up when the page is pulled down: the laptop is asked again
+    let pulls: Int
     @Environment(\.dynamicTypeSize) private var type
     @State private var state: Speakers.State?
     /// the laptop can't be asked: said in place of the rows
@@ -45,7 +47,7 @@ struct SpeakersSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .task { await load() }
+        .task(id: pulls) { await load() }
         .task(id: state?.busy == true) { await follow() }
         .task(id: delay) { await sendDelay() }
     }
