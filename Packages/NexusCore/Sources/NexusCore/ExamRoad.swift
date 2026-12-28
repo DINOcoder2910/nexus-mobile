@@ -1,8 +1,8 @@
 import Foundation
 
-/// The road at the top of Exams (Dec 22 2026), as the laptop decides it (nexus `desktop/src/screens/ExamRoad.tsx`): which paper is
-/// being placed, what a press on a day does, the months shown, and where each exam's light stands between today and the last one.
-/// No UI: the screen is Sources/Study/ExamRoadView.swift.
+/// Placing an exam, as the laptop decides it (nexus `desktop/src/screens/exams/Placing.tsx`): which paper is being placed, what a
+/// press on a day does and the months shown. Where the lights stand on the road is ExamRoadPins.swift.
+/// No UI: the screen is Sources/Study/ExamPlacing.swift.
 public enum ExamRoad {
     /// A paper not sat yet, with its day.
     public struct Paper: Equatable, Identifiable, Sendable {
@@ -69,6 +69,11 @@ public enum ExamRoad {
         return subjects.first { $0.papers.isEmpty }.map { fresh($0) }
     }
 
+    /// The same, and with every subject placed another paper of the first: the calendar always has something ready.
+    public static func ready(_ pick: Pick?, _ subjects: [Subject]) -> Pick? {
+        current(pick, subjects) ?? subjects.first.map { fresh($0) }
+    }
+
     /// What a press on a day comes to.
     public struct Placing: Equatable, Sendable {
         public var subject: String
@@ -108,16 +113,6 @@ public enum ExamRoad {
 
     static let monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     static let dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-
-    /// "129" over "days to Spanish ab initio Paper 1, 1pm"; "Tomorrow" over the paper's words.
-    public static func headline(_ first: Paper, today: String) -> (count: String, rest: String, isNumber: Bool) {
-        let n = Days.between(today, first.date)
-        var what = first.words
-        if let t = first.time, !t.isEmpty { what += ", " + AppsResults.clockAp(t) }
-        if n <= 0 { return ("Today", what, false) }
-        if n == 1 { return ("Tomorrow", what, false) }
-        return ("\(n)", "days to " + what, true)
-    }
 
     /// "Thursday 6 May"
     public static func dayWords(_ iso: String) -> String {
@@ -181,92 +176,5 @@ public enum ExamRoad {
     public static func strip(today: String, at: Int, shown: Int, count: Int = 9) -> [Int] {
         let from = max(monthOf(today), at + shown - count)
         return Array(from..<(from + count))
-    }
-
-    // MARK: the layout for a width
-
-    public struct Shape: Equatable, Sendable {
-        /// months side by side: 3, 2 or 1
-        public var months: Int
-        /// the subjects left of the calendar, not above it
-        public var beside: Bool
-        public var left: Double
-        /// the calendar's inside width, and one day's
-        public var calendar: Double
-        public var cell: Double
-        /// the space round everything, round the calendar, and between two months
-        public var pad: Double
-        public var inset: Double
-        /// the subjects' column is too narrow for a name and its day on one line: the day goes under the name
-        public var stacked: Bool { left < 290 }
-        public static let gap: Double = 20
-        public static let monthGap: Double = 18
-    }
-
-    /// Three months where a day still has room, else two, else one; the subjects above the calendar where the two don't fit side by
-    /// side. On the iPhone a day is never narrower than 40 points.
-    public static func shape(width: Double, phone: Bool) -> Shape {
-        let beside = width >= 620
-        let pad: Double = beside ? 20 : 12, inset: Double = beside ? 14 : 8
-        let left: Double = !beside ? width - 2 * pad : width >= 1060 ? 300 : width >= 800 ? 276 : 250
-        let outer: Double = beside ? width - 2 * pad - left - Shape.gap : width - 2 * pad
-        let inside = max(0, outer - 2 * inset)
-        let least: Double = phone ? 40 : 28
-        var months = 1
-        var cell = inside / 7
-        for n in [3, 2] where beside {
-            let one = (inside - Double(n - 1) * Shape.monthGap) / Double(n) / 7
-            if one >= least { months = n; cell = one; break }
-        }
-        return Shape(months: months, beside: beside, left: left, calendar: inside, cell: cell, pad: pad, inset: inset)
-    }
-
-    // MARK: the road
-
-    /// A day with an exam (or more) and its place on the road, 0 today to 1 at its end.
-    public struct Light: Equatable, Identifiable, Sendable {
-        public var date: String
-        public var papers: [Paper]
-        public var x: Double
-        public var id: String { date }
-    }
-
-    public struct Mark: Equatable, Identifiable, Sendable {
-        public var month: Int
-        public var x: Double
-        public var id: Int { month }
-    }
-
-    /// The road's last day: a little past the last exam, or six months on while there is none.
-    public static func end(_ last: String?, today: String) -> String {
-        guard let last else { return Days.add(today, 182) }
-        let n = Double(Days.between(today, last))
-        return Days.add(last, max(5, Int((n * 0.05).rounded())))
-    }
-
-    static func place(_ date: String, today: String, end: String) -> Double {
-        Double(Days.between(today, date)) / Double(max(1, Days.between(today, end)))
-    }
-
-    public static func lights(_ placed: [Paper], today: String) -> [Light] {
-        let last = end(placed.last?.date, today: today)
-        var out: [Light] = []
-        for p in placed {
-            if let i = out.indices.last, out[i].date == p.date { out[i].papers.append(p); continue }
-            out.append(Light(date: p.date, papers: [p], x: place(p.date, today: today, end: last)))
-        }
-        return out
-    }
-
-    /// The months' names along the road, each at its 1st: every second one from ten months on or where they would touch, and none
-    /// over "Today" or past the end.
-    public static func marks(last: String?, today: String, width: Double) -> [Mark] {
-        let end = end(last, today: today)
-        var all: [Mark] = []
-        var m = monthOf(today) + 1
-        while firstOf(m) <= end { all.append(Mark(month: m, x: place(firstOf(m), today: today, end: end))); m += 1 }
-        let month = width * 30.4 / Double(max(1, Days.between(today, end)))
-        let every = month < 17 ? 4 : all.count >= 10 || month < 34 ? 2 : 1
-        return all.filter { $0.x > 0.05 && $0.x < 0.98 && $0.x * width > 50 && $0.month % every == 0 }
     }
 }

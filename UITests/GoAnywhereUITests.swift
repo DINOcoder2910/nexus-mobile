@@ -454,12 +454,12 @@ extension GoAnywherePadTests {
         if done.exists { done.tap() }
     }
 
-    /// Exams, from the box: the road, with each class subject to place or its day (ExamRoadTests places one).
+    /// Exams, from the box: the road over each class subject with its day or none (ExamRoadTests places one).
     func testExamsFromTheBox() {
         open("exams")
         shot("exams-find")
         pick("go-p-exams", "Exams")
-        XCTAssertTrue(app.buttons["road-paper"].firstMatch.waitForExistence(timeout: 8), "Exams shows no subject on the road")
+        XCTAssertTrue(app.descendants(matching: .any)["exam-road"].firstMatch.waitForExistence(timeout: 8), "Exams has no road")
         shot("exams")
     }
 

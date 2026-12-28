@@ -248,6 +248,7 @@ extension Screen {
         case .bankQuestion(let w, _, _), .bank(let w, _), .bankSet(let w, _): return ws(w) + " › Question bank"
         case .learn(IntroCourse.id, _): return IntroCourse.name
         case .learn(let w, _): return ws(w) + " › Learn"
+        case .examPage(let w, let page): return page == "papers" ? "All papers" : ws(w) + " › " + page.capitalized
         case .launcher: return "Go"
         case .second: return "Second screen"
         case .brainHub, .brainTopic: return "Brain"
