@@ -1,4 +1,4 @@
-// covers: Sources/Shell/DrawerPanel.swift, Sources/Common/TaskRow.swift, Sources/Common/TaskDetailView.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/LiveActivity/**
+// covers: Sources/Shell/DrawerPanel.swift, Sources/Common/TaskRow.swift, Sources/Common/{TaskDetailView,TaskFactLines}.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/LiveActivity/**
 import XCTest
 import UIKit
 
@@ -56,7 +56,7 @@ final class DrawerTests: XCTestCase {
         undo.tap()
         XCTAssertFalse(app.buttons.matching(identifier: "drawer-undo").firstMatch.waitForExistence(timeout: 2), "Undo stays after undoing")
 
-        // a tap on a task opens its full panel right in the drawer (Dec 19 2026), not a sheet over Nexus; Done brings the list back
+        // a tap on a task opens its full panel right in the drawer (Dec 19 2026), not a sheet over Nexus; Close brings the list back
         let first = app.buttons.matching(identifier: "drawer-tick").firstMatch
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 80, dy: 0)).tap()
         let ask = el("task-ask-claude")
@@ -64,8 +64,8 @@ final class DrawerTests: XCTestCase {
         XCTAssertLessThan(ask.frame.minX, 470, "the panel isn't in the drawer (\(ask.frame))")
         XCTAssertFalse(el("drawer-tabs").exists, "the list stays beside the panel")
         shot("pad-drawer-task")
-        app.navigationBars.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(el("drawer-tabs").waitForExistence(timeout: 5), "Done doesn't bring the drawer's list back")
+        closePanel(in: app)
+        XCTAssertTrue(el("drawer-tabs").waitForExistence(timeout: 5), "Close doesn't bring the drawer's list back")
 
         // Up next
         app.segmentedControls.buttons["Up next"].tap()

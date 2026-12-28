@@ -10,9 +10,9 @@ import NexusCore
     static let shared = AlsoUpNextLibrary()
 
     struct Row: Identifiable, Hashable {
-        var kind = "", ws = "", wsName = "", title = "", at = "", line = "", from = "", flag = "", id = ""
+        var kind = "", ws = "", wsName = "", title = "", at = "", line = "", from = "", flag = "", id = "", url = ""
         var count = 0
-        var key: String { kind == "learn" || kind == "learnChecks" ? "\(kind):\(at)" : "\(kind):\(id)" }
+        var key: String { kind == "learn" || kind == "learnChecks" ? "\(kind):\(at)" : "\(kind):\(kind == "tab" ? url : id)" }
     }
     private(set) var rows: [Row] = []
 
@@ -22,7 +22,7 @@ import NexusCore
         rows = (v["nextUp"]?.array ?? []).map { x in
             Row(kind: x["kind"]?.string ?? "", ws: x["ws"]?["id"]?.string ?? "", wsName: x["ws"]?["name"]?.string ?? "",
                 title: x["title"]?.string ?? "", at: x["at"]?.string ?? "", line: x["line"]?.string ?? "", from: x["from"]?.string ?? "",
-                flag: x["flag"]?.string ?? "", id: x["id"]?.string ?? "", count: Int(x["count"]?.number ?? 0))
+                flag: x["flag"]?.string ?? "", id: x["id"]?.string ?? "", url: x["url"]?.string ?? "", count: Int(x["count"]?.number ?? 0))
         }
     }
 }
@@ -31,6 +31,8 @@ struct AlsoUpNextCard: View {
     var title = "Also up next"
     /// rows on the page under the list (Today), rather than on a surface
     var open = false
+    /// only these kinds, under a heading that names them already (Also today)
+    var kinds: Set<String>? = nil
     /// closes the sheet it stands in when a row opens a place behind it (the evening shutdown)
     var leaving: () -> Void = {}
     @Environment(NexusStore.self) private var store
@@ -38,9 +40,11 @@ struct AlsoUpNextCard: View {
     @State private var lesson: AlsoUpNextLibrary.Row?
 
     var body: some View {
-        let rows = AlsoUpNextLibrary.shared.rows
+        let rows = AlsoUpNextLibrary.shared.rows.filter { kinds?.contains($0.kind) ?? true }
         VStack(alignment: .leading, spacing: open ? 0 : 4) {
-            if open {
+            if kinds != nil {
+                EmptyView()
+            } else if open {
                 SectionHead(title: title, note: "from Learn, WhatsApp and Mail").padding(.bottom, 8)
             } else {
                 HStack(alignment: .firstTextBaseline) {
@@ -50,7 +54,7 @@ struct AlsoUpNextCard: View {
                 .padding(.bottom, 4)
             }
             ForEach(rows, id: \.key) { r in
-                if open { Rectangle().fill(Kit.line).frame(height: 1) }
+                if open && (kinds == nil || r.key != rows.first?.key) { Rectangle().fill(Kit.line).frame(height: 1) }
                 Button { go(r) } label: { row(r) }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("next-up-\(r.kind)")
@@ -75,6 +79,7 @@ struct AlsoUpNextCard: View {
         case "learn": return ("graduationcap", "Carry on: \(r.title)", "\(r.wsName) · Learn")
         case "learnChecks": return ("arrow.counterclockwise", "\(r.count) Learn \(r.count == 1 ? "check" : "checks") to try again", "\(r.wsName) · \(r.title)")
         case "flag": return (r.flag == "call" ? "phone" : "bubble.left", "\(r.flag == "call" ? "Call" : "Reply to") \(r.from)", "WhatsApp" + (r.line.isEmpty ? "" : " · \(r.line)"))
+        case "tab": return ("globe", r.title, "Browser · back today")
         default: return ("envelope", r.line.isEmpty ? "(no subject)" : r.line, "\(r.from) · back from snooze today")
         }
     }
@@ -104,6 +109,9 @@ struct AlsoUpNextCard: View {
             leaving()
             MailService.shared.openNext = r.id
             WindowRouter.shared.link = URL(string: "nexus://mail")
+        case "tab":
+            leaving()
+            if let u = URL(string: r.url) { openURL(u) }
         default:
             // WhatsApp is the phone's own app here (Nexus reads it on the laptop)
             if let u = URL(string: "whatsapp://") { openURL(u) }

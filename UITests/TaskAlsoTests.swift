@@ -1,4 +1,4 @@
-// covers: @tasks, Sources/Common/TaskDetailView.swift, Sources/Screens/{TasksView,WorkstreamView}.swift, Sources/Shell/{SubjectPage,SubjectHome}.swift, Sources/Applications/SchoolPage.swift, Packages/NexusCore/Sources/NexusCore/{Model,TaskFile,TaskEditor,Planning}.swift
+// covers: @tasks, Sources/Common/{TaskDetailView,TaskFactLines}.swift, Sources/Screens/{TasksView,WorkstreamView}.swift, Sources/Shell/{SubjectPage,SubjectHome}.swift, Sources/Applications/SchoolPage.swift, Packages/NexusCore/Sources/NexusCore/{Model,TaskFile,TaskEditor,Planning}.swift
 import XCTest
 import UIKit
 

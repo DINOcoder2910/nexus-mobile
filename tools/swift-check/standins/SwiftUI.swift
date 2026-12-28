@@ -536,6 +536,7 @@ extension View {
   nonisolated public func accessibilityLabel(_ s: Text) -> AX<Self> { fatalError() }
   nonisolated public func accessibilityValue(_ k: LocalizedStringKey) -> AX<Self> { fatalError() }
   @_disfavoredOverload nonisolated public func accessibilityValue<S: StringProtocol>(_ s: S) -> AX<Self> { fatalError() }
+  nonisolated public func accessibilityValue(_ s: Text) -> AX<Self> { fatalError() }
   nonisolated public func accessibilityHint(_ k: LocalizedStringKey) -> AX<Self> { fatalError() }
   @_disfavoredOverload nonisolated public func accessibilityHint<S: StringProtocol>(_ s: S) -> AX<Self> { fatalError() }
   nonisolated public func accessibilityIdentifier(_ s: String) -> AX<Self> { fatalError() }

@@ -31,6 +31,35 @@ extension XCUIApplication {
         return sign.exists
     }
 
+    /// Tasks' View (Dec 28 2026: how the tasks look, the filters, the saved views): each of these pressed in it, then Done.
+    func tasksView(_ ids: String...) {
+        let open = descendants(matching: .any)["tasks-filter"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "no View on Tasks")
+        open.tap()
+        for id in ids {
+            let b = buttons[id].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 5), "View has no \(id)")
+            for _ in 0..<3 where !b.isHittable { descendants(matching: .any)["filter-panel"].firstMatch.swipeUp(velocity: .slow) }
+            b.tap()
+        }
+        buttons["filter-done"].firstMatch.tap()
+        sleep(1)
+    }
+
+    /// a tab of Tasks' More (Untouched, Sometime, Someday, and the empty ones)
+    func tasksMore(_ name: String) {
+        let more = descendants(matching: .any)["lens-tabs"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 8), "no More beside the tabs")
+        for _ in 0..<5 where !more.isHittable {
+            descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'lens-'")).allElementsBoundByIndex.last { $0.isHittable }?.swipeLeft(velocity: .slow)
+        }
+        more.tap()
+        let tab = buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + "  ")).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 5), "More has no \(name)")
+        tab.tap()
+        sleep(1)
+    }
+
     /// The one box: Find on the iPhone's Go tab (Dec 10 2026; before, a row on Subjects), the button over the iPad's sidebar.
     func openGoAnywhere() {
         if UIDevice.current.userInterfaceIdiom == .phone {

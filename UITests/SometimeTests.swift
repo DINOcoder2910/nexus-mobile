@@ -1,4 +1,4 @@
-// covers: @tasks, @today, Sources/Common/TaskDetailView.swift, Sources/Screens/{TodayView,TasksView,TaskViewsMenu}.swift, Packages/NexusCore/Sources/NexusCore/{Sometime,TodayPlan,TaskLenses,TaskViews}.swift
+// covers: @tasks, @today, Sources/Common/{TaskDetailView,TaskFactLines}.swift, Sources/Screens/{TodayView,TasksView,TaskViewsMenu}.swift, Packages/NexusCore/Sources/NexusCore/{Sometime,TodayPlan,TaskLenses,TaskViews}.swift
 import XCTest
 import UIKit
 
@@ -93,6 +93,7 @@ class SometimeTests: XCTestCase {
         XCTAssertTrue(card.exists, "the new task's card isn't on Tasks")
         card.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
+        openFact("sometime", in: app)
         let row = el("panel-sometime")
         XCTAssertTrue(slideTask(to: row, in: app), "no Sometime row in the panel")
         let week = row.buttons["This week"].firstMatch
@@ -100,25 +101,11 @@ class SometimeTests: XCTestCase {
         week.tap()
         sleep(1)
         shot("sometime-panel")
-        app.buttons["Done"].firstMatch.tap()
+        closePanel(in: app)
         sleep(1)
 
         // Tasks' Sometime lens lists it
-        let lens = el("lens-Sometime")
-        XCTAssertTrue(lens.waitForExistence(timeout: 5), "no Sometime lens")
-        var drags = 0
-        // swipe the strip by a lens that is on screen: lens-All can already be scrolled out of it (train 18 run 1: "visible frame is empty")
-        while !lens.isHittable && drags < 6 {
-            var grip: XCUIElement?
-            for name in ["All", "Deadlines", "Waiting on", "No date", "Slipped", "Untouched", "Done"] where grip == nil {
-                let b = el("lens-" + name)
-                if b.exists && b.isHittable { grip = b }
-            }
-            grip?.swipeLeft(velocity: .slow)
-            drags += 1
-        }
-        lens.tap()
-        sleep(1)
+        app.tasksMore("Sometime")
         XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 5), "the Sometime lens doesn't list it")
         shot("sometime-lens")
 
@@ -154,7 +141,8 @@ class SometimeTests: XCTestCase {
         slipped.tap()
         sleep(1)
         shot("slipped-lens") // the missed plans too, as Today's Slipped and Home's count have them
-        let menu = el("tasks-views")
+        let menu = el("tasks-views"), look = el("tasks-filter"), done = el("filter-done")
+        look.tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 8), "no Views menu (the core needs taskViews: nexus taskviews.rs)")
         menu.tap()
         let save = app.buttons["Save this view…"].firstMatch
@@ -165,16 +153,23 @@ class SometimeTests: XCTestCase {
         field.typeText(name)
         app.alerts["Name this view"].buttons["Save"].tap()
         sleep(1)
+        done.tap()
         el("lens-All").tap()
         sleep(1)
+        look.tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "View has no saved views")
         menu.tap()
         let saved = app.buttons[name].firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 4), "the saved view isn't in Views")
         shot("views-menu")
         saved.tap()
         sleep(1)
+        done.tap()
+        sleep(1)
         XCTAssertTrue(el("lens-Slipped").isSelected, "the view didn't bring Slipped back")
         shot("views-applied")
+        look.tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "View has no saved views")
         menu.tap()
         let forget = app.buttons["Forget"].firstMatch
         XCTAssertTrue(forget.waitForExistence(timeout: 4), "no Forget")
@@ -190,8 +185,8 @@ class SometimeTests: XCTestCase {
             sleep(2)
             menu.tap()
             left = app.buttons[name].firstMatch.waitForExistence(timeout: 2)
-            // (close the menu: a tap beside it)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+            // (close the menu: a tap beside it, on the panel's own name)
+            app.staticTexts["Show as"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         XCTAssertFalse(left, "Forget left it in Views")
     }

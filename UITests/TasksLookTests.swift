@@ -52,24 +52,15 @@ class TasksLookTests: XCTestCase {
         sleep(2)
     }
 
-    /// cards or the list: a switch on the iPad, in the look menu on the iPhone (Dec 22 2026: one row of controls over the tasks)
-    func look(_ name: String) {
-        if phone {
-            el("tasks-look").tap()
-            let pick = app.buttons[name].firstMatch
-            XCTAssertTrue(pick.waitForExistence(timeout: 5), "no \(name) in the look menu")
-            pick.tap()
-        } else {
-            (name == "Cards" ? app.buttons[name].firstMatch : el("view-\(name.lowercased())")).tap()
-        }
-        sleep(1)
-    }
+    /// the list, the cards or the table, in View
+    func look(_ name: String) { app.tasksView("view-\(name.lowercased())") }
 
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         openTasks(dark: dark)
         XCTAssertTrue(el("lens-All").exists, "no All lens")
-        XCTAssertTrue(el("tasks-sum").exists, "no summary line")
+        XCTAssertTrue(el("tasks-bar").exists, "no bar over the tasks")
+        look("Cards")
         shot("look-tasks-\(mode)")
         // the line of days and a look-alike pair can fill the iPad's first screen
         var first = 0
@@ -77,18 +68,21 @@ class TasksLookTests: XCTestCase {
         XCTAssertTrue(el("task-card").exists, "no task card")
 
         // a card's subtasks open in place (the physics sheet's or Northwestern's)
-        let bar = el("card-subcount")
+        let bar = app.staticTexts["Physics HW sheet"].firstMatch
         // by day, the sheet stands under what is late and today's: scroll to it
         var down = 0
         while !(bar.waitForExistence(timeout: 2) && bar.isHittable) && down < 8 { app.swipeUp(velocity: .slow); down += 1 }
         if bar.waitForExistence(timeout: 5) {
-            bar.tap()
+            bar.press(forDuration: 1.2)
+            let steps = app.buttons["Show the steps"].firstMatch
+            XCTAssertTrue(steps.waitForExistence(timeout: 5), "the card's menu doesn't open its steps")
+            steps.tap()
             sleep(1)
             let one = app.staticTexts["Q1–5"].firstMatch, other = app.staticTexts["Why Northwestern draft"].firstMatch
             XCTAssertTrue(one.waitForExistence(timeout: 5) || other.exists, "the card's subtasks didn't open")
             shot("look-tasks-subtasks-\(mode)")
         } else {
-            XCTFail("no subtasks bar on a card")
+            XCTFail("no Physics HW sheet among the cards")
         }
 
         // the list
@@ -106,13 +100,13 @@ class TasksLookTests: XCTestCase {
         XCTAssertTrue(open.exists, "no Columbia card")
         open.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
-        XCTAssertTrue(el("panel-est").exists, "no Estimate row")
+        XCTAssertTrue(el("fact-est").exists, "no Takes line")
         sleep(1)
         shot("look-panel-\(mode)")
         let subs = el("panel-subtasks")
-        XCTAssertTrue(slideTask(to: subs, in: app), "no Subtasks in the panel")
+        XCTAssertTrue(slideTask(to: subs, in: app), "no Steps in the panel")
         shot("look-panel-foot-\(mode)")
-        app.buttons["Done"].firstMatch.tap()
+        closePanel(in: app)
         sleep(1)
 
         // capture: "task:" reads the words as they are typed (without it Claude sorts the line, below)
@@ -180,7 +174,7 @@ class TasksLookTests: XCTestCase {
         look("Table")
         let long = app.buttons["table-view-long"].firstMatch
         XCTAssertTrue(long.waitForExistence(timeout: 10), "the Table look has no views of its own")
-        XCTAssertTrue(el("tasks-find").exists && el("lens-All").exists, "Find or the tabs went with it")
+        XCTAssertTrue(el("tasks-bar").exists && el("lens-All").exists, "the bar or its tabs went with it")
         XCTAssertFalse(el("tasks-views").exists, "Tasks' Views menu stands beside the table's strip")
         shot("look-tasks-table")
         long.tap()
@@ -197,10 +191,13 @@ class TasksLookTests: XCTestCase {
         XCTAssertTrue(mine.isSelected, "he isn't on the view he saved")
         look("Cards")
         XCTAssertTrue(el("task-items").waitForExistence(timeout: 8), "the Cards didn't come back")
+        el("tasks-filter").tap()
+        XCTAssertTrue(el("tasks-views").waitForExistence(timeout: 5), "View has no saved views")
         el("tasks-views").tap()
         let saved = app.buttons["Big ones"].firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 5), "the table's view isn't among Tasks' views")
         saved.tap()
+        el("filter-done").tap()
         XCTAssertTrue(mine.waitForExistence(timeout: 8) && mine.isSelected, "the view didn't open the table on itself")
         shot("look-tasks-table-view")
         app.buttons["table-views-more"].firstMatch.tap()

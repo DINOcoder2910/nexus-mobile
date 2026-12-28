@@ -537,10 +537,14 @@ struct StretchLines: View {
     let today: String
     /// rows on the page under the day (Today), rather than on a surface
     var open = false
+    /// under Also today, whose button names it
+    var bare = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if open {
+            if bare {
+                EmptyView()
+            } else if open {
                 SectionHead(title: "Working on").padding(.bottom, 8)
                 Rectangle().fill(Kit.line).frame(height: 1)
             } else {
@@ -551,9 +555,9 @@ struct StretchLines: View {
                 line(r)
             }
         }
-        .padding(.horizontal, open ? 0 : 16).padding(.vertical, open ? 0 : 12)
+        .padding(.horizontal, open || bare ? 0 : 16).padding(.vertical, open || bare ? 0 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .kitSurface(open ? .clear : Kit.rests)
+        .kitSurface(open || bare ? .clear : Kit.rests)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("working-on")
     }

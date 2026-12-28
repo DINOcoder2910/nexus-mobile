@@ -75,15 +75,6 @@ class FourViewsTests: XCTestCase {
 
     func has(_ row: XCUIElement, _ id: String) -> Bool { row.descendants(matching: .any).matching(identifier: id).count > 0 }
 
-    /// the iPhone's look menu over the tasks: Cards or List, and how they are grouped
-    func look(_ name: String) {
-        el("tasks-look").tap()
-        let pick = app.buttons[name].firstMatch
-        XCTAssertTrue(pick.waitForExistence(timeout: 5), "no \(name) in the look menu")
-        pick.tap()
-        sleep(1)
-    }
-
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         launch(dark: dark)
@@ -92,17 +83,7 @@ class FourViewsTests: XCTestCase {
         // a heading. Q6–10 (tomorrow) is a step, so Tomorrow may be empty: it isn't asked for.
         go("Tasks")
         XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
-        if phone {
-            look("By day")
-            look("List")
-        } else {
-            let byDay = el("group-when")
-            XCTAssertTrue(byDay.waitForExistence(timeout: 5), "no By day switch")
-            byDay.tap()
-            let list = el("view-list")
-            if list.exists && list.isHittable { list.tap() }
-            sleep(1)
-        }
+        app.tasksView("view-list", "group-when")
         let today = el("when-today")
         XCTAssertTrue(today.waitForExistence(timeout: 5), "no Today section (the Redox worksheet is planned today)")
         if el("when-late").exists && today.exists {
@@ -119,26 +100,15 @@ class FourViewsTests: XCTestCase {
         var lifts = 0
         while !(redox.isHittable) && lifts < 5 { app.swipeUp(velocity: .slow); lifts += 1 }
         shot("four-tasks-byday-today-\(mode)")
-        // the due chip changes the day too
+        // the due chip changes the day too (in the iPad's column; on the iPhone the row opens the task)
         let due = redox.descendants(matching: .any).matching(identifier: "tl-chip-due").firstMatch
-        if due.isHittable {
+        if !phone && due.isHittable {
             due.tap()
             XCTAssertTrue(el("tl-plan-type").waitForExistence(timeout: 4), "the due chip has no Plan it another day…")
             shot("four-tasks-due-menu-\(mode)")
             app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             sleep(1)
         }
-        // back to Cards, as the other classes find it (By day is the default since Dec 23 2026)
-        let top = phone ? el("tasks-look") : app.buttons["Cards"].firstMatch
-        var downs = 0
-        while !(top.exists && top.isHittable) && downs < 6 { el("tasks").swipeDown(velocity: .fast); downs += 1 }
-        if phone {
-            look("Cards")
-        } else {
-            if top.exists && top.isHittable { top.tap() }
-            sleep(1)
-        }
-
         // the Planner: the Deadlines row leaves out the two deadlines whose cards are on today; the cards carry them
         go("Planner")
         XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
