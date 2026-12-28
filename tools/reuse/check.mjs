@@ -200,7 +200,6 @@ const RULES = [
       'Sources/Workshop/BuildPage.swift': [2, 'a part that is ordered, and one that is missing: tones of the kit'],
       'Sources/Tutor/TutorPanel.swift': [1, 'the tutor\'s brand blue: Theme.claude'],
       'Sources/Printer/PrinterScreen.swift': [1, 'the live dot: Theme.late'],
-      'Sources/Writing/WritingView.swift': [3, 'the desk and the page in light and dark: Kit.page and Kit.paper'],
       'Sources/Writing/MDLayoutManager.swift': [3, 'the Spanish marks and a found word: Theme.late, Theme.soon'],
       'Sources/Writing/MarkViews.swift': [1, 'a task mark\'s yellow: Theme.key'],
     },
