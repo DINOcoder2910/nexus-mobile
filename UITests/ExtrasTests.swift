@@ -60,14 +60,6 @@ class ExtrasTests: XCTestCase {
         return area.contains(CGPoint(x: f.midX, y: f.midY))
     }
 
-    /// Swipes up (then down) until `e` is on screen and can be tapped, bounded.
-    func reveal(_ e: XCUIElement) {
-        var n = 0
-        while !shown(e) && n < 8 { app.swipeUp(velocity: .slow); n += 1 }
-        n = 0
-        while !shown(e) && n < 8 { app.swipeDown(velocity: .slow); n += 1 }
-    }
-
     // MARK: Google Docs
 
     func googleDocs(dark: Bool) {
@@ -110,11 +102,12 @@ class ExtrasTests: XCTestCase {
         launch(["-NexusTestExtrasTask"], dark: dark)
         let toggle = el("panel-activity-toggle")
         XCTAssertTrue(toggle.waitForExistence(timeout: 40), "the Redox worksheet's panel didn't open")
-        reveal(toggle)
+        // (by the opened task's own slide: the end of a short one can't come higher, and a swipe down closes the iPhone's sheet)
+        XCTAssertTrue(slideTask(to: toggle, in: app), "can't reach Activity")
         toggle.tap()
         let renamed = text(containing: "Renamed from")
         let shown = renamed.waitForExistence(timeout: 20)
-        reveal(renamed)
+        _ = slideTask(to: renamed, in: app)
         shot("activity-\(mode)")
         XCTAssertTrue(shown, "the Activity didn't show the hub's history")
         XCTAssertTrue(renamed.label.contains("Redox sheet"), "the rename doesn't name the old title: \(renamed.label)")
@@ -284,7 +277,12 @@ final class ExtrasPhoneTests: ExtrasTests {
         plus.tap()
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "+ didn't open Insert's sheet")
         let space = app.buttons["Insert space"].firstMatch
-        let up = space.waitForExistence(timeout: 5) && space.isHittable
+        // (under Section, Arrow, Mind map and the rest since Dec 26: the sheet's list is slid up to it)
+        var slid = 0
+        while !(space.waitForExistence(timeout: 5) && space.isHittable && space.frame.maxY < app.windows.firstMatch.frame.maxY - 30) && slid < 4 {
+            sheet.swipeUp(velocity: .slow); slid += 1
+        }
+        let up = space.exists && space.isHittable
         sleep(1)
         shot("pill-insert-\(mode)")
         XCTAssertTrue(up, "Insert's sheet has no Insert space")

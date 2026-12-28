@@ -153,9 +153,12 @@ class ChecklistLookTests: XCTestCase {
         XCTAssertEqual(all("check-line").count, 2, "Delete didn't take the subtask out")
 
         // Write on it: the sheet's board (in a subject, its notebook › Papers, as the laptop makes it; else beside the PDF)
+        // it is at the opened task's foot (Goes with), where the Undo bar of the Delete above lies over it: that goes first
+        let undoWords = el("undo-bar-words")
+        if undoWords.exists { app.buttons["Dismiss"].firstMatch.tap() }
+        XCTAssertTrue(undoWords.waitForNonExistence(timeout: 15), "the Undo bar stays over the opened task")
         let write = el("panel-write-on")
-        tries = 0
-        while !(write.exists && write.isHittable) && tries < 8 { app.swipeDown(velocity: .slow); tries += 1 }
+        XCTAssertTrue(slideTask(to: write, in: app) && write.isHittable, "can't reach Write on it")
         write.tap()
         XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30), "the sheet's board didn't open")
         sleep(4)

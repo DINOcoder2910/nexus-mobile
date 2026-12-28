@@ -207,7 +207,8 @@ class StretchTests: XCTestCase {
     func todayAndCapture(_ mode: String) {
         go("Today")
         openAlso("working", in: app)
-        let row = el("working-on-row")
+        // (by its days: the ids of the list and of its one row are lost under also-open, which holds nothing else)
+        let row = el("working-on-when")
         XCTAssertTrue(row.waitForExistence(timeout: 12), "Today doesn't say what he is working on")
         XCTAssertTrue(el("working-on-when").label.hasPrefix("day 1 of 5, until "), "Today says “\(el("working-on-when").label)”")
         // in Also today since Dec 28 2026

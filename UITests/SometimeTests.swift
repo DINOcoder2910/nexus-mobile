@@ -109,26 +109,20 @@ class SometimeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 5), "the Sometime lens doesn't list it")
         shot("sometime-lens")
 
-        // Today's This week fold holds it; Today plans it today and it leaves the fold
+        // Also today's This week lists it; Today plans it today and it leaves that list (which goes when it was the only one)
         openToday()
-        let toggle = el("sometime-toggle")
-        var ups = 0
-        while !(toggle.exists && toggle.isHittable) && ups < 8 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); ups += 1 }
-        XCTAssertTrue(toggle.exists, "no This week fold on Today")
-        toggle.tap()
-        sleep(1)
-        // a row's title is its button's label (with the list's name and "this week" after it)
-        let mine = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        XCTAssertTrue(mine.waitForExistence(timeout: 5), "the fold doesn't list it")
+        openAlso("sometime", in: app)
+        // a row's title is its button's label (with the list's name and "this week" after it). A lone row's own id is lost under also-open
+        let mine = el("also-open").buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "This week doesn't list it")
+        XCTAssertTrue(slideToday(to: mine, in: app), "can't reach it in This week")
         shot("sometime-today")
-        let plan = app.descendants(matching: .any).matching(identifier: "sometime-row")
-            .containing(NSPredicate(format: "label CONTAINS %@", title)).descendants(matching: .any)["sometime-today"].firstMatch
-        let anyPlan = el("sometime-today")
-        (plan.exists ? plan : anyPlan).tap()
-        sleep(2)
-        let still = app.descendants(matching: .any).matching(identifier: "sometime-row")
-            .containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        XCTAssertFalse(still.exists, "planned today, it is still in the This week fold")
+        let at = mine.frame.midY
+        let plan = el("also-open").buttons.matching(identifier: "sometime-today").allElementsBoundByIndex.min { abs($0.frame.midY - at) < abs($1.frame.midY - at) }
+        XCTAssertNotNil(plan, "no Today button on it")
+        plan?.tap()
+        XCTAssertTrue(mine.waitForNonExistence(timeout: 8), "planned today, it is still in This week")
+        XCTAssertTrue(el("today-list").staticTexts[title].firstMatch.waitForExistence(timeout: 5), "planned today, it isn't on today's list")
         shot("sometime-today-planned")
     }
 

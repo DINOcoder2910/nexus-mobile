@@ -71,8 +71,8 @@ class TodayLookTests: XCTestCase {
         shot("look-today-bottom-\(mode)")
     }
 
-    /// Just after a class (the backend's clock at 10:20): the class and the next task are one band, side by side on the iPad and one
-    /// under the other on the iPhone, the key dates one line above it, and the list starts high on the page.
+    /// Just after a class (the backend's clock at 10:20): the class and the next task are one band, side by side where the page has 560
+    /// points for them (NowBandView) and one under the other on the iPhone and on an iPad whose day stands at the side, the key dates one line above it, and the list starts high on the page.
     /// A folder of its own: another test's morning plan (`-NexusTestYourDay`) stands over the band and pushes the list down.
     func band(dark: Bool) {
         launch(dark: dark, args: ["-NexusTestFresh", UUID().uuidString, "-NexusTestSchoolDay", "-NexusTestClassEnded"])
@@ -81,7 +81,8 @@ class TodayLookTests: XCTestCase {
         XCTAssertTrue(next.exists, "no next task in the band")
         XCTAssertTrue(el("now-band").exists, "the two aren't one band")
         XCTAssertTrue(el("next-start").exists, "no Start")
-        if phone {
+        let room = !phone && el("now-band").frame.width >= 560
+        if !room {
             XCTAssertLessThanOrEqual(lesson.frame.maxY, next.frame.minY + 8, "what is now isn't over what is next")
         } else {
             XCTAssertLessThanOrEqual(lesson.frame.maxX, next.frame.minX + 1, "the class isn't left of the next task")
@@ -96,7 +97,7 @@ class TodayLookTests: XCTestCase {
         // the class's added tasks are a line each, and an earlier class's tests can have added some
         let added = el("class-card-homework")
         let more: CGFloat = added.exists ? max(0, added.frame.height - 30) : 0
-        XCTAssertLessThan(list.frame.minY, (phone ? 700 : 520) + more, "the list starts low on the page")
+        XCTAssertLessThan(list.frame.minY, (phone ? 700 : room ? 520 : 560) + more, "the list starts low on the page")
         XCTAssertGreaterThan(el("slipped").frame.minY, list.frame.minY, "Slipped stands above the list")
         shot("today-band-\(dark ? "dark" : "light")")
         if !dark {

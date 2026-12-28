@@ -77,9 +77,14 @@ final class TodayLayoutTests: XCTestCase {
         let ask = app.descendants(matching: .any).matching(identifier: "day-accept")
         let n = ask.count
         try XCTSkipIf(n == 0, "nothing is suggested at this hour")
+        // (the next one that fits is suggested in its place, so how many there are says nothing)
+        let title = app.descendants(matching: .any).matching(identifier: "day-sugg").firstMatch.staticTexts.element(boundBy: 0).label
+        XCTAssertNotEqual(title, "Accept")
+        XCTAssertFalse(title.isEmpty, "the suggestion has no name")
+        let taken = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'day-task' AND label BEGINSWITH %@", title)).firstMatch
+        XCTAssertFalse(taken.exists, "“\(title)” has a time before Accept")
         ask.firstMatch.tap()
-        let fewer = expectation(for: NSPredicate { _, _ in ask.count < n }, evaluatedWith: nil)
-        wait(for: [fewer], timeout: 10)
+        XCTAssertTrue(taken.waitForExistence(timeout: 10), "Accept didn't give “\(title)” its time")
     }
 
     func testNarrow() {

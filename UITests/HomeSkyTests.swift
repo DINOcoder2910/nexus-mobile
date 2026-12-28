@@ -103,10 +103,12 @@ final class HomeSkyTests: XCTestCase {
         XCTAssertTrue(app.openNeed("changed", until: block), "Needs you has no What changed")
         let got = el("home-away-seen")
         for _ in 0..<6 where !got.isHittable { app.swipeUp(); sleep(1) }
-        // its columns are a lazy grid: in the tree once they are on the screen
+        // its columns are a lazy grid, in half the page since Home was redrawn: the second row of them is in the tree once it is on the screen
+        app.slide(to: el("home-away-building"))
         XCTAssertTrue(el("home-away-shipped").waitForExistence(timeout: 5), "no New in Nexus")
         XCTAssertTrue(el("home-away-building").waitForExistence(timeout: 5), "no Claude is building")
         shot("home-sky-changed")
+        app.slide(to: got)
         got.tap()
         XCTAssertTrue(block.waitForNonExistence(timeout: 10), "What changed stays after Got it")
         XCTAssertFalse(app.buttons["needs-you-changed"].exists, "its row stays after Got it")
