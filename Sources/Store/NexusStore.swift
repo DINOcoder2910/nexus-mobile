@@ -389,6 +389,8 @@ final class NexusStore {
         let what: String = plans.count == 1 ? "Moved \"\(plans[0].task.text)\" to a day with room" : "Moved \(plans.count) tasks to days with room"
         perform { try $0.setPlans(plans, in: $1, message: what) }
     }
+    /// Several tasks' plans as one step with one Undo (the Weekly review's All to tomorrow).
+    func setPlans(_ plans: [(task: NexusTask, plan: [PlanEntry])], message: String) { perform { try $0.setPlans(plans, in: $1, message: message) } }
     /// Gives a task a time on a day (planning it that day), or takes the time off (nil): Today's day card.
     func setTime(_ t: NexusTask, on day: String, _ time: String?) {
         var p = t.plan.filter { $0.day != day }

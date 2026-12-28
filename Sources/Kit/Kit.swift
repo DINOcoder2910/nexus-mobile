@@ -130,6 +130,21 @@ struct ShortWhole: Layout {
     }
 }
 
+/// The kit's button in a redrawn screen: it looks the same and takes the press on at least `space.tap`.
+struct KitTapStyle: ButtonStyle {
+    var kind: KitButtonStyle.Kind = .tone
+    var small = true
+    /// another least side than the spacing's
+    var least: CGFloat?
+    @Environment(\.space) private var space
+
+    func makeBody(configuration: Configuration) -> some View {
+        KitButtonStyle(kind: kind, small: small).makeBody(configuration: configuration)
+            .frame(minWidth: least ?? space.tap, minHeight: least ?? space.tap)
+            .contentShape(Rectangle())
+    }
+}
+
 extension ButtonStyle where Self == KitButtonStyle {
     static var kit: KitButtonStyle { KitButtonStyle() }
     static var kitPrimary: KitButtonStyle { KitButtonStyle(kind: .primary) }
@@ -147,6 +162,10 @@ extension View {
 struct KitSwitch<T: Hashable>: View {
     let items: [(T, String)]
     @Binding var selection: T
+    /// a segment's least height (a redrawn screen gives `space.tap`)
+    var tall: CGFloat = 30
+    /// each segment's id for a UI test
+    var ids: [String] = []
     @Namespace private var lift
 
     var body: some View {
@@ -161,7 +180,7 @@ struct KitSwitch<T: Hashable>: View {
                         .font(.nx(.subheadline, on ? .semibold : .regular))
                         .foregroundStyle(on ? Kit.ink : Kit.muted)
                         .padding(.horizontal, 12)
-                        .frame(height: 30)
+                        .frame(minHeight: tall)
                         .background {
                             if on {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -174,10 +193,19 @@ struct KitSwitch<T: Hashable>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .modifier(NamedPart(id: i < ids.count ? ids[i] : nil))
                 .id(value)
             }
         }
         .padding(3)
         .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+    }
+}
+
+/// An id where there is one: an empty one would take the place of an id set on the whole.
+private struct NamedPart: ViewModifier {
+    let id: String?
+    func body(content: Content) -> some View {
+        if let id { content.accessibilityIdentifier(id) } else { content }
     }
 }

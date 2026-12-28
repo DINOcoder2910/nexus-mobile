@@ -121,13 +121,15 @@ struct EvenOutButton: View {
     @Environment(CalendarStore.self) private var cal
     /// The days over their free time.
     let days: [String]
+    /// the least side it takes a press on (a redrawn screen gives `space.tap`)
+    var tap: CGFloat = 0
 
     var body: some View {
         if !days.isEmpty && store.snapshot.readOnlyReason == nil {
             Button(action: go) {
                 Text(days.count == 1 ? "Even out \(TodayView.weekday(days[0]))" : "Even out the week").lineLimit(1).fixedSize()
             }
-            .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+            .buttonStyle(KitTapStyle(least: tap))
             .accessibilityHint("Moves what doesn't fit to days with room, before each deadline")
             .accessibilityIdentifier("even-week")
         }
