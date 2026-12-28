@@ -333,12 +333,23 @@ struct MailView: View {
 
     /// over the mail where the left column has no room: the lists' menu, and beside it (the iPhone, whose bar has no room) the tabs
     private var head: some View {
-        HStack(spacing: 4) {
-            MailListsMenu(views: views, view: searched.isEmpty ? view : "", saved: saved, searched: searched, short: slim && tabbed,
-                          needsYou: showNeeds, go: go, run: run)
-            if slim && tabbed { MailTabs(tab: $tab, unread: unread(in:)) } else { Spacer(minLength: 0) }
+        Group {
+            if slim && tabbed {
+                HStack(spacing: 4) {
+                    lists(short: true)
+                    MailTabs(tab: $tab, unread: unread(in:))
+                }
+            } else {
+                // (alone in its row it takes the row's width: a press beside the words did nothing)
+                lists(short: false)
+            }
         }
         .padding(.leading, -8)
+    }
+
+    private func lists(short: Bool) -> some View {
+        MailListsMenu(views: views, view: searched.isEmpty ? view : "", saved: saved, searched: searched, short: short,
+                      needsYou: showNeeds, go: go, run: run)
     }
 
     /// a tab with few rows reads further back by itself, as the laptop's does: up to 12 pages, until it shows 20

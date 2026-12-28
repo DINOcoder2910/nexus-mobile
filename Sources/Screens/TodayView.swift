@@ -144,7 +144,7 @@ struct TodayView: View {
 
     // MARK: the bar
 
-    /// The date, its key dates, The day where that has no column, Plan with Claude, Add and ⋯. On the iPhone and in a slim window the
+    /// The date, its key dates, The day where that has no column, Plan with Claude, Add (not on the iPhone, whose floating + does it) and ⋯. On the iPhone and in a slim window the
     /// key dates are a line of their own under it.
     private func bar(_ v: TodayPlan.Day) -> some View {
         let named = barWidth >= 760
@@ -158,9 +158,8 @@ struct TodayView: View {
                     .accessibilityIdentifier("today-date")
                 if slim { Spacer(minLength: 8) } else { KeyDatesBar(keys: v.keyDates, today: v.today, go: go).padding(.leading, 10) }
                 if panes.restHidden {
-                    Button { panes.showRest = true } label: { Label("The day", systemImage: "clock").lineLimit(1).fixedSize() }
+                    Button { panes.showRest = true } label: { Label("The day", systemImage: "clock").lineLimit(1).fixedSize().frame(minHeight: space.tap) }
                         .buttonStyle(KitButtonStyle(kind: .plain))
-                        .frame(minHeight: space.tap)
                         .accessibilityHint("The day's hours")
                         .accessibilityIdentifier("today-day")
                 }
@@ -173,7 +172,8 @@ struct TodayView: View {
                     .disabled(PlanWithClaude.shared.running || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("plan-with-claude")
                 }
-                if store.snapshot.isDataFolder {
+                // (the iPhone's floating + does the same: a task for today)
+                if !Device.isPhone && store.snapshot.isDataFolder {
                     Button { store.capture = .init(workstream: nil, parent: nil, plan: store.today) } label: {
                         if named { Label("Add", systemImage: "plus") } else { Image(systemName: "plus").accessibilityLabel("Add") }
                     }

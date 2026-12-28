@@ -20,20 +20,36 @@ final class TasksLayoutPhoneTests: XCTestCase {
 
     func testListAndTask() {
         open(["-NexusTestDark"])
-        for id in ["lens-All", "tasks-find-open", "tasks-filter", "new-task", "tasks-more"] {
+        for id in ["lens-All", "tasks-find-open", "tasks-filter", "tasks-more"] {
             XCTAssertTrue(app.el(id).isHittable, "the bar has no \(id)")
             XCTAssertGreaterThanOrEqual(app.el(id).frame.height, 33, "\(id) is too low to press")
         }
+        // one green +, the floating one
+        XCTAssertTrue(app.buttons["phone-add"].firstMatch.isHittable && app.el("tasks-add").exists, "no way to add a task")
+        XCTAssertFalse(app.el("new-task").exists, "a second + in the bar")
         tableShot("tasks-phone-normal-dark")
         let words = app.staticTexts["Redox worksheet"].firstMatch
         for _ in 0..<8 where !(words.waitForExistence(timeout: 2) && words.isHittable) { app.swipeUp(velocity: .slow) }
-        let fact = app.staticTexts["due today"].firstMatch
-        XCTAssertTrue(fact.exists, "nothing says the Redox worksheet is due")
+        XCTAssertTrue(words.isHittable, "the Redox worksheet isn't in the list")
         words.tap()
         XCTAssertTrue(app.el("panel-title").waitForExistence(timeout: 8), "the task didn't open")
         XCTAssertFalse(app.el("task-side").exists, "the iPhone has a side column")
         sleep(1)
         tableShot("tasks-phone-task-dark")
+    }
+
+    /// The one fact under a task's words: the sample's sheet has a deadline in two days (the Redox worksheet has only its day, which the
+    /// heading says).
+    func testTheFact() {
+        open(["-NexusTestDark"])
+        // (a key date's words start with its star)
+        let sheet = app.descendants(matching: .any).matching(identifier: "task-row")
+            .containing(NSPredicate(format: "label ENDSWITH 'Physics HW sheet'")).firstMatch
+        for _ in 0..<8 where !(sheet.waitForExistence(timeout: 2) && sheet.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(sheet.exists, "the Physics HW sheet isn't in the list")
+        let fact = sheet.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'due '")).firstMatch
+        XCTAssertTrue(fact.exists, "nothing says the Physics HW sheet is due")
+        tableShot("tasks-phone-fact-dark")
     }
 
     func testViewSheet() {

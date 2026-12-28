@@ -135,10 +135,10 @@ class TodayLookTests: XCTestCase {
     /// quiet button in Also today with its list, not a row of his own (round 6, the laptop's TodayAlso.tsx).
     func testDueFromOthers() {
         launch(dark: false, extra: ["-NexusTestDueFromOthers"])
-        let line = el("today-due-others")
         openAlso("others", in: app)
-        reach(line, "Due from others")
-        let it = line.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ms K: Send the essay outline")).firstMatch
+        // (by the open list's own id: the list's inner one, today-due-others, is lost under it)
+        let it = el("also-open").descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ms K: Send the essay outline")).firstMatch
+        reach(it, "Due from others")
         XCTAssertTrue(it.exists, "the promise isn't on the Due from others line")
         // a row of his own would say the bare title (the line says "Ms K: …")
         let texts = el("today-list").descendants(matching: .staticText)

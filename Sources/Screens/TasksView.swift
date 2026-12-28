@@ -318,11 +318,14 @@ struct TasksView: View {
                         .accessibilityIdentifier("tasks-find-open")
                 }
                 viewButton(l)
-                Button(action: addTask) {
-                    if slim || barWidth < 640 { Image(systemName: "plus").accessibilityLabel("New task") } else { Label("New task", systemImage: "plus") }
+                // (the iPhone has its floating + for this, and the Add a task line for the place that is picked)
+                if !Device.isPhone {
+                    Button(action: addTask) {
+                        if slim || barWidth < 640 { Image(systemName: "plus").accessibilityLabel("New task") } else { Label("New task", systemImage: "plus") }
+                    }
+                    .buttonStyle(.kitPrimary).fixedSize()
+                    .accessibilityIdentifier("new-task")
                 }
-                .buttonStyle(.kitPrimary).fixedSize()
-                .accessibilityIdentifier("new-task")
                 moreMenu
             }
             .padding(.leading, space.colPad).padding(.trailing, slim ? space.colPad - 8 : space.colPad - 4)

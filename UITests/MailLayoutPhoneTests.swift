@@ -13,7 +13,7 @@ final class MailLayoutPhoneTests: XCTestCase {
 
     private func open(_ more: [String] = []) {
         app.launchForTables(["-NexusTestMail", "-NexusTestMailBusy", "-nexus-mail-tab-2", "all"] + more)
-        app.openPlace("mail", "sidebar-mail")
+        app.openPlace("mail", "go-p-mail") // (sidebar-mail is Go's own tile, under the box: the tap landed on a result)
         XCTAssertTrue(app.el("mail-row-t1").waitForExistence(timeout: 20), "the Inbox didn't show")
         XCTAssertTrue(app.buttons["mail-needs-open"].firstMatch.waitForExistence(timeout: 15), "no Needs you line over the Inbox")
         sleep(1)

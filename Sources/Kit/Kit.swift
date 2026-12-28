@@ -86,6 +86,8 @@ struct KitButtonStyle: ButtonStyle {
             .padding(.horizontal, small ? 10 : 14)
             .frame(minHeight: small ? 30 : 36)
             .background(background, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+            // (a plain one has no background to press: only its words took the finger)
+            .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
             .animation(Kit.snap, value: configuration.isPressed)
