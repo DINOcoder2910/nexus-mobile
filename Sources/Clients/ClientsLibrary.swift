@@ -26,6 +26,13 @@ enum ClientPage: Hashable, Identifiable {
     }
 }
 
+/// A message in someone's chat, by its id in the talk's file (ClientTalkItem).
+struct ClientChatJump: Equatable, Sendable {
+    var client: String
+    var person: String
+    var message: String
+}
+
 /// What an app's page and its side say besides what the list knows.
 struct ClientAppFacts: Equatable, Sendable {
     var asks: [ClientRequest] = []
@@ -50,6 +57,8 @@ final class ClientsLibrary {
     private(set) var version = 0
     /// a page asked for from outside the place (a notice, Home)
     var ask: ClientPage?
+    /// a message to open a chat at (find): the chat's page goes there once, marks it and takes this away
+    var jump: ClientChatJump?
     /// what he is typing, in each draft and in a new reply, kept on this device until it is saved: a sync or another page never loses it
     private var typing: [String: String] = [:]
 
