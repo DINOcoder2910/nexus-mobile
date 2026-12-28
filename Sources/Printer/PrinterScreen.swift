@@ -13,7 +13,11 @@ import UIKit
 /// place (Go anywhere, the iPhone's launcher) opens Smart home at it, as on the laptop.
 struct PrinterScreen: View {
     var embedded = false
+    /// to a queued print's project; nil where the page can't leave (Settings)
+    var go: ((Screen) -> Void)?
     @Environment(NexusStore.self) private var store
+    @State private var queue = PrintQueueModel()
+    @State private var adding = false
     @State private var now: Printer.Now?
     @State private var archive: [Printer.Archived] = []
     @State private var playing: PlayItem?
@@ -27,8 +31,28 @@ struct PrinterScreen: View {
         VStack(alignment: .leading, spacing: 22) {
             Text(lede).font(.nx(.callout)).foregroundStyle(Kit.muted)
             PrinterLive(now: now, spot: spot, setSpot: setSpot)
+            queueSection
             if !archive.isEmpty { archiveSection }
         }
+    }
+
+    /// the app's one print queue, as on the Workshop's front (PrintQueueList.swift)
+    private var queueSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Print queue").font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-queue")
+                Spacer(minLength: 8)
+                Button { adding = true } label: { Label("Queue a print", systemImage: "plus") }
+                    .softButton().accessibilityIdentifier("printer-queue-add")
+            }
+            PrintQueueList(model: queue, go: go)
+            if queue.queue != nil && queue.waiting.isEmpty {
+                Text("Nothing queued.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            }
+        }
+        .task(id: store.snapshot.loadedAt) { await queue.read(store, always: true) }
+        .task { await queue.watch(store) }
+        .sheet(isPresented: $adding) { QueuePrintSheet(model: queue) }
     }
 
     var body: some View {

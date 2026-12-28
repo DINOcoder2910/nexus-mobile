@@ -1,68 +1,169 @@
 import SwiftUI
 import NexusCore
 
-/// The Workshop on the iPad and iPhone (nexus desktop/src/workshop, backend workshop.rs through SharedBackend, Roadmap in5nmb2f): a
-/// card for each physical thing he builds, with its picture, how far its parts are and the next step. A card opens the build's page
+/// The Workshop on the iPad and iPhone (nexus desktop/src/workshop, backend workshop.rs through SharedBackend, Roadmap in5nmb2f; its new
+/// layout Dec 28 2026): what is being built and what it waits for. The build he touched last is large, its real model turning slowly,
+/// the others beside it with the printer and its queue (WorkshopCards.swift, Printer/PrinterPart.swift). A card opens the build's page
 /// (BuildPage). A build is a project with a `build/` folder, so a new one is a new project, and any project can have a page here.
 struct WorkshopView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     let go: (Screen) -> Void
     @State private var front: Workshop.Front?
+    /// counts the times the front came back different
+    @State private var version = 0
     @State private var problem: String?
     @State private var making = false
+    @State private var tab = Tab.now
+    @State private var width: CGFloat = 0
+    @State private var find = ""
+    /// the parts of builds whose card doesn't name them (an older Rust library), read once he looks for one
+    @State private var names: [String: [Workshop.PartName]] = [:]
+    @State private var namesOf = -1
+
+    private enum Tab: Hashable { case now, rest }
+    /// from here the large card has the others beside it
+    private static let wide: CGFloat = 880
+
+    private var finding: Bool { !find.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: space.partGap) {
                 if let problem {
                     ProblemNote(what: "The Workshop did not open.", safe: "Your files are unchanged.", details: problem) { Task { await load() } }
-                } else if let front {
-                    if front.builds.isEmpty {
-                        EmptyNote(title: "Nothing being built yet", detail: "Each build gets its 3D model, its parts and what they cost, its print files and the steps to put it together.", icon: "cube")
-                        Button("Start one") { making = true }.mainButton().frame(maxWidth: .infinity)
-                    } else {
-                        Text(front.lede).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("workshop-lede")
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                            ForEach(front.builds) { b in card(b) }
-                        }
-                    }
-                } else {
+                }
+                if let front {
+                    content(front)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("workshop-front")
+                } else if problem == nil {
                     LoadingNote(what: "Opening the Workshop", rows: 2)
                 }
             }
-            .padding(20)
-            .frame(maxWidth: 1100, alignment: .leading)
+            .padding(space.colPad)
+            .frame(maxWidth: 1400, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.immediately)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Kit.page)
         .navigationTitle("Workshop")
+        .searchable(text: $find, placement: Device.isPhone ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Find a build or part")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { making = true } label: { Label("New build", systemImage: "plus") }.accessibilityIdentifier("workshop-new")
-                if let projects = front?.projects, !projects.isEmpty {
-                    Menu {
+                Menu {
+                    Button { go(.printer) } label: { Label("The printer’s page", systemImage: "printer") }
+                    if let projects = front?.projects, !projects.isEmpty {
                         SwiftUI.Section("Give a project its page") {
                             ForEach(projects) { p in Button(p.name) { Task { await start([("id", .string(p.id))]) } } }
                         }
-                    } label: { Label("From a project", systemImage: "ellipsis.circle") }
-                        .accessibilityIdentifier("workshop-from-project")
-                }
+                    }
+                } label: { Label("More", systemImage: "ellipsis.circle") }
+                    .accessibilityIdentifier("workshop-from-project")
             }
         }
         .task(id: store.snapshot.loadedAt) { await load() }
+        .task(id: "\(finding) \(version)") { await readNames() }
         .refreshable { await load() }
         .sheet(isPresented: $making) {
             NewBuildSheet { name, goal in Task { await start([("name", .string(name)), ("goal", .string(goal))]) } }
         }
     }
 
+    // MARK: what it shows
+
+    @ViewBuilder private func content(_ front: Workshop.Front) -> some View {
+        if finding {
+            WorkshopFound(found: Workshop.find(find, in: front.builds, names: names), reading: namesOf != version, go: go)
+        } else {
+            let now = front.builds.filter { !$0.resting }, rest = front.builds.filter(\.resting)
+            let both = !now.isEmpty && !rest.isEmpty
+            let at = both ? tab : rest.isEmpty ? .now : .rest
+            VStack(alignment: .leading, spacing: space.partGap) {
+                if both {
+                    KitSwitch(items: [(Tab.now, "Building \(now.count)"), (.rest, "Done or paused \(rest.count)")], selection: $tab)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("workshop-tabs")
+                }
+                if front.builds.isEmpty {
+                    EmptyNote(title: "Nothing being built yet", detail: "Each build gets its 3D model, its parts and what they cost, its print files and the steps to put it together.", icon: "cube")
+                    Button("Start one") { making = true }.mainButton().frame(maxWidth: .infinity)
+                    PrinterPart(go: go)
+                } else {
+                    bench(at == .now ? now : rest, printer: at == .now)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func bench(_ builds: [Workshop.Card], printer: Bool) -> some View {
+        if width >= Self.wide {
+            let beside = Array(builds.dropFirst().prefix(2))
+            HStack(alignment: .top, spacing: space.partGap) {
+                if let first = builds.first {
+                    card(first, big: true, shape: 1.05).frame(width: (width * 0.42).rounded())
+                }
+                VStack(alignment: .leading, spacing: space.partGap) {
+                    if !beside.isEmpty {
+                        HStack(alignment: .top, spacing: space.partGap) {
+                            ForEach(beside) { b in card(b, shape: nil) }
+                        }
+                        // (both as tall as the taller one)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if printer { PrinterPart(go: go) }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            grid(Array(builds.dropFirst(3)))
+        } else {
+            if let first = builds.first { card(first, big: true, shape: width > 600 ? 1.9 : 1.25) }
+            grid(Array(builds.dropFirst()))
+            if printer { PrinterPart(go: go) }
+        }
+    }
+
+    @ViewBuilder private func grid(_ builds: [Workshop.Card]) -> some View {
+        if !builds.isEmpty {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: space.partGap, alignment: .top)], alignment: .leading, spacing: space.partGap) {
+                ForEach(builds) { b in card(b) }
+            }
+        }
+    }
+
+    private func card(_ b: Workshop.Card, big: Bool = false, shape: CGFloat? = 1.6) -> some View {
+        WorkshopCard(b: b, big: big, shape: shape) { go(.workshop(b.id)) }
+    }
+
+    // MARK: reading and starting
+
     private func load() async {
         do {
-            front = Workshop.front(try await store.workshop("workshop"))
+            let f = Workshop.front(try await store.workshop("workshop"))
+            if f != front { front = f; version += 1 }
             problem = nil
         } catch {
             problem = NexusStore.words(error)
         }
+    }
+
+    private func readNames() async {
+        guard finding, namesOf != version, let builds = front?.builds else { return }
+        let at = version, folder = store.folder
+        let ids = builds.filter { $0.names.isEmpty && $0.sum.parts > 0 }.map(\.id)
+        let read = await Task.detached(priority: .userInitiated) { () -> [String: [Workshop.PartName]] in
+            var out: [String: [Workshop.PartName]] = [:]
+            for id in ids {
+                guard let v = try? SharedBackend.shared.call("workshopGet", [("id", .string(id))], folder: folder), let b = Workshop.build(v) else { continue }
+                out[id] = b.parts.map { Workshop.PartName(id: $0.id, name: $0.name) }
+            }
+            return out
+        }.value
+        guard !Task.isCancelled else { return }
+        names = read
+        namesOf = at
     }
 
     private func start(_ args: [(String, JSONValue)]) async {
@@ -74,42 +175,6 @@ struct WorkshopView: View {
         } catch {
             store.toast = .init(message: NexusStore.words(error))
         }
-    }
-
-    private func card(_ b: Workshop.Card) -> some View {
-        let s = b.sum
-        var facts: [String] = [s.stand]
-        if b.made > 0 { facts.append(b.made == 1 ? "A changed part to look at" : "\(b.made) changed parts to look at") }
-        if s.left > 0 { facts.append("\(Workshop.money(s.left, s.currency)) to buy") }
-        if s.steps > 0 { facts.append("\(s.stepsDone) of \(Workshop.plural(s.steps, "step"))") }
-        let last = b.lastLog.map { "Last logged \(Days.relative($0, today: store.today))" } ?? "Nothing logged yet"
-        return Button { go(.workshop(b.id)) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                BuildCover(url: b.cover.map { store.folder.appendingPathComponent($0) }, at: b.coverAt)
-                    .aspectRatio(1.6, contentMode: .fit)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Text(b.name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
-                        if !b.stage.isEmpty { Chip(text: b.stage.prefix(1).uppercased() + b.stage.dropFirst()) }
-                    }
-                    if !b.goal.isEmpty { Text(b.goal).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(2) }
-                    BuildBar(share: s.share)
-                    Text(facts.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(Kit.muted).monospacedDigit()
-                    Text(b.next.isEmpty ? last : "Next: \(b.next)").font(.nx(.footnote)).foregroundStyle(Kit.faint).lineLimit(1)
-                }
-                .padding(14)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .kitSurface()
-            .clipShape(RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
-            .opacity(b.parked ? 0.6 : 1)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(([b.name] + facts).joined(separator: ", "))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("workshop-card-\(b.id)")
     }
 }
 
@@ -126,26 +191,56 @@ struct BuildBar: View {
     }
 }
 
-/// a build's picture, read again when a new one was taken
-private struct BuildCover: View {
-    let url: URL?
-    let at: Double
-    @State private var image: UIImage?
+/// What the find box found: builds by name with how far they stand, and parts with the build they are in.
+private struct WorkshopFound: View {
+    let found: Workshop.Found
+    /// the parts of some builds are still being read
+    let reading: Bool
+    let go: (Screen) -> Void
+    @Environment(\.space) private var space
 
     var body: some View {
-        // the tone takes the size it is given; the picture fills it and never pushes it wider
-        Kit.hover.overlay {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
+        if found.isEmpty {
+            if reading {
+                LoadingNote(what: "Looking through the parts")
             } else {
-                Image(systemName: "cube").font(.system(size: 34, weight: .light)).foregroundStyle(Kit.faint)
+                EmptyNote(title: "No build or part has that name.", icon: "magnifyingglass")
             }
+        } else {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(found.builds) { b in
+                    row(b.name, b.sum.stand, icon: "cube", id: "workshop-found-build") { go(.workshop(b.id)) }
+                }
+                ForEach(found.parts) { p in
+                    row(p.name, p.buildName, icon: "list.bullet", id: "workshop-found-part") {
+                        WorkshopAsk.part = (p.build, p.part)
+                        go(.workshop(p.build))
+                    }
+                }
+                if found.more > 0 {
+                    Text("\(Workshop.plural(found.more, "more part")). A longer word finds fewer.")
+                        .font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.vertical, 12)
+                }
+            }
+            .padding(.horizontal, space.colPad)
+            .kitSurface()
         }
-        .clipped()
-        .task(id: "\(url?.path ?? "") \(at)") {
-            guard let url else { image = nil; return }
-            image = await Task.detached(priority: .utility) { (try? Data(contentsOf: url)).flatMap { UIImage(data: $0) } }.value
+    }
+
+    private func row(_ name: String, _ side: String, icon: String, id: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(width: 22)
+                Text(name).font(.nx(.body)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Text(side).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+            }
+            .frame(minHeight: space.row)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1) }
+        .accessibilityIdentifier(id)
     }
 }
 

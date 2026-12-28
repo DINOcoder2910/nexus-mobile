@@ -175,6 +175,38 @@ public enum Workshop {
         public var sum: Sum
         /// changed parts that wait for him to look
         public var made = 0
+        /// its 3D model in the data folder, and when that file last changed (0 from an older library)
+        public var model: String?
+        public var modelAt = 0.0
+        /// its parts, for the front's find (empty from an older library: `names(_:)` reads them from the build itself)
+        public var names: [PartName] = []
+
+        /// done, or put aside for now: apart from what is being built
+        public var resting: Bool { parked || stage == "done" || stage == "paused" }
+        /// "Paused" when it waits, nothing otherwise
+        public var paused: Bool { parked || stage == "paused" }
+    }
+
+    public struct PartName: Equatable, Sendable {
+        public var id: String
+        public var name: String
+        public init(id: String, name: String) { self.id = id; self.name = name }
+    }
+
+    /// what the front's find found: builds by name, and parts in any of them
+    public struct Found: Equatable, Sendable {
+        public struct Part: Identifiable, Equatable, Sendable {
+            public var build: String
+            public var buildName: String
+            public var part: String
+            public var name: String
+            public var id: String { build + "/" + part }
+        }
+        public var builds: [Card] = []
+        public var parts: [Part] = []
+        /// parts found past the ones listed
+        public var more = 0
+        public var isEmpty: Bool { builds.isEmpty && parts.isEmpty }
     }
 
     public struct Front: Equatable, Sendable {
@@ -257,8 +289,40 @@ public enum Workshop {
         Front(builds: (v["builds"]?.array ?? []).compactMap { b in
             guard let id = b["id"]?.string else { return nil }
             return Card(id: id, name: str(b, "name"), parked: b["parked"]?.bool ?? false, stage: str(b, "stage"), goal: str(b, "goal"), next: str(b, "next"),
-                        cover: b["cover"]?.string, coverAt: b["coverAt"]?.number ?? 0, lastLog: b["lastLog"]?.string, sum: sum(b["sum"]), made: Int(b["made"]?.number ?? 0))
+                        cover: b["cover"]?.string, coverAt: b["coverAt"]?.number ?? 0, lastLog: b["lastLog"]?.string, sum: sum(b["sum"]), made: Int(b["made"]?.number ?? 0),
+                        model: b["model"]?.string, modelAt: b["modelAt"]?.number ?? 0, names: partNames(b["names"]))
         }, projects: (v["projects"]?.array ?? []).compactMap { p in p["id"]?.string.map { Front.Named(id: $0, name: str(p, "name")) } })
+    }
+
+    private static func partNames(_ v: JSONValue?) -> [PartName] {
+        (v?.array ?? []).compactMap { (pair: JSONValue) -> PartName? in
+            guard let two = pair.array, two.count > 1, let id = two[0].string, let name = two[1].string else { return nil }
+            return PartName(id: id, name: name)
+        }
+    }
+
+    /// The front's find: every typed word is in the name, in any order, capitals or not. `names`: the parts of builds whose card has
+    /// none. At most `limit` parts are listed.
+    public static func find(_ text: String, in builds: [Card], names: [String: [PartName]] = [:], limit: Int = 60) -> Found {
+        let words = text.lowercased().split(whereSeparator: \.isWhitespace)
+        var out = Found()
+        guard !words.isEmpty else { return out }
+        func has(_ s: String) -> Bool {
+            let low = s.lowercased()
+            return words.allSatisfy { low.contains($0) }
+        }
+        for b in builds {
+            if has(b.name) { out.builds.append(b) }
+            let parts = b.names.isEmpty ? names[b.id] ?? [] : b.names
+            for p in parts where has(p.name + " " + p.id) {
+                if out.parts.count < limit {
+                    out.parts.append(Found.Part(build: b.id, buildName: b.name, part: p.id, name: p.name))
+                } else {
+                    out.more += 1
+                }
+            }
+        }
+        return out
     }
 
     public static func build(_ v: JSONValue) -> Build? {

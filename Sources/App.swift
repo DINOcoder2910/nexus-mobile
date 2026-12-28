@@ -1520,7 +1520,7 @@ struct RootView: View {
             case .exams: ExamsView()
             case .habits: HabitsView(go: go)
             case .stickyNotes: StickyNotesView()
-            case .printer: SmartHomeView(printer: true)
+            case .printer: SmartHomeView(printer: true, go: go)
             case .workshop(let id): if id.isEmpty { WorkshopView(go: go) } else { BuildPage(id: id, go: go) }
             case .notices: NoticesScreen()
             case .history: ActionsView()
