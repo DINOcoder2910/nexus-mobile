@@ -1,132 +1,126 @@
 import SwiftUI
 import NexusCore
 
-/// Claude › On its own: the Background switch (Plan · API), G14 first and the monthly cap; the user's own automations, each with its
-/// switch; every job Claude runs by itself, by where it runs, with its Plan · API chip; the cloud's scheduled jobs; Windows' own tasks.
-/// In the laptop's order (Jobs.tsx, Dec 23 2026): the job, when, last run, runs on; columns where there is room, else each on its own
-/// line under the job. A row opens to what it is made of (ClaudeJobPages.swift): its switch, times and model, the user's words for it, the
-/// prompt it last sent, its runs with Undo.
+/// what is picked in Claude › On its own
+enum ClaudeJobPick: Hashable {
+    case auto(String), job(String), cloud(String), windows
+}
+
+/// Claude › On its own (new layout Dec 28 2026, the laptop's desktop/src/claude/Jobs.tsx): every job Claude runs by itself in four groups
+/// (his automations, what reads his mail and chats on the G14, the laptop's, the cloud's), a line each: name, when, last run, switch.
+/// All else about one (what it runs on, model, his words for it, the prompt it last sent, its runs with Undo) is at the side
+/// (ClaudeJobPages.swift), a page on the iPhone. With nothing picked the side has All background work: the month's limit and Plan or
+/// API; where the side has no room, a line on top of the list opens it. Windows' own tasks are a link at the end.
 struct ClaudeJobsList: View {
-    /// the room the Claude place has (0: not measured yet)
-    let width: CGFloat
     @Environment(NexusStore.self) private var store
-    private var now: ClaudeNow { .shared }
-    @State private var note: String?
-    @State private var autoNote: String?
-    @Environment(\.horizontalSizeClass) private var size
+    @Environment(\.space) private var space
     @Environment(\.dynamicTypeSize) private var type
-    private var columns: Bool { !Device.isPhone && size == .regular && !type.isAccessibilitySize && (width == 0 || width >= 740) }
+    private var now: ClaudeNow { .shared }
+    @State private var picked: ClaudeJobPick?
+    @State private var panes = PanesState()
+    @State private var note: String?
+    /// the list's own width: under it, when and the last run go under the name
+    @State private var room: CGFloat = 0
+    private var columns: Bool { room >= 560 && !type.isAccessibilitySize }
 
     var body: some View {
-        List {
-            background
-            automations
-            Section {
+        Panes(picked: $picked, state: $panes) {
+            list
+        } side: { p in
+            side(p)
+        } rest: {
+            ClaudeBackground()
+        }
+    }
+
+    @ViewBuilder private func side(_ p: ClaudeJobPick) -> some View {
+        switch p {
+        case .auto(let id): AutomationPage(id: id) { picked = nil }
+        case .job(let name):
+            if let j = (g14Jobs + laptopJobs).first(where: { $0.name == name }) {
+                ClaudeJobPage(job: j, group: g14Jobs.contains { $0.name == name } ? Self.reads : Self.laptop) { picked = nil }
+            }
+        case .cloud(let name): CloudJobPage(name: name) { picked = nil }
+        case .windows: WindowsTasksPage { picked = nil }
+        }
+    }
+
+    static let reads = "Reads your mail and chats"
+    static let laptop = "On the laptop"
+
+    private var list: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if panes.restHidden { background }
+                if let note {
+                    Text(note).font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.top, 10)
+                        .accessibilityIdentifier("auto-note")
+                }
+                ClaudeGroupHead(name: "Yours", count: now.autos.isEmpty ? nil : now.autos.count)
+                automations
+                ClaudeGroupHead(name: Self.reads, note: "on the G14, also while the laptop is shut")
                 ForEach(g14Jobs) { j in jobRow(j) }
-            } header: {
-                head("Nexus’s Claude where mail is read", runs: "Runs on")
-            } footer: {
-                Text("On the G14 when it’s on, so it works while your laptop is shut.")
-            }
-            Section {
+                ClaudeGroupHead(name: Self.laptop, note: "while Nexus is open there")
                 ForEach(laptopJobs) { j in jobRow(j) }
-            } header: {
-                head("On the laptop")
-            } footer: {
-                Text("Only while Nexus is open there.")
+                ClaudeGroupHead(name: "In the cloud", note: "on your plan" + listed)
+                cloudJobs
+                if !now.windows.isEmpty { windowsLink }
             }
-            cloudJobs
-            if !now.windows.isEmpty { windowsTasks }
+            .padding(.horizontal, space.colPad)
+            .padding(.bottom, Device.isPhone ? 90 : 56)
         }
         .refreshable { await now.load(store) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("claude-jobs-list")
     }
 
-    /// a section's name; with `runs` (the last column's name) the columns' names too
-    @ViewBuilder
-    private func head(_ title: String, runs: String? = nil) -> some View {
-        if let runs, columns {
-            HStack(spacing: 14) {
-                Text(title).frame(maxWidth: .infinity, alignment: .leading)
-                Text("When").frame(width: ClaudeJobColumns.when, alignment: .leading)
-                Text("Last run").frame(width: ClaudeJobColumns.last + ClaudeJobColumns.opens, alignment: .leading)
-                Text(runs).frame(width: ClaudeJobColumns.runs, alignment: .leading)
-            }
-        } else {
-            Text(title)
-        }
-    }
-
+    /// All background work, while the side has no room: what it cost this month, and the way in
     private var background: some View {
-        let s = now.settings
-        return Section {
-            Picker("Background Claude", selection: Binding(get: { s.mode == .plan ? ClaudeJobs.Mode.plan : .api }, set: { m in save(mode: m, said: m == .api ? "Background jobs run on your API key" : "Background jobs run on your plan") })) {
-                Text("Plan").tag(ClaudeJobs.Mode.plan)
-                Text("API").tag(ClaudeJobs.Mode.api)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("bg-mode")
-            Toggle(isOn: Binding(get: { s.g14First }, set: { v in save(g14First: v) })) {
+        Button { panes.showRest = true } label: {
+            HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("G14 local model first")
-                    Text("picking jobs; Claude only when it isn’t sure").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    Text("All background work").font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+                    ClaudeCost(now: now)
                 }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint).accessibilityHidden(true)
             }
-            .accessibilityIdentifier("bg-g14First")
-            VStack(alignment: .leading, spacing: 6) {
-                Text(String(format: "$%.2f of $%.0f this month", now.spent, s.cap)).font(.nx(.body, .medium))
-                    .accessibilityIdentifier("bg-cap-spent")
-                ProgressView(value: min(1, s.cap > 0 ? now.spent / s.cap : 0)).tint(now.spent >= s.cap ? .orange : Theme.claude)
-                Text(now.spent >= s.cap ? "Past it: the API jobs are on your plan until the month turns." : String(format: "At $%.0f the API jobs move to your plan by themselves.", s.cap))
-                    .font(.nx(.caption)).foregroundStyle(Kit.muted)
-            }
-            Stepper(String(format: "Monthly limit $%.0f", s.cap), value: Binding(get: { s.cap }, set: { v in save(cap: v, said: String(format: "Background API limit: $%.0f a month", v)) }), in: 0...100, step: 1)
-                .accessibilityIdentifier("bg-cap")
-            if let note { Text(note).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("bg-note") }
-        } header: {
-            Text("Background Claude")
-        } footer: {
-            Text("Writing jobs (the brief, reading mail and chats, the morning plan) use Haiku unless you pick another. API keeps your plan for everything else and costs well under a dollar a month; the G14 and the laptop follow what you pick here.")
+            .frame(minHeight: space.row2)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .padding(.top, 6)
+        .accessibilityIdentifier("claude-background")
     }
 
     // MARK: the user's automations
 
-    private var automations: some View {
-        Section {
-            if now.autos.isEmpty {
-                Text("None yet. Write one on the laptop, Claude › On its own, in your own words: “When my tutor emails a worksheet, file it and make flashcards.”")
-                    .font(.nx(.callout)).foregroundStyle(Kit.muted)
-                    .accessibilityIdentifier("auto-none")
-            }
-            ForEach(now.autos) { a in autoRow(a) }
-            if !now.autos.isEmpty {
-                LabeledContent("Their Claude runs on") { ClaudeModeChips(job: "auto") { autoNote = $0 } }
-            }
-            if let autoNote { Text(autoNote).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("auto-note") }
-        } header: {
-            head("Your automations", runs: now.autos.isEmpty ? nil : "On")
-        } footer: {
-            Text("The G14 watches for them when it’s on, else the laptop while Nexus is open. They never send, post, buy or delete, and every run has Undo.")
+    @ViewBuilder private var automations: some View {
+        if now.autos.isEmpty {
+            quiet("None yet. Write one on the laptop, Claude › On its own, in your own words: “When my tutor emails a worksheet, file it and make flashcards.”", "auto-none")
         }
+        ForEach(now.autos) { a in
+            row(.auto(a.id), id: "auto-\(a.id)", name: a.name, when: AutoWords.when(a), next: a.next.map { AutoWords.next($0, today: store.today) },
+                last: lastWords(a.last?.at), failed: a.last?.error != nil,
+                on: Binding(get: { a.on }, set: { v in switchAuto(a, v) }), switchId: "auto-on-\(a.id)")
+        }
+        quiet(now.autos.isEmpty ? "They never send, post, buy or delete, and every run has Undo."
+              : "A new one is written on the laptop. They never send, post, buy or delete, and every run has Undo.", "auto-rules")
     }
 
-    private func autoRow(_ a: Automations.Item) -> some View {
-        let next = a.next.map { " · next \(AutoWords.next($0, today: store.today))" } ?? ""
-        return ClaudeJobRow(columns: columns, id: "auto-\(a.id)", name: a.name, what: a.stepWords + next, when: AutoWords.when(a), last: lastWords(a.last?.at),
-                            failed: a.last?.error != nil, off: !a.on, beside: true) {
-            AutomationPage(id: a.id)
-        } runs: {
-            Toggle("", isOn: Binding(get: { a.on }, set: { v in switchAuto(a, v) }))
-                .labelsHidden()
-                .accessibilityLabel(a.name)
-                .accessibilityIdentifier("auto-on-\(a.id)")
-        }
+    private func quiet(_ words: String, _ id: String) -> some View {
+        Text(words).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 6)
+            .accessibilityIdentifier(id)
     }
 
     private func switchAuto(_ a: Automations.Item, _ on: Bool) {
         Task {
             let problem = await now.switchAuto(store, a, on: on)
-            autoNote = problem ?? "“\(a.name)” is \(on ? "on" : "off")"
+            note = problem ?? "“\(a.name)” is \(on ? "on" : "off")"
         }
     }
 
@@ -170,14 +164,14 @@ struct ClaudeJobsList: View {
     }
 
     private func jobRow(_ j: ClaudeJob) -> some View {
-        let on = j.key.map { ClaudeJobs.isOn(now.settings, $0) } ?? true
-        return ClaudeJobRow(columns: columns, id: "job-open-\(j.bg ?? j.key ?? "tell")", name: j.name, what: j.what, when: j.when, last: lastWords(j.last),
-                            off: !on, words: j.bg == nil ? j.model : nil) {
-            ClaudeJobPage(job: j)
-        } runs: {
-            if let bg = j.bg { runsOn(bg) }
+        var on: Binding<Bool>?
+        if let key = j.key {
+            on = Binding(get: { ClaudeJobs.isOn(now.settings, key) }, set: { v in
+                note = now.setPref(store, key, .bool(v)) ?? "“\(j.name)” is \(v ? "on" : "off")"
+            })
         }
-        .accessibilityIdentifier("job-\(j.bg ?? j.name)")
+        let id = j.bg ?? j.key ?? "tell"
+        return row(.job(j.name), id: "job-open-\(id)", name: j.name, when: j.when, last: lastWords(j.last), on: on, switchId: "job-on-\(id)")
     }
 
     /// "8:34 PM" today, else the day; nothing when this device can't know (what Claude did is read three days back)
@@ -187,195 +181,208 @@ struct ClaudeJobsList: View {
         return day == store.today ? ClaudeNow.hm(at) : ClaudeDay.dayName(day, today: store.today)
     }
 
-    private func runsOn(_ bg: String) -> some View {
-        let s = now.settings
-        return VStack(alignment: .leading, spacing: 2) {
-            ClaudeModeChips(job: bg) { note = $0 }
-            if bg == "links" && ClaudeJobs.wanted(s, bg) == .local {
-                Text("G14 model first").font(.nx(.caption)).foregroundStyle(Kit.muted)
-            } else if let why = ClaudeJobs.why(s, bg, spent: now.spent) {
-                Text(why).font(.nx(.caption)).foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("job-why-\(bg)")
-            }
-        }
-    }
-
     // MARK: the cloud's jobs and Windows' tasks
 
-    private var cloudJobs: some View {
-        Section {
-            if let c = now.cloud, !c.jobs.isEmpty {
-                ForEach(c.jobs) { x in cloudRow(x) }
-            } else {
-                Text("The daily run lists them here each morning (through the Nexus connector); none listed yet.")
-                    .font(.nx(.callout)).foregroundStyle(Kit.muted)
-                    .accessibilityIdentifier("cloud-none")
-            }
-        } header: {
-            head("Claude in the cloud")
-        } footer: {
-            Text("This project’s scheduled tasks on claude.ai, always on your plan\(listed). A change you make here is applied by the next daily run.")
+    @ViewBuilder private var cloudJobs: some View {
+        if let c = now.cloud, !c.jobs.isEmpty {
+            ForEach(c.jobs) { x in cloudRow(x) }
+        } else {
+            quiet("The daily run lists them here each morning (through the Nexus connector); none listed yet.", "cloud-none")
         }
     }
 
     private var listed: String {
         guard let u = now.cloud?.updated, u.count >= 10 else { return "" }
-        return " · listed \(u.prefix(10))"
+        return ", listed \(Days.label(String(u.prefix(10))))"
     }
 
     private func cloudRow(_ x: ClaudeJobs.CloudJob) -> some View {
-        let last = x.last.map { ClaudeDay.dayName($0, today: store.today) } ?? ""
-        return ClaudeJobRow(columns: columns, id: "cloud-job", name: x.name, what: x.what ?? "", when: x.whenNow, last: last, failed: x.ok == false, off: !x.onNow,
-                            waits: x.edit != nil, words: x.model) {
-            CloudJobPage(name: x.name)
-        } runs: {
-            EmptyView()
+        var on: Binding<Bool>?
+        if x.key != nil {
+            on = Binding(get: { x.onNow }, set: { v in
+                note = now.editCloud(store, x, when: x.whenNow, prompt: x.edit?.prompt ?? x.prompt, on: v) ?? "“\(x.name)” is \(v ? "on" : "off") from the next daily run"
+            })
         }
+        return row(.cloud(x.name), id: "cloud-job", name: x.name, when: x.whenNow, last: x.last.map { ClaudeDay.dayName($0, today: store.today) } ?? "",
+                   failed: x.ok == false, off: !x.onNow, waits: x.edit != nil, on: on, switchId: "cloud-job-on")
     }
 
-    private var windowsTasks: some View {
-        Section {
-            ForEach(now.windows) { w in windowsRow(w) }
-        } header: {
-            head("Windows’ scheduled tasks")
-        } footer: {
-            Text("Only shown: Windows runs them, so change one in Task Scheduler on that computer.")
+    private var windowsLink: some View {
+        let failed = now.windows.filter { $0.failed != nil }.count
+        return Button { picked = .windows } label: {
+            HStack(spacing: 8) {
+                Text("Windows’ scheduled tasks").foregroundStyle(Kit.muted)
+                if failed > 0 { Text("\(failed) failed").foregroundStyle(.orange) }
+            }
+            .font(.nx(.footnote, .medium))
+            .frame(minHeight: space.tap)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .padding(.top, space.partGap)
+        .accessibilityIdentifier("windows-tasks")
     }
 
-    private func windowsRow(_ w: ClaudeJobs.WindowsTask) -> some View {
+    // MARK: a row
+
+    private func row(_ pick: ClaudeJobPick, id: String, name: String, when: String, next: String? = nil, last: String, failed: Bool = false, off: Bool? = nil,
+                     waits: Bool = false, on: Binding<Bool>?, switchId: String) -> some View {
+        ClaudeJobRow(id: id, name: name, when: when.prefix(1).uppercased() + when.dropFirst(), next: next, last: last, failed: failed,
+                     off: off ?? !(on?.wrappedValue ?? true), waits: waits, picked: picked == pick, columns: columns, on: on, switchId: switchId) { picked = pick }
+    }
+}
+
+/// One job: its name, when, its last run and its switch. The words pick it; the switch stands beside them.
+private struct ClaudeJobRow: View {
+    let id: String
+    let name: String
+    let when: String
+    let next: String?
+    /// "" when it isn't known
+    let last: String
+    let failed: Bool
+    let off: Bool
+    /// a change to it is kept for the daily run
+    let waits: Bool
+    let picked: Bool
+    let columns: Bool
+    /// nil when only a computer can switch it
+    let on: Binding<Bool>?
+    let switchId: String
+    let pick: () -> Void
+    @Environment(\.space) private var space
+
+    private var lastShown: String { off ? "Off" : failed ? (last.isEmpty ? "Failed" : "\(last), failed") : last }
+    private var lastTint: Color { failed && !off ? .orange : Kit.muted }
+    private var said: String {
+        let run = off || last.isEmpty ? lastShown : "last run \(lastShown)"
+        return [name, when, next.map { "next \($0)" } ?? "", run, waits ? "waits for the daily run" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: pick) {
+                words.frame(maxWidth: .infinity, minHeight: columns ? space.row : space.row2, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(said)
+            .accessibilityIdentifier(id)
+            .accessibilityAddTraits(picked ? .isSelected : [])
+            if let on {
+                Toggle("", isOn: on).labelsHidden()
+                    .accessibilityLabel(name)
+                    .accessibilityIdentifier(switchId)
+            } else if columns {
+                Color.clear.frame(width: 51, height: 1)
+            }
+        }
+        // (the light behind a picked row reaches a little past its words)
+        .padding(.horizontal, 10)
+        .background(picked ? Kit.selected : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+        .padding(.horizontal, -10)
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).font(.nx(.body)).foregroundStyle(off ? Kit.muted : Kit.ink)
+            if waits {
+                Text("waits for the daily run").font(.nx(.footnote)).foregroundStyle(Theme.accent)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    @ViewBuilder private var words: some View {
+        if columns {
+            HStack(spacing: 14) {
+                title.frame(maxWidth: .infinity, alignment: .leading)
+                Text(when).foregroundStyle(Kit.muted).lineLimit(2).frame(width: 170, alignment: .leading)
+                Text(lastShown).monospacedDigit().foregroundStyle(lastTint).lineLimit(2).frame(width: 84, alignment: .leading)
+            }
+            .font(.nx(.subheadline))
+            .multilineTextAlignment(.leading)
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                (Text(when).foregroundStyle(Kit.muted) + Text(when.isEmpty || lastShown.isEmpty ? "" : " · ").foregroundStyle(Kit.muted)
+                    + Text(lastShown).foregroundStyle(lastTint))
+                    .font(.nx(.footnote)).monospacedDigit()
+                    .multilineTextAlignment(.leading)
+            }
+            .padding(.vertical, 6)
+        }
+    }
+}
+
+/// All background work: what the jobs cost this month and its limit, Plan or API for them all and for his automations, and the G14's
+/// model first.
+struct ClaudeBackground: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
+    private var now: ClaudeNow { .shared }
+    @State private var note: String?
+
+    var body: some View {
+        let s = now.settings
+        ScrollView {
+            VStack(alignment: .leading, spacing: space.partGap) {
+                Text("All background work").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(String(format: "$%.2f of $%.0f this month", now.spent, s.cap)).font(.nx(.body, .medium)).monospacedDigit().foregroundStyle(Kit.ink)
+                        .accessibilityIdentifier("bg-cap-spent")
+                    ProgressView(value: min(1, s.cap > 0 ? now.spent / s.cap : 0)).tint(now.spent >= s.cap ? .orange : Theme.claude)
+                    hint(now.spent >= s.cap ? "Past it: the API jobs are on your plan until the month turns." : "Then the API jobs move to your plan by themselves.")
+                    Stepper(String(format: "Monthly limit $%.0f", s.cap),
+                            value: Binding(get: { s.cap }, set: { v in save(cap: v, said: String(format: "Background API limit: $%.0f a month", v)) }), in: 0...100, step: 1)
+                        .accessibilityIdentifier("bg-cap")
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    named("Background Claude", "the brief, reading mail and chats, the morning plan")
+                    Picker("Background Claude", selection: Binding(get: { s.mode == .plan ? ClaudeJobs.Mode.plan : .api },
+                                                                   set: { m in save(mode: m, said: m == .api ? "Background jobs run on your API key" : "Background jobs run on your plan") })) {
+                        Text("Plan").tag(ClaudeJobs.Mode.plan)
+                        Text("API").tag(ClaudeJobs.Mode.api)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("bg-mode")
+                }
+                if !now.autos.isEmpty {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { named("Your automations", "all of them together"); Spacer(minLength: 0); ClaudeModeChips(job: "auto") { note = $0 } }
+                        VStack(alignment: .leading, spacing: 8) { named("Your automations", "all of them together"); ClaudeModeChips(job: "auto") { note = $0 } }
+                    }
+                }
+                Toggle(isOn: Binding(get: { s.g14First }, set: { v in save(g14First: v) })) {
+                    named("G14 local model first", "for picking; Claude only when it isn’t sure")
+                }
+                .accessibilityIdentifier("bg-g14First")
+                if let note { Text(note).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("bg-note") }
+                hint("Writing jobs use Haiku unless you pick another. API keeps your plan for everything else and costs well under a dollar a month; the G14 and the laptop follow what you pick here.")
+                hint("The G14 watches for your automations when it’s on, else the laptop while Nexus is open.")
+            }
+            .font(.nx(.subheadline))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, space.colPad)
+            .padding(.top, space.colPad)
+            .padding(.bottom, 56)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("claude-background-side")
+    }
+
+    private func named(_ name: String, _ words: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(w.name.replacingOccurrences(of: "\\", with: " › ")).font(.nx(.body, .medium))
-            Text("\(w.device) · \(w.runs) run\(w.runs == 1 ? "" : "s") this month · last \(ClaudeDay.dayName(String(w.last.prefix(10)), today: store.today))")
-                .font(.nx(.footnote)).foregroundStyle(Kit.muted)
-            if let f = w.failed { Text(f).font(.nx(.footnote)).foregroundStyle(.orange) }
+            Text(name).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+            hint(words)
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("windows-task")
+    }
+
+    private func hint(_ words: String) -> some View {
+        Text(words).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
     }
 
     private func save(mode: ClaudeJobs.Mode? = nil, cap: Double? = nil, g14First: Bool? = nil, said: String? = nil) {
         if let e = now.setJobs(store, mode: mode, cap: cap, g14First: g14First) { note = e } else { note = said }
-    }
-}
-
-/// the columns beside a job's name, where there is room for them
-private enum ClaudeJobColumns {
-    static let when: CGFloat = 150
-    static let last: CGFloat = 84
-    static let runs: CGFloat = 124
-    /// what the list's own arrow takes at the end of a row that opens
-    static let opens: CGFloat = 18
-}
-
-/// One job, in the laptop's order: its name and what it does, when, its last run, what it runs on. The words open its page; what can be
-/// pressed (its Plan · API chips, an automation's switch) stands beside them, or under them where it is narrow.
-private struct ClaudeJobRow<Page: View, Runs: View>: View {
-    let columns: Bool
-    /// the opening part's id
-    let id: String
-    let name: String
-    let what: String
-    let when: String
-    /// "" when it isn't known
-    let last: String
-    var failed = false
-    var off = false
-    /// a change to it is kept for the daily run
-    var waits = false
-    /// what it runs on when there is nothing to press
-    var words: String?
-    /// one switch, which fits beside the words where it is narrow too
-    var beside = false
-    @ViewBuilder let page: () -> Page
-    @ViewBuilder let runs: () -> Runs
-
-    var body: some View {
-        Group {
-            if columns { wide } else { narrow }
-        }
-        .frame(minHeight: 44)
-        .accessibilityElement(children: .contain)
-    }
-
-    private var title: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
-            if !what.isEmpty { Text(what).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-            if waits {
-                Label("waits for the daily run", systemImage: "clock").font(.nx(.footnote, .medium)).foregroundStyle(Theme.accent)
-                    .accessibilityIdentifier("cloud-waits")
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var lastShown: String { off ? "Off" : failed ? (last.isEmpty ? "Failed" : "\(last), failed") : last }
-
-    private var wide: some View {
-        HStack(alignment: .center, spacing: 14) {
-            NavigationLink { page() } label: {
-                HStack(alignment: .center, spacing: 14) {
-                    title.frame(maxWidth: .infinity, alignment: .leading)
-                    Text(when).font(.nx(.subheadline)).foregroundStyle(Kit.ink)
-                        .frame(width: ClaudeJobColumns.when, alignment: .leading)
-                    Text(lastShown).font(.nx(.subheadline)).monospacedDigit().foregroundStyle(failed && !off ? .orange : Kit.muted)
-                        .frame(width: ClaudeJobColumns.last, alignment: .leading)
-                }
-                .opacity(off ? 0.6 : 1)
-            }
-            .accessibilityIdentifier(id)
-            Group {
-                if let words { Text(words).font(.nx(.subheadline)).foregroundStyle(Kit.muted).opacity(off ? 0.6 : 1) } else { runs() }
-            }
-            .frame(width: ClaudeJobColumns.runs, alignment: .leading)
-        }
-    }
-
-    private var narrow: some View {
-        Group {
-            if beside {
-                HStack(alignment: .center, spacing: 12) {
-                    opens
-                    runs()
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 2) {
-                    opens
-                    if words == nil { runs() }
-                }
-            }
-        }
-        .padding(.vertical, 4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var opens: some View {
-        NavigationLink { page() } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                title
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        if !when.isEmpty { Text(when.prefix(1).uppercased() + when.dropFirst()).foregroundStyle(Kit.ink) }
-                        if !lastShown.isEmpty {
-                            Text(off || last.isEmpty ? lastShown : "Last run \(lastShown)")
-                                .monospacedDigit()
-                                .foregroundStyle(failed && !off ? .orange : Kit.muted)
-                        }
-                    }
-                    .font(.nx(.footnote))
-                    .fixedSize(horizontal: false, vertical: true)
-                    if let words {
-                        Spacer(minLength: 8)
-                        Text(words).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .opacity(off ? 0.6 : 1)
-        }
-        .accessibilityIdentifier(id)
     }
 }

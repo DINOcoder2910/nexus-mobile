@@ -59,11 +59,12 @@ final class ClaudePlaceRoute {
 ///   (ClaudeDraft.swift), and Claude's day at the side: what comes next, now, and what it did, each with Undo. Home's Claude card
 ///   shows the brief's top (DayBriefCard).
 /// - Chats (ClaudeChats.swift): every chat by day, this device's and the laptop's, with the open one (ClaudeChatView) beside them.
-/// - What it did: History's Claude rows, each with Undo (ActionsView).
-/// - On its own (ClaudeJobsList.swift): every job Claude runs by itself, where, and its Plan · API chip (the synced claude/background.json; the iPad has
-///   no Local: the G14's model first is one switch), the monthly cap, his automations (automations/), each with its switch and its runs,
-///   and the cloud's scheduled jobs (claude/cloud-jobs.json). Every row opens (ClaudeJobPages.swift).
-/// - Memory: what every Claude remembers and Claude's rules (NEXUS.md). Setup: Plan or API key, usage, the chat's models.
+/// - What it did (ClaudeDid.swift): Claude's days, a line for each change with Undo, one Claude alone from the bar's menu.
+/// - On its own (ClaudeJobsList.swift): his automations and every job Claude runs by itself, in four groups: name, when, last run,
+///   switch. A picked one's details stand at the side (ClaudeJobPages.swift), else All background work: the month's limit, Plan or API
+///   (the synced claude/background.json; the iPad has no Local: the G14's model first is one switch).
+/// - Memory (ClaudeMemoryTab.swift): topics, their facts and Claude's rules (NEXUS.md) as text. Setup (ClaudeSetup.swift): Plan or API
+///   key, what runs where, the chat's models, usage.
 /// Notifications keeps one row that opens it (the sweep and Done by Claude moved here, not copied).
 struct ClaudePlace: View {
     @Environment(NexusStore.self) private var store
@@ -103,7 +104,7 @@ struct ClaudePlace: View {
                 if inRow { tabs } else { tabMenu }
             }
         }
-        if inRow && width >= PanesPlan.wide && route.tab != .chats {
+        if inRow && width >= PanesPlan.wide && (route.tab == .today || route.tab == .jobs) {
             ToolbarItem(placement: .topBarTrailing) { ClaudeCost(now: now, short: width < 1000) }
         }
         if route.tab == .chats {
@@ -194,20 +195,15 @@ struct ClaudePlace: View {
         switch route.tab {
         case .today: ClaudeDayView(width: width)
         case .chats: ClaudeChatsTab(width: width)
-        case .did: ActionsView(start: .claude)
-        case .jobs: ClaudeJobsList(width: width)
-        case .memory: ClaudeMemoryView(rules: true)
-        case .setup:
-            Form {
-                ClaudeSettings()
-                UsageSettings()
-                ClaudeChatSettings()
-            }
+        case .did: ClaudeDid()
+        case .jobs: ClaudeJobsList()
+        case .memory: ClaudeMemoryTab()
+        case .setup: ClaudeSetup(width: width)
         }
     }
 }
 
-/// Claude's rules (NEXUS.md in the data folder, the laptop's Memory › Claude's rules): what every Claude here is told about how this
+/// Claude's rules as the file they are (NEXUS.md in the data folder; Memory's Edit opens it): what every Claude here is told about how this
 /// Nexus works; the built-in text until it is changed. Saved whole (it is his own prose file).
 struct ClaudeRulesView: View {
     @Environment(NexusStore.self) private var store

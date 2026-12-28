@@ -185,28 +185,38 @@ struct ActionsView: View {
         switch by { case "claude-duet": return "Duet"; case "panel": return "Claude here"; case "nexus-claude": return "Claude on the G14"; case "claude-code": return "Claude Code"; default: return "Claude" }
     }
 
+    /// the newest `limit` actions, and how many are kept (Claude › What it did reads them here too)
+    static func read(_ folder: URL, limit: Int) async throws -> (items: [Item], total: Int) {
+        let v = try await Task.detached(priority: .userInitiated) {
+            try SharedBackend.shared.call("actions", [("limit", .number(Double(limit)))], folder: folder)
+        }.value
+        var out: [Item] = []
+        for a in v["actions"]?.array ?? [] {
+            guard let id = a["id"]?.string else { continue }
+            let claude = a["who"]?.string == "claude"
+            let dev = a["device"]?.string ?? ""
+            out.append(Item(id: id, t: a["t"]?.string ?? "", device: claude ? who(a["by"]?.string ?? "") : devices[dev] ?? dev,
+                            words: a["words"]?.string ?? "", claude: claude, task: a["task"]?.string ?? "",
+                            undone: a["undone"]?.bool ?? false, canUndo: a["canUndo"]?.bool ?? false))
+        }
+        return (out, Int(v["total"]?.number ?? 0))
+    }
+
+    /// why they couldn't be read (a core older than Actions answers "unknown command")
+    static func problem(_ error: Error) -> String {
+        "\(error)".hasPrefix("unknown command") ? "History needs the newer Nexus core: reinstall Nexus on this \(Device.name)." : "Couldn't read History: \(error)"
+    }
+
     private func load() async {
         guard store.snapshot.isDataFolder else { items = []; return }
         do {
-            let v = try await Task.detached(priority: .userInitiated) { [folder = store.folder, limit] in
-                try SharedBackend.shared.call("actions", [("limit", .number(Double(limit)))], folder: folder)
-            }.value
-            var out: [Item] = []
-            for a in v["actions"]?.array ?? [] {
-                guard let id = a["id"]?.string else { continue }
-                let claude = a["who"]?.string == "claude"
-                let dev = a["device"]?.string ?? ""
-                out.append(Item(id: id, t: a["t"]?.string ?? "", device: claude ? Self.who(a["by"]?.string ?? "") : Self.devices[dev] ?? dev,
-                                words: a["words"]?.string ?? "", claude: claude, task: a["task"]?.string ?? "",
-                                undone: a["undone"]?.bool ?? false, canUndo: a["canUndo"]?.bool ?? false))
-            }
-            items = out
-            total = Int(v["total"]?.number ?? 0)
+            let r = try await Self.read(store.folder, limit: limit)
+            items = r.items
+            total = r.total
             note = nil
         } catch {
             items = []
-            // a core older than Actions answers "unknown command"
-            note = "\(error)".hasPrefix("unknown command") ? "History needs the newer Nexus core: reinstall Nexus on this \(Device.name)." : "Couldn't read History: \(error)"
+            note = Self.problem(error)
         }
     }
 
