@@ -113,7 +113,7 @@ class CompactTests: XCTestCase {
         shot("shutdown")
         XCTAssertTrue(el("shutdown-title").exists, "no title on the sky")
         app.buttons["shutdown-review"].firstMatch.tap()
-        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "the Weekly review didn't open")
+        XCTAssertTrue(el("review-tab-week").waitForExistence(timeout: 20), "the Weekly review didn't open")
         sleep(1)
         shot("weekly-review")
     }
@@ -143,7 +143,7 @@ final class CompactPhoneTests: CompactTests {
 
     /// The pages whose title stands in the bar start right under it.
     func testPagesStartUnderTheBar() {
-        open("guide", until: "guide-features")
+        open("guide", until: "guide-tabs")
         shot("guide")
         for place in ["courses", "inbox", "studyPage"] {
             app.navigationBars.firstMatch.buttons.firstMatch.tap()
