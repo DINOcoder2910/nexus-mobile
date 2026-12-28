@@ -2,7 +2,7 @@
 import XCTest
 import UIKit
 
-/// Apps on the laptop (Settings › Smart home, under Speakers; AppVolumesSection.swift): the laptop's own volume, a slider and a mute
+/// Apps on the laptop (Settings › Smart home, the last row under Speakers, opened; AppVolumesSection.swift): the laptop's own volume, a slider and a mute
 /// for each app, "Lower music while someone talks", and what it says when the laptop can't answer. `-NexusTestSmartHome` answers from
 /// AppVolumesDemo (`-NexusTestVolumes` picks how the laptop is), never a hub. iPad here, the iPhone below; screenshots "volumes-…".
 class VolumesTests: XCTestCase {
@@ -30,12 +30,7 @@ class VolumesTests: XCTestCase {
 
     /// on screen, clear of the bars at the top and the foot
     func reveal(_ e: XCUIElement, _ why: String) {
-        let w = app.windows.firstMatch.frame
-        for _ in 0..<16 {
-            if e.exists, e.isHittable, e.frame.maxY < w.maxY - 90 { return }
-            app.swipeUp(velocity: .slow)
-        }
-        XCTAssertTrue(e.exists && e.isHittable, why)
+        app.bringIntoPage(e, "Smart home", why)
     }
 
     func waitFor(_ e: XCUIElement, _ format: String, _ why: String) {
@@ -65,13 +60,20 @@ class VolumesTests: XCTestCase {
         let home = app.descendants(matching: .any)["settings-smarthome"].firstMatch
         app.openSettingsSection("smarthome")
         if !app.navigationBars["Smart home"].firstMatch.waitForExistence(timeout: 5), home.exists { home.tap() }
-        // (not the key's box: with no lights yet it is below the fold on the iPhone, and the list builds only the rows on screen)
         XCTAssertTrue(app.navigationBars["Smart home"].firstMatch.waitForExistence(timeout: 10), "Smart home didn't open")
+        let row = app.buttons["volumes-open"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Apps on the laptop")
+        reveal(row, "Apps on the laptop can't be reached")
+        // (its answer first: opened while it still asks, it would ask once more)
+        waitFor(row, "NOT value CONTAINS 'asking the laptop'", "the laptop didn't answer")
+        row.tap()
     }
 
     /// a slider moved, an app muted and heard again, the laptop muted, the switch
     func testVolumes() {
         openSmartHome()
+        let row = app.buttons["volumes-open"].firstMatch
+        XCTAssertEqual(row.value as? String, "Google Chrome, Spotify playing", "the row doesn't say who makes sound")
         let laptop = app.sliders["volumes-slider-laptop"].firstMatch
         reveal(laptop, "no volume for the laptop itself")
         laptop.adjust(toNormalizedSliderPosition: 0.8)

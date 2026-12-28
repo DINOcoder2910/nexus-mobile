@@ -1,11 +1,11 @@
-// covers: Sources/Printer/*.swift, Sources/Screens/SmartHomeView.swift, NC/Printer.swift, NC/Launcher.swift, Sources/Screens/PhoneLauncher.swift, Sources/Search/GoAnywhereSheet.swift
+// covers: Sources/Printer/*.swift, NC/Printer.swift, NC/Launcher.swift, Sources/Screens/PhoneLauncher.swift, Sources/Search/GoAnywhereSheet.swift
 import XCTest
 import UIKit
 
 /// 3D printer on the iPad and iPhone (Dec 13 2026): the laptop's last report of a print running (how far, when it's done, the
 /// AMS, the printer's own message), the Print archive the laptop filed from the printer's card, a timelapse played as its pictures,
 /// and the camera's setup (address and access code; there is no printer in the simulator, so the camera itself isn't reached).
-/// Dec 16: the printer is a section of Smart home, and its place opens Smart home there. `-NexusTestPrinter` writes the files. Screenshots are "printer-…" (iPad) and "phone-printer-…" (iPhone) in the ui-check log.
+/// Dec 28: the printer has a page of its own again, and Smart home only its part (SmartHomeTests opens it from there). `-NexusTestPrinter` writes the files. Screenshots are "printer-…" (iPad) and "phone-printer-…" (iPhone) in the ui-check log.
 class PrinterPadTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -54,10 +54,10 @@ class PrinterPadTests: XCTestCase {
         b.tap()
     }
 
-    /// drags Smart home's list, where the printer is a section (one row taller than the screen): points from its navigation bar,
+    /// drags the printer's page: points from its navigation bar,
     /// which stays on screen and is turned with it (never `app.coordinate`, docs/ci-lessons.md)
     func dragList(up: Bool) {
-        let bar = app.navigationBars["Smart home"].firstMatch
+        let bar = app.navigationBars["3D printer"].firstMatch
         let low = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 1)).withOffset(CGVector(dx: 0, dy: 420))
         let high = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 1)).withOffset(CGVector(dx: 0, dy: 120))
         if up { low.press(forDuration: 0.05, thenDragTo: high) } else { high.press(forDuration: 0.05, thenDragTo: low) }
@@ -68,7 +68,7 @@ class PrinterPadTests: XCTestCase {
         let job = el("printer-job")
         XCTAssertTrue(job.waitForExistence(timeout: 10), "the printer page")
         XCTAssertEqual(job.label, "Desk hook", "what it prints, from the laptop's report")
-        XCTAssertTrue(app.navigationBars["Smart home"].waitForExistence(timeout: 5), "the printer opens as a section of Smart home")
+        XCTAssertTrue(app.navigationBars["3D printer"].waitForExistence(timeout: 5), "the printer has its own page")
         XCTAssertTrue(el("printer-hms").exists, "the printer's own message")
         shot("live")
         // the Print archive sits below the live card (a lazy grid: on the iPhone it is only in the tree once scrolled to)
