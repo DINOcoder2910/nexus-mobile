@@ -71,6 +71,8 @@ struct TaskRow: View {
         var waits = false
         /// the list has room for columns (`Calm.columns`); else, and on the iPhone, the fact stands under the words
         var wide = false
+        /// a wide list has a column of times before the rings (Today)
+        var timed = false
         /// it is the one open beside the list
         var picked = false
         /// the air at its sides, where not the column's own (`space.colPad`)
@@ -80,7 +82,12 @@ struct TaskRow: View {
 
         /// from this width of list on
         static let columns: CGFloat = 700
+        /// how wide the column of times is
+        static let times: CGFloat = 88
     }
+    /// When a calm row is on today: before its ring in a wide list, else the first of the words under it. `take`: Claude suggests it,
+    /// and this gives it that time.
+    struct When { var text: String; var take: (() -> Void)? = nil }
 
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
@@ -89,6 +96,7 @@ struct TaskRow: View {
     @ScaledMetric(relativeTo: .footnote) private var unit: CGFloat = 1
     let task: NexusTask
     var calm: Calm? = nil
+    var when: When? = nil
     /// The day the row is shown on (Today, a Planner day): its time shows, a repeat is ticked for it, the menu can take it off it.
     var day: String? = nil
     var showWorkstream = true
@@ -275,6 +283,7 @@ struct TaskRow: View {
             calmCard(c, fact)
         } else if c.wide && !type.isAccessibilitySize {
             HStack(spacing: 0) {
+                if c.timed { calmTime.frame(width: Calm.times * unit, alignment: .leading) }
                 calmRing.padding(.trailing, FramedLine.gap)
                 HStack(spacing: 10) { words(size: 15.5, weight: .regular, lines: 2); running }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -289,7 +298,7 @@ struct TaskRow: View {
             .frame(minHeight: space.row)
             .modifier(CalmSides(sides: sides, picked: c.picked))
         } else {
-            let under = note != nil || fact != nil
+            let under = note != nil || fact != nil || when != nil
             HStack(spacing: 0) {
                 calmRing.padding(.trailing, FramedLine.gap)
                 VStack(alignment: .leading, spacing: 2) {
@@ -325,6 +334,33 @@ struct TaskRow: View {
         .frame(maxWidth: .infinity, minHeight: space.row2, alignment: .topLeading)
         .background(c.picked ? Kit.selected : Kit.page, in: RoundedRectangle(cornerRadius: Kit.menuRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Kit.menuRadius, style: .continuous).strokeBorder(Kit.line))
+    }
+
+    /// a suggested one takes its time with a press
+    @ViewBuilder
+    private var calmTime: some View {
+        if let when {
+            if let take = when.take {
+                Button(action: take) { calmWhen(when).frame(minHeight: space.tap).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Suggested: \(when.text)")
+                    .accessibilityHint("Gives it this time")
+                    .accessibilityIdentifier("row-suggested")
+            } else {
+                calmWhen(when)
+            }
+        }
+    }
+
+    private func calmWhen(_ w: When) -> some View {
+        HStack(spacing: 4) {
+            if w.take != nil { Image(systemName: "sparkles").font(.nx(.caption2)) }
+            Text(w.text).font(.nx(.footnote, .medium)).monospacedDigit().lineLimit(1)
+        }
+        .fixedSize()
+        .foregroundStyle(w.take == nil ? Kit.ink : Theme.claude)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("row-time")
     }
 
     private var calmRing: some View {
@@ -368,10 +404,14 @@ struct TaskRow: View {
 
     /// under the words: the fact, then where and how long
     private func calmFacts(_ fact: Fact?) -> some View {
-        HStack(spacing: 5) {
+        let said = note != nil || fact != nil
+        return HStack(spacing: 5) {
+            if let when { calmWhen(when).layoutPriority(1) }
+            if when != nil && said { calmDot }
             if let note { calmNote(note).layoutPriority(1) } else if let fact { calmChip(fact, presses: false).layoutPriority(1) }
-            if note != nil || fact != nil, showWorkstream || TodayPlan.minutes(task) > 0 { calmDot }
-            calmPlace(presses: false)
+            if said || when != nil, showWorkstream || TodayPlan.minutes(task) > 0 { calmDot }
+            // (a time and a deadline are enough on one line: how long is in The day and in the task)
+            calmPlace(presses: false, long: !(said && when != nil && showWorkstream))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tl-chips")
@@ -380,8 +420,8 @@ struct TaskRow: View {
     private var calmDot: some View { Text("·").font(.nx(.footnote)).foregroundStyle(Kit.faint).accessibilityHidden(true) }
 
     /// "Chemistry HL · 45m"
-    private func calmPlace(presses: Bool) -> some View {
-        let long = TodayPlan.minutes(task)
+    private func calmPlace(presses: Bool, long shown: Bool = true) -> some View {
+        let long = shown ? TodayPlan.minutes(task) : 0
         return HStack(spacing: 5) {
             if showWorkstream { calmChip(Fact(kind: .ws, text: store.workstreamName(task)), presses: presses) }
             if showWorkstream && long > 0 { calmDot }
@@ -815,10 +855,13 @@ private struct CalmSides: ViewModifier {
 /// The hairline between two calm rows: it starts at their words.
 struct CalmHairline: View {
     @Environment(\.space) private var space
+    @ScaledMetric(relativeTo: .footnote) private var unit: CGFloat = 1
+    /// after a column of times
+    var timed = false
 
     var body: some View {
         Rectangle().fill(Kit.line).frame(height: 1)
-            .padding(.leading, space.colPad + FramedLine.mark + FramedLine.gap).padding(.trailing, space.colPad)
+            .padding(.leading, space.colPad + (timed ? TaskRow.Calm.times * unit : 0) + FramedLine.mark + FramedLine.gap).padding(.trailing, space.colPad)
     }
 }
 

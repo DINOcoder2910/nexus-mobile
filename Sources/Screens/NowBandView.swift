@@ -17,7 +17,7 @@ struct NowBandView: View {
         let clock: String? = look.clock ? TimeWords.clockAp(ClassCard.minutes(school?["now"]?.string) ?? v.now) : nil
         if !look.halves.isEmpty {
             Group {
-                if width >= 700 { beside(look, clock) } else { stacked(look, clock) }
+                if width >= 560 { beside(look, clock) } else { stacked(look, clock) }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("now-band")
@@ -111,6 +111,8 @@ struct BandHead<Words: View, Full: View, Short: View>: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 8) { words; Spacer(minLength: 8); full }
                 HStack(alignment: .center, spacing: 8) { words; Spacer(minLength: 8); short }
+                // (the iPhone's words wrap beside them; a half of the iPad's band is too narrow for that)
+                if !Device.isPhone { VStack(alignment: .leading, spacing: 8) { words; short } }
             }
         }
     }
@@ -237,19 +239,95 @@ private struct DateLine: ViewModifier {
     }
 }
 
+/// The key dates in Today's bar (the laptop's KeyDates): as many as the width takes whole, three at most, the rest behind "+2". The
+/// finals are one item, last, which opens Exams.
+struct KeyDatesBar: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
+    let keys: [TodayPlan.KeyDate]
+    let today: String
+    var go: (Screen) -> Void
+
+    private struct One: Identifiable { let id: String, name: String, days: Int; let task: NexusTask? }
+    private var all: [One] {
+        let finals = DayLibrary.shared.finals.first.map { One(id: "finals", name: "Finals", days: $0["days"]?.int ?? 0, task: nil) }
+        return keys.map { One(id: $0.task.id, name: $0.task.text, days: $0.days, task: $0.task) } + (finals.map { [$0] } ?? [])
+    }
+
+    var body: some View {
+        let all = all
+        Group {
+            if all.isEmpty {
+                Text("No key dates yet: star a task with a deadline").font(.nx(.footnote)).foregroundStyle(Kit.faint).lineLimit(1)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    if all.count > 2 { line(all, 3) }
+                    if all.count > 1 { line(all, 2) }
+                    line(all, 1)
+                    line(all, 0)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-keys")
+    }
+
+    private func line(_ all: [One], _ n: Int) -> some View {
+        let rest = Array(all.dropFirst(n))
+        return HStack(spacing: 18) {
+            ForEach(all.prefix(n)) { one($0) }
+            if !rest.isEmpty {
+                Menu {
+                    ForEach(rest) { k in
+                        Button { press(k) } label: { Label("\(k.name) · \(KeyDatesLine.days(k.days))", systemImage: k.task == nil ? "graduationcap" : "star") }
+                    }
+                } label: {
+                    Text(n == 0 ? "\(rest.count) key date\(rest.count == 1 ? "" : "s")" : "+\(rest.count)").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                        .frame(minWidth: 30, minHeight: 44).contentShape(Rectangle())
+                }
+                .fixedSize()
+                .accessibilityLabel("\(rest.count) more key date\(rest.count == 1 ? "" : "s")")
+                .accessibilityIdentifier("today-keys-more")
+            }
+        }
+        .fixedSize()
+    }
+
+    private func press(_ k: One) { if let t = k.task { store.open(t) } else { go(.exams) } }
+
+    private func one(_ k: One) -> some View {
+        Button { press(k) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: k.task == nil ? "graduationcap" : "star").font(.nx(.caption)).foregroundStyle(k.task == nil ? Kit.muted : Theme.key)
+                Text(KeyDatesLine.short(k.name)).foregroundStyle(Kit.muted)
+                Text(KeyDatesLine.days(k.days)).fontWeight(.semibold).foregroundStyle(k.days < 0 ? Theme.late : k.days <= 3 ? Theme.soon : Kit.ink)
+            }
+            .font(.nx(.subheadline)).lineLimit(1)
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(HoldMenu(on: k.task != nil) { if let t = k.task { TaskMenu(task: t, day: today) } })
+        .accessibilityLabel("\(k.name), \(KeyDatesLine.days(k.days))")
+        .accessibilityIdentifier(k.task == nil ? "today-keys-finals" : "key-date")
+    }
+}
+
 // MARK: since yesterday
 
 /// What came in and what Claude changed since yesterday, as rows under the day (the laptop's Since yesterday; Home's What changed
 /// reads the same answer). Three, each opening what it is about; the rest are on Home.
 struct SinceYesterdayRows: View {
     @Environment(NexusStore.self) private var store
+    /// under Also today, whose button names it
+    var bare = false
     var go: (Screen) -> Void
 
     var body: some View {
         let lines: [WhatChanged.Line] = WhatChangedModel.shared.sinceYesterday
         if !lines.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                SectionHead(title: "Since yesterday", note: "\(lines.count) new").padding(.bottom, 8)
+                if !bare { SectionHead(title: "Since yesterday", note: "\(lines.count) new").padding(.bottom, 8) }
                 ForEach(lines.prefix(3)) { l in
                     Rectangle().fill(Kit.line).frame(height: 1)
                     row(l)
