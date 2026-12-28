@@ -61,11 +61,13 @@ enum AdmissionsMail {
     @MainActor static var lastRead = Date.distantPast
 }
 
-/// The Admissions mail card: on a school's page (`school`) or the Tracker (every applying school)
+/// The Admissions mail card: on a school's page (`school`) or under the schools (every applying one)
 struct AdmissionsMailCard: View {
     var school: String?
     /// the school still waits for its decision: its decision day can be set here
     var canSet = false
+    /// beside a list: nothing at all while there is no mail and no day to say
+    var brief = false
     @Environment(NexusStore.self) private var store
     @State private var items: [AdmissionsMail.Item]?
     @State private var decides: [String: AdmissionsMail.Decides] = [:]
@@ -75,10 +77,12 @@ struct AdmissionsMailCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let items { card(items) } else { Color.clear.frame(height: 0) }
+            if let items, !brief || !items.isEmpty || day { card(items) } else { Color.clear.frame(height: 0) }
         }
         .task(id: "\(school ?? "")|\(turn)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { await load() }
     }
+
+    private var day: Bool { school.map { decides[$0] != nil || canSet } ?? false }
 
     private func card(_ items: [AdmissionsMail.Item]) -> some View {
         let main = items.filter { $0.kind != "news" }.sorted { a, b in
