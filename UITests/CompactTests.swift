@@ -76,7 +76,7 @@ class CompactTests: XCTestCase {
         open("exams", ["-NexusTestExams"], until: "road-calendar")
         shot("exams")
         // (the panel's own frame counts the sky behind it, which is far bigger: its months stand for it)
-        low("road-calendar", phone ? 365 : 315)
+        low("road-calendar", phone ? 365 : 340)
         finger("road-paper")
         finger("road-next")
         XCTAssertTrue(app.goStraight(to: "time", until: el("time-hero")), "Time didn't open")
