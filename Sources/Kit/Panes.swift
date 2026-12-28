@@ -162,7 +162,7 @@ struct PanesState: Equatable {
 }
 
 /// The hairline between two columns.
-private struct PanesLine: View {
+struct PanesLine: View {
     var body: some View { Kit.line.frame(width: 1).ignoresSafeArea(edges: .bottom).allowsHitTesting(false).accessibilityHidden(true) }
 }
 
