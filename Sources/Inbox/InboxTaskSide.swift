@@ -104,9 +104,23 @@ struct InboxTaskSide: View {
     private var live: Bool { store.canEdit(t.task) }
     private var keys: Bool { base.keys && !finding && !pickingDay && !event && live }
 
+    // (in pieces: as one expression the compiler needed minutes, or never ended; docs/ci-lessons.md, Dec 28)
     var body: some View {
-        let subjects = InboxFiling.subjects(store.snapshot)
-        let three = InboxQueue.places(guess: t.guess?.id, others: others, open: subjects.map { (id: $0.id, n: store.planning.openCount($0.id)) })
+        let subjects: [Workstream] = InboxFiling.subjects(store.snapshot)
+        let open: [(id: String, n: Int)] = subjects.map { (id: $0.id, n: store.planning.openCount($0.id)) }
+        let three: [String] = InboxQueue.places(guess: t.guess?.id, others: others, open: open)
+        detail(three, subjects)
+            .background { if keys { shortcuts(three) } }
+            // (back from a page over it, what he chose stays)
+            .onAppear { if began == nil { start() } }
+            // (the second guesses are read a moment after the tasks: taken while he has chosen nothing)
+            .onChange(of: t.guess?.id) { _, _ in if d == began { start() } }
+            .onChange(of: find, initial: true) { _, n in if n > 0 { self.open() } }
+            // (the form first goes: the task, and with it this side, go after it)
+            .sheet(isPresented: $event, onDismiss: eventGone) { eventForm }
+    }
+
+    private func detail(_ three: [String], _ subjects: [Workstream]) -> some View {
         Detail(InboxQueue.split(t.task.text).main, id: t.id, onClose: base.close) {
             came
             DetailPart("Where it goes") { places(three, subjects) }
@@ -116,52 +130,67 @@ struct InboxTaskSide: View {
         } head: {
             InboxAt(words: base.at)
             Spacer(minLength: 8)
-            Button { store.open(t.task) } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.muted)
-                    .frame(width: space.tap, height: space.tap).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).hoverEffect()
-            .accessibilityLabel("Open the task")
-            .accessibilityIdentifier("inbox-one-open")
-            Button(action: done) {
-                Label("Done", systemImage: "checkmark").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                    .padding(.horizontal, 6).frame(minHeight: space.tap).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).hoverEffect()
-            .disabled(!live)
-            .accessibilityIdentifier("inbox-one-done")
+            openButton
+            doneButton
         } foot: {
-            InboxFoot(skip: base.skip) {
-                Button { if does != nil { apply(d) } } label: { Label(does?.button ?? "File it", systemImage: "checkmark").inboxTap(space) }
-                    .mainButton()
-                    .disabled(does == nil || !live)
-                    .accessibilityIdentifier("inbox-one-file")
-            } more: {
+            InboxFoot(skip: base.skip) { fileButton } more: {
                 notTask
-                Button(role: .destructive, action: delete) {
-                    Image(systemName: "trash").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                        .frame(width: space.tap, height: space.tap).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).hoverEffect()
-                .disabled(!live)
-                .accessibilityLabel("Delete it")
-                .accessibilityIdentifier("inbox-one-delete")
+                deleteButton
             }
         }
-        .background { if keys { shortcuts(three) } }
-        // (back from a page over it, what he chose stays)
-        .onAppear { if began == nil { start() } }
-        // (the second guesses are read a moment after the tasks: taken while he has chosen nothing)
-        .onChange(of: t.guess?.id) { _, _ in if d == began { start() } }
-        .onChange(of: find, initial: true) { _, n in if n > 0 { open() } }
-        // (the form first goes: the task, and with it this side, go after it)
-        .sheet(isPresented: $event, onDismiss: { if let e = saved { saved = nil; made(e) } }) {
-            EventEditSheet(store: calendar.ek, start: eventStart, calendar: calendar.newEventCalendar, title: InboxQueue.split(t.task.text).main, onSaved: { saved = $0 }) {
-                event = false
-                calendar.reloadCalendars()
-            }
-            .ignoresSafeArea()
+    }
+
+    private var openButton: some View {
+        Button { store.open(t.task) } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.muted)
+                .frame(width: space.tap, height: space.tap).contentShape(Rectangle())
         }
+        .buttonStyle(.plain).hoverEffect()
+        .accessibilityLabel("Open the task")
+        .accessibilityIdentifier("inbox-one-open")
+    }
+
+    private var doneButton: some View {
+        Button(action: done) {
+            Label("Done", systemImage: "checkmark").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                .padding(.horizontal, 6).frame(minHeight: space.tap).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).hoverEffect()
+        .disabled(!live)
+        .accessibilityIdentifier("inbox-one-done")
+    }
+
+    private var fileButton: some View {
+        let does = self.does
+        return Button { if does != nil { apply(d) } } label: { Label(does?.button ?? "File it", systemImage: "checkmark").inboxTap(space) }
+            .mainButton()
+            .disabled(does == nil || !live)
+            .accessibilityIdentifier("inbox-one-file")
+    }
+
+    private var deleteButton: some View {
+        Button(role: .destructive, action: delete) {
+            Image(systemName: "trash").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                .frame(width: space.tap, height: space.tap).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).hoverEffect()
+        .disabled(!live)
+        .accessibilityLabel("Delete it")
+        .accessibilityIdentifier("inbox-one-delete")
+    }
+
+    private var eventForm: some View {
+        EventEditSheet(store: calendar.ek, start: eventStart, calendar: calendar.newEventCalendar, title: InboxQueue.split(t.task.text).main, onSaved: { saved = $0 }) {
+            event = false
+            calendar.reloadCalendars()
+        }
+        .ignoresSafeArea()
+    }
+
+    private func eventGone() {
+        guard let e = saved else { return }
+        saved = nil
+        made(e)
     }
 
     private func start() {
