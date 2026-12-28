@@ -1,4 +1,4 @@
-// covers: Sources/Time/{TimeView,TimeTimerTab,TimeOverview,TimeStarter,TimeWeek,TimeQuietButton,TimeGoals,SessionsView,StudyWatchCard}.swift, NC/{TimeLayout,TimeMap,TimeDial}.swift
+// covers: Sources/Time/{TimeView,TimeTimerTab,TimeOverview,TimeStarter,TimeWeek,TimeQuietButton,TimeGoals,SessionsView,SessionPicked,StudyWatchCard}.swift, NC/{TimeGoalRules,SessionTable,TimeLayout,TimeMap,TimeDial}.swift
 import XCTest
 
 /// Time as redrawn (Dec 28 2026): the bar with its three tabs, the dark stage with the watch beside it, the day's band and the parts
@@ -124,14 +124,153 @@ class TimeLayoutTests: XCTestCase {
     func testTheTabs() {
         open([dark])
         app.timeTab("Sessions")
-        XCTAssertTrue(app.buttons["table-view-week"].firstMatch.waitForExistence(timeout: 10), "Sessions has no table")
-        shot("sessions-normal-dark")
+        XCTAssertTrue(app.buttons["table-open"].firstMatch.waitForExistence(timeout: 10), "Sessions has no table")
         app.timeTab("Timer")
         XCTAssertTrue(app.buttons["time-dial-start"].firstMatch.waitForExistence(timeout: 8), "Timer didn't come back")
         app.buttons["time-more"].firstMatch.tap()
         app.pickInMenu("time-daily-goal")
-        XCTAssertTrue(app.buttons["goal-chemistry-hl"].firstMatch.waitForExistence(timeout: 8), "Daily goal didn't go to Goals")
+        XCTAssertTrue(app.textFields["day-goal"].firstMatch.waitForExistence(timeout: 8), "Daily goal didn't go to Goals")
+    }
+
+    // MARK: Sessions
+
+    /// The Sessions tab on All: the sample's sessions end yesterday, so on a Monday this week has none.
+    private func openSessions(_ more: [String]) {
+        open(more)
+        app.timeTab("Sessions")
+        let view = app.buttons["table-open"].firstMatch
+        XCTAssertTrue(view.waitForExistence(timeout: 10), "Sessions has no View")
+        view.tap()
+        let all = app.buttons["table-view-all"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 8), "View didn't open")
+        all.tap()
+        if phone { app.buttons["table-sheet-done"].firstMatch.tap() } else { app.closePopover() }
+        XCTAssertTrue(app.buttons["session-row"].firstMatch.waitForExistence(timeout: 10), "no sessions")
+        sleep(1)
+    }
+
+    private func undo(_ why: String) {
+        let b = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "no Undo for \(why)")
+        b.tap()
+        XCTAssertTrue(app.staticTexts["Undone"].firstMatch.waitForExistence(timeout: 8), "\(why) wasn't undone")
+    }
+
+    /// One session at the side (the iPhone's page): what got done, then Remove, each with Undo.
+    func testASession() {
+        openSessions([dark])
+        shot("sessions-normal-dark")
+        let row = app.buttons["session-row"].firstMatch
+        let name: String = row.label
+        row.tap()
+        XCTAssertTrue(app.el("session-class").waitForExistence(timeout: 8), "a tap opened nothing")
+        XCTAssertTrue(app.el("session-from").exists && app.el("session-to").exists, "no times to change")
+        XCTAssertFalse(app.buttons["session-save"].exists, "Save stands there with nothing changed")
+        if !phone { XCTAssertGreaterThan(app.el("session-class").frame.minX, row.frame.midX, "it isn't beside the list") }
+        shot("session-open-normal-dark")
+
+        writeWords("Q1 to 5", in: "session-note-box", app)
+        let save = app.buttons["session-save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 8), "nothing to keep the words with")
+        XCTAssertTrue(save.isHittable, "the keyboard covers Save")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 8), "Save didn't save")
+        let remove = app.buttons["session-remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 8), "no Remove")
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        let noted = app.buttons.matching(identifier: "session-row").matching(NSPredicate(format: "label CONTAINS 'Q1 to 5'")).firstMatch
+        XCTAssertTrue(noted.waitForExistence(timeout: 8), "the list doesn't say what got done")
+        if phone { noted.tap() }
+
+        XCTAssertTrue(remove.waitForExistence(timeout: 8))
+        remove.tap()
+        XCTAssertTrue(app.el("session-class").waitForNonExistence(timeout: 8), "a removed session stayed open")
+        XCTAssertTrue(noted.waitForNonExistence(timeout: 8), "Remove left it in the list")
+        shot("session-removed-normal-dark")
+        undo("Remove")
+        XCTAssertTrue(noted.waitForExistence(timeout: 8), "Undo didn't bring it back (\(name))")
+    }
+
+    func testSessionsCompactLight() {
+        openSessions(["-NexusTestLayoutCompact"])
+        shot("sessions-compact-light")
+        app.buttons["session-row"].firstMatch.tap()
+        XCTAssertTrue(app.el("session-class").waitForExistence(timeout: 8), "a tap opened nothing")
+        shot("session-open-compact-light")
+    }
+
+    // MARK: Goals
+
+    /// A week's goal set and taken off, a paper's hours, and a daily goal of this device with Undo.
+    func testGoals() {
+        open([dark, "-NexusTestPaperSoon"])
+        app.timeTab("Goals")
+        let chem = app.textFields["goal-chemistry-hl"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 10), "Goals has no Chemistry HL")
         shot("goals-normal-dark")
+        app.typeHours("2.5", in: chem)
+        XCTAssertEqual(chem.value as? String, "2.5")
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 8), "a week's goal has no Undo")
+        app.typeHours("", in: chem)
+        XCTAssertNotEqual(chem.value as? String, "2.5", "an empty box didn't take the goal off")
+
+        let day = app.textFields["day-goal"].firstMatch
+        reveal(day)
+        app.typeHours("3", in: day)
+        XCTAssertEqual(day.value as? String, "3")
+        let streak = app.staticTexts["day-goal-streak"].firstMatch
+        XCTAssertTrue(streak.label.contains("at your goal"), "the streak isn't at the goal: \(streak.label)")
+        shot("goals-day-normal-dark")
+        // the band on the Timer tab shows it
+        app.timeTab("Timer")
+        XCTAssertTrue(app.buttons["time-dial-start"].firstMatch.waitForExistence(timeout: 8))
+        app.timeTab("Goals")
+        XCTAssertEqual(day.value as? String, "3", "the goal went with the tab")
+        reveal(day)
+        app.typeHours("", in: day)
+        XCTAssertTrue(streak.label.contains("30 minutes"), "an empty box didn't take the daily goal off: \(streak.label)")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'day-goal-streak' AND label CONTAINS 'at your goal'")).firstMatch.waitForExistence(timeout: 8), "Undo didn't bring it back")
+        app.typeHours("", in: day)
+
+        let take = app.buttons["time-goals-exams"].firstMatch
+        XCTAssertTrue(take.waitForExistence(timeout: 10), "the paper in six days suggests nothing")
+        reveal(take)
+        take.tap()
+        XCTAssertTrue(take.waitForNonExistence(timeout: 8), "the paper's hours weren't set")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(take.waitForExistence(timeout: 8), "Undo didn't take the paper's goal off")
+    }
+
+    /// With a Study habit the daily goal is the habit's own.
+    func testTheStudyHabitsGoal() {
+        open(["-NexusTestHabits", "-NexusTestLayoutCompact"])
+        app.timeTab("Goals")
+        let day = app.textFields["day-goal"].firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 10), "no daily goal")
+        reveal(day)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'day-goal-where' AND label CONTAINS 'Study 3 hours'")).firstMatch.waitForExistence(timeout: 10), "it doesn't say it is the habit's")
+        XCTAssertEqual(day.value as? String, "3")
+        app.typeHours("2", in: day)
+        undo("the habit's goal")
+        let back = expectation(for: NSPredicate(format: "value == '3'"), evaluatedWith: day)
+        wait(for: [back], timeout: 10)
+        shot("goals-compact-light")
+    }
+
+    /// Upright: what he picks lies over the list, and Goals is one column.
+    func testTheTabsNarrow() throws {
+        try XCTSkipIf(phone, "the iPhone is narrow everywhere here")
+        XCUIDevice.shared.orientation = .portrait
+        openSessions([dark])
+        app.buttons["session-row"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["session-remove"].firstMatch.waitForExistence(timeout: 8), "a tap opened nothing")
+        shot("session-open-narrow-dark")
+        app.buttons["detail-close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["session-remove"].firstMatch.waitForNonExistence(timeout: 8), "Close didn't")
+        app.timeTab("Goals")
+        XCTAssertTrue(app.textFields["day-goal"].firstMatch.waitForExistence(timeout: 8))
+        shot("goals-narrow-dark")
     }
 
     /// Upright, the iPad has the timer over the watch.

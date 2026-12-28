@@ -17,6 +17,17 @@ extension XCUIApplication {
         tab.tap()
     }
 
+    /// Hours into one of Goals' boxes in place of what it says ("" for none), kept with Return.
+    func typeHours(_ hours: String, in box: XCUIElement) {
+        for _ in 0..<4 where !((box.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) {
+            // (at its right end, so the caret lands after what stands there)
+            box.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            _ = keyboards.firstMatch.waitForExistence(timeout: 8)
+        }
+        box.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + hours + "\n")
+        _ = keyboards.firstMatch.waitForNonExistence(timeout: 5)
+    }
+
     /// A focus another test ended with no note asks what got done where the dial stands: Skip.
     func skipFocusQuestion() {
         let skip = buttons["focus-skip"].firstMatch

@@ -110,34 +110,29 @@ class TimeTrackingTests: XCTestCase {
         }
 
         app.timeTab("Sessions")
-        // a session's sheet: change its times or remove it
-        // (by its row: on the iPhone the first "Q1–5" is the one under Against the plan, which opens the task, and that sheet stayed)
-        let session = app.buttons.matching(identifier: "session-row").matching(NSPredicate(format: "label CONTAINS %@", "Q1–5")).firstMatch
-        if session.waitForExistence(timeout: 8) && session.isHittable {
-            session.tap()
-            XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5), "the session's sheet didn't open")
-            shot("time-6-session")
-            if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
-            // the first "Q1–5" can be the running timer's card, which opens the task over the page instead: close it
-            let panel = app.descendants(matching: .any)["panel-title"].firstMatch
-            if panel.exists { closePanel(in: app) }
+        // a session picked: at the side, or its own page on the iPhone
+        func row(_ words: String) -> XCUIElement {
+            app.buttons.matching(identifier: "session-row").matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
         }
-
-        // Resume on a session of the day: the Redox worksheet (stopped when Q1–5 started) is timed again, a new session on it;
-        // Resume leaves the sessions of what now runs and comes onto Q1–5's
-        let resume = app.buttons["Resume Redox worksheet"].firstMatch
-        var down = 0
-        while !(resume.exists && resume.isHittable) && down < 13 { app.swipeUp(velocity: .slow); sleep(1); down += 1 }
-        XCTAssertTrue(resume.isHittable, "no Resume on the stopped Redox session")
+        func pick(_ words: String) {
+            let r = row(words)
+            var down = 0
+            while !(r.waitForExistence(timeout: 2) && r.isHittable) && down < 10 { app.swipeUp(velocity: .slow); down += 1 }
+            XCTAssertTrue(r.isHittable, "no \(words) in the sessions")
+            r.tap()
+            XCTAssertTrue(app.el("session-class").waitForExistence(timeout: 8), "\(words) didn't open")
+        }
+        pick("Redox worksheet")
+        shot("time-6-session")
+        // Resume: the Redox worksheet (stopped when Q1–5 started) is timed again, a new session on it; Q1–5 is then the one to resume
+        let resume = app.buttons["session-resume"].firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 5), "no Resume on the stopped Redox session")
         shot("time-7-resume")
-        if resume.isHittable { resume.tap() }
-        sleep(2)
-        XCTAssertFalse(app.buttons["Resume Redox worksheet"].firstMatch.exists, "Resume still offered on what now runs")
-        // Q1–5 is the day's last session: on the iPhone its row can be below the edge, where the List has not made it yet
-        let again = app.buttons["Resume Q1–5"].firstMatch
-        down = 0
-        while !again.waitForExistence(timeout: 2) && down < 10 { app.swipeUp(velocity: .slow); down += 1 }
-        XCTAssertTrue(again.exists, "Q1–5 stopped, so it can be resumed")
+        resume.tap()
+        XCTAssertTrue(resume.waitForNonExistence(timeout: 5), "Resume still offered on what now runs")
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
+        pick("Q1–5")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5), "Q1–5 stopped, so it can be resumed")
         shot("time-8-resumed")
     }
 
@@ -146,23 +141,27 @@ class TimeTrackingTests: XCTestCase {
     func testEverySession() {
         openTimeScreen()
         app.timeTab("Sessions")
+        XCTAssertTrue(app.buttons["session-row"].firstMatch.waitForExistence(timeout: 10), "this week has no sessions")
+        shot("time-sessions")
+        app.buttons["table-open"].firstMatch.tap()
         let task = app.buttons["table-view-task"].firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 10), "Every session has no views")
         XCTAssertTrue(app.buttons["table-view-week"].firstMatch.isSelected, "it doesn't open on this week")
-        XCTAssertTrue(app.buttons["session-row"].firstMatch.waitForExistence(timeout: 5), "this week has no sessions")
-        shot("time-sessions")
         task.tap()
         XCTAssertTrue(task.isSelected, "By task wasn't picked")
-        if !phone {
+        if phone { app.buttons["table-sheet-done"].firstMatch.tap() } else {
             app.tableLook("Table")
+            app.closePopover()
             XCTAssertTrue(app.el("table-head-hours").waitForExistence(timeout: 8), "the table has no Hours column")
             shot("time-sessions-table")
+            app.buttons["table-open"].firstMatch.tap()
             app.tableLook("List")
+            app.closePopover()
         }
         let session = app.buttons["session-row"].firstMatch
         XCTAssertTrue(session.waitForExistence(timeout: 8), "By task has no sessions")
         session.tap()
-        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5), "a session didn't open to change it")
+        XCTAssertTrue(app.el("session-class").waitForExistence(timeout: 8), "a session didn't open to change it")
     }
 
     func testFocus() {
