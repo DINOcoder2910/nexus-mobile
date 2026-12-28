@@ -13,8 +13,8 @@ struct HomeView: View {
     var body: some View {
         GeometryReader { geo in
             let width: CGFloat = geo.size.width
-            // the laptop's: from 760 wide two halves, Needs you the wider
-            let two: Bool = width >= 760
+            // the laptop's: from 760 wide two halves, Needs you the wider (an iPhone on its side is 640 to 830 wide)
+            let two: Bool = width >= (Device.isPhone ? 640 : 760)
             let side: CGFloat = width < 500 ? space.colPad : space.colPad + 12
             let gap: CGFloat = side + 10
             let whole: CGFloat = max(0, width - 2 * side)
