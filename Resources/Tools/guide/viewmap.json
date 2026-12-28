@@ -1545,10 +1545,6 @@
     "presses": 1,
     "links": [
      {
-      "to": "page/MailReader",
-      "label": "Mail Reader"
-     },
-     {
       "to": "page/MailComposer",
       "label": "Mail Composer"
      },
@@ -5449,39 +5445,6 @@
     ]
    },
    {
-    "id": "page/MailReader",
-    "label": "Mail › Mail Reader",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Mail",
-     "Mail Reader"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/FileAsSheetView",
-      "label": "File As Sheet"
-     },
-     {
-      "to": "page/MailPersonSheet",
-      "label": "Mail Person"
-     }
-    ],
-    "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "screen/brainTopic",
-     "screen/mail",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Mail/MailView.swift"
-    ]
-   },
-   {
     "id": "page/MailComposer",
     "label": "Mail Composer (over Mail)",
     "group": "Opened over a page",
@@ -5913,6 +5876,38 @@
     ],
     "files": [
      "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/MailReader",
+    "label": "A class › Mail Reader",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Mail Reader"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/FileAsSheetView",
+      "label": "File As Sheet"
+     },
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Mail/MailView.swift"
     ]
    },
    {
@@ -8629,10 +8624,6 @@
     ],
     "presses": 2,
     "links": [
-     {
-      "to": "page/MailReader",
-      "label": "Mail Reader"
-     },
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
@@ -12588,40 +12579,6 @@
     ]
    },
    {
-    "id": "page/MailReader",
-    "label": "Mail › Mail Reader",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Mail",
-     "Mail Reader"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/FileAsSheetView",
-      "label": "File As Sheet"
-     },
-     {
-      "to": "page/MailPersonSheet",
-      "label": "Mail Person"
-     }
-    ],
-    "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "screen/brainTopic",
-     "screen/mail",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Mail/MailView.swift"
-    ]
-   },
-   {
     "id": "page/MailComposer",
     "label": "Mail Composer (over Mail)",
     "group": "Opened over a page",
@@ -13072,6 +13029,39 @@
     ],
     "files": [
      "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/MailReader",
+    "label": "A class › Mail Reader",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Mail Reader"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/FileAsSheetView",
+      "label": "File As Sheet"
+     },
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Mail/MailView.swift"
     ]
    },
    {
