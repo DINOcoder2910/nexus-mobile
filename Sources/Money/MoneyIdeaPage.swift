@@ -2,24 +2,27 @@ import NexusCore
 import QuickLook
 import SwiftUI
 
-/// One idea on its own page (nexus `desktop/src/income/StreamPage.tsx`).
+/// One idea on its own page (nexus `desktop/src/income/StreamPage.tsx`): its next step in one lit band, the sample beside what it is, who
+/// it is going to, then the rest. An email or bid opens over it at the side.
 struct MoneyIdeaPage: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     let model: MoneyModel
     let id: String
+    @State private var talk: MoneyTried.Row?
 
     var body: some View {
         ScrollView {
             if let x = model.page.stream(id) {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: space.partGap) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(x.title).font(.nx(.title, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("money-idea-title")
-                        Text(under(x)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                        Text(x.title).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("money-idea-title")
+                        Text(under(x)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
                     }
-                    MoneyIdeaBody(model: model, x: x)
+                    MoneyIdeaBody(model: model, x: x, talk: $talk)
                 }
-                .padding(.horizontal, 20).padding(.vertical, 12)
-                .frame(maxWidth: 1100)
+                .padding(.horizontal, space.colPad).padding(.top, 12).padding(.bottom, 72)
+                .frame(maxWidth: 1240)
                 .frame(maxWidth: .infinity)
             } else {
                 EmptyNote(title: "This idea isn’t on Money any more", icon: "lightbulb")
@@ -27,6 +30,7 @@ struct MoneyIdeaPage: View {
         }
         .accessibilityIdentifier("money-idea-page")
         .background(Kit.page)
+        .modifier(MoneyTalkOver(model: model, row: $talk, stream: id))
         .safeAreaInset(edge: .bottom) { if let problem = model.problem { ProblemNote(what: problem).padding(.horizontal, 16).padding(.bottom, 8) } }
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
@@ -71,16 +75,19 @@ struct MoneyFactRows: View {
     }
 }
 
-/// Everything about an idea under its name, on its page and beside the iPad's list: its samples, whose step is next, what it is, who it is
+/// Everything about an idea under its name, on its page and beside the iPad's list: whose step is next, its samples, what it is, who it is
 /// going to, what Claude thinks, tests and lessons, what happened, its files.
 struct MoneyIdeaBody: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
     let model: MoneyModel
     let x: MoneyMap.Stream
+    /// the email or bid open over it
+    @Binding var talk: MoneyTried.Row?
+    @Environment(\.space) private var space
+    @Environment(\.dynamicTypeSize) private var type
     @State private var width: CGFloat = 0
     @State private var picked = ""
-    @State private var row: MoneyTried.Row?
     @State private var notes = false
     @State private var allFiles = false
     @State private var folder: MoneyFolder?
@@ -91,7 +98,8 @@ struct MoneyIdeaBody: View {
     private var tried: MoneyTried? { model.ideas[x.id] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: space.partGap + 6) {
+            step
             top
             if let tried {
                 ForEach(tried.broken, id: \.self) { ProblemNote(what: $0) }
@@ -109,7 +117,6 @@ struct MoneyIdeaBody: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: x.id) { await model.loadIdea(x.id, store) }
-        .sheet(item: $row) { MoneyTalkSheet(model: model, id: $0.id, stream: x.id) }
         .quickLookPreview($preview)
         .pdfPage($pdf)
         .modelPage($solid)
@@ -117,7 +124,7 @@ struct MoneyIdeaBody: View {
     }
 
     private func title(_ t: String) -> some View {
-        Text(t).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+        Text(t).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
     }
 
     // MARK: the top
@@ -126,17 +133,14 @@ struct MoneyIdeaBody: View {
         let samples = tried?.samples ?? []
         // (its picture is known before its own records are read: it holds its place from the start)
         let shows = !samples.isEmpty || !(model.page.selling[x.id]?.picture ?? "").isEmpty
-        if width >= 760 && shows {
-            HStack(alignment: .top, spacing: 28) {
+        if width >= 640 && shows && !type.isAccessibilitySize {
+            HStack(alignment: .top, spacing: space.partGap + 6) {
                 sample(samples).frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 20) { step; facts }.frame(width: width * 0.4)
+                facts.frame(width: width * 0.45, alignment: .topLeading)
             }
         } else {
-            VStack(alignment: .leading, spacing: 20) {
-                if shows { sample(samples) }
-                step
-                facts
-            }
+            if shows { sample(samples).frame(maxWidth: 560) }
+            facts
         }
     }
 
@@ -156,20 +160,30 @@ struct MoneyIdeaBody: View {
                 }
             }
             if let on {
-                Text(on.title).font(.nx(.subheadline)).foregroundStyle(Kit.muted).accessibilityIdentifier("money-sample-name")
-                HStack(spacing: 10) {
-                    Button { open(on) } label: { Label("Open sample", systemImage: "arrow.up.right.square").frame(maxWidth: .infinity, minHeight: 30) }
-                        .softButton().accessibilityIdentifier("money-sample-open")
-                    if let web = on.web {
-                        Button { copy(web.absoluteString, "Link copied") } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 30) }
-                            .softButton().accessibilityIdentifier("money-sample-copy")
-                        ShareLink(item: web) { Image(systemName: "square.and.arrow.up").frame(minHeight: 30) }
-                            .softButton().accessibilityLabel("Share the link").accessibilityIdentifier("money-sample-share")
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { sampleName(on).lineLimit(1); Spacer(minLength: 8); sampleActs(on).fixedSize() }
+                    VStack(alignment: .leading, spacing: 8) { sampleName(on); sampleActs(on) }
                 }
-                .font(.nx(.subheadline, .medium))
             }
         }
+    }
+
+    private func sampleName(_ e: MoneyTried.Entry) -> some View {
+        Text(e.title).font(.nx(.subheadline)).foregroundStyle(Kit.muted).accessibilityIdentifier("money-sample-name")
+    }
+
+    private func sampleActs(_ e: MoneyTried.Entry) -> some View {
+        HStack(spacing: 8) {
+            if let web = e.web {
+                ShareLink(item: web) { Image(systemName: "square.and.arrow.up") }
+                    .softButton().accessibilityLabel("Share the link").accessibilityIdentifier("money-sample-share")
+                Button { copy(web.absoluteString, "Link copied") } label: { Label("Copy link", systemImage: "doc.on.doc") }
+                    .softButton().accessibilityIdentifier("money-sample-copy")
+            }
+            Button { open(e) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+                .softButton().accessibilityIdentifier("money-sample-open")
+        }
+        .font(.nx(.subheadline, .medium))
     }
 
     private func thumb(_ y: MoneyTried.Entry, on: Bool) -> some View {
@@ -186,22 +200,25 @@ struct MoneyIdeaBody: View {
 
     private var step: some View {
         let his = x.open && x.whose == .you
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(MoneyIdeas.stepHead(x)).font(.nx(.subheadline, .semibold))
-                .foregroundStyle(his ? Theme.accent : x.open && x.whose == .claude ? Theme.claude : Kit.muted)
-                .accessibilityAddTraits(.isHeader)
-            // (its words stand in line with the ones over it: the box starts 10 in)
-            MoneyStepField(id: x.id, title: x.title, was: x.next, open: x.open) { words in Task { await model.set(x.id, [("next", .string(words))], store) } }
-                .fontWeight(.semibold)
-                .padding(.horizontal, -10)
-            if !x.next.isEmpty {
-                if !x.unlocks.isEmpty { Text(x.unlocks).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
-                if !x.due.isEmpty || (x.mins ?? 0) > 0 { MoneyWhen(x: x) }
-                if x.open { stepActs(his) }
+        let across = width >= 640 && !type.isAccessibilitySize
+        return AdaptiveLine(across: across) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(MoneyIdeas.stepHead(x)).font(.nx(.footnote, .medium))
+                    .foregroundStyle(his ? Theme.accent : x.open && x.whose == .claude ? Theme.claude : Kit.muted)
+                    .accessibilityAddTraits(.isHeader)
+                // (its words stand in line with the ones over it: the box starts 10 in)
+                MoneyStepField(id: x.id, title: x.title, was: x.next, open: x.open) { words in Task { await model.set(x.id, [("next", .string(words))], store) } }
+                    .fontWeight(.semibold)
+                    .padding(.horizontal, -10)
+                if !x.next.isEmpty {
+                    if !x.unlocks.isEmpty { Text(x.unlocks).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+                    if !x.due.isEmpty || (x.mins ?? 0) > 0 { MoneyWhen(x: x) }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !x.next.isEmpty && x.open { stepActs(his) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
+        .padding(.horizontal, 18).padding(.vertical, 12)
         .kitSurface(his ? Kit.accentWash : Kit.rests)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("money-idea-step")
@@ -209,12 +226,12 @@ struct MoneyIdeaBody: View {
 
     private func stepActs(_ his: Bool) -> some View {
         let done = Button { Task { await model.done(x, store) } } label: { Label("Done", systemImage: "checkmark") }.accessibilityIdentifier("money-idea-did")
-        return FlowRow(spacing: 8) {
+        return HStack(spacing: 8) {
             if his { done.mainButton() } else { done.softButton() }
-            Button { model.talk(x) } label: { Label("Talk it through", systemImage: "sparkles") }.softButton().tint(Theme.claude).accessibilityIdentifier("money-idea-talk")
+            Button { model.talk(x) } label: { Label("Help me", systemImage: "sparkles") }.softButton().tint(Theme.claude).accessibilityIdentifier("money-idea-talk")
         }
         .font(.nx(.subheadline, .medium))
-        .padding(.top, 4)
+        .fixedSize()
     }
 
     @ViewBuilder private var facts: some View {
@@ -223,7 +240,7 @@ struct MoneyIdeaBody: View {
             VStack(alignment: .leading, spacing: 10) {
                 MoneyFactRows(facts: l)
                 if !x.what.isEmpty && !x.note.isEmpty {
-                    MoneyFoldRow(title: "Notes", id: "money-idea-notes", open: $notes)
+                    MoneyFoldRow(title: "Notes", quiet: true, id: "money-idea-notes", open: $notes)
                     if notes { Text(x.note).font(.nx(.callout)).foregroundStyle(Kit.ink).textSelection(.enabled) }
                 }
             }
@@ -237,10 +254,10 @@ struct MoneyIdeaBody: View {
     @ViewBuilder private func going(_ t: MoneyTried) -> some View {
         if !t.rows.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                title("Who it’s going to")
+                title("Who it’s going to").padding(.bottom, 4)
                 ForEach(t.rows) { r in
-                    Divider()
-                    MoneyRowLine(r: r, today: store.today, idea: false) { row = r }
+                    Kit.line.frame(height: 1)
+                    MoneyRowLine(r: r, today: store.today, wide: width >= 560 && !type.isAccessibilitySize, pad: 0) { talk = r }
                 }
             }
         }

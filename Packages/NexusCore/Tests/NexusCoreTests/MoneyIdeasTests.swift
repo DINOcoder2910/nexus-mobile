@@ -91,4 +91,23 @@ final class MoneyIdeasTests: XCTestCase {
         XCTAssertEqual(t.files.map(\.words), ["1 KB", "2 files"])
         XCTAssertEqual(t.rows[0].idea, "Garden room screens")
     }
+
+    /// Messages' table: the laptop's page and column ids, grouped by what came of each, and a bid's price read from its words.
+    func testMessagesTable() {
+        var sent = MoneyTried.Row(id: "e1", who: "Oak Rattle", stream: "kits", idea: "Kits")
+        sent.back = .waiting; sent.at = "2026-12-25T06:00"; sent.said = "No answer yet"; sent.find = "Oak Rattle hello there"; sent.words = "hello"
+        var bid = MoneyTried.Row(id: "bid-b1", who: "A shed planner", stream: "screens", idea: "Screens")
+        bid.price = "about ₹45,000.50 once"; bid.bid = MoneyTried.Bid()
+        let rows = [sent, bid], columns = MoneyTalkTable.columns(rows)
+        func value(_ col: String, _ r: MoneyTried.Row) -> TableValue? { columns.first { $0.id == col }?.get(r) }
+        XCTAssertEqual(columns.prefix(7).map(\.id), ["company", "subject", "idea", "price", "at", "said", "words"])
+        XCTAssertEqual(value("price", bid), .number(45000.5))
+        XCTAssertEqual(value("price", sent), TableValue.none)
+        XCTAssertEqual(value("at", sent), .text("2026-12-25"))
+        XCTAssertEqual(value("words", sent), .text("Oak Rattle hello there"), "found by everything said")
+        XCTAssertEqual(value("by", bid), .text("bid"))
+        XCTAssertEqual(MoneyTalkTable.views.map(\.id), ["all", "back", "waiting", "unsent"])
+        XCTAssertEqual(MoneyTalkTable.views[0].look.group, [TableGroup("back")])
+        XCTAssertEqual(Set(MoneyTalkTable.backs.map(\.id)), Set(MoneyTried.Back.allCases.map(\.rawValue)), "a group for every answer")
+    }
 }

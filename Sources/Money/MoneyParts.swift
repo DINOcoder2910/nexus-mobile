@@ -3,7 +3,7 @@ import NexusCore
 import SwiftUI
 
 extension MoneyView {
-    /// Money's parts, in the order of the switch over them. A new one: its case and name here, its page in MoneyView's body.
+    /// Money's parts, in the order of the bar's switch. A new one: its case and name here, its page in MoneyView's body.
     enum Part: Hashable, CaseIterable {
         case ideas, samples, messages, inOut
         var name: String {
@@ -41,24 +41,7 @@ struct MoneySwitch<T: Hashable>: View {
     }
 }
 
-struct MoneyPartSwitch: View {
-    @Binding var part: MoneyView.Part
-    var body: some View { MoneySwitch(items: MoneyView.Part.allCases.map { ($0, $0.name) }, pick: $part, id: "money-part") }
-}
-
-/// The top of In and out: the parts, and its two pages under them.
-struct MoneyTop: View {
-    @Binding var part: MoneyView.Part
-    @Binding var side: MoneyView.Side
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            MoneyPartSwitch(part: $part)
-            MoneySideSwitch(side: $side)
-        }
-    }
-}
-
-/// Earned or What I pay for, under the parts.
+/// Earned or What I pay for, at the top of In and out.
 struct MoneySideSwitch: View {
     @Binding var side: MoneyView.Side
     var body: some View { MoneySwitch(items: MoneyView.Side.allCases.map { ($0, $0.name) }, pick: $side, id: "money-side") }
@@ -115,22 +98,27 @@ struct MoneyPicture: View {
 struct MoneyFoldRow: View {
     let title: String
     var says = ""
+    /// a line among others, not a heading of its own
+    var quiet = false
     let id: String
     @Binding var open: Bool
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.space) private var space
 
     var body: some View {
         Button { withAnimation(still ? nil : Kit.snap) { open.toggle() } } label: {
             HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+                layout {
+                    Text(title).font(.nx(quiet ? .subheadline : .callout, quiet ? .regular : .semibold)).foregroundStyle(quiet ? Kit.muted : Kit.ink)
                     if !says.isEmpty { Text(says).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint).rotationEffect(.degrees(open ? 90 : 0))
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: max(44, space.row))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -139,40 +127,7 @@ struct MoneyFoldRow: View {
     }
 }
 
-/// Find, as a box on the page.
-struct MoneyFind: View {
-    let prompt: String
-    let id: String
-    @Binding var text: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Kit.muted).accessibilityHidden(true)
-            TextField(prompt, text: $text)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .submitLabel(.search)
-                .accessibilityIdentifier(id)
-            if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint).frame(width: 32, height: 32).contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear")
-            }
-        }
-        .font(.nx(.callout))
-        .padding(.leading, 12).padding(.trailing, 6)
-        .frame(minHeight: 44)
-        .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
-    }
-}
-
 extension MoneyMap.Stream {
     /// the step in words: a parent's is his to ask for
     var step: String { who == "parent" ? "Ask a parent: \(next)" : next }
-}
-
-/// a stream's colour, the same dot in the rows
-struct MoneyDot: View {
-    let colour: String?
-    var body: some View { Circle().fill(Theme.workstream(colour ?? "slate", key: "")).frame(width: 9, height: 9).accessibilityHidden(true) }
 }

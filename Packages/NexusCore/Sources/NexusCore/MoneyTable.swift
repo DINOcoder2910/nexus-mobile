@@ -52,7 +52,7 @@ public enum MoneyTable {
         var worth = C("worth", "Could bring a month", .number, none: "No amount", width: 160) { above0($0.stream.worth) }
         worth.say = { MoneyMap.rupees(Int($0.rounded())) }
         let shown: [C] = [
-            C("title", "Stream", .text, width: 270) { some($0.stream.title) },
+            C("title", "Idea", .text, width: 270) { some($0.stream.title) },
             C("tier", "Verdict", .choice, options: tiers, width: 120) { .text($0.stream.verdict.rawValue) },
             C("next", "Next step", .text, none: "No next step", width: 300) { some($0.stream.next) },
             C("who", "Whose move", .choice, options: who, width: 140) { .text($0.stream.who) },
@@ -81,10 +81,10 @@ public enum MoneyTable {
     /// it says (the first in this app's words: Review now is the laptop's button).
     public static let views: [(id: String, name: String, look: TableLook, empty: String)] = [
         ("open", "Current", view([one("state", "none", ["done", "cut"])]), noStreams),
-        ("you", "Your move", theirs(["you", "parent"]), "No stream waits on you."),
+        ("you", "Your move", theirs(["you", "parent"]), "No idea waits on you."),
         ("claude", "With Claude", theirs(["claude"]), "Claude has nothing of yours right now."),
         ("other", "Waiting", theirs(["other"]), "You are not waiting for anybody."),
         ("gone", "Done and cut", view([one("state", "any", ["done", "cut"])]), "Nothing is done or cut."),
     ]
-    public static let noStreams = "No streams yet. The morning run adds them from what you put in Money ideas."
+    public static let noStreams = "No ideas yet. The morning run adds them from what you put in Money ideas."
 }

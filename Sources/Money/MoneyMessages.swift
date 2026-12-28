@@ -6,9 +6,8 @@ import SwiftUI
 struct MoneySamplesPart: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
+    @Environment(\.space) private var space
     let model: MoneyModel
-    @Binding var part: MoneyView.Part
-    let wide: Bool
     let open: (String) -> Void
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
@@ -16,20 +15,20 @@ struct MoneySamplesPart: View {
     var body: some View {
         let l = model.tried?.samples ?? []
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                MoneyPartSwitch(part: $part)
+            VStack(alignment: .leading, spacing: space.partGap) {
                 if model.tried == nil {
                     LoadingNote(what: "Reading the samples", rows: 3)
                 } else if l.isEmpty {
                     EmptyNote(title: "No sample yet", detail: "When Claude makes something to show a buyer, its picture is here.", icon: "photo")
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20, alignment: .top), count: wide ? 3 : 1), alignment: .leading, spacing: 24) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Device.isPhone ? 260 : 220, maximum: Device.isPhone ? .infinity : 340), spacing: space.colPad, alignment: .top)], alignment: .leading, spacing: space.partGap) {
                     ForEach(l) { one($0) }
                 }
+                MoneyFacts(model: model)
             }
-            .padding(.horizontal, wide ? 20 : 16).padding(.vertical, 12)
+            .padding(.horizontal, space.colPad).padding(.top, space.partGap).padding(.bottom, 72)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Kit.page)
         .accessibilityIdentifier("money-samples")
         .refreshable { await model.load(store) }
         .quickLookPreview($preview)
@@ -41,7 +40,7 @@ struct MoneySamplesPart: View {
             Button { show(e) } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     MoneyPicture(path: e.picture, icon: e.web != nil ? "globe" : "doc")
-                    Text(e.title).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
+                    Text(e.title).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
                 }
                 .contentShape(Rectangle())
             }
@@ -51,7 +50,7 @@ struct MoneySamplesPart: View {
             if let x = model.page.stream(e.stream) {
                 Button { open(x.id) } label: {
                     HStack(spacing: 4) { Text(x.title); Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true) }
-                        .font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(minHeight: 32).contentShape(Rectangle())
+                        .font(.nx(.footnote)).foregroundStyle(Kit.muted).frame(minHeight: space.tap).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the idea")
@@ -67,91 +66,117 @@ struct MoneySamplesPart: View {
     }
 }
 
-/// Money › Messages: every email, bid and talk as one list, and What works (the tests and what they taught).
+/// Money › Messages (nexus `desktop/src/income/Talk.tsx`): every email, bid and talk in the one table, by what came of each, with the one he
+/// picked beside them; or What works (the tests and what they taught). Views, filter, order and groups open from View in the bar.
 struct MoneyMessagesPart: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     let model: MoneyModel
-    @Binding var part: MoneyView.Part
-    let wide: Bool
+    let works: Bool
     let open: (String) -> Void
-    @State private var works = false
-    @State private var back: MoneyTried.Back?
-    @State private var find = ""
-    @State private var row: MoneyTried.Row?
+    @State private var picked: String?
+    @State private var wide = false
 
     var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    MoneyPartSwitch(part: $part)
-                    MoneySwitch(items: [(false, "All messages"), (true, "What works")], pick: $works, id: "money-works")
-                    if !works { filters }
+        Panes(picked: $picked) {
+            Group {
+                if let t = model.tried {
+                    if works { learned(t) } else { messages(t) }
+                } else {
+                    LoadingNote(what: "Reading the messages", rows: 4).padding(space.colPad).frame(maxHeight: .infinity, alignment: .top)
                 }
-                .bareRow()
             }
-            if let t = model.tried {
-                if !t.broken.isEmpty { Section { ForEach(t.broken, id: \.self) { ProblemNote(what: $0).bareRow() } } }
-                if works { MoneyWorks(model: model, t: t, open: open, talk: { row = $0 }) } else { messages(t) }
-            } else {
-                Section { LoadingNote(what: "Reading the messages", rows: 4).bareRow() }
-            }
+            .onGeometryChange(for: Bool.self) { $0.size.width >= 560 } action: { wide = $0 }
+        } side: { id in
+            MoneyTalkDetail(model: model, id: id, stream: nil) { picked = nil }
+        }
+        .onChange(of: works) { _, _ in picked = nil }
+    }
+
+    private func learned(_ t: MoneyTried) -> some View {
+        List {
+            broken(t)
+            MoneyWorks(model: model, t: t, open: open, talk: { picked = $0.id })
         }
         .listStyle(.insetGrouped)
-        .listSectionSpacing(16)
-        .accessibilityIdentifier("money-messages")
+        .listSectionSpacing(space.partGap)
+        .accessibilityIdentifier("money-works-page")
         .refreshable { await model.load(store) }
-        .sheet(item: $row) { MoneyTalkSheet(model: model, id: $0.id, stream: nil) }
     }
 
-    private var filters: some View {
-        let t = model.tried
-        func n(_ b: MoneyTried.Back) -> Int { t?.rows(b).count ?? 0 }
-        let items: [(MoneyTried.Back?, String)] = [(nil, "All \(t?.rows.count ?? 0)"), (.back, "Wrote back \(n(.back))"), (.waiting, "Waiting \(n(.waiting))"), (.unsent, "Not sent \(n(.unsent))")]
-        return VStack(alignment: .leading, spacing: 12) {
-            MoneySwitch(items: items, pick: $back, id: "money-back")
-            MoneyFind(prompt: "Search every message", id: "money-message-find", text: $find)
+    @ViewBuilder private func broken(_ t: MoneyTried) -> some View {
+        if !t.broken.isEmpty { Section { ForEach(t.broken, id: \.self) { ProblemNote(what: $0).bareRow() } } }
+    }
+
+    private func messages(_ t: MoneyTried) -> some View {
+        DataTable(Self.spec(t, space: space, picked: picked, open: { picked = $0 }), rows: t.rows) {
+            ForEach(t.broken, id: \.self) { ProblemNote(what: $0).padding(space.colPad).framedRow(line: false) }
+        } lead: {
+            EmptyView()
+        } foot: {
+            MoneyFacts(model: model).padding(.horizontal, space.colPad).padding(.vertical, space.partGap).framedRow(line: false)
+        } menu: { r in
+            MoneyRowMenu(model: model, r: r)
+        } row: { r in
+            MoneyRowLine(r: r, today: store.today, wide: wide, pad: space.colPad) { picked = r.id }
+                .contextMenu { MoneyRowMenu(model: model, r: r) }
         }
+        .accessibilityIdentifier("money-messages")
     }
 
-    @ViewBuilder private func messages(_ t: MoneyTried) -> some View {
-        let l = t.rows(back, find)
-        if l.isEmpty {
-            Section {
-                EmptyNote(title: t.rows.isEmpty ? "Nothing written yet" : "Nothing here", detail: t.rows.isEmpty ? "Emails and bids Claude writes show here, with who answered." : nil, icon: "envelope").bareRow()
-            }
-        } else {
-            Section { ForEach(l) { r in MoneyRowLine(r: r, today: store.today, idea: true) { row = r } } }
+    /// The laptop's page "money-messages" (its talktable.tsx): the same views and column ids, so a view saved on one is on the other.
+    static func spec(_ t: MoneyTried, space: LayoutSpace, picked: String?, open: @escaping (String) -> Void) -> TableSpec<MoneyTried.Row> {
+        let views = MoneyTalkTable.views.map { TablePageView(id: $0.id, name: $0.name, look: $0.look, empty: $0.empty) }
+        return TableSpec(page: "money-messages", one: "message", many: "messages", columns: MoneyTalkTable.columns(t.rows), views: views,
+                         findPrompt: "Search every message", open: { open($0.id) }, empty: "Nothing written yet. Emails and bids Claude writes show here, with who answered.",
+                         framed: true, picked: picked, lineFrom: space.colPad)
+    }
+}
+
+/// what can be done with a message without opening it: a bid's next states
+struct MoneyRowMenu: View {
+    @Environment(NexusStore.self) private var store
+    let model: MoneyModel
+    let r: MoneyTried.Row
+
+    var body: some View {
+        if let b = r.bid {
+            if !b.text.isEmpty { Button { UIPasteboard.general.string = b.text; store.toast = .init(message: "Bid copied") } label: { Label("Copy the bid", systemImage: "doc.on.doc") } }
+            ForEach(b.can, id: \.self) { st in Button(MoneyTried.Bid.says(st)) { Task { await model.bid(b, st, store) } } }
+        } else if let e = r.email, !e.text.isEmpty {
+            Button { UIPasteboard.general.string = e.text; store.toast = .init(message: "Email copied") } label: { Label("Copy the email", systemImage: "doc.on.doc") }
         }
     }
 }
 
-/// An email, a bid or a talk in a list: who, what about, where it stands, its price and day.
+/// An email, a bid or a talk in a list: who and what about, how it stands, and its day. Three things; the rest is beside it.
 struct MoneyRowLine: View {
+    @Environment(\.space) private var space
     let r: MoneyTried.Row
     let today: String
-    /// names its idea too
-    let idea: Bool
+    let wide: Bool
+    /// the air at its sides
+    let pad: CGFloat
     let press: () -> Void
 
     var body: some View {
         Button(action: press) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(r.who).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-                    Spacer(minLength: 8)
-                    if !r.price.isEmpty { Text(r.price).font(.nx(.callout)).foregroundStyle(Kit.ink).monospacedDigit() }
+            Group {
+                if wide {
+                    HStack(spacing: 12) {
+                        names.frame(maxWidth: .infinity, alignment: .leading)
+                        stands.frame(width: 170, alignment: .leading)
+                        when.frame(width: 150, alignment: .trailing)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        names
+                        FlowRow(spacing: 12) { stands; when }
+                    }
                 }
-                if !r.subject.isEmpty { Text(r.subject).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-                if idea && !r.idea.isEmpty { Text(r.idea).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-                FlowRow(spacing: 10) {
-                    HStack(spacing: 5) { MoneyMark(tone: r.tone); Text(r.said).font(.nx(.footnote, .medium)).foregroundStyle(Kit.ink) }
-                    if let day { Text(day.text).font(.nx(.footnote)).foregroundStyle(day.soon ? Theme.soon : Kit.muted) }
-                }
-                if !r.words.isEmpty { Text("“\(r.words)”").font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2) }
             }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.vertical, 4)
+            .padding(.horizontal, pad).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: space.row2, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -159,10 +184,27 @@ struct MoneyRowLine: View {
         .accessibilityIdentifier("money-row-\(r.id)")
     }
 
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(r.who).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
+            let under = r.subject.isEmpty ? r.words : r.subject
+            if !under.isEmpty { Text(under).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var stands: some View {
+        HStack(spacing: 6) { MoneyMark(tone: r.tone); Text(r.said).font(.nx(.footnote)).foregroundStyle(Kit.ink) }
+    }
+
+    @ViewBuilder private var when: some View {
+        if let day { Text(day.text).font(.nx(.footnote)).foregroundStyle(day.soon ? Theme.soon : Kit.muted) }
+    }
+
     private var day: (text: String, soon: Bool)? {
         if !r.at.isEmpty { return (Days.label(String(r.at.prefix(10))), false) }
         guard !r.planned.isEmpty else { return nil }
-        if r.bid == nil { return ("Planned for \(MoneyIdeas.dayMonth(r.planned))", false) }
+        if r.bid == nil { return ("Planned \(MoneyIdeas.dayMonth(r.planned))", false) }
         let w = MoneyIdeas.when(r.planned, today: today, by: "")
         return r.back == .unsent ? ("Closes \(MoneyIdeas.inside(w.text))", w.soon) : ("Closed \(MoneyIdeas.dayMonth(String(r.planned.prefix(10))))", false)
     }
@@ -185,70 +227,114 @@ struct MoneyMark: View {
     }
 }
 
+/// An idea's email or bid, over the idea: from the right where there is room for both, else as a sheet.
+struct MoneyTalkOver: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var still
+    let model: MoneyModel
+    @Binding var row: MoneyTried.Row?
+    let stream: String
+    @State private var width: CGFloat = 0
+
+    /// (under this the idea behind it would be a strip)
+    private var room: Bool { width >= 640 }
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .trailing) {
+                ZStack(alignment: .trailing) {
+                    if room, let row {
+                        Color.clear.contentShape(Rectangle()).onTapGesture { self.row = nil }.accessibilityHidden(true)
+                        MoneyTalkDetail(model: model, id: row.id, stream: stream) { self.row = nil }
+                            .id(row.id)
+                            .frame(width: 400)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                            .background { Kit.page.shadow(color: .black.opacity(0.18), radius: 18, x: -4).ignoresSafeArea(edges: .bottom) }
+                            .overlay(alignment: .leading) { Kit.line.frame(width: 1).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
+                            .transition(still ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                    }
+                }
+                .animation(Kit.snap, value: row?.id)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .sheet(item: Binding(get: { room ? nil : row }, set: { if !room { row = $0 } })) { r in
+                MoneyTalkDetail(model: model, id: r.id, stream: stream) { row = nil }
+                    .background(Kit.page)
+                    .modifier(SheetUndoBar())
+                    .presentationDetents([.large])
+            }
+    }
+}
+
 /// An email with its answers, or a bid with its words and what to do with it.
-struct MoneyTalkSheet: View {
+struct MoneyTalkDetail: View {
     @Environment(NexusStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     let model: MoneyModel
     let id: String
-    /// the idea whose page it is over; nil: over Messages
+    /// the idea whose page it is over; nil: beside Messages
     let stream: String?
+    let close: () -> Void
     @State private var copied = false
 
     /// (as it is now: I sent it changes it)
     private var row: MoneyTried.Row? { (stream.flatMap { model.ideas[$0] } ?? model.tried)?.rows.first { $0.id == id } }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if let row {
-                        head(row)
-                        if let b = row.bid { bid(b, row) } else if let e = row.email { email(e) } else { words(row.words) }
-                    }
+        if let row {
+            Detail(row.who, id: id, onClose: close) {
+                about(row)
+                if let b = row.bid { bid(b) } else if let e = row.email { email(e) } else { words(row.words) }
+            } head: {
+                HStack(spacing: 6) {
+                    MoneyMark(tone: row.tone)
+                    Text(row.said).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("money-talk-state")
+            } foot: {
+                if let b = row.bid { bidFoot(b, ready: row.back == .unsent) } else if let e = row.email { emailFoot(e) }
             }
-            .background(Kit.page)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() }.accessibilityIdentifier("money-talk-close") } }
+        } else {
+            Detail("This message is gone", id: id, onClose: close) { EmptyView() }
         }
-        .modifier(SheetUndoBar())
-        .presentationDetents([.large])
     }
 
-    private func head(_ r: MoneyTried.Row) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(r.who).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+    /// what it is about, and its day
+    @ViewBuilder private func about(_ r: MoneyTried.Row) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             if !r.subject.isEmpty { Text(r.subject).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
-            HStack(spacing: 6) {
-                MoneyMark(tone: r.tone)
-                Text(r.said + (r.at.isEmpty ? "" : ", \(Days.label(String(r.at.prefix(10))))")).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("money-talk-state")
             if let b = r.bid, r.back == .unsent, !b.closes.isEmpty {
                 let w = MoneyIdeas.when(b.closes, today: store.today, by: "")
-                Text("Closes \(MoneyIdeas.inside(w.text))").font(.nx(.callout)).foregroundStyle(w.soon ? Theme.soon : Kit.muted)
+                Text("Closes \(MoneyIdeas.inside(w.text))").font(.nx(.subheadline)).foregroundStyle(w.soon ? Theme.soon : Kit.muted)
+            } else if !r.at.isEmpty {
+                Text(Days.label(String(r.at.prefix(10)))).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            } else if !r.planned.isEmpty {
+                Text("Planned for \(MoneyIdeas.dayMonth(r.planned))").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
             }
         }
     }
 
-    @ViewBuilder private func bid(_ b: MoneyTried.Bid, _ r: MoneyTried.Row) -> some View {
-        let ready = r.back == .unsent
+    // MARK: a bid
+
+    @ViewBuilder private func bidFoot(_ b: MoneyTried.Bid, ready: Bool) -> some View {
         let copy = Button {
             UIPasteboard.general.string = b.text
             copied = true
-        } label: { Label(copied ? "Copied" : "Copy the bid", systemImage: copied ? "checkmark" : "doc.on.doc").frame(minHeight: 30) }.accessibilityIdentifier("money-bid-copy")
-        FlowRow(spacing: 10) {
+        } label: { Label(copied ? "Copied" : "Copy the bid", systemImage: copied ? "checkmark" : "doc.on.doc") }.accessibilityIdentifier("money-bid-copy")
+        Group {
             if !b.text.isEmpty { if ready { copy.mainButton() } else { copy.softButton() } }
             if let job = MoneyTried.web(b.link) {
-                Button { openURL(job) } label: { Label("Open the job", systemImage: "arrow.up.right.square").frame(minHeight: 30) }.softButton().accessibilityIdentifier("money-bid-open")
+                Button { openURL(job) } label: { Label("Open the job", systemImage: "arrow.up.right.square") }.softButton().accessibilityIdentifier("money-bid-open")
             }
+        }
+        .font(.nx(.subheadline, .medium))
+        if b.text.isEmpty && MoneyTried.web(b.link) == nil { Text("Nothing written yet.").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+    }
+
+    @ViewBuilder private func bid(_ b: MoneyTried.Bid) -> some View {
+        FlowRow(spacing: 8) {
             ForEach(b.can, id: \.self) { st in
-                Button { Task { await model.bid(b, st, store) } } label: { Text(MoneyTried.Bid.says(st)).frame(minHeight: 30) }.softButton().accessibilityIdentifier("money-bid-\(st)")
+                Button(MoneyTried.Bid.says(st)) { Task { await model.bid(b, st, store) } }.softButton().accessibilityIdentifier("money-bid-\(st)")
             }
             Menu {
                 ForEach(MoneyTried.Bid.states, id: \.self) { st in
@@ -256,11 +342,11 @@ struct MoneyTalkSheet: View {
                         if st == b.state { Label(MoneyTried.Bid.says(st), systemImage: "checkmark") } else { Text(MoneyTried.Bid.says(st)) }
                     }
                 }
-            } label: { Label("Where it stands", systemImage: "chevron.up.chevron.down").frame(minHeight: 30) }
+            } label: { Label("Where it stands", systemImage: "chevron.up.chevron.down") }
                 .softButton().accessibilityIdentifier("money-bid-more")
         }
         .font(.nx(.subheadline, .medium))
-        words(b.text.isEmpty ? "Nothing written yet." : b.text)
+        DetailPart("The bid, word for word") { words(b.text.isEmpty ? "Nothing written yet." : b.text) }
         MoneyFactRows(facts: bidFacts(b))
     }
 
@@ -282,29 +368,45 @@ struct MoneyTalkSheet: View {
             let day: String = MoneyIdeas.when(e.due, today: store.today).text
             next += ", " + MoneyIdeas.inside(day)
         }
-        let l: [(name: String, words: String)] = [(name: "To", words: to), (name: "Why them", words: e.why), (name: "Next", words: next)]
+        let l: [(name: String, words: String)] = [(name: "To", words: to), (name: "Why them", words: e.why), (name: "Next", words: next), (name: "Idea", words: model.page.stream(e.stream)?.title ?? "")]
         return l.filter { !$0.words.isEmpty }
     }
 
+    @ViewBuilder private func emailFoot(_ e: MoneyTried.Email) -> some View {
+        Button {
+            UIPasteboard.general.string = e.text
+            copied = true
+        } label: { Label(copied ? "Copied" : "Copy the email", systemImage: copied ? "checkmark" : "doc.on.doc") }
+            .softButton().font(.nx(.subheadline, .medium)).disabled(e.text.isEmpty)
+            .accessibilityIdentifier("money-email-copy")
+    }
+
+    /// what was said, his at the right as in any chat
     @ViewBuilder private func email(_ e: MoneyTried.Email) -> some View {
-        MoneyFactRows(facts: emailFacts(e))
-        if e.talk.isEmpty {
-            words(e.text.isEmpty ? "Nothing written yet." : e.text)
-        } else {
-            ForEach(Array(e.talk.enumerated()), id: \.offset) { _, m in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(m.ours ? "You" : e.company), \(Days.label(String(m.at.prefix(10))))").font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted)
-                    words(m.words.isEmpty ? m.said : m.words, theirs: !m.ours)
+        DetailPart("The email, word for word") {
+            if e.talk.isEmpty {
+                words(e.text.isEmpty ? "Nothing written yet." : e.text)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(e.talk.enumerated()), id: \.offset) { _, m in
+                        VStack(alignment: m.ours ? .trailing : .leading, spacing: 4) {
+                            words(m.words.isEmpty ? m.said : m.words, ours: m.ours)
+                            Text("\(m.ours ? "You" : e.company), \(Days.label(String(m.at.prefix(10))))").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: m.ours ? .trailing : .leading)
+                        .padding(m.ours ? .leading : .trailing, 32)
+                    }
                 }
             }
         }
+        MoneyFactRows(facts: emailFacts(e))
     }
 
-    private func words(_ t: String, theirs: Bool = false) -> some View {
-        Text(t).font(.nx(.callout)).foregroundStyle(Kit.ink).textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .kitSurface(theirs ? Kit.accentWash : Kit.rests)
+    private func words(_ t: String, ours: Bool? = nil) -> some View {
+        Text(t).font(.nx(.subheadline)).foregroundStyle(Kit.ink).textSelection(.enabled)
+            .frame(maxWidth: ours == nil ? .infinity : nil, alignment: .leading)
+            .padding(14)
+            .kitSurface(ours == true ? Kit.accentWash : Kit.rests)
             .accessibilityIdentifier("money-talk-words")
     }
 }

@@ -9,7 +9,7 @@ struct PayingView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.openURL) private var openURL
-    @Binding var part: MoneyView.Part
+    @Environment(\.space) private var space
     @Binding var side: MoneyView.Side
     @State private var page: Paying.Page?
     @State private var problem: String?
@@ -22,12 +22,12 @@ struct PayingView: View {
 
     var body: some View {
         List {
-            Section { MoneyTop(part: $part, side: $side).bareRow() }
+            Section { MoneySideSwitch(side: $side).bareRow() }
             if let problem { Section { ProblemNote(what: "Couldn’t read what you pay for", details: problem, action: { Task { await load() } }).bareRow() } }
             if let page { sections(page) } else if problem == nil { Section { LoadingNote(what: "Reading what you pay for", rows: 4).bareRow() } }
         }
         .listStyle(.insetGrouped)
-        .listSectionSpacing(16)
+        .listSectionSpacing(space.partGap)
         .accessibilityIdentifier("paying-list")
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: store.snapshot.loadedAt) { await load() }

@@ -7,6 +7,7 @@ struct MoneyGoThrough: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.space) private var space
     let model: MoneyModel
     @State private var list: [MoneyMap.Stream]
     @State private var picks: [Pick] = []
@@ -32,9 +33,9 @@ struct MoneyGoThrough: View {
             .padding(.horizontal, 16).padding(.bottom, 12)
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemGroupedBackground))
+            .background(Kit.page)
             .safeAreaInset(edge: .bottom) { if let problem = model.problem { ProblemNote(what: problem).padding(16) } }
-            .navigationTitle("Go through them")
+            .navigationTitle("Not started yet")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { close() }.accessibilityIdentifier("money-through-close") }
@@ -63,7 +64,7 @@ struct MoneyGoThrough: View {
     private func card(_ x: MoneyMap.Stream) -> some View {
         let pic = model.page.selling[x.id]?.picture ?? ""
         return ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: space.partGap) {
                 if !pic.isEmpty { MoneyPicture(path: pic) }
                 Text(x.title).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("money-through-title")
                 let facts = MoneyIdeas.facts(x)
@@ -78,10 +79,10 @@ struct MoneyGoThrough: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
+            .padding(space.colPad)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
         .overlay(alignment: drag > 0 ? .topLeading : .topTrailing) { says }
         .clipShape(RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
         .offset(x: drag)
