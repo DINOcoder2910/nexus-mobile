@@ -5,24 +5,23 @@ import UIKit
 import UniformTypeIdentifiers
 import NexusCore
 
-/// A recording as a row of the table: its title as shown (Claude's while it waits for review) and what is being done to it now.
-struct RecordingTableRow: Equatable, Identifiable {
-    let e: Recordings.Entry
-    let title: String
-    let working: String?
-    /// in the Recordings screen's three places: review, working, filed
-    var at: String { e.status == .review ? "review" : e.status == .filed ? "filed" : "working" }
-    var id: String { e.path }
-}
-
-/// The Recordings screen: start one, and every recording as the one table (DataTable, page "recordings"): by where it stands, by subject,
-/// or any view he saves.
+/// The Recordings screen (redrawn Dec 28 2026, the laptop's): every recording by day in a narrow list, and the one picked as the page
+/// beside it (Panes, `shape: .reading`); on an iPhone, and on an iPad with no room, the page comes over the list. With nothing picked on a
+/// wide iPad the newest to review stands open. The list is the one table (DataTable, page "recordings", the laptop's views): framed, its
+/// views behind View. Rows and the bar's own pieces: RecordingRow.swift.
 struct RecordingsView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var across
+    @Environment(\.space) private var space
     @State private var rec = RecordingService.shared
     @State private var table = TableState.of("recordings")
-    /// A recording asked for from elsewhere (the one box, a nexus://recording link): its page, pushed over the list.
+    /// the one picked, or asked for from elsewhere (the one box, a nexus://recording link)
     @State private var opened: Opened?
+    /// `opened` was picked by the screen itself: it goes again where it would cover the list
+    @State private var byItself = false
+    @State private var which: RecordingLayout.Which = .all
+    @State private var width: CGFloat = 0
+    @State private var how: RecordingHow?
     /// Another tab or a recording's page is in front. This list stays alive behind it, and iOS quit the app when a recording's live
     /// card changed the list there ("stuck in a recursive layout loop"), so until he is back it keeps its rows and the card's height.
     @State private var away = false
@@ -35,66 +34,161 @@ struct RecordingsView: View {
     struct Opened: Hashable, Identifiable {
         let path: String
         var at: Double? = nil
+        /// goes up with each time asked for, so the same words found twice play twice
+        var turn = 0
         var id: String { path }
+    }
+
+    private var slim: Bool { Device.isPhone || across == .compact }
+    /// the table look needs the width: there the page is the narrow one
+    private var shape: PanesPlan.Shape { table.asTable && !slim ? .list : .reading }
+    /// the list and the page stand side by side
+    private var beside: Bool {
+        guard !slim, width > 0 else { return false }
+        if case .columns = PanesPlan.at(width, slim: false, shape: shape) { return true }
+        return false
     }
 
     var body: some View {
         let _ = rec.version
-        let all = away ? kept : Recordings.list(store.folder)
-        let q = table.q.trimmingCharacters(in: .whitespaces)
-        let hits = q.isEmpty ? [] : RecordingFind.hits(all, q, folder: store.folder)
-        let rows = all.map { RecordingTableRow(e: $0, title: shownTitle($0), working: rec.working[$0.path]) }
-        DataTable(spec(Set(hits.map(\.entry.path))), rows: rows, loaded: !all.isEmpty) {
+        let all: [Recordings.Entry] = away ? kept : Recordings.list(store.folder)
+        let rows: [RecordingTableRow] = all.filter { which.holds($0.meta.kind) }
+            .map { RecordingTableRow(e: $0, title: shownTitle($0), working: rec.working[$0.path]) }
+        columns(all, rows)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if slim { kinds.padding(.horizontal, space.colPad).padding(.vertical, 8).background(Kit.page) }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .navigationTitle("Recordings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { bar(rows) }
+            .sheet(item: $how) { RecordingHowSheet(what: $0) }
+            .task { RecordingDemo.seed(store); rec.resume(); rec.changed(); takeOpen(); settle() }
+            .onChange(of: store.recordingOpen) { _, _ in takeOpen() }
+            .onChange(of: beside, initial: true) { _, _ in settle() }
+            .onChange(of: table.asTable) { _, _ in settle() }
+            .onChange(of: rec.version) { _, _ in settle() }
+            .onChange(of: store.snapshot.loadedAt) { _, _ in settle() }
+    }
+
+    private func columns(_ all: [Recordings.Entry], _ rows: [RecordingTableRow]) -> some View {
+        Panes(picked: $opened, shape: shape) {
+            list(all, rows)
+                .onAppear { away = false }
+                .onDisappear { kept = Recordings.list(store.folder); away = true }
+        } side: { o in
+            RecordingPage(path: o.path, startAt: o.at, beside: true, close: beside && shape == .reading ? nil : { opened = nil })
+        }
+    }
+
+    // MARK: the bar
+
+    @ToolbarContentBuilder private func bar(_ rows: [RecordingTableRow]) -> some ToolbarContent {
+        if !slim {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 14) {
+                    if width >= 1000 { Text("Recordings").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink) }
+                    if width >= 760 { kinds.frame(width: 340) } else { kindMenu }
+                }
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) { TableViewButton(spec: spec([]), rows: rows, slim: slim) }
+        // (while one runs its card stands over the list, with Stop)
+        if rec.active == nil { ToolbarItem(placement: .topBarTrailing) { RecordMenu(words: !slim) } }
+        ToolbarItem(placement: .topBarTrailing) { more }
+    }
+
+    private var kinds: some View {
+        Picker("Show", selection: $which) {
+            ForEach(RecordingLayout.Which.allCases, id: \.self) { Text($0.name).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("rec-kinds")
+    }
+
+    /// where the four don't fit: the one that shows, with the others in its menu
+    private var kindMenu: some View {
+        Menu {
+            Picker("Show", selection: $which) { ForEach(RecordingLayout.Which.allCases, id: \.self) { Text($0.name).tag($0) } }
+        } label: {
+            HStack(spacing: 5) {
+                Text(which == .all ? "Recordings" : which.name).font(.nx(.headline, .semibold))
+                Image(systemName: "chevron.down").font(.nx(.caption2, .semibold))
+            }
+            .foregroundStyle(Kit.ink)
+        }
+        .accessibilityIdentifier("rec-kinds")
+    }
+
+    private var more: some View {
+        Menu {
+            // a sound from Files (a voice memo, a call recording saved there): made into a recording like one recorded here
+            Button { addSound() } label: { Label("Add a sound file", systemImage: "waveform.badge.plus") }
+                .accessibilityIdentifier("rec-add-sound")
+            Button { how = .sound } label: { Label("What happens to the sound", systemImage: "questionmark.circle") }
+                .accessibilityIdentifier("rec-how")
+            // phone calls: iOS lets only the Phone app record them; its recording reaches Nexus through Notes' share sheet
+            if Device.isPhone {
+                Button { how = .calls } label: { Label("Bring in a phone call", systemImage: "phone") }
+                    .accessibilityIdentifier("rec-calls")
+            }
+        } label: { Image(systemName: "ellipsis") }
+            .accessibilityLabel("More")
+            .accessibilityIdentifier("rec-more")
+    }
+
+    // MARK: the list
+
+    private func list(_ all: [Recordings.Entry], _ rows: [RecordingTableRow]) -> some View {
+        let q: String = table.q.trimmingCharacters(in: .whitespaces)
+        let hits: [RecordingFind.Hit] = q.isEmpty ? [] : RecordingFind.hits(all.filter { which.holds($0.meta.kind) }, q, folder: store.folder)
+        let spec = spec(Set(hits.map(\.entry.path)))
+        let days: Bool = byDay(spec)
+        return DataTable(spec, rows: rows, loaded: !all.isEmpty) {
+            if rec.active != nil { live.framedRow(line: false) }
             if !q.isEmpty {
-                if !hits.isEmpty { Section { ForEach(hits) { h in foundRow(h) } } header: { Text("Said in recordings") } }
-            } else {
-            if all.isEmpty {
-                Section {
-                    EmptyNote(title: "Record a class or a meeting",
-                              detail: "Claude turns it into a summary, tasks and dates for you to check. Nothing is filed until you accept it. What you record on your other devices comes here too.",
-                              icon: "mic", tight: true)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("rec-empty")
-                        .bareRow()
+                if !hits.isEmpty {
+                    Text("Said in recordings").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                        .padding(.horizontal, space.colPad).frame(maxWidth: .infinity, minHeight: space.row - 12, alignment: .leading)
+                        .framedRow(line: false)
+                    ForEach(hits) { h in foundRow(h).framedRow(from: space.colPad) }
                 }
-            }
-            Section {
-                // in a stack of its own, so it is one row whatever it shows: bare, the list was laid out again at every tick of the clock
-                // at the height its words ask for: given the row's, a line short on the iPhone, it cut one of them to "…"
-                VStack(alignment: .leading, spacing: 0) { RecordButtons(big: false) }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !away { card.seen = $0 } }
-                    .frame(height: away && card.seen > 0 ? card.seen : nil, alignment: .top)
-                // a sound from Files (a voice memo, a call recording saved there): made into a recording like one recorded here
-                Button { addSound() } label: { Label("Add a sound file", systemImage: "waveform.badge.plus") }
-                    .accessibilityIdentifier("rec-add-sound")
-                Fold(title: "What happens to the sound", icon: "questionmark.circle", id: "rec-how") {
-                    Text("The sound is turned into words on this \(Device.name), then Claude prepares a summary, tasks and dates for you to review. Nothing is filed until you accept it.")
-                        .font(.nx(.callout)).foregroundStyle(Kit.muted)
-                }
-                // phone calls: iOS lets only the Phone app record them; its recording reaches Nexus through Notes' share sheet
-                if Device.isPhone {
-                    Fold(title: "Bring in a phone call", icon: "phone", id: "rec-calls") {
-                        Text("Press record in the Phone app during the call (it tells the other person). Then in Notes › Call Recordings, open it and choose ⋯ › Share Audio › Nexus. WhatsApp calls can't be recorded on the iPhone: take them in Nexus on the laptop.")
-                            .font(.nx(.callout)).foregroundStyle(Kit.muted)
-                            .accessibilityIdentifier("rec-calls-hint")
-                    }
-                }
-            }
+            } else if all.isEmpty {
+                EmptyNote(title: "Record a class or a meeting",
+                          detail: "Claude turns it into a summary, tasks and dates for you to check. Nothing is filed until you accept it. What you record on your other devices comes here too.",
+                          icon: "mic", tight: true)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("rec-empty")
+                    .framedRow(line: false)
             }
         } lead: {
-            RecordButtons(big: false)
+            if rec.active != nil { RecordButtons(big: false) }
         } menu: { r in
             menu(r.e, r.title)
         } row: { r in
-            row(r)
+            Button { pick(r.id) } label: { RecordingRow(row: r, day: !days, subject: name(of: r), dot: dot(of: r)) }
+                .buttonStyle(.plain)
+                .contextMenu { menu(r.e, r.title) }
+                .accessibilityAddTraits(!slim && opened?.path == r.id ? .isSelected : [])
+                .accessibilityIdentifier("rec-row-\(r.title)")
         }
-        .onAppear { away = false }
-        .onDisappear { kept = Recordings.list(store.folder); away = true }
-        .navigationTitle("Recordings")
-        .task { RecordingDemo.seed(store); rec.resume(); rec.changed(); takeOpen() }
-        .onChange(of: store.recordingOpen) { _, _ in takeOpen() }
-        .navigationDestination(item: $opened) { o in RecordingPage(path: o.path, startAt: o.at) }
+    }
+
+    /// The running recording's card, on top of the list. In a stack of its own, so it is one row whatever it shows: bare, the list was
+    /// laid out again at every tick of the clock. At the height its words ask for: given the row's, a line short on the iPhone, it cut one
+    /// of them to "…".
+    private var live: some View {
+        VStack(alignment: .leading, spacing: 0) { RecordButtons(big: false, tight: true) }
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !away { card.seen = $0 } }
+            .frame(height: away && card.seen > 0 ? card.seen : nil, alignment: .top)
+            .padding(.horizontal, space.colPad).padding(.vertical, 8)
+    }
+
+    /// the headings are the days: a row then says only its time
+    private func byDay(_ spec: TableSpec<RecordingTableRow>) -> Bool {
+        let g = table.look(spec).group.first
+        return g?.col == "when" && g?.by == "day"
     }
 
     /// Said in one (its words) or in its name, its subject or its day.
@@ -112,7 +206,10 @@ struct RecordingsView: View {
             C("length", "Minutes", .number, width: 100) { .number(($0.e.meta.duration / 60).rounded()) },
             C("device", "Recorded on", .choice, hide: true, width: 140) { .text($0.e.meta.device) },
         ]
-        let views: [TablePageView] = [TablePageView(id: "stands", name: "All", look: TableLook(group: [TableGroup("status")])),
+        // (the laptop's views, by the same ids: what is saved on one shows on the other)
+        let views: [TablePageView] = [
+            TablePageView(id: "day", name: "By day", look: TableLook(sort: newest, group: [TableGroup("when", desc: true, by: "day")])),
+            TablePageView(id: "stands", name: "By where it stands", look: TableLook(group: [TableGroup("status")])),
             TablePageView(id: "review", name: "To review", look: TableLook(filter: only("review")), empty: "Nothing waits for review."),
             TablePageView(id: "subject", name: "By subject", look: TableLook(sort: newest, group: [TableGroup("subject")])),
             TablePageView(id: "week", name: "By week", look: TableLook(sort: newest, group: [TableGroup("when", desc: true, by: "week")]))]
@@ -121,9 +218,34 @@ struct RecordingsView: View {
             columns: columns, views: views,
             findPrompt: "Find what was said",
             find: { r, q in said.contains(r.id) || q.split(separator: " ").allSatisfy { "\(r.title) \(name(of: r))".localizedCaseInsensitiveContains($0) } },
-            open: { opened = Opened(path: $0.id) })
+            open: { pick($0.id) },
+            framed: true, picked: opened?.path, lineFrom: space.colPad)
     }
+
+    private func subject(of r: RecordingTableRow) -> Workstream? { r.e.meta.subject.flatMap { store.workstream($0) } }
     private func name(of r: RecordingTableRow) -> String { r.e.meta.subject.map { store.workstream($0)?.name ?? $0 } ?? "" }
+    private func dot(of r: RecordingTableRow) -> Color? { subject(of: r).map { Theme.workstream($0.color, key: $0.id) } }
+
+    // MARK: picking
+
+    private func pick(_ path: String, at: Double? = nil) {
+        byItself = false
+        // (the one already open stays as it is: half a review isn't read again)
+        if at == nil, opened?.path == path { return }
+        opened = Opened(path: path, at: at, turn: at == nil ? 0 : (opened?.turn ?? 0) + 1)
+    }
+
+    /// With the page beside the list something always stands in it; where the page would cover the list, only what he picked.
+    private func settle() {
+        if let o = opened, !FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(o.path).path) { opened = nil }
+        guard beside, shape == .reading else {
+            if byItself { opened = nil; byItself = false }
+            return
+        }
+        guard opened == nil, let path = RecordingLayout.first(Recordings.list(store.folder).map { ($0.path, $0.status) }) else { return }
+        byItself = true
+        opened = Opened(path: path)
+    }
 
     /// Add a sound file: UIKit's Files picker (FilePicker.swift; SwiftUI's `.fileImporter` opened empty on the iPad), a local copy in.
     private func addSound() {
@@ -138,19 +260,21 @@ struct RecordingsView: View {
         let at = store.recordingAt
         store.recordingOpen = nil
         store.recordingAt = nil
-        opened = Opened(path: path, at: at)
+        pick(path, at: at)
     }
 
     /// a recording found by its words: its title, then the line where they were said, opening there
     private func foundRow(_ h: RecordingFind.Hit) -> some View {
-        NavigationLink {
-            RecordingPage(path: h.entry.path, startAt: h.at)
-        } label: {
+        Button { pick(h.entry.path, at: h.at) } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Text(h.title).font(.body.weight(.semibold)).lineLimit(1)
-                Text(h.line).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(h.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
+                Text(h.line).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
             }
+            .padding(.horizontal, space.colPad).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: space.row2, alignment: .leading)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .contextMenu { menu(h.entry, h.title, at: h.at) }
         .accessibilityIdentifier("rec-found")
     }
@@ -158,7 +282,7 @@ struct RecordingsView: View {
     /// A recording's hold menu: what its page offers without its words read first (its page's ⋯ needs them).
     @ViewBuilder
     private func menu(_ e: Recordings.Entry, _ title: String, at: Double? = nil) -> some View {
-        Button { opened = Opened(path: e.path, at: at) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        Button { pick(e.path, at: at) } label: { Label("Open", systemImage: "arrow.up.right.square") }
             .accessibilityIdentifier("rec-menu-open")
         Button {
             store.capture = .init(workstream: nil, parent: nil, plan: nil, recording: e.path, recordingTitle: title)
@@ -170,31 +294,6 @@ struct RecordingsView: View {
         }
     }
 
-    private func row(_ r: RecordingTableRow) -> some View {
-        let e = r.e
-        return NavigationLink {
-            RecordingPage(path: e.path)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: e.meta.video != nil ? "video" : e.meta.kind.icon)
-                    .foregroundStyle(e.status == .review ? Theme.accent : .secondary)
-                    .frame(width: 26)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(r.title).font(.body.weight(e.status == .review ? .semibold : .regular)).lineLimit(Device.isPhone ? 2 : 1)
-                    Text(subtitle(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                if let w = r.working {
-                    ProgressView().controlSize(.small).accessibilityLabel(w)
-                } else if e.status == .review {
-                    Chip(text: "Review", color: Theme.accent, strong: true)
-                }
-            }
-        }
-        .contextMenu { menu(e, r.title) }
-        .accessibilityIdentifier("rec-row-\(r.title)")
-    }
-
     /// Waiting for review, a recording goes by the title Claude prepared (as on the laptop); its own title is only "Meeting" or
     /// "Class" until it is accepted.
     private func shownTitle(_ e: Recordings.Entry) -> String {
@@ -203,20 +302,13 @@ struct RecordingsView: View {
               let v = try? JSONValue.parse(text), let p = Recordings.Proposal(json: v), !p.title.isEmpty else { return e.meta.title }
         return p.title
     }
-
-    private func subtitle(_ e: Recordings.Entry) -> String {
-        var parts: [String] = []
-        if let d = e.meta.startedDate { parts.append(RecordingWhen.nice(d)) }
-        parts.append(Recordings.length(e.meta.duration))
-        if let s = e.meta.subject, let w = store.workstream(s) { parts.append(w.name) }
-        parts.append(rec.working[e.path] ?? e.status.label)
-        return parts.joined(separator: " · ")
-    }
 }
 
 /// The three ways to start: a meeting, a class (sound), a class on film. While one runs, its time and Stop.
 struct RecordButtons: View {
     var big: Bool
+    /// in a narrow column: pictures without words, as on the iPhone
+    var tight = false
     @State private var rec = RecordingService.shared
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -231,10 +323,10 @@ struct RecordButtons: View {
         if let a = rec.active {
             // the buttons have their words on the iPad and only their pictures on the iPhone, never wrapped
             VStack(alignment: .leading, spacing: 10) {
-                running(a, words: sizeClass == .regular)
+                running(a, words: roomy)
                 // the iPhone's top line has no room for the level or "No sound for 1 min" beside the time and three buttons; both are as
                 // tall, so the card keeps its height when one gives way to the other
-                if sizeClass != .regular { RecLevel().frame(height: 16) }
+                if !roomy { RecLevel().frame(height: 16) }
                 LiveButtons(big: big)
                 if a.meta.kind == .meeting && LiveHelp.shared.running {
                     LiveHelpView()
@@ -259,6 +351,7 @@ struct RecordButtons: View {
         }
     }
 
+    private var roomy: Bool { sizeClass == .regular && !tight }
     /// the microphone has heard nothing for a minute
     private var silent: Bool { rec.quiet >= RecordingChip.quietAfter }
 
