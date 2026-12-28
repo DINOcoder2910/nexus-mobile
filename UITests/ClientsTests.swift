@@ -235,7 +235,8 @@ class ClientsTests: XCTestCase {
         let close = button("page-side-close")
         if close.exists { close.tap() }
         let opens = button("client-project-page")
-        for _ in 0..<8 where !(opens.exists && opens.isHittable) { page(up: false) }
+        for _ in 0..<8 where !opens.exists { page(up: false) }
+        reachClear(opens)
         opens.tap()
         XCTAssertTrue(piece("project-standing").waitForExistence(timeout: 12), "the project's page didn't open")
         shot("23-project-page")
@@ -428,13 +429,13 @@ class ClientsTests: XCTestCase {
         activity(away: false)
     }
 
-    /// Someone whose app is from before it told the days: one quiet line, never an empty page.
+    /// Someone whose app is from before it told what was open when: their days, and one quiet line on what is missing.
     func testActivityNotKnownYet() {
         launch(dark: false, ["-NexusTestClientsBoard"])
         openActivity("tomas")
         let known = piece("client-activity-known")
         XCTAssertTrue(known.waitForExistence(timeout: 10), "it doesn't say what isn't known")
-        XCTAssertTrue(known.label.contains("2 of 10 topics done in the 10-hour intro to physics. When they use Nexus shows here once"), known.label)
+        XCTAssertTrue(known.label.contains("What was open at each time shows here once"), known.label)
         XCTAssertFalse(piece("client-activity-empty").exists)
         shot("37-activity-known")
         openCourse()

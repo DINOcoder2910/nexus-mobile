@@ -31,8 +31,7 @@ struct FeaturePicked: View {
             ])
         } head: {
             if feature.star {
-                Image(systemName: "star").font(.nx(.subheadline)).foregroundStyle(Theme.soon)
-                    .accessibilityLabel("Worth trying")
+                Label("Worth trying", systemImage: "star").font(.nx(.footnote, .medium)).foregroundStyle(Theme.soon)
                     .accessibilityIdentifier("feat-star")
             }
             if new { Text("New").font(.nx(.footnote, .medium)).foregroundStyle(Theme.accent).padding(.leading, feature.star ? 6 : 0) }

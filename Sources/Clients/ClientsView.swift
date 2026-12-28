@@ -378,7 +378,9 @@ struct ClientPageView: View {
 /// The row whose page is open beside the list.
 private struct PickedRow: ViewModifier {
     let on: Bool
+    @Environment(\.space) private var space
     func body(content: Content) -> some View {
-        content.listRowBackground(on ? Kit.selected : Kit.page).listRowSeparator(.hidden).accessibilityAddTraits(on ? .isSelected : [])
+        // (the row has its height; the list's own air on top of it made the iPhone's rows half as tall again)
+        content.listRowInsets(EdgeInsets(top: 0, leading: space.colPad, bottom: 0, trailing: space.colPad)).listRowBackground(on ? Kit.selected : Kit.page).listRowSeparator(.hidden).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
