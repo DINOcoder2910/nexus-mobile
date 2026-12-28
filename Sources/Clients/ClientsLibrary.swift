@@ -14,14 +14,32 @@ enum ClientPage: Hashable, Identifiable {
     /// what each screen of its app is for
     case map(client: String)
     case builds(client: String, person: String?, open: String?)
+    /// how it is going for everyone on it (the Community)
+    case going(client: String)
 
     var id: Self { self }
 
     var client: String {
         switch self {
-        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _), .map(let c), .builds(let c, _, _): return c
+        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _), .map(let c), .builds(let c, _, _), .going(let c): return c
         }
     }
+}
+
+/// A message in someone's chat, by its id in the talk's file (ClientTalkItem).
+struct ClientChatJump: Equatable, Sendable {
+    var client: String
+    var person: String
+    var message: String
+}
+
+/// What an app's page and its side say besides what the list knows.
+struct ClientAppFacts: Equatable, Sendable {
+    var asks: [ClientRequest] = []
+    /// "6 screens, 2 shared parts", when the laptop has made a map
+    var map: String?
+    /// what its project is for (ClientProject)
+    var goal: String?
 }
 
 /// The clients in the data folder, as the laptop writes them (`clients/`, NexusCore `Clients`), read once for the sidebar's count, Go, Home
@@ -39,8 +57,13 @@ final class ClientsLibrary {
     private(set) var version = 0
     /// a page asked for from outside the place (a notice, Home)
     var ask: ClientPage?
+    /// a message to open a chat at (find): the chat's page goes there once, marks it and takes this away
+    var jump: ClientChatJump?
     /// what he is typing, in each draft and in a new reply, kept on this device until it is saved: a sync or another page never loses it
     private var typing: [String: String] = [:]
+
+    /// what an open app's page says besides the list, by client: kept, so coming back to it shows at once
+    private(set) var apps: [String: ClientAppFacts] = [:]
 
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var round = 0
@@ -81,6 +104,17 @@ final class ClientsLibrary {
         guard FileManager.default.fileExists(atPath: dir.path) else { return (ClientList(), nil) }
         do { _ = try FileManager.default.contentsOfDirectory(atPath: dir.path) } catch { return (ClientList(), error.localizedDescription) }
         return (Clients.all(in: data), nil)
+    }
+
+    /// Reads what an app's page needs: its open requests, its map and its project's goal.
+    func loadApp(_ id: String, _ store: NexusStore) async {
+        guard let c = list?[id] else { return }
+        let data = store.folder, project = ClientProject.of(c, in: store.snapshot)?.folder
+        let got = await Task.detached(priority: .userInitiated) {
+            ClientAppFacts(asks: Clients.requests(of: id, in: data)?.openFirst ?? [],
+                           map: Clients.map(of: id, in: data)?.words, goal: project.flatMap { DataFolder.text(data, $0 + "/workstream.yaml") }.flatMap { Projects.standing($0).goal })
+        }.value
+        if !Task.isCancelled, apps[id] != got { apps[id] = got }
     }
 
     // MARK: what he is typing

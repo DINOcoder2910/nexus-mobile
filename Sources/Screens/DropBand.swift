@@ -15,7 +15,10 @@ struct DropBand<Choices: View>: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var width: CGFloat = 0
 
-    private var stacked: Bool { width > 0 ? width < 640 : Device.isPhone }
+    /// on an iPhone and in a slim window the places stand over this device
+    private var stacked: Bool { width > 0 ? width < (Device.isPhone ? 640 : 440) : Device.isPhone }
+    /// beside a picked file: the same line and height, so the rows under it stay where they were, with everything on it smaller
+    private var tight: Bool { !stacked && width < 640 }
     private var tall: CGFloat { stacked ? 336 : 250 }
     private var hub: (x: Double, y: Double) { DropMap.hub(stacked: stacked) }
     private var records: [DropItem] { items.compactMap(\.record) }
@@ -68,9 +71,9 @@ struct DropBand<Choices: View>: View {
     /// a device's own picture stands on one line with the others', its name and what it sent under it
     private func device(_ s: DropMap.Standing) -> some View {
         let foot: CGFloat = stacked ? 70 : 168
-        let across: CGFloat = stacked ? width * 0.31 : 120
+        let across: CGFloat = stacked ? width * 0.31 : tight ? width * 0.165 : 120
         return VStack(spacing: 8) {
-            DropDevice(shape: s.place.shape, small: stacked, news: s.news > 0).frame(height: foot, alignment: .bottom)
+            DropDevice(shape: s.place.shape, small: stacked || tight, news: s.news > 0).frame(height: foot, alignment: .bottom)
             VStack(spacing: 1) {
                 Text(s.place.name).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
                 Text(words(s)).font(.nx(.footnote, s.news > 0 ? .semibold : .regular)).foregroundStyle(s.news > 0 ? Theme.accent : Kit.muted)
@@ -112,7 +115,7 @@ struct DropBand<Choices: View>: View {
 
     /// this device: an iPad on its side with room, else the top of the device rising from the band's foot
     private var here: some View {
-        let w: CGFloat = stacked ? min(220, width * 0.56) : 244
+        let w: CGFloat = stacked ? min(220, width * 0.56) : tight ? width * 0.29 : 244
         let top: CGFloat = stacked ? 186 : 16
         let h: CGFloat = stacked ? 260 : 152
         return VStack(spacing: 8) {
@@ -154,7 +157,8 @@ struct DropBand<Choices: View>: View {
         Menu { choices() } label: {
             Label("Choose", systemImage: "plus")
                 .font(.nx(.callout, .semibold)).foregroundStyle(Kit.onAccent)
-                .padding(.horizontal, 18).frame(minHeight: 44)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, tight ? 10 : 18).frame(minHeight: 44)
                 .background(Theme.accent, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
                 .contentShape(Rectangle())
         }
@@ -250,7 +254,7 @@ struct DropPic: View {
         }
     }
 
-    nonisolated static func firstPage(_ u: URL) -> UIImage? {
-        PDFDocument(url: u)?.page(at: 0)?.thumbnail(of: CGSize(width: 160, height: 220), for: .cropBox)
+    nonisolated static func firstPage(_ u: URL, side: CGFloat = 220) -> UIImage? {
+        PDFDocument(url: u)?.page(at: 0)?.thumbnail(of: CGSize(width: side, height: side), for: .cropBox)
     }
 }

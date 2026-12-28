@@ -1423,12 +1423,12 @@ enum TestHooks {
     static var clientsHub: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestClients") }
     @MainActor private static var clientsHubAsked = false
     /// `-NexusTestHubAway`: the G14 can't be reached the first time.
-    @MainActor static func clientsHubAnswer(_ route: String) throws -> JSONValue {
+    @MainActor static func clientsHubAnswer(_ route: String, who: String? = nil) throws -> JSONValue {
         if !clientsHubAsked, ProcessInfo.processInfo.arguments.contains("-NexusTestHubAway") {
             clientsHubAsked = true
             throw HubAsk.Failure(kind: "unreachable", words: "away")
         }
-        return ClientsSample.hub(route, now: Date())
+        return ClientsSample.hub(route, who: who, now: Date())
     }
 
     /// `-NexusTestClients` (UITests/ClientsTests): sample data, with an invented client as the laptop writes one (NexusCore ClientsSample):
@@ -1452,6 +1452,20 @@ enum TestHooks {
         // `-NexusTestClientsTry`: a try-out in each state and the map of the app
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsTry") {
             files.merge(ClientsSample.tryoutFiles(now: now)) { _, b in b }
+        }
+        // Northgate's own project; `-NexusTestClientsNoProject`: none yet
+        try? fm.removeItem(at: store.folder.appendingPathComponent("projects/" + ClientsSample.client))
+        if !ProcessInfo.processInfo.arguments.contains("-NexusTestClientsNoProject"), !ProcessInfo.processInfo.arguments.contains("-NexusTestClientsApp") {
+            files.merge(ClientsSample.project(today: store.today)) { a, _ in a }
+        }
+        // `-NexusTestClientsReady`: the version that is ready, alone
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsReady") {
+            let ready = "\(Clients.folder)/\(ClientsSample.client)/ready.json"
+            files[ready] = ClientsSample.appFiles(now: now, today: store.today, tomorrow: store.today)[ready]
+        }
+        // `-NexusTestClientsApp`: a version that is ready, Northgate's project with two tasks, and an app with eight people
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsApp") {
+            files.merge(ClientsSample.appFiles(now: now, today: store.today, tomorrow: Days.add(store.today, 1))) { _, b in b }
         }
         for (path, text) in files {
             let url = store.folder.appendingPathComponent(path)
@@ -1487,7 +1501,7 @@ enum TestHooks {
             try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? png.write(to: url)
         }
-        SharedBackend.shared.changed([Clients.folder])
+        SharedBackend.shared.changed(nil)
         store.reload()
     }
 

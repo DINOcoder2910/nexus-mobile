@@ -162,6 +162,30 @@ struct SubjectPage: View {
 
     // MARK: Overview
 
+    /// a client's project: the row back to the client, in Clients' own columns on the iPad, on top of this page on the iPhone
+    @ViewBuilder private func clientRow(_ w: Workstream) -> some View {
+        if let c = ClientProject.client(of: w, among: ClientsLibrary.shared.clients, in: store.snapshot) {
+            Button {
+                if size == .regular { ClientsLibrary.shared.ask = .overview(client: c.id); go(.clients) } else { go(.client(c.id)) }
+            } label: {
+                HStack(spacing: 12) {
+                    ClientTile(client: c)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.name).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
+                        Text("Its people, requests and updates").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("subject-client")
+        }
+    }
+
     private func overview(_ w: Workstream) -> some View {
         ScrollView {
             if w.kind == "person" {
@@ -171,6 +195,7 @@ struct SubjectPage: View {
                 // questions and messages on the right, above the notebooks and decisions (the laptop's project page does the same)
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) {
+                        clientRow(w)
                         courseraPart(w)
                         project(w, .main)
                         if w.kind == "class" { asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { asks(w); nextUp(w); studyCard(w); spanishCard(w) }
@@ -187,6 +212,7 @@ struct SubjectPage: View {
                 .padding(.bottom, 28)
             } else {
                 VStack(alignment: .leading, spacing: 22) {
+                    clientRow(w)
                     courseraPart(w)
                     project(w)
                     if w.kind == "class" {

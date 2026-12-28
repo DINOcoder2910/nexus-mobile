@@ -1668,22 +1668,61 @@
     "presses": 1,
     "links": [
      {
-      "to": "page/ClientPageView",
-      "label": "Client Page"
-     },
-     {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
      },
      {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
+    ],
+    "from": [
+     "screen/subject"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/client",
+    "label": "Client",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Client"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Clients/ClientOverviewView.swift"
+    ]
    },
    {
     "id": "screen/subject",
@@ -1710,6 +1749,14 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/clients",
+      "label": ""
+     },
+     {
+      "to": "screen/client",
+      "label": ""
      },
      {
       "to": "screen/browser",
@@ -5814,6 +5861,27 @@
     ]
    },
    {
+    "id": "page/ClientAccessSheet",
+    "label": "Client Access (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Access"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ClientFeaturePage",
+     "page/ClientPageView",
+     "screen/client",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientAccessView.swift"
+    ]
+   },
+   {
     "id": "page/ClientPageView",
     "label": "Clients › Client Page",
     "group": "Opened from a page",
@@ -5832,34 +5900,19 @@
      {
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "from": [
      "page/ClientFeaturePage",
+     "screen/client",
      "screen/clients"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
-    ]
-   },
-   {
-    "id": "page/ClientAccessSheet",
-    "label": "Client Access (over Clients)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Clients",
-     "Client Access"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/ClientFeaturePage",
-     "page/ClientPageView",
-     "screen/clients"
-    ],
-    "files": [
-     "Sources/Clients/ClientAccessView.swift"
     ]
    },
    {
@@ -5881,6 +5934,10 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "from": [
@@ -5889,6 +5946,27 @@
     ],
     "files": [
      "Sources/Clients/ClientFeatureView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientSendUpdateSheet",
+    "label": "Client Send Update (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Send Update"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ClientFeaturePage",
+     "page/ClientPageView",
+     "screen/client",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientSends.swift"
     ]
    },
    {
@@ -8914,22 +8992,62 @@
     "presses": 2,
     "links": [
      {
-      "to": "page/ClientPageView",
-      "label": "Client Page"
-     },
-     {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
      },
      {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
+    ],
+    "from": [
+     "screen/subject"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/client",
+    "label": "Client",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Client"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Clients/ClientOverviewView.swift"
+    ]
    },
    {
     "id": "screen/subject",
@@ -8957,6 +9075,14 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/clients",
+      "label": ""
+     },
+     {
+      "to": "screen/client",
+      "label": ""
      },
      {
       "to": "screen/browser",
@@ -13122,6 +13248,28 @@
     ]
    },
    {
+    "id": "page/ClientAccessSheet",
+    "label": "Client Access (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Access"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClientFeaturePage",
+     "page/ClientPageView",
+     "screen/client",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientAccessView.swift"
+    ]
+   },
+   {
     "id": "page/ClientPageView",
     "label": "Clients › Client Page",
     "group": "Opened from a page",
@@ -13141,35 +13289,19 @@
      {
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "from": [
      "page/ClientFeaturePage",
+     "screen/client",
      "screen/clients"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
-    ]
-   },
-   {
-    "id": "page/ClientAccessSheet",
-    "label": "Client Access (over Clients)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Clients",
-     "Client Access"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/ClientFeaturePage",
-     "page/ClientPageView",
-     "screen/clients"
-    ],
-    "files": [
-     "Sources/Clients/ClientAccessView.swift"
     ]
    },
    {
@@ -13192,6 +13324,10 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "from": [
@@ -13200,6 +13336,28 @@
     ],
     "files": [
      "Sources/Clients/ClientFeatureView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientSendUpdateSheet",
+    "label": "Client Send Update (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Send Update"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClientFeaturePage",
+     "page/ClientPageView",
+     "screen/client",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientSends.swift"
     ]
    },
    {

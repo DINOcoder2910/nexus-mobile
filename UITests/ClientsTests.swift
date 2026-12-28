@@ -1,10 +1,12 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift, NC/ClientsTryout.swift, NC/ClientsMap.swift, NC/ClientsBuilds.swift, Sources/Screens/YourDay.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsActivity.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift, NC/ClientsTryout.swift, NC/ClientsMap.swift, NC/ClientsBuilds.swift, NC/ClientsReady.swift, NC/ClientsProject.swift, NC/ClientsColours.swift, Sources/Screens/YourDay.swift
 import XCTest
 import UIKit
 
+// covers: NC/ClientsActivityWords.swift, NC/ClientsSittings.swift, NC/ClientsLessons.swift, NC/ClientsKnown.swift, NC/ClientsPersonSide.swift
+
 /// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a client's overview, a person's talk, several
-/// drafts (opened, edited, reverted, put away and put back), a new reply, what two co-developers built (looked at, a change's code, who is starting), a request opened in place and its chat, the updates. Nothing here can go to a client: the page
-/// has no Send. Screenshots are "clients-…" (iPad) and "phone-clients-…" (iPhone), in light and dark.
+/// drafts (opened, edited, reverted, put away and put back), a new reply, what two co-developers built (looked at, a change's code, who is starting), a request opened in place and its chat, the updates. Unpaired, nothing here can go to a client: the page
+/// has no Send. Paired (the simulator's stand-in laptop), he sends, ships and posts, and reads why one was refused. Screenshots are "clients-…" (iPad) and "phone-clients-…" (iPhone), in light and dark.
 class ClientsTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -186,7 +188,7 @@ class ClientsTests: XCTestCase {
         // Back is the overview again, then the list
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(button("client-overview-person-ravi").waitForExistence(timeout: 8), "Back didn't bring the overview")
-        reach(button("client-overview-updates"))
+        reachInSide(button("client-overview-updates"))
         press("client-overview-updates", "no Updates in the overview")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-version").firstMatch.waitForExistence(timeout: 10), "the updates didn't open")
     }
@@ -196,15 +198,68 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
         XCTAssertTrue(button("client-overview-person-ravi").exists, "Ravi isn't in the overview")
         shot("11-overview")
-        // under the people, below the iPhone's screen: a row off it isn't in the tree
-        for (row, what) in [("requests", "Requests"), ("access", "Invitations"), ("updates", "Updates")] {
+        // beside the page or behind its button on the iPad, under the people on the iPhone
+        for (row, what) in [("requests", "Requests"), ("updates", "Updates"), ("access", "Invitations")] {
             let r = button("client-overview-" + row)
-            reach(r)
-            XCTAssertTrue(r.exists, "no \(what) in the overview")
+            if row != "requests" { reachInSide(r) }
+            XCTAssertTrue(r.waitForExistence(timeout: 5), "no \(what) in the overview")
         }
         if phone { shot("11-overview-lower") }
+        let close = button("page-side-close")
+        if close.exists { close.tap() }
         let asha = button("client-overview-person-asha")
-        for _ in 0..<4 where !(asha.exists && asha.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeDown() }
+        for _ in 0..<6 where !(asha.exists && asha.isHittable) { page(up: false) }
+    }
+
+    /// A row of what stands beside an app's page: a wide iPad has it at the right, a narrower one behind "Updates and more", the iPhone under
+    /// the page.
+    private func reachInSide(_ e: XCUIElement) {
+        let more = button("page-side-open"), side = piece("page-side")
+        if !phone, more.exists, !side.exists { more.tap(); _ = side.waitForExistence(timeout: 5) }
+        let w = app.windows.firstMatch
+        let x: CGFloat = phone || !side.exists ? 0.5 : side.frame.midX / w.frame.width
+        reachClear(e, x: x)
+    }
+
+    /// Its own project beside its page: a task ticked there, and the project's own page.
+    func testItsProject() {
+        launch(dark: false)
+        openClients()
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        let task = app.staticTexts["Ask which columns the Excel file needs"].firstMatch
+        reachInSide(task)
+        XCTAssertTrue(task.exists, "the project's task isn't beside its page")
+        XCTAssertFalse(button("client-project-start").exists, "it offers to start a project it has")
+        shot("20-its-project")
+        let close = button("page-side-close")
+        if close.exists { close.tap() }
+        let opens = button("client-project-page")
+        for _ in 0..<8 where !(opens.exists && opens.isHittable) { page(up: false) }
+        opens.tap()
+        XCTAssertTrue(piece("project-standing").waitForExistence(timeout: 12), "the project's page didn't open")
+        shot("23-project-page")
+    }
+
+    /// A client without a project: one quiet row starts it.
+    func testStartingItsProject() {
+        launch(dark: true, ["-NexusTestClientsNoProject"])
+        openClients()
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        XCTAssertFalse(button("client-project-page").exists, "it has a project already")
+        let start = button("client-project-start")
+        reachInSide(start)
+        XCTAssertTrue(start.exists, "no row to start its project")
+        shot("25-no-project")
+        start.tap()
+        XCTAssertTrue(start.waitForNonExistence(timeout: 12), "the project didn't start")
+        let close = button("page-side-close")
+        if close.exists { close.tap() }
+        let opens = button("client-project-page")
+        for _ in 0..<8 where !opens.exists { page(up: false) }
+        XCTAssertTrue(opens.waitForExistence(timeout: 8), "its page doesn't lead to the project")
+        shot("26-started")
     }
 
     /// The map of the app: a card for each screen, a piece opened, the shared parts, and a screen's open request.
@@ -229,9 +284,9 @@ class ClientsTests: XCTestCase {
         press("client-name-northgate", "the client's name isn't a button")
         XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
         let row = button("client-overview-map")
-        reachClear(row)
-        XCTAssertTrue(row.label.contains("6 screens, 2 shared parts"), "the row doesn't say what the map has: \(row.label)")
         shot("40-overview-map")
+        reachInSide(row)
+        XCTAssertTrue(row.label.contains("6 screens, 2 shared parts"), "the row doesn't say what the map has: \(row.label)")
         row.tap()
         XCTAssertTrue(piece("client-map-screen-orders").waitForExistence(timeout: 10), "the map didn't open")
         XCTAssertTrue(words("Asha asked for it").exists, "it doesn't say who asked for Orders")
@@ -311,6 +366,8 @@ class ClientsTests: XCTestCase {
         launch(dark: false, ["-NexusTestClientsBoard"])
         openClients("mila")
         press("client-name-community", "Nexus Community isn't in the list")
+        XCTAssertTrue(piece("client-overview").waitForExistence(timeout: 10), "its page didn't open")
+        reachInSide(button("client-overview-board"))
         XCTAssertTrue(button("client-overview-board").waitForExistence(timeout: 10), "no Board in the overview")
         shot("20-community")
         button("client-overview-board").tap()
@@ -353,14 +410,14 @@ class ClientsTests: XCTestCase {
         openClients("mila")
         press("client-person-ines", "Ines isn't in the list")
         XCTAssertTrue(app.staticTexts["Nothing said yet"].firstMatch.waitForExistence(timeout: 10), "her page didn't open")
-        let computers = button("client-computers")
-        if computers.waitForExistence(timeout: 4) { computers.tap() }
+        openTheirSide()
         XCTAssertTrue(app.staticTexts["client-person-beta"].firstMatch.waitForExistence(timeout: 8), "it doesn't say she has beta updates")
         XCTAssertTrue(piece("client-person-vote").exists, "what she voted for isn't there")
         shot("26-person")
     }
 
-    /// When someone uses Nexus and how much: the G14 away at first, all of Nexus, a day opened, then the course and a day of it.
+    /// When someone uses Nexus and how much: the G14 away at first, all of Nexus with its newest day open, earlier days and what they use, then the
+    /// course: its card, a lesson opened, and its days.
     func testActivity() {
         launch(dark: false, ["-NexusTestClientsBoard", "-NexusTestHubAway"])
         activity(away: true)
@@ -371,30 +428,43 @@ class ClientsTests: XCTestCase {
         activity(away: false)
     }
 
-    private func activity(away: Bool) {
-        openClients("mila")
-        press("client-person-mila", "Mila isn't in the list")
-        // a wide window has it beside the talk
-        let computers = button("client-computers")
-        if computers.waitForExistence(timeout: 6) { computers.tap() }
-        XCTAssertTrue(piece("client-activity").waitForExistence(timeout: 10), "no Activity on her page")
-        if away {
-            XCTAssertTrue(piece("client-activity-problem").waitForExistence(timeout: 10), "it doesn't say the G14 is away")
-            shot("30-activity-away")
-            press("client-activity-again", "no Try again")
-        }
-        let last = app.staticTexts["client-activity-last"].firstMatch
-        XCTAssertTrue(last.waitForExistence(timeout: 10), "it doesn't say when she was here last")
-        XCTAssertTrue(last.label.hasPrefix("Last here yesterday, 4:00 to 4:50 PM"), last.label)
-        shot("31-activity")
-        openDay("1 hour 15 minutes")
-        XCTAssertTrue(did("Planner").waitForExistence(timeout: 5), "the day doesn't say which screens")
-        shot("32-activity-day")
+    /// Someone whose app is from before it told the days: one quiet line, never an empty page.
+    func testActivityNotKnownYet() {
+        launch(dark: false, ["-NexusTestClientsBoard"])
+        openActivity("tomas")
+        let known = piece("client-activity-known")
+        XCTAssertTrue(known.waitForExistence(timeout: 10), "it doesn't say what isn't known")
+        XCTAssertTrue(known.label.contains("2 of 10 topics done in the 10-hour intro to physics. When they use Nexus shows here once"), known.label)
+        XCTAssertFalse(piece("client-activity-empty").exists)
+        shot("37-activity-known")
+        openCourse()
+        XCTAssertTrue(known.waitForExistence(timeout: 5), "the course doesn't say what isn't known")
+        XCTAssertTrue(known.label.contains("When each lesson was done shows here once"), known.label)
+        shot("38-activity-known-course")
+    }
 
-        // the course: beside All of Nexus, or in its menu where the column is narrow
+    /// What stands beside a chat: a sheet on the iPhone, behind its button on a narrower iPad.
+    private func openTheirSide() {
+        if phone { return press("client-computers", "no Computers button on the chat") }
+        let more = button("page-side-open")
+        if !piece("page-side").waitForExistence(timeout: 4), more.exists { more.tap() }
+        XCTAssertTrue(piece("page-side").waitForExistence(timeout: 8), "nothing stands beside the chat")
+    }
+
+    private func openActivity(_ person: String) {
+        openClients(person)
+        press("client-person-\(person)", "\(person) isn't in the list")
+        openTheirSide()
+        XCTAssertTrue(piece("client-person-used").waitForExistence(timeout: 10), "what they use isn't beside their chat")
+        press("client-person-use", "no way to when they use it")
+        XCTAssertTrue(piece("client-activity").waitForExistence(timeout: 10), "no Activity on their page")
+    }
+
+    /// the course: beside All of Nexus, or in its menu where the column is narrow
+    private func openCourse() {
         let name = "10-hour intro to physics"
         let choice = piece("client-activity-choice")
-        for _ in 0..<8 where !(choice.exists && choice.isHittable) { drag(up: false) }
+        for _ in 0..<14 where !(choice.exists && choice.isHittable) { drag(up: false) }
         let segment = app.segmentedControls.buttons[name].firstMatch
         if segment.exists { segment.tap() } else {
             choice.tap()
@@ -402,24 +472,65 @@ class ClientsTests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 5), "the course isn't in the menu")
             row.tap()
         }
-        XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8), "the course's card isn't after its days")
-        XCTAssertTrue(last.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.label)
-        shot("33-activity-course")
-        openDay("21 minutes")
-        XCTAssertTrue(did("Constant acceleration").waitForExistence(timeout: 5), "the day doesn't say which lessons")
-        shot("34-activity-course-day")
+        XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8), "the course's card isn't there")
     }
 
-    private func did(_ words: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: "client-activity-did").matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    private func activity(away: Bool) {
+        openActivity("mila")
+        if away {
+            XCTAssertTrue(piece("client-activity-problem").waitForExistence(timeout: 10), "it doesn't say the G14 is away")
+            shot("30-activity-away")
+            press("client-activity-again", "no Try again")
+        }
+        // (with the G14 away her course's days are there already, under another time)
+        let last = app.staticTexts.matching(identifier: "client-activity-last")
+        XCTAssertTrue(last.matching(NSPredicate(format: "label BEGINSWITH %@", "Last here yesterday, 4:38 to 5:21 PM")).firstMatch.waitForExistence(timeout: 10), "it doesn't say when she was here last")
+        XCTAssertTrue(activityPart("client-activity-fact", "Usually on").exists, "it doesn't say when she is usually on")
+        XCTAssertFalse(piece("client-activity-known").exists, "nothing is missing")
+        shot("31-activity")
+        // the newest day is open
+        let lesson = activityPart("client-activity-line", "Constant acceleration")
+        XCTAssertTrue(lesson.waitForExistence(timeout: 5), "the day doesn't say which lesson she worked on")
+        scroll(to: lesson)
+        XCTAssertTrue(activityPart("client-activity-line", "Planner").label.contains("4 tasks ticked"), "nor what she did where")
+        shot("32-activity-day")
+        let earlier = button("client-activity-earlier")
+        scroll(to: earlier)
+        let days = app.buttons.matching(identifier: "client-activity-day"), before = days.count
+        earlier.tap()
+        XCTAssertTrue(gone(earlier), "there are more days still")
+        XCTAssertGreaterThan(days.count, before, "no earlier day came")
+        scroll(to: piece("client-activity-action"))
+        XCTAssertTrue(activityPart("client-activity-place", "10-hour intro to physics").exists, "the course isn't among what she uses")
+        shot("33-activity-uses")
+
+        openCourse()
+        XCTAssertTrue(activityPart("client-activity-fact", "Last worked on").exists, "it doesn't say when she worked on it last")
+        shot("34-activity-course")
+        let graphs = activityPart("client-course-lesson", "Motion as graphs")
+        scroll(to: graphs)
+        XCTAssertTrue(graphs.label.contains("8:27 PM"), graphs.label)
+        graphs.tap()
+        XCTAssertTrue(piece("client-course-sat").waitForExistence(timeout: 5), "the lesson doesn't open on each time")
+        shot("35-activity-lesson")
+        let own = activityPart("client-activity-line", "Constant acceleration")
+        scroll(to: own)
+        XCTAssertTrue(last.firstMatch.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.firstMatch.label)
+        shot("36-activity-course-day")
     }
 
-    private func openDay(_ words: String) {
-        let day = app.buttons.matching(identifier: "client-activity-day").matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-        XCTAssertTrue(day.waitForExistence(timeout: 5), "no day of \(words)")
+    private func activityPart(_ id: String, _ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    private func gone(_ e: XCUIElement) -> Bool {
+        XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: e)], timeout: 5) == .completed
+    }
+
+    private func scroll(to e: XCUIElement) {
         let w = app.windows.firstMatch
-        for _ in 0..<8 where !(day.isHittable && day.frame.maxY < w.frame.maxY - 60) { drag(up: true) }
-        day.tap()
+        for _ in 0..<14 where !(e.exists && e.isHittable && e.frame.maxY < w.frame.maxY - 80) { drag(up: true) }
+        XCTAssertTrue(e.exists && e.isHittable, "can't scroll to \(e)")
     }
 
     /// Scrolls what Activity is in: the sheet, or the column at the right of a wide window.
@@ -533,6 +644,106 @@ class ClientsTests: XCTestCase {
         shot("27-refused")
         press("client-press-read", "no OK")
         XCTAssertFalse(words("Changed on the laptop since").waitForExistence(timeout: 2), "it stays after OK")
+    }
+
+    // MARK: sending and shipping from here
+
+    /// Paired, and back at the list.
+    private func paired(_ row: String = "client-requests-northgate") {
+        openClients()
+        pair()
+        if !button(row).waitForExistence(timeout: 3) || !button(row).isHittable { back() }
+    }
+
+    /// A menu's choice: its row is found by its words.
+    private func choose(_ words: String, in menu: String) {
+        reachClear(button(menu))
+        press(menu, "no \(menu)")
+        let row = app.buttons[words].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no \(words) in the menu")
+        row.tap()
+    }
+
+    /// A reply goes, waits for the laptop, and is in the talk once; a draft goes too. Ravi's is refused, and his words are back to edit.
+    func testSendAReply() {
+        launch(dark: false)
+        paired("client-person-asha")
+        openAsha()
+        let box = piece("client-reply")
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "no reply box")
+        XCTAssertTrue(button("client-draft-send").waitForExistence(timeout: 5), "no Send on the draft")
+        box.tap()
+        app.typeText("It is on its way")
+        shot("30-reply")
+        press("client-reply-send", "no Send on the reply")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 5), "it doesn't wait for the laptop")
+        shot("31-sending")
+        XCTAssertTrue(piece("client-press-waits").waitForNonExistence(timeout: 15), "the laptop's answer didn't come through")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "It is on its way")).count, 1, "the message shows once")
+        shot("32-sent")
+        reachClear(button("client-draft-send"))
+        press("client-draft-send", "no Send on the draft")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 5), "the draft doesn't wait for the laptop")
+        XCTAssertTrue(piece("client-press-waits").waitForNonExistence(timeout: 15), "the draft wasn't sent")
+        back()
+        press("client-person-ravi", "Ravi isn't in the list")
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "no reply box for Ravi")
+        box.tap()
+        app.typeText("Bigger text comes next week")
+        press("client-reply-send", "no Send on the reply to Ravi")
+        XCTAssertTrue(words("can't take messages yet").waitForExistence(timeout: 15), "it doesn't say why it was refused")
+        shot("33-refused")
+        press("client-press-again-words", "no Edit again")
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "no reply box after Edit again")
+        XCTAssertEqual(box.value as? String, "Bigger text comes next week", "his words aren't back")
+        shot("34-back-to-edit")
+    }
+
+    /// A fix ships after a line that says what it does; one that is stuck starts again.
+    func testShipAFix() {
+        launch(dark: false)
+        paired()
+        press("client-requests-northgate", "no Requests row")
+        press("client-request-ready", "no fix to look at")
+        XCTAssertTrue(piece("client-request-next").waitForExistence(timeout: 8), "it doesn't say what Ship it does")
+        reachClear(button("client-do-ship"))
+        XCTAssertGreaterThanOrEqual(button("client-do-ship").frame.height, 44)
+        shot("35-ship")
+        choose("Ask for a change", in: "client-request-more")
+        XCTAssertTrue(wordsBox("client-change-text", app).waitForExistence(timeout: 8), "nowhere to say what should change")
+        shot("36-change")
+        press("client-change-cancel", "no Cancel")
+        reachClear(button("client-do-ship"))
+        press("client-do-ship", "no Ship it")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 5), "it doesn't wait for the laptop")
+        shot("37-shipping")
+        XCTAssertTrue(button("client-request-shipping").waitForExistence(timeout: 15), "it isn't shipping")
+        shot("38-shipped")
+    }
+
+    /// A ready version goes to everyone, with the title he changed; then he stops one that went.
+    func testSendAnUpdate() {
+        launch(dark: true, ["-NexusTestClientsReady"])
+        paired("client-updates-northgate")
+        press("client-updates-northgate", "no Updates row")
+        XCTAssertTrue(piece("client-ready").waitForExistence(timeout: 10), "nothing ready to send")
+        shot("39-ready")
+        press("client-ready-send", "no Send on the ready version")
+        let title = app.textFields["client-send-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 8), "the sheet didn't open")
+        XCTAssertEqual(piece("client-send-summary").label, "1.4.0 for Mac and Windows goes to everyone with Northgate Orders.")
+        shot("40-send-update")
+        press("client-to-everyone", "no Everyone")
+        XCTAssertFalse(button("client-send-go").isEnabled, "it can go to nobody")
+        press("client-to-asha", "Asha can't be picked")
+        XCTAssertTrue(piece("client-send-summary").label.contains("goes to Asha"), piece("client-send-summary").label)
+        press("client-send-go", "no Send the update")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 8), "it doesn't wait for the laptop")
+        shot("41-update-waits")
+        XCTAssertTrue(piece("client-ready").waitForNonExistence(timeout: 15), "it is still there to send")
+        shot("42-update-sent")
+        choose("Stop offering", in: "client-version-more-macos")
+        XCTAssertTrue(words("Taken back").waitForExistence(timeout: 15), "the offer didn't stop")
     }
 
     private func piece(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
@@ -769,20 +980,16 @@ class ClientsTests: XCTestCase {
         reachClear(chat)
         press("client-open-chat", "no Open the chat")
         XCTAssertTrue(app.staticTexts["Could the orders also go out to Excel?"].firstMatch.waitForExistence(timeout: 12), "the chat didn't open")
-        // a wide window has the computers beside the talk
-        let computers = button("client-computers")
-        if computers.waitForExistence(timeout: 4) {
-            computers.tap()
-            let done = button("client-computers-done")
-            XCTAssertTrue(done.waitForExistence(timeout: 8), "the computers didn't open")
-            XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 5), "her course doesn't show")
-            shot("6-computers")
-            reachInSheet(button("client-course-each"))
-            press("client-course-each", "no Each lesson")
-            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-course-lesson").firstMatch.waitForExistence(timeout: 5), "the lessons didn't open")
-            shot("12-lessons")
-            done.tap()
-        }
+        openTheirSide()
+        XCTAssertTrue(piece("client-computer").waitForExistence(timeout: 8), "her computers didn't open")
+        shot("6-computers")
+        press("client-person-use", "no way to her course")
+        XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 8), "her course doesn't show")
+        reachInSheet(piece("client-course-lesson"))
+        XCTAssertTrue(piece("client-course-lesson").waitForExistence(timeout: 5), "her lessons don't show")
+        shot("12-lessons")
+        press("client-activity-done", "no Done on her course")
+        if phone { press("client-computers-done", "no Done on her computers") }
         back()
         press("client-updates-northgate", "no Updates row")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-version").firstMatch.waitForExistence(timeout: 10), "no version listed")

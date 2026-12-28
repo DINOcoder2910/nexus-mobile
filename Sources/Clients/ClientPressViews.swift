@@ -40,7 +40,7 @@ struct PressPairRow: View {
         case .paired: return "Your laptop does what you ask for here"
         case .asked: return "Waiting for your laptop"
         case .removed: return "Your laptop removed it. Pair it again to make changes here."
-        case nil: return "Make codes, let people in and end access from here"
+        case nil: return "Send, ship, make codes and let people in from here"
         }
     }
 }
@@ -48,20 +48,31 @@ struct PressPairRow: View {
 /// What the laptop said no to, until he has read it.
 struct PressFailedRow: View {
     let press: ClientPressed
+    /// puts his words back where he wrote them
+    var again: (() -> Void)?
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.soon).frame(width: 40)
             VStack(alignment: .leading, spacing: 3) {
                 Text(press.words).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
                 Text(why).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                if let said { Text(said).font(.nx(.subheadline)).foregroundStyle(Kit.ink) }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("client-press-failed")
             Spacer(minLength: 4)
-            Button("OK") { ClientPresses.shared.markRead(press.id) }.softButton().accessibilityIdentifier("client-press-read")
+            if let again {
+                PressButton("Edit again", id: "client-press-again-words", action: again)
+            } else {
+                Button("OK") { ClientPresses.shared.markRead(press.id) }.softButton().accessibilityIdentifier("client-press-read")
+            }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
+    }
+    private var said: String? {
+        let parts: [String] = [press.title, press.text].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
     private var why: String {
         if press.state == .late { return "Your laptop didn't answer within 7 days, so it won't be done now. Ask again if you still want it." }
@@ -131,7 +142,7 @@ struct PressPairView: View {
     @ViewBuilder private var scan: some View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
-                Text("On your laptop, open a client's Invitations (or Codes and versions) and press **Pair a device**. Point this \(Device.name) at the code it shows.")
+                Text("On your laptop, open a client's Invitations (or Codes and access) and press **Pair a device**. Point this \(Device.name) at the code it shows.")
                     .font(.nx(.body)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
                 PressScanner(on: !working) { found($0) }
                     .frame(maxWidth: .infinity).frame(height: 320)

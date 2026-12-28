@@ -557,6 +557,7 @@ public enum ContentMode { case fit, fill }
 public struct PresentationAdaptation { public static let popover = Self(), sheet = Self(), none = Self() }
 public struct TextSelectabilityX { public static let enabled = Self(), disabled = Self() }
 public struct TextInputAutocapitalization { public static let never = Self(), sentences = Self(), words = Self(), characters = Self() }
+@MainActor @preconcurrency @propertyWrapper public struct UIApplicationDelegateAdaptor<D: NSObject & UIApplicationDelegate>: DynamicProperty { public init(_ t: D.Type = D.self) {}; public var wrappedValue: D { fatalError() } }
 @MainActor @preconcurrency public protocol App { associatedtype Body: Scene; @SceneBuilder var body: Body { get }; init() }
 extension App { public static func main() {} }
 @MainActor @preconcurrency public protocol Scene { associatedtype Body: Scene; @SceneBuilder var body: Body { get } }
