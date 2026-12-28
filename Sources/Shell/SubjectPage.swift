@@ -174,7 +174,7 @@ struct SubjectPage: View {
     private func part(_ w: Workstream) -> some View {
         switch tab.wrappedValue {
         case .overview: home(w)
-        case .tasks: WorkstreamView(workstreamId: w.id, inPage: true)
+        case .tasks: if isClass(w) { ClassTasks(workstream: w) } else { WorkstreamView(workstreamId: w.id, inPage: true) }
         case .tests: projectTab("project-tests") { TestLogSection(workstream: w) }
         case .queries: projectTab("project-queries") { QueriesCard(project: w.id) }
         case .notebooks: if isClass(w) { ClassNotebooks(workstream: w, notebooks: notebooks, actions: actions) } else { notebooksTab(w) }
@@ -227,11 +227,18 @@ struct SubjectPage: View {
         if course != now { course = now }
     }
 
-    /// A class's bar: Start studying on Home and Study (Tasks, Notebooks and Files bring their own), the rest in ⋯.
+    /// A class's bar: Start studying on Home and Study, New task on Tasks (Notebooks and Files bring their own), the rest in ⋯.
     @ViewBuilder
     private func classBar(_ w: Workstream) -> some View {
         if lib.study(w.id) != nil && !Self.isOff(w.id, .study) && (tab.wrappedValue == .overview || tab.wrappedValue == .study) {
             ClassStartButton(workstreamId: w.id)
+        }
+        if tab.wrappedValue == .tasks && store.snapshot.readOnlyReason == nil {
+            Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: {
+                if Device.isPhone { Label("New task", systemImage: "plus") } else { Label("New task", systemImage: "plus").labelStyle(.titleAndIcon) }
+            }
+            .buttonStyle(.kitPrimary)
+            .accessibilityIdentifier("class-new-task")
         }
     }
 

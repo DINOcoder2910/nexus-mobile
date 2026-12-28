@@ -280,7 +280,7 @@ private struct ClassLatest: View {
     private func line(_ items: [ClassPages.Item]) -> some View {
         HStack(alignment: .top, spacing: Self.gap) {
             ForEach(items) { i in
-                ClassTile(item: i, actions: actions) { opened = $0 }
+                ClassTile(item: i, actions: actions, tint: store.color(workstream: workstream.id)) { opened = $0 }
                     .frame(maxWidth: .infinity)
             }
             // (a few stay the size of many)
