@@ -385,7 +385,9 @@ final class NexusStore {
     func setPlan(_ t: NexusTask, _ plan: [PlanEntry]) { perform { try $0.setPlan(t, plan, in: $1) } }
     /// Moves a planned day (the Planner's drag); `from` nil adds the day.
     func move(_ t: NexusTask, from: String?, to: String) { perform { try $0.move(t, from: from, to: to, in: $1) } }
-    /// Several tasks' plans as one step: the evening shutdown's Close the day and its Undo. False when nothing was written.
+    /// Several tasks' plans as one step with one Undo: the evening shutdown's Close the day, the Weekly review's All to tomorrow.
+    /// False when nothing was written.
+    @discardableResult
     func setPlans(_ plans: [(task: NexusTask, plan: [PlanEntry])], message: String) -> Bool {
         perform { try $0.setPlans(plans, in: $1, message: message) }
     }

@@ -1,4 +1,4 @@
-// covers: Sources/Habits/*.swift, Sources/Common/CaptureSheet.swift, Sources/Screens/PhoneLauncher.swift, Sources/Intents/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/{ShutdownSheet,WeeklyReviewSheet,PlanTools}.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
+// covers: Sources/Habits/*.swift, Sources/Common/CaptureSheet.swift, Sources/Screens/PhoneLauncher.swift, Sources/Intents/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/{ShutdownSheet,WeeklyReviewSheet,WeekReviewCard,PlanTools}.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
 import XCTest
 import UIKit
 
@@ -249,7 +249,11 @@ extension HabitsPadTests {
 
         // the report card, in Close the week
         app.buttons["shutdown-review"].firstMatch.tap()
-        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "Close the week didn't open")
+        let cardTab = el("review-tab-card")
+        XCTAssertTrue(cardTab.waitForExistence(timeout: 20), "Close the week didn't open")
+        XCTAssertTrue(el("review-skies").waitForExistence(timeout: 20), "the week isn't read")
+        cardTab.tap()
+        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 10), "the Report card didn't open")
         let card = el("rc-habits")
         reach(card, inside: "review-sum", "the report card has no Habits and sleep")
         XCTAssertTrue(card.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 5), "the report card doesn't list the habit")

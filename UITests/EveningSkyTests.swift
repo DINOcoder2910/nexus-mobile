@@ -137,7 +137,7 @@ class EveningSkyTests: XCTestCase {
     func testTheWeekAsSevenSkies() {
         evening()
         app.buttons["shutdown-review"].firstMatch.tap()
-        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "the Weekly review didn't open")
+        XCTAssertTrue(el("review-skies").waitForExistence(timeout: 20), "the Weekly review didn't open")
         let skies = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'review-sky-2'"))
         XCTAssertEqual(skies.count, 7, "seven skies")
         sleep(1)
