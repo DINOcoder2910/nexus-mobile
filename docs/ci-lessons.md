@@ -6,7 +6,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
-- Run 52296160020 (Dec 28), Macs 1, 3 and 4 of both batches joined: ten tests failed twice. None of the fixes has run on a Mac yet. In the app:
+- Run 52296160020 (Dec 28), Macs 1, 3 and 4 of both batches joined: ten tests failed twice. Run 52361651699 proved (1), (2), (7) and the Inbox's check. In the app:
   (1) WeekReviewTests and WeekReviewPhoneTests testTheWeek "Undo didn't bring the first back", and ChecklistLookTests light and dark "can't reach Write on it": **one real fault, the same Undo bar twice**. The evening shutdown kept its bar while the Weekly review stood over it, and an opened task drew its own without telling the window (`SheetUndoBar` does, a plain `UndoBar()` overlay doesn't). For the task it is proven by the picture `look-checklist-nested`: two bars, the lower one outside the sheet, so `firstMatch`'s × was a tap outside, which closes the task. For the review two bars are proven from the code; that the tap went to the one behind is the likely cause, not seen (the core's own Undo of several moves has a passing test). A sheet with an Undo bar uses `SheetUndoBar`, `covered` for every sheet it opens; the tests now count the bars.
   In the tests:
   (2) TimeTrackingPhoneTests testFocus: proven by where things stood: Turn Study off was under the running timer's pill, whose name opens the task. The kit button of (15) below was a wrong guess. `bringIntoPage` first: `isHittable` says yes under a pill.
