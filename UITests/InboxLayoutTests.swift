@@ -36,6 +36,7 @@ final class InboxLayoutTests: XCTestCase {
         app.buttons["inbox-one-file"].firstMatch.tap()
         // the Undo bar is short-lived: read it first (ci-lessons, Dec 12)
         XCTAssertTrue(app.staticTexts["Filed in Physics HL, planned for tomorrow"].firstMatch.waitForExistence(timeout: 5), "nothing says it was filed, with its day")
+        XCTAssertLessThan(app.buttons["Undo"].firstMatch.frame.maxY, app.buttons["inbox-one-file"].firstMatch.frame.minY + 1, "the Undo bar lies on File it")
         XCTAssertTrue(app.inboxShows("Chemistry HL mole worksheet copies"), "the next one didn't open")
         app.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(app.inboxShows("Return the phys lab goggles"), "Undo didn't bring it back to the side")

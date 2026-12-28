@@ -27,6 +27,8 @@ final class BankLayoutTests: XCTestCase {
         // with nothing picked the first paper stands there
         XCTAssertTrue(app.el("detail-title").waitForExistence(timeout: 10), "no paper beside the list")
         sleep(2)
+        // all five tabs keep their whole words beside a paper (they said "Prac…", "Que…", "Pap…": the longest needs about 90 pt)
+        XCTAssertGreaterThan(app.el("bank-tab-mistakes").frame.width, 84, "the tabs are cut short beside a paper")
         tableShot("bank-pad-papers-normal-dark")
         app.pickPaper("Mock 1 Paper 1A")
         XCTAssertTrue(beside("Mock 1 Paper 1A"), "a tap didn't bring the paper beside the list")

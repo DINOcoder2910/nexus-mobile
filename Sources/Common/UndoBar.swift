@@ -57,7 +57,11 @@ struct UndoBar: View {
 /// came or went made the whole window again, and a ⋯ menu's open submenu closed under his finger (Colour, PR 168 run 9).
 struct SlidingUndoBar: View {
     @Environment(NexusStore.self) private var store
-    var body: some View { ZStack(alignment: .bottom) { if store.sheetBars == 0 { UndoBar() } }.animation(.snappy, value: store.toast) }
+    var body: some View {
+        // (on the iPad it stands over a page's own foot: in the Inbox it lay on File it after every task filed)
+        ZStack(alignment: .bottom) { if store.sheetBars == 0 { UndoBar().padding(.bottom, !Device.isPhone && KeyboardWatch.shared.ownFoot ? 56 : 0) } }
+            .animation(.snappy, value: store.toast)
+    }
 }
 
 /// The Undo bar at a sheet's foot, in place of the window's: on the iPad a sheet leaves the window's foot in view, so the same words
