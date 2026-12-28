@@ -281,11 +281,16 @@ public struct WorkstreamEditor {
 
     /// One key of a workstream.yaml set (nil removes it), line by line (DetailEdit).
     private func detail(_ w: Workstream, _ key: String, _ value: JSONValue?, message: String, in s: Snapshot) throws -> Change {
+        try details(w, message: message, in: s) { _ in [(key, value)] }
+    }
+
+    /// Several keys in one edit, so its Undo puts them all back; `make` gets the file as it stands.
+    private func details(_ w: Workstream, message: String, in s: Snapshot, _ make: (String) throws -> [(String, JSONValue?)]) throws -> Change {
         try writable(s)
         let rel = manifestPath(w)
         let before = try read(url(rel))
         let after: String
-        do { after = try DetailEdit.set(before, key: key, value) } catch { throw Failure.cannot("\(error)") }
+        do { after = try DetailEdit.set(before, try make(before)) } catch let e as Failure { throw e } catch { throw Failure.cannot("\(error)") }
         if after != before { try write(url(rel), after) }
         return Change(file: rel, before: before, after: after, message: message)
     }
@@ -384,6 +389,26 @@ public struct WorkstreamEditor {
         let said = h == h.rounded() ? "\(Int(h)) h" : String(format: "%.1f h", h)
         return try detail(w, "week_goal", m > 0 ? .number(Double(m)) : nil,
                           message: m > 0 ? "\(w.name): \(said) a week" : "\(w.name) has no weekly goal", in: s)
+    }
+
+    /// A project moved to a stage: `stage` and the days its stages began (ProjectStages.line) in one edit.
+    public func stage(_ w: Workstream, _ to: String, today: String, in s: Snapshot) throws -> Change {
+        try details(w, message: "\(w.name): \(ProjectStages.name(to))", in: s) { text in
+            let d = try YamlValue.document(text)
+            let stages = ProjectStages.of(d)
+            guard stages.contains(to) else { throw Failure.cannot("A stage is one of \(stages.joined(separator: ", "))") }
+            return [("stage", .string(to)), ("stage_dates", .string(ProjectStages.line(d["stage_dates"]?.string, stages: stages, to: to, today: today)))]
+        }
+    }
+
+    /// A project's goal and next milestone (nothing in one takes it out; no milestone has no day).
+    public func milestone(_ w: Workstream, goal: String, next: String, due: String?, in s: Snapshot) throws -> Change {
+        func words(_ t: String) -> JSONValue? { let t = t.trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : .string(t) }
+        if let due, !Days.isIso(due) { throw Failure.cannot("The date must be YYYY-MM-DD") }
+        let n = words(next)
+        return try details(w, message: "\(w.name)’s goal and next milestone saved", in: s) { _ in
+            [("goal", words(goal)), ("next", n), ("next_due", n == nil ? nil : due.map { .string($0) })]
+        }
     }
 
     /// Add a decision: one dated line under `## Decisions` in its notes.md (made when missing).

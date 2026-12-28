@@ -250,6 +250,8 @@ struct LearnWebView: UIViewRepresentable {
         context.coordinator.onWrite = workstream.id == IntroCourse.id ? onWrite : nil
         web.uiDelegate = context.coordinator
         context.coordinator.dark = dark
+        let compact = Self.compact(context.environment)
+        context.coordinator.compact = compact
         press.run = { [weak web] what in
             web?.evaluateJavaScript("window.__learnPress && __learnPress(\(JSONValue.string(what).text))", completionHandler: nil)
         }
@@ -261,6 +263,7 @@ struct LearnWebView: UIViewRepresentable {
             URLQueryItem(name: "bar", value: "1"), // the app draws a workbench's bar
         ]
         if !at.isEmpty { q.queryItems?.append(URLQueryItem(name: "at", value: at)) }
+        if compact { q.queryItems?.append(URLQueryItem(name: "layout", value: "compact")) }
         if let url = URL(string: "\(LearnBridge.scheme)://app/\(page).html?\(q.percentEncodedQuery ?? "")") { web.load(URLRequest(url: url)) }
         return web
     }
@@ -271,10 +274,18 @@ struct LearnWebView: UIViewRepresentable {
             context.coordinator.dark = dark
             web.evaluateJavaScript("window.__learnTheme && __learnTheme('\(dark ? "dark" : "light")')", completionHandler: nil)
         }
+        let compact = Self.compact(context.environment)
+        if context.coordinator.compact != compact {
+            context.coordinator.compact = compact
+            web.evaluateJavaScript("window.__learnLayout && __learnLayout('\(compact ? "compact" : "normal")')", completionHandler: nil)
+        }
     }
 }
 
 extension LearnWebView {
+    /// The app's Compact (Settings › Look › Layout): the page has the same two spacings.
+    static func compact(_ env: EnvironmentValues) -> Bool { env.space == LayoutMode.compact.space }
+
     /// The page notes the last minute of a lesson as it goes off the screen: it is kept a moment longer, so that note arrives.
     static func dismantleUIView(_ web: WKWebView, coordinator: LearnBridge) {
         guard coordinator.onWrite != nil else { return }
@@ -292,6 +303,7 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
     var onReady: (() -> Void)?
     var onWrite: (() -> Void)?
     var dark = false
+    var compact = false
 
     init(folder: URL) { self.folder = folder }
 

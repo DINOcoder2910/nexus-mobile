@@ -20,8 +20,15 @@ public enum Projects {
         public var team: String?
         /// its own Claude project's id (`claude_project:`: a Claude Code project's `chan_…`, or a chat project's UUID), once linked
         public var claudeProject: String?
-        public init(stage: String? = nil, goal: String? = nil, next: String? = nil, nextDue: String? = nil, team: String? = nil, claudeProject: String? = nil) {
+        /// `stage_dates:` as written, and the stages it goes through (ProjectStages)
+        public var stageDates: String?
+        public var stages = ProjectStages.usual
+        /// its GitHub repo, "owner/name"
+        public var repo: String?
+        public init(stage: String? = nil, goal: String? = nil, next: String? = nil, nextDue: String? = nil, team: String? = nil, claudeProject: String? = nil,
+                    stageDates: String? = nil, stages: [String] = ProjectStages.usual, repo: String? = nil) {
             self.stage = stage; self.goal = goal; self.next = next; self.nextDue = nextDue; self.team = team; self.claudeProject = claudeProject
+            self.stageDates = stageDates; self.stages = stages; self.repo = repo
         }
     }
 
@@ -46,7 +53,8 @@ public enum Projects {
             let s = (v.string ?? v.number.map(JSONValue.format) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return s.isEmpty ? nil : s
         }
-        return Standing(stage: get("stage"), goal: get("goal"), next: get("next"), nextDue: get("next_due"), team: get("team"), claudeProject: get("claude_project"))
+        return Standing(stage: get("stage"), goal: get("goal"), next: get("next"), nextDue: get("next_due"), team: get("team"), claudeProject: get("claude_project"),
+                        stageDates: get("stage_dates"), stages: ProjectStages.of(d), repo: get("repo"))
     }
 
     /// A dated note's day and title from its file name ("2026-12-04 Feeder test.md"), nil for any other file.

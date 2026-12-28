@@ -17,18 +17,6 @@
       "label": "Evening Shutdown"
      },
      {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
-     },
-     {
-      "to": "screen/habits",
-      "label": "Habits"
-     },
-     {
-      "to": "screen/habits",
-      "label": ""
-     },
-     {
       "to": "page/ExamsSheet",
       "label": "Exams"
      },
@@ -42,19 +30,39 @@
      },
      {
       "to": "screen/exams",
-      "label": "Finals"
+      "label": ""
      },
      {
-      "to": "screen/home",
-      "label": "since-more"
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "screen/exams",
+      "label": "Finals"
      },
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      },
      {
+      "to": "screen/habits",
+      "label": "Habits"
+     },
+     {
+      "to": "screen/habits",
+      "label": ""
+     },
+     {
+      "to": "screen/home",
+      "label": "since-more"
+     },
+     {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -67,10 +75,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -94,10 +98,6 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -284,10 +284,6 @@
       "label": "Upload Sheet"
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -430,6 +426,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SheetLabelView",
@@ -1031,10 +1031,6 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -1422,10 +1418,6 @@
      {
       "to": "screen/bank",
       "label": "Bank"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -1533,12 +1525,36 @@
       "label": "Learn"
      },
      {
+      "to": "screen/workshop",
+      "label": "Workshop"
+     },
+     {
       "to": "screen/browser",
       "label": ""
      },
      {
       "to": "screen/notebook",
       "label": ""
+     },
+     {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
+     },
+     {
+      "to": "page/QueriesView",
+      "label": "Queries"
+     },
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
      },
      {
       "to": "page/SheetsBrowser",
@@ -1593,6 +1609,10 @@
       "label": ""
      },
      {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
       "to": "screen/library",
       "label": "Research library"
      },
@@ -1607,10 +1627,6 @@
      {
       "to": "screen/youtube",
       "label": ""
-     },
-     {
-      "to": "page/NotebookEntrySheet",
-      "label": "Notebook Entry"
      },
      {
       "to": "screen/calendar",
@@ -1769,28 +1785,12 @@
       "label": "Practice"
      },
      {
-      "to": "page/QueriesView",
-      "label": "Queries"
-     },
-     {
-      "to": "page/QueryPersonView",
-      "label": "Query Person"
+      "to": "page/NotesEditor",
+      "label": "Notes Editor"
      },
      {
       "to": "screen/money",
       "label": "Money"
-     },
-     {
-      "to": "page/TrySheet",
-      "label": "Try"
-     },
-     {
-      "to": "page/TestLogForm",
-      "label": "Test Log Form"
-     },
-     {
-      "to": "page/TryEditSheet",
-      "label": "Try Edit"
      },
      {
       "to": "page/RecordingPage",
@@ -1833,10 +1833,6 @@
       "label": ""
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/MathsPrepRedoView",
       "label": "Maths Prep Redo"
      },
@@ -1847,6 +1843,10 @@
      {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -2597,8 +2597,16 @@
     "id": "screen/workshop",
     "label": "Workshop",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar",
+     "a class",
+     "Workshop"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/Workshop/WorkshopView.swift"
     ],
@@ -2890,10 +2898,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "files": [
@@ -3111,6 +3115,26 @@
     ]
    },
    {
+    "id": "page/ExamsSheet",
+    "label": "Exams (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Exams"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/home",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Screens/YourDay.swift"
+    ]
+   },
+   {
     "id": "page/LessonPlayerView",
     "label": "Lesson Player (over Today)",
     "group": "Opened over a page",
@@ -3136,26 +3160,6 @@
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ExamsSheet",
-    "label": "Exams (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Exams"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/home",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/YourDay.swift"
     ]
    },
    {
@@ -3188,6 +3192,36 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
+    ]
+   },
+   {
+    "id": "page/SessionSheet",
+    "label": "Session (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Session"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/GateSheet",
+     "page/RecordingPage",
+     "page/SessionsView",
+     "page/TaskDetailView",
+     "screen/calendar",
+     "screen/inbox",
+     "screen/school",
+     "screen/someday",
+     "screen/subject",
+     "screen/tasks",
+     "screen/time",
+     "screen/today",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -3279,41 +3313,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/SessionSheet",
-    "label": "Session (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Session"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/GateSheet",
-     "page/RecordingPage",
-     "page/SessionsView",
-     "page/StickyEditor",
-     "page/TaskDetailView",
-     "screen/browser",
-     "screen/calendar",
-     "screen/home",
-     "screen/inbox",
-     "screen/planner",
-     "screen/school",
-     "screen/second",
-     "screen/someday",
-     "screen/subject",
-     "screen/tasks",
-     "screen/time",
-     "screen/today",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -5533,31 +5532,13 @@
     ]
    },
    {
-    "id": "page/CourseBenchView",
-    "label": "A class › Course Bench",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "a class",
-     "Course Bench"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Study/CourseraSection.swift"
-    ]
-   },
-   {
-    "id": "page/NotebookEntrySheet",
-    "label": "Notebook Entry (over A class)",
+    "id": "page/TrySheet",
+    "label": "Try (over A class)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "a class",
-     "Notebook Entry"
+     "Try"
     ],
     "presses": 2,
     "viaLink": true,
@@ -5565,7 +5546,43 @@
      "screen/subject"
     ],
     "files": [
-     "Sources/Screens/NotebookEntrySheet.swift"
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/TestLogForm",
+    "label": "Test Log Form (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Test Log Form"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TestLogForm.swift"
+    ]
+   },
+   {
+    "id": "page/TryEditSheet",
+    "label": "Try Edit (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Try Edit"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
     ]
    },
    {
@@ -5618,13 +5635,13 @@
     ]
    },
    {
-    "id": "page/TrySheet",
-    "label": "Try (over A class)",
+    "id": "page/NotebookEntrySheet",
+    "label": "Notebook Entry (over A class)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "a class",
-     "Try"
+     "Notebook Entry"
     ],
     "presses": 2,
     "viaLink": true,
@@ -5632,17 +5649,17 @@
      "screen/subject"
     ],
     "files": [
-     "Sources/TestLog/TrySheet.swift"
+     "Sources/Screens/NotebookEntrySheet.swift"
     ]
    },
    {
-    "id": "page/TestLogForm",
-    "label": "Test Log Form (over A class)",
-    "group": "Opened over a page",
+    "id": "page/CourseBenchView",
+    "label": "A class › Course Bench",
+    "group": "Opened from a page",
     "how": [
      "Sidebar",
      "a class",
-     "Test Log Form"
+     "Course Bench"
     ],
     "presses": 2,
     "viaLink": true,
@@ -5650,17 +5667,17 @@
      "screen/subject"
     ],
     "files": [
-     "Sources/TestLog/TestLogForm.swift"
+     "Sources/Study/CourseraSection.swift"
     ]
    },
    {
-    "id": "page/TryEditSheet",
-    "label": "Try Edit (over A class)",
+    "id": "page/NotesEditor",
+    "label": "Notes Editor (over A class)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "a class",
-     "Try Edit"
+     "Notes Editor"
     ],
     "presses": 2,
     "viaLink": true,
@@ -5668,7 +5685,7 @@
      "screen/subject"
     ],
     "files": [
-     "Sources/TestLog/TrySheet.swift"
+     "Sources/Screens/WorkstreamView.swift"
     ]
    },
    {
@@ -6231,10 +6248,6 @@
      {
       "to": "page/TaskDetailView",
       "label": "Task Detail"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -6870,18 +6883,6 @@
       "label": "Evening Shutdown"
      },
      {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
-     },
-     {
-      "to": "screen/habits",
-      "label": "Habits"
-     },
-     {
-      "to": "screen/habits",
-      "label": ""
-     },
-     {
       "to": "page/ExamsSheet",
       "label": "Exams"
      },
@@ -6895,19 +6896,39 @@
      },
      {
       "to": "screen/exams",
-      "label": "Finals"
+      "label": ""
      },
      {
-      "to": "screen/home",
-      "label": "since-more"
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "screen/exams",
+      "label": "Finals"
      },
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      },
      {
+      "to": "screen/habits",
+      "label": "Habits"
+     },
+     {
+      "to": "screen/habits",
+      "label": ""
+     },
+     {
+      "to": "screen/home",
+      "label": "since-more"
+     },
+     {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -6920,10 +6941,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -6948,10 +6965,6 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -7142,10 +7155,6 @@
       "label": "Upload Sheet"
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -7288,6 +7297,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SheetLabelView",
@@ -7897,10 +7910,6 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -8297,10 +8306,6 @@
      {
       "to": "screen/bank",
       "label": "Bank"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -8411,12 +8416,36 @@
       "label": "Learn"
      },
      {
+      "to": "screen/workshop",
+      "label": "Workshop"
+     },
+     {
       "to": "screen/browser",
       "label": ""
      },
      {
       "to": "screen/notebook",
       "label": ""
+     },
+     {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
+     },
+     {
+      "to": "page/QueriesView",
+      "label": "Queries"
+     },
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
      },
      {
       "to": "page/SheetsBrowser",
@@ -8471,6 +8500,10 @@
       "label": ""
      },
      {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
       "to": "screen/library",
       "label": "Research library"
      },
@@ -8485,10 +8518,6 @@
      {
       "to": "screen/youtube",
       "label": ""
-     },
-     {
-      "to": "page/NotebookEntrySheet",
-      "label": "Notebook Entry"
      },
      {
       "to": "screen/calendar",
@@ -8647,28 +8676,12 @@
       "label": "Practice"
      },
      {
-      "to": "page/QueriesView",
-      "label": "Queries"
-     },
-     {
-      "to": "page/QueryPersonView",
-      "label": "Query Person"
+      "to": "page/NotesEditor",
+      "label": "Notes Editor"
      },
      {
       "to": "screen/money",
       "label": "Money"
-     },
-     {
-      "to": "page/TrySheet",
-      "label": "Try"
-     },
-     {
-      "to": "page/TestLogForm",
-      "label": "Test Log Form"
-     },
-     {
-      "to": "page/TryEditSheet",
-      "label": "Try Edit"
      },
      {
       "to": "page/RecordingPage",
@@ -8711,10 +8724,6 @@
       "label": ""
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/MathsPrepRedoView",
       "label": "Maths Prep Redo"
      },
@@ -8725,6 +8734,10 @@
      {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -9373,7 +9386,7 @@
     "how": [
      "Tab bar",
      "Today",
-     "Finals"
+     "Exams"
     ],
     "presses": 2,
     "viaLink": true,
@@ -9480,8 +9493,17 @@
     "id": "screen/workshop",
     "label": "Workshop",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Workshop"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/Workshop/WorkshopView.swift"
     ],
@@ -9776,10 +9798,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "files": [
@@ -10003,6 +10021,26 @@
     ]
    },
    {
+    "id": "page/ExamsSheet",
+    "label": "Exams (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Exams"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/home",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Screens/YourDay.swift"
+    ]
+   },
+   {
     "id": "page/LessonPlayerView",
     "label": "Lesson Player (over Today)",
     "group": "Opened over a page",
@@ -10028,26 +10066,6 @@
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ExamsSheet",
-    "label": "Exams (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Exams"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/home",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/YourDay.swift"
     ]
    },
    {
@@ -10080,6 +10098,36 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
+    ]
+   },
+   {
+    "id": "page/SessionSheet",
+    "label": "Session (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Session"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/GateSheet",
+     "page/RecordingPage",
+     "page/SessionsView",
+     "page/TaskDetailView",
+     "screen/calendar",
+     "screen/inbox",
+     "screen/school",
+     "screen/someday",
+     "screen/subject",
+     "screen/tasks",
+     "screen/time",
+     "screen/today",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -10171,41 +10219,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/SessionSheet",
-    "label": "Session (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Session"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/GateSheet",
-     "page/RecordingPage",
-     "page/SessionsView",
-     "page/StickyEditor",
-     "page/TaskDetailView",
-     "screen/browser",
-     "screen/calendar",
-     "screen/home",
-     "screen/inbox",
-     "screen/planner",
-     "screen/school",
-     "screen/second",
-     "screen/someday",
-     "screen/subject",
-     "screen/tasks",
-     "screen/time",
-     "screen/today",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -12472,95 +12485,6 @@
     ]
    },
    {
-    "id": "page/CourseBenchView",
-    "label": "A class › Course Bench",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Course Bench"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Study/CourseraSection.swift"
-    ]
-   },
-   {
-    "id": "page/NotebookEntrySheet",
-    "label": "Notebook Entry (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Notebook Entry"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Screens/NotebookEntrySheet.swift"
-    ]
-   },
-   {
-    "id": "page/QueriesView",
-    "label": "A class › Queries",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Queries"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/QueryPersonView",
-      "label": "Query Person"
-     }
-    ],
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Queries/QueriesView.swift"
-    ]
-   },
-   {
-    "id": "page/QueryPersonView",
-    "label": "Query Person (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Query Person"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/MailComposer",
-      "label": "Mail Composer"
-     }
-    ],
-    "from": [
-     "page/QueriesView",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Queries/QueryPersonView.swift"
-    ]
-   },
-   {
     "id": "page/TrySheet",
     "label": "Try (over A class)",
     "group": "Opened over a page",
@@ -12615,6 +12539,114 @@
     ],
     "files": [
      "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/QueriesView",
+    "label": "A class › Queries",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Queries"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueriesView.swift"
+    ]
+   },
+   {
+    "id": "page/QueryPersonView",
+    "label": "Query Person (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Query Person"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/QueriesView",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueryPersonView.swift"
+    ]
+   },
+   {
+    "id": "page/NotebookEntrySheet",
+    "label": "Notebook Entry (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Notebook Entry"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/CourseBenchView",
+    "label": "A class › Course Bench",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Course Bench"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/CourseraSection.swift"
+    ]
+   },
+   {
+    "id": "page/NotesEditor",
+    "label": "Notes Editor (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Notes Editor"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Screens/WorkstreamView.swift"
     ]
    },
    {
@@ -13183,10 +13215,6 @@
      {
       "to": "page/TaskDetailView",
       "label": "Task Detail"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [

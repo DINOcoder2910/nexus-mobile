@@ -716,9 +716,20 @@ enum TestHooks {
         let p = "projects/nexus", root = store.folder
         let next = Days.add(store.today, 9)
         try? FolderAccess.write(root.appendingPathComponent(p + "/workstream.yaml"),
-            "id: nexus\nname: Nexus\ncolor: violet\nstatus: active\nstage: building\ngoal: One calm place for plans, notes and study\nnext: Project pages on the iPad\nnext_due: \(next)\n")
+            "id: nexus\nname: Nexus\ncolor: violet\nstatus: active\nstage: building\ngoal: One calm place for plans, notes and study\nnext: Project pages on the iPad\nnext_due: \(next)\nstage_dates: \"idea \(Days.add(store.today, -40)), building \(Days.add(store.today, -15))\"\n")
+        try? FolderAccess.write(root.appendingPathComponent(p + "/notes.md"),
+            "# Nexus\n\n## What it is\nPlain files, one calm place for them.\n\n## Decisions\n- \(Days.add(store.today, -1)) Pages first, widgets after (Nexus Claude)\n\n## Parts\nThe app, the hub and the laptop.\n")
+        // a photo in its log
+        let size = CGSize(width: 480, height: 360)
+        let bench = UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.8) { c in
+            UIColor.systemTeal.setFill(); c.fill(CGRect(origin: .zero, size: size))
+            UIColor.systemOrange.setFill(); c.fill(CGRect(x: 150, y: 110, width: 180, height: 170))
+        }
+        let files = root.appendingPathComponent(p + "/files", isDirectory: true)
+        try? FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+        try? bench.write(to: files.appendingPathComponent("bench.jpg"))
         try? FolderAccess.write(root.appendingPathComponent(p + "/\(Days.add(store.today, -1)) Sync test.md"),
-            "*progress · Nexus Claude*\n\nThe iPad and the laptop stayed in step through **20 edits** without a conflict.\n")
+            "*progress · Nexus Claude*\n\nThe iPad and the laptop stayed in step through **20 edits** without a conflict.\n\n![The bench](files/bench.jpg)\n")
         try? FolderAccess.write(root.appendingPathComponent(p + "/\(store.today) Widget slow.md"),
             "*blocker · Nexus Claude*\n\nThe widget takes 4 s to refresh after a sync; needs a lighter read.\n")
         // a project's Claude asking the Nexus Claude (nexus projmsg.rs: one file a message in claude/messages)

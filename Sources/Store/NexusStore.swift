@@ -597,6 +597,9 @@ final class NexusStore {
     func parkWorkstream(_ w: Workstream, _ on: Bool) { performWs { try $0.park(w, on, in: $1) } }
     func colorWorkstream(_ w: Workstream, _ color: String?) { performWs { try $0.color(w, color, in: $1) } }
     func weekGoal(_ w: Workstream, _ minutes: Int?) { performWs { try $0.weekGoal(w, minutes, in: $1) } }
+    func moveProject(_ w: Workstream, to stage: String) { performWs { try $0.stage(w, stage, today: today, in: $1) } }
+    @discardableResult
+    func setMilestone(_ w: Workstream, goal: String, next: String, due: String?) -> Bool { performWs { try $0.milestone(w, goal: goal, next: next, due: due, in: $1) } }
     func addDecision(_ w: Workstream, _ text: String) { performWs { try $0.decision(w, text, date: today, in: $1) } }
     /// Change a decision where it stands, or take it out (`to` empty); Undo on the bar.
     func changeDecision(_ w: Workstream, date: String?, _ what: String, to: String) {
