@@ -20,6 +20,8 @@ public enum HabitBoard {
         public var perWeek: Bool
         public var weekDone: Int
         public var weekPer: Int
+        /// the days this week it was due so far (the laptop's thisWeek.due)
+        public var weekDue: Int
         /// today's value, and whether it is met, due and a rest day
         public var value: Double
         public var met: Bool
@@ -36,10 +38,10 @@ public enum HabitBoard {
         /// the last weeks, oldest first (HabitWeeks draws them)
         public var grid: [Day]
         public init(id: String, name: String, kind: String = "check", goal: Double = 1, unit: String = "", avoid: Bool = false, when: String = "anytime",
-                    perWeek: Bool = false, weekDone: Int = 0, weekPer: Int = 0, value: Double = 0, met: Bool = false, due: Bool = true,
+                    perWeek: Bool = false, weekDone: Int = 0, weekPer: Int = 0, weekDue: Int = 0, value: Double = 0, met: Bool = false, due: Bool = true,
                     skipped: Bool = false, streak: Int = 0, best: Int = 0, strength: Int = 0, since: String = "", days: String = "", grid: [Day] = []) {
             self.id = id; self.name = name; self.kind = kind; self.goal = goal; self.unit = unit; self.avoid = avoid; self.when = when
-            self.perWeek = perWeek; self.weekDone = weekDone; self.weekPer = weekPer; self.value = value; self.met = met; self.due = due
+            self.perWeek = perWeek; self.weekDone = weekDone; self.weekPer = weekPer; self.weekDue = weekDue; self.value = value; self.met = met; self.due = due
             self.skipped = skipped; self.streak = streak; self.best = best
             self.strength = strength; self.since = since; self.days = days; self.grid = grid
         }
@@ -127,7 +129,7 @@ public enum HabitBoard {
             }
             habits.append(Habit(id: id, name: h["name"]?.string ?? id, kind: h["kind"]?.string ?? "check", goal: h["goal"]?.number ?? 1,
                                 unit: h["unit"]?.string ?? "", avoid: h["avoid"]?.bool == true, when: text(h["when"]) ?? "anytime",
-                                perWeek: h["per"]?.string == "week", weekDone: int(wk?["done"]), weekPer: int(wk?["per"]),
+                                perWeek: h["per"]?.string == "week", weekDone: int(wk?["done"]), weekPer: int(wk?["per"]), weekDue: int(wk?["due"]),
                                 value: t?["value"]?.number ?? 0, met: t?["met"]?.bool == true, due: t?["due"]?.bool != false,
                                 skipped: t?["skipped"]?.bool == true, streak: int(h["streak"]), best: int(h["best"]),
                                 strength: int(h["strength"]), since: text(h["since"]) ?? "", days: text(h["days"]) ?? "", grid: grid))
@@ -257,11 +259,15 @@ public enum HabitBoard {
         return p
     }
 
-    /// The page's lede: "2 of 6 today · kept 9 of 18 times this week".
-    public static func lede(_ b: Board) -> String {
-        if b.habits.isEmpty { return "A few small things, every day or a few times a week. Nothing here nags you." }
-        return "\(todayWords(dueToday(b))) · kept \(b.week.kept) of \(b.week.due) times this week"
+    /// Where the habits stand, for the page's bar: "2 of 6 done today, 23 of 37 this week"; `week` false where there is no room for it.
+    public static func stands(_ b: Board, week: Bool = true) -> String {
+        let due = dueToday(b)
+        let today = "\(due.filter(\.kept).count) of \(due.count) done today"
+        return week && b.week.due > 0 ? "\(today), \(b.week.kept) of \(b.week.due) this week" : today
     }
+
+    /// An open habit's week: "5 of 7", of the days it was due, or of the times a week it asks.
+    public static func weekWords(_ h: Habit) -> String { "\(h.weekDone) of \(h.perWeek ? h.weekPer : h.weekDue)" }
 
     /// How much of today is kept, 0 to 1: the surface under the rings warms by it.
     public static func full(_ b: Board) -> Double {
