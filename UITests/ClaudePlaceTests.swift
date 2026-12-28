@@ -70,22 +70,11 @@ class ClaudePlacePadTests: XCTestCase {
         }
         XCTAssertTrue(row.waitForExistence(timeout: 5), phone ? "no Claude tile in Go" : "no Claude row in the sidebar")
         row.tap()
-        XCTAssertTrue(app.buttons["claude-tab-today"].firstMatch.waitForExistence(timeout: 10), "the Claude place didn't open")
+        XCTAssertTrue(app.claudePlaceTabs.waitForExistence(timeout: 10), "the Claude place didn't open")
     }
 
     func tab(_ id: String) {
-        let t = app.buttons["claude-tab-\(id)"].firstMatch
-        XCTAssertTrue(t.waitForExistence(timeout: 10), "no \(id) tab")
-        // the row scrolls sideways where it is wider than the screen: drag it from the first tab until this one is in view
-        let first = app.buttons["claude-tab-today"].firstMatch
-        var n = 0
-        while !t.isHittable && first.exists && n < 3 {
-            let from = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: -160, dy: 0)))
-            n += 1
-        }
-        t.tap()
-        sleep(1)
+        app.claudeTab(id)
     }
 
     func testTheClaudePlace() {
@@ -95,8 +84,8 @@ class ClaudePlacePadTests: XCTestCase {
         XCTAssertTrue(head.waitForExistence(timeout: 15), "no brief headline")
         XCTAssertTrue(head.label.contains("redox worksheet Monday"), "the brief's headline: \(head.label)")
         XCTAssertEqual(app.buttons.matching(identifier: "sweep-need").count, 2, "what needs you")
-        XCTAssertTrue(app.buttons["claude-tab-today"].firstMatch.isSelected, "Today is the tab it opens on")
-        XCTAssertTrue(el("claude-status").label.contains("Next brief"), "the head says when the next brief comes: \(el("claude-status").label)")
+        XCTAssertTrue(app.claudeTabIsOpen("today", "Today"), "Today is the tab it opens on")
+        XCTAssertTrue(el("claude-status").label.contains("next brief"), "the line says when the next brief comes: \(el("claude-status").label)")
         if !phone {
             XCTAssertTrue(app.staticTexts["Drafted a reply to Ms Rao in Gmail"].firstMatch.exists, "the reply Claude drafted, on Claude's day")
             // (the sample's two have no change id to take back, so no Undo: the task's Open is there)
@@ -141,6 +130,12 @@ class ClaudePlacePadTests: XCTestCase {
         tab("setup")
         shot("7-setup")
         tab("chats")
+        if phone {
+            // (the list first: the sample has a chat from the laptop)
+            XCTAssertTrue(el("claude-chats-list").waitForExistence(timeout: 10), "Chats has no list")
+            shot("8-chats-list")
+            app.buttons["claude-new-chat"].firstMatch.tap()
+        }
         XCTAssertTrue(el("claude-input").waitForExistence(timeout: 10), "Chats has no box to ask in")
         shot("8-chats")
     }
@@ -253,7 +248,7 @@ class ClaudePlacePadTests: XCTestCase {
         sleep(1)
         shot("9-home-card")
         open.tap()
-        XCTAssertTrue(app.buttons["claude-tab-today"].firstMatch.waitForExistence(timeout: 10), "Open Claude didn't open the place")
+        XCTAssertTrue(app.claudePlaceTabs.waitForExistence(timeout: 10), "Open Claude didn't open the place")
         shot("10-from-home")
     }
 }

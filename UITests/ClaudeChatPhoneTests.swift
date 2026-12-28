@@ -109,12 +109,16 @@ final class ClaudeChatPhoneTests: XCTestCase {
         shot("phone-claude-more")
         row.tap()
         // the tile opens the Claude place (Dec 21 2026) on Today: the conversation is its Chats tab
-        let chatsTab = app.buttons["claude-tab-chats"].firstMatch
-        XCTAssertTrue(chatsTab.waitForExistence(timeout: 10), "no Chats tab in the Claude place")
-        chatsTab.tap()
+        app.claudeTab("chats")
+        // the list and the chat take turns (Dec 28 2026)
+        XCTAssertTrue(el("claude-chats-list").waitForExistence(timeout: 10), "no list of chats")
+        shot("phone-claude-chats")
+        app.buttons["claude-new-chat"].firstMatch.tap()
         XCTAssertTrue(el("claude-input").waitForExistence(timeout: 10))
         sleep(2)
         shot("phone-claude-screen")
+        app.buttons["claude-chats-back"].firstMatch.tap()
+        XCTAssertTrue(el("claude-chats-list").waitForExistence(timeout: 5), "no way back to the list")
     }
 
     /// Types a message and sends it, once Claude has finished the last one.

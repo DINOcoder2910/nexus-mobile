@@ -31,6 +31,27 @@ extension XCUIApplication {
         return sign.exists
     }
 
+    /// The Claude place's tabs: a row in the bar of a wide iPad, one menu under 760 points and on the iPhone.
+    var claudePlaceTabs: XCUIElement {
+        buttons.matching(NSPredicate(format: "identifier == 'claude-tabs' OR identifier == 'claude-tab-today'")).firstMatch
+    }
+
+    func claudeTab(_ id: String) {
+        XCTAssertTrue(claudePlaceTabs.waitForExistence(timeout: 15), "the Claude place isn't open")
+        let menu = buttons["claude-tabs"].firstMatch
+        if menu.exists { menu.tap() }
+        let tab = buttons["claude-tab-\(id)"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "no \(id) tab")
+        tab.tap()
+        sleep(1)
+    }
+
+    /// the tab that is open, by its words on the menu or its light in the row
+    func claudeTabIsOpen(_ id: String, _ words: String) -> Bool {
+        let menu = buttons["claude-tabs"].firstMatch
+        return menu.exists ? menu.label.contains(words) : buttons["claude-tab-\(id)"].firstMatch.isSelected
+    }
+
     /// The one box: Find on the iPhone's Go tab (Dec 10 2026; before, a row on Subjects), the button over the iPad's sidebar.
     func openGoAnywhere() {
         if UIDevice.current.userInterfaceIdiom == .phone {

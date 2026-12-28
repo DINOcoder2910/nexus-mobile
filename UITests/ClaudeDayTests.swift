@@ -1,7 +1,8 @@
-// covers: Sources/Claude/{ClaudeDay,ClaudeDaySeed,ClaudePlace,ClaudeJobsList,ClaudeJobPages,ClaudeNow}.swift, NC/{Automations,ClaudeDay,ClaudeJobs}.swift
+// covers: Sources/Claude/{ClaudeDay,ClaudeDraft,ClaudeDaySeed,ClaudePlace,ClaudeJobsList,ClaudeJobPages,ClaudeNow}.swift, NC/{Automations,ClaudeDay,ClaudeJobs,ReplyDraft}.swift
 import XCTest
 
-/// Claude › Today as one thread beside the brief (Dec 23 2026), on a made day (`-NexusTestClaudeDay`) and on the first day, with no
+/// Claude › Today (its layout of Dec 28 2026): the brief's band, what needs him with the first drafted reply open, and Claude's day
+/// beside them (under them on the iPhone), on a made day (`-NexusTestClaudeDay`) and on the first day, with no
 /// brief yet (`-NexusTestNoClaudeDay`); and On its own in the laptop's order. Screenshots are "claude-day-…" (iPad) and
 /// "phone-claude-day-…" (iPhone).
 class ClaudeDayTests: XCTestCase {
@@ -40,14 +41,17 @@ class ClaudeDayTests: XCTestCase {
         let row = app.buttons["go-p-claude"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "the box doesn't list Claude")
         row.tap()
-        XCTAssertTrue(app.buttons["claude-tab-today"].firstMatch.waitForExistence(timeout: 15), "the Claude place didn't open")
+        XCTAssertTrue(app.claudePlaceTabs.waitForExistence(timeout: 15), "the Claude place didn't open")
     }
 
     /// Swipes the page until `e` can be tapped.
     func reach(_ e: XCUIElement, _ why: String) {
         var swipes = 0
         while !(e.waitForExistence(timeout: 1) && e.isHittable) && swipes < 10 {
-            app.swipeUp(velocity: .slow)
+            // on the iPad Claude's day scrolls on its own at the side: the drag is there
+            let w = app.windows.firstMatch
+            let from = w.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.5 : 0.9, dy: 0.7))
+            from.press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.5 : 0.9, dy: 0.35)), withVelocity: .default, thenHoldForDuration: 0.2)
             swipes += 1
         }
         XCTAssertTrue(e.exists && e.isHittable, why)
@@ -57,11 +61,13 @@ class ClaudeDayTests: XCTestCase {
     func theDay(_ look: String) {
         let head = el("sweep-headline")
         XCTAssertTrue(head.waitForExistence(timeout: 20), "no headline")
-        XCTAssertTrue(el("claude-status").label.contains("Next brief"), "the head: \(el("claude-status").label)")
+        XCTAssertTrue(el("claude-status").waitForExistence(timeout: 5), "no line on what Claude watches")
+        XCTAssertTrue(el("claude-status").label.contains("next brief"), "what it watches: \(el("claude-status").label)")
         XCTAssertTrue(el("claude-cost-bg").label.contains("0.42"), "what the background costs: \(el("claude-cost-bg").label)")
         XCTAssertEqual(app.buttons.matching(identifier: "sweep-need").count, 3, "what needs you")
         XCTAssertEqual(app.buttons.matching(identifier: "claude-draft").count, 1, "only the draft no need stands for")
-        XCTAssertTrue(app.buttons.matching(identifier: "sweep-need").firstMatch.label.contains("A reply is drafted"), "the drafted reply shows on its need")
+        XCTAssertTrue(app.buttons.matching(identifier: "sweep-need").firstMatch.label.contains("Claude wrote a reply"), "the drafted reply shows on its need")
+        XCTAssertTrue(el("need-words").exists, "the first drafted reply isn't open")
         sleep(1)
         shot("today-\(look)")
         let next = app.descendants(matching: .any).matching(identifier: "claude-next-row")
@@ -85,12 +91,41 @@ class ClaudeDayTests: XCTestCase {
         open(["-NexusTestClaudeDay"])
         theDay("light")
         app.buttons["claude-done-all"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["claude-tab-did"].firstMatch.isSelected, "Everything it did opens What it did")
+        XCTAssertTrue(app.claudeTabIsOpen("did", "What it did"), "Everything it did opens What it did")
     }
 
     func testTheDayInDark() {
         open(["-NexusTestClaudeDay", "-NexusTestDark"])
         theDay("dark")
+    }
+
+    /// Dec 28 2026: the open draft, on the pretend mailbox. Who it goes to, Not now folds it, Send waits with Undo, Undo gives its words
+    /// back in the composer, and once it has gone the row says so.
+    func testTheOpenDraft() {
+        open(["-NexusTestClaudeDay", "-NexusTestMail", "-NexusTestDark"])
+        let send = app.buttons["need-send"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 20), "no Send on the open draft: \(el("need-why").exists ? el("need-why").label : "no reason")")
+        XCTAssertTrue(el("need-to").label.contains("office@fenwick.example"), "who it goes to: \(el("need-to").label)")
+        XCTAssertTrue(el("need-words").label.contains("That time works for me"), "the draft in Gmail, not what Claude noted: \(el("need-words").label)")
+        sleep(1)
+        shot("draft-dark")
+        app.buttons["need-fold"].firstMatch.tap()
+        XCTAssertTrue(send.waitForNonExistence(timeout: 5), "Not now left it open")
+        app.buttons["need-see"].firstMatch.tap()
+        XCTAssertTrue(send.waitForExistence(timeout: 15), "See the draft didn't open it")
+        if !send.isHittable { app.swipeUp(velocity: .slow) }
+        send.tap()
+        let undo = app.buttons["need-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 8), "no Undo after Send")
+        undo.tap()
+        let again = app.buttons["mail-send"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 10), "Undo didn't give the words back")
+        shot("draft-undone-dark")
+        again.tap()
+        let done = app.buttons.matching(NSPredicate(format: "identifier == 'sweep-need' AND label CONTAINS 'Answered'")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 30), "the row doesn't say it was answered")
+        XCTAssertFalse(send.exists, "another Send came up by itself")
+        shot("draft-sent-dark")
     }
 
     func testTheFirstDay() {
@@ -112,7 +147,7 @@ class ClaudeDayTests: XCTestCase {
             let every = app.buttons["claude-next-all"].firstMatch
             reach(every, "no Every job")
             every.tap()
-            XCTAssertTrue(app.buttons["claude-tab-jobs"].firstMatch.isSelected, "Every job opens On its own")
+            XCTAssertTrue(app.claudeTabIsOpen("jobs", "On its own"), "Every job opens On its own")
             XCTAssertTrue(el("bg-cap-spent").waitForExistence(timeout: 10), "no cap line")
             shot(dark ? "jobs-dark" : "jobs-light")
             let plan = app.buttons["job-mode-sweep-plan"].firstMatch
