@@ -122,12 +122,12 @@ struct SidebarTimerRow: View {
     }
 }
 
-// MARK: - the task panel's Time section
+// MARK: - the time worked on a task
 
+/// Under Takes in the opened task: what was timed against what it should take, each session (tap to change it), and Add time.
 struct TaskTimeSection: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
-    let editable: Bool
     @State private var sheet: SessionSheet.Mode?
     private var tracker: TimeTracker { .shared }
 
@@ -137,36 +137,11 @@ struct TaskTimeSection: View {
         let spent = tracker.seconds(task.id, in: s)
         let own = tracker.seconds(task.id, in: s, subs: false)
         let est = store.planning.estimate(task)
-        let mine = tracker.running.first { $0.task == task.id }
-        let other = mine == nil ? tracker.current : nil
-        Section {
-            HStack(spacing: 12) {
-                if let mine {
-                    Button { tracker.stop(store: store) } label: {
-                        HStack(spacing: 6) { Image(systemName: "stop.fill").imageScale(.small); TimerClock(entry: mine) }
-                            .lineLimit(1).fixedSize()
-                    }
-                    .mainButton()
-                    .accessibilityIdentifier("task-timer")
-                } else {
-                    Button { tracker.start(task, store: store) } label: { Label("Start timer", systemImage: "play.fill") }
-                        .softButton()
-                        .disabled(!task.hasId || store.snapshot.readOnlyReason != nil)
-                        .accessibilityIdentifier("task-timer")
-                }
-                Spacer()
-                if spent > 0 {
-                    Text(TimeLog.spent(spent) + (est.map { " of \(hoursText($0))" } ?? "") + " spent")
-                        .font(.nx(.callout)).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
-                } else {
-                    Text("Nothing yet").font(.nx(.callout)).foregroundStyle(.secondary)
-                }
-            }
-            if spent - own >= 60 {
-                Text("\(TimeLog.spent(spent - own)) on its subtasks").font(.nx(.caption)).foregroundStyle(.secondary)
-            }
-            if let other {
-                Text("A timer runs on “\(tracker.title(other, in: s))”: starting this one stops it.").font(.nx(.caption)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            if spent > 0 {
+                Text(TimeLog.spent(spent) + (est.map { " of \(hoursText($0))" } ?? "") + " spent"
+                     + (spent - own >= 60 ? ", \(TimeLog.spent(spent - own)) of it on its steps" : ""))
+                    .font(.nx(.footnote)).foregroundStyle(Kit.muted)
             }
             ForEach(all.prefix(8)) { e in
                 Button { sheet = .change(e) } label: { SessionLine(entry: e, showTask: e.task != task.id) }
@@ -175,8 +150,9 @@ struct TaskTimeSection: View {
             }
             if all.count > 8 { Text("\(all.count - 8) more on the Time screen").font(.nx(.caption)).foregroundStyle(.secondary) }
             Button { sheet = .add(task.id, day: store.today) } label: { Label("Add time…", systemImage: "plus.circle") }
+                .font(.nx(.subheadline))
                 .sheet(item: $sheet) { m in SessionSheet(mode: m) }
-        } header: { Text("Time") }
+        }
     }
 }
 
@@ -425,6 +401,7 @@ struct TimeView: View {
         let per: [TimeInterval] = days.map { TimeLog.daySeconds(all, $0, now: now) }
         return List {
             Section { header(days: days, per: per, today: today, now: now, all: all).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+                .listSectionSpacing(4) // its words belong to the dial under them
             stage(all, now: now)
             numbers(days: days, per: per, shown: shown, today: today, now: now)
             pictures(all, shown: shown, today: today, now: now)
@@ -446,6 +423,7 @@ struct TimeView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listTop()
     }
 
     /// The one card that starts a timer and then is it (TimeStarter.swift), with Start studying under it: a block filled with what is

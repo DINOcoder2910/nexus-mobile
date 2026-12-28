@@ -259,6 +259,10 @@ enum Screen: Hashable, Codable {
     case bank(String, String?)
     /// A practice set of a subject's question bank (its id), a page of the path too, so its board full screen closes back to it (Dec 22 2026)
     case bankSet(String, String)
+    /// one paper of the question bank by itself: what stands at its list's side, where a slim iPad window has no side (BankPaperPage)
+    case bankPaper(String, String)
+    /// a test made from the question bank (its paper key), a page of the path as those are
+    case bankTest(String, String)
     /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
     case courses
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
@@ -374,7 +378,7 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true || (Device.isPhone && BookQuiet.shared.on))
         .background {
-            AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.roomBeside) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
+            AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.sideRoom) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: { CmdClickWatch.clear(); runShortcut($0) })
         }
         // an opened task over the page, or full screen (Open as, TaskOpen.swift); beside the screen it is TaskBeside in the detail
@@ -623,7 +627,7 @@ struct RootView: View {
             pendingTab = nil
             quickOpen = false
             store.goAnywhere = false
-            if store.taskOpenAs.shown(roomBeside: store.roomBeside) != .side { store.openTaskId = nil }
+            if store.taskOpenAs.shown(roomBeside: store.sideRoom) != .side { store.openTaskId = nil }
         }
         // the place already picked, under a board or pages opened from it: back to its first page, since `screen` doesn't change
         defer {
@@ -1252,7 +1256,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .brainHub, .brainTopic, .brainMap, .book: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .brainHub, .brainTopic, .brainMap, .book: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1296,6 +1300,8 @@ struct RootView: View {
         case .studyUnit(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the unit \(code)"
         case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
         case .bankSet(let id, _): return (store.workstream(id).map { "a practice set in \($0.name)'s question bank" } ?? id)
+        case .bankTest(let id, _): return (store.workstream(id).map { "a test in \($0.name)'s question bank" } ?? id)
+        case .bankPaper(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper)"
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
@@ -1495,8 +1501,7 @@ struct RootView: View {
             case .calendar: CalendarView()
             case .tasks: TasksView(lens: .all)
             case .someday: TasksView(lens: .someday)
-            // To sort (Dec 2026): its To confirm and New in Drop are inside it (ToSortView.swift); the strip of links went
-            case .inbox: WorkstreamView(workstreamId: nil)
+            case .inbox: InboxView()
             case .workstream(let id): WorkstreamView(workstreamId: id)
             case .boards: BoardsView()
             case .boardSearch: BoardSearchView()
@@ -1522,6 +1527,8 @@ struct RootView: View {
             case .studyUnit(let id, let code): UnitDetailView(workstreamId: id, code: code)
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
             case .bankSet(let id, let set): BankSetView(workstreamId: id, set: set)
+            case .bankPaper(let id, let paper): BankPaperPage(workstreamId: id, path: paper)
+            case .bankTest(let id, let key): MathsPrepPaperView(workstreamId: id, paper: key)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()

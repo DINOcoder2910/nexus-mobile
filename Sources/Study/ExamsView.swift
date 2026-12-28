@@ -88,7 +88,7 @@ struct ExamsView: View {
                     if let r = s.ready, s.exam != nil {
                         Text(r).font(.nx(.caption)).foregroundStyle(Kit.muted).accessibilityIdentifier("exam-ready")
                     }
-                    ForEach(s.sat) { x in satRow(x) }
+                    ForEach(s.sat) { x in satRow(x).contentShape(Rectangle()).contextMenu { openSubject(s); Divider(); feltItems(x) } }
                 } header: {
                     HStack(spacing: 8) {
                         Circle().fill(store.color(workstream: s.id)).frame(width: 9, height: 9)
@@ -206,18 +206,38 @@ struct ExamsView: View {
                     .buttonStyle(.borderless)
                 }
                 Spacer()
-                Menu {
-                    if e.time != nil {
-                        Button { updateExam(e.id) { $0.time = nil }; save(s.id, e.id) } label: { Label("No time", systemImage: "clock.badge.xmark") }
-                    }
-                    Button(role: .destructive) { clear(s, e) } label: { Label("Take this paper away", systemImage: "xmark") }
-                } label: { Image(systemName: "ellipsis.circle").foregroundStyle(Kit.muted) }
+                Menu { paperItems(s, e) } label: { Image(systemName: "ellipsis.circle").foregroundStyle(Kit.muted) }
                 .accessibilityLabel("More for \(s.name)'s \(e.paper)")
             }
         }
         .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if let t = store.task(e.id) {
+                Button { store.open(t) } label: { Label("Open its task", systemImage: "arrow.up.right.square") }
+            }
+            openSubject(s)
+            Divider()
+            paperItems(s, e)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("exam-row")
+    }
+
+    /// A paper's own actions: its ⋯, and a hold on its row.
+    @ViewBuilder
+    private func paperItems(_ s: Subject, _ e: Exam) -> some View {
+        if e.time != nil {
+            Button { updateExam(e.id) { $0.time = nil }; save(s.id, e.id) } label: { Label("No time", systemImage: "clock.badge.xmark") }
+        }
+        Button(role: .destructive) { clear(s, e) } label: { Label("Take this paper away", systemImage: "xmark") }
+    }
+
+    @ViewBuilder
+    private func openSubject(_ s: Subject) -> some View {
+        if let pushPage {
+            Button { pushPage(.subject(s.id)) } label: { Label("Open \(s.name)", systemImage: "arrow.up.right.circle") }
+        }
     }
 
     /// His own exam task in a subject with no exam yet: one press makes it the exam (the laptop's FoundRow).
@@ -254,6 +274,15 @@ struct ExamsView: View {
         return "Paper \(count + 1)"
     }
 
+    /// How a sat paper went: its row's menu, and a hold on it.
+    @ViewBuilder
+    private func feltItems(_ x: Sat) -> some View {
+        ForEach([("well", "Well"), ("okay", "Okay"), ("badly", "Badly")], id: \.0) { f in
+            Button(f.1) { Task { await sat(x.id, felt: f.0) } }
+        }
+        if x.felt != nil { Button("Not noted") { Task { await sat(x.id, felt: nil) } } }
+    }
+
     private func satRow(_ x: Sat) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
@@ -261,12 +290,7 @@ struct ExamsView: View {
                 Text(x.felt.map { "Went \($0)" } ?? "How did it go?").font(.nx(.caption)).foregroundStyle(Kit.muted)
             }
             Spacer()
-            Menu {
-                ForEach([("well", "Well"), ("okay", "Okay"), ("badly", "Badly")], id: \.0) { f in
-                    Button(f.1) { Task { await sat(x.id, felt: f.0) } }
-                }
-                if x.felt != nil { Button("Not noted") { Task { await sat(x.id, felt: nil) } } }
-            } label: { Text(x.felt == nil ? "It went…" : "Change").font(.nx(.caption)) }
+            Menu { feltItems(x) } label: { Text(x.felt == nil ? "It went…" : "Change").font(.nx(.caption)) }
             TextField("Score", text: Binding(get: { x.score ?? "" }, set: { v in updateSat(x.id) { $0.score = v } }))
                 .font(.nx(.subheadline)).multilineTextAlignment(.trailing).frame(width: 90)
                 .submitLabel(.done)

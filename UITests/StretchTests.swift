@@ -206,16 +206,17 @@ class StretchTests: XCTestCase {
 
     func todayAndCapture(_ mode: String) {
         go("Today")
+        openAlso("working", in: app)
         let row = el("working-on-row")
         XCTAssertTrue(row.waitForExistence(timeout: 12), "Today doesn't say what he is working on")
         XCTAssertTrue(el("working-on-when").label.hasPrefix("day 1 of 5, until "), "Today says “\(el("working-on-when").label)”")
-        // under the day (or, on the iPhone, under the list and the day) since Dec 23 2026
+        // in Also today since Dec 28 2026
         let page = app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch
         var down = 0
         while !row.isHittable && down < 14 { page.swipeUp(velocity: .slow); down += 1 }
         XCTAssertTrue(row.isHittable, "can't reach what he is working on")
         shot("working-on-today-\(mode)")
-        for _ in 0..<down { page.swipeDown() }
+        for _ in 0..<(down + 3) { page.swipeDown() }
 
         let plus = phone ? app.buttons["phone-add"].firstMatch : el("today-add")
         XCTAssertTrue(plus.waitForExistence(timeout: 8), "no + on Today")

@@ -14,6 +14,7 @@ struct BankPractise: View {
     let browse: (String) -> Void
     /// the Papers tab (nothing sorted yet)
     let papers: () -> Void
+    @Environment(\.space) private var space
 
     @State private var home: PracticeSets.Home?
     @State private var failed: String?
@@ -42,7 +43,7 @@ struct BankPractise: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let failed {
                 ProblemNote(what: "Practise did not open.", safe: "Your papers and marks are as they were.", details: failed) { Task { await load() } }
-                    .padding(20)
+                    .padding(space.colPad)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 LoadingNote(what: "Reading your questions", page: true)
@@ -72,21 +73,21 @@ struct BankPractise: View {
             ScrollView {
                 Group {
                     if wide {
-                        HStack(alignment: .top, spacing: 24) {
+                        HStack(alignment: .top, spacing: space.partGap) {
                             main(h).frame(maxWidth: .infinity)
                             side(h).frame(width: 290)
                         }
                         .frame(maxWidth: 1180)
                     } else {
-                        VStack(alignment: .leading, spacing: 24) {
+                        VStack(alignment: .leading, spacing: space.partGap) {
                             main(h)
                             side(h)
                         }
                         .frame(maxWidth: 760)
                     }
                 }
-                .padding(.horizontal, Device.isPhone ? 14 : 20)
-                .padding(.top, 6).padding(.bottom, 32)
+                .padding(.horizontal, space.colPad)
+                .padding(.top, 10).padding(.bottom, 32)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.immediately)
@@ -96,7 +97,7 @@ struct BankPractise: View {
     }
 
     private func main(_ h: PracticeSets.Home) -> some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: space.partGap) {
             if !h.going.isEmpty {
                 VStack(spacing: 8) { ForEach(h.going) { s in carryOn(s) } }
             }
@@ -156,7 +157,7 @@ struct BankPractise: View {
     // MARK: beside it
 
     private func side(_ h: PracticeSets.Home) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: space.partGap - 6) {
             PractiseDays(days: h.days)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Your sets").font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink).padding(.bottom, 4)

@@ -238,10 +238,10 @@ extension DecisionsCard {
         .accessibilityIdentifier("decision-remove")
     }
 
-    func more(_ d: WorkstreamText.Decision) -> some View {
+    func more(_ d: WorkstreamText.Decision, side: CGFloat? = nil) -> some View {
         Menu { items(d) } label: {
             Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.faint)
-                .frame(width: 32, height: 28).contentShape(Rectangle())
+                .frame(width: side ?? 32, height: side ?? 28).contentShape(Rectangle())
         }
         .accessibilityLabel("More for this decision")
         .accessibilityIdentifier("decision-more")

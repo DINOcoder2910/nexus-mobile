@@ -336,7 +336,7 @@ private struct ReviewBar: View {
     }
 
     private var tabs: some View {
-        KitSwitch(items: [(WeeklyReviewSheet.Tab.week, "The week"), (.card, "Report card")], selection: $tab, tall: space.tap, ids: ["review-tab-week", "review-tab-card"])
+        KitSwitch(items: [(WeeklyReviewSheet.Tab.week, "The week"), (.card, "Report card")], selection: $tab, tall: true, ids: ["review-tab-week", "review-tab-card"])
             .fixedSize()
     }
 

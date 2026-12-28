@@ -1,4 +1,4 @@
-// covers: Sources/Workshop/*.swift, Sources/Common/ModelView.swift, NC/Workshop.swift, Sources/Screens/ProjectPart.swift, Sources/Printer/PrinterPart.swift, Sources/Printer/PrintQueueList.swift, NC/Printer.swift
+// covers: Sources/Workshop/*.swift, Sources/Common/ModelView.swift, NC/Workshop.swift, Sources/Screens/{ProjectPart,ProjectPage}.swift, Sources/Printer/PrinterPart.swift, Sources/Printer/PrintQueueList.swift, NC/Printer.swift
 import XCTest
 
 /// The Workshop on the iPad: the front's card, a build's 3D model with its parts in Where it stands, a part marked ready, a step opened,

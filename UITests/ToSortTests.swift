@@ -1,11 +1,11 @@
-// covers: Sources/Screens/{ToSortView,WorkstreamView,InboxFiling,RadarCard,DropView}.swift, Sources/App.swift, NC/TaskPlace.swift
+// covers: Sources/Inbox/**, Sources/Screens/{ToSortView,InboxFiling,RadarCard,DropView,DropDesk}.swift, Sources/App.swift, NC/TaskPlace.swift
 import XCTest
 import UIKit
 
-/// To sort (Dec 2026, flow map suggestion 3) on the iPad (this class) and the iPhone (ToSortPhoneTests): the Inbox is one queue of
+/// The Inbox's own things on the iPad (this class) and the iPhone (ToSortPhoneTests): it is one queue of
 /// what waits on him to decide. On sample data with Drop/ as a sync leaves it (-NexusTestDrop) and the radar's mail and class group
-/// (-NexusTestRadar): the Inbox opens as To sort with To confirm, the tasks to place and New in Drop, and no strip of links on top;
-/// Make a task settles a date, Leave them in Drop clears the new files. "tosort-…" / "phone-tosort-…" screenshots in ui-check's log.
+/// (-NexusTestRadar): the Inbox has Tasks to place, Dates to confirm and New files, and no strip of links on top;
+/// Add settles a date, Leave in Drop clears the new files. (Filing one after the other: InboxLayoutTests.) "tosort-…" / "phone-tosort-…" screenshots in ui-check's log.
 class ToSortTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -38,37 +38,37 @@ class ToSortTests: XCTestCase {
         ask.answerIfAsked()
 
         if phone {
-            XCTAssertTrue(app.goStraight(to: "inbox", until: app.staticTexts["To sort"].firstMatch), "the Inbox didn't open")
+            XCTAssertTrue(app.goStraight(to: "inbox", until: el("inbox-list")), "the Inbox didn't open")
         } else {
             tapSidebarRow("sidebar-Inbox", in: app)
         }
-        XCTAssertTrue(app.staticTexts["To sort"].firstMatch.waitForExistence(timeout: 15), "the Inbox isn't To sort")
+        XCTAssertTrue(el("inbox-list").waitForExistence(timeout: 15), "the Inbox didn't open")
         XCTAssertFalse(el("inbox-strip").exists, "the strip of links is still on top")
-        XCTAssertTrue(el("tosort-confirm-mail|radar1|s1").waitForExistence(timeout: 15), "To confirm isn't in To sort")
+        XCTAssertTrue(el("tosort-confirm-mail|radar1|s1").waitForExistence(timeout: 15), "Dates to confirm isn't in the Inbox")
         sleep(1)
         shot("tosort-1")
 
-        // Make a task settles the worksheet; the row goes
+        // Add settles the worksheet; the row goes
         let add = app.buttons["tosort-confirm-add-mail|radar1|s1"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "no Make a task on To confirm")
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add on a date")
         add.tap()
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: el("tosort-confirm-mail|radar1|s1"))
         waitForExpectations(timeout: 10)
 
-        // New in Drop sits under To confirm: on a landscape iPad it can start below the screen, where a List has no rows in the
+        // New files sit under the dates: on a landscape iPad it can start below the screen, where a List has no rows in the
         // tree, so the list is swiped to it (docs/ci-lessons.md, Dec 11)
         let photo = app.buttons["tosort-drop-IMG_0042.jpg"].firstMatch
         var swipes = 0
         while !photo.waitForExistence(timeout: swipes == 0 ? 10 : 2) && swipes < 6 { app.swipeUp(velocity: .slow); swipes += 1 }
-        XCTAssertTrue(photo.exists, "the photo from Duo isn't under New in Drop")
+        XCTAssertTrue(photo.exists, "the photo from Duo isn't under New files")
         shot("tosort-drop")
 
-        // Leave them in Drop: no longer new here
+        // picked, it has Drop's own actions at the side; Leave in Drop: no longer new here
+        photo.tap()
         let leave = app.buttons["tosort-drop-leave"].firstMatch
-        var tries = 0
-        while !(leave.exists && leave.isHittable) && tries < 8 { app.swipeUp(velocity: .slow); tries += 1 }
-        XCTAssertTrue(leave.exists, "no Leave them in Drop")
+        XCTAssertTrue(leave.waitForExistence(timeout: 8), "no Leave in Drop at the photo's side")
+        XCTAssertTrue(el("tosort-drop-keep").exists && el("tosort-drop-task").exists, "the photo's side has no Keep it in a folder or Make a task")
         leave.tap()
         expectation(for: gone, evaluatedWith: app.buttons["tosort-drop-IMG_0042.jpg"].firstMatch)
         waitForExpectations(timeout: 10)
@@ -76,8 +76,8 @@ class ToSortTests: XCTestCase {
         shot("tosort-2")
     }
 
-    /// Stop tasks from a sender (Dec 16 2026): three Inbox tasks one sender's emails made sit under one line; its button takes them
-    /// away (and stops that sender), Undo brings them back. The other sender's one task has no line.
+    /// Stop tasks from a sender (Dec 16 2026): three Inbox tasks one sender's emails made have one line in the ⋯ menu; it takes
+    /// them away (and stops that sender), Undo brings them back. The other sender's one task has no line.
     func testStopSender() {
         app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestMailSenders"]
         app.launch()
@@ -87,28 +87,33 @@ class ToSortTests: XCTestCase {
         let ask = springboard.alerts.firstMatch
         ask.answerIfAsked()
         if phone {
-            XCTAssertTrue(app.goStraight(to: "inbox", until: app.staticTexts["To sort"].firstMatch), "the Inbox didn't open")
+            XCTAssertTrue(app.goStraight(to: "inbox", until: el("inbox-list")), "the Inbox didn't open")
         } else {
             tapSidebarRow("sidebar-Inbox", in: app)
         }
-        let line = el("tosort-sender-Build bot")
-        XCTAssertTrue(line.waitForExistence(timeout: 20), "no line for the sender with three tasks")
-        XCTAssertFalse(el("tosort-sender-Liven").exists, "a sender with one task got a line")
-        sleep(1)
+        XCTAssertTrue(el("inbox-list").waitForExistence(timeout: 20), "the Inbox didn't open")
+        let task = app.staticTexts["Look into failed simulator run"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 20), "the sender's tasks aren't here")
+        sleep(2) // (who they came from is read a moment later)
+        let stop = app.buttons["tosort-sender-stop-Build bot"].firstMatch
+        el("inbox-more").tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "the menu has no line for the sender with three tasks")
+        XCTAssertFalse(app.buttons["tosort-sender-stop-Liven"].exists, "a sender with one task got a line")
         shot("tosort-sender")
-        app.buttons["tosort-sender-stop-Build bot"].firstMatch.tap()
+        stop.tap()
         // the Undo bar is short-lived: tap it first (ci-lessons, Dec 12), then check what it brought back
         let undo = app.buttons["tosort-sender-undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
-        XCTAssertFalse(el("tosort-sender-Build bot").exists, "the line stayed after Remove")
+        XCTAssertFalse(task.exists, "the tasks stayed after Remove")
         shot("tosort-sender-done")
         undo.tap()
-        XCTAssertTrue(el("tosort-sender-Build bot").waitForExistence(timeout: 10), "Undo didn't bring the tasks back")
+        XCTAssertTrue(task.waitForExistence(timeout: 10), "Undo didn't bring the tasks back")
         // leave the sample Inbox as other classes expect it: the three go again
-        app.buttons["tosort-sender-stop-Build bot"].firstMatch.tap()
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: el("tosort-sender-Build bot"))
-        waitForExpectations(timeout: 10)
+        sleep(2)
+        el("inbox-more").tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "back again, the menu has no line for them")
+        stop.tap()
+        XCTAssertTrue(task.waitForNonExistence(timeout: 10), "the tasks stayed the second time")
     }
 }
 

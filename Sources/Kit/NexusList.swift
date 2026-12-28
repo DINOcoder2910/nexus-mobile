@@ -36,6 +36,16 @@ struct List<Content: View>: View {
     }
 }
 
+extension View {
+    /// An iPhone list whose title stands in the bar starts right under it (Dec 27 2026): an inset list keeps about 35 points of its own
+    /// over its first card, meant for a header, and with nothing there the page began with an empty strip. The space between the
+    /// sections stays. `also` false: the page has something of its own above the list.
+    @ViewBuilder
+    func listTop(_ also: Bool = true) -> some View {
+        if Device.isPhone && also { contentMargins(.top, 8, for: .scrollContent) } else { self }
+    }
+}
+
 /// On a wide iPad a list's rows keep to a width the eye can cross (a switch sat a hand's width from its name): the rest is margin, and
 /// the page scrolls from there too.
 private struct PageWidth: ViewModifier {

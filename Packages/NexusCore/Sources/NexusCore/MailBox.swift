@@ -74,6 +74,7 @@ public enum MailBox {
         if s.outbox > 0 { v.append(ViewItem(id: "outbox", label: "Scheduled", icon: "calendar.badge.clock", count: s.outbox, duet: false)) }
         v.append(ViewItem(id: "drafts", label: "Drafts", icon: "pencil", count: 0, duet: false))
         v.append(ViewItem(id: "sent", label: "Sent", icon: "paperplane", count: 0, duet: false))
+        v.append(ViewItem(id: "all", label: "All mail", icon: "archivebox", count: 0, duet: false))
         v.append(ViewItem(id: "people", label: "People", icon: "person.2", count: 0, duet: false))
         let duetIds = Set(s.duetLabels.map(\.id))
         for l in s.labels {

@@ -50,12 +50,14 @@ struct DropActs {
     let store: NexusStore
     let sync: SyncService
     let desk: DropDesk
+    /// shows another screen's own list again too (the Inbox's New files)
+    var after: @MainActor () -> Void = {}
 
     var canEdit: Bool { store.snapshot.readOnlyReason == nil }
     /// (the picture is kept in the Brain on its way)
     func canSort(_ i: DropRow) -> Bool { i.isImage && !i.isFolder && canEdit && desk.canBrain }
 
-    func reload() { desk.show(DropRow.list(store.folder)) }
+    func reload() { desk.show(DropRow.list(store.folder)); after() }
 
     /// what is new since Drop was last looked at waits to be pressed from here on, and the sidebar's count clears
     func arrived() {
@@ -455,5 +457,22 @@ struct DropQuestions: ViewModifier {
             } message: {
                 Text("Type it as you would in capture: \"by fri\" gives it a deadline. The file moves out of Drop, beside the task, and the task links it.")
             }
+    }
+}
+
+/// The places a file can be kept in, as a menu's lines.
+struct DropPlaces: View {
+    let row: DropRow
+    let acts: DropActs
+
+    var body: some View {
+        ForEach(acts.homes, id: \.group) { home in
+            Section(home.group) {
+                ForEach(home.list, id: \.id) { w in
+                    Button(w.name) { acts.keep(row, in: w.folder, called: w.name) }
+                }
+            }
+        }
+        Button { acts.keep(row, in: "", called: "the data folder") } label: { Label("The data folder", systemImage: "folder") }
     }
 }

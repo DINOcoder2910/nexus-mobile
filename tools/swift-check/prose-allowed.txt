@@ -6,6 +6,7 @@ SayItSheet.swift:sayit-field | several tasks at once, sorted by the capture pars
 GoAnywhereSheet.swift:Go anywhere, capture, or ask Claude | a search and capture box
 GoAnywhereSheet.swift:What Claude should do | part of Go's capture box
 DropDesk.swift:What to do | a task's title
+InboxOtherSides.swift:What to do | a task's title
 TaskRow.swift:tl-ask-field | a task's new name or a number of minutes, in an alert
 TimeStarter.swift:time-study-words | a timer's title, matched to his tasks
 # ---- words another program reads as they are typed

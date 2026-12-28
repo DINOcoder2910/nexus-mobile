@@ -1,4 +1,4 @@
-// covers: Sources/Queries/**, NC/{Queries,QueryTable}.swift, Sources/Screens/ProjectPart.swift
+// covers: Sources/Queries/**, NC/{Queries,QueryTable}.swift, Sources/Screens/{ProjectPart,ProjectPage}.swift
 import XCTest
 import UIKit
 
@@ -38,6 +38,10 @@ class QueriesTests: XCTestCase {
         // as a notice opens it
         app.open(URL(string: "nexus://project/nexus")!)
         XCTAssertTrue(el("project-standing").waitForExistence(timeout: 30), "nexus://project/nexus didn't open the project's page")
+        let tab = app.buttons["Queries"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 15), "no Queries tab on a project with a mailbox")
+        tab.tap()
+        XCTAssertTrue(el("project-queries").waitForExistence(timeout: 8), "Queries didn't open")
     }
 
     /// Drags the page (the scroll view that holds `marker`) up by its right margin, clear of the boxes to write in, until `e` can be
@@ -56,7 +60,7 @@ class QueriesTests: XCTestCase {
     func openPerson(_ id: String) {
         let row = el("query-row-" + id)
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no row for \(id)")
-        reveal(row, in: "project-standing")
+        reveal(row, in: "project-queries")
         row.tap()
         XCTAssertTrue(el("query-status").waitForExistence(timeout: 10), "\(id) didn't open")
     }
@@ -82,7 +86,7 @@ class QueriesTests: XCTestCase {
         launch()
         let door = el("queries-all")
         XCTAssertTrue(door.waitForExistence(timeout: 15), "no way to everyone who wrote")
-        reveal(door, in: "project-standing")
+        reveal(door, in: "project-queries")
         door.tap()
         let closed = app.buttons["table-view-closed"].firstMatch
         XCTAssertTrue(closed.waitForExistence(timeout: 10), "everyone's page has no views")
@@ -112,7 +116,7 @@ class QueriesTests: XCTestCase {
         XCTAssertEqual(el("queries-waiting").label, "2 need you")
         XCTAssertLessThan(asha.frame.minY, el("query-row-q0000000000a3").frame.minY, "those who need him come first")
         XCTAssertFalse(el("query-row-q0000000000a4").exists, "the closed one is folded away")
-        reveal(el("query-row-q0000000000a3"), in: "project-standing")
+        reveal(el("query-row-q0000000000a3"), in: "project-queries")
         shot("queries-list")
 
         openPerson("q0000000000a1")

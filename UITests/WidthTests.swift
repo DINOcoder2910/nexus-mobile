@@ -1,4 +1,4 @@
-// covers: Sources/Shell/ScreenNames.swift, Sources/Shell/SubjectPage.swift, Sources/Screens/ProjectPart.swift
+// covers: Sources/Shell/ScreenNames.swift, Sources/Shell/SubjectPage.swift, Sources/Screens/{ProjectPart,ProjectPage}.swift
 import XCTest
 
 /// Does each screen use the window's width (his Dec 11 2026 ask: "do this for all screens", with the View map showing which do)?

@@ -1,8 +1,8 @@
-// covers: Sources/Screens/HomeView.swift, Sources/Screens/ClaudeAsksCard.swift, Packages/NexusCore/Sources/NexusCore/ClaudeAsks.swift, Sources/Claude/DayBriefCard.swift, Sources/Screens/RadarCard.swift
+// covers: Sources/Screens/{HomeView,HomeNeedsYou}.swift, Sources/Screens/ClaudeAsksCard.swift, Packages/NexusCore/Sources/NexusCore/ClaudeAsks.swift, Sources/Claude/DayBriefCard.swift, Sources/Screens/RadarCard.swift
 import XCTest
 
-/// Home's look on the iPad (Dec 1 2026, "Make the Nexus UI wow"): the sky (HomeSkyTests), the day brief under it, the key dates, the
-/// Inbox. The screenshots ("home-look-…") are printed in the UI check log, light and dark. Skips itself on the iPhone.
+/// Home's look on the iPad (Dec 1 2026, "Make the Nexus UI wow"): the sky (HomeSkyTests), the day brief its two lines open,
+/// a Claude's question and To confirm opened under their rows of Needs you. The screenshots ("home-look-…") are printed in the UI check log, light and dark. Skips itself on the iPhone.
 final class HomeLookTests: XCTestCase {
     var app = XCUIApplication()
 
@@ -34,17 +34,20 @@ final class HomeLookTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["home-sky"].firstMatch.waitForExistence(timeout: 15), "Home has no sky")
         sleep(2)
         shot("home-look-\(mode)")
-        // the brief is words under the sky and the class card: a drag down the page
+        // the two lines under the greeting are the brief: pressed, the whole of it opens there
         let brief = app.descendants(matching: .any)["day-brief"].firstMatch
+        XCTAssertFalse(brief.exists, "the day brief is open before it is asked for")
+        app.descendants(matching: .any)["home-sum"].firstMatch.tap()
         XCTAssertTrue(brief.waitForExistence(timeout: 5), "Home has no day brief")
-        for _ in 0..<4 where !brief.isHittable { app.swipeUp(); sleep(1) }
-        XCTAssertTrue(brief.isHittable, "the day brief can't be scrolled to")
+        sleep(1)
         shot("home-look-brief-\(mode)")
+        app.descendants(matching: .any)["home-sum"].firstMatch.tap()
+        XCTAssertTrue(brief.waitForNonExistence(timeout: 5), "a second press doesn't close the day brief")
         // the sample's Nexus project asked a question (-NexusTestProject adds an open one each launch, so an earlier test that
         // answered or ticked the sample's own can't hide it): it waits on Home with a field to answer it (projects.rs projAnswer)
         // its line says who asks; a tap opens what it is about and the answer field (ClaudeAsksCard.swift)
         let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'claude-ask-open-'")).firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 15), "Home shows no question from a Claude")
+        XCTAssertTrue(app.openNeed("projects", until: first), "Home shows no question from a Claude")
         let qid = String(first.identifier.dropFirst("claude-ask-open-".count))
         for _ in 0..<6 where !first.isHittable { app.swipeUp(); sleep(1) }
         for _ in 0..<6 where !first.isHittable { app.swipeDown(); sleep(1) }
@@ -66,7 +69,7 @@ final class HomeLookTests: XCTestCase {
     /// suggest.rs does): Add makes the worksheet a task, Dismiss lets the test go, and the card leaves when nothing waits
     func radar() {
         let card = app.descendants(matching: .any)["home-radar"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "Home has no To confirm")
+        XCTAssertTrue(app.openNeed("confirm", until: card), "Home has no To confirm")
         // one thing, one task: the mail's chemistry final is the starred task he has, so it is linked (said once) and not asked;
         // the worksheet may be the sample's Redox worksheet, so it offers Link to
         let linked = app.descendants(matching: .any)["home-radar-linked"].firstMatch

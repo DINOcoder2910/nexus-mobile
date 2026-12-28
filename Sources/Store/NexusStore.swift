@@ -35,6 +35,8 @@ final class NexusStore {
     var inlineTaskId: String?
     /// The window has room for the side panel beside the screen (TaskBeside tells it); without, the panel opens over the page.
     var roomBeside = false
+    /// The screens that show the opened task in a side column of their own (Tasks), the one he used last at the end (TaskOpen.swift).
+    var taskColumns: [UUID] = []
     /// A list's swipe asked for a task's ⋯ (taskSwipes): its row shows the choices.
     var taskMenuId: String?
     /// The capture sheet, with what it starts from.
@@ -398,6 +400,11 @@ final class NexusStore {
         let what: String = plans.count == 1 ? "Moved \"\(plans[0].task.text)\" to a day with room" : "Moved \(plans.count) tasks to days with room"
         perform { try $0.setPlans(plans, in: $1, message: what) }
     }
+    /// Several tasks' plans as one step with one Undo (Today's Spread them out).
+    func setPlans(_ plans: [(task: NexusTask, plan: [PlanEntry])], message: String) {
+        guard !plans.isEmpty else { return }
+        perform { try $0.setPlans(plans, in: $1, message: message) }
+    }
     /// Gives a task a time on a day (planning it that day), or takes the time off (nil): Today's day card.
     func setTime(_ t: NexusTask, on day: String, _ time: String?) {
         var p = t.plan.filter { $0.day != day }
@@ -457,6 +464,11 @@ final class NexusStore {
     func moveTask(_ t: NexusTask, to workstream: String?) { perform { try $0.moveTask(t, to: workstream, in: $1) } }
     /// Several moves as one step with one Undo (the Inbox's "File N where they point").
     func moveTasks(_ moves: [(task: NexusTask, to: String?)], message: String) { perform { try $0.moveTasks(moves, in: $1, message: message) } }
+    /// Several edits as one step with one Undo (the Inbox: NexusCore TaskEditor.together).
+    func together(_ message: String, _ steps: [(TaskEditor, Snapshot) throws -> Change]) {
+        guard !steps.isEmpty else { return }
+        perform { editor, s in try editor.together(steps.map { step in { try step($0, s) } }, message: message) }
+    }
     /// The checklist's moves: under the one above, back out after its parent, up or down among the ones beside it.
     func nest(_ t: NexusTask) { perform { try $0.nest(t, in: $1) } }
     func unnest(_ t: NexusTask) { perform { try $0.unnest(t, in: $1) } }
@@ -598,6 +610,9 @@ final class NexusStore {
     func parkWorkstream(_ w: Workstream, _ on: Bool) { performWs { try $0.park(w, on, in: $1) } }
     func colorWorkstream(_ w: Workstream, _ color: String?) { performWs { try $0.color(w, color, in: $1) } }
     func weekGoal(_ w: Workstream, _ minutes: Int?) { performWs { try $0.weekGoal(w, minutes, in: $1) } }
+    func moveProject(_ w: Workstream, to stage: String) { performWs { try $0.stage(w, stage, today: today, in: $1) } }
+    @discardableResult
+    func setMilestone(_ w: Workstream, goal: String, next: String, due: String?) -> Bool { performWs { try $0.milestone(w, goal: goal, next: next, due: due, in: $1) } }
     func addDecision(_ w: Workstream, _ text: String) { performWs { try $0.decision(w, text, date: today, in: $1) } }
     /// Change a decision where it stands, or take it out (`to` empty); Undo on the bar.
     func changeDecision(_ w: Workstream, date: String?, _ what: String, to: String) {

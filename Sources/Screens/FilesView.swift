@@ -174,19 +174,8 @@ struct FilesView: View {
     @ViewBuilder
     private func menu(_ e: FileEntry) -> some View {
         if !e.isFolder || e.isBoard { Button { open(e) } label: { Label("Open", systemImage: "arrow.up.forward.square") } }
-        if !e.isFolder && PdfOpen.isPDF(e.url) {
-            Button { store.writeOn(pdf: e.rel) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
-                .disabled(store.snapshot.readOnlyReason != nil)
-        }
         if !e.isFolder || e.isBoard {
-            Button { linked = e } label: { Label("What it’s linked to", systemImage: "link") }.accessibilityIdentifier("file-linked")
-        }
-        if !e.isFolder { Button { PdfShare.present(e.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
-        if !e.isFolder { SmallerMenu(url: e.url, rel: e.rel) { smaller = $0 }.disabled(store.snapshot.readOnlyReason != nil) }
-        if !e.isFolder && !DropFolder.isDropPath(e.rel) {
-            Button { DropView.copyIn([e.url], scoped: false, store: store, sync: sync) } label: { Label("Send to your other devices", systemImage: "paperplane") }
-                .accessibilityIdentifier("files-send-drop")
-                .disabled(store.snapshot.readOnlyReason != nil)
+            FileItems(url: e.url, rel: e.rel, isBoard: e.isBoard, linked: { linked = e }, smaller: { smaller = $0 })
         }
         if e.canChange {
             Button { newName = e.name; renaming = e } label: { Label("Rename…", systemImage: "pencil") }
@@ -315,6 +304,40 @@ struct FilesView: View {
         store.didWrite(listChanged: true, touched: touched)
         store.toast = .init(message: touched.count == 1 ? "Brought in “\((touched[0] as NSString).lastPathComponent)”" : "Brought in \(touched.count) files")
         reload()
+    }
+}
+
+/// What a file offers wherever it is listed: Files' ⋯ and hold menu, and a search result's. `linked` and `smaller` open sheets of
+/// the page the row is on; without them they stay away.
+struct FileItems: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(SyncService.self) private var sync
+    let url: URL
+    let rel: String
+    var isBoard = false
+    var linked: (() -> Void)? = nil
+    var smaller: ((SmallerAsk) -> Void)? = nil
+    /// The menu stands in a sheet: closes it, then does what opens a page of its own.
+    var leaving: ((@escaping @MainActor () -> Void) -> Void)? = nil
+
+    var body: some View {
+        let locked = store.snapshot.readOnlyReason != nil
+        if !isBoard && PdfOpen.isPDF(url) {
+            Button { if let leaving { leaving { store.writeOn(pdf: rel) } } else { store.writeOn(pdf: rel) } } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
+                .disabled(locked)
+        }
+        if let linked {
+            Button(action: linked) { Label("What it’s linked to", systemImage: "link") }.accessibilityIdentifier("file-linked")
+        }
+        if !isBoard {
+            Button { PdfShare.present(url) } label: { Label("Share…", systemImage: "square.and.arrow.up") }
+            if let smaller { SmallerMenu(url: url, rel: rel, open: smaller).disabled(locked) }
+            if !DropFolder.isDropPath(rel) {
+                Button { DropView.copyIn([url], scoped: false, store: store, sync: sync) } label: { Label("Send to your other devices", systemImage: "paperplane") }
+                    .accessibilityIdentifier("files-send-drop")
+                    .disabled(locked)
+            }
+        }
     }
 }
 

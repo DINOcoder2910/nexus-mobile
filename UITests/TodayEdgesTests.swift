@@ -51,13 +51,13 @@ class TodayEdgesTests: XCTestCase {
         ask.answerIfAsked()
         sleep(2)
 
-        let day = el("day-card")
-        reach(day, "the day's hours")
+        let side = openTheDay(in: app), day = el("day-card")
         let late = text(day, "Physics IA lock in")
-        reach(late, "tonight's late task")
-        let midnight = text(day, "12 am")
+        XCTAssertTrue(late.waitForExistence(timeout: 8), "tonight's late task isn't on the day")
+        for _ in 0..<4 where !late.isHittable { side.swipeUp(velocity: .slow) }
+        let midnight = text(day, "12am")
         XCTAssertTrue(midnight.waitForExistence(timeout: 5), "the day's hours don't reach midnight for a task that runs past 10 pm")
-        let ten = text(day, "10 pm")
+        let ten = text(day, "10pm")
         if ten.exists && midnight.exists {
             XCTAssertGreaterThan(midnight.frame.minY, ten.frame.minY, "12 am isn't below 10 pm")
             XCTAssertLessThanOrEqual(midnight.frame.maxY, day.frame.maxY + 1, "12 am sits outside the day card")

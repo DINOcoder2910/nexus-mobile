@@ -40,6 +40,17 @@ final class PanesPlanTests: XCTestCase {
         }
     }
 
+    /// Mail: the list is the narrow one, and what he reads has the rest
+    func testReadingGetsTheMostRoom() {
+        XCTAssertEqual(PanesPlan.at(402, slim: true, shape: .reading), .pushed)
+        XCTAssertEqual(PanesPlan.at(739, slim: false, shape: .reading), .over(739), "over the list it takes the page")
+        XCTAssertEqual(PanesPlan.at(740, slim: false, shape: .reading), .columns(left: nil, side: 420))
+        XCTAssertEqual(PanesPlan.at(945, slim: false, shape: .reading), .columns(left: nil, side: 625))
+        XCTAssertEqual(PanesPlan.at(946, slim: false, shape: .reading), .columns(left: 206, side: 420))
+        XCTAssertEqual(PanesPlan.at(1376, slim: false, shape: .reading), .columns(left: 206, side: 750))
+        XCTAssertEqual(PanesPlan.at(1600, slim: false, shape: .reading), .columns(left: 206, side: 974), "the list stops at 420")
+    }
+
     func testCompactIsAStepTighterAndPressesKeepTheirSize() {
         for phone in [false, true] {
             let n = LayoutMode.normal.space(phone: phone), c = LayoutMode.compact.space(phone: phone)

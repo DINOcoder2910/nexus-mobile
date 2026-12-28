@@ -3,7 +3,7 @@ import NexusCore
 
 /// A subject's Tests (Dec 14 2026; Maths' were its Practice papers), as the laptop's Question bank › Tests (Tests.tsx) has them:
 /// Make a test (TestMakerView: papers, units, so many of each kind, a note to Claude, the test's own instructions), the tests in
-/// progress and marked, the questions to redo; Maths adds how each topic goes and the no-calculator drill. Everything comes from
+/// progress and marked, the questions to redo; Maths adds how each unit goes and the no-calculator drill. Everything comes from
 /// the laptop's backend (`mathsPrepHome` for Maths, `testsHome` for any other subject; MathsPrepLibrary).
 struct MathsPrepHome: View {
     @Environment(NexusStore.self) private var store
@@ -59,13 +59,13 @@ struct MathsPrepHome: View {
     private func list(_ h: MathsPrepHomeData) -> some View {
         let going = h.papers.filter { !$0.done }
         let done = h.papers.filter(\.done)
-        List {
+        BankTabList(on: embedded) {
             Section {
                 Text("Tests made from your question bank: the papers, units and kinds you pick, against the clock. The markscheme waits until you finish, then you mark each question. Questions you lose marks on come back to redo.")
                     .font(.nx(.callout)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("mp-lede")
             }
-            make(h)
+            if !embedded { make(h) }
             if !going.isEmpty {
                 Section {
                     ForEach(going) { p in paperRow(p, today: h.today) }
@@ -91,7 +91,7 @@ struct MathsPrepHome: View {
                 .accessibilityIdentifier("mp-drill-row")
             } }
         }
-        .listStyle(.insetGrouped)
+        .toolbar { if embedded { ToolbarItem(placement: .topBarTrailing) { makeButton.controlSize(.small) } } }
         .refreshable { await load() }
     }
 
@@ -99,16 +99,20 @@ struct MathsPrepHome: View {
 
     private func make(_ h: MathsPrepHomeData) -> some View {
         Section {
-            Button { making = true } label: {
-                Label("Make a test", systemImage: "doc.text").font(.nx(.body, .semibold)).frame(maxWidth: .infinity)
-            }
-            .mainButton().tint(Theme.accent)
-            .disabled(!lib.canWrite(store))
+            makeButton
             .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-            .accessibilityIdentifier("mp-make")
         } footer: {
             Text((h.sl ? "SL: HL-only questions are left out. " : "") + "Pick the papers, the units and how many of each kind; questions you have written on or marked done are left out.")
         }
+    }
+
+    private var makeButton: some View {
+        Button { making = true } label: {
+            Label("Make a test", systemImage: "doc.text").font(.nx(embedded ? .subheadline : .body, .semibold)).frame(maxWidth: embedded ? nil : .infinity)
+        }
+        .mainButton().tint(Theme.accent)
+        .disabled(!lib.canWrite(store))
+        .accessibilityIdentifier("mp-make")
     }
 
     // MARK: the papers
@@ -229,12 +233,12 @@ struct MathsPrepHome: View {
                     .padding(.vertical, 4)
                 }
             } else {
-                Text("Mark a paper and how you do in each topic shows here, with the units you lose most marks in.")
+                Text("Mark a paper and how you do in each unit shows here, with the units you lose most marks in.")
                     .font(.nx(.callout)).foregroundStyle(.secondary)
             }
         } header: {
             HStack {
-                SectionTitle(title: "By topic")
+                SectionTitle(title: "By unit")
                 Spacer()
                 if any { Text("every marked question").font(.nx(.caption)).foregroundStyle(.secondary) }
             }

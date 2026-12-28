@@ -31,6 +31,63 @@ extension XCUIApplication {
         return sign.exists
     }
 
+    /// Tasks' View (Dec 28 2026: how the tasks look, the filters, the saved views): each of these pressed in it, then Done.
+    func tasksView(_ ids: String...) {
+        let open = descendants(matching: .any)["tasks-filter"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "no View on Tasks")
+        open.tap()
+        for id in ids {
+            let b = buttons[id].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 5), "View has no \(id)")
+            for _ in 0..<3 where !b.isHittable { descendants(matching: .any)["filter-panel"].firstMatch.swipeUp(velocity: .slow) }
+            b.tap()
+        }
+        buttons["filter-done"].firstMatch.tap()
+        sleep(1)
+    }
+
+    /// a tab of Tasks' More (Untouched, Sometime, Someday, and the empty ones)
+    func tasksMore(_ name: String) {
+        let more = descendants(matching: .any)["lens-tabs"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 8), "no More beside the tabs")
+        for _ in 0..<5 where !more.isHittable {
+            descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'lens-'")).allElementsBoundByIndex.last { $0.isHittable }?.swipeLeft(velocity: .slow)
+        }
+        more.tap()
+        let tab = buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + "  ")).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 5), "More has no \(name)")
+        tab.tap()
+        sleep(1)
+    }
+
+    /// On Home: the row of Needs you opened (HomeNeedsYou.swift), until `sign`, something in its list, is there. A row past the first
+    /// six stands behind "n more".
+    @discardableResult
+    func openNeed(_ id: String, until sign: XCUIElement) -> Bool {
+        if sign.exists { return true }
+        let row = buttons["needs-you-" + id].firstMatch, more = buttons["needs-you-more"].firstMatch
+        if !row.waitForExistence(timeout: 15), more.waitForExistence(timeout: 5) {
+            slide(to: more)
+            more.tap()
+        }
+        guard row.waitForExistence(timeout: 10) else { return false }
+        slide(to: row)
+        row.tap()
+        return sign.waitForExistence(timeout: 10)
+    }
+
+    /// Home slid until `e` can be pressed: short held drags on its right side, down the page and then back up.
+    func slide(to e: XCUIElement) {
+        for up in [true, false] {
+            var n = 0
+            while !(e.exists && e.isHittable && e.frame.maxY < frame.height * 0.9), n < 9 {
+                let from = coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.75 : 0.35))
+                from.press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.35 : 0.75)))
+                n += 1
+            }
+        }
+    }
+
     /// The one box: Find on the iPhone's Go tab (Dec 10 2026; before, a row on Subjects), the button over the iPad's sidebar.
     func openGoAnywhere() {
         if UIDevice.current.userInterfaceIdiom == .phone {

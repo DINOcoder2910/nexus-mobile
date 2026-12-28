@@ -64,24 +64,19 @@ final class GapsPadTests: XCTestCase {
     func testInboxFilingAndTicks() {
         launch()
 
-        // Home: the Inbox card's rows file where their words point
+        // Home: the Inbox's rows, under their row of Needs you, file where their words point
         tap("sidebar-Home", "no Home in the sidebar")
-        XCTAssertTrue(el("inbox-file").waitForExistence(timeout: 10), "Home's Inbox rows have no File in <subject>")
+        XCTAssertTrue(app.openNeed("inbox", until: el("inbox-file")), "Home's Inbox rows have no File in <subject>")
         shot("gaps-home-inbox")
 
-        // the Inbox: File in, Move to…, File 2 where they point (one Undo)
+        // the Inbox: File, and File 2 where they point in its menu (one Undo)
         tapSidebarRow("sidebar-Inbox", in: app)
         sleep(2)
-        XCTAssertTrue(el("inbox-file").waitForExistence(timeout: 10), "the Inbox has no File in <subject>")
-        XCTAssertTrue(el("inbox-move").exists, "the Inbox has no Move to…")
-        let all = el("inbox-file-all")
+        XCTAssertTrue(el("inbox-file").waitForExistence(timeout: 10), "the Inbox has no File")
+        el("inbox-more").tap()
+        let all = app.buttons["inbox-file-all"].firstMatch
         XCTAssertTrue(all.waitForExistence(timeout: 5), "the Inbox has no File N where they point")
         shot("gaps-inbox")
-        el("inbox-move").tap()
-        sleep(1)
-        shot("gaps-inbox-move-menu")
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap() // the menu away
-        sleep(1)
         all.tap()
         sleep(2)
         XCTAssertFalse(el("inbox-file").exists, "File N where they point left a task that points at a subject")
