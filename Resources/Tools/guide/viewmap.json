@@ -1677,6 +1677,10 @@
      {
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "files": [
@@ -5718,6 +5722,10 @@
      {
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "from": [
@@ -5747,6 +5755,10 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "from": [
@@ -5755,6 +5767,26 @@
     ],
     "files": [
      "Sources/Clients/ClientFeatureView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientSendUpdateSheet",
+    "label": "Client Send Update (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Send Update"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ClientFeaturePage",
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientSends.swift"
     ]
    },
    {
@@ -8766,6 +8798,10 @@
      {
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "files": [
@@ -12868,6 +12904,10 @@
      {
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "from": [
@@ -12898,6 +12938,10 @@
      {
       "to": "page/ClientAccessSheet",
       "label": "Client Access"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
      }
     ],
     "from": [
@@ -12906,6 +12950,27 @@
     ],
     "files": [
      "Sources/Clients/ClientFeatureView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientSendUpdateSheet",
+    "label": "Client Send Update (over Clients)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Send Update"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClientFeaturePage",
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientSends.swift"
     ]
    },
    {

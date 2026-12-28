@@ -2,15 +2,23 @@ import NexusCore
 import SwiftUI
 
 /// A finished version that waits for his Send (the laptop's ReadyCard): what it is and what is new in it, or that one is being made or
-/// couldn't be. The app has no press that sends a version (ClientPress.Act holds them all), so the card says where it goes from.
+/// couldn't be. Its button opens the sheet that says who gets what, and nothing goes before his press there and Face ID; a device that isn't
+/// paired says how to pair. On the app's page and on Updates.
 struct ClientReadyCard: View {
     let client: Client
     let ready: ClientReady
+    @State private var presses = ClientPresses.shared
+    @State private var sending: ClientReady.Build?
+
+    static func shows(_ c: Client, _ r: ClientReady) -> Bool {
+        r.waiting(at: c) != nil || r.makingSince != nil || r.problem != nil || !ClientPresses.shared.failed(c.id, [.update]).isEmpty
+    }
 
     var body: some View {
         let w = ready.waiting(at: client)
-        if w != nil || ready.makingSince != nil || ready.problem != nil {
+        if Self.shows(client, ready) {
             VStack(alignment: .leading, spacing: 10) {
+                ForEach(presses.failed(client.id, [.update])) { PressFailedRow(press: $0) }
                 if let w { card(w) }
                 if let since = ready.makingSince {
                     let os = ClientReady.words(ready.makingFor)
@@ -19,6 +27,7 @@ struct ClientReadyCard: View {
                     ProblemNote(what: problem, id: "client-ready-problem")
                 }
             }
+            .sheet(item: $sending) { b in ClientSendUpdateSheet(client: client, build: b) }
         }
     }
 
@@ -38,7 +47,14 @@ struct ClientReadyCard: View {
                 }
             }
             if !w.went.isEmpty { note("checkmark", "The \(ClientReady.words(w.went)) one went. The \(ClientReady.words(w.rest)) one is left.", "client-ready-half") }
-            note("laptopcomputer", "Send it from your laptop.", "client-ready-where")
+            if let held = presses.holding([.update], b.version, client) {
+                PressWaits(press: held)
+            } else if presses.paired {
+                PressButton(client.lastPeople.isEmpty ? "Send…" : "Send to \(client.to(client.lastPeople))…", .main, icon: "arrow.up", id: "client-ready-send") { sending = w.left }
+                    .disabled(presses.busy)
+            } else {
+                PressPairHere(client: client.id, words: "This \(Device.name) can send it once it is paired with your laptop.")
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(16)

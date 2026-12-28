@@ -124,7 +124,7 @@ public enum ClientsSample {
 
         func update(_ version: String, _ os: String, _ title: String, _ note: String, _ minutes: Double) -> JSONValue {
             o(("version", s(version)), ("os", s(os)), ("title", s(title)), ("note", s(note)), ("for", .array([s("*")])), ("at", s(at(minutes))), ("size", .number(48_234_496)),
-              ("how", s("link")), ("state", s("sent")), ("sentAt", s(at(minutes - 1))))
+              ("sha256", s(String(repeating: os == "macos" ? "1a" : "2b", count: 32))), ("how", s("link")), ("state", s("sent")), ("sentAt", s(at(minutes - 1))))
         }
         func computer(_ os: String, _ osVersion: String, _ version: String, _ seen: Double, _ startMs: Double, _ errors: Double, _ update: JSONValue) -> JSONValue {
             o(("version", s(version)), ("os", s(os)), ("osVersion", s(osVersion)), ("seen", s(at(seen))), ("startMs", .number(startMs)), ("errors", .number(errors)), ("updateState", update), ("statusAt", s(at(seen))))
@@ -561,7 +561,7 @@ extension ClientsSample {
         func s(_ t: String) -> JSONValue { .string(t) }
         func o(_ pairs: (String, JSONValue)...) -> JSONValue { .object(pairs) }
         let day = 1440.0
-        let file: (String) -> JSONValue = { os in o(("os", s(os)), ("size", .number(1000)), ("sha256", s(String(repeating: "0", count: 64)))) }
+        let file: (String) -> JSONValue = { os in o(("os", s(os)), ("size", .number(49_102_848)), ("sha256", s(String(repeating: os == "macos" ? "3c" : "4d", count: 32)))) }
         let build = o(("version", s(readyVersion)), ("builtAt", at(20)), ("commit", s("1a2b3c4")), ("title", s("The branch total is right")),
                       ("note", s("The total follows the branch, and statements open faster.")), ("files", .array([file("macos"), file("windows")])))
         var files: [String: String] = [

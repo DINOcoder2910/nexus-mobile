@@ -3,7 +3,7 @@ import SwiftUI
 
 /// An app's page, opened by its name in the list as on the laptop (Overview.tsx, redrawn Dec 28 2026): a version that is ready, what its
 /// people asked for, and its people with the ones who need him first. Beside it (ClientAppSide), or under it on the iPhone: its updates,
-/// how it runs, the next tasks of its project and its other pages. What is left to set up, and sending, stay on the laptop.
+/// how it runs, the next tasks of its project and its other pages. What is left to set up stays on the laptop.
 struct ClientOverviewView: View {
     let client: String
     let pushed: Bool
@@ -25,7 +25,7 @@ struct ClientOverviewView: View {
                 let facts = lib.apps[client]
                 VStack(alignment: .leading, spacing: space.partGap) {
                     head(c, ClientProject.of(c, in: store.snapshot), facts?.goal)
-                    if let ready = facts?.ready { ClientReadyCard(client: c, ready: ready) }
+                    if let ready = c.ready { ClientReadyCard(client: c, ready: ready) }
                     requests(c, facts?.asks ?? [])
                     people(c)
                     if side.place == .under { ClientAppSide(client: client, show: show) }

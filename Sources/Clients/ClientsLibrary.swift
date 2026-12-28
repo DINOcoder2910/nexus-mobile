@@ -29,7 +29,6 @@ enum ClientPage: Hashable, Identifiable {
 /// What an app's page and its side say besides what the list knows.
 struct ClientAppFacts: Equatable, Sendable {
     var asks: [ClientRequest] = []
-    var ready: ClientReady?
     /// "6 screens, 2 shared parts", when the laptop has made a map
     var map: String?
     /// what its project is for (ClientProject)
@@ -98,12 +97,12 @@ final class ClientsLibrary {
         return (Clients.all(in: data), nil)
     }
 
-    /// Reads what an app's page needs: its open requests, a version that is ready, its map and its project's goal.
+    /// Reads what an app's page needs: its open requests, its map and its project's goal.
     func loadApp(_ id: String, _ store: NexusStore) async {
         guard let c = list?[id] else { return }
         let data = store.folder, project = ClientProject.of(c, in: store.snapshot)?.folder
         let got = await Task.detached(priority: .userInitiated) {
-            ClientAppFacts(asks: Clients.requests(of: id, in: data)?.openFirst ?? [], ready: Clients.ready(of: id, in: data),
+            ClientAppFacts(asks: Clients.requests(of: id, in: data)?.openFirst ?? [],
                            map: Clients.map(of: id, in: data)?.words, goal: project.flatMap { DataFolder.text(data, $0 + "/workstream.yaml") }.flatMap { Projects.standing($0).goal })
         }.value
         if !Task.isCancelled, apps[id] != got { apps[id] = got }

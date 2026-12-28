@@ -116,15 +116,16 @@ final class ClientsListTests: XCTestCase {
 
     func testTheVersionThatWaits() throws {
         try client(["a"])
-        XCTAssertNil(Clients.ready(of: "northgate", in: data))
-        try put("clients/northgate/ready.json", #"{"format":1,"builds":[{"version":"1.3.0","builtAt":"2026-03-05T11:00:00Z","title":"T","note":"N","files":[{"os":"macos"},{"os":"windows"}]}],"making":{"since":"2026-03-05T11:50:00Z","os":["macos"]},"problem":null}"#)
-        let r = try XCTUnwrap(Clients.ready(of: "northgate", in: data))
+        XCTAssertNil(try it.ready)
+        try put("clients/northgate/ready.json", #"{"format":1,"builds":[{"version":"1.3.0","builtAt":"2026-03-05T11:00:00Z","title":"T","note":"N","files":[{"os":"macos","sha256":"\#(String(repeating: "a", count: 64))"},{"os":"windows","sha256":"\#(String(repeating: "b", count: 64))"}]}],"making":{"since":"2026-03-05T11:50:00Z","os":["macos"]},"problem":null}"#)
+        let r = try XCTUnwrap(try it.ready)
         XCTAssertEqual(r.makingFor, [.macos])
         XCTAssertNotNil(r.makingSince)
         XCTAssertEqual(r.waiting(at: try it)?.rest, [.macos, .windows])
         try sent(#"{"version":"1.3.0","os":"macos","for":["*"],"at":"2026-03-05T11:30:00Z","sentAt":"2026-03-05T11:30:00Z"}"#)
         XCTAssertEqual(r.waiting(at: try it)?.rest, [.windows])
         XCTAssertEqual(r.waiting(at: try it)?.went, [.macos])
+        XCTAssertEqual(r.waiting(at: try it)?.left.files.map(\.os), [.windows])
         try sent(#"{"version":"1.3.0","os":"macos","for":["*"],"at":"2026-03-05T11:30:00Z","sentAt":"2026-03-05T11:30:00Z"}"#, #"{"version":"1.4.0","os":"windows","for":["*"],"at":"2026-03-05T11:30:00Z","sentAt":"2026-03-05T11:30:00Z"}"#)
         XCTAssertNil(r.waiting(at: try it), "passed by a newer one")
         XCTAssertEqual(ClientReady.words([.windows, .macos]), "Mac and Windows")
@@ -134,7 +135,7 @@ final class ClientsListTests: XCTestCase {
         for (path, text) in ClientsSample.files(now: now).merging(ClientsSample.appFiles(now: now, today: "2026-03-05", tomorrow: "2026-03-06"), uniquingKeysWith: { _, b in b }) { try put(path, text) }
         let list = Clients.all(in: data)
         let north = try XCTUnwrap(list[ClientsSample.client]), harbour = try XCTUnwrap(list[ClientsSample.harbour])
-        XCTAssertEqual(Clients.ready(of: north.id, in: data)?.waiting(at: north)?.build.version, ClientsSample.readyVersion)
+        XCTAssertEqual(north.ready?.waiting(at: north)?.build.version, ClientsSample.readyVersion)
         XCTAssertEqual(harbour.fact, "8 people")
         XCTAssertEqual(harbour.listed(everyone: false, picked: nil).people.map(\.id), ["omar", "zara", "hamid", "mila-h"])
         try put("nexus.yaml", "nexus: 2\n")

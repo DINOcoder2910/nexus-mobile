@@ -1394,6 +1394,11 @@ enum TestHooks {
         if !ProcessInfo.processInfo.arguments.contains("-NexusTestClientsNoProject"), !ProcessInfo.processInfo.arguments.contains("-NexusTestClientsApp") {
             files.merge(ClientsSample.project(today: store.today)) { a, _ in a }
         }
+        // `-NexusTestClientsReady`: the version that is ready, alone
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsReady") {
+            let ready = "\(Clients.folder)/\(ClientsSample.client)/ready.json"
+            files[ready] = ClientsSample.appFiles(now: now, today: store.today, tomorrow: store.today)[ready]
+        }
         // `-NexusTestClientsApp`: a version that is ready, Northgate's project with two tasks, and an app with eight people
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsApp") {
             files.merge(ClientsSample.appFiles(now: now, today: store.today, tomorrow: Days.add(store.today, 1))) { _, b in b }

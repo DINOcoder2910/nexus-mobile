@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Clients on the iPad and iPhone, as the laptop's (nexus `desktop/src/clients`, docs/clients.md; redrawn Dec 28 2026): the list of every app
 /// with its people and pages, what he picked there in the middle, and what says more about it at the side (PagePanes: a wide iPad has all
-/// three, the iPhone pushes the page). Nothing here goes to a client: sending, shipping and trying need the laptop, which holds the keys and the code.
+/// three, the iPhone pushes the page). What he sends or ships from a paired device the laptop carries out (ClientPresses): it holds the keys and the code.
 struct ClientsView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
