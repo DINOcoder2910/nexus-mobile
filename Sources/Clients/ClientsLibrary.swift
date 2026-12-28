@@ -24,6 +24,15 @@ enum ClientPage: Hashable, Identifiable {
     }
 }
 
+/// What an app's page and its side say besides what the list knows.
+struct ClientAppFacts: Equatable, Sendable {
+    var asks: [ClientRequest] = []
+    var ready: ClientReady?
+    /// "6 screens, 2 shared parts", when the laptop has made a map
+    var map: String?
+    var project: ClientProject?
+}
+
 /// The clients in the data folder, as the laptop writes them (`clients/`, NexusCore `Clients`), read once for the sidebar's count, Go, Home
 /// and the place itself, and again when a sync brings something in. The app writes `seen.json`, a build's `read.json`, the files
 /// under `drafts/` and the news that waits (`news-draft.json`) there, and what a paired device asks the laptop for (ClientPresses); what goes to a client goes from the laptop.
@@ -41,6 +50,9 @@ final class ClientsLibrary {
     var ask: ClientPage?
     /// what he is typing, in each draft and in a new reply, kept on this device until it is saved: a sync or another page never loses it
     private var typing: [String: String] = [:]
+
+    /// what an open app's page says besides the list, by client: kept, so coming back to it shows at once
+    private(set) var apps: [String: ClientAppFacts] = [:]
 
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var round = 0
@@ -81,6 +93,17 @@ final class ClientsLibrary {
         guard FileManager.default.fileExists(atPath: dir.path) else { return (ClientList(), nil) }
         do { _ = try FileManager.default.contentsOfDirectory(atPath: dir.path) } catch { return (ClientList(), error.localizedDescription) }
         return (Clients.all(in: data), nil)
+    }
+
+    /// Reads what an app's page needs: its open requests, a version that is ready, its map and its project.
+    func loadApp(_ id: String, _ store: NexusStore) async {
+        guard let c = list?[id] else { return }
+        let (data, projects) = (store.folder, Array(store.snapshot.workstreams.values))
+        let got = await Task.detached(priority: .userInitiated) {
+            ClientAppFacts(asks: Clients.requests(of: id, in: data)?.openFirst ?? [], ready: Clients.ready(of: id, in: data),
+                           map: Clients.map(of: id, in: data)?.words, project: Clients.project(of: c, among: projects, in: data))
+        }.value
+        if !Task.isCancelled, apps[id] != got { apps[id] = got }
     }
 
     // MARK: what he is typing

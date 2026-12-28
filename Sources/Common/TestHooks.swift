@@ -1389,6 +1389,11 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsTry") {
             files.merge(ClientsSample.tryoutFiles(now: now)) { _, b in b }
         }
+        // `-NexusTestClientsApp`: a version that is ready, Northgate's project with two tasks, and an app with eight people
+        try? fm.removeItem(at: store.folder.appendingPathComponent("projects/" + ClientsSample.project))
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsApp") {
+            files.merge(ClientsSample.appFiles(now: now, today: store.today, tomorrow: Days.add(store.today, 1))) { _, b in b }
+        }
         for (path, text) in files {
             let url = store.folder.appendingPathComponent(path)
             try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -1423,7 +1428,7 @@ enum TestHooks {
             try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? png.write(to: url)
         }
-        SharedBackend.shared.changed([Clients.folder])
+        SharedBackend.shared.changed(nil)
         store.reload()
     }
 
