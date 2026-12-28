@@ -185,3 +185,141 @@ public enum Printer {
         return out
     }
 }
+
+// MARK: the print queue
+
+/// The one print queue (Dec 28 2026; `printer/queue.yaml`, the laptop's desktop/src/printer/PrintQueue.tsx and queueorder.ts): what the
+/// shared backend's `printer` answers of it, and the plain rules of its order. Nexus never starts a print.
+extension Printer {
+    public struct Queued: Identifiable, Equatable, Sendable {
+        public var id: String
+        public var name: String
+        /// the project it is for: its id, and its name
+        public var project: String
+        public var projectName: String
+        public var part: String
+        public var material: String
+        public var note: String
+        public var link: String
+        /// the day he ticked it, and when a print of its name finished
+        public var done: String
+        public var printed: String
+        /// its filament isn't in the printer now
+        public var needsLoad: Bool
+
+        public var over: Bool { !done.isEmpty || !printed.isEmpty }
+        /// the day it was printed
+        public var overDay: String { String((done.isEmpty ? printed : done).prefix(10)) }
+
+        /// what it is for, its part, its filament (unless the row says to load it) and the note
+        public var line: String {
+            var out: [String] = []
+            if !projectName.isEmpty { out.append("for " + projectName) }
+            if !part.isEmpty && part != name { out.append(part) }
+            if !material.isEmpty && !(needsLoad && !over) { out.append(material) }
+            if !note.isEmpty { out.append(note) }
+            return out.joined(separator: ", ")
+        }
+    }
+
+    public struct Queue: Equatable, Sendable {
+        public struct Project: Identifiable, Equatable, Sendable { public var id: String; public var name: String }
+        /// every print on the list, in its order, the printed ones too
+        public var items: [Queued]
+        /// his projects, for "for which project"
+        public var projects: [Project]
+
+        public var ids: [String] { items.map(\.id) }
+        public var done: [Queued] { items.filter(\.over) }
+        /// what still waits, without the one that is printing now
+        public func waiting(without running: String?) -> [Queued] { items.filter { !$0.over && $0.id != running } }
+        /// the one the printer is printing now
+        public func running(_ now: Now?) -> Queued? {
+            guard let now, now.busy else { return nil }
+            return items.first { !$0.over && Printer.sameJob(now.job, name: $0.name, part: $0.part) }
+        }
+        /// the same list with one print at another place, shown at once while the file is written
+        public func moved(_ id: String, to: Int) -> Queue {
+            guard let i = items.firstIndex(where: { $0.id == id }) else { return self }
+            var out = self
+            let x = out.items.remove(at: i)
+            out.items.insert(x, at: min(max(0, to), out.items.count))
+            return out
+        }
+    }
+
+    /// the `printer` command's answer
+    public static func queue(_ v: JSONValue) -> Queue {
+        func str(_ x: JSONValue, _ k: String) -> String { x[k]?.string ?? "" }
+        let projects = (v["projects"]?.array ?? []).compactMap { (p: JSONValue) -> Queue.Project? in
+            p["id"]?.string.map { Queue.Project(id: $0, name: str(p, "name")) }
+        }
+        let items = (v["queue"]?.array ?? []).compactMap { (x: JSONValue) -> Queued? in
+            guard let id = x["id"]?.string, !id.isEmpty else { return nil }
+            let project = str(x, "project")
+            // (the project may have another name since)
+            let kept = str(x, "projectName").isEmpty ? project : str(x, "projectName")
+            let name = projects.first { $0.id == project }?.name ?? kept
+            return Queued(id: id, name: str(x, "name"), project: project, projectName: name, part: str(x, "part"), material: str(x, "material"), note: str(x, "note"),
+                          link: str(x, "link"), done: str(x, "done"), printed: str(x, "printed"), needsLoad: x["needsLoad"]?.bool == true)
+        }
+        return Queue(items: items, projects: projects)
+    }
+
+    /// The one row that moved between two orders of the same ids, and where it went (`printerQueueMove`).
+    public static func movedTo(_ was: [String], _ now: [String]) -> (id: String, to: Int)? {
+        guard was.count == now.count, let i = was.indices.first(where: { was[$0] != now[$0] }) else { return nil }
+        // the row now standing here came up from below, unless the one that stood here went down
+        let id = i + 1 < now.count && now[i + 1] == was[i] ? now[i] : was[i]
+        guard let to = now.firstIndex(of: id) else { return nil }
+        return (id, to)
+    }
+
+    /// The row a dragged one is dropped at: it takes a neighbour's place once it is over half of it. `heights`: every row's, in order.
+    public static func dropRow(from: Int, by: Double, heights: [Double]) -> Int {
+        guard heights.indices.contains(from) else { return from }
+        var at = from, left = abs(by)
+        let step = by < 0 ? -1 : 1
+        while heights.indices.contains(at + step), left > heights[at + step] / 2 {
+            at += step
+            left -= heights[at]
+        }
+        return at
+    }
+
+    /// The printer's job is this print: by its name or its part, whatever plate and file ending Bambu Studio adds.
+    public static func sameJob(_ job: String, name: String, part: String = "") -> Bool {
+        let j = bare(job)
+        return !j.isEmpty && (j == bare(name) || (!part.isEmpty && j == bare(part)))
+    }
+
+    private static func bare(_ s: String) -> String {
+        var t = s.lowercased()
+        for (find, put) in [("\\.(gcode|3mf|stl)", ""), ("[\\s_-]*plate[\\s_-]*[0-9]+", ""), ("[\\s_-]+", " ")] {
+            t = t.replacingOccurrences(of: find, with: put, options: .regularExpression)
+        }
+        return t.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// the job's name without its file ending
+    public static func jobName(_ job: String) -> String {
+        let t = job.replacingOccurrences(of: "(\\.gcode)?\\.3mf$", with: "", options: [.regularExpression, .caseInsensitive])
+        return t.isEmpty ? "A print" : t
+    }
+
+    /// "41m left, done at 10:43"
+    public static func nowLine(_ n: Now) -> String {
+        var out: [String] = []
+        if n.state == "PAUSE" { out.append("paused") }
+        if let l = n.left { out.append((l >= 60 ? "\(l / 60)h \(l % 60)m" : l > 0 ? "\(l)m" : "under a minute") + " left") }
+        if let e = n.eta { out.append("done at " + e) }
+        return out.isEmpty ? n.words : out.joined(separator: ", ")
+    }
+
+    /// what is wrong at the printer, in a line; "" when nothing is. `spot`: watching for problems is on
+    public static func trouble(_ n: Now?, spot: Bool) -> String {
+        guard let n else { return "" }
+        if !(n.error ?? "").isEmpty || !n.hms.isEmpty { return "The printer reports a problem" }
+        return spot ? n.problems.first?.title ?? "" : ""
+    }
+}

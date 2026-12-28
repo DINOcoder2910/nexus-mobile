@@ -87,6 +87,31 @@ final class WorkshopTests: XCTestCase {
         XCTAssertEqual(f.projects.map(\.name), ["C"])
     }
 
+    func testTheFrontsFindAndWhatRests() throws {
+        let f = Workshop.front(try JSONValue.parse("""
+        {"builds": [{"id": "lamp", "name": "Desk lamp", "model": "p/lamp.glb", "modelAt": 12, "names": [["arm", "Long arm"], ["foot", "Heavy foot"]]},
+          {"id": "crank", "name": "Desk crank", "model": null}, {"id": "bin", "name": "Bin", "stage": "paused"}, {"id": "box", "name": "Box", "stage": "done"},
+          {"id": "old", "name": "Old", "parked": true}], "projects": []}
+        """))
+        XCTAssertEqual(f.builds.map(\.resting), [false, false, true, true, true])
+        XCTAssertEqual(f.builds.map(\.paused), [false, false, true, false, true])
+        XCTAssertEqual(f.builds[0].model, "p/lamp.glb")
+        XCTAssertEqual(f.builds[0].modelAt, 12)
+        XCTAssertNil(f.builds[1].model)
+        XCTAssertEqual(f.builds[1].modelAt, 0, "an older library says neither")
+
+        XCTAssertEqual(Workshop.find("  DESK ", in: f.builds).builds.map(\.id), ["lamp", "crank"])
+        XCTAssertEqual(Workshop.find("arm long", in: f.builds).parts.map(\.id), ["lamp/arm"], "any order")
+        XCTAssertTrue(Workshop.find("arm heavy", in: f.builds).isEmpty, "every word has to match")
+        XCTAssertTrue(Workshop.find(" ", in: f.builds).isEmpty)
+        let more = ["crank": [Workshop.PartName(id: "c", name: "Crank arm")]]
+        XCTAssertEqual(Workshop.find("arm", in: f.builds, names: more).parts.map(\.buildName), ["Desk lamp", "Desk crank"], "parts read from the build itself")
+        let many = ["crank": (0..<70).map { Workshop.PartName(id: "s\($0)", name: "Screw") }]
+        let found = Workshop.find("screw", in: f.builds, names: many)
+        XCTAssertEqual(found.parts.count, 60)
+        XCTAssertEqual(found.more, 10)
+    }
+
     func testNumbersAndFileNames() {
         XCTAssertEqual(Workshop.figure(2.5), "2.5")
         XCTAssertTrue(Workshop.money(120000, "INR").contains("1,20,000"), Workshop.money(120000, "INR"))
