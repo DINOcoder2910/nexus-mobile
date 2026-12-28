@@ -226,7 +226,11 @@ class LatexTests: XCTestCase {
         let nexus = says("From Nexus", "BEGINSWITH")
         XCTAssertTrue(nexus.waitForExistence(timeout: 5), "nothing puts in a graph from Nexus")
         // (at the end of the bar beside an open PDF)
-        for _ in 0..<3 where !nexus.isHittable { says("Formatting", "==").swipeLeft() }
+        let sign = says("Underline", "BEGINSWITH").frame, origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<5 where !nexus.isHittable {
+            let from = origin.withOffset(CGVector(dx: sign.midX, dy: sign.midY))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -150, dy: 0)))
+        }
         nexus.tap()
         XCTAssertTrue(says("Outflow by rainfall").waitForExistence(timeout: 10), "the graph from the Grapher isn't in the list")
         sleep(1)
