@@ -125,8 +125,8 @@ class MistakesTests: XCTestCase {
             shot("mistakes-fact-older-core")
             return
         }
-        var swipes = 0
-        while !fact.isHittable && swipes < 5 { app.swipeUp(velocity: .slow); swipes += 1 }
+        // (at the page's right on the iPad, which scrolls by itself)
+        app.slide(to: fact)
         XCTAssertTrue(fact.label.contains("to go back over"), "the Mistakes fact: \(fact.label)")
         shot("mistakes-fact")
         fact.tap()
