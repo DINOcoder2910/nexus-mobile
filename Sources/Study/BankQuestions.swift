@@ -235,8 +235,9 @@ struct BankLookItems: View {
             .pickerStyle(.inline)
         }
         SwiftUI.Section {
-            Picker("Order", selection: l.$order) { ForEach(l.orders, id: \.id) { o in Text(o.label).tag(o.id) } }
-                .pickerStyle(.menu)
+            Menu {
+                Picker("Order", selection: l.$order) { ForEach(l.orders, id: \.id) { o in Text(o.label).tag(o.id) } }.pickerStyle(.inline)
+            } label: { Label("Order", systemImage: "arrow.up.arrow.down") }
                 .accessibilityIdentifier("bank-order")
             Toggle(isOn: l.$showMs) { Label("Markschemes", systemImage: "checkmark.seal") }
                 .accessibilityIdentifier("bank-show-ms")
@@ -411,7 +412,7 @@ struct BankPaperHead: View {
             Text(facts).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("bank-paper-facts")
             if let busy = lib.busy[p.path] ?? (BankPaperOpening.shared.path == p.path ? "Opening…" : nil) {
-                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text(busy).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+                LoadingNote(what: busy, now: true)
                     .accessibilityIdentifier("bank-paper-busy")
             } else if (!p.sorted && p.isPdf && !p.hidden) || p.bookmark != nil {
                 actions
