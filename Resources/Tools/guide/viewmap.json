@@ -1125,12 +1125,8 @@
     "presses": 1,
     "links": [
      {
-      "to": "screen/claude",
-      "label": ""
-     },
-     {
-      "to": "screen/inbox",
-      "label": "Open Inbox"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
      },
      {
       "to": "screen/subject",
@@ -1141,8 +1137,28 @@
       "label": ""
      },
      {
-      "to": "page/EveningShutdownSheet",
-      "label": "Evening Shutdown"
+      "to": "screen/clients",
+      "label": ""
+     },
+     {
+      "to": "screen/applications",
+      "label": ""
+     },
+     {
+      "to": "screen/inbox",
+      "label": ""
+     },
+     {
+      "to": "screen/recordings",
+      "label": ""
+     },
+     {
+      "to": "screen/today",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": "Calendar"
      },
      {
       "to": "page/ExamsSheet",
@@ -1151,18 +1167,6 @@
      {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
-     },
-     {
-      "to": "screen/mail",
-      "label": "home-reply-…"
-     },
-     {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
      },
      {
       "to": "screen/ideas",
@@ -1186,23 +1190,35 @@
      },
      {
       "to": "screen/mail",
+      "label": "home-reply-…"
+     },
+     {
+      "to": "screen/mail",
       "label": ""
      },
      {
-      "to": "screen/recordings",
-      "label": ""
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "screen/claude",
+      "label": "home-brief"
      },
      {
       "to": "screen/today",
-      "label": "Open Today"
+      "label": "home-open-today"
+     },
+     {
+      "to": "screen/planner",
+      "label": ""
      },
      {
       "to": "screen/planner",
       "label": "Plan the week"
      },
      {
-      "to": "screen/today",
-      "label": "home-any-more"
+      "to": "screen/bank",
+      "label": "Bank"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -1211,14 +1227,6 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
-     },
-     {
-      "to": "page/EarlierConversations",
-      "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      }
     ],
     "from": [
@@ -1312,7 +1320,7 @@
     "how": [
      "Sidebar",
      "Home",
-     "Claude"
+     "home-brief"
     ],
     "presses": 2,
     "viaLink": true,
@@ -1423,6 +1431,9 @@
       "to": "screen/school",
       "label": "Open the school"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Applications/ApplicationsView.swift"
@@ -1678,6 +1689,9 @@
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
@@ -3430,7 +3444,6 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "screen/claude",
-     "screen/home",
      "screen/learn",
      "screen/school",
      "screen/second",
@@ -3455,7 +3468,6 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "screen/claude",
-     "screen/home",
      "screen/learn",
      "screen/school",
      "screen/second",
@@ -5204,7 +5216,7 @@
     "how": [
      "Sidebar",
      "Home",
-     "Claude",
+     "home-brief",
      "Claude Rules"
     ],
     "presses": 3,
@@ -8203,12 +8215,8 @@
     "presses": 2,
     "links": [
      {
-      "to": "screen/claude",
-      "label": ""
-     },
-     {
-      "to": "screen/inbox",
-      "label": "Open Inbox"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
      },
      {
       "to": "screen/subject",
@@ -8219,8 +8227,28 @@
       "label": ""
      },
      {
-      "to": "page/EveningShutdownSheet",
-      "label": "Evening Shutdown"
+      "to": "screen/clients",
+      "label": ""
+     },
+     {
+      "to": "screen/applications",
+      "label": ""
+     },
+     {
+      "to": "screen/inbox",
+      "label": ""
+     },
+     {
+      "to": "screen/recordings",
+      "label": ""
+     },
+     {
+      "to": "screen/today",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": "Calendar"
      },
      {
       "to": "page/ExamsSheet",
@@ -8229,18 +8257,6 @@
      {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
-     },
-     {
-      "to": "screen/mail",
-      "label": "home-reply-…"
-     },
-     {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
      },
      {
       "to": "screen/ideas",
@@ -8264,23 +8280,35 @@
      },
      {
       "to": "screen/mail",
+      "label": "home-reply-…"
+     },
+     {
+      "to": "screen/mail",
       "label": ""
      },
      {
-      "to": "screen/recordings",
-      "label": ""
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "screen/claude",
+      "label": "home-brief"
      },
      {
       "to": "screen/today",
-      "label": "Open Today"
+      "label": "home-open-today"
+     },
+     {
+      "to": "screen/planner",
+      "label": ""
      },
      {
       "to": "screen/planner",
       "label": "Plan the week"
      },
      {
-      "to": "screen/today",
-      "label": "home-any-more"
+      "to": "screen/bank",
+      "label": "Bank"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -8289,14 +8317,6 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
-     },
-     {
-      "to": "page/EarlierConversations",
-      "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      }
     ],
     "from": [
@@ -8504,6 +8524,9 @@
       "to": "screen/school",
       "label": "Open the school"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Applications/ApplicationsView.swift"
@@ -8767,6 +8790,9 @@
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
@@ -10534,7 +10560,6 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "screen/claude",
-     "screen/home",
      "screen/learn",
      "screen/school",
      "screen/second",
@@ -10559,7 +10584,6 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "screen/claude",
-     "screen/home",
      "screen/learn",
      "screen/school",
      "screen/second",

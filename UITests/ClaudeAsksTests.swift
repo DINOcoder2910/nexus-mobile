@@ -70,6 +70,7 @@ class ClaudeAsksTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the app isn't up")
         go("Home")
         let first = app.buttons["claude-ask-open-tdq1"].firstMatch
+        app.openNeed("projects", until: first)
         reachIt(first, "Home shows no question from the essays' Claude")
         XCTAssertTrue(app.staticTexts["Claude asks, from your college_essays project"].firstMatch.exists, "the card doesn't say which project asks")
         first.tap()

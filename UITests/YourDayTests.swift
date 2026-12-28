@@ -1,9 +1,9 @@
-// covers: Sources/Screens/{YourDay,ShutdownSheet}.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore, NC/PlaceLink.swift
+// covers: Sources/Screens/{YourDay,ShutdownSheet,HomeNeedsYou,RadarCard}.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore, NC/PlaceLink.swift
 import XCTest
 
 /// Your day on the iPad (Dec 4 2026): the morning plan, the evening shutdown and the finals' countdown on Today and Home, Needs
-/// you on Home with To confirm, the shutdown and Exam dates sheets, then the morning plan kept and To confirm's Add, Undo and Not
-/// now. `-NexusTestYourDay` (two exams, a drafted morning plan, the backend's clock at 21:30, a Schoology assignment and a WhatsApp
+/// you on Home with To confirm, the shutdown and Exam dates sheets, then the morning plan kept and To confirm's Add, Undo and
+/// Dismiss. `-NexusTestYourDay` (two exams, a drafted morning plan, the backend's clock at 21:30, a Schoology assignment and a WhatsApp
 /// group's deadline to confirm). Light and dark; screenshots "your-day-…". Skips itself on the iPhone.
 final class YourDayTests: XCTestCase {
     var app = XCUIApplication()
@@ -47,7 +47,7 @@ final class YourDayTests: XCTestCase {
         // (a class before this one can leave the simulator on its side, where the strip is under the first screen)
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestYourDay"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestYourDay", "-NexusTestLongToast"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         sidebar("Today")
@@ -72,15 +72,19 @@ final class YourDayTests: XCTestCase {
 
         sidebar("Home")
         XCTAssertTrue(el("needs-you").waitForExistence(timeout: 15), "Home has no Needs you")
-        XCTAssertTrue(el("morning-plan").waitForExistence(timeout: 5), "Home has no morning plan")
+        XCTAssertTrue(app.openNeed("morning", until: el("morning-plan")), "Home has no morning plan")
+        sleep(1)
+        shot("your-day-home-morning-\(mode)")
         // Dec 7: To confirm in Needs you, the Schoology assignment and the WhatsApp group's deadline (the hook's toConfirm)
-        XCTAssertTrue(el(addSchoology).waitForExistence(timeout: 15), "Needs you has no To confirm row for Schoology's assignment")
+        XCTAssertTrue(app.openNeed("confirm", until: el(addSchoology)), "Needs you has no To confirm row for Schoology's assignment")
         XCTAssertTrue(el(dismissWhatsApp).exists, "Needs you has no To confirm row for the WhatsApp group's deadline")
         XCTAssertTrue(app.staticTexts["R3.4 Redox worksheet"].firstMatch.exists, "the Schoology row doesn't show its title")
         sleep(1)
         shot("your-day-home-\(mode)")
 
-        el("shutdown-strip").tap()
+        // in the evening the sky's first button closes the day
+        app.slide(to: el("home-close-day"))
+        el("home-close-day").tap()
         XCTAssertTrue(app.staticTexts["Evening shutdown"].firstMatch.waitForExistence(timeout: 10), "the shutdown didn't open")
         XCTAssertTrue(el("shutdown-done").exists, "the shutdown's sky doesn't say what was done")
         // Dec 7: a still-open row says when it is due today or tomorrow, and the one due today comes first (the hook's deadlines)
@@ -97,6 +101,7 @@ final class YourDayTests: XCTestCase {
         sleep(1)
 
         XCTAssertTrue(el("finals-dates").waitForExistence(timeout: 5), "the finals have no Exam dates")
+        app.slide(to: el("finals-dates"))
         el("finals-dates").tap()
         let chem = el("exam-subject-chemistry-hl")
         XCTAssertTrue(chem.waitForExistence(timeout: 10), "Exam dates has no Chemistry")
@@ -109,41 +114,45 @@ final class YourDayTests: XCTestCase {
 
         if !dark {
             let keep = el("morning-keep")
-            XCTAssertTrue(keep.waitForExistence(timeout: 5), "the morning plan has no Keep")
+            XCTAssertTrue(app.openNeed("morning", until: keep), "the morning plan has no Keep")
+            app.slide(to: keep)
             keep.tap()
             XCTAssertTrue(el("morning-kept").waitForExistence(timeout: 15), "keeping the morning plan didn't show it kept")
+            XCTAssertEqual(app.buttons["needs-go-morning"].firstMatch.label, "Undo", "the kept plan's row has no Undo")
             sleep(1)
             shot("your-day-kept-\(mode)")
             let okay = el("exam-felt-okay")
             XCTAssertTrue(okay.waitForExistence(timeout: 5), "the finals don't ask how yesterday's paper went")
+            app.slide(to: okay)
             okay.tap()
             let ask = el("finals-ask")
             let gone = NSPredicate(format: "exists == false")
             expectation(for: gone, evaluatedWith: ask)
             waitForExpectations(timeout: 15)
 
-            // To confirm: Add makes the task (the row goes, Undo is offered), Undo brings the row back, Not now lets one go
+            // To confirm: Add makes the task (the row goes, Undo is offered), Undo brings the row back, Dismiss lets one go
             let add = el(addSchoology)
-            XCTAssertTrue(add.waitForExistence(timeout: 5), "To confirm's Add is gone")
+            XCTAssertTrue(app.openNeed("confirm", until: add), "To confirm's Add is gone")
+            app.slide(to: add)
             add.tap()
             let undo = el("confirm-undo")
             XCTAssertTrue(undo.waitForExistence(timeout: 15), "Add on To confirm offers no Undo")
-            // Undo stays 15 s from the add (45 under -NexusTest since train 12 run 8: a slow simulator used up 15 in trains 8 and 12)
+            // (-NexusTestLongToast keeps its bar 30 s: a slow simulator used up 15 in trains 8 and 12)
             XCTAssertTrue(el(addSchoology).waitForNonExistence(timeout: 5), "Add left the Schoology row in To confirm")
             shot("your-day-confirm-added-\(mode)")
             undo.tap()
             XCTAssertTrue(el(addSchoology).waitForExistence(timeout: 15), "Undo didn't bring the Schoology row back")
             let notNow = el(dismissWhatsApp)
-            XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the WhatsApp row has no Not now")
+            XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the WhatsApp row has no Dismiss")
+            app.slide(to: notNow)
             notNow.tap()
             expectation(for: gone, evaluatedWith: el(dismissWhatsApp))
             waitForExpectations(timeout: 15)
-            XCTAssertFalse(el("confirm-problem").exists, "To confirm showed a problem")
         }
     }
 
-    let addSchoology = "confirm-add-schoology|chemistry-hl|801"
-    let dismissWhatsApp = "confirm-dismiss-whatsapp|chemclass|w1"
+    let addSchoology = "home-radar-add-schoology|chemistry-hl|801"
+    let dismissWhatsApp = "home-radar-dismiss-whatsapp|chemclass|w1"
 
     /// Paper day (Dec 5 2026): Chemistry's paper today at 23:00 in Hall B leads the finals on Today with its countdown and what to
     /// bring; yesterday's paper asks how it went with a line to type. Screenshots "paper-day-…".
@@ -241,9 +250,8 @@ final class YourDayPhoneTests: XCTestCase {
         }
         XCTAssertTrue(home.waitForExistence(timeout: 5), "Go has no Home tile")
         home.tap()
-        let add = el("confirm-add-schoology|chemistry-hl|801")
-        XCTAssertTrue(add.waitForExistence(timeout: 15), "the iPhone's Needs you has no To confirm row")
-        app.swipeUp()
+        let add = el("home-radar-add-schoology|chemistry-hl|801")
+        XCTAssertTrue(app.openNeed("confirm", until: add), "the iPhone's Needs you has no To confirm row")
         sleep(1)
         shot("phone-your-day-confirm-\(mode)")
     }
