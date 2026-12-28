@@ -160,6 +160,7 @@ struct DayCard: View {
                             .background(e.color.opacity(0.16), in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .contextMenu { EventMenu(event: e) { eventSheet = $0 } }
                 }
             }
         }

@@ -47,7 +47,7 @@ class SchoolDayTests: XCTestCase {
         shot("school-day-today-\(device)-\(mode)")
         if dark { return }
         go("Home")
-        XCTAssertTrue(el("class-card-now").waitForExistence(timeout: 15), "Home has no class card")
+        XCTAssertTrue(app.openNeed("class", until: el("class-card-now")), "Home has no class row that opens its card")
         sleep(1)
         shot("school-day-home-\(device)-\(mode)")
         el("class-card-record").tap()

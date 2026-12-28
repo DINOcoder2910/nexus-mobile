@@ -161,7 +161,7 @@ public enum HomeSky {
 
     // MARK: words
 
-    /// The line under the sentence, its name apart so it can be bold: "Next " + "Redox problem set 6" + ", in 15 min".
+    /// The line under the sentence, its name apart so it can be bold: "Redox problem set 6" + " is next, in 15 minutes."
     public struct Line: Equatable, Sendable {
         public var before: String
         public var name: String
@@ -169,13 +169,22 @@ public enum HomeSky {
         public init(_ before: String, _ name: String, _ after: String) { self.before = before; self.name = name; self.after = after }
     }
 
+    /// The laptop's `nextWords`: what is on, else what is next, else the first on his list.
     public static func line(_ items: [Item], first: String?, now: Int) -> Line? {
-        if let on = items.first(where: { $0.on(now) }) { return Line("Now ", on.title, ", until " + clock(on.to)) }
+        if let on = items.first(where: { $0.on(now) }) { return Line("", on.title, " is on now, until " + clock(on.to) + ".") }
         if let next = items.first(where: { !$0.done && $0.from > now }) {
             let m = next.from - now
-            return Line("Next ", next.title, m < 60 ? ", in \(m) min" : ", in " + dur(m))
+            let wait: String = m < 60 ? "\(m) minute\(m == 1 ? "" : "s")" : dur(m)
+            return Line("", next.title, " is next, in " + wait + ".")
         }
-        return first.map { Line("First on your list: ", $0, "") }
+        return first.map { Line("", $0, " is first on your list.") }
+    }
+
+    /// The evening's second line: how tomorrow starts. `first`: its first event with a time.
+    public static func tomorrow(first: Event?, due: String?) -> Line {
+        if let e = first { return Line("Tomorrow starts at \(clock(e.start)) with ", e.title, ".") }
+        if let due { return Line("", due, " is due tomorrow.") }
+        return Line("Nothing on the calendar tomorrow.", "", "")
     }
 
     /// A piece of the sentence, bold or not.
@@ -185,26 +194,20 @@ public enum HomeSky {
         public init(_ text: String, bold: Bool = false) { self.text = text; self.bold = bold }
     }
 
-    /// "8 things planned today, about 7h. 1 due today. 2 key dates ahead, the next in 6 days." `keys`: days to each key date, soonest
-    /// first (under 0: late).
-    public static func sentence(planned: Int, minutes: Int, due: Int, keys: [Int]) -> [Bit] {
-        var out: [Bit] = []
-        if planned > 0 {
-            out.append(Bit("\(planned) \(planned == 1 ? "thing" : "things") planned today", bold: true))
-            out.append(Bit(minutes > 0 ? ", about " + about(minutes) + "." : "."))
-        } else {
-            out.append(Bit("Nothing planned today."))
-        }
-        if due > 0 {
-            out.append(Bit(" "))
-            out.append(Bit("\(due) due today", bold: true))
-            out.append(Bit("."))
-        }
-        if let n = keys.first {
-            let when = n < 0 ? "already late" : n == 0 ? "today" : n == 1 ? "tomorrow" : "in \(n) days"
-            out.append(Bit(" \(keys.count) key \(keys.count == 1 ? "date" : "dates") ahead, the next \(when)."))
-        }
-        return out
+    /// "8 things planned, about 7h, and one is due today." The key dates stand under Coming up.
+    public static func sentence(planned: Int, minutes: Int, due: Int) -> [Bit] {
+        let last: String = due > 0 ? ", and " + (due == 1 ? "one is" : "\(due) are") + " due today." : "."
+        guard planned > 0 else { return [Bit("Nothing planned today" + last)] }
+        return [Bit("\(planned) \(planned == 1 ? "thing" : "things") planned", bold: true), Bit((minutes > 0 ? ", about " + about(minutes) : "") + last)]
+    }
+
+    /// The same in the evening: "2 of 5 done. Call Grandma and 2 more are left, about 1h." `left`: their names, in his order.
+    public static func evening(left: [String], minutes: Int, done: Int) -> [Bit] {
+        let all: Int = left.count + done
+        guard all > 0 else { return [Bit("Nothing was planned today.")] }
+        guard let first = left.first else { return [Bit(all == 1 ? "The one thing planned is done." : "All \(all) done.", bold: true)] }
+        let more: String = left.count > 1 ? " and \(left.count - 1) more are" : " is"
+        return [Bit("\(done) of \(all) done.", bold: true), Bit(" " + first + more + " left" + (minutes > 0 ? ", about " + about(minutes) : "") + ".")]
     }
 
     /// 90 as "1h 30m", 45 as "45m".

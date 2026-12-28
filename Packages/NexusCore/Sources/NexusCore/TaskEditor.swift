@@ -245,6 +245,17 @@ public struct TaskEditor {
         return Self.joined(done, message: message)
     }
 
+    /// Several edits as one step with one Undo (the Inbox: a place, a day and a length at once, or the same for several tasks). One
+    /// that fails takes the ones before it back.
+    public func together(_ steps: [(TaskEditor) throws -> Change], message: String) throws -> Change {
+        var done: [Change] = []
+        do { for step in steps { done.append(try step(self)) } } catch {
+            if !done.isEmpty { try? undo(Self.joined(done, message: message)) }
+            throw error
+        }
+        return Self.joined(done, message: message)
+    }
+
     /// Puts a task, with everything under it, under `parent` (nil: the top of its file) before `before` (nil: last), in the same
     /// file: the checklist's nest, bring out and move up / down.
     public func place(_ t: NexusTask, parent: NexusTask?, before: NexusTask?, in s: Snapshot, message: String) throws -> Change {

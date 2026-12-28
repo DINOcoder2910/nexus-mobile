@@ -90,9 +90,10 @@ final class PlanHelpersPadTests: XCTestCase {
         launch(["-NexusTestInboxSlip"])
         // (never the row's words: they can stand under the icons at the sidebar's foot, and the tap opened Money, train 20)
         tapSidebarRow("sidebar-Inbox", in: app)
-        let via = el("inbox-via")
-        XCTAssertTrue(via.waitForExistence(timeout: 15), "an Inbox task from mail says Mail")
-        XCTAssertTrue(el("inbox-old").exists, "the slip that waited 24 days says so")
+        let slip = app.staticTexts.matching(NSPredicate(format: "identifier == 'inbox-old' AND label == 'From Mail, 24 days here'")).firstMatch
+        XCTAssertTrue(slip.waitForExistence(timeout: 15), "the slip from mail doesn't say so, or how long it waited")
+        slip.tap()
+        XCTAssertTrue(el("inbox-via").waitForExistence(timeout: 8), "picked, it doesn't say it came from Mail")
         shot("plan6-inbox")
     }
 }

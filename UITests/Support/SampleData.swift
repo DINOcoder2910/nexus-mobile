@@ -60,6 +60,34 @@ extension XCUIApplication {
         sleep(1)
     }
 
+    /// On Home: the row of Needs you opened (HomeNeedsYou.swift), until `sign`, something in its list, is there. A row past the first
+    /// six stands behind "n more".
+    @discardableResult
+    func openNeed(_ id: String, until sign: XCUIElement) -> Bool {
+        if sign.exists { return true }
+        let row = buttons["needs-you-" + id].firstMatch, more = buttons["needs-you-more"].firstMatch
+        if !row.waitForExistence(timeout: 15), more.waitForExistence(timeout: 5) {
+            slide(to: more)
+            more.tap()
+        }
+        guard row.waitForExistence(timeout: 10) else { return false }
+        slide(to: row)
+        row.tap()
+        return sign.waitForExistence(timeout: 10)
+    }
+
+    /// Home slid until `e` can be pressed: short held drags on its right side, down the page and then back up.
+    func slide(to e: XCUIElement) {
+        for up in [true, false] {
+            var n = 0
+            while !(e.exists && e.isHittable && e.frame.maxY < frame.height * 0.9), n < 9 {
+                let from = coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.75 : 0.35))
+                from.press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: up ? 0.35 : 0.75)))
+                n += 1
+            }
+        }
+    }
+
     /// The one box: Find on the iPhone's Go tab (Dec 10 2026; before, a row on Subjects), the button over the iPad's sidebar.
     func openGoAnywhere() {
         if UIDevice.current.userInterfaceIdiom == .phone {

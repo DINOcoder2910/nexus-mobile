@@ -206,227 +206,27 @@
     "presses": 1,
     "links": [
      {
-      "to": "page/SpanishHome",
-      "label": "Spanish Home"
+      "to": "screen/drop",
+      "label": "Open Drop"
      },
      {
-      "to": "screen/studyPage",
+      "to": "screen/recordings",
       "label": ""
      },
      {
-      "to": "page/DeckView",
-      "label": "Deck"
-     },
-     {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
-      "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
-      "label": "Unit Detail"
-     },
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
-     },
-     {
-      "to": "page/MathsPrepPaperView",
-      "label": "Maths Prep Paper"
-     },
-     {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
+      "to": "screen/drop",
+      "label": ""
      },
      {
       "to": "page/SessionSheet",
       "label": "Session"
-     },
-     {
-      "to": "page/OralLivePage",
-      "label": "Oral Live"
-     },
-     {
-      "to": "page/OralPracticePage",
-      "label": "Oral Practice"
-     },
-     {
-      "to": "page/OralListeningTest",
-      "label": "Oral Listening Test"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Map"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn the course"
-     },
-     {
-      "to": "page/SpanishTextTypesList",
-      "label": "Text types"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Quote bank"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Text types"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Key terms"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Real-world examples"
-     },
-     {
-      "to": "page/ChemLabView",
-      "label": "Chemistry lab"
-     },
-     {
-      "to": "page/SpanishHome",
-      "label": "Check and tutor"
-     },
-     {
-      "to": "screen/oralPage",
-      "label": "Oral practice"
-     },
-     {
-      "to": "page/ListenPage",
-      "label": "Listening"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Your skills"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Diagrams"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Evaluation"
-     },
-     {
-      "to": "page/MathsDrillView",
-      "label": "Maths Drill"
-     },
-     {
-      "to": "page/SpanishWritingList",
-      "label": "Writing"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Paper 2 essays"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/SpanishPaperView",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/MathsPrepHome",
-      "label": "Practice papers"
-     },
-     {
-      "to": "page/PhysicsPaper1View",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/ChemPaper1View",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/MistakesView",
-      "label": "Mistakes"
-     },
-     {
-      "to": "page/CramView",
-      "label": "Cram"
-     },
-     {
-      "to": "screen/bank",
-      "label": ""
-     },
-     {
-      "to": "screen/bank",
-      "label": "study-shelf-bank"
-     },
-     {
-      "to": "page/MasteryView",
-      "label": "Mastery"
-     },
-     {
-      "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
-     },
-     {
-      "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
-     },
-     {
-      "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
-     },
-     {
-      "to": "page/PracticeView",
-      "label": "Practice"
-     },
-     {
-      "to": "page/SheetLabelView",
-      "label": "Sheet Label"
-     },
-     {
-      "to": "page/StudyBlockView",
-      "label": "Study Block"
-     },
-     {
-      "to": "screen/bankSet",
-      "label": "Bank Set"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
-     },
-     {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
-      "to": "screen/bankQuestion",
-      "label": ""
-     },
-     {
-      "to": "screen/bankSet",
-      "label": ""
      }
     ],
     "from": [
      "screen/home"
     ],
     "files": [
-     "Sources/Screens/WorkstreamView.swift"
+     "Sources/Inbox/InboxView.swift"
     ],
     "goAnywhere": true
    },
@@ -1129,12 +929,8 @@
     "presses": 1,
     "links": [
      {
-      "to": "screen/claude",
-      "label": ""
-     },
-     {
-      "to": "screen/inbox",
-      "label": "Open Inbox"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
      },
      {
       "to": "screen/subject",
@@ -1145,8 +941,28 @@
       "label": ""
      },
      {
-      "to": "page/EveningShutdownSheet",
-      "label": "Evening Shutdown"
+      "to": "screen/clients",
+      "label": ""
+     },
+     {
+      "to": "screen/applications",
+      "label": ""
+     },
+     {
+      "to": "screen/inbox",
+      "label": ""
+     },
+     {
+      "to": "screen/recordings",
+      "label": ""
+     },
+     {
+      "to": "screen/today",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": "Calendar"
      },
      {
       "to": "page/ExamsSheet",
@@ -1159,18 +975,6 @@
      {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
-     },
-     {
-      "to": "screen/mail",
-      "label": "home-reply-…"
-     },
-     {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
      },
      {
       "to": "screen/ideas",
@@ -1194,23 +998,35 @@
      },
      {
       "to": "screen/mail",
+      "label": "home-reply-…"
+     },
+     {
+      "to": "screen/mail",
       "label": ""
      },
      {
-      "to": "screen/recordings",
-      "label": ""
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "screen/claude",
+      "label": "home-brief"
      },
      {
       "to": "screen/today",
-      "label": "Open Today"
+      "label": "home-open-today"
+     },
+     {
+      "to": "screen/planner",
+      "label": ""
      },
      {
       "to": "screen/planner",
       "label": "Plan the week"
      },
      {
-      "to": "screen/today",
-      "label": "home-any-more"
+      "to": "screen/bank",
+      "label": "Bank"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -1219,14 +1035,6 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
-     },
-     {
-      "to": "page/EarlierConversations",
-      "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      }
     ],
     "from": [
@@ -1320,7 +1128,7 @@
     "how": [
      "Sidebar",
      "Home",
-     "Claude"
+     "home-brief"
     ],
     "presses": 2,
     "viaLink": true,
@@ -1432,6 +1240,9 @@
       "label": "Open the school"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
      "Sources/Applications/ApplicationsView.swift"
     ],
@@ -1521,7 +1332,8 @@
      }
     ],
     "from": [
-     "screen/home"
+     "screen/home",
+     "screen/inbox"
     ],
     "files": [
      "Sources/Recordings/RecordingsView.swift"
@@ -1537,6 +1349,9 @@
      "Drop"
     ],
     "presses": 1,
+    "from": [
+     "screen/inbox"
+    ],
     "files": [
      "Sources/Screens/DropView.swift"
     ],
@@ -1682,6 +1497,9 @@
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
@@ -2049,8 +1867,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study"
+     "Study",
+     "Study"
     ],
     "presses": 2,
     "viaLink": true,
@@ -2354,7 +2172,6 @@
     ],
     "from": [
      "screen/courses",
-     "screen/inbox",
      "screen/study",
      "screen/subject",
      "screen/workstream"
@@ -2370,7 +2187,7 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Oral practice"
     ],
     "presses": 2,
@@ -2398,7 +2215,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -2414,7 +2230,7 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Theme Units"
     ],
     "presses": 2,
@@ -2450,7 +2266,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -2466,7 +2281,7 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Unit Detail"
     ],
     "presses": 2,
@@ -2499,7 +2314,6 @@
     ],
     "from": [
      "screen/exams",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -2516,7 +2330,7 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Bank Question"
     ],
     "presses": 2,
@@ -2529,7 +2343,6 @@
      "page/RecordingPage",
      "screen/bank",
      "screen/bankSet",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -2608,7 +2421,6 @@
      "page/StudyBlockView",
      "screen/browser",
      "screen/home",
-     "screen/inbox",
      "screen/second",
      "screen/study",
      "screen/studyPage",
@@ -2629,7 +2441,7 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Bank Set"
     ],
     "presses": 2,
@@ -2642,7 +2454,6 @@
     ],
     "from": [
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -2941,7 +2752,7 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Learn the course"
     ],
     "presses": 2,
@@ -2974,7 +2785,6 @@
      "page/StudyBlockView",
      "screen/bank",
      "screen/brainHub",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -3438,7 +3248,6 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "screen/claude",
-     "screen/home",
      "screen/learn",
      "screen/school",
      "screen/second",
@@ -3463,7 +3272,6 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "screen/claude",
-     "screen/home",
      "screen/learn",
      "screen/school",
      "screen/second",
@@ -3599,12 +3407,12 @@
    },
    {
     "id": "page/SpanishHome",
-    "label": "Inbox › Spanish Home",
+    "label": "A workstream › Spanish Home",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "Spanish Home"
+     "Study",
+     "Check and tutor"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3680,7 +3488,6 @@
     ],
     "from": [
      "page/CramView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -3692,11 +3499,11 @@
    },
    {
     "id": "page/DeckView",
-    "label": "Inbox › Deck",
+    "label": "A workstream › Deck",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Deck"
     ],
     "presses": 2,
@@ -3716,7 +3523,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -3728,11 +3534,11 @@
    },
    {
     "id": "page/SheetsBrowser",
-    "label": "Inbox › Sheets Browser",
+    "label": "A workstream › Sheets Browser",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Sheets Browser"
     ],
     "presses": 2,
@@ -3744,7 +3550,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -3758,11 +3563,11 @@
    },
    {
     "id": "page/MathsPrepPaperView",
-    "label": "Inbox › Maths Prep Paper",
+    "label": "A workstream › Maths Prep Paper",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Maths Prep Paper"
     ],
     "presses": 2,
@@ -3770,7 +3575,6 @@
     "from": [
      "page/MathsPrepHome",
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -3782,11 +3586,11 @@
    },
    {
     "id": "page/UploadSheetView",
-    "label": "Upload Sheet (over Inbox)",
+    "label": "Upload Sheet (over A workstream)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Upload Sheet"
     ],
     "presses": 2,
@@ -3802,7 +3606,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -3814,18 +3617,17 @@
    },
    {
     "id": "page/OralLivePage",
-    "label": "Inbox › Oral Live",
+    "label": "A workstream › Oral Live",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Oral Live"
     ],
     "presses": 2,
     "viaLink": true,
     "from": [
      "page/SpanishHome",
-     "screen/inbox",
      "screen/oralPage",
      "screen/study",
      "screen/studyPage",
@@ -3838,11 +3640,11 @@
    },
    {
     "id": "page/OralPracticePage",
-    "label": "Inbox › Oral Practice",
+    "label": "A workstream › Oral Practice",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Oral Practice"
     ],
     "presses": 2,
@@ -3855,7 +3657,6 @@
     ],
     "from": [
      "page/SpanishHome",
-     "screen/inbox",
      "screen/oralPage",
      "screen/study",
      "screen/studyPage",
@@ -3868,18 +3669,17 @@
    },
    {
     "id": "page/OralListeningTest",
-    "label": "Inbox › Oral Listening Test",
+    "label": "A workstream › Oral Listening Test",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Oral Listening Test"
     ],
     "presses": 2,
     "viaLink": true,
     "from": [
      "page/SpanishHome",
-     "screen/inbox",
      "screen/oralPage",
      "screen/study",
      "screen/studyPage",
@@ -3892,11 +3692,11 @@
    },
    {
     "id": "page/EnglishHome",
-    "label": "Inbox › Map",
+    "label": "A workstream › Map",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Map"
     ],
     "presses": 2,
@@ -3937,7 +3737,6 @@
     ],
     "from": [
      "page/CramView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -3949,11 +3748,11 @@
    },
    {
     "id": "page/SpanishTextTypesList",
-    "label": "Inbox › Text types",
+    "label": "A workstream › Text types",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Text types"
     ],
     "presses": 2,
@@ -3967,7 +3766,6 @@
     "from": [
      "page/SpanishHome",
      "page/SpanishWritingList",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -3979,11 +3777,11 @@
    },
    {
     "id": "page/EconHome",
-    "label": "Inbox › Key terms",
+    "label": "A workstream › Key terms",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Key terms"
     ],
     "presses": 2,
@@ -4012,7 +3810,6 @@
     ],
     "from": [
      "page/CramView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4024,11 +3821,11 @@
    },
    {
     "id": "page/ChemLabView",
-    "label": "Inbox › Chemistry lab",
+    "label": "A workstream › Chemistry lab",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Chemistry lab"
     ],
     "presses": 2,
@@ -4052,7 +3849,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4064,11 +3860,11 @@
    },
    {
     "id": "page/ListenPage",
-    "label": "Inbox › Listening",
+    "label": "A workstream › Listening",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Listening"
     ],
     "presses": 2,
@@ -4084,7 +3880,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4096,11 +3891,11 @@
    },
    {
     "id": "page/MathsDrillView",
-    "label": "Inbox › Maths Drill",
+    "label": "A workstream › Maths Drill",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Maths Drill"
     ],
     "presses": 2,
@@ -4109,7 +3904,6 @@
      "page/CramView",
      "page/MathsPrepHome",
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4121,11 +3915,11 @@
    },
    {
     "id": "page/SpanishWritingList",
-    "label": "Inbox › Writing",
+    "label": "A workstream › Writing",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Writing"
     ],
     "presses": 2,
@@ -4153,7 +3947,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4165,11 +3958,11 @@
    },
    {
     "id": "page/SpanishPaperView",
-    "label": "Inbox › Paper 1",
+    "label": "A workstream › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Paper 1"
     ],
     "presses": 2,
@@ -4191,7 +3984,6 @@
     "from": [
      "page/SpanishHome",
      "page/SpanishWritingList",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4203,11 +3995,11 @@
    },
    {
     "id": "page/MathsPrepHome",
-    "label": "Inbox › Practice papers",
+    "label": "A workstream › Practice papers",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Practice papers"
     ],
     "presses": 2,
@@ -4233,7 +4025,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4245,11 +4036,11 @@
    },
    {
     "id": "page/PhysicsPaper1View",
-    "label": "Inbox › Paper 1",
+    "label": "A workstream › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Paper 1"
     ],
     "presses": 2,
@@ -4275,7 +4066,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4287,11 +4077,11 @@
    },
    {
     "id": "page/ChemPaper1View",
-    "label": "Inbox › Paper 1",
+    "label": "A workstream › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Paper 1"
     ],
     "presses": 2,
@@ -4299,7 +4089,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4311,11 +4100,11 @@
    },
    {
     "id": "page/MistakesView",
-    "label": "Inbox › Mistakes",
+    "label": "A workstream › Mistakes",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Mistakes"
     ],
     "presses": 2,
@@ -4336,7 +4125,6 @@
     ],
     "from": [
      "page/PhysicsPaper1View",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4348,11 +4136,11 @@
    },
    {
     "id": "page/CramView",
-    "label": "Inbox › Cram",
+    "label": "A workstream › Cram",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Cram"
     ],
     "presses": 2,
@@ -4397,7 +4185,6 @@
     ],
     "from": [
      "page/StudyBlockView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4409,11 +4196,11 @@
    },
    {
     "id": "page/MasteryView",
-    "label": "Inbox › Mastery",
+    "label": "A workstream › Mastery",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Mastery"
     ],
     "presses": 2,
@@ -4438,7 +4225,6 @@
     ],
     "from": [
      "page/PhysicsPaper1View",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4450,18 +4236,17 @@
    },
    {
     "id": "page/PracticeView",
-    "label": "Inbox › Practice",
+    "label": "A workstream › Practice",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Practice"
     ],
     "presses": 2,
     "viaLink": true,
     "from": [
      "page/DeckView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4473,18 +4258,17 @@
    },
    {
     "id": "page/SheetLabelView",
-    "label": "Sheet Label (over Inbox)",
+    "label": "Sheet Label (over A workstream)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Sheet Label"
     ],
     "presses": 2,
     "viaLink": true,
     "from": [
      "page/SheetsBrowser",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -4498,11 +4282,11 @@
    },
    {
     "id": "page/StudyBlockView",
-    "label": "Inbox › Study Block",
+    "label": "A workstream › Study Block",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Study Block"
     ],
     "presses": 2,
@@ -4535,7 +4319,6 @@
     ],
     "from": [
      "page/MasteryView",
-     "screen/inbox",
      "screen/launcher",
      "screen/study",
      "screen/studyPage",
@@ -4549,18 +4332,17 @@
    },
    {
     "id": "page/BankAllFilters",
-    "label": "Bank All Filters (over Inbox)",
+    "label": "Bank All Filters (over A workstream)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Bank All Filters"
     ],
     "presses": 2,
     "viaLink": true,
     "from": [
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -4572,11 +4354,11 @@
    },
    {
     "id": "page/TestMakerView",
-    "label": "Test Maker (over Inbox)",
+    "label": "Test Maker (over A workstream)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Test Maker"
     ],
     "presses": 2,
@@ -4590,7 +4372,6 @@
     "from": [
      "page/MathsPrepHome",
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -5212,7 +4993,7 @@
     "how": [
      "Sidebar",
      "Home",
-     "Claude",
+     "home-brief",
      "Claude Rules"
     ],
     "presses": 3,
@@ -6050,8 +5831,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Econ Write"
     ],
     "presses": 3,
@@ -6070,8 +5851,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Econ Essay"
     ],
     "presses": 3,
@@ -6090,8 +5871,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Econ Diagram"
     ],
     "presses": 3,
@@ -6110,8 +5891,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Econ Drill"
     ],
     "presses": 3,
@@ -6130,8 +5911,8 @@
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Spanish Add Card"
     ],
     "presses": 3,
@@ -6157,8 +5938,8 @@
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Spanish File"
     ],
     "presses": 3,
@@ -6182,8 +5963,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Spanish Guide"
     ],
     "presses": 3,
@@ -6218,8 +5999,8 @@
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Spanish Prompt"
     ],
     "presses": 3,
@@ -6239,8 +6020,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Oral Detail"
     ],
     "presses": 3,
@@ -6267,8 +6048,8 @@
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Oral Add"
     ],
     "presses": 3,
@@ -6288,8 +6069,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Listen Paper"
     ],
     "presses": 3,
@@ -6315,8 +6096,8 @@
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Listen New"
     ],
     "presses": 3,
@@ -6336,8 +6117,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Chem Tool Screen"
     ],
     "presses": 3,
@@ -6356,8 +6137,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Physics1B"
     ],
     "presses": 3,
@@ -6382,8 +6163,8 @@
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Mistakes Go"
     ],
     "presses": 3,
@@ -6416,8 +6197,8 @@
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Review"
     ],
     "presses": 3,
@@ -6617,12 +6398,12 @@
    },
    {
     "id": "page/SpanishWriteView",
-    "label": "Inbox › Spanish Home › Spanish Write",
+    "label": "A workstream › Spanish Home › Spanish Write",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "Spanish Home",
+     "Study",
+     "Check and tutor",
      "Spanish Write"
     ],
     "presses": 3,
@@ -6663,12 +6444,12 @@
    },
    {
     "id": "page/SpanishSessionView",
-    "label": "Inbox › Spanish Home › Spanish Session",
+    "label": "A workstream › Spanish Home › Spanish Session",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "Spanish Home",
+     "Study",
+     "Check and tutor",
      "Spanish Session"
     ],
     "presses": 3,
@@ -6702,11 +6483,11 @@
    },
    {
     "id": "page/EnglishQuoteFinder",
-    "label": "English Quote Finder (over Inbox › Map)",
+    "label": "English Quote Finder (over A workstream › Map)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Map",
      "English Quote Finder"
     ],
@@ -6721,11 +6502,11 @@
    },
    {
     "id": "page/EnglishP1TextPage",
-    "label": "Inbox › Map › English P1Text",
+    "label": "A workstream › Map › English P1Text",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Map",
      "English P1Text"
     ],
@@ -6746,11 +6527,11 @@
    },
    {
     "id": "page/EnglishMdPage",
-    "label": "Inbox › Map › English Md",
+    "label": "A workstream › Map › English Md",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Map",
      "English Md"
     ],
@@ -6767,11 +6548,11 @@
    },
    {
     "id": "page/EnglishP1AddText",
-    "label": "English P1Add Text (over Inbox › Map)",
+    "label": "English P1Add Text (over A workstream › Map)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Map",
      "English P1Add Text"
     ],
@@ -6786,11 +6567,11 @@
    },
    {
     "id": "page/EnglishTermsPage",
-    "label": "Inbox › Map › English Terms",
+    "label": "A workstream › Map › English Terms",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Map",
      "English Terms"
     ],
@@ -6805,11 +6586,11 @@
    },
    {
     "id": "page/EnglishGuidePage",
-    "label": "Inbox › Map › English Guide",
+    "label": "A workstream › Map › English Guide",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Map",
      "English Guide"
     ],
@@ -6824,11 +6605,11 @@
    },
    {
     "id": "page/EnglishEssayPage",
-    "label": "Inbox › Map › English Essay",
+    "label": "A workstream › Map › English Essay",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Map",
      "English Essay"
     ],
@@ -6844,11 +6625,11 @@
    },
    {
     "id": "page/EnglishWritePage",
-    "label": "Inbox › Map › English Write",
+    "label": "A workstream › Map › English Write",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Map",
      "English Write"
     ],
@@ -6874,11 +6655,11 @@
    },
    {
     "id": "page/PracticePaperSheet",
-    "label": "Practice Paper (over Test Maker (over Inbox))",
+    "label": "Practice Paper (over Test Maker (over A workstream))",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
+     "Study",
      "Test Maker",
      "Practice Paper"
     ],
@@ -6979,8 +6760,8 @@
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Inbox",
-     "A class › Study",
+     "Study",
+     "Study",
      "Spanish Guide",
      "Spanish Chat"
     ],
@@ -7282,227 +7063,27 @@
     "presses": 2,
     "links": [
      {
-      "to": "page/SpanishHome",
-      "label": "Spanish Home"
+      "to": "screen/drop",
+      "label": "Open Drop"
      },
      {
-      "to": "screen/studyPage",
+      "to": "screen/recordings",
       "label": ""
      },
      {
-      "to": "page/DeckView",
-      "label": "Deck"
-     },
-     {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
-      "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
-      "label": "Unit Detail"
-     },
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
-     },
-     {
-      "to": "page/MathsPrepPaperView",
-      "label": "Maths Prep Paper"
-     },
-     {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
+      "to": "screen/drop",
+      "label": ""
      },
      {
       "to": "page/SessionSheet",
       "label": "Session"
-     },
-     {
-      "to": "page/OralLivePage",
-      "label": "Oral Live"
-     },
-     {
-      "to": "page/OralPracticePage",
-      "label": "Oral Practice"
-     },
-     {
-      "to": "page/OralListeningTest",
-      "label": "Oral Listening Test"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Map"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn the course"
-     },
-     {
-      "to": "page/SpanishTextTypesList",
-      "label": "Text types"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Quote bank"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Text types"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Key terms"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Real-world examples"
-     },
-     {
-      "to": "page/ChemLabView",
-      "label": "Chemistry lab"
-     },
-     {
-      "to": "page/SpanishHome",
-      "label": "Check and tutor"
-     },
-     {
-      "to": "screen/oralPage",
-      "label": "Oral practice"
-     },
-     {
-      "to": "page/ListenPage",
-      "label": "Listening"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Your skills"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Diagrams"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Evaluation"
-     },
-     {
-      "to": "page/MathsDrillView",
-      "label": "Maths Drill"
-     },
-     {
-      "to": "page/SpanishWritingList",
-      "label": "Writing"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/EnglishHome",
-      "label": "Paper 2 essays"
-     },
-     {
-      "to": "page/EconHome",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/SpanishPaperView",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/MathsPrepHome",
-      "label": "Practice papers"
-     },
-     {
-      "to": "page/PhysicsPaper1View",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/ChemPaper1View",
-      "label": "Paper 1"
-     },
-     {
-      "to": "page/MistakesView",
-      "label": "Mistakes"
-     },
-     {
-      "to": "page/CramView",
-      "label": "Cram"
-     },
-     {
-      "to": "screen/bank",
-      "label": ""
-     },
-     {
-      "to": "screen/bank",
-      "label": "study-shelf-bank"
-     },
-     {
-      "to": "page/MasteryView",
-      "label": "Mastery"
-     },
-     {
-      "to": "page/ChemPaper1View",
-      "label": "Chem Paper1"
-     },
-     {
-      "to": "page/PhysicsPaper1View",
-      "label": "Physics Paper1"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
-     },
-     {
-      "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
-     },
-     {
-      "to": "page/PracticeView",
-      "label": "Practice"
-     },
-     {
-      "to": "page/SheetLabelView",
-      "label": "Sheet Label"
-     },
-     {
-      "to": "page/StudyBlockView",
-      "label": "Study Block"
-     },
-     {
-      "to": "screen/bankSet",
-      "label": "Bank Set"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
-     },
-     {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
-      "to": "screen/bankQuestion",
-      "label": ""
-     },
-     {
-      "to": "screen/bankSet",
-      "label": ""
      }
     ],
     "from": [
      "screen/home"
     ],
     "files": [
-     "Sources/Screens/WorkstreamView.swift"
+     "Sources/Inbox/InboxView.swift"
     ],
     "goAnywhere": true
    },
@@ -8214,12 +7795,8 @@
     "presses": 2,
     "links": [
      {
-      "to": "screen/claude",
-      "label": ""
-     },
-     {
-      "to": "screen/inbox",
-      "label": "Open Inbox"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
      },
      {
       "to": "screen/subject",
@@ -8230,8 +7807,28 @@
       "label": ""
      },
      {
-      "to": "page/EveningShutdownSheet",
-      "label": "Evening Shutdown"
+      "to": "screen/clients",
+      "label": ""
+     },
+     {
+      "to": "screen/applications",
+      "label": ""
+     },
+     {
+      "to": "screen/inbox",
+      "label": ""
+     },
+     {
+      "to": "screen/recordings",
+      "label": ""
+     },
+     {
+      "to": "screen/today",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": "Calendar"
      },
      {
       "to": "page/ExamsSheet",
@@ -8244,18 +7841,6 @@
      {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
-     },
-     {
-      "to": "screen/mail",
-      "label": "home-reply-…"
-     },
-     {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
      },
      {
       "to": "screen/ideas",
@@ -8279,23 +7864,35 @@
      },
      {
       "to": "screen/mail",
+      "label": "home-reply-…"
+     },
+     {
+      "to": "screen/mail",
       "label": ""
      },
      {
-      "to": "screen/recordings",
-      "label": ""
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "screen/claude",
+      "label": "home-brief"
      },
      {
       "to": "screen/today",
-      "label": "Open Today"
+      "label": "home-open-today"
+     },
+     {
+      "to": "screen/planner",
+      "label": ""
      },
      {
       "to": "screen/planner",
       "label": "Plan the week"
      },
      {
-      "to": "screen/today",
-      "label": "home-any-more"
+      "to": "screen/bank",
+      "label": "Bank"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -8304,14 +7901,6 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
-     },
-     {
-      "to": "page/EarlierConversations",
-      "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      }
     ],
     "from": [
@@ -8520,6 +8109,9 @@
       "label": "Open the school"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
      "Sources/Applications/ApplicationsView.swift"
     ],
@@ -8611,7 +8203,8 @@
      }
     ],
     "from": [
-     "screen/home"
+     "screen/home",
+     "screen/inbox"
     ],
     "files": [
      "Sources/Recordings/RecordingsView.swift"
@@ -8628,6 +8221,9 @@
      "Drop"
     ],
     "presses": 2,
+    "from": [
+     "screen/inbox"
+    ],
     "files": [
      "Sources/Screens/DropView.swift"
     ],
@@ -8778,6 +8374,9 @@
       "to": "page/ClientFeaturePage",
       "label": "Client Feature"
      }
+    ],
+    "from": [
+     "screen/home"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
@@ -9451,7 +9050,6 @@
     ],
     "from": [
      "screen/courses",
-     "screen/inbox",
      "screen/study",
      "screen/subject",
      "screen/workstream"
@@ -9495,7 +9093,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -9547,7 +9144,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -9596,7 +9192,6 @@
     ],
     "from": [
      "screen/exams",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -9626,7 +9221,6 @@
      "page/RecordingPage",
      "screen/bank",
      "screen/bankSet",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -9705,7 +9299,6 @@
      "page/StudyBlockView",
      "screen/browser",
      "screen/home",
-     "screen/inbox",
      "screen/second",
      "screen/study",
      "screen/studyPage",
@@ -9739,7 +9332,6 @@
     ],
     "from": [
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -10078,7 +9670,6 @@
      "page/StudyBlockView",
      "screen/bank",
      "screen/brainHub",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -10549,7 +10140,6 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "screen/claude",
-     "screen/home",
      "screen/learn",
      "screen/school",
      "screen/second",
@@ -10574,7 +10164,6 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "screen/claude",
-     "screen/home",
      "screen/learn",
      "screen/school",
      "screen/second",
@@ -10712,7 +10301,7 @@
    },
    {
     "id": "page/SpanishHome",
-    "label": "Inbox › Spanish Home",
+    "label": "A workstream › Spanish Home",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -10793,7 +10382,6 @@
     ],
     "from": [
      "page/CramView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -10805,7 +10393,7 @@
    },
    {
     "id": "page/DeckView",
-    "label": "Inbox › Deck",
+    "label": "A workstream › Deck",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -10829,7 +10417,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -10841,7 +10428,7 @@
    },
    {
     "id": "page/SheetsBrowser",
-    "label": "Inbox › Sheets Browser",
+    "label": "A workstream › Sheets Browser",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -10857,7 +10444,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -10871,7 +10457,7 @@
    },
    {
     "id": "page/MathsPrepPaperView",
-    "label": "Inbox › Maths Prep Paper",
+    "label": "A workstream › Maths Prep Paper",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -10883,7 +10469,6 @@
     "from": [
      "page/MathsPrepHome",
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -10895,7 +10480,7 @@
    },
    {
     "id": "page/UploadSheetView",
-    "label": "Upload Sheet (over Inbox)",
+    "label": "Upload Sheet (over A workstream)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
@@ -10915,7 +10500,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -10927,7 +10511,7 @@
    },
    {
     "id": "page/OralLivePage",
-    "label": "Inbox › Oral Live",
+    "label": "A workstream › Oral Live",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -10938,7 +10522,6 @@
     "viaLink": true,
     "from": [
      "page/SpanishHome",
-     "screen/inbox",
      "screen/oralPage",
      "screen/study",
      "screen/studyPage",
@@ -10951,7 +10534,7 @@
    },
    {
     "id": "page/OralPracticePage",
-    "label": "Inbox › Oral Practice",
+    "label": "A workstream › Oral Practice",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -10968,7 +10551,6 @@
     ],
     "from": [
      "page/SpanishHome",
-     "screen/inbox",
      "screen/oralPage",
      "screen/study",
      "screen/studyPage",
@@ -10981,7 +10563,7 @@
    },
    {
     "id": "page/OralListeningTest",
-    "label": "Inbox › Oral Listening Test",
+    "label": "A workstream › Oral Listening Test",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -10992,7 +10574,6 @@
     "viaLink": true,
     "from": [
      "page/SpanishHome",
-     "screen/inbox",
      "screen/oralPage",
      "screen/study",
      "screen/studyPage",
@@ -11005,7 +10586,7 @@
    },
    {
     "id": "page/EnglishHome",
-    "label": "Inbox › Map",
+    "label": "A workstream › Map",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11050,7 +10631,6 @@
     ],
     "from": [
      "page/CramView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11062,7 +10642,7 @@
    },
    {
     "id": "page/SpanishTextTypesList",
-    "label": "Inbox › Text types",
+    "label": "A workstream › Text types",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11080,7 +10660,6 @@
     "from": [
      "page/SpanishHome",
      "page/SpanishWritingList",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11092,7 +10671,7 @@
    },
    {
     "id": "page/EconHome",
-    "label": "Inbox › Key terms",
+    "label": "A workstream › Key terms",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11125,7 +10704,6 @@
     ],
     "from": [
      "page/CramView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11137,7 +10715,7 @@
    },
    {
     "id": "page/ChemLabView",
-    "label": "Inbox › Chemistry lab",
+    "label": "A workstream › Chemistry lab",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11165,7 +10743,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11177,7 +10754,7 @@
    },
    {
     "id": "page/ListenPage",
-    "label": "Inbox › Listening",
+    "label": "A workstream › Listening",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11197,7 +10774,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11209,7 +10785,7 @@
    },
    {
     "id": "page/MathsDrillView",
-    "label": "Inbox › Maths Drill",
+    "label": "A workstream › Maths Drill",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11222,7 +10798,6 @@
      "page/CramView",
      "page/MathsPrepHome",
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11234,7 +10809,7 @@
    },
    {
     "id": "page/SpanishWritingList",
-    "label": "Inbox › Writing",
+    "label": "A workstream › Writing",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11266,7 +10841,6 @@
      }
     ],
     "from": [
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11278,7 +10852,7 @@
    },
    {
     "id": "page/SpanishPaperView",
-    "label": "Inbox › Paper 1",
+    "label": "A workstream › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11304,7 +10878,6 @@
     "from": [
      "page/SpanishHome",
      "page/SpanishWritingList",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11316,7 +10889,7 @@
    },
    {
     "id": "page/MathsPrepHome",
-    "label": "Inbox › Practice papers",
+    "label": "A workstream › Practice papers",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11346,7 +10919,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11358,7 +10930,7 @@
    },
    {
     "id": "page/PhysicsPaper1View",
-    "label": "Inbox › Paper 1",
+    "label": "A workstream › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11388,7 +10960,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11400,7 +10971,7 @@
    },
    {
     "id": "page/ChemPaper1View",
-    "label": "Inbox › Paper 1",
+    "label": "A workstream › Paper 1",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11412,7 +10983,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11424,7 +10994,7 @@
    },
    {
     "id": "page/MistakesView",
-    "label": "Inbox › Mistakes",
+    "label": "A workstream › Mistakes",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11449,7 +11019,6 @@
     ],
     "from": [
      "page/PhysicsPaper1View",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11461,7 +11030,7 @@
    },
    {
     "id": "page/CramView",
-    "label": "Inbox › Cram",
+    "label": "A workstream › Cram",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11510,7 +11079,6 @@
     ],
     "from": [
      "page/StudyBlockView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11522,7 +11090,7 @@
    },
    {
     "id": "page/MasteryView",
-    "label": "Inbox › Mastery",
+    "label": "A workstream › Mastery",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11551,7 +11119,6 @@
     ],
     "from": [
      "page/PhysicsPaper1View",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11563,7 +11130,7 @@
    },
    {
     "id": "page/PracticeView",
-    "label": "Inbox › Practice",
+    "label": "A workstream › Practice",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11574,7 +11141,6 @@
     "viaLink": true,
     "from": [
      "page/DeckView",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11586,7 +11152,7 @@
    },
    {
     "id": "page/SheetLabelView",
-    "label": "Sheet Label (over Inbox)",
+    "label": "Sheet Label (over A workstream)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
@@ -11597,7 +11163,6 @@
     "viaLink": true,
     "from": [
      "page/SheetsBrowser",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -11611,7 +11176,7 @@
    },
    {
     "id": "page/StudyBlockView",
-    "label": "Inbox › Study Block",
+    "label": "A workstream › Study Block",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -11648,7 +11213,6 @@
     ],
     "from": [
      "page/MasteryView",
-     "screen/inbox",
      "screen/launcher",
      "screen/study",
      "screen/studyPage",
@@ -11662,7 +11226,7 @@
    },
    {
     "id": "page/BankAllFilters",
-    "label": "Bank All Filters (over Inbox)",
+    "label": "Bank All Filters (over A workstream)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
@@ -11673,7 +11237,6 @@
     "viaLink": true,
     "from": [
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -11685,7 +11248,7 @@
    },
    {
     "id": "page/TestMakerView",
-    "label": "Test Maker (over Inbox)",
+    "label": "Test Maker (over A workstream)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
@@ -11703,7 +11266,6 @@
     "from": [
      "page/MathsPrepHome",
      "screen/bank",
-     "screen/inbox",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -13792,7 +13354,7 @@
    },
    {
     "id": "page/SpanishWriteView",
-    "label": "Inbox › Spanish Home › Spanish Write",
+    "label": "A workstream › Spanish Home › Spanish Write",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -13838,7 +13400,7 @@
    },
    {
     "id": "page/SpanishSessionView",
-    "label": "Inbox › Spanish Home › Spanish Session",
+    "label": "A workstream › Spanish Home › Spanish Session",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -13877,7 +13439,7 @@
    },
    {
     "id": "page/EnglishQuoteFinder",
-    "label": "English Quote Finder (over Inbox › Map)",
+    "label": "English Quote Finder (over A workstream › Map)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
@@ -13896,7 +13458,7 @@
    },
    {
     "id": "page/EnglishP1TextPage",
-    "label": "Inbox › Map › English P1Text",
+    "label": "A workstream › Map › English P1Text",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -13921,7 +13483,7 @@
    },
    {
     "id": "page/EnglishMdPage",
-    "label": "Inbox › Map › English Md",
+    "label": "A workstream › Map › English Md",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -13942,7 +13504,7 @@
    },
    {
     "id": "page/EnglishP1AddText",
-    "label": "English P1Add Text (over Inbox › Map)",
+    "label": "English P1Add Text (over A workstream › Map)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
@@ -13961,7 +13523,7 @@
    },
    {
     "id": "page/EnglishTermsPage",
-    "label": "Inbox › Map › English Terms",
+    "label": "A workstream › Map › English Terms",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -13980,7 +13542,7 @@
    },
    {
     "id": "page/EnglishGuidePage",
-    "label": "Inbox › Map › English Guide",
+    "label": "A workstream › Map › English Guide",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -13999,7 +13561,7 @@
    },
    {
     "id": "page/EnglishEssayPage",
-    "label": "Inbox › Map › English Essay",
+    "label": "A workstream › Map › English Essay",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -14019,7 +13581,7 @@
    },
    {
     "id": "page/EnglishWritePage",
-    "label": "Inbox › Map › English Write",
+    "label": "A workstream › Map › English Write",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
@@ -14049,7 +13611,7 @@
    },
    {
     "id": "page/PracticePaperSheet",
-    "label": "Practice Paper (over Test Maker (over Inbox))",
+    "label": "Practice Paper (over Test Maker (over A workstream))",
     "group": "Opened over a page",
     "how": [
      "Tab bar",

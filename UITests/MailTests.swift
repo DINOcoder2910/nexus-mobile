@@ -482,7 +482,7 @@ class MailTests: XCTestCase {
         launch()
         let mailLine = element("home-reply-mail-t1")
         if phone {
-            _ = app.goStraight(to: "home", until: mailLine)
+            _ = app.goStraight(to: "home", until: element("needs-you"))
         } else {
             var home = app.buttons["Home"].firstMatch
             if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
@@ -490,7 +490,7 @@ class MailTests: XCTestCase {
             home.tap()
         }
         let chatLine = element("home-reply-whatsapp-mr-rao-physics")
-        XCTAssertTrue(mailLine.waitForExistence(timeout: 20), "Home has no Needs reply mail")
+        XCTAssertTrue(app.openNeed("reply", until: mailLine), "Home has no Needs reply mail")
         var swipes = 0
         while !(mailLine.isHittable && chatLine.exists && chatLine.isHittable) && swipes < 5 { app.swipeUp(velocity: .slow); swipes += 1 }
         XCTAssertTrue(chatLine.exists, "Home's Needs reply has no WhatsApp chat")
