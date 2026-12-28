@@ -546,14 +546,33 @@ enum TodayEvents {
     }
 }
 
+private struct BareCardKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// a Card opened under a row that already says its name (Home's Needs you): its content alone, with no head and no surface
+    var bareCard: Bool {
+        get { self[BareCardKey.self] }
+        set { self[BareCardKey.self] = newValue }
+    }
+}
+
 /// A rounded group of rows with a small header: the iPad's version of the laptop's panels.
 struct Card<Content: View>: View {
     var title: String
     var count: Int?
     var icon: String?
     @ViewBuilder var content: Content
+    @Environment(\.bareCard) private var bare
 
     var body: some View {
+        if bare {
+            VStack(alignment: .leading, spacing: 6) { content }.frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            whole
+        }
+    }
+
+    private var whole: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 if let icon { Image(systemName: icon).foregroundStyle(.secondary) }

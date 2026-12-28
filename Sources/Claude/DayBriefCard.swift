@@ -64,7 +64,8 @@ final class DayBriefWriter {
 /// chip. `showsGreeting`: the "Good morning." line above it (Home's header may show its own).
 struct DayBriefCard: View {
     var showsGreeting = false
-    /// Home, under the sky: words on the page, not a card (the laptop's), with Claude's edge at the left when Claude wrote them.
+    /// Home, opened from the two lines on its sky (HomeSky.swift, which gives it its surface), with Claude's edge at the left when
+    /// Claude wrote it.
     var plain = false
     /// Home's Claude card (Dec 21 2026, the laptop's Home FromClaude): the top of today's brief from the Claude place (what needs you,
     /// what it did for you today) and one button to the place, which this opens. Nil: the brief alone (the chat's empty screen).
@@ -76,7 +77,8 @@ struct DayBriefCard: View {
     var body: some View {
         let base = DayBrief.build(store.planning)
         let written = writer.text(today: store.today)
-        let words: String = written ?? (plain ? DayBrief.underSky(base) : base.text)
+        let short: String = plain ? DayBrief.underSky(base) : ""
+        let words: String = written ?? (short.isEmpty ? base.text : short)
         VStack(alignment: .leading, spacing: 10) {
             if showsGreeting { Text(base.greeting).font(.nx(.title2, .semibold)) }
             if plain { Text("Day brief").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted) }

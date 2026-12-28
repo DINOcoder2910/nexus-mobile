@@ -64,9 +64,9 @@ final class GapsPadTests: XCTestCase {
     func testInboxFilingAndTicks() {
         launch()
 
-        // Home: the Inbox card's rows file where their words point
+        // Home: the Inbox's rows, under their row of Needs you, file where their words point
         tap("sidebar-Home", "no Home in the sidebar")
-        XCTAssertTrue(el("inbox-file").waitForExistence(timeout: 10), "Home's Inbox rows have no File in <subject>")
+        XCTAssertTrue(app.openNeed("inbox", until: el("inbox-file")), "Home's Inbox rows have no File in <subject>")
         shot("gaps-home-inbox")
 
         // the Inbox: File, and File 2 where they point in its menu (one Undo)
