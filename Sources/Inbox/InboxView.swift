@@ -115,7 +115,10 @@ struct InboxView: View {
         Panes(picked: pickedAlone, state: $panes) {
             scrolled(q)
         } side: { key in
+            // (on the iPhone the list is under this page, and what it watches doesn't run there: Undo left the next one open)
             side(key, q)
+                .onChange(of: slim ? q.keys : []) { was, now in moved(from: was, to: now, q) }
+                .onChange(of: slim ? store.snapshot.loadedAt : nil) { _, _ in unplanned() }
         } rest: {
             InboxAside(rows: q.rows, sorted: guesses.sorted, through: ended && !q.all.isEmpty ? through(q) : nil) { key in
                 panes.showRest = false
