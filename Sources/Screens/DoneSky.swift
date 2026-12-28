@@ -241,9 +241,22 @@ struct SlipLine: View {
 }
 
 extension View {
-    /// A sheet with room for a sky: the page's size on the iPad (iOS 18 opens sheets small).
+    /// A sheet with room for a sky and columns under it: nearly the whole window on the iPad (iOS 18 opens sheets small).
     @ViewBuilder
     func skySheet() -> some View {
-        if #available(iOS 18.0, *), !Device.isPhone { presentationSizing(.page) } else { self }
+        if #available(iOS 18.0, *), !Device.isPhone { presentationSizing(SkySheetSizing()) } else { self }
+    }
+}
+
+/// (read from the window each time it is asked, so turning the iPad gives the sheet its new room)
+@available(iOS 18.0, *)
+private struct SkySheetSizing: PresentationSizing {
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        let room: CGSize = MainActor.assumeIsolated {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+            return scene?.windows.first { $0.isKeyWindow }?.bounds.size ?? scene?.windows.first?.bounds.size ?? CGSize(width: 1024, height: 768)
+        }
+        return ProposedViewSize(width: min(1320, max(320, room.width - 48)), height: max(320, room.height - 40))
     }
 }

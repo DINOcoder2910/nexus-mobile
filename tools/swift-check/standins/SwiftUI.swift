@@ -332,8 +332,10 @@ public enum DropOperation { case cancel, copy, move, forbidden }
 public struct DropProposal { public init(operation: DropOperation) {} }
 @MainActor @preconcurrency public protocol DropDelegate { func performDrop(info: DropInfo) -> Bool; func dropEntered(info: DropInfo); func dropExited(info: DropInfo); func dropUpdated(info: DropInfo) -> DropProposal?; func validateDrop(info: DropInfo) -> Bool }
 extension DropDelegate { public func dropEntered(info: DropInfo) {}; public func dropExited(info: DropInfo) {}; public func dropUpdated(info: DropInfo) -> DropProposal? { nil }; public func validateDrop(info: DropInfo) -> Bool { true } }
-public protocol PresentationSizing {}
-public struct PagePS: PresentationSizing {}
+public struct PresentationSizingRoot {}
+public struct PresentationSizingContext {}
+public protocol PresentationSizing { func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize }
+public struct PagePS: PresentationSizing { public func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize { fatalError() } }
 extension PresentationSizing where Self == PagePS { public static var page: Self { Self() }; public static var form: Self { Self() }; public static var fitted: Self { Self() } }
 public struct HoverEffect { public static let automatic = Self(), highlight = Self(), lift = Self() }
 public struct ScrollBounceBehavior { public static let automatic = Self(), always = Self(), basedOnSize = Self() }
