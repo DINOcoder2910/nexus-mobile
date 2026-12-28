@@ -453,7 +453,7 @@ private struct PersonTimelineList: View {
         case .recording:
             NavigationLink { RecordingPage(path: b.opens) } label: { words(b) }.buttonStyle(.plain).accessibilityIdentifier("person-recording")
         case .mail:
-            NavigationLink { MailReader(id: b.opens, compose: { compose = MailCompose(draft: $0) }) } label: { words(b) }.buttonStyle(.plain).accessibilityIdentifier("person-mail")
+            NavigationLink { MailReader(id: b.opens, compose: { compose = MailCompose(draft: $0) }).detailPage() } label: { words(b) }.buttonStyle(.plain).accessibilityIdentifier("person-mail")
         case .kept:
             NavigationLink { KeptThing(path: b.opens) } label: { words(b) }.buttonStyle(.plain).accessibilityIdentifier("person-kept")
         case .log where !b.opens.isEmpty:
