@@ -1,0 +1,146 @@
+name: client-app
+# An app of nexus's (private) built and tried on a Mac and a Windows computer, for the reason laptop-mac.yml gives. nexus's tools/client-ci.mjs does
+# all of it and keeps this public log to step names; what it makes leaves as one file sealed to the key it was given. Start: Nexus on his laptop
+# does it by itself (nexus tools/client-ready.mjs), or change tools/client-app/build.json on a claude/** branch and push.
+# This repository is public: no name, input or line here may tell whose app it is.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/client-app/build.json"]
+  workflow_dispatch:
+    inputs:
+      ref: { description: "nexus branch or commit", required: true, type: string }
+      version: { description: "three numbers", required: true, type: string }
+      to: { description: "public key the result is sealed to", required: true, type: string }
+      link: { description: "sealed to this computer", required: false, default: "", type: string }
+      what: { description: "app, packs, starter, try", required: false, default: "app", type: string }
+      "on": { description: "runners, a JSON list", required: true, type: string }
+      name: { description: "what the result is called, before -macos or -windows; given: a version to send", required: false, default: "", type: string }
+
+# (nexus's tools/client-ready.mjs finds its run by this)
+run-name: client-app ${{ inputs.name }}
+
+permissions:
+  contents: read
+
+jobs:
+  what:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.r.outputs.ref }}
+      version: ${{ steps.r.outputs.version }}
+      to: ${{ steps.r.outputs.to }}
+      link: ${{ steps.r.outputs.link }}
+      jobs: ${{ steps.r.outputs.jobs }}
+      split: ${{ steps.r.outputs.split }}
+      what: ${{ steps.r.outputs.what }}
+      name: ${{ steps.r.outputs.name }}
+      older: ${{ steps.r.outputs.older }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/client-app }
+      - id: r
+        env:
+          ASKED: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs) || '' }}
+        # (a dispatch gives the runners as text, build.json as a list. A version to send of the kind packs takes a Mac longer than a run may last, so
+        # two Macs share it: one tries it, the other makes what is sent; `hand` below puts the two together. "one+other": tried on one kind of Mac, made on the other)
+        run: |
+          if [ -n "$ASKED" ]; then printf '%s' "$ASKED" > asked.json; else cp tools/client-app/build.json asked.json; fi
+          jq -r '"ref=\(.ref)\nversion=\(.version)\nto=\(.to)\nlink=\(.link // "")\nwhat=\(.what // "app")\nname=\(.name // "")\nolder=\(.older // "")"' asked.json >> "$GITHUB_OUTPUT"
+          jq -r '((.name // "") != "" and .what == "packs") as $two
+            | [.on | if type == "string" then fromjson else . end | .[] | if $two and startswith("macos") then split("+") as $macs | {os: $macs[0], part: "try"}, {os: $macs[-1], part: "make"} else {os: .} end]
+            | "jobs=\(tojson)\nsplit=\(if any(.[]; .part) then "yes" else "" end)"' asked.json >> "$GITHUB_OUTPUT"
+
+  app:
+    needs: what
+    # (by the result's name, so two apps never stop each other's build and a newer one of the same app takes over)
+    concurrency:
+      group: client-app-${{ needs.what.outputs.name || github.ref }}-${{ matrix.os }}${{ matrix.part && format('-{0}', matrix.part) || '' }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.what.outputs.jobs) }}
+    runs-on: ${{ matrix.os }}
+    # (GitHub's own limit is 360. A slow Intel Mac needs 140 for a try, Dec 28 2026)
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: DINOcoder2910/nexus
+          ref: ${{ needs.what.outputs.ref }}
+          ssh-key: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          persist-credentials: false
+      # (`older`, by hand only: an older commit whose version is installed first and then updated; nexus tools/client-ci.mjs --what course)
+      - if: needs.what.outputs.older != ''
+        uses: actions/checkout@v4
+        with:
+          repository: DINOcoder2910/nexus
+          ref: ${{ needs.what.outputs.older }}
+          ssh-key: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: nexus-older
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin > /dev/null 2>&1
+      - name: Build and try
+        env:
+          CLOUD_SECRET: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          WHAT: ${{ needs.what.outputs.what }}
+          VERSION: ${{ needs.what.outputs.version }}
+          TO: ${{ needs.what.outputs.to }}
+          SEALED_LINK: ${{ needs.what.outputs.link }}
+          READY: ${{ needs.what.outputs.name != '' && '--ready' || '' }}
+          STOP_AFTER: 225
+          PART: ${{ matrix.part && format('--part {0}', matrix.part) || '' }}
+        shell: bash
+        # (MSYS_NO_PATHCONV: or Git Bash on Windows reads a key that starts with / as a path)
+        run: MSYS_NO_PATHCONV=1 node tools/client-ci.mjs run --what "$WHAT" --version "$VERSION" --to "$TO" --link "$SEALED_LINK" --out sealed.bin $READY $PART
+      # (what is sealed can't be read here, so a half that went well says so beside it)
+      - if: matrix.part
+        run: touch ok
+      - if: always() && matrix.part
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.what.outputs.name }}-macos-${{ matrix.part }}
+          path: |
+            sealed.bin
+            ok
+          retention-days: 1
+          if-no-files-found: ignore
+      - if: always() && !matrix.part
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.what.outputs.name != '' && format('{0}-{1}', needs.what.outputs.name, runner.os == 'macOS' && 'macos' || 'windows') || format('sealed-{0}', matrix.os) }}
+          path: sealed.bin
+          retention-days: ${{ needs.what.outputs.name != '' && 30 || 1 }}
+          if-no-files-found: ignore
+
+  # the Mac's two halves as one result, under the name a whole run's has: what was made when both went well, else why not, from the half that
+  # failed. A half that was stopped left nothing to say, and then neither does this.
+  hand:
+    needs: [what, app]
+    if: always() && needs.what.outputs.split != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: "${{ needs.what.outputs.name }}-macos-try", path: try }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: "${{ needs.what.outputs.name }}-macos-make", path: make }
+      - run: |
+          from=
+          if [ -f try/ok ] && [ -f make/ok ]; then from=make
+          elif [ ! -f try/ok ] && [ -f try/sealed.bin ]; then from=try
+          elif [ ! -f make/ok ] && [ -f make/sealed.bin ]; then from=make
+          fi
+          if [ -n "$from" ]; then mv "$from/sealed.bin" sealed.bin; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.what.outputs.name }}-macos
+          path: sealed.bin
+          retention-days: 30
+          if-no-files-found: ignore

@@ -1,0 +1,10 @@
+{
+ "ref": "2d5cd2c8ecb1da434c9202349a4aa770c8ba7810",
+ "older": "4e98d675a49aa8364bee0932dea8f23489679772",
+ "version": "1.1.0",
+ "what": "course",
+ "on": [
+  "windows-latest"
+ ],
+ "to": "o6oQZc6Xkg7RvLFuNVRQo6eVfrmjbmYcAcIgZo26xi0="
+}
