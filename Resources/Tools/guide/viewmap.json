@@ -2031,8 +2031,10 @@
      "screen/brainHub",
      "screen/home",
      "screen/ias",
+     "screen/printer",
      "screen/second",
-     "screen/today"
+     "screen/today",
+     "screen/workshop"
     ],
     "files": [
      "Sources/Shell/SubjectPage.swift"
@@ -2760,18 +2762,27 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/QueuePrintSheet",
+      "label": "Queue Print"
+     },
+     {
       "to": "page/TimelapsePlayer",
       "label": "Timelapse Player"
      },
      {
       "to": "page/PrinterCameraSetup",
       "label": "Printer Camera Setup"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Take it off the list"
      }
     ],
     "from": [
      "page/SettingsPage",
      "screen/second",
-     "screen/settings"
+     "screen/settings",
+     "screen/workshop"
     ],
     "files": [
      "Sources/Screens/SmartHomeView.swift"
@@ -2784,6 +2795,28 @@
     "group": "Opened from a page",
     "how": null,
     "presses": null,
+    "links": [
+     {
+      "to": "screen/printer",
+      "label": "The printer’s page"
+     },
+     {
+      "to": "page/QueuePrintSheet",
+      "label": "Queue Print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/printer",
+      "label": "Printer"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Take it off the list"
+     }
+    ],
     "files": [
      "Sources/Workshop/WorkshopView.swift"
     ],
@@ -6457,6 +6490,26 @@
     ]
    },
    {
+    "id": "page/QueuePrintSheet",
+    "label": "Queue Print (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Smart Home",
+     "Queue Print"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/printer",
+     "screen/workshop"
+    ],
+    "files": [
+     "Sources/Printer/PrintQueueList.swift"
+    ]
+   },
+   {
     "id": "page/TimelapsePlayer",
     "label": "Timelapse Player (over Printer)",
     "group": "Opened over a page",
@@ -9121,8 +9174,10 @@
      "screen/brainHub",
      "screen/home",
      "screen/ias",
+     "screen/printer",
      "screen/second",
-     "screen/today"
+     "screen/today",
+     "screen/workshop"
     ],
     "files": [
      "Sources/Shell/SubjectPage.swift"
@@ -9855,18 +9910,27 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/QueuePrintSheet",
+      "label": "Queue Print"
+     },
+     {
       "to": "page/TimelapsePlayer",
       "label": "Timelapse Player"
      },
      {
       "to": "page/PrinterCameraSetup",
       "label": "Printer Camera Setup"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Take it off the list"
      }
     ],
     "from": [
      "page/SettingsPage",
      "screen/second",
-     "screen/settings"
+     "screen/settings",
+     "screen/workshop"
     ],
     "files": [
      "Sources/Screens/SmartHomeView.swift"
@@ -9879,6 +9943,28 @@
     "group": "Opened from a page",
     "how": null,
     "presses": null,
+    "links": [
+     {
+      "to": "screen/printer",
+      "label": "The printer’s page"
+     },
+     {
+      "to": "page/QueuePrintSheet",
+      "label": "Queue Print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/printer",
+      "label": "Printer"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Take it off the list"
+     }
+    ],
     "files": [
      "Sources/Workshop/WorkshopView.swift"
     ],
@@ -13618,6 +13704,27 @@
     ],
     "files": [
      "Sources/Sticky/StickyNotesView.swift"
+    ]
+   },
+   {
+    "id": "page/QueuePrintSheet",
+    "label": "Queue Print (over Printer)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Smart Home",
+     "Queue Print"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "screen/printer",
+     "screen/workshop"
+    ],
+    "files": [
+     "Sources/Printer/PrintQueueList.swift"
     ]
    },
    {
