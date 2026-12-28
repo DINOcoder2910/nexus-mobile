@@ -406,10 +406,6 @@
       "label": "Bank All Filters"
      },
      {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -642,10 +638,6 @@
      {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
-     },
-     {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -1005,10 +997,6 @@
      {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
-     },
-     {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -1999,10 +1987,6 @@
       "label": "Bank All Filters"
      },
      {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -2017,6 +2001,10 @@
      {
       "to": "page/MathsPrepRedoView",
       "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "page/MistakesWalk",
@@ -2244,10 +2232,6 @@
       "label": "Bank All Filters"
      },
      {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -2258,6 +2242,10 @@
      {
       "to": "page/MathsPrepRedoView",
       "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "page/MistakesWalk",
@@ -2524,6 +2512,7 @@
      "page/Physics1BView",
      "page/RecordingPage",
      "screen/bank",
+     "screen/bankPaper",
      "screen/bankSet",
      "screen/inbox",
      "screen/study",
@@ -2565,10 +2554,6 @@
       "label": "Bank All Filters"
      },
      {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -2583,6 +2568,10 @@
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "page/MistakesWalk",
@@ -2602,6 +2591,7 @@
      "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
+     "screen/bankPaper",
      "screen/browser",
      "screen/home",
      "screen/inbox",
@@ -2638,6 +2628,7 @@
     ],
     "from": [
      "screen/bank",
+     "screen/bankPaper",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -2646,6 +2637,46 @@
     ],
     "files": [
      "Sources/Study/BankSetView.swift"
+    ]
+   },
+   {
+    "id": "screen/bankPaper",
+    "label": "Bank Paper",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
+      "to": "page/MathsPrepPaperView",
+      "label": "Maths Prep Paper"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bank",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Study/BankPaperSide.swift"
     ]
    },
    {
@@ -3762,6 +3793,7 @@
     "from": [
      "page/MathsPrepHome",
      "screen/bank",
+     "screen/bankPaper",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -4560,36 +4592,6 @@
     ],
     "files": [
      "Sources/Study/BankAllFilters.swift"
-    ]
-   },
-   {
-    "id": "page/TestMakerView",
-    "label": "Test Maker (over Inbox)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Test Maker"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
-     }
-    ],
-    "from": [
-     "page/MathsPrepHome",
-     "screen/bank",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/Tests/TestMakerView.swift"
     ]
    },
    {
@@ -5980,6 +5982,33 @@
     ]
    },
    {
+    "id": "page/TestMakerView",
+    "label": "Test Maker (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Test Maker"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PracticePaperSheet",
+      "label": "Practice Paper"
+     }
+    ],
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/Tests/TestMakerView.swift"
+    ]
+   },
+   {
     "id": "page/MistakesWalk",
     "label": "A class › Mistakes Walk",
     "group": "Opened from a page",
@@ -6866,25 +6895,6 @@
     ]
    },
    {
-    "id": "page/PracticePaperSheet",
-    "label": "Practice Paper (over Test Maker (over Inbox))",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Test Maker",
-     "Practice Paper"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/TestMakerView"
-    ],
-    "files": [
-     "Sources/Study/PracticePaperSheet.swift"
-    ]
-   },
-   {
     "id": "page/KeyEditor",
     "label": "Key Editor (over Settings › Shortcuts)",
     "group": "Opened over a page",
@@ -6945,6 +6955,25 @@
     ],
     "files": [
      "Sources/Mail/MailPeople.swift"
+    ]
+   },
+   {
+    "id": "page/PracticePaperSheet",
+    "label": "Practice Paper (over Test Maker (over A class))",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Test Maker",
+     "Practice Paper"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/TestMakerView"
+    ],
+    "files": [
+     "Sources/Study/PracticePaperSheet.swift"
     ]
    },
    {
@@ -7475,10 +7504,6 @@
       "label": "Bank All Filters"
      },
      {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -7712,10 +7737,6 @@
      {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
-     },
-     {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -8080,10 +8101,6 @@
      {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
-     },
-     {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -9089,10 +9106,6 @@
       "label": "Bank All Filters"
      },
      {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -9107,6 +9120,10 @@
      {
       "to": "page/MathsPrepRedoView",
       "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "page/MistakesWalk",
@@ -9334,10 +9351,6 @@
       "label": "Bank All Filters"
      },
      {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -9348,6 +9361,10 @@
      {
       "to": "page/MathsPrepRedoView",
       "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "page/MistakesWalk",
@@ -9614,6 +9631,7 @@
      "page/Physics1BView",
      "page/RecordingPage",
      "screen/bank",
+     "screen/bankPaper",
      "screen/bankSet",
      "screen/inbox",
      "screen/study",
@@ -9655,10 +9673,6 @@
       "label": "Bank All Filters"
      },
      {
-      "to": "page/TestMakerView",
-      "label": "Test Maker"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -9673,6 +9687,10 @@
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "page/MistakesWalk",
@@ -9692,6 +9710,7 @@
      "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
+     "screen/bankPaper",
      "screen/browser",
      "screen/home",
      "screen/inbox",
@@ -9728,6 +9747,7 @@
     ],
     "from": [
      "screen/bank",
+     "screen/bankPaper",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -9736,6 +9756,46 @@
     ],
     "files": [
      "Sources/Study/BankSetView.swift"
+    ]
+   },
+   {
+    "id": "screen/bankPaper",
+    "label": "Bank Paper",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
+      "to": "page/MathsPrepPaperView",
+      "label": "Maths Prep Paper"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bank",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Study/BankPaperSide.swift"
     ]
    },
    {
@@ -10868,6 +10928,7 @@
     "from": [
      "page/MathsPrepHome",
      "screen/bank",
+     "screen/bankPaper",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -11666,36 +11727,6 @@
     ],
     "files": [
      "Sources/Study/BankAllFilters.swift"
-    ]
-   },
-   {
-    "id": "page/TestMakerView",
-    "label": "Test Maker (over Inbox)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Test Maker"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
-     }
-    ],
-    "from": [
-     "page/MathsPrepHome",
-     "screen/bank",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/Tests/TestMakerView.swift"
     ]
    },
    {
@@ -13141,6 +13172,34 @@
     ]
    },
    {
+    "id": "page/TestMakerView",
+    "label": "Test Maker (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Test Maker"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PracticePaperSheet",
+      "label": "Practice Paper"
+     }
+    ],
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/Tests/TestMakerView.swift"
+    ]
+   },
+   {
     "id": "page/MistakesWalk",
     "label": "A class › Mistakes Walk",
     "group": "Opened from a page",
@@ -14034,25 +14093,6 @@
     ]
    },
    {
-    "id": "page/PracticePaperSheet",
-    "label": "Practice Paper (over Test Maker (over Inbox))",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Test Maker",
-     "Practice Paper"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/TestMakerView"
-    ],
-    "files": [
-     "Sources/Study/PracticePaperSheet.swift"
-    ]
-   },
-   {
     "id": "page/KeyEditor",
     "label": "Key Editor (over Settings › Shortcuts)",
     "group": "Opened over a page",
@@ -14116,6 +14156,26 @@
     ],
     "files": [
      "Sources/Mail/MailPeople.swift"
+    ]
+   },
+   {
+    "id": "page/PracticePaperSheet",
+    "label": "Practice Paper (over Test Maker (over A class))",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Test Maker",
+     "Practice Paper"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/TestMakerView"
+    ],
+    "files": [
+     "Sources/Study/PracticePaperSheet.swift"
     ]
    },
    {

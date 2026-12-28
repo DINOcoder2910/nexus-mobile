@@ -1621,6 +1621,7 @@ enum TestHooks {
         try? FolderAccess.writeData(store.folder.appendingPathComponent(chem + "/files/IB chemistry data booklet.pdf"), SampleFolder.pdf([
             "Chemistry data booklet", "1. Equations: PV = nRT", "2. Physical constants: R = 8.31 J K-1 mol-1", "9. Periodic table: H 1.01, Fe 55.85, Mn 54.94",
         ]))
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestBankMany") { moreBankPapers(store, chem) }
         store.reload()
     }
 

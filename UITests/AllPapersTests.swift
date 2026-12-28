@@ -98,8 +98,9 @@ class AllPapersTests: XCTestCase {
         }
         XCTAssertTrue(reach(row), "the first paper is off the screen")
         row.tap()
-        XCTAssertTrue(el("bank-make-test").waitForExistence(timeout: 20), "the row didn't open its paper in the bank")
-        XCTAssertTrue(el("bank-paper-title").waitForExistence(timeout: 10), "the bank didn't open at that paper")
+        XCTAssertTrue(el("bank-paper-facts").waitForExistence(timeout: 20), "the row didn't open its paper in the bank")
+        app.buttons["bank-more"].firstMatch.tap()
+        XCTAssertTrue(el("bank-paper-make-test").waitForExistence(timeout: 10), "the bank didn't open at that paper")
         shot("all-papers-bank")
     }
 }
