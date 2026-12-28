@@ -108,14 +108,18 @@ final class HabitsModel {
 
     /// Add or change habits, one after another; `words` on the bar when it is done.
     func save(_ habits: [[(String, JSONValue)]], _ words: String?, _ store: NexusStore) {
-        Task {
-            var ok = true
-            for h in habits where ok {
-                ok = await send("habitSave", [("habit", .object(h))], touched: [Self.listFile], store)
-            }
-            await load(store)
-            if ok, let words { store.toast = .init(message: words) }
+        Task { _ = await saved(habits, words, store) }
+    }
+
+    /// The same, for a form that closes only once it worked.
+    func saved(_ habits: [[(String, JSONValue)]], _ words: String?, _ store: NexusStore) async -> Bool {
+        var ok = true
+        for h in habits where ok {
+            ok = await send("habitSave", [("habit", .object(h))], touched: [Self.listFile], store)
         }
+        await load(store)
+        if ok, let words { store.toast = .init(message: words) }
+        return ok
     }
 
     // MARK: sleep

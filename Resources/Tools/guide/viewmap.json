@@ -2615,6 +2615,10 @@
      {
       "to": "screen/time",
       "label": ""
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
      }
     ],
     "from": [
@@ -3462,7 +3466,8 @@
      "page/EveningShutdownSheet",
      "page/StickyEditor",
      "page/WeeklyReviewSheet",
-     "screen/calendar"
+     "screen/calendar",
+     "screen/habits"
     ],
     "files": [
      "Sources/Common/TaskDetailView.swift"
@@ -9567,6 +9572,10 @@
      {
       "to": "screen/time",
       "label": ""
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
      }
     ],
     "from": [
@@ -10427,7 +10436,8 @@
      "page/EveningShutdownSheet",
      "page/StickyEditor",
      "page/WeeklyReviewSheet",
-     "screen/calendar"
+     "screen/calendar",
+     "screen/habits"
     ],
     "files": [
      "Sources/Common/TaskDetailView.swift"
