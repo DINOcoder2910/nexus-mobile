@@ -3,7 +3,7 @@ import NexusCore
 
 /// How Nexus works › Features (the laptop's desktop/src/screens/Features.tsx): the kinds at the left, the list by area, and what he
 /// picked beside it (FeaturePicked). Where the left column has no room it is a menu over the list.
-struct FeaturesTab: View {
+struct FeaturesView: View {
     @Bindable var model: FeaturesModel
     let readMore: (NexusFeature) -> Void
 

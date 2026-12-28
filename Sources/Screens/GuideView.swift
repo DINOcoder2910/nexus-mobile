@@ -10,7 +10,7 @@ final class GuideDoor {
 }
 
 /// How Nexus works (the sidebar, a tile on the iPhone's Go; the laptop's F1, desktop/src/screens/Guide.tsx; redrawn Dec 28 2026): five
-/// tabs under one bar. Features (Sources/Guide/FeaturesTab.swift), the Guide (GuideTab.swift), and the three maps of Nexus. A tab
+/// tabs under one bar. Features (FeaturesView.swift), the Guide (Sources/Guide/GuideTab.swift), and the three maps of Nexus. A tab
 /// stands on the stack's first page and brings its own Panes; the find and the filter it needs go in the bar beside the tabs.
 struct GuideView: View {
     enum Tab: String, CaseIterable, Identifiable {
@@ -41,7 +41,7 @@ struct GuideView: View {
         Group {
             switch tab {
             case .features:
-                FeaturesTab(model: features) { f in
+                FeaturesView(model: features) { f in
                     if let c = GuideFeatures.chapter(of: f) { leaving { reader.open(c, asPage: slim); tab = .guide } }
                 }
                 .modifier(GuideFind(words: $features.find, prompt: "What do you want to do?"))
