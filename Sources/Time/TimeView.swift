@@ -26,6 +26,7 @@ struct TimeView: View {
     @State private var quiet = TimeQuiet()
     /// the study page starts a block when none ran as it was opened
     @State private var starts = true
+    @State private var width: CGFloat = 0
 
     private var slim: Bool { Device.isPhone || size == .compact }
 
@@ -33,6 +34,7 @@ struct TimeView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Kit.page)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if slim { tabs.padding(.horizontal, space.colPad).padding(.vertical, 6).background(Kit.page) }
             }
@@ -94,7 +96,8 @@ struct TimeView: View {
         if !slim {
             ToolbarItem(placement: .principal) {
                 HStack(spacing: 14) {
-                    Text("Time").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                    // (Sessions has Find and View in the bar too; the sidebar says where he is)
+                    if tab != .sessions || width >= 1000 { Text("Time").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink) }
                     tabs.frame(width: 270)
                 }
             }

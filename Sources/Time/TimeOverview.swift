@@ -6,6 +6,7 @@ import NexusCore
 // day's bar or square puts that day in the band; a session in the band opens its times. The arithmetic is NexusCore TimeMap, TimeDial.
 
 struct TimeOverview: View {
+    @AppStorage(TimeDayGoal.key) private var ownGoal = 0
     @Environment(NexusStore.self) private var store
     @Binding var week: String?
     @Binding var day: String?
@@ -93,15 +94,12 @@ struct TimeOverview: View {
         day = d
     }
 
-    /// The Study habit's goal for a day, in seconds.
-    private var dayGoal: TimeInterval? {
-        guard let h = TodayHabitsLibrary.shared.board.flatMap({ HabitBoard.studyHabit($0) }), h.goal > 0 else { return nil }
-        return h.goal * 60
-    }
+    /// The goal for a day, in seconds (TimeDayGoal).
+    private var dayGoal: TimeInterval? { TimeDayGoal.seconds(own: ownGoal) }
 
     /// The Study habit's own (weeks for a few-days-a-week habit), else days with 30 minutes.
     private func streak(_ all: [TimeLog.Entry], _ today: String) -> String {
-        TimeLog.streakLine(studyHabit: TodayHabitsLibrary.shared.board.flatMap { HabitBoard.studyHabit($0) }, entries: all, today: today, now: now)
+        TimeLog.streakLine(studyHabit: TimeDayGoal.habit, entries: all, today: today, goal: dayGoal, now: now)
     }
 }
 
@@ -439,12 +437,7 @@ private struct TimeByClass: View {
     /// What time went to, then (this week) each class with a goal that has no time yet, as on the laptop.
     private func lines(_ thisWeek: Bool) -> [Line] {
         let s = store.snapshot
-        let key: (TimeLog.Entry) -> String = { e in
-            if let t = s.tasks[e.task] { return t.workstream ?? "" }
-            guard e.task.hasPrefix(TimeTracker.study) else { return "__gone" }
-            let id = String(e.task.dropFirst(TimeTracker.study.count))
-            return id.isEmpty ? "" : s.workstreams[id] == nil ? "__gone" : id
-        }
+        let key: (TimeLog.Entry) -> String = { TimeTracker.place($0, in: s) }
         let spent = TimeLog.grouped(all, days: days, now: now, key: key)
         let last = Dictionary(TimeLog.grouped(all, days: days.map { Days.add($0, -7) }, now: now, key: key).map { ($0.key, $0.seconds) }, uniquingKeysWith: +)
         func line(_ id: String, _ seconds: TimeInterval) -> Line {

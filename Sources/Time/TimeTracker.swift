@@ -322,6 +322,40 @@ final class TimeTracker {
         _ = put(e, next, store: store, message: "Changed a session of \(title(e, in: store.snapshot))")
     }
 
+    /// A session changed in place (Time › Sessions): its times when `times` moved, and what got done, in one edit with Undo. The id it
+    /// has after it; nil when nothing was written.
+    func amend(_ e: TimeLog.Entry, times: SessionTimes, note: String, store: NexusStore) -> String? {
+        var x = e
+        if times.moved {
+            x.start = TimeLog.stamp(times.start)
+            x.end = times.end.map { TimeLog.stamp($0) }
+        }
+        let n = note.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        x.note = n.isEmpty ? nil : n
+        return put(e, x, store: store, message: "Changed a session of \(title(e, in: store.snapshot))") ? x.id : nil
+    }
+
+    /// What a session's time counts toward: a class or project, "" the Inbox, "__gone" what is no longer there.
+    static func place(_ e: TimeLog.Entry, in s: Snapshot) -> String {
+        if let t = s.tasks[e.task] { return t.workstream ?? "" }
+        guard e.task.hasPrefix(study) else { return "__gone" }
+        let id = String(e.task.dropFirst(study.count))
+        return id.isEmpty ? "" : s.workstreams[id] == nil ? "__gone" : id
+    }
+
+    // MARK: the daily goal
+
+    /// The daily goal is the Study habit's when there is one: its goal changed on its line of habits/habits.yaml, with Undo.
+    func dayGoal(_ h: HabitBoard.Habit, _ minutes: Int, store: NexusStore) {
+        var found = true
+        let ok = edit("habits/habits.yaml", store: store, message: "\(h.name): \(TimeLog.spent(TimeInterval(minutes * 60))) a day") { text in
+            let next = text.flatMap { TimeGoalRules.habitGoal($0, id: h.id, minutes: minutes) }
+            found = next != nil
+            return next
+        }
+        if ok { store.reload() } else if !found { store.problem = "\(h.name) isn't in habits/habits.yaml as Nexus writes it. Change its goal in Habits." }
+    }
+
     // MARK: a break
 
     /// The timer stopped for a break from the Time screen: kept while the app runs, as the laptop's `timerBreak` keeps its own.

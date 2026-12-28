@@ -1301,6 +1301,10 @@ enum TestHooks {
         }
         for (file, text) in files { try? FolderAccess.write(store.folder.appendingPathComponent(file), text) }
         SharedBackend.shared.changed(Array(files.keys))
+        // `-NexusTestPaperSoon`: a paper in Chemistry within the week, for the hours Goals suggests
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPaperSoon") {
+            _ = try? SharedBackend.shared.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 6))), ("time", .string("13:00")), ("paper", .string("Paper 1"))], folder: store.folder)
+        }
         store.reload()
     }
 
