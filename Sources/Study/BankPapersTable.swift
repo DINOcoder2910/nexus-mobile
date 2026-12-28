@@ -61,70 +61,31 @@ struct BankPapersPage: View {
                 .framedRow(line: false)
                 .accessibilityIdentifier("bank-papers-none")
         }
-        if slim, let s = lib.sortingAll {
-            HStack(spacing: 10) {
-                LoadingNote(what: "Sorting \(s.done + 1) of \(s.of)", now: true)
-                Spacer(minLength: 8)
-                Button("Stop") { lib.stopSortAll() }.softButton().controlSize(.small).accessibilityIdentifier("bank-sort-all-stop")
-            }
-            .padding(.horizontal, space.colPad).padding(.vertical, 6)
-            .framedRow(line: false)
-        }
-        if let l = lib.linking {
-            Text(l).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                .padding(.horizontal, space.colPad).padding(.vertical, 6)
-                .framedRow(line: false)
-                .accessibilityIdentifier("bank-link-repeats-progress")
-        }
+        BankRunningNotes(sorting: slim)
     }
 
     // MARK: the bar
 
-    /// the papers not sorted yet
-    private var todo: [String] { b.papers.filter { !$0.sorted && $0.isPdf && !$0.hidden }.map(\.path) }
-
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        if let filters { ToolbarItem(placement: .topBarTrailing) { filtersButton(filters) } }
+        if let filters { ToolbarItem(placement: .topBarTrailing) { BankFiltersButton(on: pf.setCount, id: "bank-papers-filters", show: filters) } }
         ToolbarItem(placement: .topBarTrailing) { TableViewButton(spec: spec, rows: rows, slim: slim) }
-        if !slim && (lib.sortingAll != nil || !todo.isEmpty) { ToolbarItem(placement: .topBarTrailing) { sortButton } }
+        if !slim && (lib.sortingAll != nil || !b.unsorted.isEmpty) { ToolbarItem(placement: .topBarTrailing) { sortButton } }
         ToolbarItem(placement: .topBarTrailing) { more }
-    }
-
-    private func filtersButton(_ show: @escaping () -> Void) -> some View {
-        let n = pf.setCount
-        return Button(action: show) {
-            Image(systemName: "slider.horizontal.3").foregroundStyle(n > 0 ? Theme.accent : Kit.ink)
-        }
-        .accessibilityLabel(n > 0 ? "Filters, \(n) on" : "Filters")
-        .accessibilityIdentifier("bank-papers-filters")
     }
 
     @ViewBuilder private var sortButton: some View {
         if let s = lib.sortingAll {
             Button("\(s.done + 1) of \(s.of) · Stop") { lib.stopSortAll() }.accessibilityIdentifier("bank-sort-all-stop")
         } else {
-            sortAll
+            BankSortAll(workstreamId: workstreamId, papers: b.unsorted)
         }
-    }
-
-    /// the papers not sorted yet, one after another on this device, so their questions join the bank
-    private var sortAll: some View {
-        let l = todo
-        return Button { lib.sortAll(store, workstreamId, papers: l) } label: { Label("Sort \(l.count) new", systemImage: "wand.and.stars").labelStyle(.titleAndIcon) }
-            .disabled(!lib.canWrite(store))
-            .accessibilityLabel("Sort \(l.count) papers not sorted yet")
-            .accessibilityIdentifier("bank-sort-all")
     }
 
     private var more: some View {
         Menu {
-            if slim && lib.sortingAll == nil && !todo.isEmpty { sortAll }
             Button(action: allFilters) { Label("All filters", systemImage: "slider.horizontal.3") }.accessibilityIdentifier("bank-papers-all-filters")
             if pf.any { Button { pf = PaperFilter() } label: { Label("Clear the filters", systemImage: "xmark") } }
-            if lib.sortingAll == nil && lib.linking == nil && lib.canLinkRepeats(store) {
-                Button { lib.linkRepeats(store, workstreamId) } label: { Label("Link repeats", systemImage: "link") }
-                    .accessibilityIdentifier("bank-link-repeats")
-            }
+            BankTidyItems(workstreamId: workstreamId, b: b, sort: slim)
         } label: { Image(systemName: "ellipsis") }
             .accessibilityLabel("More")
             .accessibilityIdentifier("bank-papers-more")

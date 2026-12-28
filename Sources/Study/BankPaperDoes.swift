@@ -89,6 +89,8 @@ struct BankPaperMenu: View {
     let workstreamId: String
     let p: BankLibrary.Paper
     let does: BankPaperDoes
+    /// on the paper's own page: what stands in its bar and over its questions is left out
+    var here = false
 
     private var lib: BankLibrary { BankLibrary.shared }
     private var fixed: Bool { !lib.canWrite(store) }
@@ -100,15 +102,15 @@ struct BankPaperMenu: View {
     }
 
     @ViewBuilder private var goes: some View {
-        if p.isPdf || !p.boards.isEmpty {
+        if !here && (p.isPdf || !p.boards.isEmpty) {
             Button { BankPaperOpening.shared.open(p, store) } label: { Label("Open", systemImage: "pencil.and.scribble") }
                 .accessibilityIdentifier("bank-paper-open")
         }
-        if p.sorted {
+        if p.sorted && !here {
             Button { does.list(p.path) } label: { Label(p.questions > 0 ? "Its " + BankView.plural(p.questions, "question") : "Its page", systemImage: "list.bullet") }
                 .accessibilityIdentifier("bank-paper-questions")
         }
-        if let q = p.bookmark {
+        if !here, let q = p.bookmark {
             Button { does.question(BankTarget(paper: p.path, q: q)) } label: { Label("Go on at \(BankRow.qName(q))", systemImage: "bookmark") }
                 .accessibilityIdentifier("bank-paper-continue-menu")
         }
@@ -139,7 +141,7 @@ struct BankPaperMenu: View {
 
     // sorting and writing a markscheme run here, on the laptop's own code (BankLibrary.sort / writeMarkscheme)
     @ViewBuilder private var work: some View {
-        if !p.sorted && !p.hidden {
+        if !p.sorted && !p.hidden && !here {
             Button { lib.sort(store, workstreamId, paper: p.path) } label: { Label("Sort its questions", systemImage: "wand.and.stars") }
                 .disabled(fixed)
                 .accessibilityIdentifier("bank-paper-sort-menu")

@@ -15,7 +15,10 @@ struct BankFrame<Page: View>: View {
     let holds: String
     let allFilters: () -> Void
     let does: BankPaperDoes
-    @ViewBuilder let page: () -> Page
+    /// the questions' filters; its `all` is passed on
+    let questionFilters: (_ all: @escaping () -> Void) -> BankQuestionFilters
+    /// what the tab holds, given what brings the filters up while their column has no room
+    @ViewBuilder let page: (_ filters: (() -> Void)?) -> Page
 
     @State private var panes = PanesState()
     @State private var width: CGFloat = 0
@@ -33,7 +36,7 @@ struct BankFrame<Page: View>: View {
         Panes(picked: picked(at), state: $panes) {
             VStack(spacing: 0) {
                 if folded { BankTabBar(tab: $tab, holds: holds) }
-                if tab == .papers { list(spec, rows) } else { page().frame(maxWidth: .infinity, maxHeight: .infinity) }
+                if tab == .papers { list(spec, rows) } else { page(filtersShown).frame(maxWidth: .infinity, maxHeight: .infinity) }
             }
         } side: { path in
             BankPaperSide(workstreamId: workstreamId, path: path, close: { picks.close(workstreamId) }, test: does.test)
@@ -43,6 +46,8 @@ struct BankFrame<Page: View>: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Kit.page)
     }
+
+    private var filtersShown: (() -> Void)? { folded ? { panes.showLeft = true } : nil }
 
     // MARK: the papers
 
@@ -65,7 +70,7 @@ struct BankFrame<Page: View>: View {
 
     private func list(_ spec: TableSpec<BankPapers.Row>, _ rows: [BankPapers.Row]) -> some View {
         BankPapersPage(workstreamId: workstreamId, b: b, spec: spec, rows: rows, some: b.papers.contains { !$0.hidden }, slim: slim, pf: $pf, does: does,
-                       pick: pick, filters: folded ? { panes.showLeft = true } : nil, allFilters: openAll)
+                       pick: pick, filters: filtersShown, allFilters: openAll)
     }
 
     // MARK: the paper at the side
@@ -122,7 +127,8 @@ struct BankFrame<Page: View>: View {
     @ViewBuilder private var slot: some View {
         switch tab {
         case .papers: BankPaperFilters(b: b, pf: $pf, all: openAll)
-        case .practise, .questions, .tests, .mistakes: EmptyView()
+        case .questions: questionFilters(openAll)
+        case .practise, .tests, .mistakes: EmptyView()
         }
     }
 
@@ -268,7 +274,7 @@ struct BankPaperFilters: View {
             part("origin", "Where it's from", \.origin, nodes, more: pf.src)
             part("kind", "What it is", \.kind, nodes)
             part("state", "Where you are", \.state, nodes)
-            BankFold(key: "added", name: "Added", words: addedWords) { BankAddedPick(pf: $pf) }
+            BankFold(key: "added", name: "Added", words: addedWords) { BankAddedPick(added: $pf.added, from: $pf.addedFrom, to: $pf.addedTo, idPrefix: "bank-pf") }
             part("level", "Level", \.level, nodes)
             part("ms", "Markscheme", \.ms, nodes)
             part("era", "Syllabus", \.era, nodes)
@@ -346,15 +352,18 @@ struct BankPaperFilters: View {
 }
 
 /// Added in the left column: a span, or two days he picks.
-private struct BankAddedPick: View {
-    @Binding var pf: PaperFilter
+struct BankAddedPick: View {
+    @Binding var added: String
+    @Binding var from: String
+    @Binding var to: String
+    let idPrefix: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(BankAdded.spans, id: \.id) { s in span(s.id, s.label) }
-            if pf.added == "custom" {
-                DatePicker("From", selection: day(\.addedFrom), displayedComponents: .date).accessibilityIdentifier("bank-pf-added-from")
-                DatePicker("To", selection: day(\.addedTo), displayedComponents: .date).accessibilityIdentifier("bank-pf-added-to")
+            if added == "custom" {
+                DatePicker("From", selection: day($from), displayedComponents: .date).accessibilityIdentifier(idPrefix + "-added-from")
+                DatePicker("To", selection: day($to), displayedComponents: .date).accessibilityIdentifier(idPrefix + "-added-to")
             }
         }
         .font(.nx(.callout))
@@ -362,7 +371,7 @@ private struct BankAddedPick: View {
     }
 
     private func span(_ id: String, _ name: String) -> some View {
-        let on = pf.added == id
+        let on = added == id
         return Button { pick(id, on: on) } label: {
             HStack(spacing: 10) {
                 Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? Theme.accent : Kit.muted)
@@ -374,22 +383,20 @@ private struct BankAddedPick: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("bank-pf-added-" + id)
+        .accessibilityIdentifier(idPrefix + "-added-" + id)
     }
 
     /// (the one that is on, pressed again, takes it off)
     private func pick(_ id: String, on: Bool) {
         let today = Days.today()
-        var f = pf
-        if on { (f.added, f.addedFrom, f.addedTo) = ("", "", "") } else if id == "custom" {
-            f.added = id
-            if f.addedFrom.isEmpty { f.addedFrom = Days.add(today, -6) }
-            if f.addedTo.isEmpty { f.addedTo = today }
-        } else { (f.added, f.addedFrom, f.addedTo) = (id, BankAdded.from(id, today: today), "") }
-        pf = f
+        if on { (added, from, to) = ("", "", "") } else if id == "custom" {
+            added = id
+            if from.isEmpty { from = Days.add(today, -6) }
+            if to.isEmpty { to = today }
+        } else { (added, from, to) = (id, BankAdded.from(id, today: today), "") }
     }
 
-    private func day(_ path: WritableKeyPath<PaperFilter, String>) -> Binding<Date> {
-        Binding(get: { Days.date(pf[keyPath: path]) ?? Date() }, set: { pf[keyPath: path] = Days.iso($0) })
+    private func day(_ at: Binding<String>) -> Binding<Date> {
+        Binding(get: { Days.date(at.wrappedValue) ?? Date() }, set: { at.wrappedValue = Days.iso($0) })
     }
 }

@@ -44,14 +44,9 @@ struct BankView: View {
     @AppStorage("bank.markschemes") private var showMs = false
     /// finding papers (the practice sheet finder's filters, where each is from, and where he is with it; BankFrame draws them)
     @State private var pf: PaperFilter
-    private var opening: String? { BankPaperOpening.shared.path }
     /// a paper's sheet from its hold menu (its label, a peek, a test of it, its markscheme)
     @State private var paperSheet: BankPaperSheet?
-    /// The paper whose label is open (SheetLabelView: what it is, in his words).
-    @State private var labelling: String?
-    /// Make a test (TestMakerView: the papers, units and so many of each kind; Claude's own new questions are its last choice),
-    /// and the test made, opened
-    @State private var making = false
+    /// a test made here (TestMakerView, from a paper's menu), opened
     @State private var openTest: String?
     /// a practice set, where it opens as a page of this view's own (the iPhone)
     @State private var openSet: BankSetTarget?
@@ -59,8 +54,6 @@ struct BankView: View {
     @State private var practising = false
     /// the subjects whose papers were all made boards this run (makeBoards: every paper is a board, Dec 14 2026)
     nonisolated(unsafe) private static var boarded: Set<String> = []
-    /// the paper whose first pages show (Peek)
-    @State private var peek: String?
     /// the big filter sheets (All filters, Dec 14): the questions' and the papers'
     @State private var bigQ = false
     @State private var bigP = false
@@ -144,6 +137,7 @@ struct BankView: View {
         .navigationTitle(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank")
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task(id: StudyLibrary.shared.study(workstreamId)?.sheets.sheets.count ?? -1) { lib.refresh(workstreamId, store: store) }
         .task(id: "\(listsQuestions)|\(filter)|\(order)|\(paper ?? "")|\(lib.version)") {
             guard listsQuestions else { return }
@@ -159,16 +153,6 @@ struct BankView: View {
                 lib.shownRows[listKey] = (ask, got)
             }
         }
-        .toolbar {
-            if listsQuestions { ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Picker("Order", selection: Binding(get: { order }, set: { setOrder($0) })) {
-                        ForEach(orderChoices, id: \.id) { o in Text(o.label).tag(o.id) }
-                    }
-                } label: { Label("Order", systemImage: "arrow.up.arrow.down") }
-                .accessibilityIdentifier("bank-order")
-            } }
-        }
     }
 
     private func setOrder(_ o: String) { order = o; Self.orders[workstreamId] = o }
@@ -177,20 +161,29 @@ struct BankView: View {
 
     /// One paper's page, or the tabs and what the picked one holds.
     @ViewBuilder private func place(_ b: BankLibrary.Bank?) -> some View {
-        if let b, paper == nil {
-            BankFrame(workstreamId: workstreamId, b: b, tab: tabPicked, pf: $pf, holds: Self.holds(b), allFilters: { bigP = true }, does: paperDoes) { tabPage(b) }
-                .modifier(BankPaperSheets(workstreamId: workstreamId, sheet: $paperSheet) { openTest = $0 })
-        } else {
-            questionsPage(b)
+        Group {
+            if let b, paper == nil {
+                BankFrame(workstreamId: workstreamId, b: b, tab: tabPicked, pf: $pf, holds: Self.holds(b), allFilters: openAll, does: paperDoes,
+                          questionFilters: { questionFilters(b, all: $0) }) { tabPage(b, filters: $0) }
+            } else {
+                questionsPage(b, filters: nil)
+            }
         }
+        .modifier(BankPaperSheets(workstreamId: workstreamId, sheet: $paperSheet) { openTest = $0 })
+    }
+
+    private func openAll() { if tab == .papers && paper == nil { bigP = true } else { bigQ = true } }
+
+    private func questionFilters(_ b: BankLibrary.Bank, all: @escaping () -> Void) -> BankQuestionFilters {
+        BankQuestionFilters(b: b, sections: questionSections(b), filter: $filter, rare: rareChips(), all: all)
     }
 
     /// What the picked tab holds (Papers is BankFrame's own).
-    @ViewBuilder private func tabPage(_ b: BankLibrary.Bank) -> some View {
+    @ViewBuilder private func tabPage(_ b: BankLibrary.Bank, filters: (() -> Void)?) -> some View {
         switch tab {
         case .practise:
             BankPractise(workstreamId: workstreamId, open: showSet, browse: { browse($0) }, papers: { lib.tabs[workstreamId] = .papers })
-        case .questions: questionsPage(b).id("questions")
+        case .questions: questionsPage(b, filters: filters).id("questions")
         case .papers: EmptyView()
         case .tests: MathsPrepHome(workstreamId: workstreamId, embedded: true)
         case .mistakes: MistakesView(workstreamId: workstreamId, practise: showSet)
@@ -201,9 +194,31 @@ struct BankView: View {
         BankPaperDoes(question: { show($0) }, list: { showPaper($0) }, set: { showSet($0) }, sheet: { paperSheet = $0 }, test: { openTest = $0 })
     }
 
-    /// The questions, as cards or as a table.
-    @ViewBuilder private func questionsPage(_ b: BankLibrary.Bank?) -> some View {
-        if let b, look == "table" { table(b) } else { list(b) }
+    /// The questions, as cards or as a table, with their bar.
+    @ViewBuilder private func questionsPage(_ b: BankLibrary.Bank?, filters: (() -> Void)?) -> some View {
+        if let b { shown(b).modifier(bar(b, filters)) } else { list(b) }
+    }
+    @ViewBuilder private func shown(_ b: BankLibrary.Bank) -> some View {
+        if look == "table" { table(b) } else { list(b) }
+    }
+
+    private var slim: Bool { Device.isPhone || size == .compact }
+
+    private func bar(_ b: BankLibrary.Bank, _ filters: (() -> Void)?) -> BankQuestionsBar {
+        BankQuestionsBar(workstreamId: workstreamId, b: b, paper: b.papers.first { $0.path == paper }, filter: $filter, look: looks, spec: tableSpec(b),
+                         rows: cells.of(rows, rowsAt).rows, slim: slim, does: paperDoes, practise: practiseButton(b),
+                         views: BankSavedViews(subject: workstreamId, filters: viewFilters, apply: { apply($0) }), filters: filters, allFilters: { bigQ = true })
+    }
+
+    private var looks: BankLook {
+        BankLook(look: $look, order: Binding(get: { order }, set: { setOrder($0) }), orders: orderChoices, showMs: $showMs, full: full) {
+            full.toggle()
+            against = []
+        }
+    }
+
+    private func practiseButton(_ b: BankLibrary.Bank) -> BankPractiseThese {
+        BankPractiseThese(whole: paper != nil && filter.picked.isEmpty && filter.find.isEmpty, busy: practising) { practiseThese(b) }
     }
 
     /// "4,085 questions from 61 papers"
@@ -239,26 +254,28 @@ struct BankView: View {
     /// What the questions are filtered to, in a few words: "R1.2 · Structured".
     private func filterWords(_ b: BankLibrary.Bank) -> String {
         var out: [String] = filter.find.isEmpty ? [] : ["“\(filter.find)”"]
-        for l in questionLists(b) {
-            for id in l.picked.prefix(3) {
-                let named: String? = l.options.first { $0.id == id }?.label
-                out.append(l.key == "unit" ? id : named ?? id)
-            }
+        for s in questionSections(b) {
+            for id in s.picked.prefix(3) { out.append(s.key == "unit" ? id : s.named([id])) }
         }
         return out.prefix(4).joined(separator: " · ")
     }
 
     private func list(_ b: BankLibrary.Bank?) -> some View {
         ScrollViewReader { proxy in
-            List {
+            SwiftUI.List {
                 if let b {
                     content(b)
                 } else {
                     HStack(spacing: 8) { ProgressView(); Text("Opening the question bank…").foregroundStyle(.secondary) }
                         .accessibilityIdentifier("bank-loading")
+                        .bankRow()
                 }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 1)
+            .environment(\.defaultMinListHeaderHeight, 1)
+            .background(Kit.page)
             // back from a board opened from this list: at the question again
             .onChange(of: rows.map(\.id)) { _, ids in backAt(ids, proxy) }
             // the questions already there (shownRows): straight to it
@@ -351,16 +368,31 @@ struct BankView: View {
         return b.papers.filter { !$0.hidden && pf.keeps($0.cells, exam: exam) }.count
     }
 
-    /// What is on the page: one paper and its questions, or the Questions tab's.
+    /// Over the questions: what stands in the way or runs, how many there are, and on one paper's page what it is.
+    @ViewBuilder private func over(_ b: BankLibrary.Bank) -> some View {
+        problemNote(b)
+        if paper == nil { BankRunningNotes() }
+        BankCount(count: rows.count, practise: slim ? practiseButton(b) : nil).bankRow(air: 2)
+        if let p = b.papers.first(where: { $0.path == paper }) {
+            BankPaperHead(workstreamId: workstreamId, p: p, origins: b.origins) { show(BankTarget(paper: p.path, q: $0)) }.bankRow()
+        }
+        if rows.isEmpty { none(b).bankRow(air: 10) } else if paper != nil && !filter.picked.isEmpty { clearFilters.bankRow() }
+    }
+
+    private func none(_ b: BankLibrary.Bank) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(noQuestions(b)).font(.nx(.callout)).foregroundStyle(Kit.muted)
+            if !filter.picked.isEmpty { clearFilters }
+        }
+    }
+    private var clearFilters: some View {
+        Button("Clear the filters") { filter = BankFilter(find: filter.find) }.softButton().controlSize(.small).accessibilityIdentifier("bank-questions-none")
+    }
+
     @ViewBuilder
     private func content(_ b: BankLibrary.Bank) -> some View {
-        problemNote(b)
-        if let paper {
-            thisPaper(b, paper)
-            questions(b)
-        } else {
-            questions(b)
-        }
+        SwiftUI.Section { over(b) }.listSectionSeparator(.hidden)
+        questions(b)
     }
 
     @ViewBuilder private func problemNote(_ b: BankLibrary.Bank) -> some View {
@@ -368,54 +400,28 @@ struct BankView: View {
             ProblemNote(what: "The question bank did not open whole.", safe: "Your papers and marks are as they were.", details: problem) {
                 lib.refresh(workstreamId, store: store)
             }
-            .bareRow()
-        }
-    }
-
-    @ViewBuilder
-    private func thisPaper(_ b: BankLibrary.Bank, _ paper: String) -> some View {
-        Section {
-            ForEach(b.papers.filter { $0.path == paper }) { p in paperRow(p, origins: b.origins) }
-            makeTest(paper)
-        } header: { SectionTitle(title: "This paper") }
-    }
-
-    private func makeTest(_ paper: String) -> some View {
-        Button { making = true } label: {
-            Label("Make a test from this paper", systemImage: "doc.badge.plus").font(.nx(.callout, .medium))
-        }
-        .tint(Theme.accent)
-        .accessibilityIdentifier("bank-make-test")
-        .sheet(isPresented: $making) {
-            TestMakerView(workstreamId: workstreamId, start: [paper]) { key in openTest = key }
+            .bankRow()
         }
     }
 
     @ViewBuilder
     private func questions(_ b: BankLibrary.Bank) -> some View {
         let groups = Self.groups(rows, order, units: b.units, origins: b.origins)
-        Section {
-            filters(b)
-                .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
-            if rows.isEmpty {
-                Text(noQuestions(b))
-                    .font(.nx(.callout)).foregroundStyle(.secondary)
-            } else {
-                practiseRow(b)
-                listControls
-                if groups.isEmpty { ForEach(rows) { r in card(r) } }
-            }
-        } header: { SectionTitle(title: "Questions", count: rows.count) }
+        if groups.isEmpty { SwiftUI.Section { ForEach(rows) { r in card(r) } }.listSectionSeparator(.hidden) }
         // sorted by question number or unit: a section for each, headed by it, with how many
         ForEach(groups, id: \.key) { g in
-            Section {
-                ForEach(g.rows) { r in card(r) }
-            } header: {
-                SectionTitle(title: g.title, count: g.rows.count)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("bank-q-head-" + g.key)
-            }
+            SwiftUI.Section { ForEach(g.rows) { r in card(r) } } header: { groupHead(g) }
+                .listSectionSeparator(.hidden)
         }
+    }
+
+    private func groupHead(_ g: QGroup) -> some View {
+        SectionTitle(title: g.title, count: g.rows.count)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("bank-q-head-" + g.key)
+            .textCase(nil)
+            .bankRow()
+            .background(Kit.page)
     }
 
     private func noQuestions(_ b: BankLibrary.Bank) -> String {
@@ -429,17 +435,9 @@ struct BankView: View {
     private func table(_ b: BankLibrary.Bank) -> some View {
         let made = cells.of(rows, rowsAt)
         return DataTable(tableSpec(b), rows: made.rows) {
-            problemNote(b)
-            if let paper { thisPaper(b, paper) }
-            SwiftUI.Section {
-                tableHead(b).listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
-            } header: { SectionTitle(title: "Questions", count: rows.count) }
+            over(b)
         } lead: {
-            VStack(alignment: .leading, spacing: 10) {
-                problemNote(b)
-                tableHead(b)
-                if let paper { makeTest(paper) }
-            }
+            VStack(alignment: .leading, spacing: 0) { over(b) }
         } menu: { r in
             tableMenu(r)
         } row: { r in
@@ -449,23 +447,12 @@ struct BankView: View {
         .onAppear { settle() }
     }
 
-    private func tableHead(_ b: BankLibrary.Bank) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            filters(b)
-            if rows.isEmpty {
-                Text(noQuestions(b)).font(.nx(.callout)).foregroundStyle(Kit.muted)
-            } else {
-                practiseRow(b).buttonStyle(.borderless)
-            }
-        }
-    }
-
     @ViewBuilder private func tableRow(_ c: BankTable.Row, _ made: BankCells) -> some View {
         if let r = made.row(c.id) {
             BankQuestionCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: !opened.contains(r.id), showMs: showMs,
                              fold: { if opened.contains(r.id) { opened.remove(r.id) } else { opened.insert(r.id) } },
                              open: { show(BankTarget(paper: r.paper, q: r.q)) })
-                .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 8, trailing: 10))
+                .bankRow()
         }
     }
 
@@ -510,7 +497,7 @@ struct BankView: View {
                 return was.filter { !$0.value.isEmpty } != now.filter { !$0.value.isEmpty }
             })
         return TableSpec(page: BankViews.page, one: "question", many: "questions", columns: columns, views: views, of: tableOf,
-                         open: { show(BankTarget(paper: $0.paper, q: $0.q)) }, ownHead: true, keeping: keeping)
+                         open: { show(BankTarget(paper: $0.paper, q: $0.q)) }, ownHead: true, keeping: keeping, framed: true)
     }
 
     // MARK: saved views
@@ -553,22 +540,12 @@ struct BankView: View {
         if !BankTable.views.contains(where: { $0.id == state.current }) { state.go(BankTable.views[0].id) }
     }
 
-    private func practiseRow(_ b: BankLibrary.Bank) -> some View {
-        Button { practiseThese(b) } label: {
-            Label(paper == nil ? "Practise these" : "Practise this paper", systemImage: "play.fill").font(.nx(.callout, .semibold))
-        }
-        .tint(Theme.accent)
-        .disabled(practising)
-        .accessibilityHint("One question at a time, marked as you go")
-        .accessibilityIdentifier("bank-practise-these")
-    }
-
     private func card(_ r: BankRow) -> some View {
         BankQuestionCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: full == against.contains(r.id), showMs: showMs,
                          fold: { if against.contains(r.id) { against.remove(r.id) } else { against.insert(r.id) } },
                          open: { show(BankTarget(paper: r.paper, q: r.q)) })
+            .bankRow(line: true, air: 10)
             .id(r.id)
-            .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 8, trailing: 10))
     }
 
     struct QGroup { var key: String; var title: String; var rows: [BankRow] }
@@ -602,249 +579,13 @@ struct BankView: View {
         BankFilterPreset(id: id, label: label, icon: icon, isOn: on, toggle: toggle)
     }
 
-    /// Sort all: the papers not sorted yet, one after another on this device (as Sort it), so their questions join the list
-    @ViewBuilder private func sortAllButton(_ b: BankLibrary.Bank) -> some View {
-        let todo = b.papers.filter { !$0.sorted && $0.isPdf && !$0.hidden }.map(\.path)
-        if let s = lib.sortingAll {
-            Button { lib.stopSortAll() } label: {
-                Label("\(s.done + 1) of \(s.of) · Stop", systemImage: "stop.circle").lineLimit(1)
-            }
-            .font(.nx(.callout, .medium))
-            .softButton()
-            .tint(Theme.accent)
-            .accessibilityIdentifier("bank-sort-all-stop")
-        } else if !todo.isEmpty {
-            Button { lib.sortAll(store, workstreamId, papers: todo) } label: {
-                Label("Sort all \(todo.count)", systemImage: "wand.and.stars").lineLimit(1)
-            }
-            .font(.nx(.callout, .semibold))
-            .mainButton()
-            .tint(Theme.accent)
-            .accessibilityLabel("Sort all \(todo.count) papers not sorted yet")
-            .accessibilityIdentifier("bank-sort-all")
-        }
-        if lib.sortingAll == nil && lib.canLinkRepeats(store) {
-            if let l = lib.linking {
-                Text(l).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
-                    .accessibilityIdentifier("bank-link-repeats-progress")
-            } else {
-                Button { lib.linkRepeats(store, workstreamId) } label: {
-                    Label("Link repeats", systemImage: "link").lineLimit(1)
-                }
-                .font(.nx(.callout))
-                .softButton()
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Link repeats")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier("bank-link-repeats")
-            }
-        }
-    }
-
     /// a choice list without its first "any" line
     static func anyless(_ o: Options) -> Options { o.filter { !$0.id.isEmpty } }
 
     static let msOptions: Options = [(id: "", label: "Markscheme or not"), (id: "with", label: "With a markscheme"), (id: "none", label: "No markscheme found")]
     static let eraOptions: Options = [(id: "", label: "Any syllabus"), (id: "2025", label: "New syllabus (2025)"), (id: "pre-2025", label: "Old syllabus (before 2025)"), (id: "unknown", label: "Syllabus not said")]
 
-    /// Collapse all / Show all in full, and Show markschemes.
-    private var listControls: some View {
-        HStack(spacing: 8) {
-            Button {
-                full.toggle()
-                against = []
-            } label: {
-                Label(full ? "Collapse all" : "Show all in full", systemImage: full ? "rectangle.compress.vertical" : "rectangle.expand.vertical")
-            }
-            .accessibilityIdentifier("bank-fold-all")
-            Spacer(minLength: 8)
-            Button { showMs.toggle() } label: {
-                Label("Markschemes", systemImage: showMs ? "checkmark.seal.fill" : "checkmark.seal")
-            }
-            .accessibilityValue(showMs ? "on" : "off")
-            .accessibilityIdentifier("bank-show-ms")
-        }
-        .font(.nx(.callout, .medium))
-        .buttonStyle(.borderless)
-        .tint(Theme.accent)
-    }
-
-    private func paperRow(_ p: BankLibrary.Paper, origins: [BankLibrary.Choice]) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            // its first page (Dec 8): tap to open it, as its title
-            if p.isPdf {
-                Button { openBoard(p) } label: { PaperThumb(root: store.folder, path: p.path) }
-                    .buttonStyle(.plain)
-            }
-            paperDetails(p, origins: origins)
-        }
-        .padding(.vertical, 3)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("bank-paper")
-    }
-
-    /// what the paper is, in chips: beside its title on the iPad, on a line of their own on the iPhone (squeezed in, both were cut)
-    @ViewBuilder private func paperChips(_ p: BankLibrary.Paper, _ origins: [BankLibrary.Choice]) -> some View {
-        if p.isClass { Chip(text: "class", color: Theme.soon) }
-        if p.working { Chip(text: "working on", color: Theme.accent) }
-        if !p.isClass {
-            ForEach(p.origin, id: \.self) { o in
-                Chip(text: origins.first { $0.key == o }?.label ?? o, color: Theme.soon).accessibilityIdentifier("bank-paper-origin-" + o)
-            }
-        }
-    }
-
-    private func paperDetails(_ p: BankLibrary.Paper, origins: [BankLibrary.Choice]) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Button { openBoard(p) } label: {
-                    Text(p.title).font(.nx(.body, .medium)).foregroundStyle(.primary).multilineTextAlignment(.leading)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("bank-paper-title")
-                if opening == p.path {
-                    HStack(spacing: 4) { ProgressView().controlSize(.mini); Text("Opening…").font(.nx(.caption)).foregroundStyle(.secondary) }
-                        .accessibilityIdentifier("bank-paper-opening")
-                }
-                if !Device.isPhone { paperChips(p, origins) }
-                Spacer(minLength: 4)
-                if p.isPdf {
-                    Button { peek = p.path } label: { Image(systemName: "doc.viewfinder").foregroundStyle(Theme.accent) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Peek: its first pages")
-                        .accessibilityIdentifier("bank-paper-peek")
-                        .popover(isPresented: Binding(get: { peek == p.path }, set: { if !$0 { peek = nil } })) {
-                            PaperPeek(root: store.folder, path: p.path, title: p.title)
-                        }
-                }
-                Button { lib.pin(store, workstreamId, paper: p.path, on: !p.pinned) } label: {
-                    Image(systemName: p.pinned ? "pin.fill" : "pin").foregroundStyle(p.pinned ? Theme.accent : .secondary)
-                }
-                .buttonStyle(.borderless)
-                .disabled(!lib.canWrite(store))
-                .accessibilityLabel(p.pinned ? "No longer working on it" : "Working on it")
-                .accessibilityIdentifier("bank-pin")
-                // what it is, in his words (the laptop's About): its name, kind, units, who it's from
-                if !p.isClass, StudyLibrary.shared.study(workstreamId)?.labels.ready == true {
-                    Button { labelling = p.path } label: { Image(systemName: "tag").foregroundStyle(.secondary) }
-                        .buttonStyle(.borderless)
-                        .disabled(!lib.canWrite(store))
-                        .accessibilityLabel("Say what this paper is")
-                        .accessibilityIdentifier("bank-paper-label")
-                        .sheet(isPresented: Binding(get: { labelling == p.path }, set: { if !$0 { labelling = nil } })) {
-                            SheetLabelView(workstreamId: workstreamId, paper: p.path, shown: p.title).environment(store)
-                        }
-                }
-            }
-            if Device.isPhone && (p.isClass || p.working || !p.origin.isEmpty) { FlowRow(spacing: 6) { paperChips(p, origins) } }
-            let facts = Self.factsLine(p)
-            if !facts.isEmpty { Text(facts).font(.nx(.caption)).foregroundStyle(.secondary) }
-            FlowRow(spacing: 8) {
-                if p.sorted {
-                    Text("\(p.written) of \(p.questions) written on · \(p.done) done").font(.nx(.caption)).foregroundStyle(Kit.muted)
-                        .accessibilityIdentifier("bank-paper-written")
-                    if let l = p.lastWritten { Text("last written \(Self.when(l))").font(.nx(.caption)).foregroundStyle(Kit.faint) }
-                    if let a = p.added { Text("added \(Self.when(a))").font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("bank-paper-added") }
-                } else if !p.isPdf {
-                    Text("No questions yet").font(.nx(.caption)).foregroundStyle(Kit.faint)
-                } else if lib.busy[p.path] == nil {
-                    Text("Not sorted yet").font(.nx(.caption)).foregroundStyle(Kit.faint)
-                }
-            }
-            // sorting and writing a markscheme run here, on the laptop's own code (BankLibrary.sort / writeMarkscheme)
-            if p.isPdf && !p.isClass {
-                FlowRow(spacing: 6) {
-                    if let b = lib.busy[p.path] {
-                        HStack(spacing: 4) { ProgressView().controlSize(.mini); Text(b).font(.nx(.caption)).foregroundStyle(.secondary) }
-                            .accessibilityIdentifier("bank-paper-busy")
-                    } else {
-                        if !p.sorted && !p.hidden {
-                            Button { lib.sort(store, workstreamId, paper: p.path) } label: { Chip(text: "Sort it", icon: "wand.and.stars", color: Theme.accent) }
-                                .buttonStyle(.borderless).fixedSize()
-                                .disabled(!lib.canWrite(store))
-                                .accessibilityIdentifier("bank-paper-sort")
-                        }
-                        if p.markscheme == nil {
-                            Button { lib.writeMarkscheme(store, workstreamId, paper: p.path) } label: { Chip(text: "Write a markscheme", icon: "checklist", color: Theme.soon) }
-                                .buttonStyle(.borderless).fixedSize()
-                                .disabled(!lib.canWrite(store))
-                                .accessibilityIdentifier("bank-paper-markscheme")
-                        }
-                    }
-                }
-                if let s = lib.said[p.path] {
-                    Text(s).font(.nx(.caption)).foregroundStyle(Kit.muted).accessibilityIdentifier("bank-paper-said")
-                }
-            }
-            if p.sorted {
-                FlowRow(spacing: 6) {
-                    if paper == nil {
-                        Button { showPaper(p.path) } label: { Chip(text: Self.plural(p.questions, "question"), icon: "list.bullet", color: Theme.accent) }
-                            .buttonStyle(.borderless)
-                            .fixedSize().accessibilityIdentifier("bank-paper-questions")
-                    }
-                    if let q = p.bookmark {
-                        Button { show(BankTarget(paper: p.path, q: q)) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
-                            .buttonStyle(.borderless)
-                            .fixedSize().accessibilityIdentifier("bank-paper-continue")
-                    }
-                }
-            }
-        }
-    }
-
-    private func openBoard(_ p: BankLibrary.Paper) { BankPaperOpening.shared.open(p, store) }
-
     // MARK: the filters
-
-    /// Find a question, and Filters: one sheet with every filter the laptop's bank has (Unit and Marked up front there, the rest
-    /// behind More filters) and quick picks; what's picked shows as chips under the find field, each one tap to take off.
-    private func filters(_ b: BankLibrary.Bank) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            let line = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-            line {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Find a question", text: $filter.find)
-                        .textFieldStyle(.plain)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .accessibilityIdentifier("bank-find")
-                    if !filter.find.isEmpty {
-                        Button { filter.find = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Clear the words")
-                    }
-                }
-                .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
-                if paper == nil { HStack(spacing: 8) { sortAllButton(b) } }
-            }
-            looks
-            BankFilterBar(idPrefix: "bank-f", presets: questionPresets(), lists: questionLists(b), all: $filter.all, match: $filter.match,
-                          added: $filter.added, addedFrom: $filter.addedFrom, addedTo: $filter.addedTo, or: $filter.or, not: $filter.not, setKeys: filter.setKeys,
-                          chips: srcChips(b, $filter.src) + marksChips() + rareChips(), openAll: { bigQ = true }) {
-                filter = BankFilter(find: filter.find)
-            }
-        }
-    }
-
-    /// Cards or Table, and his saved views (the table's own strip has them while there are rows)
-    private var looks: some View {
-        HStack(spacing: 8) {
-            Picker("Look", selection: $look) {
-                Text("Cards").tag("cards")
-                Text("Table").tag("table")
-            }
-            .pickerStyle(.segmented)
-            .fixedSize()
-            .accessibilityIdentifier("bank-look")
-            Spacer(minLength: 8)
-            if look != "table" || rows.isEmpty {
-                BankViewsMenu(subject: workstreamId, table: look == "table", filters: viewFilters, apply: { apply($0) })
-            }
-        }
-    }
 
     /// a chip for each filter only a view of the laptop's sets
     private func rareChips() -> [BankBarChip] {
@@ -858,22 +599,12 @@ struct BankView: View {
         return out
     }
 
-    /// a chip for each single paper or exam paper picked in All filters (the Source pill shows the places)
-    private func srcChips(_ b: BankLibrary.Bank, _ src: Binding<String>) -> [BankBarChip] {
-        src.wrappedValue.split(separator: "|").map(String.init).map { x in
-            BankBarChip(id: "src-\(x.hashValue)", label: BankTrees.srcWords(b, x)) { src.wrappedValue = BankTrees.flip(src.wrappedValue, x) }
-        }
-    }
-    private func marksChips() -> [BankBarChip] {
-        filter.marks.isEmpty ? [] : [BankBarChip(id: "marks", label: filter.marks.replacingOccurrences(of: "-", with: "–").replacingOccurrences(of: "|", with: ", ") + " marks") { filter.marks = "" }]
-    }
-
     /// Source in the big sheet: the places (the pill's) and single papers and exam papers, as one list
     private func srcBinding(_ origin: Binding<String>, _ src: Binding<String>) -> Binding<String> {
         Binding(get: { BankTrees.srcValue(origin.wrappedValue, src.wrappedValue) },
                 set: { v in let x = BankTrees.fromSrc(v); origin.wrappedValue = x.origin; src.wrappedValue = x.src })
     }
-    private static let srcHint = "Where its paper is from. Open a place to pick a folder (a tutor's, a topic's), one paper, or one exam paper such as May 2025 TZ1 HL Paper 1B."
+    private static let srcHint = "Where its paper is from. Open a place to pick a folder (a tutor's, a unit's), one paper, or one exam paper such as May 2025 TZ1 HL Paper 1B."
 
     /// The questions' filters in All filters, each a list you open down where it has one.
     private func questionSections(_ b: BankLibrary.Bank) -> [BankMenuSection] {
@@ -913,32 +644,6 @@ struct BankView: View {
             BankMenuSection(key: "ms", title: "Markscheme", nodes: BankTrees.flat(Self.anyless(Self.msOptions)), value: $pf.ms),
             BankMenuSection(key: "era", title: "Syllabus", nodes: BankTrees.flat(Self.anyless(Self.eraOptions)), value: $pf.era),
         ].filter { !$0.nodes.isEmpty }
-    }
-
-    /// The questions' pick lists, in the order he reaches for them: unit and how it went first, then what kind of question.
-    private func questionLists(_ b: BankLibrary.Bank) -> [BankFilterList] {
-        let today = Days.today()
-        var out: [BankFilterList] = [
-            BankFilterList(key: "unit", title: "Unit", options: Self.anyless(Self.unitOptions(b)), value: $filter.unit),
-            BankFilterList(key: "origin", title: "Source", options: Self.anyless(Self.originOptions(b)), value: $filter.origin),
-            BankFilterList(key: "mark", title: "Marked", options: Self.anyless(Self.markOptions), value: $filter.mark),
-            BankFilterList(key: "markedBefore", title: "Marked a while ago", options: [(id: Days.add(today, -3), label: "3 or more days ago"), (id: Days.add(today, -7), label: "A week or more ago")],
-                           value: $filter.markedBefore, single: true),
-            BankFilterList(key: "written", title: "Written", options: Self.anyless(Self.writtenOptions), value: $filter.written),
-            BankFilterList(key: "pace", title: "Timed", options: Self.paceOptions, value: $filter.pace),
-            BankFilterList(key: "difficulty", title: "Difficulty", options: Self.anyless(Self.difficultyOptions), value: $filter.difficulty),
-            BankFilterList(key: "type", title: "Type", options: Self.anyless(Self.typeOptions(b)), value: $filter.type),
-            BankFilterList(key: "command", title: "Command term", options: Self.anyless(Self.commandOptions(b)), value: $filter.command),
-            BankFilterList(key: "level", title: "Level", options: Self.anyless(Self.levelOptions), value: $filter.level),
-        ]
-        var paperNos: Options = []
-        for p in b.paperNos { paperNos.append((id: p, label: "Paper \(p)")) }
-        out.append(BankFilterList(key: "paperNo", title: "Paper", options: paperNos, value: $filter.paperNo))
-        out.append(BankFilterList(key: "worked", title: "Worked example", options: [(id: "yes", label: "Worked examples"), (id: "no", label: "Not worked examples")], value: $filter.worked))
-        if b.subject == "maths" {
-            out.append(BankFilterList(key: "gdc", title: "Calculator", options: [(id: "C", label: "Calculator"), (id: "N", label: "No calculator")], value: $filter.gdc))
-        }
-        return out.filter { !$0.options.isEmpty }
     }
 
     /// One tap for what he looks for most: what's left, the hard ones (again once a few days have passed), what ran over time.
