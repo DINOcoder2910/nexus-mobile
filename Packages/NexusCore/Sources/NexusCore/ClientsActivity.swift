@@ -166,7 +166,7 @@ public struct ClientActivity: Equatable, Sendable, Identifiable {
     /// The laptop counts commands by their name: the common ones in words, the rest as they are, spaced ("cardGrade" -> "Card grade").
     static func action(_ key: String) -> String { actions[key] ?? spaced(key) }
 
-    private static func spaced(_ key: String) -> String {
+    static func spaced(_ key: String) -> String {
         var out = ""
         for c in key {
             if c == "-" || c == "_" || c == "." || c == ":" { out.append(" ") }
@@ -200,11 +200,11 @@ public struct ClientActivity: Equatable, Sendable, Identifiable {
         return h < 24 && m < 60 ? h * 60 + m : nil
     }
 
-    private static func number(_ v: JSONValue?) -> Double {
+    static func number(_ v: JSONValue?) -> Double {
         guard let n = v?.number, n.isFinite, n > 0 else { return 0 }
         return min(n, 1_000_000)
     }
-    private static func whole(_ v: JSONValue?) -> Int { Int(number(v).rounded()) }
+    static func whole(_ v: JSONValue?) -> Int { Int(number(v).rounded()) }
 
     static func iso(_ d: Date, _ zone: TimeZone) -> String {
         var c = Calendar(identifier: .gregorian)
@@ -299,7 +299,7 @@ public struct ClientActivityLook: Equatable, Sendable {
         }
     }
 
-    private static func row(_ day: String, _ d: ClientActivity.Day?, _ axis: ClosedRange<Int>?) -> Row {
+    static func row(_ day: String, _ d: ClientActivity.Day?, _ axis: ClosedRange<Int>?) -> Row {
         let name = Days.label(day), long = Self.long(day)
         guard let d else { return Row(id: day, name: name, total: "", bars: [], noTimes: false, lines: [], spoken: "\(long), nothing", used: false) }
         var bars: [Bar] = []
@@ -355,13 +355,13 @@ public struct ClientActivityLook: Equatable, Sendable {
         return half(s.from) == half(s.to) ? "\(at(s.from)) to \(end)" : "\(at(s.from)) \(half(s.from)) to \(end)"
     }
 
-    private static func last(_ d: ClientActivity.Day, _ today: String) -> String {
+    static func last(_ d: ClientActivity.Day, _ today: String) -> String {
         let when = d.day == today ? "today" : d.day == Days.add(today, -1) ? "yesterday" : Days.label(d.day)
         guard let s = d.spans.last else { return "Last here \(when)" }
         return "Last here \(when), \(clock(s))"
     }
 
-    private static func time(_ minutes: Int) -> String { ClientCourse.spent(minutes * 60) }
+    static func time(_ minutes: Int) -> String { ClientCourse.spent(minutes * 60) }
 
     /// "1 hour 5 minutes"
     private static func minutes(_ n: Int) -> String {
@@ -375,7 +375,7 @@ public struct ClientActivityLook: Equatable, Sendable {
     private static let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
     private static let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     /// "Tuesday 23 December"
-    private static func long(_ day: String) -> String {
+    static func long(_ day: String) -> String {
         guard let (_, m, d) = Days.parts(day), (1...12).contains(m) else { return day }
         return "\(weekdays[Days.weekday(day)]) \(d) \(months[m - 1])"
     }
@@ -387,10 +387,7 @@ extension ClientPersonPage {
     /// Whether there is an Activity part at all.
     public var hasActivity: Bool { sharesUse || !courses.isEmpty }
     /// Every address they signed in with.
-    public var emails: [String] {
-        guard let who = client.access.people.first(where: { $0.id == person.id }) else { return [] }
-        return [who.email].compactMap { $0 } + who.accounts.compactMap(\.email)
-    }
+    public var emails: [String] { client.emails(of: person.id) }
 }
 
 extension Clients {

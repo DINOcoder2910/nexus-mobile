@@ -170,6 +170,9 @@ struct ClientsView: View {
                 line("list.bullet", "Board", b.draft == nil ? nil : "News ready to send") { EmptyView() }
             }
         }
+        if c.hasGoing {
+            row(.going(client: c.id), on: open == .going(client: c.id), "client-going-\(c.id)") { line("gauge.with.needle", "How it's going") { EmptyView() } }
+        }
     }
 
     private func row<L: View>(_ to: ClientPage, on: Bool, _ id: String, @ViewBuilder label: () -> L) -> some View {
@@ -295,6 +298,7 @@ struct ClientPageView: View {
         case .board(let c, let news): ClientBoardView(client: c, news: news, pushed: pushed, go: go)
         case .map(let c): ClientMapView(client: c, pushed: pushed, go: go)
         case .builds(let c, let who, let one): ClientBuildsView(client: c, person: who, first: one, pushed: pushed, go: go)
+        case .going(let c): ClientGoingView(client: c, pushed: pushed, go: go)
         }
     }
 }
