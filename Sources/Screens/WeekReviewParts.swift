@@ -96,7 +96,7 @@ struct ReviewSlipped: View {
         ReviewPart("What slipped", says: rows.isEmpty ? nil : "\(rows.count)", id: "review-slipped") {
             if moves.count > 1 {
                 Button("All to tomorrow") {
-                    withAnimation(Kit.spring) { store.setPlans(moves, message: "Moved \(moves.count) tasks to tomorrow") }
+                    withAnimation(Kit.spring) { _ = store.setPlans(moves, message: "Moved \(moves.count) tasks to tomorrow") }
                 }
                 .buttonStyle(KitTapStyle(kind: .plain))
                 .accessibilityIdentifier("review-all-tomorrow")
