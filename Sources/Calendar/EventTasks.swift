@@ -9,7 +9,7 @@ import SwiftUI
 enum EventLinks {
     /// the event's own id as the backend keeps it: its iCalendar UID (`abc@google.com`; the laptop's Google id is `abc`, the backend
     /// takes either), else this device's id
-    static func id(_ e: EKEvent) -> String { e.calendarItemExternalIdentifier ?? e.eventIdentifier ?? "" }
+    nonisolated static func id(_ e: EKEvent) -> String { e.calendarItemExternalIdentifier ?? e.eventIdentifier ?? "" }
     static func day(_ e: EKEvent) -> String { Days.iso(e.startDate ?? Date()) }
     static func start(_ e: EKEvent) -> String? {
         guard !e.isAllDay, let d = e.startDate else { return nil }

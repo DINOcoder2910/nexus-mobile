@@ -101,7 +101,7 @@ struct HomeSkyView: View {
     private func sky(_ now: Int) -> some View {
         let hour = HomeSky.hour(now)
         let look = SkyDay(store: store, cal: cal, now: now)
-        return SkyPicture(look: look, hour: hour, colours: SkyColours.at(hour, dark: scheme == .dark), width: width, go: go, open: open)
+        return SkyPicture(look: look, hour: hour, colours: SkyColours.at(hour, dark: scheme == .dark), width: width, go: go, open: open, show: { eventSheet = $0 })
             // a dark sky takes the dark theme's colours for what stands on it, whichever theme Nexus is in
             .environment(\.colorScheme, hour.dark ? .dark : scheme)
     }
@@ -162,6 +162,7 @@ private struct SkyPicture: View {
     let width: CGFloat
     let go: (Screen) -> Void
     let open: (HomeSky.Item, CalEvent?) -> Void
+    let show: (EventSheet) -> Void
     @Environment(NexusStore.self) private var store
 
     private var phone: Bool { width < 500 }
@@ -196,7 +197,7 @@ private struct SkyPicture: View {
 
     private var ground: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SkyLine(look: look, colours: colours, narrow: phone, open: open, drop: give)
+            SkyLine(look: look, colours: colours, narrow: phone, open: open, show: show, drop: give)
             if !look.free.isEmpty {
                 Rectangle().fill(colours.words.opacity(0.14)).frame(height: 1)
                 SkyAnyTime(look: look, colours: colours, phone: phone, go: go)
@@ -514,6 +515,7 @@ private struct SkyLine: View {
     let colours: SkyColours
     let narrow: Bool
     let open: (HomeSky.Item, CalEvent?) -> Void
+    let show: (EventSheet) -> Void
     let drop: (String, Int) -> Void
     @Environment(NexusStore.self) private var store
     /// where a task held over the line would go
@@ -612,6 +614,8 @@ private struct SkyLine: View {
                 shown
                     .contextMenu { TaskMenu(task: task, day: look.today, hours: TaskMenu.hours(from: look.now)) }
                     .draggable(task.id) { SkyDragged(title: task.text, color: color) }
+            } else if let event {
+                shown.contextMenu { EventMenu(event: event, show: show) }
             } else {
                 shown
             }

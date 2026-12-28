@@ -181,6 +181,8 @@ struct GoAnywhereSheet: View {
             if !Device.isPhone { footer }
         }
         .background(glass ? Color.clear : Kit.paper)
+        // a task ticked, planned or deleted from its row's menu: the Undo shows here, not behind the box
+        .modifier(SheetUndoBar())
         .presentationBackground(glass ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Kit.paper))
         .presentationDetents([.large])
         .goWideOnPad()
@@ -486,7 +488,32 @@ struct GoAnywhereSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu { menu(it) }
         .accessibilityIdentifier(testId(it))
+    }
+
+    /// A result's hold menu: Open, with a task's or a file's own actions. What does something in place (an answer, a command, a new
+    /// task) has none.
+    @ViewBuilder
+    private func menu(_ it: Item) -> some View {
+        let open = Button { run(it) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        switch it.act {
+        case .task(let id), .tick(let id):
+            if let t = store.task(id) { TaskMenu(task: t, leaving: { leave($0) }) }
+        case .file(let path):
+            open
+            FileItems(url: store.folder.appendingPathComponent(path), rel: path, leaving: { leave($0) })
+        case .screen, .subjectTab, .board, .day, .recording, .idea, .mail, .earlierChat, .laptopChat:
+            open
+        default:
+            EmptyView()
+        }
+    }
+
+    /// Closes the box, then does what opens a page or a sheet of its own.
+    private func leave(_ f: @escaping @MainActor () -> Void) {
+        dismiss()
+        afterClose(f)
     }
 
     private func testId(_ it: Item) -> String {

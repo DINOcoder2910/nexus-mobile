@@ -35,7 +35,8 @@ struct BoardSearchView: View {
                             .contentShape(Rectangle())
                         }
                         .contextMenu {
-                            Button { store.writeOn(pdf: p) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
+                            Button { pdf = PdfOpen(path: p) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+                            FileItems(url: store.folder.appendingPathComponent(p), rel: p)
                         }
                         .accessibilityIdentifier("search-pdf")
                     }
@@ -49,7 +50,8 @@ struct BoardSearchView: View {
                     ForEach(inside) { h in
                         Button { pdf = PdfOpen(path: h.path, page: h.page, find: query) } label: { insideRow(h, words: words) }
                             .contextMenu {
-                                Button { store.writeOn(pdf: h.path) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
+                                Button { pdf = PdfOpen(path: h.path, page: h.page, find: query) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+                                FileItems(url: store.folder.appendingPathComponent(h.path), rel: h.path)
                             }
                             .accessibilityIdentifier("search-pdf-inside")
                     }
@@ -63,6 +65,9 @@ struct BoardSearchView: View {
                         ForEach(g.hits) { hit in
                             Button { store.openBoard = .init(path: hit.boardPath, focus: hit.box) } label: {
                                 row(hit, words: words)
+                            }
+                            .contextMenu {
+                                Button { store.openBoard = .init(path: hit.boardPath, focus: hit.box) } label: { Label("Open", systemImage: "arrow.up.right.square") }
                             }
                         }
                     } header: {
