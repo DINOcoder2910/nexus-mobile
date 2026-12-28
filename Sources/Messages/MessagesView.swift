@@ -52,7 +52,6 @@ struct MessagesView: View {
             switch s {
             case .new: MsgNewChat { id in sheet = nil; open = id }
             case .people: MsgPeople()
-            case .study: StudyFriendsView()
             }
         }
         .task { msg.start() }
@@ -63,7 +62,7 @@ struct MessagesView: View {
         List(plain: true) {
             if query.isEmpty && !showArchived {
                 // study groups: who studies now, leaderboards, sessions (StudyFriends.swift)
-                Button { sheet = .study } label: {
+                Button { PagePushes.ask(.studyFriends) } label: {
                     HStack {
                         Label("Study with friends", systemImage: "timer").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.accent)
                         Spacer()
@@ -194,7 +193,7 @@ struct MessagesView: View {
 }
 
 enum MsgSheet: String, Identifiable {
-    case new, people, study
+    case new, people
     var id: String { rawValue }
 }
 
@@ -280,13 +279,33 @@ struct MsgSetup: View {
     }
 }
 
+/// The chat's title and buttons in the page's bar; no title: nothing there (it stands beside another page, with its own head).
+private struct MsgChatBar<Mute: View, Timer: View>: ViewModifier {
+    let title: String?
+    @ViewBuilder let mute: Mute
+    @ViewBuilder let timer: Timer
+
+    func body(content: Content) -> some View {
+        if let title {
+            content.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) { mute }
+                    ToolbarItem(placement: .primaryAction) { timer }
+                }
+        } else { content }
+    }
+}
+
 /// One chat: its messages and the composer.
 struct MsgChat: View {
     var conv: String
     /// opens another chat (Reply privately)
     var onOpen: ((String) -> Void)? = nil
+    /// it stands beside another page (Study with friends): a head of its own with Close, the page's bar left alone
+    var beside: (() -> Void)?
     @State private var msg = MessagesService.shared
     @State private var text = ""
+    @Environment(\.space) private var space
     @State private var reply: MsgItem?
     @State private var editing: MsgItem?
     @State private var error: String?
@@ -308,6 +327,7 @@ struct MsgChat: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if let beside { besideHead(beside) }
             ScrollViewReader { proxy in
                 VStack(spacing: 0) {
                     if let p = msg.pinned(conv).first {
@@ -371,26 +391,7 @@ struct MsgChat: View {
             }
             composer
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                let on = msg.muted.contains(conv)
-                Button { msg.setMuted(conv, !on) } label: { Image(systemName: on ? "bell.slash" : "bell") }
-                    .accessibilityLabel(on ? "Unmute" : "Mute this chat on this device").accessibilityIdentifier("msg-mute")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                let t = msg.timer(conv)
-                Menu {
-                    Section("Disappearing messages, for everyone here") {
-                        ForEach([(0.0, "Off"), (3600.0, "1 hour"), (86400.0, "1 day"), (604800.0, "1 week"), (7776000.0, "90 days")], id: \.0) { secs, label in
-                            Button { Task { try? await msg.setTimer(conv, secs) } } label: { if t == secs { Label(label, systemImage: "checkmark") } else { Text(label) } }
-                        }
-                    }
-                } label: { Image(systemName: t > 0 ? "timer.circle.fill" : "timer") }
-                    .accessibilityLabel(t > 0 ? "Disappearing messages: \(MsgModel.timerWord(t))" : "Disappearing messages: off").accessibilityIdentifier("msg-timer")
-            }
-        }
+        .modifier(MsgChatBar(title: beside == nil ? title : nil) { muteButton } timer: { timerMenu })
         .task { msg.prune(conv); await msg.markRead(conv) }
         // what's typed stays with the chat on this device until it's sent
         .onAppear { if text.isEmpty { text = UserDefaults.standard.string(forKey: "msg-draft-" + conv) ?? "" } }
@@ -399,6 +400,39 @@ struct MsgChat: View {
         .onChange(of: photo) { _, p in if let p { sendPhoto(p) } }
         .sheet(item: $forwarding) { m in MsgForwardSheet(from: conv, item: m) }
         .sheet(isPresented: $polling) { MsgNewPoll(conv: conv) }
+    }
+
+    private var muteButton: some View {
+        let on = msg.muted.contains(conv)
+        return Button { msg.setMuted(conv, !on) } label: { Image(systemName: on ? "bell.slash" : "bell") }
+            .accessibilityLabel(on ? "Unmute" : "Mute this chat on this device").accessibilityIdentifier("msg-mute")
+    }
+
+    private var timerMenu: some View {
+        let t = msg.timer(conv)
+        return Menu {
+            Section("Disappearing messages, for everyone here") {
+                ForEach([(0.0, "Off"), (3600.0, "1 hour"), (86400.0, "1 day"), (604800.0, "1 week"), (7776000.0, "90 days")], id: \.0) { secs, label in
+                    Button { Task { try? await msg.setTimer(conv, secs) } } label: { if t == secs { Label(label, systemImage: "checkmark") } else { Text(label) } }
+                }
+            }
+        } label: { Image(systemName: t > 0 ? "timer.circle.fill" : "timer") }
+            .accessibilityLabel(t > 0 ? "Disappearing messages: \(MsgModel.timerWord(t))" : "Disappearing messages: off").accessibilityIdentifier("msg-timer")
+    }
+
+    private func besideHead(_ close: @escaping () -> Void) -> some View {
+        HStack(spacing: 4) {
+            Text("Chat").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            Group {
+                muteButton.frame(minWidth: space.tap, minHeight: space.tap)
+                timerMenu.frame(minWidth: space.tap, minHeight: space.tap)
+                Button(action: close) { Image(systemName: "xmark").frame(minWidth: space.tap, minHeight: space.tap).contentShape(Rectangle()) }
+                    .accessibilityLabel("Close the chat").accessibilityIdentifier("friends-chat-close")
+            }
+            .foregroundStyle(Kit.muted)
+        }
+        .padding(.horizontal, space.colPad).padding(.vertical, 8)
     }
 
     @ViewBuilder private func bubble(_ m: MsgItem) -> some View {
@@ -1048,12 +1082,12 @@ struct MsgSessionBody: View {
                     if live && inIt {
                         Label("In", systemImage: "checkmark").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-session-in")
                     } else if live {
-                        Button("Join") { pressJoin(now: now) }
+                        Button("Join") { pressJoin() }
                             .font(.nx(.caption, .semibold)).softButton().accessibilityIdentifier("msg-session-join")
                     }
                 }
                 if picking && live && !inIt {
-                    countsToward(now: now)
+                    CountsToward(subjects: subjects) { join(subject: $0) }
                 }
             }
         }
@@ -1061,39 +1095,10 @@ struct MsgSessionBody: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("msg-session")
     }
 
-    /// "Counts toward": a chip for each subject, then No subject (the laptop's SubjectChips)
-    private func countsToward(now: Double) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("Counts toward…").font(.nx(.caption)).foregroundStyle(Kit.muted)
-            FlowRow(spacing: 6) {
-                ForEach(subjects, id: \.id) { w in
-                    Button { join(now: now, subject: w.id) } label: {
-                        HStack(spacing: 5) {
-                            Circle().fill(store.color(workstream: w.id)).frame(width: 7, height: 7)
-                            Text(w.name).font(.nx(.caption, .medium)).lineLimit(1).foregroundStyle(.primary)
-                        }
-                        .padding(.horizontal, 9).padding(.vertical, 5)
-                        .background(Capsule().fill(Kit.paper))
-                        .overlay(Capsule().stroke(Kit.line, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("msg-session-subject-\(w.id)")
-                }
-                Button { join(now: now, subject: nil) } label: {
-                    Text("No subject").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                        .padding(.horizontal, 9).padding(.vertical, 5)
-                        .overlay(Capsule().stroke(Kit.line, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("msg-session-subject-none")
-            }
-        }
-    }
-
     /// Join with a timer running: it becomes the session's focus; with none: ask which subject first
-    private func pressJoin(now: Double) {
+    private func pressJoin() {
         if TimeTracker.shared.current != nil {
-            join(now: now, subject: nil)
+            join(subject: nil)
             return
         }
         if !picking {
@@ -1103,14 +1108,47 @@ struct MsgSessionBody: View {
     }
 
     /// my timer runs to the session's end on `subject` (nil: words only), or the running one becomes that focus; the group sees I'm in
-    private func join(now: Double, subject: String?) {
+    private func join(subject: String?) {
         picking = false
-        let mins = session.joinMinutes(now: now)
-        if TimeTracker.shared.current != nil {
-            TimeTracker.shared.setFocus(mins, store: store)
-        } else {
-            TimeTracker.shared.start(title: session.title, goal: mins, subject: subject, store: store)
-        }
+        StudySessionTimer.join(session, subject: subject, store: store)
         Task { try? await msg.rsvp(conv, id, true) }
+    }
+}
+
+/// "Counts toward": a chip for each subject, then No subject (the laptop's SubjectChips), for a session's card and its band
+struct CountsToward: View {
+    let subjects: [Workstream]
+    let pick: (String?) -> Void
+    @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Counts toward…").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            FlowRow(spacing: 6) {
+                ForEach(subjects, id: \.id) { w in
+                    Button { pick(w.id) } label: {
+                        HStack(spacing: 5) {
+                            Circle().fill(store.color(workstream: w.id)).frame(width: 7, height: 7)
+                            Text(w.name).font(.nx(.caption, .medium)).lineLimit(1).foregroundStyle(.primary)
+                        }
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Capsule().fill(Kit.paper))
+                        .overlay(Capsule().stroke(Kit.line, lineWidth: 1))
+                        .frame(minHeight: space.tap).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("msg-session-subject-\(w.id)")
+                }
+                Button { pick(nil) } label: {
+                    Text("No subject").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .overlay(Capsule().stroke(Kit.line, lineWidth: 1))
+                        .frame(minHeight: space.tap).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("msg-session-subject-none")
+            }
+        }
     }
 }

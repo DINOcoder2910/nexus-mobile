@@ -75,6 +75,14 @@ final class CallWeb: NSObject, WKScriptMessageHandler, WKUIDelegate {
         web.evaluateJavaScript("window.__nexusReply && __nexusReply(\(id), \(json), \(e))", completionHandler: nil)
     }
 
+    /// A study group's room (the laptop's Open a study room): the group's video call, joined when one is going on, else started.
+    func studyRoom(_ conv: String, title: String) {
+        let c = JSONValue.string(conv).text, t = JSONValue.string(title).text
+        let going = MessagesService.shared.callGoing(conv).map { JSONValue.string($0.call).text }
+        let ask = going.map { "join(\(c), \(t), \($0), true)" } ?? "start(\(c), \(t), true)"
+        web.evaluateJavaScript("window.__nexusGroup && void __nexusGroup.\(ask)", completionHandler: nil)
+    }
+
     /// the camera and microphone for a call: iOS asks the person once (NSCameraUsageDescription, NSMicrophoneUsageDescription)
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
                  type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {

@@ -47,6 +47,20 @@ extension MessagesService {
         bump()
     }
 
+    /// the call going on in a chat, while someone in it was heard in the last minute
+    func callGoing(_ conv: String) -> LiveCall? {
+        guard let e = live[conv] else { return nil }
+        let now = nowMs()
+        return e.devs.values.contains { now - $0.at <= 60_000 } ? e : nil
+    }
+
+    enum StudyRoomState { case none, open, mine }
+    /// a study group's room: nobody in it, someone, or this device too
+    func studyRoom(_ conv: String) -> StudyRoomState {
+        guard let e = callGoing(conv) else { return .none }
+        return e.devs[account?.device ?? ""] == nil ? .open : .mine
+    }
+
     func presence(conv: String, call: String, kind: String, who: String, dev: String, video: Bool) {
         let now = nowMs()
         switch kind {

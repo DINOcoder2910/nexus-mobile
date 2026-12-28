@@ -243,6 +243,8 @@ enum Screen: Hashable, Codable {
     case browser
     /// Messages: end-to-end encrypted chats with friends on Nexus (Sources/Messages).
     case messages
+    /// Study with friends: the study groups of Messages, a page of its own so the chat stands beside the room (Sources/Messages/StudyFriends.swift)
+    case studyFriends
     /// Clients: everyone he builds an app for, what they say and asked for, and their versions (Sources/Clients; clients/)
     case clients
     /// A subject's page (a workstream in the new look: its next tasks, notebooks, study and files), and its Study page.
@@ -1284,6 +1286,7 @@ struct RootView: View {
         case .youtube: return "YouTube (a video, its transcript and description)"
         case .browser: return "Browser (course spaces, bookmarks, Read later: nexus-bookmarks.yaml, Read later/)"
         case .messages: return "Messages (encrypted chats with friends)"
+        case .studyFriends: return "Study with friends (the study groups in Messages)"
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
         case .oralPage(let id): return store.workstream(id).map { "\($0.name)'s Oral practice (\($0.folder)/study/spanish/oral)" } ?? id
@@ -1508,6 +1511,7 @@ struct RootView: View {
             case .youtube: YouTubeView()
             case .browser: BrowserView()
             case .messages: MessagesView()
+            case .studyFriends: StudyFriendsView()
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
             case .oralPage(let id): OralPage(workstreamId: id)
@@ -1646,7 +1650,7 @@ struct RootView: View {
         // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
         // Go's own first screen has Capture and Photo as big buttons, so no + there either
         let goRoot = which == .go && path.isEmpty
-        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .settings && path.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
+        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .settings && path.last?.hasChat != true && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
             // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
             // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
             Button { addFrom(which, path.last) } label: {
@@ -1679,7 +1683,7 @@ struct RootView: View {
         let recording = RecordingService.shared.active.map { !$0.filming } == true && path.last != .recordings
         let timing = showsTimer(which, path) && !PhoneSideways.on(tall)
         // (nor over the box you write in: Claude's and Messages' are down there)
-        if (recording || timing) && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+        if (recording || timing) && path.last != .claude && path.last?.hasChat != true && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
             VStack(alignment: .leading, spacing: 8) {
                 if recording { RecordingPill() }
                 if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -1704,7 +1708,7 @@ struct RootView: View {
         if PhoneSideways.on(tall) {
             let path = phonePath(tab)
             HStack {
-                if showsTimer(tab, path) && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+                if showsTimer(tab, path) && path.last != .claude && path.last?.hasChat != true && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
                     RunningTimerPill(short: true)
                 }
                 Spacer(minLength: 0)
@@ -1777,7 +1781,7 @@ private struct PhoneFoot: ViewModifier {
 
     private var bare: Bool {
         switch top {
-        case .claude, .calendar, .messages, .browser, .youtube: return true
+        case .claude, .calendar, .messages, .studyFriends, .browser, .youtube: return true
         // (a tool's own page leaves that room itself)
         case .mytools(let id): return !id.isEmpty
         case nil: return tab == .calendar || tab == .go
@@ -1792,6 +1796,11 @@ private struct PhoneFoot: ViewModifier {
             Color.clear.frame(height: bare || low || KeyboardWatch.shared.up || KeyboardWatch.shared.ownFoot ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
+}
+
+extension Screen {
+    /// a chat's box and send button are at its foot (or on the page it opens): nothing floats over them
+    var hasChat: Bool { self == .messages || self == .studyFriends }
 }
 
 /// The links of a page opened on top (a Study page, the question bank) on the iPad: RootView opens them (openOnTop). A closure

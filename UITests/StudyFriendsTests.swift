@@ -1,10 +1,11 @@
-// covers: Sources/Messages/StudyFriends.swift, Sources/Messages/MsgRelayFake.swift, Sources/Time/TimerCheckIn.swift, NC/StudyFold.swift
+// covers: Sources/Messages/{StudyFriends,StudyRoomView,MsgRelayFake,MsgStudyFake}.swift, Sources/Time/TimerCheckIn.swift, NC/{StudyFold,StudyRoom}.swift
 import XCTest
 import UIKit
 
 /// Study with friends (Messages › the timer button) with the pretend relay's Kyra (-NexusTestMessages, MsgRelayFake): a study
 /// group with her, her time today on the leaderboard, her studying now, a 50 minute session she joins, the group's chat; and the
-/// timer's "Still studying?" (-NexusTestTime -NexusTestCheckIn: it asks every 5 seconds). "friends-…" / "phone-friends-…" shots.
+/// timer's "Still studying?" (-NexusTestTime -NexusTestCheckIn: it asks every 5 seconds). The room with four and eight made-up people
+/// and a session to join comes from MsgStudyFake (-NexusTestFriendsFour, …Eight, …Session). "friends-…" / "phone-friends-…" shots.
 class StudyFriendsTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -56,8 +57,9 @@ class StudyFriendsTests: XCTestCase {
         row.tap()
     }
 
-    func testAStudyGroupWithKyra() {
-        launch(["-NexusTestMessages"])
+    /// joins the pretend relay and opens Study with friends
+    func openFriends(_ args: [String]) {
+        launch(["-NexusTestMessages", "-NexusTestDark"] + args)
         openMessages()
         let name = element("msg-setup-name")
         XCTAssertTrue(name.waitForExistence(timeout: 10), "Messages asks to join")
@@ -71,41 +73,92 @@ class StudyFriendsTests: XCTestCase {
         XCTAssertTrue(study.waitForExistence(timeout: 10), "joined: Study with friends at the top of the chats")
         // the iPad's sidebar can float over the row's left part (ci-lessons): tap its right end
         study.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let new = element("friends-new-btn")
-        XCTAssertTrue(new.waitForExistence(timeout: 8), "Study with friends opens")
+    }
+
+    func text(_ id: String, _ words: String) -> XCUIElement {
+        app.staticTexts.matching(identifier: id).matching(NSPredicate(format: "label == %@", words)).firstMatch
+    }
+
+    /// swipes the page up until the element can be tapped (the iPhone's session and leaderboard are under the room)
+    func reach(_ e: XCUIElement) {
+        var n = 0
+        while !(e.exists && e.isHittable) && n < 6 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); n += 1 }
+    }
+
+    func testAStudyGroupWithKyra() {
+        openFriends([])
+        XCTAssertTrue(app.staticTexts["No study groups yet"].waitForExistence(timeout: 8), "Study with friends opens")
         shot("friends-1-none")
-        new.tap()
+        // where there is room the form stands beside it already
+        let title = element("friends-new-name")
+        if !title.waitForExistence(timeout: 2) { element("friends-new-btn").tap() }
+        XCTAssertTrue(title.waitForExistence(timeout: 8), "the new group's form")
+        title.tap()
+        title.typeText("IB grind")
         let kyra = app.buttons.matching(identifier: "friends-new-person").matching(NSPredicate(format: "label CONTAINS 'Kyra'")).firstMatch
         XCTAssertTrue(kyra.waitForExistence(timeout: 8), "Kyra to pick")
         kyra.tap()
-        let title = element("friends-new-name")
-        title.tap()
-        title.typeText("IB grind")
         shot("friends-2-new")
         element("friends-new-make").tap()
-        let group = app.staticTexts.matching(identifier: "friends-group-row").matching(NSPredicate(format: "label == 'IB grind'")).firstMatch
-        XCTAssertTrue(group.waitForExistence(timeout: 10), "the study group is listed")
-        XCTAssertTrue(app.staticTexts["2 people · 1 studying"].waitForExistence(timeout: 12), "Kyra is studying")
-        shot("friends-3-groups")
-        group.tap()
-        // her studying now, and her 1h 35m today on the leaderboard
-        let her = app.staticTexts.matching(identifier: "friends-member").matching(NSPredicate(format: "label == 'Kyra'")).firstMatch
-        XCTAssertTrue(her.waitForExistence(timeout: 8), "Kyra under Studying now")
-        XCTAssertTrue(app.staticTexts["Chemistry · Redox"].exists, "what she's on")
-        XCTAssertTrue(app.staticTexts["1h 35m"].waitForExistence(timeout: 5), "her time today on the leaderboard")
-        XCTAssertTrue(app.staticTexts.matching(identifier: "friends-board-row").matching(NSPredicate(format: "label == 'Kyra'")).firstMatch.exists, "she's on the leaderboard")
-        // a 50 minute session: she joins
-        element("friends-session-50").tap()
+        // her lamp, lit, with what she's on
+        XCTAssertTrue(text("friends-member", "Kyra").waitForExistence(timeout: 12), "Kyra has a lamp")
+        XCTAssertTrue(text("friends-sum", "1 studying now").waitForExistence(timeout: 12), "Kyra is studying")
+        XCTAssertTrue(text("friends-member-what", "Chemistry · Redox").exists, "what she's on")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'friends-member-clock' AND label CONTAINS '1h 35m today'")).firstMatch.exists, "her time today")
+        shot("friends-3-room")
+        // a 50 minute session: my timer starts with it, no subject; she joins
+        let fifty = element("friends-session-50")
+        reach(fifty)
+        fifty.tap()
+        let none = element("msg-session-subject-none")
+        if none.waitForExistence(timeout: 4) { none.tap() } // (a timer already running isn't asked)
         XCTAssertTrue(element("friends-session").waitForExistence(timeout: 8), "the session's countdown")
-        XCTAssertTrue(element("friends-session-in").exists, "I'm in the one I started")
-        XCTAssertTrue(app.staticTexts["50 min · 2 in"].waitForExistence(timeout: 10), "Kyra joined")
+        XCTAssertTrue(element("friends-session-in").waitForExistence(timeout: 5), "I'm in the one I started")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'friends-session-who' AND label BEGINSWITH 'You started 50 minutes, 2 are in'")).firstMatch.waitForExistence(timeout: 10), "Kyra joined")
+        XCTAssertTrue(text("friends-sum", "2 studying now").waitForExistence(timeout: 12), "my own lamp is lit: my timer runs")
         shot("friends-4-group")
-        // the week
-        element("friends-range").buttons["This week"].tap()
-        XCTAssertTrue(app.staticTexts["4h"].waitForExistence(timeout: 5), "her week")
-        element("friends-open-chat").tap()
-        XCTAssertTrue(element("msg-box").waitForExistence(timeout: 8), "the group's chat")
+        // the leaderboard: her week, then her day
+        reach(text("friends-board-row", "Kyra"))
+        XCTAssertTrue(text("friends-board-row", "Kyra").exists, "she's on the leaderboard")
+        XCTAssertTrue(text("friends-board-time", "4h").waitForExistence(timeout: 5), "her week")
+        element("friends-range").buttons["Today"].tap()
+        XCTAssertTrue(text("friends-board-time", "1h 35m").waitForExistence(timeout: 5), "her time today on the leaderboard")
+        // the group's chat: beside it where there is room, else behind its button
+        let box = element("msg-box")
+        if !box.exists { element("friends-open-chat").tap() }
+        XCTAssertTrue(box.waitForExistence(timeout: 8), "the group's chat")
         shot("friends-5-chat")
+    }
+
+    func testFourPeople() {
+        openFriends(["-NexusTestFriendsFour"])
+        XCTAssertTrue(text("friends-sum", "2 studying now").waitForExistence(timeout: 15), "Kyra and Dev study")
+        XCTAssertTrue(text("friends-member", "Noor").exists && text("friends-member", "You").exists, "a lamp a person")
+        XCTAssertTrue(text("friends-member-what", "Done for today").exists, "Noor reached the goal")
+        shot("friends-four-dark")
+        let days = text("friends-days", "9 days in a row")
+        reach(days)
+        XCTAssertTrue(days.exists, "Noor's days in a row")
+        shot("friends-four-board-dark")
+    }
+
+    func testEightPeople() {
+        openFriends(["-NexusTestFriendsEight"])
+        XCTAssertTrue(text("friends-sum", "3 studying now").waitForExistence(timeout: 15), "three study")
+        XCTAssertTrue(text("friends-member", "Zoya").exists, "all eight have a lamp")
+        shot("friends-eight-dark")
+    }
+
+    func testASessionToJoin() {
+        openFriends(["-NexusTestFriendsSession"])
+        let join = element("friends-session-join")
+        XCTAssertTrue(join.waitForExistence(timeout: 15), "Kyra's session to join")
+        reach(join)
+        shot("friends-session-dark")
+        join.tap()
+        let none = element("msg-session-subject-none")
+        if none.waitForExistence(timeout: 4) { none.tap() }
+        XCTAssertTrue(element("friends-session-in").waitForExistence(timeout: 8), "I'm in")
     }
 
     func testStillStudying() {
