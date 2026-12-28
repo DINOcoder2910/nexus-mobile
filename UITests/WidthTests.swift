@@ -31,7 +31,7 @@ class WidthTests: XCTestCase {
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .landscapeLeft
         // Applications opens on the tab it was last left on, and ApplicationsPadTests leaves Research (one short table, 0.24 on
-        // train 12 run 9): the argument domain pins the Tracker, which was measured full on Dec 11
+        // train 12 run 9): the argument domain pins Schools (its name of before, tracker, opens it too)
         app.launchArguments = ["-NexusTestProject", "-apps.tab", "tracker"]
         app.launch()
         let sample = app.buttons["Try with sample data"]

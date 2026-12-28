@@ -39,13 +39,8 @@ final class SchoolPhoneTests: XCTestCase {
         }
         sleep(1)
         row.tap()
-        XCTAssertTrue(el("apps-season").waitForExistence(timeout: 15), "the Tracker has no season")
-        let mark = el("apps-school-\(id)")
-        XCTAssertTrue(mark.waitForExistence(timeout: 10), "\(id) isn't on the line")
-        swipes = 0
-        while !mark.isHittable && swipes < 6 { app.swipeUp(velocity: .slow); sleep(1); swipes += 1 }
-        mark.tap()
-        XCTAssertTrue(el("school-hero").waitForExistence(timeout: 10), "\(id)'s page has no hero")
+        XCTAssertTrue(el("apps-season").waitForExistence(timeout: 15), "Applications has no season")
+        app.openSchoolPage(id)
         sleep(2)
     }
 

@@ -1,7 +1,7 @@
 // covers: Sources/Applications/**, NC/{Apps,Season,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
-/// Applications on the iPad (Nov 16 2026): from the sidebar, the Tracker side by side, a school's page in two columns with its menu and
+/// Applications on the iPad (Nov 16 2026): from the sidebar, the essays with their picks, a school's page in two columns with its menu and
 /// the site check, and Research as a table. The screenshots ("pad-apps-…") are printed in the phone-check log. Skips itself on the iPhone.
 final class ApplicationsPadTests: XCTestCase {
     let app = XCUIApplication()
@@ -35,22 +35,21 @@ final class ApplicationsPadTests: XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["apps-tab"].waitForExistence(timeout: 10), "Applications didn't open")
         sleep(2)
-        shot("pad-apps-tracker")
-        // an essay's written tick on the board (Dec 4): marks it, then back. First the Admissions mail card above the board comes
-        // in (it reads the mail when the Tracker opens), so the board doesn't move under the tap (train 8 run 3)
-        _ = app.descendants(matching: .any)["apps-mail"].waitForExistence(timeout: 15)
-        sleep(1)
+        shot("pad-apps-schools")
+        // an essay's written tick on the board (Dec 4): marks it, then back
+        app.appsTab("Essays")
         let tick = app.buttons.matching(identifier: "essay-written").firstMatch
         XCTAssertTrue(tick.waitForExistence(timeout: 10), "the essay board has no written tick")
-        // the season, the results and the mail stand over the board (Dec 23)
+        sleep(1)
         var looks = 0
         while !tick.isHittable && looks < 5 { app.swipeUp(); sleep(1); looks += 1 }
         if tick.isHittable {
+            let was = tick.label
             tick.tap()
-            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'essay-written' AND label == 'Written'")).firstMatch.waitForExistence(timeout: 8), "the tick didn't mark it written")
-            sleep(1)
+            expectation(for: NSPredicate(format: "label != %@", was), evaluatedWith: tick)
+            waitForExpectations(timeout: 8)
             shot("pad-apps-essay-written")
-            app.buttons.matching(NSPredicate(format: "identifier == 'essay-written' AND label == 'Written'")).firstMatch.tap()
+            tick.tap()
             sleep(1)
         }
 
@@ -76,7 +75,7 @@ final class ApplicationsPadTests: XCTestCase {
 
         // Submitted essays (Dec 21): the sample's UC is all sent, with its final essays doc; Link the final essays asks for a link
         let sent = app.descendants(matching: .any)["apps-sent"].firstMatch
-        XCTAssertTrue(sent.waitForExistence(timeout: 10), "the tracker has no Submitted essays")
+        XCTAssertTrue(sent.waitForExistence(timeout: 10), "Essays has no Submitted essays")
         XCTAssertTrue(app.descendants(matching: .any)["sent-doc-open"].firstMatch.exists, "the UC's final essays doc isn't there")
         XCTAssertTrue(app.descendants(matching: .any)["essay-sent"].firstMatch.waitForExistence(timeout: 5), "no prompt on the board is marked sent")
         shot("pad-apps-submitted-essays")
@@ -89,11 +88,8 @@ final class ApplicationsPadTests: XCTestCase {
             sleep(1)
         }
 
-        let nw = app.descendants(matching: .any)["apps-school-northwestern"].firstMatch
-        XCTAssertTrue(nw.waitForExistence(timeout: 10), "the tracker has no Northwestern")
-        looks = 0
-        while !nw.isHittable && looks < 7 { app.swipeDown(); sleep(1); looks += 1 }
-        nw.tap()
+        app.appsTab("Schools")
+        app.openSchoolPage("northwestern")
         let menu = app.descendants(matching: .any)["school-more"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the school's page didn't open")
         sleep(2)
@@ -220,9 +216,7 @@ final class ApplicationsPadTests: XCTestCase {
         let back = app.buttons["Applications"].firstMatch
         back.tap()
         sleep(1)
-        let research = app.buttons["Research"].firstMatch
-        XCTAssertTrue(research.waitForExistence(timeout: 10), "no Research switch")
-        research.tap()
+        app.appsTab("Research")
         sleep(5)
         shot("pad-apps-research")
     }
