@@ -1488,8 +1488,7 @@ struct RootView: View {
             case .calendar: CalendarView()
             case .tasks: TasksView(lens: .all)
             case .someday: TasksView(lens: .someday)
-            // To sort (Dec 2026): its To confirm and New in Drop are inside it (ToSortView.swift); the strip of links went
-            case .inbox: WorkstreamView(workstreamId: nil)
+            case .inbox: InboxView()
             case .workstream(let id): WorkstreamView(workstreamId: id)
             case .boards: BoardsView()
             case .boardSearch: BoardSearchView()
