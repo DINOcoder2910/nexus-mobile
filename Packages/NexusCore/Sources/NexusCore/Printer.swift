@@ -217,7 +217,7 @@ extension Printer {
             if !projectName.isEmpty { out.append("for " + projectName) }
             if !part.isEmpty && part != name { out.append(part) }
             if !material.isEmpty && !(needsLoad && !over) { out.append(material) }
-            if !note.isEmpty { out.append(note) }
+            if !note.isEmpty { out.append(WrittenWords.plain(note)) }
             return out.joined(separator: ", ")
         }
     }

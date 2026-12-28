@@ -52,6 +52,7 @@ StudioSets.swift:studio-ask-text | an ask to Claude
 ChangeSheet.swift:change-words | an ask to Claude
 WorkshopView.swift:workshop-new-name | a name
 WorkshopView.swift:What it is for, in a line | the project's goal, one plain line in its file
+PrintQueueList.swift:printer-q-name | a name
 MyVoiceView.swift:voice-ask | an ask to Claude
 # (the check doesn't see these as prose, so they are only noted: plain on purpose)
 #   EnglishWriteViews.swift:english-p2-add | an exam question word for word, marked against

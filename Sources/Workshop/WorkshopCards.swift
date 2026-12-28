@@ -18,7 +18,7 @@ struct WorkshopCard: View {
         let s = b.sum
         let stands = big || s.parts == 0 ? s.stand : "\(s.ready) of \(s.parts) ready"
         if b.next.isEmpty { return stands }
-        return stands + (big ? ". Next: " : ", next: ") + b.next
+        return stands + (big ? ". Next: " : ", next: ") + WrittenWords.plain(b.next)
     }
 
     /// the large card's quiet line
@@ -37,7 +37,7 @@ struct WorkshopCard: View {
         if b.paused { out.append("Paused") }
         if !looks.isEmpty { out.append(looks) }
         if big { out.append(facts) }
-        if !b.next.isEmpty { out.append("Next: \(b.next)") }
+        if !b.next.isEmpty { out.append("Next: \(WrittenWords.plain(b.next))") }
         return out.joined(separator: ", ")
     }
 

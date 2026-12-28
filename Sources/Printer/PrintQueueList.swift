@@ -325,7 +325,7 @@ struct QueuePrintSheet: View {
                         .accessibilityIdentifier("printer-q-part")
                     }
                     TextField("Filament (PETG, PLA…)", text: $material).autocorrectionDisabled().accessibilityIdentifier("printer-q-material")
-                    TextField("Note", text: $note)
+                    WrittenField(text: $note, placeholder: "Settings, a note…", id: "printer-q-note")
                     TextField("Link to the model", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
             }
