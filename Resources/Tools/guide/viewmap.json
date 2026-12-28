@@ -65,10 +65,6 @@
       "label": "Earlier Conversations"
      },
      {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
-     },
-     {
       "to": "page/SessionSheet",
       "label": "Session"
      }
@@ -1223,10 +1219,6 @@
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      }
     ],
     "from": [
@@ -1330,24 +1322,20 @@
       "label": "Token Use"
      },
      {
+      "to": "screen/history",
+      "label": "Actions"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
      {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
-     },
-     {
-      "to": "page/WhatsNewView",
-      "label": "Whats New"
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/ClaudeRulesView",
       "label": "Claude Rules"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -1472,10 +1460,6 @@
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      },
      {
       "to": "page/PicksSheet",
@@ -1646,14 +1630,6 @@
      {
       "to": "page/MsgNewPoll",
       "label": "Msg New Poll"
-     },
-     {
-      "to": "page/StudyGroupPage",
-      "label": "Study Group"
-     },
-     {
-      "to": "page/NewStudyGroup",
-      "label": "New Study Group"
      }
     ],
     "from": [
@@ -1663,6 +1639,26 @@
      "Sources/Messages/MessagesView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/studyFriends",
+    "label": "Study Friends",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MsgForwardSheet",
+      "label": "Msg Forward"
+     },
+     {
+      "to": "page/MsgNewPoll",
+      "label": "Msg New Poll"
+     }
+    ],
+    "files": [
+     "Sources/Messages/StudyFriends.swift"
+    ]
    },
    {
     "id": "screen/clients",
@@ -2815,6 +2811,7 @@
     "from": [
      "page/SettingsPage",
      "page/SpanishHome",
+     "screen/claude",
      "screen/home",
      "screen/settings"
     ],
@@ -2960,10 +2957,6 @@
       "label": "Earlier Conversations"
      },
      {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
-     },
-     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      },
@@ -3080,10 +3073,6 @@
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      },
      {
       "to": "page/SessionSheet",
@@ -3287,10 +3276,6 @@
       "label": "Earlier Conversations"
      },
      {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
-     },
-     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      }
@@ -3395,12 +3380,6 @@
     ],
     "presses": 2,
     "viaLink": true,
-    "links": [
-     {
-      "to": "page/ClaudeRulesView",
-      "label": "Claude Rules"
-     }
-    ],
     "from": [
      "page/FileAsSheetView",
      "page/SettingsPage",
@@ -3438,31 +3417,6 @@
       "label": "Laptop Chat Reader"
      }
     ],
-    "from": [
-     "page/ChemLabView",
-     "page/EveningShutdownSheet",
-     "screen/claude",
-     "screen/home",
-     "screen/learn",
-     "screen/school",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/LaptopChatSheet",
-    "label": "Laptop Chat (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Laptop Chat"
-    ],
-    "presses": 2,
-    "viaLink": true,
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
@@ -4049,10 +4003,6 @@
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      }
     ],
     "from": [
@@ -5090,7 +5040,6 @@
      }
     ],
     "from": [
-     "screen/claude",
      "screen/guide",
      "screen/history"
     ],
@@ -5222,7 +5171,6 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "page/ClaudeMemoryView",
      "screen/claude"
     ],
     "files": [
@@ -5604,7 +5552,6 @@
      }
     ],
     "from": [
-     "page/StudyGroupPage",
      "screen/messages"
     ],
     "files": [
@@ -5624,7 +5571,8 @@
     "viaLink": true,
     "from": [
      "page/MsgChat",
-     "screen/messages"
+     "screen/messages",
+     "screen/studyFriends"
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
@@ -5643,52 +5591,11 @@
     "viaLink": true,
     "from": [
      "page/MsgChat",
-     "screen/messages"
+     "screen/messages",
+     "screen/studyFriends"
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
-    ]
-   },
-   {
-    "id": "page/StudyGroupPage",
-    "label": "Messages › Study Group",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Messages",
-     "Study Group"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/MsgChat",
-      "label": "Msg Chat"
-     }
-    ],
-    "from": [
-     "screen/messages"
-    ],
-    "files": [
-     "Sources/Messages/StudyFriends.swift"
-    ]
-   },
-   {
-    "id": "page/NewStudyGroup",
-    "label": "New Study Group (over Messages)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Messages",
-     "New Study Group"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/messages"
-    ],
-    "files": [
-     "Sources/Messages/StudyFriends.swift"
     ]
    },
    {
@@ -7142,10 +7049,6 @@
       "label": "Earlier Conversations"
      },
      {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
-     },
-     {
       "to": "page/SessionSheet",
       "label": "Session"
      }
@@ -8313,10 +8216,6 @@
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      }
     ],
     "from": [
@@ -8421,24 +8320,20 @@
       "label": "Token Use"
      },
      {
+      "to": "screen/history",
+      "label": "Actions"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
      {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
-     },
-     {
-      "to": "page/WhatsNewView",
-      "label": "Whats New"
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/ClaudeRulesView",
       "label": "Claude Rules"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -8566,10 +8461,6 @@
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      },
      {
       "to": "page/PicksSheet",
@@ -8746,14 +8637,6 @@
      {
       "to": "page/MsgNewPoll",
       "label": "Msg New Poll"
-     },
-     {
-      "to": "page/StudyGroupPage",
-      "label": "Study Group"
-     },
-     {
-      "to": "page/NewStudyGroup",
-      "label": "New Study Group"
      }
     ],
     "from": [
@@ -8763,6 +8646,26 @@
      "Sources/Messages/MessagesView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/studyFriends",
+    "label": "Study Friends",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MsgForwardSheet",
+      "label": "Msg Forward"
+     },
+     {
+      "to": "page/MsgNewPoll",
+      "label": "Msg New Poll"
+     }
+    ],
+    "files": [
+     "Sources/Messages/StudyFriends.swift"
+    ]
    },
    {
     "id": "screen/clients",
@@ -9923,6 +9826,7 @@
     "from": [
      "page/SettingsPage",
      "page/SpanishHome",
+     "screen/claude",
      "screen/home",
      "screen/settings"
     ],
@@ -10069,10 +9973,6 @@
       "label": "Earlier Conversations"
      },
      {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
-     },
-     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      },
@@ -10190,10 +10090,6 @@
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      },
      {
       "to": "page/SessionSheet",
@@ -10403,10 +10299,6 @@
       "label": "Earlier Conversations"
      },
      {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
-     },
-     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      }
@@ -10511,12 +10403,6 @@
     ],
     "presses": 2,
     "viaLink": true,
-    "links": [
-     {
-      "to": "page/ClaudeRulesView",
-      "label": "Claude Rules"
-     }
-    ],
     "from": [
      "page/FileAsSheetView",
      "page/SettingsPage",
@@ -10554,31 +10440,6 @@
       "label": "Laptop Chat Reader"
      }
     ],
-    "from": [
-     "page/ChemLabView",
-     "page/EveningShutdownSheet",
-     "screen/claude",
-     "screen/home",
-     "screen/learn",
-     "screen/school",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/LaptopChatSheet",
-    "label": "Laptop Chat (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Laptop Chat"
-    ],
-    "presses": 2,
-    "viaLink": true,
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
@@ -11167,10 +11028,6 @@
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
-     },
-     {
-      "to": "page/LaptopChatSheet",
-      "label": "Laptop Chat"
      }
     ],
     "from": [
@@ -12225,7 +12082,6 @@
      }
     ],
     "from": [
-     "screen/claude",
      "screen/guide",
      "screen/history"
     ],
@@ -12363,7 +12219,6 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "page/ClaudeMemoryView",
      "screen/claude"
     ],
     "files": [
@@ -12760,7 +12615,6 @@
      }
     ],
     "from": [
-     "page/StudyGroupPage",
      "screen/messages"
     ],
     "files": [
@@ -12781,7 +12635,8 @@
     "viaLink": true,
     "from": [
      "page/MsgChat",
-     "screen/messages"
+     "screen/messages",
+     "screen/studyFriends"
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
@@ -12801,54 +12656,11 @@
     "viaLink": true,
     "from": [
      "page/MsgChat",
-     "screen/messages"
+     "screen/messages",
+     "screen/studyFriends"
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
-    ]
-   },
-   {
-    "id": "page/StudyGroupPage",
-    "label": "Messages › Study Group",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Messages",
-     "Study Group"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/MsgChat",
-      "label": "Msg Chat"
-     }
-    ],
-    "from": [
-     "screen/messages"
-    ],
-    "files": [
-     "Sources/Messages/StudyFriends.swift"
-    ]
-   },
-   {
-    "id": "page/NewStudyGroup",
-    "label": "New Study Group (over Messages)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Messages",
-     "New Study Group"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/messages"
-    ],
-    "files": [
-     "Sources/Messages/StudyFriends.swift"
     ]
    },
    {

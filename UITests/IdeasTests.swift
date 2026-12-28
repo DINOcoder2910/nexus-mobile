@@ -333,14 +333,14 @@ final class IdeasTests: XCTestCase {
         topic.tap()
         let fact = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Takes Chemistry HL and Physics HL")).firstMatch
         XCTAssertTrue(fact.waitForExistence(timeout: 10), "the School topic's fact didn't show")
-        // where each fact came from (Dec 14 2026): its chip says how often it was seen and opens its sources. The topic's Section
-        // carries `mem-topic`, which every row inside it takes as its id, so the chips and sources are found by their words.
-        let seen = app.buttons["seen 3 times"].firstMatch
-        XCTAssertTrue(seen.waitForExistence(timeout: 5), "no seen 3 times chip beside the fact")
-        XCTAssertTrue(app.buttons["from a Claude chat"].firstMatch.exists, "the one-source chip names where")
+        // where each fact came from (Dec 14 2026): a quiet line under it says how often it was seen and opens its sources. The topic's Section
+        // carries `mem-topic`, which every row inside it takes as its id, so the lines and sources are found by their words.
+        let seen = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Seen 3 times, last")).firstMatch
+        XCTAssertTrue(seen.waitForExistence(timeout: 5), "no Seen 3 times line under the fact")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "From a Claude chat")).firstMatch.exists, "the one-source line names where")
         seen.tap()
         let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Seen 3 times, first")).firstMatch
-        XCTAssertTrue(summary.waitForExistence(timeout: 5), "the chip didn't open its sources")
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "the line didn't open its sources")
         let any = app.descendants(matching: .any)
         XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS %@", "first · ")).firstMatch.exists, "no first source")
         XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS %@", "seen again · ")).firstMatch.exists, "no seen-again source")

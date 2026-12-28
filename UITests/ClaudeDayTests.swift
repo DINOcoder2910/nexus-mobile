@@ -45,13 +45,14 @@ class ClaudeDayTests: XCTestCase {
     }
 
     /// Swipes the page until `e` can be tapped.
-    func reach(_ e: XCUIElement, _ why: String) {
+    func reach(_ e: XCUIElement, _ why: String, in place: XCUIElement? = nil) {
         var swipes = 0
         while !(e.waitForExistence(timeout: 1) && e.isHittable) && swipes < 10 {
             // on the iPad Claude's day scrolls on its own at the side: the drag is there
-            let w = app.windows.firstMatch
-            let from = w.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.5 : 0.9, dy: 0.7))
-            from.press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.5 : 0.9, dy: 0.35)), withVelocity: .default, thenHoldForDuration: 0.2)
+            let w = place ?? app.windows.firstMatch
+            let x = phone || place != nil ? 0.4 : 0.9
+            let from = w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.7))
+            from.press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.35)), withVelocity: .default, thenHoldForDuration: 0.2)
             swipes += 1
         }
         XCTAssertTrue(e.exists && e.isHittable, why)
@@ -148,14 +149,22 @@ class ClaudeDayTests: XCTestCase {
             reach(every, "no Every job")
             every.tap()
             XCTAssertTrue(app.claudeTabIsOpen("jobs", "On its own"), "Every job opens On its own")
-            XCTAssertTrue(el("bg-cap-spent").waitForExistence(timeout: 10), "no cap line")
+            let list = el("claude-jobs-list")
+            XCTAssertTrue(list.waitForExistence(timeout: 10), "On its own has no list")
+            XCTAssertTrue(app.buttons["claude-background"].firstMatch.waitForExistence(timeout: 3) || el("bg-cap-spent").exists, "no way to All background work")
             shot(dark ? "jobs-dark" : "jobs-light")
+            let brief = app.buttons["job-open-sweep"].firstMatch
+            reach(brief, "the brief isn't in the list", in: list)
+            brief.tap()
             let plan = app.buttons["job-mode-sweep-plan"].firstMatch
-            reach(plan, "no Plan on the brief's row")
+            reach(plan, "no Plan in the brief's own column", in: el("detail"))
             XCTAssertGreaterThanOrEqual(plan.frame.height, 43, "a finger's height")
             shot(dark ? "jobs-rows-dark" : "jobs-rows-light")
+            let close = app.buttons["detail-close"].firstMatch
+            if close.exists { close.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
+            sleep(1)
             let off = app.buttons.matching(NSPredicate(format: "identifier == 'cloud-job' AND label CONTAINS 'Old briefing copy'")).firstMatch
-            reach(off, "the cloud's job that is off isn't listed")
+            reach(off, "the cloud's job that is off isn't listed", in: list)
             XCTAssertTrue(off.label.contains("Off"), "it says it is off: \(off.label)")
             shot(dark ? "jobs-cloud-dark" : "jobs-cloud-light")
         }
