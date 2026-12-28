@@ -242,6 +242,7 @@ extension Screen {
         case .books: return "Books"
         case .book(let path, _, _): return ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         case .browser: return "Browser"
+        case .studyFriends: return "Study with friends"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"
         case .studyTheme(let w, _), .studyUnit(let w, _): return ws(w) + " › Study"
