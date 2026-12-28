@@ -104,11 +104,11 @@ final class ClientsGoingTests: XCTestCase {
         XCTAssertEqual(p.errors.map(\.words), ["second", "board: first"])
         XCTAssertEqual(p.errors.last?.at, "2026-12-07 19:58")
         func fact(_ n: String) -> String? { p.computer.first { $0.name == n }?.value }
-        XCTAssertEqual(fact("Version"), "1.3.0 on Mac (15.3)")
+        XCTAssertEqual(fact("Version"), "1.3 on Mac (15.3)")
         XCTAssertEqual(fact("Free disk"), "41.5 GB")
         XCTAssertEqual(fact("Start time"), "2.6 s")
         XCTAssertEqual(fact("Modules on"), "mail")
-        XCTAssertEqual(fact("Update sent"), "1.4.0, not yet")
+        XCTAssertEqual(fact("Update sent"), "1.4, not yet")
         XCTAssertNil(fact("Installed"), "what isn't known is left out")
         let nobody = ClientGoingPerson(hub: .object([])) { _ in "" }
         XCTAssertEqual(nobody.account.map(\.value), ["not signed in"])

@@ -56,7 +56,7 @@ final class ClientsListTests: XCTestCase {
         try client(["a", "b"], off: ["b"])
         XCTAssertEqual(try it.fact, "1 person")
         try sent(#"{"version":"1.9.0","os":"macos","for":["*"],"at":"2026-02-01T08:00:00Z","sentAt":"2026-02-01T08:00:00Z"}"#, #"{"version":"1.10.0","os":"windows","for":["*"],"at":"2026-02-02T08:00:00Z","sentAt":"2026-02-02T08:00:00Z"}"#)
-        XCTAssertEqual(try it.fact, "version 1.10.0")
+        XCTAssertEqual(try it.fact, "version 1.10")
         try client(["a", "b", "c", "d", "e", "f", "g"])
         XCTAssertEqual(try it.fact, "7 people")
     }
@@ -74,7 +74,7 @@ final class ClientsListTests: XCTestCase {
         XCTAssertNil(b.runs.first?.failed, "it went in after all")
         XCTAssertNotNil(b.runs.first?.seen, "when it last said something, where it doesn't say it was seen")
         XCTAssertEqual(c.standing(of: a), ClientStanding(words: "one install failed", warn: true))
-        XCTAssertEqual(c.standing(of: b), ClientStanding(words: "has 1.3.0"))
+        XCTAssertEqual(c.standing(of: b), ClientStanding(words: "has 1.3"))
         XCTAssertEqual(c.standing(of: c.people[2]), ClientStanding(words: "Switched off"))
         XCTAssertEqual(a.on(now: now, calendar: utc), "Windows, 4 min ago")
         XCTAssertEqual(b.on(now: now, calendar: utc), "Mac, yesterday")

@@ -54,6 +54,8 @@ public struct Client: Equatable, Sendable, Identifiable {
     public var board: ClientBoard?
     /// What the laptop has ready to send. Nil when it says nothing.
     public var ready: ClientReady?
+    /// what each version is called, and what was built into it
+    public var about = ClientVersions()
     public var unread: Int { people.reduce(0) { $0 + $1.unread } }
     /// unread words, new builds, people asking to come in, and fixes that wait on him
     public var badge: Int { unread + newBuilds + access.asks.count + requests.ready + requests.stuck }
@@ -140,28 +142,37 @@ public struct ClientComputer: Equatable, Sendable, Identifiable {
     public var newest: ClientNewest?
     /// There is a newer version for it than the one it has.
     public var behind: Bool
+    /// what each version is called
+    var about = ClientVersions()
     public var seenDate: Date? { Clients.date(seen) }
     /// Its last try at an update that is newer than what it has went wrong.
     public var installFailed: Bool { ahead && updateState?.state == .failed }
     var ahead: Bool { updateState.map { !$0.version.isEmpty && Clients.compareVersions($0.version, version) > 0 } ?? false }
 
+    /// The versions that line names: the one it has, then the newer one it waits for or couldn't install.
+    public var versionsNamed: [String] {
+        let newer: String? = ahead ? updateState?.version : behind ? newest?.version : nil
+        return [version, newer ?? ""].filter { !$0.isEmpty }
+    }
+
     /// Where it stands with its updates, in one line, in the laptop's words (`updateWords`).
     public var updateWords: ClientUpdateWords {
+        let has = about.name(version)
         if ahead, let u = updateState {
             switch u.state {
-            case .failed: return ClientUpdateWords(text: "Couldn't install \(u.version)", tone: .warn, why: u.why)
-            case .downloading: return ClientUpdateWords(text: "Downloading \(u.version)", tone: .plain)
-            case .downloaded: return ClientUpdateWords(text: "Has \(version), \(u.version) is ready to install", tone: .plain)
-            case .installed: return ClientUpdateWords(text: "\(u.version) is ready, it opens next time", tone: .plain)
+            case .failed: return ClientUpdateWords(text: "Couldn't install version \(about.name(u.version))", tone: .warn, why: u.why)
+            case .downloading: return ClientUpdateWords(text: "Downloading version \(about.name(u.version))", tone: .plain)
+            case .downloaded: return ClientUpdateWords(text: "Has version \(has), \(about.name(u.version)) is ready to install", tone: .plain)
+            case .installed: return ClientUpdateWords(text: "Version \(about.name(u.version)) is ready, it opens next time", tone: .plain)
             case .offered, .other: break
             }
         }
-        guard let n = newest else { return ClientUpdateWords(text: "Has \(version)", tone: .plain) }
+        guard let n = newest else { return ClientUpdateWords(text: "Has version \(has)", tone: .plain) }
         if behind {
             let offered = ahead && updateState?.state == .offered
-            return ClientUpdateWords(text: "Has \(version), \(n.version) \(offered ? "is offered" : "is waiting for it")", tone: .plain)
+            return ClientUpdateWords(text: "Has version \(has), \(about.name(n.version)) \(offered ? "is offered" : "is waiting for it")", tone: .plain)
         }
-        return ClientUpdateWords(text: "Has \(version), the newest", tone: .good)
+        return ClientUpdateWords(text: "Has version \(has), the newest", tone: .good)
     }
 }
 
@@ -409,6 +420,8 @@ public struct ClientRequest: Equatable, Sendable, Identifiable {
     public var group: Group
     /// Where it stands, as its row says it (the laptop's `standing`).
     public var status: String
+    /// the version it went out in as he reads it, "1.3"
+    public var versionName: String?
     public var tone: ClientTone { state.tone }
     public var changedDate: Date? { Clients.date(changedAt) ?? Clients.date(at) }
 }
@@ -751,7 +764,7 @@ public enum Clients {
 
         func client() -> Client {
             let devices = people.map { (person: $0.id, all: self.devices($0.id)) }
-            let updates = self.updates(devices)
+            let updates = self.updates(devices), about = self.about(updates.map(\.version))
             let look = head["look"], loop = head["loop"]
             let access = self.access()
             let work = self.work().compactMap { ClientRequest.State(rawValue: str($0, "state")) }
@@ -760,21 +773,27 @@ public enum Clients {
             return Client(id: id, name: some(head, "name") ?? id, app: str(head, "app"), appName: str(head, "appName"),
                           look: ClientLook(main: some(look, "main"), second: some(look, "second")),
                           loop: ClientLoop(read: loop?["read"]?.bool != false, fix: ClientLoop.Fix(rawValue: str(loop, "fix")) ?? .ask),
-                          people: zip(people, devices).map { p, d in person(p.id, p.head, d.all, updates, level(access[p.id])) }, updates: updates,
+                          people: zip(people, devices).map { p, d in person(p.id, p.head, d.all, updates, about, level(access[p.id])) }, updates: updates,
                           newestMac: newest(updates, .macos), newestWindows: newest(updates, .windows), requests: counts,
                           access: ClientAccess(client: id, head: head, access: Self.object(dir.appendingPathComponent("access.json")), came: Self.object(dir.appendingPathComponent("came.json")),
                                                features: Self.object(dir.appendingPathComponent("features.json"))),
-                          board: board(devices), ready: ClientReady(Self.object(dir.appendingPathComponent("ready.json"))))
+                          board: board(devices, about), ready: ClientReady(Self.object(dir.appendingPathComponent("ready.json"))), about: about)
         }
 
-        func board(_ devices: [(person: String, all: [(id: String, said: JSONValue)])]) -> ClientBoard? {
+        /// what each version is called: the ones sent, ready on the laptop, or in versions.json
+        func about(_ sent: [String]) -> ClientVersions {
+            let ready = Self.object(dir.appendingPathComponent("ready.json"))?["builds"]?.array ?? []
+            return ClientVersions(file: Self.object(dir.appendingPathComponent("versions.json")), versions: sent + ready.map { str($0, "version") })
+        }
+
+        func board(_ devices: [(person: String, all: [(id: String, said: JSONValue)])], _ about: ClientVersions) -> ClientBoard? {
             guard let b = Self.object(dir.appendingPathComponent("board.json")) else { return nil }
             let beta = devices.filter { d in d.all.contains { $0.said["beta"]?.bool == true } }.map { $0.person }
             return ClientBoard(board: b, votes: Self.object(dir.appendingPathComponent("votes.json")), draft: try? String(contentsOf: dir.appendingPathComponent("news-draft.json"), encoding: .utf8),
-                               work: self.work(), people: people.map { $0.id }, beta: beta)
+                               work: self.work(), people: people.map { $0.id }, beta: beta, about: about)
         }
 
-        func person(_ pid: String, _ p: JSONValue, _ devices: [(id: String, said: JSONValue)], _ updates: [ClientUpdate],
+        func person(_ pid: String, _ p: JSONValue, _ devices: [(id: String, said: JSONValue)], _ updates: [ClientUpdate], _ about: ClientVersions,
                     _ level: ClientBuildLevel?) -> ClientPerson {
             let drafts = self.drafts(pid)
             let talk = self.talk(pid), seen = self.seen(pid)
@@ -790,7 +809,7 @@ public enum Clients {
                 return ClientComputer(id: d.id, os: os, osVersion: str(st, "osVersion"), version: version, seen: ms(str(st, "seen")) > 0 ? str(st, "seen") : str(st, "statusAt"),
                                       startMs: whole(st, "startMs"), errors: whole(st, "errors"),
                                       updateState: u?.object == nil ? nil : ClientUpdateState(state: .init(rawValue: str(u, "state")) ?? .other, version: str(u, "version"), why: some(u, "why")),
-                                      newest: new, behind: new.map { !atLeast(version, $0.version) } ?? false)
+                                      newest: new, behind: new.map { !atLeast(version, $0.version) } ?? false, about: about)
             }
             return ClientPerson(id: pid, name: some(p, "name") ?? pid, role: str(p, "role"), added: str(p, "added"), off: p["off"]?.bool == true,
                                 unread: talk.filter { isUnread($0, seen) }.count, last: last, computers: computers,
@@ -865,6 +884,7 @@ public enum Clients {
             let alone = ClientLoop.Fix(rawValue: str(head["loop"], "fix")) == .auto
             var talks: [String: [JSONValue]] = [:]
             let work = self.work()
+            let about = self.about(Self.lines(dir.appendingPathComponent("updates.jsonl")).map { str($0, "version") })
             let tries = work.contains { some($0["tryout"], "id") != nil }
             return work.map { w in
                 let tryout = ClientTryout(w["tryout"], name: name, now: now)
@@ -896,13 +916,13 @@ public enum Clients {
                 case .ready, .stuck: group = .look; status = state.word
                 case .working: group = .on; status = fix?.step ?? state.word
                 case .queued, .shipping: group = .on; status = state.word
-                case .sent: group = .done; status = version.map { "Went out in \($0)" } ?? state.word
+                case .sent: group = .done; status = version.map { "Went out in \(about.name($0))" } ?? state.word
                 case .closed: group = .done; status = answered ? "Answered" : state.word
                 case .shipped: group = .done; status = state.word
                 }
                 return ClientRequest(id: str(w, "id"), at: str(w, "at"), changedAt: some(w, "changedAt") ?? str(w, "at"), kind: .init(rawValue: str(w, "kind")) ?? .change, title: str(w, "title"),
                                      what: str(w, "what"), needsFix: needsFix, people: askers, words: words, state: state, why: some(w, "why"), answered: answered,
-                                     version: version, fix: fix, tryout: tryout, canTry: tries && fix?.made == true, group: group, status: status)
+                                     version: version, fix: fix, tryout: tryout, canTry: tries && fix?.made == true, group: group, status: status, versionName: version.map(about.name))
             }
         }
     }

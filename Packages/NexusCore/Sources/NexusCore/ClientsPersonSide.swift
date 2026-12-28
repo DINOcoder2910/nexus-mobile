@@ -11,12 +11,14 @@ public struct ClientComputerLine: Equatable, Sendable, Identifiable {
     public var name: String
     /// "macOS 15.3, 12 min ago"
     public var seen: String
-    /// Its version against the newest for it, or what its update is doing: "Couldn't install 1.3.0. The disk is full."
+    /// Its version against the newest for it, or what its update is doing: "Couldn't install version 1.3. The disk is full."
     public var state: String
     /// "Opens in 1.4 seconds, no errors."
     public var runs: String
     /// `state` is a real problem, an install that failed: the only thing that is amber
     public var warn: Bool
+    /// the versions `state` names, to show what is in them
+    public var versions: [String] = []
 }
 
 extension ClientPersonPage {
@@ -30,7 +32,7 @@ extension ClientPersonPage {
             let up = c.updateWords
             let state = [up.text, up.why ?? ""].filter { !$0.isEmpty }.map(Self.ended).joined(separator: " ")
             return ClientComputerLine(id: c.id, os: c.os, name: same.count > 1 ? "\(word) \(at + 1)" : word,
-                                      seen: c.osVersion.isEmpty ? seen : "\(c.osVersion), \(seen)", state: state, runs: Self.runs(c), warn: up.tone == .warn)
+                                      seen: c.osVersion.isEmpty ? seen : "\(c.osVersion), \(seen)", state: state, runs: Self.runs(c), warn: up.tone == .warn, versions: c.versionsNamed)
         }
     }
 
@@ -59,7 +61,7 @@ extension ClientRequests {
 extension ClientRequest {
     /// Where it stands at the end of a short row: the version it went out in, once it did.
     public var stands: String {
-        if state == .sent, let version, !version.isEmpty { return "In \(version)" }
+        if state == .sent, let versionName, !versionName.isEmpty { return "In \(versionName)" }
         return state.word
     }
 }

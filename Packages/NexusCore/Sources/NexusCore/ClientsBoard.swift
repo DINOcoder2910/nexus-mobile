@@ -40,6 +40,8 @@ public struct ClientAsk: Equatable, Sendable, Identifiable {
     public var state: State
     /// The first version that has it, for `beta` and `live`.
     public var version: String?
+    /// that version as he reads it
+    public var versionName: String?
     public var votes: Int
     /// Usernames of those who show theirs, 3 at most.
     public var by: [String]
@@ -58,11 +60,11 @@ public struct ClientAsk: Equatable, Sendable, Identifiable {
     /// On its request: "On the board, 12 votes".
     public var onBoard: String { "On the board, \(votesWords)" }
 
-    /// The line under an open ask, `put` the day in words: "In the beta since version 1.4.0, @ines shows their name, put up Sat."
+    /// The line under an open ask, `put` the day in words: "In the beta since version 1.4, @ines shows their name, put up Sat."
     public func about(put: String?) -> String {
         var parts: [String] = []
         if waiting { parts.append(state.word) }
-        if let version { parts.append("\(state == .beta ? "In the beta" : "Out") since version \(version)") }
+        if let version { parts.append("\(state == .beta ? "In the beta" : "Out") since version \(versionName ?? ClientVersions.short(version))") }
         parts.append(by.isEmpty ? "Nobody shows their name on it" : "\(names) \(by.count == 1 ? "shows" : "show") their name")
         if let put { parts.append("put up \(put)") }
         return parts.joined(separator: ", ") + "."
@@ -144,7 +146,7 @@ public struct ClientBoard: Equatable, Sendable {
     public func voted(by person: String) -> [ClientAsk] { asks.filter { $0.voters.contains(person) } }
 
     /// Nil where there is no board.json. `work`: the client's requests; `people`: its people's ids.
-    init?(board: JSONValue?, votes: JSONValue?, draft: String?, work: [JSONValue], people: [String], beta: [String]) {
+    init?(board: JSONValue?, votes: JSONValue?, draft: String?, work: [JSONValue], people: [String], beta: [String], about: ClientVersions = ClientVersions()) {
         guard let board else { return nil }
         self.draft = ClientNewsDraft(draft)
         self.beta = beta
@@ -158,7 +160,7 @@ public struct ClientBoard: Equatable, Sendable {
             let said = votes?[id]
             let voters = people.filter { p in said?[p]?.bool ?? (asked[of] ?? []).contains(p) }
             asks.append(ClientAsk(id: id, work: of, title: Clients.str(a, "title"), text: Clients.str(a, "text"), note: Clients.some(a, "note"), at: Clients.str(a, "at"),
-                                  state: ClientAsk.State(rawValue: Clients.str(a, "state")) ?? .asked, version: Clients.some(a, "version"), votes: Clients.whole(a, "votes") ?? 0,
+                                  state: ClientAsk.State(rawValue: Clients.str(a, "state")) ?? .asked, version: Clients.some(a, "version"), versionName: Clients.some(a, "version").map(about.name), votes: Clients.whole(a, "votes") ?? 0,
                                   by: (a["by"]?.array ?? []).compactMap(\.string), voters: voters, waiting: Clients.str(a, "how") == "waiting", why: Clients.some(a, "why")))
         }
         self.asks = asks.sorted { a, b in
