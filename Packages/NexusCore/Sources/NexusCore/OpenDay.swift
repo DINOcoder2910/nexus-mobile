@@ -149,6 +149,11 @@ public enum OpenDay {
         return (most - 1, lines.dropFirst(most - 1).filter { $0 != nil }.count)
     }
 
+    /// The same where a day has others beside it: two lines, and how many wait ("+1" at the end of the second).
+    public static func firstLines(_ lines: [String?], most: Int = 2) -> (lines: Int, more: Int) {
+        (min(most, lines.count), lines.dropFirst(most).filter { $0 != nil }.count)
+    }
+
     /// Minutes a task takes, 30 with no estimate.
     public static func minutes(_ t: NexusTask) -> Int { let m = TodayPlan.minutes(t); return m > 0 ? m : 30 }
 
