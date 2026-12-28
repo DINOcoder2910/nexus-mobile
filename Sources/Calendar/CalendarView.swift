@@ -44,7 +44,7 @@ struct CalThing: Identifiable {
         case .event: return nil
         }
     }
-    /// The day it is drawn on (the id's last part), which a repeat's tick is for.
+    /// The day it is drawn on (the id's last part, so nothing may follow it there), which a repeat's tick is for.
     var day: String? { id.split(separator: "|").last.map(String.init) }
 
     var timeText: String {
@@ -332,7 +332,7 @@ struct CalendarView: View {
         if cal.showTasks {
             for (t, m) in p.timed(onDate: day) {
                 let length = Int(((p.estimate(t) ?? 0.5) * 60).rounded())
-                out.append(CalThing(id: "t|\(t.id)|\(day) \(m)", kind: .task(t), title: t.text, start: m, end: min(24 * 60, m + max(15, length)),
+                out.append(CalThing(id: "t|\(t.id)|\(m)|\(day)", kind: .task(t), title: t.text, start: m, end: min(24 * 60, m + max(15, length)),
                                     allDay: false, color: store.color(t)))
             }
         }
