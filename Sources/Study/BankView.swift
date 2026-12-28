@@ -89,6 +89,10 @@ struct BankView: View {
         _rows = State(initialValue: BankLibrary.shared.shownRows[key]?.rows ?? [])
     }
 
+    private func showTest(_ key: String) {
+        if let go = pages { go(.bankTest(workstreamId, key)) } else { openTest = key }
+    }
+
     private func showSet(_ id: String) {
         if let go = pages { go(.bankSet(workstreamId, id)) } else { openSet = BankSetTarget(id: id) }
     }
@@ -169,7 +173,7 @@ struct BankView: View {
                 questionsPage(b, filters: nil)
             }
         }
-        .modifier(BankPaperSheets(workstreamId: workstreamId, sheet: $paperSheet) { openTest = $0 })
+        .modifier(BankPaperSheets(workstreamId: workstreamId, sheet: $paperSheet, made: showTest))
     }
 
     private func openAll() { if tab == .papers && paper == nil { bigP = true } else { bigQ = true } }
@@ -191,7 +195,7 @@ struct BankView: View {
     }
 
     private var paperDoes: BankPaperDoes {
-        BankPaperDoes(question: { show($0) }, list: { showPaper($0) }, set: { showSet($0) }, sheet: { paperSheet = $0 }, test: { openTest = $0 })
+        BankPaperDoes(question: { show($0) }, list: { showPaper($0) }, set: { showSet($0) }, sheet: { paperSheet = $0 }, test: { showTest($0) })
     }
 
     /// The questions, as cards or as a table, with their bar.
@@ -291,8 +295,8 @@ struct BankView: View {
                 .navigationDestination(item: $open) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
                 .navigationDestination(item: $openPaper) { p in BankView(workstreamId: workstreamId, paper: p) }
                 .navigationDestination(item: $openSet) { t in BankSetView(workstreamId: workstreamId, set: t.id) }
+                .navigationDestination(item: $openTest) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
         }
-        .navigationDestination(item: $openTest) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
         // every paper is a board (Dec 14 2026): those without one get theirs, once a run. One paper a call with a pause between,
         // after the bank's own reads: the backend answers one call at a time, so one long call held every other screen (Dec 15,
         // train 16: Learn stayed blank behind it)

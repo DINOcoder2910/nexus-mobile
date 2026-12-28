@@ -39,7 +39,7 @@ struct BankFrame<Page: View>: View {
                 if tab == .papers { list(spec, rows) } else { page(filtersShown).frame(maxWidth: .infinity, maxHeight: .infinity) }
             }
         } side: { path in
-            BankPaperSide(workstreamId: workstreamId, path: path, close: { picks.close(workstreamId) }, test: does.test)
+            BankPaperSide(workstreamId: workstreamId, path: path, close: { picks.close(workstreamId) })
         } left: {
             column
         }

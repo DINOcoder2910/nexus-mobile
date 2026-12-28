@@ -11,8 +11,6 @@ struct BankPaperSide: View {
     let workstreamId: String
     let path: String
     let close: () -> Void
-    /// a test made from it, where the screen under it opens one
-    var test: ((String) -> Void)?
 
     @State private var rows: [BankRow] = []
     @State private var read = false
@@ -71,11 +69,7 @@ struct BankPaperSide: View {
     private func showList(_ p: String) { if let go = pages { go(.bank(workstreamId, p)) } else { openList = p } }
     private func showSet(_ id: String) { if let go = pages { go(.bankSet(workstreamId, id)) } else { openSet = BankSetTarget(id: id) } }
     private func showTest(_ key: String) {
-        if pages == nil { openTest = key } else if let test { test(key) } else {
-            // (a page of the path can't push one of its own: the bank's Tests has it)
-            lib.tabs[workstreamId] = .tests
-            store.toast = .init(message: "Your test is in the question bank's Tests.")
-        }
+        if let go = pages { go(.bankTest(workstreamId, key)) } else { openTest = key }
     }
 
     /// Its questions not marked Done, or all of them again, as a set (one holds 60 at most).

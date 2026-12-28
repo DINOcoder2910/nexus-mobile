@@ -259,6 +259,8 @@ enum Screen: Hashable, Codable {
     case bankSet(String, String)
     /// one paper of the question bank by itself: what stands at its list's side, where a slim iPad window has no side (BankPaperPage)
     case bankPaper(String, String)
+    /// a test made from the question bank (its paper key), a page of the path as those are
+    case bankTest(String, String)
     /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
     case courses
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
@@ -1249,7 +1251,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .courses, .brainHub, .brainTopic, .brainMap, .book: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .brainHub, .brainTopic, .brainMap, .book: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1293,6 +1295,7 @@ struct RootView: View {
         case .studyUnit(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the unit \(code)"
         case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
         case .bankSet(let id, _): return (store.workstream(id).map { "a practice set in \($0.name)'s question bank" } ?? id)
+        case .bankTest(let id, _): return (store.workstream(id).map { "a test in \($0.name)'s question bank" } ?? id)
         case .bankPaper(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper)"
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
@@ -1519,6 +1522,7 @@ struct RootView: View {
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
             case .bankSet(let id, let set): BankSetView(workstreamId: id, set: set)
             case .bankPaper(let id, let paper): BankPaperPage(workstreamId: id, path: paper)
+            case .bankTest(let id, let key): MathsPrepPaperView(workstreamId: id, paper: key)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()
