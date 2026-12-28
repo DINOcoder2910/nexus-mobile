@@ -36,8 +36,7 @@ class LayoutModeTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 15) { sample.tap() }
-        let line = app.descendants(matching: .any).matching(identifier: "settings-line").firstMatch
-        XCTAssertTrue(app.goStraight(to: "settings", until: line), "Settings didn't open")
+        XCTAssertTrue(app.goStraight(to: "settings", until: app.scrollViews["settings-parts"].firstMatch), "Settings didn't open")
         app.openSettingsSection("look")
         XCTAssertTrue(choice("compact").waitForExistence(timeout: 10), "Look has no Layout")
         // (a run that stopped halfway leaves the simulator in Compact)

@@ -56,7 +56,7 @@ struct LaptopSettings: View {
             if let note = link.note {
                 Text(note).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("laptop-note")
             }
-        } header: { Text("Laptop") } footer: {
+        } header: { SettingsHeading("Laptop", key: "laptop") } footer: {
             Text("Copy on one and paste on the other, and ring the laptop when you can't find it, all through the hub. The laptop's alerts (Ring my phone, files in Drop, a long timer, its battery low, Claude finished) come through the ntfy app. On the iPhone these buttons are also in Control Center (Edit › Add a Control › Nexus) and for the Action button and Shortcuts. iOS asks before Nexus reads what you copied: Settings › Apps › Nexus › Paste from Other Apps › Allow stops the question.")
         }
         // round 3: this phone as the laptop's remote (a page on, play, scroll, a place), whatever is on its screen

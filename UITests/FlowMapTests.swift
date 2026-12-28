@@ -1,103 +1,134 @@
-// covers: Sources/Screens/{FlowMapView,GuideView}.swift, Resources/Tools/guide/flowmap.json, tools/flowmap/**
+// covers: Sources/Screens/{FlowMapView,GuideView}.swift, Sources/Guide/{MapParts,GuideRows}.swift, Resources/Tools/guide/flowmap.json, tools/flowmap/**, NC/GuideMaps.swift
 import XCTest
 
-/// How Nexus works › Flow map (Dec 10 2026, the laptop's Flow map tab): every way something gets into Nexus with what it makes and
-/// where it lands, the Inbox answer, the numbered suggestions on top (Show on the map), and the Always to the Inbox filter. The
-/// screenshots ("flowmap-…" on the iPad, "phone-flowmap-…" on the iPhone) are the preview.
+/// How Nexus works › Flow map as redrawn (Dec 28 2026): a row for every way in with where it lands, the picked one at the side (the
+/// iPhone's page), its kinds at the left, the filter in the bar, and what could merge or go. FlowMapPhoneTests runs the same on the
+/// iPhone. Screenshots "flowmap-pad-…", "flowmap-phone-…".
 class FlowMapTests: XCTestCase {
     let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    private var pre: String { phone ? "flowmap-phone-" : "flowmap-pad-" }
+    class var forPhone: Bool { false }
 
     override func setUpWithError() throws {
-        continueAfterFailure = true
-        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        try XCTSkipIf(phone != Self.forPhone, "the other device's class")
+        continueAfterFailure = false
+        if !phone { XCUIDevice.shared.orientation = .landscapeLeft }
     }
+    override func tearDown() { if !phone { XCUIDevice.shared.orientation = .landscapeLeft } }
 
-    func shot(_ name: String) {
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        a.name = name
-        a.lifetime = .keepAlways
-        add(a)
-        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+    private func open(_ arguments: [String] = []) {
+        app.openHowNexusWorks(arguments)
+        app.turnGuideTab("Flow map")
+        XCTAssertTrue(app.buttons["fm-view"].firstMatch.waitForExistence(timeout: 10), "the Flow map didn't open")
     }
-
-    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
-
-    /// How Nexus works, from the sidebar on the iPad and from More on the iPhone (as ViewMapTests.openGuide).
-    func openGuide() {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
-            func find() -> XCUIElement { app.buttons["How Nexus works"].firstMatch.exists ? app.buttons["How Nexus works"].firstMatch : app.staticTexts["How Nexus works"].firstMatch }
-            var row = find()
-            var swipes = 0
-            while !row.waitForExistence(timeout: 3) && swipes < 6 { app.collectionViews.firstMatch.swipeUp(); swipes += 1; row = find() }
-            XCTAssertTrue(row.waitForExistence(timeout: 10), "the sidebar has no How Nexus works")
-            row.tap()
-        } else {
-            let more = app.tabBars.buttons["More"].exists ? app.tabBars.buttons["More"] : app.tabBars.buttons["Go"]
-            XCTAssertTrue(more.waitForExistence(timeout: 30), "no More tab")
-            _ = el("today-list").waitForExistence(timeout: 20)
-            sleep(1)
-            more.tap()
-            let row = app.buttons["How Nexus works"].firstMatch
-            var tries = 0
-            while !row.waitForExistence(timeout: 2) && tries < 8 {
-                if !more.isSelected { more.tap(); tries += 1; continue }
-                app.swipeUp(); tries += 1
-            }
-            XCTAssertTrue(row.waitForExistence(timeout: 5), "More has no How Nexus works")
-            row.tap()
-        }
+    /// a kind, the Inbox answer or the suggestions: in the left column, or in its menu over the list
+    private func part(_ id: String) {
+        let row = app.buttons["fm-part-" + id].firstMatch
+        if !row.exists { app.buttons["fm-parts"].firstMatch.tap() }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "nothing goes to \(id)")
+        row.tap()
+        sleep(2)
+    }
+    private func filter(_ id: String) {
+        app.buttons["fm-view"].firstMatch.tap()
+        app.pickInMenu(id)
         sleep(1)
     }
+    private func find(_ words: String) {
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no Find in the bar")
+        field.tap()
+        field.typeText(words)
+    }
+    private func title(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'detail-title' AND label CONTAINS %@", words)).firstMatch
+    }
 
-    func testWhereEveryWayInLands() {
-        let pre = UIDevice.current.userInterfaceIdiom == .pad ? "" : "phone-"
-        app.launch()
-        let sample = app.buttons["Try with sample data"]
-        if sample.offered(timeout: 10) { sample.tap() }
-        openGuide()
-
-        let link = el("guide-flowmap")
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "How Nexus works has the Flow map")
-        link.tap()
-        XCTAssertTrue(el("fm-device").waitForExistence(timeout: 10), "the Flow map opens")
-        // below the list's first section on an iPhone, and a row off the screen isn't in the tree
-        func scroll(to id: String) { for _ in 0..<8 where !(el(id).exists && el(id).isHittable) { app.swipeUp(velocity: .slow) } }
-        _ = el("fm-idea").waitForExistence(timeout: 5)
-        scroll(to: "fm-idea")
-        XCTAssertTrue(el("fm-idea").exists, "the numbered suggestions show")
-        shot("\(pre)flowmap")
-
-        // Show on the map lights the ways a suggestion joins
-        let show = el("fm-idea-show")
-        scroll(to: "fm-idea-show")
-        XCTAssertTrue(show.waitForExistence(timeout: 5), "a suggestion has Show on the map")
-        show.tap()
+    func testPickAWayIn() {
+        open(["-NexusTestDark"])
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'fm-row-'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 8), "no ways in")
+        tableShot(pre + "dark")
+        first.tap()
+        XCTAssertTrue(app.el("fm-reach").waitForExistence(timeout: 8), "a tap didn't open how he gets to it")
+        XCTAssertTrue(app.el("fm-lands").exists, "it doesn't say where it lands")
         sleep(1)
-        shot("\(pre)flowmap-lit")
+        tableShot(pre + "dark-picked")
+    }
 
+    func testTheInboxAndASuggestion() {
+        open()
+        part("inbox")
+        XCTAssertTrue(app.el("fm-inbox").waitForExistence(timeout: 5), "Is the Inbox dead? isn't under the map")
+        tableShot(pre + "inbox-light")
+        part("ideas")
+        let idea = app.buttons["fm-idea"].firstMatch
+        XCTAssertTrue(idea.waitForExistence(timeout: 5) && idea.isHittable, "the suggestions aren't under the map")
+        idea.tap()
+        XCTAssertTrue(app.el("fm-idea-status").waitForExistence(timeout: 8), "a suggestion doesn't say where it stands")
+        sleep(1)
+        tableShot(pre + "idea-light")
+        // Show on the map lights the ways it joins, the first in sight
+        app.buttons["fm-idea-show"].firstMatch.tap()
+        sleep(2)
+        let lit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'fm-row-' AND selected == true")).firstMatch
+        XCTAssertTrue(lit.waitForExistence(timeout: 5) && lit.isHittable, "Show on the map lit nothing in sight")
+        tableShot(pre + "lit-light")
+    }
+
+    func testFilterAndFind() {
+        open(["-NexusTestDark"])
         // only the ways that can end in the Inbox (none always does: every add reads its words first)
-        let inbox = app.buttons["To Inbox"].firstMatch
-        XCTAssertTrue(inbox.waitForExistence(timeout: 5), "the To Inbox filter")
-        inbox.tap()
-        XCTAssertTrue(el("fm-tag-inbox").waitForExistence(timeout: 5), "the ways that can end in the Inbox, tagged")
-        XCTAssertFalse(app.staticTexts["Always to the Inbox"].exists, "no way always ends in the Inbox any more")
-        shot("\(pre)flowmap-inbox")
+        filter("fm-show-inbox")
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'fm-row-'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5) && first.label.contains("Inbox if unplaced"), "a way in that can't end in the Inbox: \(first.label)")
+        XCTAssertFalse(app.el("fm-inbox").exists, "a filter still ends in the Inbox answer")
+        tableShot(pre + "filter-dark")
+        // a find inside the filter, then over everything on this device
+        find("Save to Nexus")
+        XCTAssertTrue(app.el("fm-row-share").waitForExistence(timeout: 5), "Save to Nexus puts a task the words don't place in the Inbox")
+        app.searchFields.firstMatch.typeText(" zzqqxx")
+        XCTAssertTrue(app.el("fm-none").waitForExistence(timeout: 5), "a find that matches nothing still shows ways in")
+    }
 
-        // a find inside the filter (rows below the screen's foot aren't in the tree, so find them rather than look)
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5), "the map has a find field")
-        search.tap()
-        search.typeText("Save to Nexus")
-        XCTAssertTrue(el("fm-row-share").waitForExistence(timeout: 5), "Save to Nexus puts a task the words don't place in the Inbox")
+    func testFindOnThisDevice() {
+        open()
+        filter(phone ? "fm-dev-iphone" : "fm-dev-ipad")
+        find("photo")
+        let plus = app.el("fm-row-phone-plus")
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), "the + isn't found by photo")
+        plus.tap()
+        XCTAssertTrue(app.el("fm-reach").waitForExistence(timeout: 8))
+        sleep(1)
+        tableShot(pre + "find-light-picked")
+    }
 
-        // a find over everything: this device's +
-        search.buttons["Clear text"].firstMatch.tap()
-        app.buttons["Everything"].firstMatch.tap()
-        search.tap()
-        search.typeText("photo")
-        XCTAssertTrue(el("fm-row-phone-plus").waitForExistence(timeout: 5), "the + is found by photo")
+    func testCompact() {
+        open(["-NexusTestDark", "-NexusTestLayoutCompact"])
+        tableShot(pre + "compact-dark")
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'fm-row-'")).firstMatch.tap()
+        XCTAssertTrue(app.el("fm-reach").waitForExistence(timeout: 8))
+        sleep(1)
+        tableShot(pre + "compact-dark-picked")
+    }
+
+    func testUprightItComesOverTheList() throws {
+        try XCTSkipIf(phone, "iPad only")
+        open(["-NexusTestDark"])
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'fm-row-'")).firstMatch.tap()
+        XCTAssertTrue(app.el("fm-reach").waitForExistence(timeout: 8))
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        XCTAssertTrue(app.el("fm-reach").exists, "turning the iPad lost what he picked")
+        tableShot(pre + "portrait-dark-picked")
+        app.buttons["detail-close"].firstMatch.tap()
+        sleep(1)
+        part("ideas")
+        XCTAssertTrue(app.buttons["fm-idea"].firstMatch.waitForExistence(timeout: 5), "the parts' menu didn't go there")
     }
 }
 
-final class FlowMapPhoneTests: FlowMapTests {}
+final class FlowMapPhoneTests: FlowMapTests {
+    override class var forPhone: Bool { true }
+}

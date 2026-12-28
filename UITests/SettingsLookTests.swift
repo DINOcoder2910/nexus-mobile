@@ -1,9 +1,9 @@
-// covers: Sources/Screens/SettingsView.swift, Sources/Screens/SettingsHead.swift, NC/{SettingsNeeds,SettingsFind}.swift
+// covers: Sources/Screens/{SettingsView,SettingsHead,SyncSettings}.swift, Sources/Calendar/CalendarSettings.swift, NC/{SettingsNeeds,SettingsFind}.swift
 import XCTest
 
-/// Settings as the laptop's page of Dec 23 2026: what needs him with its press, or one line when all is well, then the sections in
-/// their groups (beside the open one on the iPad, each on a page on the iPhone). The facts are made up (`-NexusTestSettings
-/// needs|well`). Screenshots are "settings-look-…" (iPad) and "phone-settings-look-…" (iPhone).
+/// Settings as the laptop's page of Dec 28 2026: Needs you first in the list, only while something does, and what is open beside the
+/// list on the iPad, on a page of its own on the iPhone. The facts are made up (`-NexusTestSettings needs|well|stopped`). Screenshots
+/// are "settings-look-…" (iPad) and "phone-settings-look-…" (iPhone), "…-compact-…" in Compact.
 class SettingsLookTests: XCTestCase {
     var app = XCUIApplication()
     class var forPhone: Bool { false }
@@ -29,44 +29,88 @@ class SettingsLookTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
-    func open(_ facts: String, dark: Bool = false) {
+    var needsRow: XCUIElement { app.buttons["settings-section-needs"].firstMatch }
+
+    func open(_ facts: String, dark: Bool = false, compact: Bool = false) {
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestSettings", facts] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestSettings", facts] + (dark ? ["-NexusTestDark"] : []) + (compact ? ["-NexusTestLayoutCompact"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 15) { sample.tap() }
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 30), "Today isn't up")
-        XCTAssertTrue(app.goStraight(to: "settings", until: el("settings-line")), "Settings didn't open on how things stand")
+        XCTAssertTrue(app.goStraight(to: "settings", until: app.scrollViews["settings-parts"].firstMatch), "Settings didn't open")
         sleep(1)
+    }
+
+    func title(_ name: String, _ why: String) {
+        let t = app.staticTexts.matching(NSPredicate(format: "identifier == 'settings-title' AND label == %@", name)).firstMatch
+        XCTAssertTrue(t.waitForExistence(timeout: 8), why)
+    }
+
+    /// Needs you: open already beside the iPad's list, the first row's page on the iPhone.
+    func openNeeds() {
+        XCTAssertTrue(needsRow.waitForExistence(timeout: 8), "the list has no Needs you")
+        XCTAssertEqual(needsRow.value as? String, "3", "the count on Needs you")
+        if phone { needsRow.tap() } else { XCTAssertTrue(needsRow.isSelected, "Settings didn't open on Needs you") }
+        title("Needs you", "Needs you isn't open")
     }
 
     func needs(dark: Bool) {
         let mode = dark ? "dark" : "light"
         open("needs", dark: dark)
-        XCTAssertEqual(el("settings-line").label, "3 things need you")
+        XCTAssertTrue(app.buttons["settings-section-sync"].firstMatch.label.contains("Needs you"), "Sync's row doesn't say it needs you")
+        if phone { shot("list-\(mode)") }
+        openNeeds()
         for id in ["notices", "conflicts", "claude"] {
             XCTAssertTrue(app.buttons["settings-fix-" + id].firstMatch.isHittable, "no press for \(id)")
         }
-        XCTAssertTrue(app.buttons["settings-section-sync"].firstMatch.label.contains("Needs you"), "Sync's row doesn't say it needs you")
         shot("needs-\(mode)")
         app.buttons["settings-fix-conflicts"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Hub address")).firstMatch.waitForExistence(timeout: 10), "See them didn't open Sync")
+        title("Sync", "See them didn't open Sync")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Hub address")).firstMatch.waitForExistence(timeout: 10), "Sync has no settings")
+        if !phone { XCTAssertTrue(needsRow.exists && !needsRow.isSelected, "Needs you left the list, or is still lit") }
         shot("sync-\(mode)")
     }
 
     func well(dark: Bool) {
         let mode = dark ? "dark" : "light"
         open("well", dark: dark)
-        XCTAssertEqual(el("settings-line").label, "All is well: calendars connected, in sync, reminders on.")
-        XCTAssertFalse(app.buttons["settings-fix-claude"].firstMatch.exists, "a press with nothing to fix")
+        XCTAssertFalse(needsRow.exists, "Needs you with nothing to fix")
+        if !phone { title("Calendar", "the first section isn't open") }
         shot("well-\(mode)")
         app.openSettingsSection("look")
         XCTAssertTrue(app.switches["settings-glass"].firstMatch.waitForExistence(timeout: 8), "Look didn't open")
+        title("Look", "Look doesn't say its name")
         shot("look-\(mode)")
         guard phone else { return }
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.openSettingsSection("about")
         XCTAssertTrue(el("settings-day-start").waitForExistence(timeout: 8), "About didn't open")
+    }
+
+    func testCompact() {
+        open("needs", dark: true, compact: true)
+        if phone { shot("compact-list-dark") }
+        openNeeds()
+        shot("compact-needs-dark")
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        app.openSettingsSection("look")
+        title("Look", "Look didn't open in Compact")
+        shot("compact-look-dark")
+    }
+
+    /// Calendars and Sync say their own need first, and each only once.
+    func testASectionSaysItsNeedFirst() {
+        open("stopped", dark: true)
+        app.openSettingsSection("calendar")
+        title("Calendar", "Calendar didn't open")
+        XCTAssertTrue(app.buttons["settings-fix-calendar"].firstMatch.waitForExistence(timeout: 8), "Calendar doesn't say what it needs")
+        shot("calendar-stopped-dark")
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        app.openSettingsSection("sync")
+        title("Sync", "Sync didn't open")
+        XCTAssertTrue(app.buttons["settings-fix-sync"].firstMatch.waitForExistence(timeout: 8), "Sync doesn't say what it needs")
+        shot("sync-stopped-dark")
     }
 
     func testNeedsLight() { needs(dark: false) }
@@ -94,7 +138,7 @@ class SettingsLookTests: XCTestCase {
         open("needs")
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
-        XCTAssertTrue(el("settings-line").exists, "the line went on turning")
+        XCTAssertTrue(needsRow.waitForExistence(timeout: 8), "Needs you went on turning")
         shot("upright")
         app.openSettingsSection("look")
         XCTAssertTrue(app.switches["settings-glass"].firstMatch.waitForExistence(timeout: 8), "Look didn't open upright")

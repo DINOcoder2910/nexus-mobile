@@ -719,6 +719,10 @@
     ],
     "links": [
      {
+      "to": "page/SettingsNeedsPage",
+      "label": "Needs you"
+     },
+     {
       "to": "screen/smartHome",
       "label": "Smart Home"
      },
@@ -1055,15 +1059,12 @@
       "label": "Brain Topic"
      },
      {
-      "to": "page/FeaturesView",
-      "label": "Features"
-     },
-     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      }
     ],
     "from": [
+     "page/ViewMapView",
      "screen/home"
     ],
     "files": [
@@ -1240,24 +1241,24 @@
     "presses": 1,
     "links": [
      {
-      "to": "page/WhatsNewView",
-      "label": "Whats New"
-     },
-     {
       "to": "page/FeaturesView",
       "label": "Features"
      },
      {
-      "to": "page/ViewMapView",
-      "label": "View Map"
-     },
-     {
-      "to": "page/FlowMapView",
-      "label": "Flow Map"
+      "to": "page/GuideTab",
+      "label": "Guide"
      },
      {
       "to": "page/GuideAtlas",
-      "label": "Guide Atlas"
+      "label": "Feature map"
+     },
+     {
+      "to": "page/ViewMapView",
+      "label": "View map"
+     },
+     {
+      "to": "page/FlowMapView",
+      "label": "Flow map"
      }
     ],
     "files": [
@@ -4669,6 +4670,34 @@
     ]
    },
    {
+    "id": "page/SettingsNeedsPage",
+    "label": "Settings › Needs you",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Needs you"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/SettingsHead.swift"
+    ]
+   },
+   {
     "id": "page/ShortcutsView",
     "label": "Settings › Shortcuts",
     "group": "Settings",
@@ -4686,7 +4715,9 @@
      }
     ],
     "from": [
+     "page/SettingsNeedsPage",
      "page/SettingsPage",
+     "page/SyncActivityView",
      "screen/settings"
     ],
     "files": [
@@ -4755,6 +4786,8 @@
      }
     ],
     "from": [
+     "page/SettingsNeedsPage",
+     "page/SyncActivityView",
      "screen/settings"
     ],
     "files": [
@@ -4893,6 +4926,16 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     }
+    ],
     "from": [
      "page/SettingsPage",
      "screen/settings"
@@ -5039,26 +5082,6 @@
     ]
    },
    {
-    "id": "page/FeaturesView",
-    "label": "Roadmap › Features",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar foot",
-     "Roadmap",
-     "Features"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/WhatsNewView",
-     "screen/guide",
-     "screen/ideas"
-    ],
-    "files": [
-     "Sources/Screens/FeaturesView.swift"
-    ]
-   },
-   {
     "id": "page/SessionsView",
     "label": "Time › Sessions",
     "group": "Opened from a page",
@@ -5137,42 +5160,76 @@
     ]
    },
    {
-    "id": "page/WhatsNewView",
-    "label": "How Nexus works › Whats New",
+    "id": "page/FeaturesView",
+    "label": "How Nexus works › Features",
     "group": "Opened from a page",
     "how": [
      "Sidebar foot",
      "How Nexus works",
-     "Whats New"
+     "Features"
+    ],
+    "presses": 1,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/FeaturesView.swift"
+    ]
+   },
+   {
+    "id": "page/GuideTab",
+    "label": "How Nexus works › Guide",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "Guide"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Guide/GuideTab.swift"
+    ]
+   },
+   {
+    "id": "page/GuideAtlas",
+    "label": "How Nexus works › Feature map",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "Feature map"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/ViewMapView",
+    "label": "How Nexus works › View map",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "View map"
     ],
     "presses": 2,
     "viaLink": true,
     "links": [
      {
-      "to": "page/FeaturesView",
-      "label": "Features"
+      "to": "screen/ideas",
+      "label": ""
      }
     ],
-    "from": [
-     "screen/claude",
-     "screen/guide",
-     "screen/history"
-    ],
-    "files": [
-     "Sources/Screens/WhatsNewView.swift"
-    ]
-   },
-   {
-    "id": "page/ViewMapView",
-    "label": "How Nexus works › View Map",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar foot",
-     "How Nexus works",
-     "View Map"
-    ],
-    "presses": 2,
-    "viaLink": true,
     "from": [
      "screen/guide"
     ],
@@ -5182,12 +5239,12 @@
    },
    {
     "id": "page/FlowMapView",
-    "label": "How Nexus works › Flow Map",
+    "label": "How Nexus works › Flow map",
     "group": "Opened from a page",
     "how": [
      "Sidebar foot",
      "How Nexus works",
-     "Flow Map"
+     "Flow map"
     ],
     "presses": 2,
     "viaLink": true,
@@ -5196,24 +5253,6 @@
     ],
     "files": [
      "Sources/Screens/FlowMapView.swift"
-    ]
-   },
-   {
-    "id": "page/GuideAtlas",
-    "label": "How Nexus works › Guide Atlas",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar foot",
-     "How Nexus works",
-     "Guide Atlas"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/guide"
-    ],
-    "files": [
-     "Sources/Screens/GuideView.swift"
     ]
    },
    {
@@ -5271,6 +5310,25 @@
     ],
     "files": [
      "Sources/Screens/ZipView.swift"
+    ]
+   },
+   {
+    "id": "page/WhatsNewView",
+    "label": "Claude › Whats New",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "History",
+     "Whats New"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/claude",
+     "screen/history"
+    ],
+    "files": [
+     "Sources/Screens/WhatsNewView.swift"
     ]
    },
    {
@@ -7893,6 +7951,10 @@
     ],
     "links": [
      {
+      "to": "page/SettingsNeedsPage",
+      "label": "Needs you"
+     },
+     {
       "to": "screen/smartHome",
       "label": "Smart Home"
      },
@@ -8230,15 +8292,12 @@
       "label": "Brain Topic"
      },
      {
-      "to": "page/FeaturesView",
-      "label": "Features"
-     },
-     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      }
     ],
     "from": [
+     "page/ViewMapView",
      "screen/home"
     ],
     "files": [
@@ -8418,24 +8477,24 @@
     "presses": 2,
     "links": [
      {
-      "to": "page/WhatsNewView",
-      "label": "Whats New"
-     },
-     {
       "to": "page/FeaturesView",
       "label": "Features"
      },
      {
-      "to": "page/ViewMapView",
-      "label": "View Map"
-     },
-     {
-      "to": "page/FlowMapView",
-      "label": "Flow Map"
+      "to": "page/GuideTab",
+      "label": "Guide"
      },
      {
       "to": "page/GuideAtlas",
-      "label": "Guide Atlas"
+      "label": "Feature map"
+     },
+     {
+      "to": "page/ViewMapView",
+      "label": "View map"
+     },
+     {
+      "to": "page/FlowMapView",
+      "label": "Flow map"
      }
     ],
     "files": [
@@ -11875,6 +11934,35 @@
     ]
    },
    {
+    "id": "page/SettingsNeedsPage",
+    "label": "Settings › Needs you",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Needs you"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/SettingsHead.swift"
+    ]
+   },
+   {
     "id": "page/ShortcutsView",
     "label": "Settings › Shortcuts",
     "group": "Settings",
@@ -11893,7 +11981,9 @@
      }
     ],
     "from": [
+     "page/SettingsNeedsPage",
      "page/SettingsPage",
+     "page/SyncActivityView",
      "screen/settings"
     ],
     "files": [
@@ -11963,6 +12053,8 @@
      }
     ],
     "from": [
+     "page/SettingsNeedsPage",
+     "page/SyncActivityView",
      "screen/settings"
     ],
     "files": [
@@ -12108,6 +12200,16 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     }
+    ],
     "from": [
      "page/SettingsPage",
      "screen/settings"
@@ -12256,27 +12358,6 @@
     ]
    },
    {
-    "id": "page/FeaturesView",
-    "label": "Roadmap › Features",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Roadmap",
-     "Features"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/WhatsNewView",
-     "screen/guide",
-     "screen/ideas"
-    ],
-    "files": [
-     "Sources/Screens/FeaturesView.swift"
-    ]
-   },
-   {
     "id": "page/SessionsView",
     "label": "Time › Sessions",
     "group": "Opened from a page",
@@ -12359,44 +12440,80 @@
     ]
    },
    {
-    "id": "page/WhatsNewView",
-    "label": "How Nexus works › Whats New",
+    "id": "page/FeaturesView",
+    "label": "How Nexus works › Features",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Go",
      "How Nexus works",
-     "Whats New"
+     "Features"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/FeaturesView.swift"
+    ]
+   },
+   {
+    "id": "page/GuideTab",
+    "label": "How Nexus works › Guide",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "How Nexus works",
+     "Guide"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Guide/GuideTab.swift"
+    ]
+   },
+   {
+    "id": "page/GuideAtlas",
+    "label": "How Nexus works › Feature map",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "How Nexus works",
+     "Feature map"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/ViewMapView",
+    "label": "How Nexus works › View map",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "How Nexus works",
+     "View map"
     ],
     "presses": 3,
     "viaLink": true,
     "links": [
      {
-      "to": "page/FeaturesView",
-      "label": "Features"
+      "to": "screen/ideas",
+      "label": ""
      }
     ],
-    "from": [
-     "screen/claude",
-     "screen/guide",
-     "screen/history"
-    ],
-    "files": [
-     "Sources/Screens/WhatsNewView.swift"
-    ]
-   },
-   {
-    "id": "page/ViewMapView",
-    "label": "How Nexus works › View Map",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "How Nexus works",
-     "View Map"
-    ],
-    "presses": 3,
-    "viaLink": true,
     "from": [
      "screen/guide"
     ],
@@ -12406,13 +12523,13 @@
    },
    {
     "id": "page/FlowMapView",
-    "label": "How Nexus works › Flow Map",
+    "label": "How Nexus works › Flow map",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Go",
      "How Nexus works",
-     "Flow Map"
+     "Flow map"
     ],
     "presses": 3,
     "viaLink": true,
@@ -12421,25 +12538,6 @@
     ],
     "files": [
      "Sources/Screens/FlowMapView.swift"
-    ]
-   },
-   {
-    "id": "page/GuideAtlas",
-    "label": "How Nexus works › Guide Atlas",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "How Nexus works",
-     "Guide Atlas"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/guide"
-    ],
-    "files": [
-     "Sources/Screens/GuideView.swift"
     ]
    },
    {
@@ -12500,6 +12598,26 @@
     ],
     "files": [
      "Sources/Screens/ZipView.swift"
+    ]
+   },
+   {
+    "id": "page/WhatsNewView",
+    "label": "Claude › Whats New",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Claude",
+     "Whats New"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/claude",
+     "screen/history"
+    ],
+    "files": [
+     "Sources/Screens/WhatsNewView.swift"
     ]
    },
    {

@@ -1,16 +1,17 @@
 import SwiftUI
+import NexusCore
 
 /// How Nexus works › View map › Picture (Dec 11 2026, his "a more visual view of it please, in addition to this"; the laptop's
 /// nexus desktop/src/screens/ViewMapPicture.tsx): the same map drawn as a tree. The sidebar (or the tab bar) on the left, each
 /// press one column to the right, a line from each screen to the screens it opens; a box's colour is how deep it is (one press
-/// in the accent, three or more orange), a gear marks Settings. Tap a box: its way in lights up from the left, and dashed lines
-/// go to where its buttons lead. The list (ViewMapView) stays as it was.
+/// in the accent, three or more amber), a gear marks Settings. Tap a box: its way in lights up from the left, dashed lines go to
+/// where its buttons lead, and the side (ViewMapView's) says the rest.
 struct PicNode: Identifiable {
     let key: String
     let label: String
     let depth: Int
     let parent: String?
-    var screens: [ViewMapView.MapScreen]
+    var screens: [ViewMap.Screen]
     var kids: [String]
     var x: CGFloat
     var y: CGFloat
@@ -20,21 +21,20 @@ struct PicNode: Identifiable {
 /// the tree: one box per step of a screen's way in (a step no screen sits at, such as "More", is a plain label), its column the
 /// presses to it, the boxes stacked in the order the map lists them, each parent level with its first child
 struct PicLayout {
-    static let boxW: CGFloat = 168
-    static let boxH: CGFloat = 26
-    static let col: CGFloat = 206
-    static let row: CGFloat = 32
+    let boxW: CGFloat, boxH: CGFloat, col: CGFloat, row: CGFloat
     static let rootGap: CGFloat = 18
     static let pad: CGFloat = 10
 
     var nodes: [String: PicNode] = [:]
     var order: [String] = []
     var keyOf: [String: String] = [:]
-    var loose: [ViewMapView.MapScreen] = []
+    var loose: [ViewMap.Screen] = []
     var width: CGFloat = 0
     var height: CGFloat = 0
 
-    init(_ list: [ViewMapView.MapScreen]) {
+    /// `text`: how much larger than usual his text is
+    init(_ list: [ViewMap.Screen], text: CGFloat) {
+        (boxW, boxH, col, row) = (168 * text, 28 * text, 168 * text + 38, 28 * text + 7)
         for s in list {
             if s.how.isEmpty { loose.append(s); continue }
             let key: String = ensure(s.how)
@@ -47,8 +47,8 @@ struct PicLayout {
             place(key, &y, &deepest)
             y += Self.rootGap
         }
-        width = Self.pad * 2 + CGFloat(deepest) * Self.col + Self.boxW
-        height = max(y, Self.row) + Self.pad
+        width = Self.pad * 2 + CGFloat(deepest) * col + boxW
+        height = max(y, row) + Self.pad
     }
 
     private mutating func ensure(_ how: [String]) -> String {
@@ -66,11 +66,11 @@ struct PicLayout {
     private mutating func place(_ key: String, _ y: inout CGFloat, _ deepest: inout Int) {
         guard let n = nodes[key] else { return }
         deepest = max(deepest, n.depth)
-        let x: CGFloat = Self.pad + CGFloat(n.depth) * Self.col
+        let x: CGFloat = Self.pad + CGFloat(n.depth) * col
         nodes[key]?.x = x
         if n.kids.isEmpty {
             nodes[key]?.y = y
-            y += Self.row
+            y += row
             return
         }
         for k in n.kids { place(k, &y, &deepest) }
@@ -93,63 +93,72 @@ struct PicLayout {
 }
 
 struct ViewMapPicture: View {
-    let list: [ViewMapView.MapScreen]
+    let list: [ViewMap.Screen]
     let device: String
-    let match: (ViewMapView.MapScreen) -> Bool
-    let toList: (String) -> Void
+    /// what the filter and the find leave: the rest is dimmed
+    let shown: Set<String>
+    let lit: String?
+    let tap: (String) -> Void
 
-    @State private var lit: String?
+    @Environment(\.space) private var space
+    @ScaledMetric(relativeTo: .caption) private var text: CGFloat = 1
     @State private var zoom: CGFloat = 1
 
-    private var lay: PicLayout { PicLayout(list) }
-
     var body: some View {
-        let layout: PicLayout = lay
+        let layout = PicLayout(list, text: text)
         VStack(alignment: .leading, spacing: 8) {
             keyRow
-            if let id = lit, let s = list.first(where: { $0.id == id }) { card(s, layout) }
             ScrollViewReader { proxy in
                 ScrollView([.horizontal, .vertical]) {
                     canvas(layout)
                         .frame(width: layout.width * zoom, height: layout.height * zoom, alignment: .topLeading)
                 }
                 .accessibilityIdentifier("vm-pic-scroll")
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.07)))
+                .kitSurface()
+                .clipShape(RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
                 .onChange(of: lit) { _, id in
-                    guard let id = id, let key = layout.keyOf[id] else { return }
-                    withAnimation { proxy.scrollTo(key, anchor: .center) }
+                    guard let id, let key = layout.keyOf[id] else { return }
+                    withAnimation(Kit.snap) { proxy.scrollTo(key, anchor: .center) }
                 }
             }
             if !layout.loose.isEmpty { looseRow(layout) }
         }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 8)
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, 8)
     }
 
     private var keyRow: some View {
-        HStack(spacing: 12) {
-            swatch(Color.accentColor.opacity(0.16), "1 press")
-            swatch(Color.secondary.opacity(0.12), "2")
-            swatch(Color.orange.opacity(0.2), "3 or more")
-            Label("Settings", systemImage: "gearshape").font(.nx(.caption)).foregroundStyle(.secondary)
-            Text("- - a button that leads there").font(.nx(.caption)).foregroundStyle(Color.accentColor)
-            Spacer(minLength: 4)
-            Button { zoom = max(0.5, zoom - 0.1) } label: { Image(systemName: "minus.magnifyingglass") }
-                .accessibilityIdentifier("vm-pic-out")
-            Button { zoom = min(1.4, zoom + 0.1) } label: { Image(systemName: "plus.magnifyingglass") }
-                .accessibilityIdentifier("vm-pic-in")
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    swatch(Kit.accentWash, "1 press")
+                    swatch(Kit.page, "2")
+                    swatch(Kit.warnWash, "3 or more")
+                    HStack(spacing: 4) { Image(systemName: "gearshape"); Text("in Settings") }
+                    HStack(spacing: 4) { Text("- -").foregroundStyle(Theme.accent); Text("a button that leads there") }
+                }
+                .font(.nx(.caption)).foregroundStyle(Kit.muted)
+            }
+            zoomer("minus.magnifyingglass", "Smaller", "vm-pic-out") { zoom = max(0.5, zoom - 0.1) }
+            zoomer("plus.magnifyingglass", "Larger", "vm-pic-in") { zoom = min(1.4, zoom + 0.1) }
         }
-        .buttonStyle(.borderless)
+    }
+
+    private func zoomer(_ icon: String, _ name: String, _ id: String, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) { Image(systemName: icon).foregroundStyle(Kit.muted).frame(minWidth: space.tap, minHeight: space.tap).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(name)
+            .accessibilityIdentifier(id)
     }
 
     private func swatch(_ fill: Color, _ words: String) -> some View {
         HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 3).fill(fill).frame(width: 14, height: 10)
-            Text(words).font(.nx(.caption)).foregroundStyle(.secondary)
+            RoundedRectangle(cornerRadius: 3).fill(fill).stroke(Kit.line, lineWidth: 1).frame(width: 14, height: 10)
+            Text(words)
         }
     }
 
-    private func leads(_ s: ViewMapView.MapScreen, _ layout: PicLayout) -> [(label: String, key: String)] {
+    private func leads(_ s: ViewMap.Screen, _ layout: PicLayout) -> [(label: String, key: String)] {
         var out: [(label: String, key: String)] = []
         let own: String? = layout.keyOf[s.id]
         for l in s.links {
@@ -160,66 +169,28 @@ struct ViewMapPicture: View {
         return out
     }
 
-    private func pressWords(_ n: Int?) -> String {
-        guard let n = n else { return "no button" }
-        return n == 1 ? "1 press" : "\(n) presses"
-    }
-
-    @ViewBuilder private func card(_ s: ViewMapView.MapScreen, _ layout: PicLayout) -> some View {
-        let ways: [(label: String, key: String)] = leads(s, layout)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(s.label).font(.nx(.body, .semibold))
-                Spacer(minLength: 4)
-                Button("In the list") { toList(s.id) }.accessibilityIdentifier("vm-pic-tolist")
-                Button { lit = nil } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
-            }
-            Text("\(s.how.joined(separator: " › ")) · \(pressWords(s.presses))").font(.nx(.caption)).foregroundStyle(.secondary)
-            if !ways.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        Text("Its buttons lead to").font(.nx(.caption, .semibold))
-                        ForEach(Array(ways.enumerated()), id: \.offset) { _, w in
-                            Button { lit = layout.nodes[w.key]?.screens.first?.id } label: {
-                                Text(w.label.isEmpty ? (layout.nodes[w.key]?.label ?? "") : "\(w.label) › \(layout.nodes[w.key]?.label ?? "")")
-                                    .font(.nx(.caption))
-                                    .padding(.horizontal, 8).padding(.vertical, 3)
-                                    .background(Capsule().fill(Color.secondary.opacity(0.12)))
-                            }
-                            .accessibilityIdentifier("vm-pic-lead")
-                        }
-                    }
-                }
-            }
-        }
-        .buttonStyle(.borderless)
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Kit.rests))
-        .accessibilityElement(children: .contain)
-    }
-
     private func hit(_ n: PicNode, _ layout: PicLayout) -> Bool {
         if n.screens.isEmpty {
             for k in n.kids { if let c = layout.nodes[k], hit(c, layout) { return true } }
             return false
         }
-        return n.screens.contains(where: match)
+        return n.screens.contains { shown.contains($0.id) }
     }
 
     private func fill(_ n: PicNode, on: Bool) -> Color {
-        if on { return Color.accentColor }
+        if on { return Theme.accent }
         guard let s = n.screens.first else { return Color.clear }
         let p: Int = s.presses ?? n.depth
-        if p >= 3 { return Color.orange.opacity(0.2) }
-        if p <= 1 { return Color.accentColor.opacity(0.16) }
+        if p >= 3 { return Kit.warnWash }
+        if p <= 1 { return Kit.accentWash }
         return Kit.page
     }
 
-    private func curve(_ a: PicNode, _ b: PicNode) -> Path {
-        let x1: CGFloat = a.x + PicLayout.boxW
-        let y1: CGFloat = a.y + PicLayout.boxH / 2
+    private func curve(_ a: PicNode, _ b: PicNode, _ layout: PicLayout) -> Path {
+        let x1: CGFloat = a.x + layout.boxW
+        let y1: CGFloat = a.y + layout.boxH / 2
         let x2: CGFloat = b.x
-        let y2: CGFloat = b.y + PicLayout.boxH / 2
+        let y2: CGFloat = b.y + layout.boxH / 2
         let m: CGFloat = (x1 + x2) / 2
         var p = Path()
         p.move(to: CGPoint(x: x1, y: y1))
@@ -228,12 +199,12 @@ struct ViewMapPicture: View {
     }
 
     /// a button's line: out of the box's right side, into the target's left (or its right when the target is further left)
-    private func leap(_ a: PicNode, _ b: PicNode) -> Path {
-        let x1: CGFloat = a.x + PicLayout.boxW
-        let y1: CGFloat = a.y + PicLayout.boxH / 2
+    private func leap(_ a: PicNode, _ b: PicNode, _ layout: PicLayout) -> Path {
+        let x1: CGFloat = a.x + layout.boxW
+        let y1: CGFloat = a.y + layout.boxH / 2
         let back: Bool = b.x <= a.x
-        let x2: CGFloat = back ? b.x + PicLayout.boxW : b.x
-        let y2: CGFloat = b.y + PicLayout.boxH / 2
+        let x2: CGFloat = back ? b.x + layout.boxW : b.x
+        let y2: CGFloat = b.y + layout.boxH / 2
         let bend: CGFloat = back ? max(60, (a.x - b.x) / 3 + 60) : (x2 - x1) / 2
         let c2x: CGFloat = back ? x2 + bend : x2 - bend
         var p = Path()
@@ -245,7 +216,7 @@ struct ViewMapPicture: View {
     @ViewBuilder private func canvas(_ layout: PicLayout) -> some View {
         let litKey: String? = lit.flatMap { layout.keyOf[$0] }
         let lane: Set<String> = Set(litKey.map { layout.wayIn($0) } ?? [])
-        let picked: ViewMapView.MapScreen? = lit.flatMap { id in list.first(where: { $0.id == id }) }
+        let picked: ViewMap.Screen? = lit.flatMap { id in list.first(where: { $0.id == id }) }
         let ways: [(label: String, key: String)] = picked.map { leads($0, layout) } ?? []
         let led: Set<String> = Set(ways.map { $0.key })
         ZStack(alignment: .topLeading) {
@@ -254,13 +225,13 @@ struct ViewMapPicture: View {
                     guard let n = layout.nodes[key], let pk = n.parent, let p = layout.nodes[pk] else { continue }
                     let on: Bool = lane.contains(key) && lane.contains(pk)
                     let dim: Bool = !hit(n, layout)
-                    let tone: Color = on ? Color.accentColor : Color.secondary.opacity(dim ? 0.12 : 0.35)
-                    ctx.stroke(curve(p, n), with: .color(tone), lineWidth: on ? 2.2 : 1.1)
+                    let tone: Color = on ? Theme.accent : Kit.muted.opacity(dim ? 0.12 : 0.35)
+                    ctx.stroke(curve(p, n, layout), with: .color(tone), lineWidth: on ? 2.2 : 1.1)
                 }
                 if let k = litKey, let a = layout.nodes[k] {
                     for w in ways {
                         guard let b = layout.nodes[w.key] else { continue }
-                        ctx.stroke(leap(a, b), with: .color(Color.accentColor.opacity(0.85)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        ctx.stroke(leap(a, b, layout), with: .color(Theme.accent.opacity(0.85)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                     }
                 }
             }
@@ -274,21 +245,21 @@ struct ViewMapPicture: View {
     }
 
     @ViewBuilder private func box(_ n: PicNode, _ layout: PicLayout, on: Bool, lane: Bool, led: Bool) -> some View {
-        let s: ViewMapView.MapScreen? = n.screens.first
+        let s: ViewMap.Screen? = n.screens.first
         let dim: Bool = !hit(n, layout)
-        let ring: Color = (lane || led) ? Color.accentColor : Color.secondary.opacity(s == nil ? 0 : 0.3)
-        let ink: Color = on ? Color.white : (s == nil ? Color.secondary : Color.primary)
+        let ring: Color = (lane || led) ? Theme.accent : s == nil ? Color.clear : Kit.line
+        let ink: Color = on ? Kit.onAccent : s == nil ? Kit.muted : Kit.ink
         let weight: Font.Weight = s == nil ? .semibold : .regular
         let ringWidth: CGFloat = (lane || led) ? 1.5 : 1
-        Button { if let s = s { lit = (lit == s.id) ? nil : s.id } } label: {
+        Button { if let s { tap(s.id) } } label: {
             HStack(spacing: 4) {
-                if s?.group == "Settings" { Image(systemName: "gearshape").font(.caption2) }
+                if s?.group == "Settings" { Image(systemName: "gearshape").font(.nx(.caption2)) }
                 Text(n.label).font(.nx(.caption, weight)).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
-                if n.screens.count > 1 { Text("\(n.screens.count)").font(.nx(.caption2)).foregroundStyle(.tertiary) }
+                if n.screens.count > 1 { Text("\(n.screens.count)").font(.nx(.caption2)).foregroundStyle(on ? Kit.onAccent : Kit.muted) }
             }
             .padding(.horizontal, 8)
-            .frame(width: PicLayout.boxW, height: PicLayout.boxH)
+            .frame(width: layout.boxW, height: layout.boxH)
             .foregroundStyle(ink)
             .background(RoundedRectangle(cornerRadius: 7).fill(fill(n, on: on)))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(ring, lineWidth: ringWidth))
@@ -304,18 +275,24 @@ struct ViewMapPicture: View {
     }
 
     private func looseRow(_ layout: PicLayout) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("No button to it: \(device == "laptop" ? "Ctrl K" : "Go anywhere") or a link inside a page only").font(.nx(.caption, .semibold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            Text("No button to it: \(device == "laptop" ? "Ctrl K" : "Go anywhere") or a link inside a page").font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                LazyHStack(spacing: 14) {
                     ForEach(layout.loose) { s in
-                        Button(s.label) { toList(s.id) }
-                            .font(.nx(.caption))
-                            .opacity(match(s) ? 1 : 0.35)
+                        Button { tap(s.id) } label: {
+                            Text(s.label).font(.nx(.footnote)).foregroundStyle(lit == s.id ? Theme.accent : Kit.ink)
+                                .frame(minHeight: space.tap).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .opacity(shown.contains(s.id) ? 1 : 0.35)
+                        .accessibilityIdentifier("vm-loose")
                     }
                 }
+                // (the iPhone's + and the iPad's feedback button float over this corner)
+                .padding(.trailing, 80)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.borderless)
     }
 }

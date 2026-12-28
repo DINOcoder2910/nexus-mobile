@@ -177,6 +177,19 @@ public enum SettingsNeeds {
         return good.isEmpty ? "All is well." : "All is well: \(good.joined(separator: ", "))."
     }
 
+    /// What a section's own page says first, before its settings: Calendars and Sync. What Sync asks in a block of its own there (how to
+    /// start, deletions held, a missing folder, both versions of a file) is left to that block, so nothing is said twice.
+    public static func first(on section: String, _ f: Facts, needs: [Need]) -> [Need] {
+        let ids: Set<String>
+        switch (section, f.sync) {
+        case ("calendar", _): ids = ["calendar"]
+        case ("sync", .choose), ("sync", .held), ("sync", .noFolder): ids = ["claude"]
+        case ("sync", _): ids = ["sync", "claude"]
+        default: return []
+        }
+        return needs.filter { $0.section == section && ids.contains($0.id) }
+    }
+
     /// The word on a section's row.
     public struct Mark: Equatable, Sendable {
         public let word: String
@@ -228,9 +241,30 @@ public enum SettingsGroups {
         }
     }
 
-    /// The section open beside the list to start: the first that needs him, else the first there is. `apart` are those that open a
-    /// screen of their own.
-    public static func start(_ needs: [SettingsNeeds.Need], apart: Set<String>) -> String {
-        needs.first { !apart.contains($0.section) }?.section ?? all[0].keys[0]
+    /// The list's first row while something needs him, a page like the sections.
+    public static let needsYou = "needs"
+
+    /// What is open beside the list to start: Needs you when something does, else the first section.
+    public static func start(_ needs: [SettingsNeeds.Need]) -> String { needs.isEmpty ? all[0].keys[0] : needsYou }
+
+    /// The line under an open section's name: where it shows or what it is for. Nil where the name says it.
+    public static func about(_ key: String, device: String) -> String? {
+        switch key {
+        case "calendar": return "Shows in Today, Planner and Calendar"
+        case "reminders": return "What this \(device) tells you, and when"
+        case "live": return "Shows on the Lock Screen"
+        case "widgets": return "Shows on the Home Screen"
+        case "sync": return "Keeps this \(device) the same as the laptop"
+        case "laptop": return "Reach the laptop from this \(device)"
+        case "share": return "Send things to Nexus from other apps"
+        case "claude": return "For every Claude feature on this \(device)"
+        case "chat": return "Shows in Claude"
+        case "tutor": return "The voices that read to you"
+        case "recordings": return "Shows while a class or meeting records"
+        case "look": return "How Nexus looks on this \(device)"
+        case "notes": return "Shows in boards"
+        case "folder": return "Where your files are on this \(device)"
+        default: return nil
+        }
     }
 }

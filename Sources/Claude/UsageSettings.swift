@@ -61,7 +61,7 @@ struct UsageSettings: View {
             NavigationLink { TokenUseView() } label: { Label("Where every token went", systemImage: "gauge.with.dots.needle.33percent") }
                 .accessibilityIdentifier("usage.tokens")
         } header: {
-            Text("Usage")
+            SettingsHeading("Usage", key: "usage")
         } footer: {
             Text("API credits count Nexus's replies through your key on the laptop, iPad and iPhone together, at Anthropic's prices. Other programs using the same key aren't counted.")
         }
