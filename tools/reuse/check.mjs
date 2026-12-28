@@ -48,6 +48,7 @@ const RULES = [
       'Sources/Applications/ApplicationsView.swift': 'an application\'s essay, written or not: no task',
       'Sources/Common/TaskDetailView.swift': 'the opened task itself, its title typed into beside the ring',
       'Sources/Calendar/CalendarGrids.swift': 'a task as a block of the calendar\'s day, 13 points high beside the events',
+      'Sources/Screens/EveningParts.swift': 'the evening\'s task with where it goes when the day closes, the laptop\'s SlipRow with DayChoice',
       'Sources/Screens/DoneSky.swift': 'the evening\'s one task at a time, large, with its own buttons under it',
       'Sources/Screens/PlannerParts.swift': 'the Planner\'s chip of a task and of a repeat\'s day, one narrow line in a day\'s column',
       'Sources/Screens/WeekGoalsRow.swift': 'a goal of the week, a line of words: no task',

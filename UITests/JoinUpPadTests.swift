@@ -77,7 +77,7 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(el("shutdown-open-list").exists, "no Still open from today")
         XCTAssertTrue(el("shutdown-tomorrow").exists, "no Tomorrow at a glance")
         XCTAssertTrue(el("shutdown-mind").exists, "no On your mind")
-        XCTAssertTrue(el("shutdown-close").exists, "no Shut down")
+        XCTAssertTrue(el("shutdown-close").exists, "no Close the day on the sky")
         shot("join-close-the-day")
         app.buttons["Not yet"].firstMatch.tap()
         sleep(1)

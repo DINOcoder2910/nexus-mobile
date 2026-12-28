@@ -1,27 +1,32 @@
 import NexusCore
 import SwiftUI
 
-/// The evening shutdown on the iPad and iPhone (Dec 4 2026; a sky since Dec 23, the laptop's Shutdown.tsx): the day is Home's sky with
-/// the sun low and each thing done a star on its path, their names under it. Shut down turns it to night, closes the day on this
-/// device and, unless he unticks it, moves what is still open to tomorrow (never what is due today). Under it: what is on his mind,
-/// the check-in (EveningCheckIn.swift), what is still open, tomorrow, and a line on the week. It opens from the evening strip on Today
-/// and Home, Today's Tomorrow card and Go anywhere. The rules are NexusCore's DoneStars.swift and ShutdownCarry.swift.
+/// The evening shutdown on the iPad and iPhone (Dec 4 2026; a sky since Dec 23, choices since Dec 28; the laptop's Shutdown.tsx). The
+/// sky is the head: what was done as stars, Talk it through, Close the day and a box for what is on his mind. Under it what is still
+/// open and what is left from earlier days, each with Today, Tomorrow or Pick already set to a good guess, beside tomorrow in its
+/// order and what was done; one under the other where it is narrow. Nothing moves until Close the day, which puts each where it stands
+/// and closes the day on this device; one Undo takes all of it back. It opens from the evening strip on Today and Home, Today's
+/// Tomorrow card and Go anywhere. The parts are EveningParts.swift; the rules NexusCore's EveningPlan.swift, DoneStars.swift and
+/// ShutdownCarry.swift.
 struct EveningShutdownSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var cal
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.space) private var space
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var width: CGFloat = 0
-    /// Shut down moves what's still open to tomorrow in the same press (on by default), as the laptop's
-    @State private var carry = true
     @State private var mind = ""
     @State private var kept: [String] = []
-    @State private var moved: [Moved] = []
     @State private var reviewing = false
     @State private var opened: TaskOver?
+    @State private var talk = 0
+    @State private var talked = false
 
-    /// A task moved to tomorrow from here, and the day it left (nil: none), for Undo.
-    struct Moved { let id: String; let from: String? }
+    /// from this width tomorrow stands beside what is open
+    private static let twoColumns: CGFloat = 760
+    private static let checkIn = "evening-check-in"
+
+    private var evening: EveningChoices { EveningChoices.shared }
 
     /// The evening line on Today's Tomorrow card shows from 9 pm until the day is closed here.
     @MainActor static func due(today: String, now: Date = Date()) -> Bool {
@@ -29,23 +34,20 @@ struct EveningShutdownSheet: View {
     }
 
     var body: some View {
-        let e = Evening(store: store, cal: cal)
+        let e = Evening(store: store, cal: cal, choices: evening.choices)
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    EveningSky(e: e, width: width, carry: $carry, moved: moved.count, shut: { shutDown(e) }, reopen: reopen, undo: undo, open: open)
-                    onYourMind
-                    EveningCheckIn(day: e.today, left: e.left.map(\.text))
-                    stillOpen(e)
-                    if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard(title: "Still waiting from today", leaving: { dismiss() }) }
-                    EveningTomorrow(e: e, open: open)
-                    if let w = e.week {
-                        Text("This week so far: \(w)").font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                            .accessibilityIdentifier("shutdown-week")
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        sky(e)
+                        EveningCheckIn(day: e.today, left: e.left.map(\.task.text), begun: talk, onHad: { talked = $0 })
+                            .padding(.horizontal, space.colPad)
+                            .id(Self.checkIn)
+                        columns(e)
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .padding(Device.isPhone ? 16 : 24)
+                .onChange(of: talk) { withAnimation(still ? nil : Kit.spring) { proxy.scrollTo(Self.checkIn, anchor: .center) } }
             }
             .background(Kit.page)
             // the sky says it in large: the bar keeps the name for VoiceOver and shows only its buttons
@@ -55,7 +57,11 @@ struct EveningShutdownSheet: View {
             .sheet(isPresented: $reviewing) { WeeklyReviewSheet(leaving: { dismiss() }) }
             .sheet(item: $opened) { t in TaskDetailView(taskId: t.id) }
         }
+        .modifier(SheetUndoBar(covered: opened != nil))
         .task { await AlsoUpNextLibrary.shared.load(store) }
+        .task(id: e.wantFits) { await evening.findRoom(e.wantFits, store: store) }
+        .onAppear { evening.begin(store) }
+        .onChange(of: store.today) { evening.begin(store) }
         .skySheet()
     }
 
@@ -71,60 +77,137 @@ struct EveningShutdownSheet: View {
 
     private func open(_ id: String) { if store.task(id) != nil { opened = TaskOver(id: id) } }
 
+    private func sky(_ e: Evening) -> some View {
+        EveningSky(e: e, width: width, talked: talked, moved: evening.record.said(today: e.today), talk: { talk += 1 }, close: { close(e) },
+                   reopen: reopen, undo: undo) {
+            EveningMind(text: $mind, kept: kept, stacked: width < 500, keep: keep)
+        }
+    }
+
+    // MARK: the columns
+
+    @ViewBuilder
+    private func columns(_ e: Evening) -> some View {
+        if width >= Self.twoColumns {
+            let left: CGFloat = (width * 0.57).rounded()
+            HStack(alignment: .top, spacing: 0) {
+                openColumn(e, width: left).frame(width: left)
+                dayColumn(e).frame(maxWidth: .infinity)
+            }
+            .overlay(alignment: .topLeading) {
+                Rectangle().fill(Kit.line).frame(width: 1).offset(x: left).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        } else {
+            openColumn(e, width: width)
+            dayColumn(e)
+        }
+    }
+
+    private func openColumn(_ e: Evening, width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: space.partGap) {
+            if !e.closed, let said = evening.record.said(today: e.today) { MovedLine(said: said, ink: Kit.ink, undo: undo) }
+            if e.left.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionHead(title: "Still open")
+                    Text("Everything you planned for today is done or moved.").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                part("Still open", e.left, earlier: false, e, width: width)
+            }
+            if !e.slipped.isEmpty { part("From earlier days", e.slipped, earlier: true, e, width: width) }
+            if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard(title: "Still waiting from today", leaving: { dismiss() }) }
+        }
+        .padding(.horizontal, space.colPad).padding(.vertical, space.partGap)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("shutdown-open-list")
+    }
+
+    private func part(_ title: String, _ rows: [EveningPlan.Row], earlier: Bool, _ e: Evening, width: CGFloat) -> some View {
+        let bulk: EveningPlan.Bulk? = e.closed || e.readOnly ? nil : EveningPlan.bulk(rows, earlier: earlier, choices: evening.choices, today: e.today)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 8) {
+                SectionHead(title: title, note: "\(rows.count)")
+                Spacer(minLength: 8)
+                if let bulk {
+                    Button { evening.choices.set(bulk.rows, bulk.put) } label: { Text(bulk.words).foregroundStyle(Kit.muted).frame(minHeight: space.tap) }
+                        .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                        .accessibilityLabel("\(title): \(bulk.words)")
+                        .accessibilityIdentifier(earlier ? "shutdown-earlier-all" : "shutdown-today-all")
+                }
+            }
+            .frame(minHeight: space.tap)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
+                    if i > 0 { Divider().padding(.leading, 34) }
+                    EveningRow(row: r, today: e.today, put: e.put(r, evening.choices), beside: width >= 540, readOnly: e.readOnly,
+                               onPut: { put(r, $0, e) }, open: open)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(earlier ? "shutdown-earlier" : "shutdown-today")
+    }
+
+    private func dayColumn(_ e: Evening) -> some View {
+        VStack(alignment: .leading, spacing: space.partGap) {
+            EveningTomorrow(e: e, open: open)
+            VStack(alignment: .leading, spacing: 6) {
+                SectionHead(title: "Done today", note: e.done.isEmpty ? nil : "\(e.done.count)").frame(minHeight: space.tap)
+                if e.done.isEmpty {
+                    Text(DoneStars.nothing(week: e.weekDone)).font(.nx(.callout)).foregroundStyle(Kit.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("shutdown-none")
+                } else {
+                    DoneNames(items: e.done, ink: Kit.ink, open: open)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("shutdown-done")
+            if let w = e.week {
+                Text("This week so far: \(w)").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("shutdown-week")
+            }
+        }
+        .padding(.horizontal, space.colPad).padding(.vertical, space.partGap)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     // MARK: closing the day
 
-    private func shutDown(_ e: Evening) {
+    /// A choice: kept until the day closes, or once it is closed done at once.
+    private func put(_ r: EveningPlan.Row, _ put: DayPut, _ e: Evening) {
+        guard e.closed else { evening.choices.set([r], put); return }
+        guard let m = EveningPlan.move(r, to: put, today: e.today) else { return }
+        withAnimation(Kit.spring) { _ = evening.write([m], store) }
+    }
+
+    private func close(_ e: Evening) {
         keep()
-        let carrying: Bool = carry && store.snapshot.readOnlyReason == nil
-        if carrying { move(e) }
-        let gone: Int = carrying ? e.movable.count : 0
+        let moves: [EveningPlan.Move] = e.readOnly ? [] : EveningPlan.closing(e.left + e.slipped, choices: evening.choices, today: e.today)
+        // a plan that couldn't be written leaves the day open, with everything as it was
+        guard moves.isEmpty || evening.write(moves, store) else {
+            store.toast = .init(message: "Nexus couldn't move your tasks, so the day is still open")
+            return
+        }
         withAnimation(still ? nil : .easeInOut(duration: 0.6)) { DayLibrary.shared.closeDay(store) }
-        store.toast = .init(message: ShutdownCarry.closedMessage(moved: gone, kept: carrying ? e.dueToday : 0))
+        guard let said = EveningPlan.said(moves.map(\.put), today: e.today) else {
+            store.toast = .init(message: "Day closed. See you tomorrow.")
+            return
+        }
+        let folder: NexusStore = store
+        store.toast = .init(message: "Day closed. \(said).", action: .init(label: "Undo", testId: "shutdown-toast-undo") { EveningChoices.shared.undo(folder) })
     }
 
     private func reopen() {
         withAnimation(still ? nil : .easeInOut(duration: 0.6)) { DayLibrary.shared.closeDay(store, undo: true) }
     }
 
-    private func move(_ e: Evening) {
-        let rows: [Moved] = e.movable
-        withAnimation(Kit.spring) {
-            for m in rows { if let t = store.task(m.id) { store.move(t, from: m.from, to: e.tomorrow) } }
-        }
-        moved += rows
-    }
-
-    /// What was moved from here goes back to its day, and a day closed is open again.
-    private func undo() {
-        let back = moved, tomorrow = Days.add(store.today, 1)
-        moved = []
-        withAnimation(Kit.spring) {
-            for m in back {
-                guard let t = store.task(m.id), t.plannedDays.contains(tomorrow) else { continue }
-                if let day = m.from { store.move(t, from: tomorrow, to: day) } else { store.unplan(t, from: tomorrow) }
-            }
-        }
-        if DayLibrary.shared.closed(on: store.today) { reopen() }
-    }
+    private func undo() { withAnimation(still ? nil : .easeInOut(duration: 0.6)) { evening.undo(store) } }
 
     // MARK: on your mind
-
-    private var onYourMind: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHead(title: "On your mind?")
-            HStack(spacing: 8) {
-                WrittenField(text: $mind, placeholder: "Email the teacher about the lab, buy graph paper…", size: 16, id: "shutdown-mind", staysOpen: true, onSubmit: keep)
-                    .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 44)
-                    .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                Button("Keep", action: keep).buttonStyle(KitButtonStyle(kind: .tone))
-                    .disabled(mind.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .accessibilityIdentifier("shutdown-keep")
-            }
-            ForEach(Array(kept.enumerated()), id: \.offset) { _, k in
-                Label(k, systemImage: "tray").font(.nx(.footnote)).foregroundStyle(Kit.muted)
-            }
-        }
-    }
 
     private func keep() {
         let m = mind.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -134,122 +217,131 @@ struct EveningShutdownSheet: View {
         mind = ""
         kept.append("\(m) · \(store.workstream(home)?.name ?? "your Inbox")")
     }
+}
 
-    // MARK: still open
+/// Tonight's choices and what closing the day moved, kept while he looks elsewhere and comes back (the laptop's `made`), so the Undo
+/// under the words at the foot still works once the sheet is gone.
+@MainActor @Observable
+final class EveningChoices {
+    static let shared = EveningChoices()
+    var choices = EveningPlan.Choices()
+    private(set) var record = EveningPlan.Record()
+    @ObservationIgnored private var evening = ""
 
-    private func stillOpen(_ e: Evening) -> some View {
-        let count: Int = e.left.count + e.slipped.count
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionHead(title: "Still open", note: count == 0 ? nil : "\(count)")
-                Spacer(minLength: 8)
-                if e.movable.count > 1, store.snapshot.readOnlyReason == nil {
-                    Button("Move the rest to tomorrow") { move(e) }
-                        .buttonStyle(KitButtonStyle(kind: .tone, small: true))
-                        .accessibilityIdentifier("shutdown-all-tomorrow")
-                }
-            }
-            if !moved.isEmpty && !e.closed { MovedLine(count: moved.count, undo: undo) }
-            if count == 0 {
-                Text("Everything you planned for today is done or moved.").font(.nx(.callout)).foregroundStyle(Kit.muted)
-            } else {
-                rows(e)
-                    .padding(.horizontal, 14).padding(.vertical, 5)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .kitSurface(Kit.rests, radius: 16)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("shutdown-open-list")
+    /// A new day, or another folder, starts afresh.
+    func begin(_ store: NexusStore) {
+        let now: String = store.today + " " + store.folder.path
+        guard now != evening else { return }
+        evening = now
+        choices = .init()
+        record = .init()
     }
 
-    private func rows(_ e: Evening) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(e.left.enumerated()), id: \.element.id) { i, t in
-                if i > 0 { Divider().padding(.leading, 34) }
-                SlipLine(task: t, today: e.today, acts: [.tomorrow, .letGo], id: { "shutdown-\($0)-\(t.id)" }, open: open)
-                if i == e.dueToday - 1, let note = ShutdownCarry.stayNote(e.dueToday) {
-                    Text(note).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                        .padding(.leading, 34).padding(.bottom, 9)
-                        .accessibilityIdentifier("shutdown-stays")
-                }
-            }
-            if !e.slipped.isEmpty {
-                Text("From earlier days").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.muted)
-                    .padding(.top, 12).padding(.bottom, 2)
-                    .accessibilityIdentifier("shutdown-slipped-head")
-            }
-            ForEach(Array(e.slipped.enumerated()), id: \.element.task.id) { i, s in
-                if i > 0 { Divider().padding(.leading, 34) }
-                SlipLine(task: s.task, today: e.today, was: s.was, late: s.late, acts: [.tomorrow, .letGo], id: { "shutdown-\($0)-\(s.task.id)" }, open: open)
-            }
+    /// Writes the plans as one step and keeps the way back.
+    func write(_ moves: [EveningPlan.Move], _ store: NexusStore) -> Bool {
+        let plans: [(task: NexusTask, plan: [PlanEntry])] = moves.compactMap { m in store.task(m.id).map { (task: $0, plan: m.after) } }
+        let words: String = EveningPlan.said(moves.map(\.put), today: store.today) ?? ""
+        guard !plans.isEmpty, store.setPlans(plans, message: words) else { return false }
+        record.add(moves)
+        return true
+    }
+
+    /// Everything the evening moved goes back to the plan it had, and the day is open again.
+    func undo(_ store: NexusStore) {
+        let back = record.back { store.task($0)?.plan }
+        let plans: [(task: NexusTask, plan: [PlanEntry])] = back.compactMap { b in store.task(b.id).map { (task: $0, plan: b.plan) } }
+        guard plans.isEmpty || store.setPlans(plans, message: "Put back") else { return }
+        record = .init()
+        if DayLibrary.shared.closed(on: store.today) { DayLibrary.shared.closeDay(store, undo: true) }
+        store.toast = .init(message: "Everything is back where it was")
+    }
+
+    /// A day with room before the deadline for each long task left from an earlier day (the backend's `planFit`, as the Weekly review's
+    /// Plan it). It only changes a guess, never a choice he made.
+    func findRoom(_ ids: [String], store: NexusStore) async {
+        let folder = store.folder
+        for id in ids where choices.fits[id] == nil {
+            let got = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("planFit", [("id", .string(id))], folder: folder) }.value
+            if Task.isCancelled { return }
+            if let day = got?["day"]?.string { choices.fits[id] = day }
         }
     }
 }
 
-/// "3 tasks moved to tomorrow", with its Undo.
-struct MovedLine: View {
-    let count: Int
-    let undo: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(count == 1 ? "1 task moved to tomorrow." : "\(count) tasks moved to tomorrow.").font(.nx(.footnote)).foregroundStyle(Kit.ink)
-            Button("Undo", action: undo).font(.nx(.footnote, .semibold)).buttonStyle(.borderless)
-                .accessibilityIdentifier("shutdown-undo")
-        }
-    }
-}
-
-/// The evening worked out from the folder and this device's calendars, so a tick or a move here shows at once.
+/// The evening worked out from the folder, this device's calendars and tonight's choices, so a tick or a choice here shows at once.
 struct Evening {
     let today: String
     let tomorrow: String
     let closed: Bool
     let closedAt: Int?
+    let readOnly: Bool
     let done: [DoneStars.Star]
     /// open on today's plan, what is due today first
-    let left: [NexusTask]
-    let dueToday: Int
+    let left: [EveningPlan.Row]
     /// open from earlier days
-    let slipped: [TodayPlan.Slip]
-    /// what a move to tomorrow takes: not what is due today, nor a repeat
-    let movable: [EveningShutdownSheet.Moved]
-    let next: TodayPlan.Tomorrow
-    let events: [(start: Int, title: String)]
+    let slipped: [EveningPlan.Row]
+    /// tomorrow in its order, with what tonight sends there, and its colours by line
+    let slots: [EveningPlan.Slot]
+    let eventColors: [Color]
+    /// "starts at 9am, 10h planned of 9h free"
+    let head: String
     let starts: String
     let week: String?
     let weekDone: Int
 
-    @MainActor init(store: NexusStore, cal: CalendarStore) {
+    @MainActor init(store: NexusStore, cal: CalendarStore, choices: EveningPlan.Choices) {
         let p = store.planning, day = store.today
         let after = Days.add(day, 1)
         let plan = TodayPlan.day(p, now: HomeClock.minute(Date()), events: { d in TodayEvents.spans(cal, d).map { TodayPlan.Span($0.start, $0.end) } })
         let open: [NexusTask] = ShutdownCarry.dueFirst(plan.list.filter(\.hasId), today: day) { $0.due }
         let ids = Set(open.map(\.id))
-        let old: [TodayPlan.Slip] = plan.slipped.filter { $0.task.hasId && !ids.contains($0.task.id) }
-        // a row already on tomorrow as well stays as it is
-        func goes(_ t: NexusTask) -> Bool { store.canEdit(t) && !t.plannedDays.contains(after) }
-        let fromToday: [EveningShutdownSheet.Moved] = ShutdownCarry.carried(open, today: day).filter { goes($0) }
-            .map { .init(id: $0.id, from: $0.plannedDays.contains(day) ? day : nil) }
-        let fromOld: [EveningShutdownSheet.Moved] = old.filter { goes($0.task) }.map { .init(id: $0.task.id, from: $0.late ? nil : $0.was) }
+        let mine: [EveningPlan.Row] = open.map { EveningPlan.Row($0, today: day, canEdit: store.canEdit($0)) }
+        let old: [EveningPlan.Row] = plan.slipped.filter { $0.task.hasId && !ids.contains($0.task.id) }
+            .map { EveningPlan.Row($0.task, today: day, was: $0.was, late: $0.late, canEdit: store.canEdit($0.task)) }
         let all: [NexusTask] = store.snapshot.order.compactMap { store.snapshot.tasks[$0] }
-        let evs: [(start: Int, title: String)] = TodayEvents.spans(cal, after).map { (start: $0.start, title: $0.event.title) }.sorted { $0.start < $1.start }
+        let shut: Bool = DayLibrary.shared.closed(on: day)
+        let locked: Bool = store.snapshot.readOnlyReason != nil
+        let evs = TodayEvents.spans(cal, after)
+        let events: [EveningPlan.Event] = evs.map { EveningPlan.Event(title: $0.event.title, start: $0.start, end: $0.end) }
+        let due: [NexusTask] = p.due(on: after)
+        let coming: [EveningPlan.Row] = shut || locked ? []
+            : EveningPlan.coming(mine + old, choices: choices, there: plan.tomorrow.list, due: due, today: day)
+        let lines = EveningPlan.slots(date: after, lessons: Self.lessons(), events: events, list: plan.tomorrow.list, due: due, coming: coming)
+        let timed: EveningPlan.Slot? = lines.first { $0.start != nil }
         let wk = DayLibrary.shared.shutdown?["week"]
         today = day
         tomorrow = after
-        closed = DayLibrary.shared.closed(on: day)
+        closed = shut
         closedAt = DayLibrary.shared.closedAt
+        readOnly = locked
         done = DoneStars.done(plan: plan.done, all: all, day: day)
-        left = open
-        dueToday = open.filter { $0.due == day }.count
+        left = mine
         slipped = old
-        movable = fromToday + fromOld
-        next = plan.tomorrow
-        events = evs
-        starts = DoneStars.starts(event: evs.first?.title, at: evs.first.map { TimeWords.clockAp($0.start) }, first: plan.tomorrow.list.first?.text)
+        slots = lines
+        eventColors = evs.map(\.event.color)
+        head = EveningPlan.head(lines, planned: plan.tomorrow.planned, coming: coming, free: plan.tomorrow.free)
+        starts = DoneStars.starts(event: timed?.title, at: timed?.start.map { TimeWords.clockAp($0) }, first: lines.first?.title)
         week = wk == nil ? nil : Self.words(wk)
         weekDone = wk?["done"]?.int ?? 0
+    }
+
+    /// the long tasks from earlier days that ask for a day with room
+    var wantFits: [String] { closed || readOnly ? [] : slipped.filter(\.wantsFit).map(\.id) }
+
+    /// Where a row stands: tonight's choice, or once the day is closed where the task is.
+    func put(_ r: EveningPlan.Row, _ choices: EveningPlan.Choices) -> DayPut {
+        if closed { return r.was == nil ? .day(today) : .stay }
+        return choices.put(r, today: today)
+    }
+
+    /// Tomorrow's classes, each with what is due by then (backend `schoolDay`, DayLibrary.schoolTomorrow).
+    @MainActor private static func lessons() -> [EveningPlan.Lesson] {
+        let rows: [JSONValue] = DayLibrary.shared.schoolTomorrow?["lessons"]?.array ?? []
+        return rows.compactMap { l in
+            guard let ws = l["ws"]?["id"]?.string, let at = TodayPlan.clock(String((l["start"]?.string ?? "").prefix(5))) else { return nil }
+            let hw: [String] = (l["homework"]?.array ?? []).compactMap { $0["title"]?.string }
+            return EveningPlan.Lesson(workstream: ws, name: l["ws"]?["name"]?.string ?? "", start: at, homework: hw)
+        }
     }
 
     /// "14 tasks done · 4h 15m tracked · 13 deadlines in the next 7 days (1 ★)."
@@ -261,223 +353,5 @@ struct Evening {
         if due == 0 { return s + " · no deadlines in the next 7 days." }
         s += " · " + DayWords.plural(due, "deadline") + " in the next 7 days"
         return s + (key > 0 ? " (\(key) ★)." : ".")
-    }
-}
-
-// MARK: the sky
-
-/// The day's end as Home's sky: dusk until he shuts it down, then night with Home's moon where the sun stood.
-struct EveningSky: View {
-    let e: Evening
-    let width: CGFloat
-    @Binding var carry: Bool
-    let moved: Int
-    let shut: () -> Void
-    let reopen: () -> Void
-    let undo: () -> Void
-    let open: (String) -> Void
-    @Environment(\.colorScheme) private var scheme
-
-    private var phone: Bool { width < 500 }
-    private var inset: CGFloat { phone ? 18 : 28 }
-
-    var body: some View {
-        let colours = SkyColours.at(e.closed ? .night : .dusk, dark: scheme == .dark)
-        VStack(alignment: .leading, spacing: 0) {
-            up(colours)
-            names(colours)
-                .padding(.horizontal, inset).padding(.vertical, 14)
-                .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-                .background(alignment: .top) { SkyGround(colours: colours) }
-                .overlay(alignment: .top) { Rectangle().fill(colours.words.opacity(0.22)).frame(height: 1).allowsHitTesting(false) }
-        }
-        .coordinateSpace(.named(SkyAir.card))
-        .background(colours.air[2])
-        .clipShape(RoundedRectangle(cornerRadius: phone ? 20 : 24, style: .continuous))
-        // both skies are dark: what stands on them takes the dark theme's colours, whichever theme Nexus is in
-        .environment(\.colorScheme, .dark)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("shutdown-sky")
-    }
-
-    private func up(_ colours: SkyColours) -> some View {
-        VStack(alignment: .leading, spacing: phone ? 34 : 30) {
-            top(colours)
-            ZStack {
-                // a new sky, so the moon comes up where the sun went down
-                SkyAir(at: DoneStars.sun, night: e.closed, colours: colours, reach: phone ? 230 : 380).id(e.closed)
-                SkyDoneStars(stars: e.done, to: DoneStars.eveningTo, night: e.closed)
-            }
-            .frame(height: phone ? 104 : 136)
-        }
-        .padding(.horizontal, inset)
-        .padding(.top, phone ? 18 : 26)
-        .background { SkyBack(colours: colours, stars: e.closed) }
-    }
-
-    @ViewBuilder
-    private func top(_ colours: SkyColours) -> some View {
-        if width >= 620 {
-            HStack(alignment: .top, spacing: 28) {
-                words(colours).frame(maxWidth: .infinity, alignment: .leading)
-                acts(colours).frame(width: 250, alignment: .leading)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 14) {
-                words(colours)
-                acts(colours)
-            }
-        }
-    }
-
-    private func words(_ colours: SkyColours) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(TodayView.weekday(e.today)).font(.nx(.subheadline, .medium)).foregroundStyle(colours.words.opacity(0.78))
-            Text(e.closed ? "The day is closed" : "Evening shutdown")
-                .font(.nx(size: phone ? 29 : 34, .bold, display: true, relativeTo: .largeTitle))
-                .foregroundStyle(colours.words)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("shutdown-title")
-            sentence(colours)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("shutdown-intro")
-        }
-    }
-
-    private func sentence(_ colours: SkyColours) -> Text {
-        var out = Text("")
-        for b in DoneStars.sentence(done: e.done.count, open: e.left.count, closed: e.closed, tomorrow: e.starts) {
-            let bit: Text = Text(b.text).font(.nx(phone ? .subheadline : .body, b.bold ? .semibold : .regular))
-                .foregroundColor(colours.words.opacity(b.bold ? 1 : 0.86))
-            out = out + bit
-        }
-        return out
-    }
-
-    @ViewBuilder
-    private func acts(_ colours: SkyColours) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if e.closed { night(colours) } else { dusk(colours) }
-        }
-    }
-
-    @ViewBuilder
-    private func dusk(_ colours: SkyColours) -> some View {
-        Button(action: shut) { Label("Shut down", systemImage: "moon").frame(maxWidth: phone ? .infinity : nil).frame(minHeight: 44) }
-            .buttonStyle(KitButtonStyle(kind: .primary))
-            .accessibilityIdentifier("shutdown-close")
-        if !e.movable.isEmpty {
-            let said = ShutdownCarry.toggleWords(e.movable.count, kept: e.dueToday)
-            Button { carry.toggle() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: carry ? "checkmark.square.fill" : "square").foregroundStyle(carry ? Theme.accent : colours.words.opacity(0.8))
-                    Text(said).font(.nx(.footnote)).foregroundStyle(colours.words.opacity(0.9)).multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, 6)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(said)
-            .accessibilityValue(carry ? "On" : "Off")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { carry.toggle() }
-            .accessibilityIdentifier("shutdown-carry")
-        }
-    }
-
-    @ViewBuilder
-    private func night(_ colours: SkyColours) -> some View {
-        let at: String = e.closedAt.map { " at " + TimeWords.clockAp($0) } ?? ""
-        Button("Open it again", action: reopen)
-            .buttonStyle(KitButtonStyle(kind: .tone))
-            .accessibilityIdentifier("shutdown-reopen")
-        Text("Closed\(at). No more nudges tonight.").font(.nx(.footnote)).foregroundStyle(colours.words.opacity(0.9))
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("shutdown-closed")
-        if moved > 0 { MovedLine(count: moved, undo: undo) }
-    }
-
-    @ViewBuilder
-    private func names(_ colours: SkyColours) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if e.done.isEmpty {
-                Text(DoneStars.nothing(week: e.weekDone)).font(.nx(.callout)).foregroundStyle(colours.words.opacity(0.9))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("shutdown-none")
-            } else {
-                DoneNames(items: e.done, ink: colours.words, open: open)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("shutdown-done")
-    }
-}
-
-// MARK: tomorrow
-
-/// Tomorrow at a glance: its events, how full it is, what is due, the classes with their homework and the first six on the plan.
-struct EveningTomorrow: View {
-    let e: Evening
-    let open: (String) -> Void
-    @Environment(NexusStore.self) private var store
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHead(title: "Tomorrow", note: "\(TodayView.weekday(e.tomorrow)) · \(DayWords.plural(e.next.list.count, "task")) planned")
-            VStack(alignment: .leading, spacing: 9) {
-                facts
-                TomorrowClasses()
-                plan
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .kitSurface(Kit.rests, radius: 16)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("shutdown-tomorrow")
-    }
-
-    @ViewBuilder
-    private var facts: some View {
-        let first: String = e.events.first.map { ", first at " + TimeWords.clockAp($0.start) } ?? ""
-        let due: [NexusTask] = store.planning.due(on: e.tomorrow)
-        fact("calendar", e.events.isEmpty ? "No events" : DayWords.plural(e.events.count, "event") + first, Kit.ink)
-        fact("clock", (e.next.planned > 0 ? "about \(TimeWords.about(e.next.planned)) planned" : "Nothing estimated") + " · \(TimeWords.about(e.next.free)) free", Kit.ink)
-        if !due.isEmpty { fact("flag", "Due: " + DayWords.names(due.map { ($0.key ? "★ " : "") + $0.text }, max: 4), Theme.soon) }
-    }
-
-    private func fact(_ icon: String, _ words: String, _ color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: icon).font(.system(size: 12)).foregroundStyle(color == Kit.ink ? Kit.muted : color).frame(width: 18)
-            Text(words).font(.nx(.subheadline)).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private var plan: some View {
-        let rows: [NexusTask] = Array(e.next.list.prefix(6))
-        let more: Int = e.next.list.count - rows.count
-        Divider()
-        if rows.isEmpty { Text("Nothing planned yet. The morning plan can draft it.").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
-        ForEach(rows, id: \.id) { t in
-            Button { open(t.id) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    SubjectDot(color: store.color(t))
-                    if let m = TodayPlan.clock(t.time(on: e.tomorrow)) {
-                        Text(TimeWords.clockAp(m)).font(.nx(.footnote)).foregroundStyle(Kit.muted).monospacedDigit()
-                    }
-                    Text(t.text).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .padding(.vertical, 3)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        if more > 0 { Text("and \(more) more").font(.nx(.footnote)).foregroundStyle(Kit.faint) }
     }
 }

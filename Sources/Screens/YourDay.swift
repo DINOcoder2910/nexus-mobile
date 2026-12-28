@@ -1017,33 +1017,6 @@ struct ShutdownStrip: View {
     }
 }
 
-// MARK: tomorrow's classes
-
-/// Tomorrow's classes in the shutdown, each with what is due by then (backend `schoolDay` for tomorrow, DayLibrary.schoolTomorrow).
-struct TomorrowClasses: View {
-    @Environment(NexusStore.self) private var store
-
-    var body: some View {
-        let lessons = (DayLibrary.shared.schoolTomorrow?["lessons"]?.array ?? []).filter { $0["ws"]?["id"]?.string != nil }
-        if !lessons.isEmpty {
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(Array(lessons.enumerated()), id: \.offset) { _, l in
-                    let hw = (l["homework"]?.array ?? []).compactMap { $0["title"]?.string }
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        SubjectDot(color: store.color(workstream: l["ws"]?["id"]?.string))
-                        Text(String((l["start"]?.string ?? "").prefix(5))).foregroundStyle(.secondary).monospacedDigit()
-                        Text(l["ws"]?["name"]?.string ?? "").foregroundStyle(Kit.ink)
-                        if !hw.isEmpty { Text("· due: " + DayWords.names(hw, max: 2)).foregroundStyle(Theme.soon).lineLimit(1) }
-                    }
-                    .font(.nx(.subheadline))
-                }
-            }
-            .padding(.top, 4)
-            .accessibilityIdentifier("shutdown-classes")
-        }
-    }
-}
-
 // MARK: Needs you
 
 /// Home's Needs you: one row per place with something waiting, the most pressing first, each opening where it is dealt with.

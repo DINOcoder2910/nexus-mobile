@@ -226,7 +226,7 @@ extension HabitsPadTests {
         open.tap()
         XCTAssertTrue(el("shutdown-intro").waitForExistence(timeout: 8), "Close the day didn't open")
         let start = app.buttons["checkin-start"].firstMatch
-        reach(start, inside: "shutdown-intro", "no Check in on Close the day")
+        reach(start, inside: "shutdown-intro", "no Talk it through on Close the day")
         shot("checkin-start")
         start.tap()
         let answer = el("checkin-a")
@@ -269,7 +269,8 @@ extension HabitsPadTests {
         let undo = app.buttons["checkin-undo"].firstMatch
         reach(undo, inside: "shutdown-intro", "no Undo on the written-up day")
         undo.tap()
-        XCTAssertTrue(el("checkin-intro").waitForExistence(timeout: 8), "Undo didn't take the check-in back")
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 8), "Undo didn't take the check-in back")
+        XCTAssertTrue(app.buttons["checkin-start"].firstMatch.exists, "Talk it through is gone after Undo")
         app.buttons["Not yet"].firstMatch.tap()
     }
 
