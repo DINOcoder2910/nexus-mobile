@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankView,BankSide,BankQuestions,BankPapersTable,BankPaperSide,BankPaperDoes,BankViewsMenu,BankTabs}.swift, Sources/Kit/Panes.swift, NC/{BankPapers,PanesPlan}.swift
+// covers: Sources/Study/{BankView,BankSide,BankQuestions,BankPapersTable,BankPaperSide,BankPaperDoes,BankViewsMenu,BankTabs}.swift, Sources/Kit/Panes.swift, NC/{BankPapers,PanesPlan}.swift, Sources/Common/TestHooks+BankMany.swift, UITests/Support/BankMoves.swift
 import XCTest
 
 /// The Question bank as redrawn on the iPhone (BankLayoutTests' twin): the papers, one as a page and Back, the questions, and the filters

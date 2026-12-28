@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankView,BankSide,BankQuestions,BankPapersTable,BankPaperSide,BankPaperDoes,BankViewsMenu,BankTabs,BankPractise,MistakesView}.swift, Sources/Study/Maths/MathsPrepHome.swift, Sources/Kit/Panes.swift, NC/{BankPapers,PanesPlan}.swift
+// covers: Sources/Study/{BankView,BankSide,BankQuestions,BankPapersTable,BankPaperSide,BankPaperDoes,BankViewsMenu,BankTabs,BankPractise,MistakesView}.swift, Sources/Study/Maths/MathsPrepHome.swift, Sources/Kit/Panes.swift, NC/{BankPapers,PanesPlan}.swift, Sources/Common/TestHooks+BankMany.swift, UITests/Support/BankMoves.swift
 import XCTest
 
 /// The Question bank as redrawn on the iPad (Dec 28 2026): its tabs and filters down the left, the list, the paper he picked beside it,
