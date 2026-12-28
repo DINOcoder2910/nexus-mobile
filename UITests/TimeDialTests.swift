@@ -115,10 +115,9 @@ class TimeDialTests: XCTestCase {
         XCTAssertTrue(app.buttons["time-stop"].firstMatch.waitForExistence(timeout: 5), "Back to it started nothing")
         XCTAssertTrue(app.staticTexts["Running"].firstMatch.waitForExistence(timeout: 5), "back from a break is a plain timer")
 
-        // the week's outlines and the day's figures, under it
+        // the week's outlines and the day's figures, under the study watch
         if phone {
-            app.swipeUpBesideTheDial()
-            sleep(1)
+            for _ in 0..<3 { app.swipeUpBesideTheDial(); sleep(1) }
         }
         shot("time-dial-5-week")
         app.buttons["Stop the timer"].firstMatch.tap()
@@ -130,7 +129,7 @@ class TimeDialTests: XCTestCase {
             openTime(["-NexusTestFresh", UUID().uuidString, "-NexusTestTimeWeeks"] + (dark ? ["-NexusTestDark"] : []))
             let weeks = app.descendants(matching: .any)["time-five-weeks"].firstMatch
             var swipes = 0
-            while !(weeks.waitForExistence(timeout: 2) && weeks.isHittable) && swipes < 6 { scroll(); swipes += 1 }
+            while !(weeks.waitForExistence(timeout: 2) && weeks.isHittable) && swipes < 9 { scroll(); swipes += 1 }
             XCTAssertTrue(weeks.exists, "no five weeks of squares")
             XCTAssertTrue(app.descendants(matching: .any)["time-day-line"].firstMatch.exists, "no line of the day's hours")
             let squares = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time-square-'"))

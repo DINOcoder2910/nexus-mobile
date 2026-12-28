@@ -403,6 +403,7 @@ struct TimeView: View {
             Section { header(days: days, per: per, today: today, now: now, all: all).listRowBackground(Color.clear).listRowSeparator(.hidden) }
                 .listSectionSpacing(4) // its words belong to the dial under them
             stage(all, now: now)
+            StudyWatchSection(now: now, wide: wide)
             numbers(days: days, per: per, shown: shown, today: today, now: now)
             pictures(all, shown: shown, today: today, now: now)
             sessions(days: days, shown: shown, today: today, now: now)

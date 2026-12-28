@@ -80,7 +80,7 @@ final class RoundsPadTests: XCTestCase {
         // Against the plan: today's estimated tasks with time spent against each estimate
         let plan = app.descendants(matching: .any)["time-plan-row"].firstMatch
         var tries = 0
-        while !plan.exists && tries < 5 { app.swipeUpBesideTheDial(); tries += 1 }
+        while !plan.exists && tries < 8 { app.swipeUpBesideTheDial(); tries += 1 }
         XCTAssertTrue(plan.exists, "no Against the plan rows for today's estimated tasks")
         shot("rounds-time-plan")
     }

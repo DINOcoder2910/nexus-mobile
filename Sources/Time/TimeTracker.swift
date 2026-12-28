@@ -15,6 +15,8 @@ final class TimeTracker {
     @ObservationIgnored private var ended: [String: TimeInterval]?
     /// Files that do not parse (or were written by a newer Nexus), said on the Time screen.
     private(set) var problems: [String] = []
+    /// Since when the study watch counts (`study-watch.yaml`; no file yet: the first watch).
+    private(set) var watch = StudyWatch.File()
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var stamp = ""
     private static let months = KeptFiles<[TimeLog.Entry]>()
@@ -27,7 +29,8 @@ final class TimeTracker {
     /// Reads the time files again when any changed (the store calls this on every read of the folder).
     func load(_ root: URL, force: Bool = false) {
         var files: [(rel: String, url: URL)] = []
-        var key = root.path
+        let watchFile = root.appendingPathComponent(StudyWatch.path)
+        var key = root.path + "|watch:" + (FolderScan.stamp(watchFile.path) ?? "")
         for d in FolderScan.folders(root.path + "/" + TimeLog.dir) {
             for f in FolderScan.items(root.path + "/" + TimeLog.dir + "/" + d) {
                 let rel = "\(TimeLog.dir)/\(d)/\(f.name)"
@@ -53,6 +56,7 @@ final class TimeTracker {
         }
         entries = all
         problems = bad
+        watch = StudyWatch.read(try? FolderAccess.read(watchFile))
         // the running timer on the iPhone's Lock Screen (LiveActivities.swift), and the focus Shortcuts can ask about (FocusMode.swift)
         LiveActivities.refresh()
         FocusMode.update(after: self)
@@ -107,8 +111,18 @@ final class TimeTracker {
         }
         load(store.folder, force: true)
         store.didWrite(touched: [rel])
-        if let message { store.toast = .init(message: message, change: Change(file: rel, before: before ?? "", after: after, message: message)) }
+        if let message {
+            var c = Change(file: rel, before: before ?? "", after: after, message: message)
+            // (a new month's file stays, empty, after an Undo; the watch's own file goes again)
+            c.created = before == nil && rel == StudyWatch.path
+            store.toast = .init(message: message, change: c)
+        }
         return true
+    }
+
+    /// A finished study watch: the next one counts from now, with Undo.
+    func anotherWatch(store: NexusStore) {
+        edit(StudyWatch.path, store: store, message: "Started another watch") { StudyWatch.another($0, now: Date()) }
     }
 
     private func put(_ e: TimeLog.Entry, _ next: TimeLog.Entry?, store: NexusStore, message: String? = nil) -> Bool {
