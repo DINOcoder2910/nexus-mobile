@@ -471,12 +471,14 @@ public enum ClientsSample {
 
     /// The hub's answers about the Community (`GET /v2/community`, `/v2/community/person`), so no test asks a real one: Mila's days, one of them
     /// from before their app kept the times, and nobody else's.
-    public static func hub(_ route: String, now: Date) -> JSONValue {
+    /// Everyone else, and what the person's card shows: ClientsSampleGoing.
+    public static func hub(_ route: String, who: String? = nil, now: Date) -> JSONValue {
         func o(_ pairs: (String, JSONValue)...) -> JSONValue { .object(pairs) }
         func screen(_ opens: Int, _ mins: Double) -> JSONValue { o(("opens", num(opens)), ("mins", .number(mins))) }
         guard route == "/v2/community/person" else {
-            return o(("people", .array([o(("install", .string("k3j9x2ab")), ("name", .string("Mila")), ("email", .null), ("lastActive", .number(now.timeIntervalSince1970.rounded(.down))))])))
+            return everyone(now: now)
         }
+        if let who, who != mila { return other(who, now: now) }
         func one(_ mins: Double, _ times: [(String, String)], _ screens: [(String, JSONValue)], _ actions: [(String, JSONValue)]) -> JSONValue {
             var d: [(String, JSONValue)] = [("mins", .number(mins)), ("screens", .object(screens)), ("actions", .object(actions))]
             if !times.isEmpty { d.append(("times", spans(times))) }
@@ -488,6 +490,6 @@ public enum ClientsSample {
         let last = one(75, [("09:15", "09:40"), ("16:00", "16:50")], [("planner", screen(3, 12)), ("subject/study/learn", screen(2, 50)), ("settings/look", screen(1, 13))],
                        [("taskAdd", num(4)), ("tick", num(6)), ("cardGrade", num(18))])
         let days = o((day(now, 8), old), (day(now, 5), two), (day(now, 2), board), (day(now, 1), last))
-        return o(("profile", o(("tz", .string(TimeZone.current.identifier)))), ("days", days))
+        return o(("profile", profile(mila, now: now)), ("days", days))
     }
 }
