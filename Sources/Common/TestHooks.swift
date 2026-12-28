@@ -1098,7 +1098,8 @@ enum TestHooks {
     static let schoolDayClip = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM5bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAmN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABaAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHbbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABhm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUZzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAWgBIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAGGdCwArZAo35MBEAAAMAAQAAAwAKDxImSAEABWjLg8sgAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFyAAABcgAAAAGHN0dHMAAAAAAAAAAQAAAAUAAAgAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAUAAAABAAAAKHN0c3oAAAAAAAAAAAAAAAUAAAK6AAAACwAAAAsAAAAKAAAACgAAABRzdGNvAAAAAAAAAAEAAANpAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAAAuxtZGF0AAACcAYF//9s3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDExMSBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTMgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49NSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAEJliIQEfEYoAAkvxwABHWjgACMTJycnJycnJycnXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXgAAAAHQZo4CPg9gAAAAAdBmlQCPg9gAAAABkGaYBDwewAAAAZBmoA/wew="
 
     /// `-NexusTestWorkshop` (UITests/WorkshopTests): sample data and a made-up build, "Desk crank" (a crank that turns a wheel): its 3D
-    /// model with its joints, six parts in every state, a print file with an older version, and four steps, one done
+    /// model with its joints, six parts in every state, a print file with an older version, and four steps, one done. Beside it a second
+    /// build ("Phone stand"), a paused one ("Marble run"), a print that runs and two more in the queue, all made up
     static func workshopBuild(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let root = store.folder
@@ -1139,12 +1140,61 @@ enum TestHooks {
         try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("after.stl"))
         try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("Crank.stl"))
         try? (yaml + "\n").write(to: dir.appendingPathComponent("build.yaml"), atomically: true, encoding: .utf8)
+        // the crank is the one touched last, so it stands large: a log line of today's, once a day
+        let last = Workshop.front((try? b.call("workshop", [], folder: root)) ?? .null).builds.first { $0.name == name }?.lastLog
+        if last != store.today, let id = made["id"]?.string {
+            _ = try? b.call("projLog", [("id", .string(id)), ("kind", .string("progress")), ("text", .string("Printed the base"))], folder: root)
+        }
+        let stand = otherBuild("Phone stand", stage: "building", parts: [("arm", "Folding arm", 1), ("foot", "Heavy foot", 0), ("pad", "Rubber pad", 1)], root)
+        _ = otherBuild("Marble run", stage: "paused", parts: [("track", "Long track", 0), ("cup", "Catch cup", 1)], root)
+        queueFiles(root, job: "Tool tray", rows: [
+            ("w1", "Tool tray", "", "", "PLA", ""), ("w2", "Folding arm, second size", stand, "arm", "PETG", ""), ("w3", "Cable clips", "", "", "PLA", "ten of them"),
+        ])
         b.changed(nil)
         store.reload()
     }
 
+    /// one more made-up build with nothing but its parts, starting over each time: its project's id
+    private static func otherBuild(_ name: String, stage: String, parts: [(id: String, name: String, have: Int)], _ root: URL) -> String {
+        let b = SharedBackend.shared
+        let first = try? b.call("workshopStart", [("name", .string(name)), ("goal", .string(""))], folder: root)
+        guard let made = first ?? (try? b.call("workshopStart", [("id", .string(name))], folder: root)),
+            let folder = made["folder"]?.string, let id = made["id"]?.string else { return "" }
+        let dir = root.appendingPathComponent(folder + "/build", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var lines = ["format: nexus-build/1", "about: {\"currency\": \"INR\"}", "parts:"]
+        for p in parts { lines.append("- {\"id\": \"\(p.id)\", \"name\": \"\(p.name)\", \"how\": \"print\", \"qty\": 1, \"have\": \(p.have)}") }
+        lines += ["steps:", "- {\"id\": \"s1\", \"title\": \"Glue the pad on\"}"]
+        try? (lines.joined(separator: "\n") + "\n").write(to: dir.appendingPathComponent("build.yaml"), atomically: true, encoding: .utf8)
+        _ = try? b.call("projSet", [("id", .string(id)), ("stage", .string(stage))], folder: root)
+        return id
+    }
+
+    /// the print queue, and a report from this minute of `job` printing in PLA (nil: the report stays as it is)
+    private static func queueFiles(_ root: URL, job: String?, rows: [(id: String, name: String, project: String, part: String, material: String, note: String)]) {
+        let dir = root.appendingPathComponent("printer", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var lines = ["# What to print next (Nexus writes this file): one print a line, in order.", "format: nexus-print-queue/1", "queue:"]
+        for r in rows {
+            let pairs = [("id", r.id), ("name", r.name), ("note", r.note), ("link", ""), ("added", "2026-12-20"), ("done", ""),
+                         ("project", r.project), ("projectName", r.project), ("part", r.part), ("material", r.material)]
+            lines.append("- {" + pairs.map { "\"\($0.0)\": \"\($0.1)\"" }.joined(separator: ", ") + "}")
+        }
+        try? (lines.joined(separator: "\n") + "\n").write(to: root.appendingPathComponent(PrintQueueModel.file), atomically: true, encoding: .utf8)
+        guard let job else { return }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        let at = f.string(from: Date()), end = f.string(from: Date().addingTimeInterval(72 * 60))
+        let now = """
+        {"at": "\(at)", "state": "RUNNING", "words": "Printing", "job": "\(job)", "percent": 62, "left": 72, "eta": {"day": "\(end.prefix(10))", "time": "\(end.suffix(5))"}, \
+        "error": null, "filament": [{"slot": "A1", "type": "PLA", "name": "", "color": "#161616", "remain": 70, "active": true}], "hms": []}
+        """
+        try? now.write(to: dir.appendingPathComponent("now.json"), atomically: true, encoding: .utf8)
+    }
+
     /// `-NexusTestPrinter` (UITests/PrinterTests): sample data, the laptop's last report of a print running (with a printer
-    /// message and the AMS), and two prints in the Print archive, one with a Motion JPEG timelapse to play (the P1S's AVI)
+    /// message and the AMS), three queued prints, and two prints in the Print archive, one with a Motion JPEG timelapse to play (the P1S's AVI)
     static func printerFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let root = store.folder
@@ -1182,6 +1232,10 @@ enum TestHooks {
         let clip = "printer/archive/2026-12-11 Cable clip"
         put("\(clip)/picture.jpg", frames[5])
         put("\(clip)/print.json", Data(#"{"format": "nexus-print-archive/1", "name": "Cable clip", "day": "2026-12-11", "picture": "picture.jpg", "project": "ftc-robot", "projectName": "FTC robot", "files": [{"file": "Cable clip.gcode.3mf", "kind": "model", "size": 640000}, {"file": "Timelapse 2026-12-11 0930.avi", "kind": "timelapse", "size": 1500000}], "prints": [{"start": "2026-12-11T09:30", "end": "2026-12-11T10:05", "result": "finished", "min": 35, "timelapse": "Timelapse 2026-12-11 0930.avi"}]}"#.utf8))
+        queueFiles(root, job: nil, rows: [
+            ("q1", "Cable tray", "", "", "PLA", "0.2 mm"), ("q2", "Hinge pin", "", "", "PETG", "four of them"), ("q3", "Drawer knob", "", "", "", ""),
+        ])
+        SharedBackend.shared.changed(nil)
         store.reload()
     }
 

@@ -11,7 +11,9 @@ struct SmartHomeView: View {
     static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestSmartHome")
     /// opened as "3D printer": straight to its section
     let printer: Bool
-    init(printer: Bool = false) { self.printer = printer }
+    /// to another page, for a queued print's project; nil inside Settings
+    let go: ((Screen) -> Void)?
+    init(printer: Bool = false, go: ((Screen) -> Void)? = nil) { self.printer = printer; self.go = go }
 
     @State private var status: SmartHome.Status?
     @State private var problem: String?
@@ -58,7 +60,7 @@ struct SmartHomeView: View {
             SpeakersSection()
             AppVolumesSection(pulls: pulls)
             Section {
-                PrinterScreen(embedded: true).id("smarthome-printer")
+                PrinterScreen(embedded: true, go: go).id("smarthome-printer")
             } header: {
                 Text("3D printer")
             }

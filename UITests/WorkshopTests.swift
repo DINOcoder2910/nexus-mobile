@@ -1,4 +1,4 @@
-// covers: Sources/Workshop/*.swift, Sources/Common/ModelView.swift, NC/Workshop.swift, Sources/Screens/ProjectPart.swift
+// covers: Sources/Workshop/*.swift, Sources/Common/ModelView.swift, NC/Workshop.swift, Sources/Screens/ProjectPart.swift, Sources/Printer/PrinterPart.swift, Sources/Printer/PrintQueueList.swift, NC/Printer.swift
 import XCTest
 
 /// The Workshop on the iPad: the front's card, a build's 3D model with its parts in Where it stands, a part marked ready, a step opened,
@@ -66,10 +66,10 @@ class WorkshopTests: XCTestCase {
         field.tap()
         field.typeText("workshop")
         press("go-p-workshop", "Workshop in the box")
-        XCTAssertTrue(el("workshop-lede").waitForExistence(timeout: 20), "the Workshop's front")
+        XCTAssertTrue(el("workshop-front").waitForExistence(timeout: 20), "the Workshop's front")
     }
 
-    func card() -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'workshop-card-'")).firstMatch }
+    func card() -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'workshop-card-' AND label BEGINSWITH 'Desk crank'")).firstMatch }
 
     func testABuildItsPartsAndSteps() {
         openWorkshop()
@@ -176,5 +176,58 @@ class WorkshopTests: XCTestCase {
         shot("form")
         app.buttons["part-save"].firstMatch.tap()
         XCTAssertTrue(el("toast-undo-action").waitForExistence(timeout: 15), "the part was added, with Undo")
+    }
+
+    /// scrolls the page until it is on the screen
+    func reach(_ e: XCUIElement) {
+        for _ in 0..<6 where !(e.exists && e.isHittable) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.75))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.4)))
+            usleep(500_000)
+        }
+    }
+
+    func buildCard(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'workshop-card-' AND label BEGINSWITH %@", name)).firstMatch
+    }
+
+    /// the front: the build touched last is large, the paused one is apart, the printer and its queue are there
+    func testTheFrontShowsWhatIsBeingBuilt() {
+        openWorkshop()
+        XCTAssertTrue(card().waitForExistence(timeout: 10), "the large card")
+        XCTAssertTrue(card().label.contains("Next: Slide the wheel onto its axle"), "its next step: \(card().label)")
+        XCTAssertFalse(buildCard("Marble run").exists, "the paused build is apart")
+        sleep(3)
+        shot("front-large")
+        let other = buildCard("Phone stand")
+        reach(other)
+        XCTAssertTrue(other.exists, "the other build")
+        XCTAssertGreaterThan(card().frame.height, other.frame.height, "the one touched last is the large one")
+        let more = el("printer-q-more-w3")
+        reach(more)
+        XCTAssertTrue(more.exists, "the queue in the printer part")
+        XCTAssertTrue(el("printer-part-now").exists, "what prints now")
+        XCTAssertFalse(el("printer-q-w1").exists, "the running print isn't queued too")
+        shot("front-printer")
+        let rest = app.buttons["Done or paused 1"].firstMatch
+        for _ in 0..<6 where !(rest.exists && rest.isHittable) { app.swipeDown(); usleep(400_000) }
+        rest.tap()
+        XCTAssertTrue(buildCard("Marble run").waitForExistence(timeout: 5), "the paused build")
+        XCTAssertFalse(card().exists, "only what rests")
+        shot("front-rest")
+    }
+
+    func testFindAPart() {
+        openWorkshop()
+        let box = app.searchFields.firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "Find a build or part")
+        box.tap()
+        box.typeText("arm crank")
+        let part = app.buttons["workshop-found-part"].firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 15), "the crank arm")
+        XCTAssertTrue(part.label.contains("Crank arm") && part.label.contains("Desk crank"), "the part and its build: \(part.label)")
+        shot("find")
+        part.tap()
+        XCTAssertTrue(el("build-sum").waitForExistence(timeout: 30), "its build opens")
     }
 }
