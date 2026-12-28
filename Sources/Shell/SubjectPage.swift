@@ -614,15 +614,6 @@ struct SubjectPage: View {
     }
 }
 
-/// Which part of each subject's page shows (Overview, Tasks, Notebooks, Study, Files), shared by the page and the sidebar's parts
-/// inside the subject, so the two are one set of buttons (Dec 1 2026: the sidebar's Study replaced the page with another Study screen).
-@Observable
-final class SubjectNav {
-    static let shared = SubjectNav()
-    var tabs: [String: SubjectPage.Tab] = [:]
-    func tab(_ id: String) -> SubjectPage.Tab { tabs[id] ?? .overview }
-}
-
 /// For the UI tests (-NexusTestNavTrace): what moved the iPad's pages, in order, read from an element "nav-trace". Off otherwise.
 @Observable
 final class NavTrace {
