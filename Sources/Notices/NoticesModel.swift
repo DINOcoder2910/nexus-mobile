@@ -15,16 +15,13 @@ final class NoticesModel {
     private(set) var now: Double = NoticeBook.ms(NoticeSeed.now)
     /// came since he last looked here: a dot while he is on the page
     private(set) var fresh: Set<String> = []
-    /// picked on the day line: its row is shown and tinted for a moment
+    /// pressed on the band: its row is shown and tinted for a moment
     var picked: String?
     @ObservationIgnored private var looked = false
 
     private static let seenKey = "notices.seen"
 
-    var cameToday: Int {
-        let today: String = NoticeGroups.dayOf(now)
-        return list.filter { NoticeGroups.dayOf($0.at) == today }.count
-    }
+    var cameToday: Int { NoticeGroups.came(list, in: .today, now: now).count }
 
     func load(_ store: NexusStore, mode: String?) async {
         let at: Double = NoticeBook.ms(NoticeSeed.now)
