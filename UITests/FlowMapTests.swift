@@ -22,32 +22,11 @@ class FlowMapTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
-    /// How Nexus works, from the sidebar on the iPad and from More on the iPhone (as ViewMapTests.openGuide).
-    func openGuide() {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
-            func find() -> XCUIElement { app.buttons["How Nexus works"].firstMatch.exists ? app.buttons["How Nexus works"].firstMatch : app.staticTexts["How Nexus works"].firstMatch }
-            var row = find()
-            var swipes = 0
-            while !row.waitForExistence(timeout: 3) && swipes < 6 { app.collectionViews.firstMatch.swipeUp(); swipes += 1; row = find() }
-            XCTAssertTrue(row.waitForExistence(timeout: 10), "the sidebar has no How Nexus works")
-            row.tap()
-        } else {
-            let more = app.tabBars.buttons["More"].exists ? app.tabBars.buttons["More"] : app.tabBars.buttons["Go"]
-            XCTAssertTrue(more.waitForExistence(timeout: 30), "no More tab")
-            _ = el("today-list").waitForExistence(timeout: 20)
-            sleep(1)
-            more.tap()
-            let row = app.buttons["How Nexus works"].firstMatch
-            var tries = 0
-            while !row.waitForExistence(timeout: 2) && tries < 8 {
-                if !more.isSelected { more.tap(); tries += 1; continue }
-                app.swipeUp(); tries += 1
-            }
-            XCTAssertTrue(row.waitForExistence(timeout: 5), "More has no How Nexus works")
-            row.tap()
-        }
+    /// How Nexus works on this map's tab, by its link (FeaturesTests has the tabs)
+    func openMap(_ tab: String) {
+        XCTAssertTrue(app.goStraight(to: "guide", until: app.el("guide-tabs")), "How Nexus works didn't open")
         sleep(1)
+        app.turnGuideTab(tab)
     }
 
     func testWhereEveryWayInLands() {
@@ -55,11 +34,8 @@ class FlowMapTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
-        openGuide()
+        openMap("Flow map")
 
-        let link = el("guide-flowmap")
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "How Nexus works has the Flow map")
-        link.tap()
         XCTAssertTrue(el("fm-device").waitForExistence(timeout: 10), "the Flow map opens")
         // below the list's first section on an iPhone, and a row off the screen isn't in the tree
         func scroll(to id: String) { for _ in 0..<8 where !(el(id).exists && el(id).isHittable) { app.swipeUp(velocity: .slow) } }

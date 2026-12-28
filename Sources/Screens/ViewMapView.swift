@@ -187,7 +187,6 @@ struct ViewMapView: View {
             if look == "pic" { pictureBody } else { listBody }
         }
         .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a screen or button")
-        .navigationTitle("View map")
         .task {
             let file = store.folder.appendingPathComponent(Ideas.file)
             let parsed: Ideas.Parsed = await Task.detached(priority: .utility) { Ideas.parse(try? FolderAccess.read(file)) }.value

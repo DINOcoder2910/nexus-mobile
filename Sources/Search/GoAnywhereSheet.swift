@@ -785,7 +785,7 @@ struct GoAnywhereSheet: View {
         out.append(contentsOf: claudeChats(q))
         if !settingsFirst { out.append(contentsOf: settings) }
         if q.count >= 3 {
-            let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
+            let paragraphs: [(section: String, text: String)] = GuideChapters.all.map { (section: $0.title, text: $0.text) }
             for (k, h) in GoAnywhere.guideHits(q, in: paragraphs).enumerated() {
                 out.append(Item(id: "g:\(k)", title: h.text, sub: h.section, icon: "questionmark.circle", head: k == 0 ? "In the guide" : nil,
                                 act: .screen(.guide)))
@@ -1205,6 +1205,8 @@ struct GoAnywhereSheet: View {
         claudeAsk = nil
         claudeAfter = ""
         if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
+        // (a paragraph of the guide: the chapter it is in)
+        if it.id.hasPrefix("g:"), let c = GuideChapters.named(it.sub ?? "") { GuideDoor.shared.ask = .chapter(c.id) }
         dismiss()
         switch act {
         case .screen(let s): go(s)

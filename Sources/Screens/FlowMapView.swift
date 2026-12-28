@@ -116,7 +116,6 @@ struct FlowMapView: View {
             .onChange(of: device) { _, _ in proxy.scrollTo("fm-top", anchor: .top) }
             .onChange(of: find) { _, _ in proxy.scrollTo("fm-top", anchor: .top) }
         }
-        .navigationTitle("Flow map")
         .task {
             let file = store.folder.appendingPathComponent(Ideas.file)
             let parsed: Ideas.Parsed = await Task.detached(priority: .utility) { Ideas.parse(try? FolderAccess.read(file)) }.value
