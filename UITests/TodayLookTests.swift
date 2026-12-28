@@ -1,10 +1,9 @@
-// covers: @today, Sources/Screens/{TodayView,TodayParts,DayArc,NowBandView}.swift, NC/NowBand.swift, Sources/Common/{TaskRow,UndoBar}.swift, Sources/Calendar/CalendarStore.swift
+// covers: @today, Sources/Screens/{TodayView,TodayParts,TodayAlso,TodayDay,DayArc,NowBandView}.swift, NC/{NowBand,TodayAlso}.swift, Sources/Common/{TaskRow,UndoBar}.swift, Sources/Calendar/CalendarStore.swift
 import XCTest
 import UIKit
 
-/// Today as the laptop has it (its Dec 23 2026 design), on sample data: the key dates' one line, the band for now and next, the list beside
-/// the day's hours, then From Study,
-/// Slipped and Tomorrow; Today on Slipped plans a slipped task today again, and Accept gives a suggested time. The screenshots
+/// Today as the laptop has it (Dec 28 2026), on sample data: the key dates in the bar, the band for now and next, the list, Slipped,
+/// Also today and Tomorrow, and the day's hours at the side or behind The day; Today on Slipped plans a slipped task today again, and Accept gives a suggested time. The screenshots
 /// ("look-today-…", "phone-look-today-…") are printed in the UI check log; `TodayLookPhoneTests` runs it on the iPhone.
 class TodayLookTests: XCTestCase {
     var app = XCUIApplication()
@@ -57,18 +56,15 @@ class TodayLookTests: XCTestCase {
         launch(dark: dark)
         XCTAssertTrue(el("today-sum").exists, "no summary line")
         XCTAssertTrue(el("key-date").exists, "no key date on the line (the sample has a starred deadline)")
-        // From Study reads the laptop's one practice-due list: a subject's card, the oral reminder (the sample's Spanish has an
-        // oral 3 days ago and nothing else due, ui-check on f874fc5), or the quiet line when nothing is due
-        let fromStudy = el("study-cards").waitForExistence(timeout: 10) || el("study-oral").exists
-            || app.staticTexts["Nothing due from Study today."].exists
-        XCTAssertTrue(fromStudy, "From Study shows neither practice due, the oral reminder nor its quiet line")
         shot("look-today-\(mode)")
-        let day = el("day-card")
-        reach(day, "the day's hours")
+        let side = openTheDay(in: app)
+        XCTAssertTrue(el("day-card").exists, "no hours in the day")
         shot("look-today-day-\(mode)")
         // the day's hours run to the end of the app's day (4 am), even with nothing planned that late (Nov 22)
-        let end = day.staticTexts.matching(NSPredicate(format: "label == %@", "4 am")).firstMatch
-        reach(end, "4 am at the foot of the day's hours")
+        let end = side.staticTexts.matching(NSPredicate(format: "label == %@", "4am")).firstMatch
+        for _ in 0..<6 where !(end.exists && end.isHittable) { side.swipeUp(velocity: .slow) }
+        XCTAssertTrue(end.exists, "no 4am at the foot of the day's hours")
+        closeTheDay(in: app)
         let slipped = el("slipped")
         reach(slipped, "Slipped")
         reach(el("tomorrow"), "Tomorrow")
@@ -93,7 +89,6 @@ class TodayLookTests: XCTestCase {
             let over = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Just ended'")).firstMatch
             let after = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Next up'")).firstMatch
             XCTAssertEqual(over.frame.minY, after.frame.minY, accuracy: 2, "the halves don't start level")
-            XCTAssertEqual(list.frame.minY, el("day-card").frame.minY, accuracy: 6, "the list and the day don't start level")
         }
         XCTAssertLessThan(keys.frame.height, 60, "the key dates are more than one line")
         XCTAssertLessThan(keys.frame.maxY, el("now-band").frame.minY, "the key dates aren't above the band")
@@ -102,10 +97,10 @@ class TodayLookTests: XCTestCase {
         let added = el("class-card-homework")
         let more: CGFloat = added.exists ? max(0, added.frame.height - 30) : 0
         XCTAssertLessThan(list.frame.minY, (phone ? 700 : 520) + more, "the list starts low on the page")
-        XCTAssertGreaterThan(el("from-study").frame.minY, list.frame.minY, "From Study stands above the list")
+        XCTAssertGreaterThan(el("slipped").frame.minY, list.frame.minY, "Slipped stands above the list")
         shot("today-band-\(dark ? "dark" : "light")")
         if !dark {
-            reach(el("from-study"), "From Study")
+            slideToday(to: el("tomorrow"), in: app)
             shot("today-under-the-list")
         }
     }
@@ -137,11 +132,12 @@ class TodayLookTests: XCTestCase {
     }
 
     /// A promise due today that someone else owes him (`-NexusTestDueFromOthers`: Ms K owes the essay outline) stays theirs: one
-    /// quiet "Due from others today" line under the list, not a row of his own (round 6, the laptop's Today.tsx DueFromOthers).
+    /// quiet button in Also today with its list, not a row of his own (round 6, the laptop's TodayAlso.tsx).
     func testDueFromOthers() {
         launch(dark: false, extra: ["-NexusTestDueFromOthers"])
         let line = el("today-due-others")
-        reach(line, "the Due from others line")
+        openAlso("others", in: app)
+        reach(line, "Due from others")
         let it = line.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ms K: Send the essay outline")).firstMatch
         XCTAssertTrue(it.exists, "the promise isn't on the Due from others line")
         // a row of his own would say the bare title (the line says "Ms K: …")

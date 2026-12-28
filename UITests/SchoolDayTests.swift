@@ -124,6 +124,7 @@ class SchoolDayTests: XCTestCase {
         app.launchArguments = ["-NexusTestSchoolDay", "-NexusTestAlsoUpNext"]
         app.launch()
         openToday()
+        openAlso("learn", in: app)
         let list = el("next-up-list")
         XCTAssertTrue(list.waitForExistence(timeout: 20), "Today has no Also up next")
         let carry = el("next-up-learn")

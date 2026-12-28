@@ -100,6 +100,7 @@ class ChecklistLookTests: XCTestCase {
 
         // From Study: the Spanish demo's oral three days ago
         // the Spanish demo writes the oral just after launch: wait for the card before looking further down
+        openAlso("study", in: app)
         let oral = el("study-oral")
         var tries = 0
         _ = oral.waitForExistence(timeout: 15)
