@@ -11,6 +11,8 @@ public struct PlannerShow: Equatable {
     public var kinds: Set<Kind> = []
     public var workstreams: Set<String> = []
     public var calendars: Set<String> = []
+    /// Only this class's or project's bars (a lane of the Planner asks for its own); not kept.
+    public var only: String?
 
     public init(kinds: Set<Kind> = [], workstreams: Set<String> = [], calendars: Set<String> = []) {
         self.kinds = kinds; self.workstreams = workstreams; self.calendars = calendars
@@ -23,7 +25,7 @@ public struct PlannerShow: Equatable {
     public var any: Bool { !kinds.isEmpty || !workstreams.isEmpty || !calendars.isEmpty }
     public func shows(_ k: Kind) -> Bool { !kinds.contains(k) }
     /// A "Working on" bar: gone with its pill, or with its class or project.
-    public func shows(_ r: Stretch) -> Bool { shows(.st) && !workstreams.contains(Self.key(r.place?.id)) }
+    public func shows(_ r: Stretch) -> Bool { shows(.st) && !workstreams.contains(Self.key(r.place?.id)) && (only == nil || only == Self.key(r.place?.id)) }
 
     // MARK: kept as one line (the app's own settings)
 

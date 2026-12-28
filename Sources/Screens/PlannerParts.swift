@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 
 // The Planner's parts since the week's shape leads (Dec 23 2026; the laptop's Planner.tsx DayBands and repeat rows): what is fixed
-// on a day in one band of at most five lines, a repeat as one line of ticks across the days, and the iPhone's strip of the days.
+// on a day in one band of at most four lines, a repeat as one line of ticks across the days, and the iPhone's strip of the days.
 
 /// A deadline or an event of a day's band.
 enum BandItem: Identifiable {
@@ -24,20 +24,18 @@ enum BandItem: Identifiable {
     }
 }
 
-/// What is fixed on a day: deadlines and events under each other, names on up to two lines, about five lines in all; a fuller day
-/// ends in "2 more", which opens it in place.
+/// What is fixed on a day: deadlines and events under each other, a line each, four at most; a fuller day shows three and ends in
+/// "2 more", which opens it in place.
 struct DayBandView: View {
     let items: [BandItem]
     let day: String
-    /// The room its lines have, to know how the names wrap.
-    let width: CGFloat
     let open: Bool
     let toggle: () -> Void
     let openEvent: (EventSheet?) -> Void
-    static let words: CGFloat = 12
+    static let words: CGFloat = 12.5
 
     var body: some View {
-        let fits: Int = DayBand.fit(lines: items.map(lines))
+        let fits: Int = DayBand.fit(lines: items.map { _ in 1 })
         let shown: Int = open ? items.count : fits
         VStack(alignment: .leading, spacing: 3) {
             ForEach(items.prefix(shown)) { item in
@@ -50,7 +48,7 @@ struct DayBandView: View {
                 Button { withAnimation(Kit.snap) { toggle() } } label: {
                     Text(open ? "Show less" : "\(items.count - fits) more")
                         .font(.nx(size: Self.words)).foregroundStyle(Kit.muted)
-                        .padding(.leading, 5).padding(.trailing, 14)
+                        .padding(.trailing, 14)
                         .frame(minHeight: 22)
                         .contentShape(Rectangle().inset(by: -8))
                 }
@@ -63,10 +61,10 @@ struct DayBandView: View {
 
     private func event(_ e: CalEvent) -> some View {
         Button { openEvent(e.sheet) } label: {
-            (Text(clock(e)) + Text(e.title).foregroundColor(Kit.ink).fontWeight(.medium))
+            Text(clock(e) + e.title)
                 .font(.nx(size: Self.words)).foregroundStyle(Kit.muted)
-                .lineLimit(2).multilineTextAlignment(.leading)
-                .padding(.leading, 5).padding(.vertical, 1)
+                .lineLimit(1)
+                .padding(.vertical, 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
         }
@@ -75,46 +73,31 @@ struct DayBandView: View {
         .accessibilityIdentifier("plan-event")
     }
 
-    private func clock(_ e: CalEvent) -> String { e.allDay ? "all day " : PlannerView.eventClock(e, day) }
-
-    /// One line or two: the name's own length against the room there is.
-    private func lines(_ item: BandItem) -> Int {
-        let said: String
-        var room: CGFloat = width - 5
-        switch item {
-        case .due(let t): said = "★ " + t.text; room = width - 5 - BandDeadline.ring - 5
-        case .event(let e): said = clock(e) + e.title
-        }
-        let font: UIFont = UIFontMetrics.default.scaledFont(for: UIFont.nx(Self.words, .medium))
-        let long: CGFloat = (said as NSString).size(withAttributes: [.font: font]).width
-        return long > max(20, room) ? 2 : 1
-    }
+    private func clock(_ e: CalEvent) -> String { e.allDay ? "" : PlannerView.eventClock(e, day) }
 }
 
-/// A deadline on its day: a tick, a flag (★ in the key colour for a key date) and its name.
+/// A deadline on its day: a flag in its subject's colour (amber while no time is planned for it, ★ in the key colour for a key date) and
+/// its name. A tap opens it; a long press has the task's menu, with its tick.
 struct BandDeadline: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
-    static let ring: CGFloat = 14
 
     var body: some View {
-        HStack(alignment: .top, spacing: 5) {
-            TickRing(task: task, size: Self.ring)
-            Button { store.open(task) } label: {
-                (mark + Text(task.text).fontWeight(.medium))
-                    .font(.nx(size: DayBandView.words)).foregroundStyle(task.key ? Theme.key : Kit.ink)
-                    .lineLimit(2).multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Deadline: \(task.text)")
+        let planned: Bool = task.plannedDays.contains { $0 >= store.today }
+        let flag: Color = planned ? store.color(task) : Theme.soon
+        let mark: Text = task.key ? Text("★ ") : Text(Image(systemName: "flag")).font(.nx(size: 10)).foregroundColor(flag) + Text(" ")
+        Button { store.open(task) } label: {
+            (mark + Text(task.text))
+                .font(.nx(size: DayBandView.words)).foregroundStyle(task.key ? Theme.key : Kit.ink)
+                .lineLimit(1)
+                .padding(.vertical, 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
         }
-        .padding(.leading, 5).padding(.vertical, 1)
-    }
-
-    private var mark: Text {
-        task.key ? Text("★ ") : Text(Image(systemName: "flag")).font(.nx(size: 9)).foregroundColor(Kit.muted) + Text(" ")
+        .buttonStyle(.plain)
+        .contextMenu { TaskMenu(task: task) }
+        .accessibilityLabel("Deadline: \(task.text)")
+        .accessibilityValue(planned ? "" : "no time planned")
     }
 }
 
@@ -158,7 +141,8 @@ struct RepeatTick: View {
 
 /// The hairline between a repeat's rings.
 struct RepeatRule: View {
-    var body: some View { Rectangle().fill(Kit.ink.opacity(0.14)).frame(height: 1).frame(maxWidth: .infinity).accessibilityHidden(true) }
+    let color: Color
+    var body: some View { Rectangle().fill(color.opacity(0.45)).frame(height: 1).frame(maxWidth: .infinity).accessibilityHidden(true) }
 }
 
 // MARK: the iPhone's strip
@@ -167,6 +151,7 @@ struct RepeatRule: View {
 /// a task on one to plan it there), then what he works on over some of them, and what comes back as a line of ticks. The parts under
 /// the days are there only when there is something in them.
 struct PlannerStrip: View {
+    @Environment(NexusStore.self) private var store
     let week: WeekPlan.Week
     let show: PlannerShow
     let stretches: StretchBoard
@@ -200,8 +185,7 @@ struct PlannerStrip: View {
             }
         }
         .padding(.bottom, 8)
-        .background(Kit.rests)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(alignment: .top) { PlanLine() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("plan-strip")
     }
@@ -239,12 +223,12 @@ struct PlannerStrip: View {
                     ZStack {
                         if r.line.days[i] {
                             HStack(spacing: 26) {
-                                half(r.line.runs(after: i - 1))
-                                half(r.line.runs(after: i))
+                                half(r.line.runs(after: i - 1), r)
+                                half(r.line.runs(after: i), r)
                             }
                             RepeatTick(task: r.task, day: dates[i])
                         } else {
-                            half(r.line.runs(after: i))
+                            half(r.line.runs(after: i), r)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -258,8 +242,8 @@ struct PlannerStrip: View {
     }
 
     @ViewBuilder
-    private func half(_ on: Bool) -> some View {
-        if on { RepeatRule() } else { Color.clear.frame(height: 1).frame(maxWidth: .infinity) }
+    private func half(_ on: Bool, _ r: RepeatDays) -> some View {
+        if on { RepeatRule(color: store.color(r.task)) } else { Color.clear.frame(height: 1).frame(maxWidth: .infinity) }
     }
 }
 
