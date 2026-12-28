@@ -21,6 +21,20 @@ final class MailLayoutTests: XCTestCase {
         sleep(1)
     }
 
+    /// Mr Lopez's mail, the oldest there: the list builds only the rows on screen, so it is slid up to it (by its own column, which
+    /// is not the one a swipe on the window's middle moves).
+    private func openMrLopez() {
+        let row = app.el("mail-row-t11"), win = app.windows.firstMatch
+        let x: CGFloat = app.el("mail-row-t1").frame.midX - win.frame.minX
+        let from = win.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.75)).withOffset(CGVector(dx: x, dy: 0))
+        let to = win.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.45)).withOffset(CGVector(dx: x, dy: 0))
+        for _ in 0..<6 where !(row.waitForExistence(timeout: 1) && row.frame.maxY < win.frame.maxY - 40) {
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertTrue(row.exists, "Mr Lopez's mail isn't in the Inbox")
+        row.tap()
+    }
+
     func testNeedsYouThenReading() {
         open(["-NexusTestDark"])
         for kind in ["reply", "due", "draft"] { XCTAssertTrue(app.el("mail-needs-\(kind)").exists, "Needs you has no \(kind)") }
@@ -28,7 +42,7 @@ final class MailLayoutTests: XCTestCase {
         XCTAssertTrue(app.el("mail-band").exists, "no day over the conversations")
         tableShot("mail-pad-normal-dark-needs")
 
-        app.el("mail-row-t11").tap()
+        openMrLopez()
         XCTAssertTrue(app.el("mail-subject").waitForExistence(timeout: 15), "the mail didn't open")
         checkMailSigns(app)
         let box = app.buttons["mail-reply-box"].firstMatch
@@ -55,7 +69,7 @@ final class MailLayoutTests: XCTestCase {
         let news = app.el("mail-row-t2")
         XCTAssertFalse(news.label.contains("three new chemistry papers"), "Compact still says a mail's first words: \(news.label)")
         tableShot("mail-pad-compact-dark-needs")
-        app.el("mail-row-t11").tap()
+        openMrLopez()
         XCTAssertTrue(app.buttons["mail-reply-box"].firstMatch.waitForExistence(timeout: 15) && app.buttons["mail-reply-box"].firstMatch.isHittable, "the answer box isn't in view")
         tableShot("mail-pad-compact-dark-reading")
     }
@@ -70,7 +84,7 @@ final class MailLayoutTests: XCTestCase {
 
     func testTurnedItKeepsTheMail() {
         open(["-NexusTestDark"])
-        app.el("mail-row-t11").tap()
+        openMrLopez()
         XCTAssertTrue(app.el("mail-subject").waitForExistence(timeout: 15))
         XCUIDevice.shared.orientation = .portrait
         sleep(2)

@@ -72,8 +72,24 @@ final class TasksLayoutTests: XCTestCase {
         pick()
         XCTAssertFalse(app.sheets.firstMatch.exists, "a sheet came up instead")
         tableShot("tasks-pad-portrait-dark-picked")
+        // with the sidebar out there is no list left to see beside it (PanesPlan: under 620 it takes the page), so its × closes it
+        let list = app.el("tasks")
+        if app.el("task-side").frame.minX < list.frame.minX + 40 {
+            app.buttons["panel-close"].firstMatch.tap()
+            XCTAssertTrue(app.el("task-side").waitForNonExistence(timeout: 8), "its Close didn't close it")
+            var hidden = false
+            for name in ["ToggleSidebar", "Hide Sidebar"] where !hidden {
+                let b = app.buttons[name].firstMatch
+                if b.exists && b.isHittable { b.tap(); hidden = true }
+            }
+            XCTAssertTrue(hidden, "no button hides the sidebar")
+            sleep(2)
+            pick()
+            XCTAssertGreaterThan(app.el("task-side").frame.minX, list.frame.minX + 100, "with the sidebar away no list shows beside the task")
+            tableShot("tasks-pad-portrait-dark-over")
+        }
         // a press on the list beside it closes it
-        app.el("tasks").coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.7)).tap()
+        list.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.7)).tap()
         XCTAssertTrue(app.el("task-side").waitForNonExistence(timeout: 8), "a tap beside it didn't close it")
     }
 

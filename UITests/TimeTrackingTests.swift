@@ -188,6 +188,8 @@ class TimeTrackingTests: XCTestCase {
         let studyToggle = app.buttons["time-study-toggle"].firstMatch
         XCTAssertTrue(waitLabel(studyToggle, "Turn Study off"), "Study isn't on with the timer: \(studyState.label)")
         XCTAssertTrue(studyState.label.contains("Study is on"), "the row: \(studyState.label)")
+        // (on the iPhone it stood under the running timer's pill, whose name opens the task: clear of the foot first)
+        if phone { app.bringIntoPage(studyToggle, "Time", "Turn Study off can't come clear of the timer's pill") }
         studyToggle.tap()
         XCTAssertTrue(waitLabel(studyToggle, "Turn Study on"), "Study didn't turn off: \(studyState.label)")
         shot("time-7b-study-off")

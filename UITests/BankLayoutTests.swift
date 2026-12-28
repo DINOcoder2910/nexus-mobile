@@ -36,9 +36,17 @@ final class BankLayoutTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Page 1 of'")).firstMatch.waitForExistence(timeout: 5), "it doesn't open at page 1: \(page.exists ? page.label : "no words")")
         next.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Page 2 of'")).firstMatch.waitForExistence(timeout: 5), "the page didn't turn")
-        XCTAssertTrue(app.el("bank-paper-square-1").waitForExistence(timeout: 8), "its questions aren't there as squares")
         sleep(1)
         tableShot("bank-pad-papers-picked-dark")
+        // its questions stand under the page, below the edge on an 11-inch iPad, and the lazy grid builds none there
+        let square = app.el("bank-paper-square-1"), win = app.windows.firstMatch
+        let x: CGFloat = app.el("detail-title").frame.midX - win.frame.minX
+        let from = win.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.6)).withOffset(CGVector(dx: x, dy: 0))
+        let to = win.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.35)).withOffset(CGVector(dx: x, dy: 0))
+        for _ in 0..<4 where !(square.waitForExistence(timeout: 2) && square.isHittable) {
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertTrue(square.exists && square.isHittable, "its questions aren't there as squares")
         app.buttons["detail-close"].firstMatch.tap()
         XCTAssertTrue(app.el("detail-title").waitForNonExistence(timeout: 8), "Close left the paper there")
     }

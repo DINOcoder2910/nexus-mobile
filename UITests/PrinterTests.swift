@@ -90,9 +90,11 @@ class PrinterPadTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         // the camera: its address and access code, once on this device
         let watch = el("printer-camera-toggle")
-        for _ in 0..<8 where !watch.isHittable {
-            dragList(up: false)
+        // (it is above the page's edge now, and `isHittable` said yes there: the tap opened the Drawer. Its place is read instead)
+        for _ in 0..<8 where !(watch.exists && watch.frame.minY > app.navigationBars["3D printer"].firstMatch.frame.maxY + 60) {
+            app.slidePage("3D printer", up: false)
         }
+        app.bringIntoPage(watch, "3D printer", "the page doesn't come back to Watch live")
         watch.tap()
         XCTAssertTrue(el("printer-ip").waitForExistence(timeout: 5), "the camera asks for the printer's address")
         shot("camera-setup")
