@@ -239,7 +239,7 @@ struct InboxView: View {
     }
 
     private func name(_ k: InboxItem.Kind?, _ q: Queue) -> String {
-        "\(k?.name ?? "Everything")  \(k.map { kind in q.tabs.first { $0.kind == kind }?.n ?? 0 } ?? q.all.count)"
+        "\(k?.name ?? "All")  \(k.map { kind in q.tabs.first { $0.kind == kind }?.n ?? 0 } ?? q.all.count)"
     }
 
     private func tabPicker(_ q: Queue) -> some View {

@@ -38,6 +38,7 @@ struct InboxFoot<Main: View, More: View>: View {
             more
         }
         .lineLimit(1)
+        .ownFoot() // (beside the list too: the iPad's feedback button covered the bin)
     }
 }
 

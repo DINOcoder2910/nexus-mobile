@@ -132,7 +132,8 @@ struct BandLabel: View {
                 Label(title, systemImage: icon).labelStyle(.iconOnly)
             }
         }
-        .frame(minWidth: 18, minHeight: 44)
+        // (a least width beside words would let a narrow band squeeze the button under them)
+        .frame(minWidth: named ? nil : 18, minHeight: 44)
         .contentShape(Rectangle())
     }
 }
