@@ -54,3 +54,26 @@ public enum CardStand {
         ahead(decks, book, edges: (0...max(1, days)).map { FSRS.dueOnDay(now, $0) })
     }
 }
+
+/// Which columns of Flashcards stand side by side in the width there is: the decks, the cards, what is said about the deck. The last
+/// folds away first (behind "This deck"), then the decks (behind the page's title).
+public struct CardColumns: Equatable, Sendable {
+    public let decks: CGFloat?
+    public let about: CGFloat?
+
+    static let decksWidth: CGFloat = 264
+    static let aboutWidth: CGFloat = 320
+    /// the cards, or the card being reviewed, are never squeezed under this
+    static let least: CGFloat = 400
+
+    /// `slim`: an iPhone, or a compact horizontal size class.
+    public static func decks(_ width: CGFloat, slim: Bool) -> CardColumns {
+        if slim || width < decksWidth + least { return CardColumns(decks: nil, about: nil) }
+        return CardColumns(decks: decksWidth, about: width >= decksWidth + aboutWidth + least ? aboutWidth : nil)
+    }
+
+    /// Reviewing: the card, and what is said about it.
+    public static func review(_ width: CGFloat, slim: Bool) -> CardColumns {
+        CardColumns(decks: nil, about: !slim && width >= aboutWidth + 560 ? aboutWidth : nil)
+    }
+}
