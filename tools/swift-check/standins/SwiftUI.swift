@@ -310,6 +310,7 @@ public protocol ListStyle {}; public protocol PickerStyle {}; public protocol Te
 public struct PlainListStyle: ListStyle {}; public struct InsetGroupedListStyle: ListStyle {}; public struct SidebarListStyle: ListStyle {}
 extension ListStyle where Self == PlainListStyle { public static var plain: Self { Self() } }
 extension ListStyle where Self == InsetGroupedListStyle { public static var insetGrouped: Self { Self() } }
+extension ListStyle where Self == InsetGroupedListStyle { public static var grouped: Self { Self() } }
 extension ListStyle where Self == SidebarListStyle { public static var sidebar: Self { Self() } }
 public struct SegmentedPickerStyle: PickerStyle {}; public struct MenuPickerStyle: PickerStyle {}; public struct InlinePickerStyle: PickerStyle {}; public struct WheelPickerStyle: PickerStyle {}
 extension PickerStyle where Self == SegmentedPickerStyle { public static var segmented: Self { Self() } }

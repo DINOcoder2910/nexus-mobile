@@ -1356,8 +1356,20 @@
     "presses": 1,
     "links": [
      {
-      "to": "page/RecordingPage",
-      "label": "Recording"
+      "to": "page/RecordingHowSheet",
+      "label": "Recording How"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
      }
     ],
     "from": [
@@ -2386,6 +2398,7 @@
      "screen/bank",
      "screen/bankPaper",
      "screen/bankSet",
+     "screen/recordings",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -2469,6 +2482,7 @@
      "screen/bankPaper",
      "screen/browser",
      "screen/home",
+     "screen/recordings",
      "screen/second",
      "screen/study",
      "screen/studyPage",
@@ -2911,6 +2925,7 @@
      "screen/bank",
      "screen/brainHub",
      "screen/ideas",
+     "screen/recordings",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -4855,7 +4870,6 @@
      "page/KeptThing",
      "screen/brainTopic",
      "screen/ideas",
-     "screen/recordings",
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/subject"
@@ -5389,6 +5403,24 @@
     ],
     "files": [
      "Sources/Applications/SiteCheckSheet.swift"
+    ]
+   },
+   {
+    "id": "page/RecordingHowSheet",
+    "label": "Recording How (over Recordings)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Recordings",
+     "Recording How"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/recordings"
+    ],
+    "files": [
+     "Sources/Recordings/RecordingRow.swift"
     ]
    },
    {
@@ -8358,8 +8390,20 @@
     "presses": 2,
     "links": [
      {
-      "to": "page/RecordingPage",
-      "label": "Recording"
+      "to": "page/RecordingHowSheet",
+      "label": "Recording How"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
      }
     ],
     "from": [
@@ -9395,6 +9439,7 @@
      "screen/bank",
      "screen/bankPaper",
      "screen/bankSet",
+     "screen/recordings",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -9478,6 +9523,7 @@
      "screen/bankPaper",
      "screen/browser",
      "screen/home",
+     "screen/recordings",
      "screen/second",
      "screen/study",
      "screen/studyPage",
@@ -9928,6 +9974,7 @@
      "screen/bank",
      "screen/brainHub",
      "screen/ideas",
+     "screen/recordings",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -11895,7 +11942,6 @@
      "page/KeptThing",
      "screen/brainTopic",
      "screen/ideas",
-     "screen/recordings",
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/subject"
@@ -12452,6 +12498,25 @@
     ],
     "files": [
      "Sources/Applications/SiteCheckSheet.swift"
+    ]
+   },
+   {
+    "id": "page/RecordingHowSheet",
+    "label": "Recording How (over Recordings)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Recordings",
+     "Recording How"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/recordings"
+    ],
+    "files": [
+     "Sources/Recordings/RecordingRow.swift"
     ]
    },
    {

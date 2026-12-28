@@ -148,8 +148,8 @@ extension Panes where Rest == EmptyView {
 }
 
 extension Panes where Rest == EmptyView, Left == EmptyView {
-    init(picked: Binding<Item?>, @ViewBuilder main: () -> Main, @ViewBuilder side: @escaping (Item) -> Side) {
-        self.init(picked: picked, state: nil, main: main, side: side, rest: { EmptyView() }, left: { EmptyView() })
+    init(picked: Binding<Item?>, shape: PanesPlan.Shape = .list, @ViewBuilder main: () -> Main, @ViewBuilder side: @escaping (Item) -> Side) {
+        self.init(picked: picked, state: nil, shape: shape, main: main, side: side, rest: { EmptyView() }, left: { EmptyView() })
     }
 }
 
