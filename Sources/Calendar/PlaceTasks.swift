@@ -2,9 +2,11 @@ import SwiftUI
 import NexusCore
 
 /// Place tasks, as on the laptop's Calendar: the open tasks not planned yet, grouped by when they are due, with a search. On the
-/// iPad it is a drawer beside the grid and a task drags onto a time; on either device a tap asks for a day and a time.
+/// iPad it is a column beside the grid and a task drags onto a time; on either device a row's calendar button asks for a day and a time.
+/// The rows stand on the page itself with hairlines between them.
 struct PlaceTasksList: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     /// The day a tap starts from (the day the Calendar is on).
     let day: String
     var close: (() -> Void)?
@@ -46,38 +48,52 @@ struct PlaceTasksList: View {
         let all = pool
         let g = groups
         List {
-            Section {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(systemName: "magnifyingglass").foregroundStyle(Kit.muted)
                     TextField("Find a task", text: $find).autocorrectionDisabled()
                     if !find.isEmpty {
                         Button { find = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.buttonStyle(.plain).accessibilityLabel("Clear")
                     }
                 }
-            } footer: {
-                Text(Device.isPhone ? "Tap a task to give it a day and a time." : "Drag a task onto a time, or tap it to pick one.")
+                .font(.nx(.subheadline))
+                .padding(.horizontal, 10).frame(minHeight: max(36, space.tap))
+                .kitSurface(Kit.hover, radius: Kit.controlRadius)
+                // (the column's head says how on the iPad)
+                if close != nil {
+                    Text("The calendar button gives a task a day and a time.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
             }
+            .modifier(PlaceLine(line: false))
             if all.isEmpty {
-                Text("Nothing unplanned. Everything open is planned, waiting, repeating or done.").foregroundStyle(.secondary)
+                Text("Nothing unplanned. Everything open is planned, waiting, repeating or done.").font(.nx(.subheadline)).foregroundStyle(Kit.muted).modifier(PlaceLine(line: false))
             } else if g.isEmpty {
-                Text("No task matches.").foregroundStyle(.secondary)
+                Text("No task matches.").font(.nx(.subheadline)).foregroundStyle(Kit.muted).modifier(PlaceLine(line: false))
             }
             ForEach(g) { group in
                 Section {
-                    ForEach(group.tasks) { t in row(t) }
+                    ForEach(group.tasks) { t in row(t).modifier(PlaceLine()) }
                 } header: {
                     HStack {
-                        Text(group.label).foregroundStyle(group.label == "Overdue" ? Theme.late : .secondary)
+                        Text(group.label).foregroundStyle(group.label == "Overdue" ? Theme.late : Kit.muted)
                         Spacer()
-                        Text("\(group.tasks.count)").foregroundStyle(.secondary)
+                        Text("\(group.tasks.count)").foregroundStyle(Kit.muted)
                     }
+                    .font(.nx(.footnote, .medium)).textCase(nil)
+                    .padding(.horizontal, space.colPad).padding(.vertical, 6)
+                    // (a plain list keeps the head in sight: the page's tone behind it, or the rows show through)
+                    .background(Kit.page)
+                    .listRowInsets(EdgeInsets())
                 }
             }
             if all.count > Self.most && find.isEmpty {
-                Text("\(all.count - Self.most) more: type to find one.").font(.nx(.callout)).foregroundStyle(.secondary)
+                Text("\(all.count - Self.most) more: type to find one.").font(.nx(.footnote)).foregroundStyle(Kit.muted).modifier(PlaceLine(line: false))
             }
         }
-        .listStyle(.insetGrouped)
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Kit.page)
+        .environment(\.defaultMinListRowHeight, 1)
         .navigationTitle("Place tasks")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -97,13 +113,13 @@ struct PlaceTasksList: View {
             Button { openTask(t) } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text((t.key ? "★ " : "") + t.text).lineLimit(2).multilineTextAlignment(.leading)
+                        Text((t.key ? "★ " : "") + t.text).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
                         HStack(spacing: 4) {
                             Text(store.workstreamName(t))
                             if let d = t.due { Text("· due " + Days.relative(d, today: store.today)) }
                             if let e = t.est { Text("· " + e) }
                         }
-                        .font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
@@ -111,15 +127,30 @@ struct PlaceTasksList: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("place-open")
-            Button { placing = t } label: { Image(systemName: "calendar.badge.plus").font(.nx(.body)).frame(width: 34, height: 34).contentShape(Rectangle()) }
+            Button { placing = t } label: { Image(systemName: "calendar.badge.plus").font(.nx(.body)).foregroundStyle(Kit.muted).frame(width: space.tap, height: space.tap).contentShape(Rectangle()) }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Plan at a time")
                 .accessibilityIdentifier("place-at")
         }
+        .frame(minHeight: space.row - 8)
         .draggable(t.id) {
             Text(t.text).font(.nx(.callout)).padding(8)
                 .background(store.color(t).opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
         }
+    }
+}
+
+/// A line of the list on the page's own tone, the column's air at its sides.
+private struct PlaceLine: ViewModifier {
+    @Environment(\.space) private var space
+    var line = true
+
+    func body(content: Content) -> some View {
+        content
+            .listRowInsets(EdgeInsets(top: 4, leading: space.colPad, bottom: 4, trailing: max(8, space.colPad - 8)))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(line ? .visible : .hidden)
+            .listRowSeparatorTint(Kit.line)
     }
 }
 

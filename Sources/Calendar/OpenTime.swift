@@ -15,7 +15,7 @@ extension CalThing {
 /// The Calendar's colours: open time is green, an event is filled in its calendar's colour, and what is over is quiet.
 enum CalPaint {
     /// The open time in the hours; the page shows through.
-    static let open = Theme.accent.opacity(0.09)
+    static let open = Theme.accent.opacity(0.06)
     /// The open time in a ribbon.
     static let ribbon = Theme.accent.opacity(0.2)
 
@@ -90,8 +90,8 @@ struct DayRibbon: View {
     }
 }
 
-/// An open stretch in the hours: lit, with its length in its corner. A press on that says what fits; the rest of it is the grid's own
-/// (a double tap makes an event there, a task drops on it).
+/// An open stretch in the hours: lit, with its length in its corner from two hours up (a shorter one's corner takes the press all the
+/// same). A press on that says what fits; the rest of it is the grid's own (a double tap makes an event there, a task drops on it).
 struct OpenStretch: View {
     let day: String
     let open: OpenDay.Open
@@ -104,12 +104,14 @@ struct OpenStretch: View {
     var body: some View {
         let slide: CGFloat = max(0, height - 26)
         let tall: CGFloat = min(44, height)
+        // (clear, not faded out: what has no opacity takes no press)
+        let said: Color = open.minutes >= 120 ? Theme.accent : Color.clear
         RoundedRectangle(cornerRadius: 7).fill(CalPaint.open)
             .allowsHitTesting(false)
             .overlay(alignment: .topTrailing) {
                 Button { asking = true } label: {
                     Text(TimeWords.dur(open.minutes) + (short ? "" : " open"))
-                        .font(.nx(size: short ? 11 : 12, .medium)).foregroundStyle(Theme.accent)
+                        .font(.nx(size: short ? 11 : 12, .medium)).foregroundStyle(said)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, short ? 3 : 7).padding(.top, 4)
                         .frame(minWidth: 44, minHeight: tall, maxHeight: tall, alignment: .topTrailing)
