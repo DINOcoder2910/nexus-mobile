@@ -53,7 +53,7 @@ final class RadarModel {
             let r = try SharedBackend.shared.call("radarLink", [("id", .string(item.id))], folder: store.folder)
             items = RadarModel.parse(r)
             store.didWrite(listChanged: true)
-            store.toast = .init(message: "Linked to “\(item.maybe ?? "")”: its link and day are on that task now")
+            store.toast = .init(message: "Linked to “\(item.maybe ?? "")”: its link and day are on that task now", action: takeBack([r["change"]?.string].compactMap { $0 }, store))
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
         }
@@ -74,9 +74,25 @@ final class RadarModel {
             let r = try SharedBackend.shared.call(add ? "radarAdd" : "radarDismiss", [("id", .string(item.id))], folder: store.folder)
             items = RadarModel.parse(r)
             if add { store.didWrite(listChanged: true) }
-            store.toast = .init(message: add ? (item.under.map { "Added “\(item.title)” inside “\($0)”" } ?? "Added “\(item.title)” to your tasks") : "Let “\(item.title)” go")
+            let made = add ? (r["changes"]?.array ?? []).compactMap { $0["change"]?.string } : []
+            store.toast = .init(message: add ? (item.under.map { "Added “\(item.title)” inside “\($0)”" } ?? "Added “\(item.title)” to your tasks") : "Let “\(item.title)” go", action: takeBack(made, store))
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+    }
+
+    /// Undo of an Add or a Link: Claude Duet's changes taken back, so the task goes and the row is asked again. nil: nothing to undo
+    private func takeBack(_ changes: [String], _ store: NexusStore) -> NexusStore.ToastAction? {
+        guard !changes.isEmpty else { return nil }
+        let folder = store.folder
+        return .init(label: "Undo", testId: "radar-undo") {
+            do {
+                for c in changes { _ = try SharedBackend.shared.call("duetUndo", [("id", .string(c))], folder: folder) }
+                store.reload()
+                store.didWrite(listChanged: true)
+                store.toast = .init(message: "Undone")
+            } catch { store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription) }
+            Task { await RadarModel.shared.load(store) }
         }
     }
 

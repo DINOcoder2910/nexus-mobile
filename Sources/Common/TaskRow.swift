@@ -43,6 +43,10 @@ struct TaskRow: View {
     var acts: AnyView? = nil
     /// what always shows at the right (Today's time)
     var after: AnyView? = nil
+    /// in place of its chips (the Inbox's quiet line)
+    var under: AnyView? = nil
+    /// the place's own lines at the end of the held row's menu
+    var menuMore: AnyView? = nil
     /// under the row (its steps, opened in place)
     var below: AnyView? = nil
     /// "3/5": opens its steps under the row (Tasks); else it opens the task
@@ -144,7 +148,7 @@ struct TaskRow: View {
                     ring
                     VStack(alignment: .leading, spacing: 4) {
                         words(size: compact ? 14 : 15.5, weight: .regular, lines: compact ? 2 : 3)
-                        chipRow
+                        if let under { under } else { chipRow }
                         // (beside the words they left the iPhone's title half the row)
                         if let acts, Device.isPhone { acts.padding(.top, 2) }
                     }
@@ -160,7 +164,10 @@ struct TaskRow: View {
         .contentShape(Rectangle())
         .onTapGesture { tap() }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
-        .modifier(HoldMenu(on: menu) { TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }, hours: hours) })
+        .modifier(HoldMenu(on: menu) {
+            TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }, hours: hours)
+            if let menuMore { menuMore }
+        })
         .draggable(task.id) {
             HStack(spacing: 7) { SubjectDot(color: color); Text(task.text).font(.nx(.subheadline, .medium)) }
                 .padding(.horizontal, 12).padding(.vertical, 8)
