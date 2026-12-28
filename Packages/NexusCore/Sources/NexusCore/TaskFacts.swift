@@ -2,7 +2,7 @@ import Foundation
 
 /// The opened task's facts as quiet lines, one editor open at a time (the laptop's TaskPanel.tsx): which stand there, which wait
 /// under "More about it", and the words each says.
-public enum TaskFact: String, CaseIterable, Hashable, Sendable {
+public enum TaskFactLine: String, CaseIterable, Hashable, Sendable {
     case plan, due, est, every, wait, sometime, remind, event, tags, from, email, someday
 
     public var name: String {
@@ -23,12 +23,12 @@ public enum TaskFact: String, CaseIterable, Hashable, Sendable {
     }
 
     /// on every task, said or not
-    public static let usual: [TaskFact] = [.plan, .due, .est, .every]
+    public static let usual: [TaskFactLine] = [.plan, .due, .est, .every]
     /// can be given here, so it waits under More about it while it is empty; the others show only once the file has them
-    static let givable: Set<TaskFact> = [.wait, .sometime, .event, .tags, .someday]
+    static let givable: Set<TaskFactLine> = [.wait, .sometime, .event, .tags, .someday]
 
     /// The rare ones: a line of its own for one that says something, or that he is emptying right now (`open`); the rest under More.
-    public static func rare(has: Set<TaskFact>, open: TaskFact?, more: Bool) -> (said: [TaskFact], rest: [TaskFact]) {
+    public static func rare(has: Set<TaskFactLine>, open: TaskFactLine?, more: Bool) -> (said: [TaskFactLine], rest: [TaskFactLine]) {
         let all = allCases.filter { !usual.contains($0) && (has.contains($0) || givable.contains($0)) }
         let said = all.filter { has.contains($0) || (!more && $0 == open) }
         return (said, all.filter { !said.contains($0) })

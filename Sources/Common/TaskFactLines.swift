@@ -16,7 +16,7 @@ struct TaskFactLines: View {
     /// what is half typed anywhere in the panel, saved now
     let save: () -> Void
 
-    @State private var open: TaskFact?
+    @State private var open: TaskFactLine?
     @State private var more = false
     @State private var dueText = ""
     @State private var planText = ""
@@ -26,9 +26,9 @@ struct TaskFactLines: View {
     @State private var pickDue = false
 
     var body: some View {
-        let rare = TaskFact.rare(has: has, open: open, more: more)
+        let rare = TaskFactLine.rare(has: has, open: open, more: more)
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(TaskFact.usual, id: \.self) { fact($0) }
+            ForEach(TaskFactLine.usual, id: \.self) { fact($0) }
             ForEach(rare.said, id: \.self) { fact($0) }
             if !rare.rest.isEmpty {
                 Button { withAnimation(Kit.snap) { more.toggle() } } label: {
@@ -52,8 +52,8 @@ struct TaskFactLines: View {
         .accessibilityIdentifier("panel-facts")
     }
 
-    private var has: Set<TaskFact> {
-        var s: Set<TaskFact> = []
+    private var has: Set<TaskFactLine> {
+        var s: Set<TaskFactLine> = []
         if task.waitingOn != nil { s.insert(.wait) }
         if task.sometime != nil { s.insert(.sometime) }
         if !task.remind.isEmpty { s.insert(.remind) }
@@ -66,7 +66,7 @@ struct TaskFactLines: View {
     }
 
     @ViewBuilder
-    private func fact(_ f: TaskFact) -> some View {
+    private func fact(_ f: TaskFactLine) -> some View {
         switch f {
         case .plan: line(f, planned) { planEditor }
         case .due: line(f, due) { dueEditor }
@@ -85,7 +85,7 @@ struct TaskFactLines: View {
         }
     }
 
-    private func line<E: View>(_ f: TaskFact, _ value: Text, @ViewBuilder editor: () -> E) -> some View {
+    private func line<E: View>(_ f: TaskFactLine, _ value: Text, @ViewBuilder editor: () -> E) -> some View {
         let on = open == f
         return VStack(alignment: .leading, spacing: 0) {
             Button { press(f) } label: {
@@ -106,7 +106,7 @@ struct TaskFactLines: View {
         }
     }
 
-    private func press(_ f: TaskFact) {
+    private func press(_ f: TaskFactLine) {
         save()
         focus.wrappedValue = nil
         let opens = open != f

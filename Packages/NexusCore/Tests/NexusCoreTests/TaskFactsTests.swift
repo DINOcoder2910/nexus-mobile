@@ -3,22 +3,22 @@ import XCTest
 
 final class TaskFactsTests: XCTestCase {
     func testAnEmptyTaskKeepsTheRareOnesUnderMore() {
-        let r = TaskFact.rare(has: [], open: nil, more: false)
+        let r = TaskFactLine.rare(has: [], open: nil, more: false)
         XCTAssertEqual(r.said, [])
         XCTAssertEqual(r.rest, [.wait, .sometime, .event, .tags, .someday])
     }
 
     func testWhatTheFileHasIsALine() {
-        let r = TaskFact.rare(has: [.tags, .from, .wait, .remind], open: nil, more: true)
+        let r = TaskFactLine.rare(has: [.tags, .from, .wait, .remind], open: nil, more: true)
         XCTAssertEqual(r.said, [.wait, .remind, .tags, .from])
         XCTAssertEqual(r.rest, [.sometime, .event, .someday])
     }
 
     /// Its last tag taken off: the line stays while its editor is open. Opened under More it stays under More.
     func testTheOneBeingEmptiedStays() {
-        XCTAssertEqual(TaskFact.rare(has: [], open: .tags, more: false).said, [.tags])
-        XCTAssertEqual(TaskFact.rare(has: [], open: .tags, more: true).said, [])
-        XCTAssertEqual(TaskFact.rare(has: [], open: .due, more: false).said, [])
+        XCTAssertEqual(TaskFactLine.rare(has: [], open: .tags, more: false).said, [.tags])
+        XCTAssertEqual(TaskFactLine.rare(has: [], open: .tags, more: true).said, [])
+        XCTAssertEqual(TaskFactLine.rare(has: [], open: .due, more: false).said, [])
     }
 
     func testWords() {
