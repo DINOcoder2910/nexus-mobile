@@ -79,11 +79,13 @@ class IntroCoursePadTests: XCTestCase {
         usleep(400_000)
     }
 
+    /// in the dark, as most people have it; the test below is the light one
     func testCourse() {
-        launch(["-NexusTestIntro", "-NexusClaudeDemo"])
+        launch(["-NexusTestIntro", "-NexusClaudeDemo", "-NexusTestDark"])
         openCourse()
         let start = webButton("Start")
-        XCTAssertTrue(start.waitForExistence(timeout: 40), "the course has nothing to start")
+        // (the first web page on a cold simulator: XCTest took over 40 s to see what was on the screen, run 52398828081)
+        XCTAssertTrue(start.waitForExistence(timeout: 90), "the course has nothing to start")
         XCTAssertTrue(webText("How things move").exists, "the topics are not there")
         // the app has the one bar: the page's menu is its button
         XCTAssertTrue(el("tool-more").waitForExistence(timeout: 10), "no menu in the app's bar")
@@ -95,6 +97,10 @@ class IntroCoursePadTests: XCTestCase {
         XCTAssertTrue(app.webViews.buttons["Continue"].firstMatch.waitForExistence(timeout: 20), "the topic didn't open on a step")
         XCTAssertTrue(el("tool-up").waitForExistence(timeout: 10), "no way back to the course in the app's bar")
         XCTAssertFalse(webText("A suggested week").exists)
+        // the topic's name has room beside a short way back, and the iPhone's + is not over Continue
+        XCTAssertEqual(el("tool-up").label, "Course")
+        XCTAssertTrue(app.navigationBars["Describing motion"].exists || app.navigationBars.staticTexts["Describing motion"].exists, "the bar doesn't say which topic this is")
+        XCTAssertFalse(app.buttons["phone-add"].firstMatch.exists, "the + is over Continue")
         sleep(1)
         shot("step")
         el("tool-more").tap()
@@ -143,7 +149,9 @@ class IntroCoursePadTests: XCTestCase {
         launch(["-NexusTestIntro", "-NexusClaudeDemo"])
         openCourse()
         let row = webButton("Test 1"), page = app.webViews.firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 40), "no first test")
+        XCTAssertTrue(row.waitForExistence(timeout: 90), "no first test")
+        sleep(1)
+        shot("top-light")
         var n = 0
         while !row.isHittable && n < 6 { page.swipeUp(); n += 1 }
         row.tap()

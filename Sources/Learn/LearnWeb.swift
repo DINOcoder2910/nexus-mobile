@@ -47,6 +47,10 @@ struct LearnView: View {
             .overlay { if !ready { LoadingNote(what: bench ? "Opening the workbench" : intro ? "Opening the course" : "Opening Learn", page: true) } }
             // a page that asks for nothing (a workbench) is there long before this
             .task { try? await Task.sleep(for: .seconds(5)); ready = true }
+            .overlay(alignment: .topLeading) { markers }
+            // the title and the buttons outside Claude's column: inside it they never reached the bar (as SchoolPage)
+            .modifier(LearnClaudeColumn(shown: $beside, own: ownColumn))
+            .background { if intro && !(bar?.back ?? "").isEmpty { Color.clear.ownFoot() } }
             .studyTool(bar?.title ?? (intro ? workstream.name : bench ? "Workbench" : "Learn"), id: workstream.id, here: here)
             .navigationBarBackButtonHidden(!(bar?.back ?? "").isEmpty)
             .toolbar {
@@ -63,13 +67,15 @@ struct LearnView: View {
                 if let b = bar, !b.more.isEmpty { moreItem(b.more) }
                 if bar?.menu == true { menuItem }
             }
-            .overlay(alignment: .topLeading) { markers }
-            .modifier(LearnClaudeColumn(shown: $beside))
             .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
             .fullScreenCover(item: $site) { s in SitePage(url: s.url).ignoresSafeArea() }
             // a lesson may be done now: Study's line, a unit's ring and Go anywhere read the course again
             .onDisappear { LearnMap.shared.forget(workstream.id) }
     }
+
+    /// Claude in this page's own column when it is pushed: the app's (ClaudeBeside) doesn't show over a pushed page. As a screen's
+    /// first page (the course's row in the sidebar) it takes the app's: a column here took the page's title and buttons away.
+    private var ownColumn: Bool { isPresented && !Device.isPhone }
 
     /// a subject's workbench, not a lesson or a unit
     private var bench: Bool { at.hasSuffix(":bench") }
@@ -133,7 +139,7 @@ struct LearnView: View {
             claudeAsks += 1
             // after the web view's tap has finished, as a SwiftUI button's open would be
             let looking = "Learn · \(workstream.name)"
-            if Device.isPhone {
+            if !ownColumn {
                 Task { @MainActor in ClaudeChatSession.open(conversation: "learn", looking: looking, draft: words) }
             } else {
                 let c = ClaudeChatSession.shared.conversation("learn")
@@ -159,14 +165,15 @@ struct LearnView: View {
     }
 }
 
-/// Claude's column beside the lesson, on the iPad only: the iPhone opens it as a sheet of its own, and a closed column there still gave
+/// Claude's column beside a lesson pushed on the iPad: the iPhone opens it as a sheet of its own, and a closed column there still gave
 /// the page its title ("Claude" stood over every Learn page).
 private struct LearnClaudeColumn: ViewModifier {
     @Binding var shown: Bool
+    let own: Bool
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if Device.isPhone { content } else {
+        if !own { content } else {
             content.inspector(isPresented: $shown) {
                 ClaudeChatView(conversation: "learn", onClose: { shown = false }, inColumn: true)
                     .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
