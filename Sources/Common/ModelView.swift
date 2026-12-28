@@ -76,6 +76,10 @@ struct ModelView: UIViewRepresentable {
     func updateUIView(_ v: SCNView, context: Context) {
         let s = context.coordinator
         s.onSelect = onSelect
+        // what it stands on may be dark in the light theme (`modelGround`): its word and its green go by that, not by the window
+        let look: UIUserInterfaceStyle = context.environment.colorScheme == .dark ? .dark : .light
+        if v.overrideUserInterfaceStyle != look { v.overrideUserInterfaceStyle = look }
+        s.look = look
         s.pose(explode: explode, joints: joints, values: values)
         s.paint(selected: selected, hidden: hidden, focus: focus, tints: tints, faint: faint)
         s.slice(cut)
@@ -100,6 +104,7 @@ struct ModelView: UIViewRepresentable {
         var onSelect: (String?) -> Void = { _ in }
         var centred = 0
         var side = Side.whole
+        var look = UIUserInterfaceStyle.unspecified
         private var tag: Tag?
         private var flag: TagView?
         private let table = SCNNode()
@@ -238,6 +243,7 @@ struct ModelView: UIViewRepresentable {
 
         func paint(selected: Set<String>, hidden: Set<String>, focus: Set<String>?, tints: [String: UIColor], faint: Double = 0.2) {
             guard let model else { return }
+            let green = Kit.ui.accent.resolvedColor(with: UITraitCollection(userInterfaceStyle: look))
             for p in model.parts {
                 guard let n = nodes[p.name], let mat = n.geometry?.firstMaterial else { continue }
                 let on = selected.contains(p.name)
@@ -245,8 +251,8 @@ struct ModelView: UIViewRepresentable {
                 let own = p.color.map { UIColor(red: CGFloat($0[0]), green: CGFloat($0[1]), blue: CGFloat($0[2]), alpha: 1) }
                 let plain = UIColor(red: 0.73, green: 0.75, blue: 0.79, alpha: 1)
                 let fill: UIColor = tints[p.name] ?? own ?? plain
-                mat.diffuse.contents = on ? Kit.ui.accent : fill
-                mat.emission.contents = on ? Kit.ui.accent.withAlphaComponent(0.25) : UIColor.black
+                mat.diffuse.contents = on ? green : fill
+                mat.emission.contents = on ? green.withAlphaComponent(0.25) : UIColor.black
                 let faded = focus.map { !$0.contains(p.name) } ?? false
                 let ghost = faded && !on
                 n.opacity = ghost ? CGFloat(faint) : 1

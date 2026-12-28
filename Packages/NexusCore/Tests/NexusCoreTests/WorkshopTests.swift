@@ -33,8 +33,7 @@ final class WorkshopTests: XCTestCase {
         let wheel = try XCTUnwrap(b.part("Wheel"))
         XCTAssertEqual(wheel.printFile?.name, "Wheel_v2.stl")
         XCTAssertEqual(wheel.failed, "2026-12-20")
-        XCTAssertEqual(wheel.count, "0/2")
-        XCTAssertEqual(wheel.line, "Printed, PETG")
+        XCTAssertEqual(wheel.count, "0 of 2")
         XCTAssertNil(Workshop.build(.null))
     }
 
@@ -68,13 +67,59 @@ final class WorkshopTests: XCTestCase {
 
     func testListsFilterAndGroup() throws {
         let b = try build()
-        XCTAssertEqual(Workshop.partGroups(b, .all, find: "").map(\.title), ["Frame", "Drive", "Everything else"])
-        XCTAssertEqual(Workshop.partGroups(b, .all, find: "")[0].note, "1 of 1")
-        XCTAssertEqual(Workshop.partGroups(b, .missing, find: "").flatMap(\.rows).map(\.id), ["Wheel", "bearing", "pin_long"])
-        XCTAssertEqual(Workshop.partGroups(b, .all, find: "petg whe").flatMap(\.rows).map(\.id), ["Wheel"])
+        let all = Workshop.partLists(b)
+        XCTAssertEqual(all.needed.map(\.title), ["Drive", "Everything else"])
+        XCTAssertEqual(all.needed.map(\.note), ["0 of 2 ready", "0 of 1 ready"])
+        XCTAssertEqual(all.ready.map(\.title), ["Frame"])
+        XCTAssertEqual([all.neededCount, all.readyCount], [3, 1])
+        XCTAssertTrue(all.has("Base"))
+        XCTAssertEqual(Workshop.partLists(b, .buy).needed.flatMap(\.rows).map(\.id), ["bearing"])
+        XCTAssertFalse(Workshop.partLists(b, .buy).has("Base"))
+        XCTAssertEqual(Workshop.partLists(b, find: "petg whe").needed.flatMap(\.rows).map(\.id), ["Wheel"])
+        XCTAssertEqual(Workshop.partLists(b, find: "pin").needed.map(\.title), [""], "alone it needs no heading")
         let prints = Workshop.printGroups(b)
         XCTAssertEqual(prints.map(\.note), ["2 still to print"])
         XCTAssertEqual(prints[0].rows.map(\.id), ["Wheel", "Base"], "still to print first")
+    }
+
+    func testReadyStartsFoldedOnlyWhenItIsLong() throws {
+        var b = try build()
+        XCTAssertFalse(Workshop.partLists(b).startsFolded, "one ready part hides nothing")
+        let base = try XCTUnwrap(b.part("Base"))
+        for i in 0..<8 { var p = base; p.id = "more\(i)"; b.parts.append(p) }
+        XCTAssertTrue(Workshop.partLists(b).startsFolded)
+        b.parts.removeAll { $0.status != .ready }
+        XCTAssertFalse(Workshop.partLists(b).startsFolded, "nothing is needed: the ready ones are the list")
+    }
+
+    func testAPartsLineAndWhatIsPrinting() throws {
+        let b = try build()
+        func line(_ id: String, _ on: Workshop.Printing? = nil) throws -> String { Workshop.line(try XCTUnwrap(b.part(id)), on, currency: "INR") }
+        XCTAssertEqual(try line("Base"), "printed, PETG")
+        XCTAssertEqual(try line("Wheel"), "to print, PETG")
+        XCTAssertEqual(try line("bearing"), "ordered, \(Workshop.money(90, "INR"))", "both of them")
+        XCTAssertEqual(try line("pin_long"), "to make")
+        func now(_ job: String, _ state: String = "RUNNING") throws -> Printer.Now {
+            try XCTUnwrap(Printer.now(#"{"at": "2026-12-28T03:00", "state": "\#(state)", "job": "\#(job)", "percent": 50, "left": 55, "eta": {"time": "03:55"}}"#))
+        }
+        let at = try XCTUnwrap(TimeLog.date("2026-12-28T03:10"))
+        let on = Workshop.printing(b, try now("wheel_plate_1.gcode.3mf"), at: at)
+        XCTAssertEqual(on, Workshop.Printing(part: "Wheel", words: "printing", until: "03:55"))
+        XCTAssertEqual(try line("Wheel", on), "printing, done at 3:55am, PETG")
+        let wheel = try XCTUnwrap(b.part("Wheel"))
+        XCTAssertEqual(Workshop.state(wheel, on), "printing")
+        XCTAssertEqual(Workshop.state(wheel, nil), "still needed")
+        XCTAssertEqual(Workshop.printing(b, try now("Wheel", "PAUSE"), at: at)?.words, "paused")
+        XCTAssertNil(Workshop.printing(b, try now("Desk hook"), at: at), "another job")
+        XCTAssertNil(Workshop.printing(b, try now("Wheel", "FINISH"), at: at))
+        XCTAssertNil(Workshop.printing(b, try now("Wheel"), at: at.addingTimeInterval(86_400)), "an old report")
+    }
+
+    func testThePickedPartLeavesRoomForTheList() {
+        XCTAssertEqual(Workshop.foot(column: 1000, tabs: 56, under: false), 450)
+        XCTAssertEqual(Workshop.foot(column: 550, tabs: 56, under: true), 248)
+        XCTAssertNil(Workshop.foot(column: 370, tabs: 56, under: true), "an iPhone: it takes the list's place")
+        XCTAssertEqual(Workshop.foot(column: 370, tabs: 56, under: false), 167)
     }
 
     func testTheFrontAndItsWords() throws {
