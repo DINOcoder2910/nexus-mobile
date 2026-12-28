@@ -134,6 +134,12 @@ class EveningSkyTests: XCTestCase {
         shot("\(name1)-nothing-done")
     }
 
+    func testCompact() {
+        evening(["-NexusTestDark", "-NexusTestLayoutCompact"])
+        XCTAssertTrue(app.buttons["shutdown-close"].firstMatch.exists, "no Close the day in Compact")
+        shot("\(name1)-compact-dark")
+    }
+
     func testTheWeekAsSevenSkies() {
         evening()
         app.buttons["shutdown-review"].firstMatch.tap()

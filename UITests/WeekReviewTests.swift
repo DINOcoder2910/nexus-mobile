@@ -104,6 +104,14 @@ class WeekReviewTests: XCTestCase {
         XCTAssertTrue(third.waitForExistence(timeout: 5), "one Undo didn't bring both back")
     }
 
+    func testCompact() {
+        review(["-NexusTestDark", "-NexusTestLayoutCompact"])
+        shot("\(pic)-compact-dark")
+        el("review-tab-card").tap()
+        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 10), "the Report card didn't open")
+        shot("\(pic)-compact-card-dark")
+    }
+
     func testTheReportCardAndTheWeekBefore() {
         review()
         shot("\(pic)-light")

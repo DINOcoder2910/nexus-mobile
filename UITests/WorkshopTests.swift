@@ -276,6 +276,24 @@ class WorkshopTests: XCTestCase {
         shot("front-rest")
     }
 
+    /// dark, in Normal and in Compact: pictures of the front and of a build
+    func testDarkAndCompact() {
+        for (name, more) in [("dark", ["-NexusTestDark"]), ("compact-dark", ["-NexusTestDark", "-NexusTestLayoutCompact"])] {
+            app.terminate()
+            app.launchArguments = ["-NexusTestWorkshop", "-NexusTestSlowToast"] + more
+            app.launch()
+            openWorkshop()
+            XCTAssertTrue(card().waitForExistence(timeout: 10), "the large card, \(name)")
+            sleep(3)
+            shot("front-\(name)")
+            card().tap()
+            XCTAssertTrue(el("model-stage").waitForExistence(timeout: 30), "the 3D model, \(name)")
+            XCTAssertTrue(el("build-sum").waitForExistence(timeout: 10), "its list, \(name)")
+            sleep(2)
+            shot("build-\(name)")
+        }
+    }
+
     func testFindAPart() {
         openWorkshop()
         let box = app.searchFields.firstMatch
