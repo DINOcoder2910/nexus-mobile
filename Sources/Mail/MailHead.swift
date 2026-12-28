@@ -60,7 +60,7 @@ struct MailListsMenu: View {
             Image(systemName: "chevron.down").font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted)
         }
         .padding(.horizontal, 10)
-        .frame(minHeight: space.tap)
+        .frame(maxWidth: short ? nil : .infinity, minHeight: space.tap, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
