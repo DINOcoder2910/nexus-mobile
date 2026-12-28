@@ -7,6 +7,8 @@ import SwiftUI
 @Observable
 final class ClientFindState {
     var text = ""
+    /// goes up when he picks what was found: the box lets the keyboard go
+    var picks = 0
     private var found: (words: String, hits: [ClientHit])?
 
     /// "" while he looks for nothing
@@ -41,6 +43,7 @@ struct ClientFindBox: View {
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.search)
                 .focused($typing)
+                .onChange(of: find.picks) { typing = false }
                 .onKeyPress(.escape) { if find.text.isEmpty { typing = false } else { find.text = "" }; return .handled }
                 .accessibilityIdentifier("clients-find")
             if !find.text.isEmpty {

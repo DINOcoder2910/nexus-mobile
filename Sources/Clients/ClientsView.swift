@@ -173,6 +173,7 @@ struct ClientsView: View {
                 .modifier(PickedRow(on: false))
             ForEach(hits) { h in
                 Button {
+                    find.picks += 1 // (the keyboard stayed and left the chat a line of room, the message out of sight)
                     lib.jump = ClientChatJump(client: h.client, person: h.person, message: h.message)
                     open = .person(client: h.client, person: h.person)
                 } label: { ClientHitRow(hit: h, name: lib.list?[h.client]?.people.first { $0.id == h.person }?.name ?? h.person, words: words) }

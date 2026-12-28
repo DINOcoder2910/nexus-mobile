@@ -134,8 +134,8 @@ struct ClientPersonView: View {
             guard let page, let n = ClientChatRoom.rows(toReach: to.message, in: TalkRow.all(page).map(\.id), showing: most) else { return }
             most = n
             lit = to.message
-            // once the earlier ones are there, and again when their pictures have their height
-            for ms in [150, 350] {
+            // once the earlier ones are there, again when their pictures have their height, and once the keyboard is away
+            for ms in [150, 350, 300] {
                 try? await Task.sleep(for: .milliseconds(ms))
                 proxy.scrollTo(to.message, anchor: .center)
             }
