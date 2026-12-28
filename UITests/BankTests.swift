@@ -341,8 +341,9 @@ final class BankTests: XCTestCase {
         app.pickInMenu("bank-paper-peek")
         XCTAssertTrue(el("bank-paper-peek-pages").waitForExistence(timeout: 10), "Peek didn't show the paper's pages")
         shot("pad-bank-paper-peek")
-        let away = app.otherElements["PopoverDismissRegion"]
-        if away.exists { away.tap() } else { el("bank-paper-peek-pages").swipeDown(velocity: .fast) }
+        // (there are two now, and Peek is in their middle: the first one's left edge)
+        let away = app.otherElements["PopoverDismissRegion"].firstMatch
+        if away.exists { away.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)).tap() } else { el("bank-paper-peek-pages").swipeDown(velocity: .fast) }
         if el("bank-paper-peek-pages").waitForExistence(timeout: 2) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)).tap() }
         XCTAssertFalse(el("bank-paper-peek-pages").waitForExistence(timeout: 2), "Peek didn't close")
 

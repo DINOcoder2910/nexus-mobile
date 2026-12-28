@@ -15,7 +15,8 @@ class TimeTrackingTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestTime"]
+        // (a folder of its own: Go anywhere's tests had ticked Q1–5 on the same Mac)
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestTime"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 5) { sample.tap() }

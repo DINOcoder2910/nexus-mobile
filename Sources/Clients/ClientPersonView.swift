@@ -137,7 +137,8 @@ struct ClientPersonView: View {
             // once the earlier ones are there, again when their pictures have their height, and once the keyboard is away
             for ms in [150, 350, 300] {
                 try? await Task.sleep(for: .milliseconds(ms))
-                proxy.scrollTo(to.message, anchor: .center)
+                // (its words are at its top: in the middle, a message with a tall picture had them above the page)
+                proxy.scrollTo(to.message, anchor: .top)
             }
             try? await Task.sleep(for: .milliseconds(2000))
             if lit == to.message { lit = nil }

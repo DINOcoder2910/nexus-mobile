@@ -161,7 +161,9 @@ extension XCUIApplication {
     /// a framed list's View: its popover, or the iPhone's sheet
     func openTableView() {
         buttons["table-open"].firstMatch.tap()
-        XCTAssertTrue(buttons["table-view-done"].firstMatch.waitForExistence(timeout: 8), "View didn't open")
+        // (any of the list's views: "done" is the Roadmap's, and the question bank has none by that name)
+        let views = buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-view-'")).firstMatch
+        XCTAssertTrue(views.waitForExistence(timeout: 8), "View didn't open")
     }
 
     func tableLook(_ name: String) {

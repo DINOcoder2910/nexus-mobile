@@ -13,8 +13,9 @@ final class TasksLayoutTests: XCTestCase {
     }
     override func tearDown() { XCUIDevice.shared.orientation = .landscapeLeft }
 
+    /// (a folder of its own: a class before it on the same Mac had left tasks here, and a Slipped tab that pushed More off the bar)
     private func open(_ more: [String] = []) {
-        app.launchForTables(["-taskOpen", "side", "-tasksView", "list", "-tasksGroup", "when"] + more)
+        app.launchForTables(["-NexusTestFresh", UUID().uuidString, "-taskOpen", "side", "-tasksView", "list", "-tasksGroup", "when"] + more)
         XCTAssertTrue(app.goStraight(to: "tasks", until: app.el("tasks-bar")), "Tasks didn't open")
         XCTAssertTrue(app.el("task-row").waitForExistence(timeout: 15), "no rows")
     }
@@ -113,7 +114,7 @@ final class TasksLayoutTests: XCTestCase {
     }
 
     func testCards() {
-        app.launchForTables(["-taskOpen", "side", "-tasksView", "cards", "-tasksGroup", "when", "-NexusTestDark"])
+        app.launchForTables(["-NexusTestFresh", UUID().uuidString, "-taskOpen", "side", "-tasksView", "cards", "-tasksGroup", "when", "-NexusTestDark"])
         XCTAssertTrue(app.goStraight(to: "tasks", until: app.el("tasks-bar")), "Tasks didn't open")
         XCTAssertTrue(app.el("task-card").waitForExistence(timeout: 15), "no cards")
         tableShot("tasks-pad-cards-dark")
