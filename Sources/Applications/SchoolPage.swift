@@ -239,7 +239,7 @@ struct SchoolPage: View {
                             .font(.nx(.subheadline)).lineLimit(1)
                             .accessibilityIdentifier("school-portal-open")
                     }
-                    Button(portal == nil ? "Add" : "Change") { desk.portalText = portal ?? ""; desk.editingPortal = true }
+                    Button(portal == nil ? "Add" : "Change") { desk.askPortal(s) }
                         .font(.nx(.subheadline))
                         .disabled(!writable)
                         .accessibilityIdentifier("school-portal")
@@ -339,7 +339,7 @@ struct SchoolPage: View {
                     .font(.nx(.subheadline)).foregroundStyle(.secondary)
             }
             ForEach(mine) { e in
-                EssayLine(essay: { var x = e; x.path = s.path; return x }(), model: m, master: false, cut: "", go: go)
+                EssayLine(essay: { var x = e; x.path = s.path; return x }(), model: m, place: .side, cut: "", go: go)
                     .contextMenu {
                         Button(role: .destructive) { AppsData.shared.edit(store) { ed, _ in try ed.removeEssay(e, of: s) } } label: { Label("Remove this prompt", systemImage: "trash") }
                     }

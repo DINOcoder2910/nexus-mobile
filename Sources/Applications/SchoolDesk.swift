@@ -35,6 +35,14 @@ final class SchoolDesk {
 
     func readNotes(_ s: School, _ store: NexusStore) { notes = DataFolder.text(store.folder, s.folder + "/notes.md") }
 
+    func askResultsDay(_ s: School) {
+        let r = AppsResults.resultsDay(s.raw)
+        resultsDayText = r?.on ?? ""
+        resultsAtText = r?.at ?? ""
+        editingResultsDay = true
+    }
+    func askPortal(_ s: School) { portalText = AppsResults.portal(s.raw) ?? ""; editingPortal = true }
+
     /// what this device's core can record
     func look(_ folder: URL) async {
         let can = await Task.detached(priority: .utility) { () -> (Bool, Bool, Bool) in

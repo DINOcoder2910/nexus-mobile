@@ -28,7 +28,7 @@ struct YourPicks: View {
                         row(g)
                     }
                 }
-                .background(one ? Color.clear : Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                .background(one ? Color.clear : Kit.rests, in: RoundedRectangle(cornerRadius: 12))
             }
             .sheet(item: $picking) { g in PicksSheet(group: g, model: model) }
         }
@@ -160,9 +160,8 @@ struct PickCard: View {
     @State private var picking = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
-            Image(systemName: "checklist").font(.system(size: 16)).foregroundStyle(.secondary).frame(width: 18)
-            Circle().fill(store.schoolColor(group.school.id)).frame(width: 8, height: 8)
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "checklist").font(.system(size: 16)).foregroundStyle(.secondary).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(group.school.short) · \(group.rule)").font(.nx(.caption, .semibold)).foregroundStyle(.secondary)
                 Text(group.list.map(\.short).joined(separator: ", or ")).font(.nx(.subheadline))
@@ -182,7 +181,7 @@ struct ShortAnswersLine: View {
     let fold: ShortAnswers
     let model: AppsModel
     var go: (Screen) -> Void
-    @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     @State private var open = false
 
     var body: some View {
@@ -191,9 +190,8 @@ struct ShortAnswersLine: View {
         let sent = model.sentDocs(fold.school) != nil
         VStack(alignment: .leading, spacing: 6) {
             Button { withAnimation(.snappy(duration: 0.2)) { open.toggle() } } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: all ? "checkmark.circle.fill" : "circle").font(.system(size: 18)).foregroundStyle(all ? Theme.accent : Color.secondary)
-                    Circle().fill(store.schoolColor(fold.school)).frame(width: 8, height: 8)
+                HStack(spacing: 10) {
+                    Image(systemName: all ? "checkmark.circle.fill" : "circle").font(.system(size: 18)).foregroundStyle(!all ? Color.secondary : sent ? Theme.sent : Theme.accent).frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(model.school(fold.school)?.short ?? fold.school).font(.nx(.caption, .semibold)).foregroundStyle(sent ? Theme.sent : Color.secondary)
@@ -205,16 +203,15 @@ struct ShortAnswersLine: View {
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).rotationEffect(.degrees(open ? 90 : 0))
                 }
+                .frame(minHeight: space.row2)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("board-shorts")
             if open {
-                ForEach(fold.essays) { e in EssayLine(essay: e, model: model, master: false, cut: "", go: go) }
+                ForEach(fold.essays) { e in EssayLine(essay: e, model: model, place: .side, cut: "", go: go) }
             }
         }
-        .padding(.vertical, sent ? 4 : 0).padding(.horizontal, sent ? 6 : 0)
-        .background { if sent && !open { RoundedRectangle(cornerRadius: 8).fill(Theme.sent.opacity(0.12)) } }
     }
 }
 

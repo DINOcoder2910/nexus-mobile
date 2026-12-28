@@ -242,9 +242,7 @@ struct SchoolResultsDay: View {
             Spacer()
             if editable {
                 Button(r == nil ? "Set the day" : "Change") {
-                    desk.resultsDayText = r?.on ?? ""
-                    desk.resultsAtText = r?.at ?? ""
-                    desk.editingResultsDay = true
+                    desk.askResultsDay(s)
                 }
                 .font(.nx(.subheadline))
                 .accessibilityIdentifier("school-results-set")
