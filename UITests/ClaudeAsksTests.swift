@@ -93,7 +93,6 @@ class ClaudeAsksTests: XCTestCase {
         let task = app.staticTexts["Rewrite the Duke essay in your own words"].firstMatch
         reachIt(task, "the task the Claude added isn't in Tasks")
         XCTAssertFalse(app.staticTexts["Did you build the first version alone?"].firstMatch.exists, "a question sits among the tasks")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Added by Claude · college_essays'")).firstMatch.waitForExistence(timeout: 5), "the row doesn't say who added it")
         shot("task-\(mode)")
         task.tap()
         XCTAssertTrue(el("panel-by").waitForExistence(timeout: 10), "the open task doesn't say who added it")

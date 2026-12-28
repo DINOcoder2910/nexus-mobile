@@ -54,10 +54,10 @@ class CompactTests: XCTestCase {
         open("tasks", until: "task-days")
         shot("tasks")
         low("task-days", 145)
-        let title = app.staticTexts.matching(identifier: "Tasks").allElementsBoundByIndex.map(\.frame).filter { $0.height > 26 }.map(\.minY).min() ?? 0
-        XCTAssertLessThan(title, el("tasks-sum").frame.minY, "something stands over the title")
+        let title = app.staticTexts.matching(identifier: "Tasks").allElementsBoundByIndex.map(\.frame).filter { $0.height > 20 }.map(\.minY).min() ?? 0
+        XCTAssertLessThan(title, el("task-days").frame.minY, "something stands over the title")
         if !phone {
-            el("view-list").tap()
+            app.tasksView("view-list")
             let row = el("task-row")
             var tries = 0
             while !(row.exists && row.isHittable) && tries < 6 { app.swipeUp(velocity: .slow); tries += 1 }
