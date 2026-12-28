@@ -7,7 +7,8 @@
 // What is read: the `Screen` enum and RootView.screenBody (App.swift), the sidebar's rows and foot icons and the iPhone's tabs and
 // More (Sidebar.swift, App.swift), Settings' sections (SettingsView.swift, SettingsSections), and in every View: NavigationLink { SomeView(…) } (a
 // page pushed on top), .sheet/.fullScreenCover { SomeView(…) } (a page over it), go(.screen) / screen = .screen (a screen), and the
-// views it draws inside itself. A link built from a variable shows as the screen it sits in, not where it goes.
+// views it draws inside itself. A page with an `enum Tab` that says each tab's name and a `switch tab` that draws a View for each (How
+// Nexus works) has every tab as a page of its own, a press further, the one it opens on none. A link built from a variable shows as the screen it sits in, not where it goes.
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -34,7 +35,9 @@ function blockAt(src, from) {
 }
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.swift') ? [path.join(d, e.name)] : []));
 const strip = (s) => s.replace(/\/\/[^\n]*/g, (c) => ' '.repeat(c.length));
-const human = (s) => s.replace(/View$|Page$|Sheet$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase()).trim();
+/** a page whose view's name isn't what he reads on it */
+const PAGE = { SettingsNeedsPage: 'Needs you' };
+const human = (s) => PAGE[s] ?? s.replace(/View$|Page$|Sheet$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase()).trim();
 
 export function mobileMap() {
   const files = walk(SRC).map((f) => ({ rel: path.relative(root, f).replace(/\\/g, '/'), src: strip(fs.readFileSync(f, 'utf8')) }));
@@ -79,9 +82,17 @@ export function mobileMap() {
   const toolCases = new Map([...toolSrc.matchAll(/case "([\w-]+)":\s*([\s\S]*?)(?=\n\s*(?:case |default:))/g)].map((m) => [m[1], [...m[2].matchAll(/\b([A-Z]\w+)\(/g)].map((x) => x[1]).filter((n) => views.has(n)).pop()]));
   const toolPage = (k) => (k.startsWith('tool:') ? 'ChemToolScreen' : k === 'learn' || k.endsWith('-bench') ? 'LearnView' : k.startsWith('econ-') ? 'EconHome' : k.startsWith('english') ? 'EnglishHome' : toolCases.get(k) ?? 'CramView');
   for (const v of views.values()) {
-    v.push = []; v.sheet = []; v.go = []; v.embed = new Set();
+    v.push = []; v.sheet = []; v.go = []; v.tabs = []; v.embed = new Set();
     const t = v.text;
     const used = [];
+    // its tabs, by the names its enum says them with
+    const tabEnum = t.search(/\benum Tab\b/), tabSwitch = t.search(/\bswitch tab \{/);
+    if (tabEnum >= 0 && tabSwitch >= 0) {
+      const names = new Map([...blockAt(t, tabEnum).text.matchAll(/case \.(\w+): return "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+      const first = /\bvar tab = Tab\.(\w+)/.exec(t)?.[1];
+      const from = t.indexOf('{', tabSwitch);
+      for (const m of blockAt(t, from).text.matchAll(/case \.(\w+):\s*([A-Z]\w+)\(/g)) if (names.has(m[1]) && views.has(m[2])) { v.tabs.push({ to: m[2], label: names.get(m[1]), opens: m[1] === first }); used.push([from + m.index, from + m.index + m[0].length]); }
+    }
     for (const m of t.matchAll(/NavigationLink\s*\{\s*([A-Z]\w+)\(/g)) if (views.has(m[1])) { const b = blockAt(t, m.index + m[0].length - m[1].length - 2); v.push.push({ to: m[1], label: labelAfter(t, b.end) || human(m[1]) }); used.push([m.index, b.end]); }
     // a study tool opened by its shelf key (StudyShelf's host("cram")): the page StudyToolHost draws for that key
     for (const m of t.matchAll(/\bhost\(\s*"([\w:-]+)"\s*\)/g)) { const to = toolPage(m[1]); if (to) v.push.push({ to, label: /^\s*\{\s*(?:row|sub)\("([^"\\]*)"/.exec(t.slice(m.index + m[0].length, m.index + m[0].length + 200))?.[1] || human(to) }); }
@@ -144,6 +155,7 @@ export function mobileMap() {
       for (const n of closure(s.view)) {
         const v = views.get(n);
         for (const l of v.push) out.push({ to: viewScreen.get(l.to) ?? `page/${l.to}`, label: l.label, view: l.to, kind: 'push' });
+        for (const l of v.tabs) out.push({ to: viewScreen.get(l.to) ?? `page/${l.to}`, label: l.label, view: l.to, kind: 'tab', opens: l.opens });
         for (const l of v.sheet) out.push({ to: viewScreen.get(l.to) ?? `page/${l.to}`, label: l.label, view: l.to, kind: 'sheet' });
         for (const l of v.go) out.push({ to: `screen/${l.to}`, label: l.label, kind: 'go' });
       }
@@ -162,8 +174,9 @@ export function mobileMap() {
       let changed = false;
       for (const s of screens.values()) if (s.presses != null) for (const l of s.links ?? []) {
         const t = screens.get(l.to);
-        if (!t || t === s || (t.presses != null && t.presses <= s.presses + 1)) continue;
-        t.presses = s.presses + 1; t.how = [...s.how, l.label || labelOf(l.to.split('/')[1])]; t.viaLink = true; changed = true;
+        const presses = s.presses + (l.opens ? 0 : 1);
+        if (!t || t === s || (t.presses != null && t.presses <= presses)) continue;
+        t.presses = presses; t.how = [...s.how, l.label || labelOf(l.to.split('/')[1])]; t.viaLink = true; changed = true;
       }
       if (!changed) break;
     }

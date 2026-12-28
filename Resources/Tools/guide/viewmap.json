@@ -719,6 +719,10 @@
     ],
     "links": [
      {
+      "to": "page/SettingsNeedsPage",
+      "label": "Needs you"
+     },
+     {
       "to": "screen/printer",
       "label": "Smart Home"
      },
@@ -1060,6 +1064,7 @@
      }
     ],
     "from": [
+     "page/ViewMapView",
      "screen/home"
     ],
     "files": [
@@ -1234,6 +1239,28 @@
      "How Nexus works"
     ],
     "presses": 1,
+    "links": [
+     {
+      "to": "page/FeaturesView",
+      "label": "Features"
+     },
+     {
+      "to": "page/GuideTab",
+      "label": "Guide"
+     },
+     {
+      "to": "page/GuideAtlas",
+      "label": "Feature map"
+     },
+     {
+      "to": "page/ViewMapView",
+      "label": "View map"
+     },
+     {
+      "to": "page/FlowMapView",
+      "label": "Flow map"
+     }
+    ],
     "files": [
      "Sources/Screens/GuideView.swift"
     ],
@@ -4567,6 +4594,34 @@
     ]
    },
    {
+    "id": "page/SettingsNeedsPage",
+    "label": "Settings › Needs you",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Needs you"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/SettingsHead.swift"
+    ]
+   },
+   {
     "id": "page/ShortcutsView",
     "label": "Settings › Shortcuts",
     "group": "Settings",
@@ -4584,7 +4639,9 @@
      }
     ],
     "from": [
+     "page/SettingsNeedsPage",
      "page/SettingsPage",
+     "page/SyncActivityView",
      "screen/settings"
     ],
     "files": [
@@ -4653,6 +4710,8 @@
      }
     ],
     "from": [
+     "page/SettingsNeedsPage",
+     "page/SyncActivityView",
      "screen/settings"
     ],
     "files": [
@@ -4791,6 +4850,16 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     }
+    ],
     "from": [
      "page/SettingsPage",
      "screen/settings"
@@ -5012,6 +5081,102 @@
     ],
     "files": [
      "Sources/Time/TimeViews.swift"
+    ]
+   },
+   {
+    "id": "page/FeaturesView",
+    "label": "How Nexus works › Features",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "Features"
+    ],
+    "presses": 1,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/FeaturesView.swift"
+    ]
+   },
+   {
+    "id": "page/GuideTab",
+    "label": "How Nexus works › Guide",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "Guide"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Guide/GuideTab.swift"
+    ]
+   },
+   {
+    "id": "page/GuideAtlas",
+    "label": "How Nexus works › Feature map",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "Feature map"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/ViewMapView",
+    "label": "How Nexus works › View map",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "View map"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/ideas",
+      "label": ""
+     }
+    ],
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/ViewMapView.swift"
+    ]
+   },
+   {
+    "id": "page/FlowMapView",
+    "label": "How Nexus works › Flow map",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "Flow map"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/FlowMapView.swift"
     ]
    },
    {
@@ -7687,6 +7852,10 @@
     ],
     "links": [
      {
+      "to": "page/SettingsNeedsPage",
+      "label": "Needs you"
+     },
+     {
       "to": "screen/printer",
       "label": "Smart Home"
      },
@@ -8029,6 +8198,7 @@
      }
     ],
     "from": [
+     "page/ViewMapView",
      "screen/home"
     ],
     "files": [
@@ -8206,6 +8376,28 @@
      "How Nexus works"
     ],
     "presses": 2,
+    "links": [
+     {
+      "to": "page/FeaturesView",
+      "label": "Features"
+     },
+     {
+      "to": "page/GuideTab",
+      "label": "Guide"
+     },
+     {
+      "to": "page/GuideAtlas",
+      "label": "Feature map"
+     },
+     {
+      "to": "page/ViewMapView",
+      "label": "View map"
+     },
+     {
+      "to": "page/FlowMapView",
+      "label": "Flow map"
+     }
+    ],
     "files": [
      "Sources/Screens/GuideView.swift"
     ],
@@ -11566,6 +11758,35 @@
     ]
    },
    {
+    "id": "page/SettingsNeedsPage",
+    "label": "Settings › Needs you",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Needs you"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Screens/SettingsHead.swift"
+    ]
+   },
+   {
     "id": "page/ShortcutsView",
     "label": "Settings › Shortcuts",
     "group": "Settings",
@@ -11584,7 +11805,9 @@
      }
     ],
     "from": [
+     "page/SettingsNeedsPage",
      "page/SettingsPage",
+     "page/SyncActivityView",
      "screen/settings"
     ],
     "files": [
@@ -11654,6 +11877,8 @@
      }
     ],
     "from": [
+     "page/SettingsNeedsPage",
+     "page/SyncActivityView",
      "screen/settings"
     ],
     "files": [
@@ -11799,6 +12024,16 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ShortcutsView",
+      "label": "Shortcuts"
+     },
+     {
+      "to": "page/SettingsPage",
+      "label": "Settings"
+     }
+    ],
     "from": [
      "page/SettingsPage",
      "screen/settings"
@@ -12026,6 +12261,107 @@
     ],
     "files": [
      "Sources/Time/TimeViews.swift"
+    ]
+   },
+   {
+    "id": "page/FeaturesView",
+    "label": "How Nexus works › Features",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "How Nexus works",
+     "Features"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/FeaturesView.swift"
+    ]
+   },
+   {
+    "id": "page/GuideTab",
+    "label": "How Nexus works › Guide",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "How Nexus works",
+     "Guide"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Guide/GuideTab.swift"
+    ]
+   },
+   {
+    "id": "page/GuideAtlas",
+    "label": "How Nexus works › Feature map",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "How Nexus works",
+     "Feature map"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/ViewMapView",
+    "label": "How Nexus works › View map",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "How Nexus works",
+     "View map"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/ideas",
+      "label": ""
+     }
+    ],
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/ViewMapView.swift"
+    ]
+   },
+   {
+    "id": "page/FlowMapView",
+    "label": "How Nexus works › Flow map",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "How Nexus works",
+     "Flow map"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/FlowMapView.swift"
     ]
    },
    {
