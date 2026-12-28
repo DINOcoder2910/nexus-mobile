@@ -8,6 +8,7 @@ struct ClientsView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.space) private var space
+    @Environment(\.pushPage) private var pushPage
     @State private var lib = ClientsLibrary.shared
     @State private var presses = ClientPresses.shared
     @State private var open: ClientPage?
@@ -228,8 +229,14 @@ struct ClientsView: View {
         }
     }
 
+    /// On the iPhone an app's page is one of the stack's own path: its project opens on top of it, and a page added to the path over one
+    /// pushed by an item is not safe (docs/ci-lessons.md, Dec 1 and 2).
+    private func show(_ to: ClientPage) {
+        if slim, case .overview(let c) = to, let pushPage { pushPage(.client(c)) } else { open = to }
+    }
+
     private func row<L: View>(_ to: ClientPage, on: Bool, _ id: String, @ViewBuilder label: () -> L) -> some View {
-        Button { open = to } label: { label() }
+        Button { show(to) } label: { label() }
             .buttonStyle(.plain)
             .modifier(PickedRow(on: !slim && on))
             .accessibilityIdentifier(id)

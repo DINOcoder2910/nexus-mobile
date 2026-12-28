@@ -234,6 +234,7 @@ extension Screen {
         case .voice: return "My writing voice"
         case .reports: return "Reports"
         case .clients: return "Clients"
+        case .client(let id): return "Clients › " + (ClientsLibrary.shared.list?[id]?.name ?? id)
         case .studio: return "Studio"
         case .library: return "Research library"
         case .mytools(let id): return MyTools.shared.list.first { $0.id == id }?.name ?? "Your tools"

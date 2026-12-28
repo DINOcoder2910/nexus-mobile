@@ -245,6 +245,8 @@ enum Screen: Hashable, Codable {
     case messages
     /// Clients: everyone he builds an app for, what they say and asked for, and their versions (Sources/Clients; clients/)
     case clients
+    /// a client's page on top of where he is, on the iPhone (from its project's page, and from the list of clients)
+    case client(String)
     /// A subject's page (a workstream in the new look: its next tasks, notebooks, study and files), and its Study page.
     case subject(String), studyPage(String)
     /// A Spanish subject's Oral practice page (Today's From Study oral card).
@@ -1304,6 +1306,7 @@ struct RootView: View {
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
+        case .client(let id): return "Clients, the page of \(id) (clients/\(id)/)"
         case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
         case .mytools(let id): return id.isEmpty ? "Your tools (small tools Claude made for him: Tools/)" : "his own tool \(id) (Tools/\(id)/)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
@@ -1528,6 +1531,7 @@ struct RootView: View {
             case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .clients: ClientsView()
+            case .client(let id): ClientOverviewPage(client: id)
             case .studio(let id): if id.isEmpty { StudioView() } else { StudioOpen(id: id) }
             case .library: LibraryView()
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }

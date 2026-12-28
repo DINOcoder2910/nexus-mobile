@@ -1683,10 +1683,45 @@
       "label": "Client Send Update"
      }
     ],
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/client",
+    "label": "Client",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Client"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Clients/ClientOverviewView.swift"
+    ]
    },
    {
     "id": "screen/subject",
@@ -1713,6 +1748,14 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/clients",
+      "label": ""
+     },
+     {
+      "to": "screen/client",
+      "label": ""
      },
      {
       "to": "screen/browser",
@@ -5697,6 +5740,7 @@
     "from": [
      "page/ClientFeaturePage",
      "page/ClientPageView",
+     "screen/client",
      "screen/clients"
     ],
     "files": [
@@ -5730,6 +5774,7 @@
     ],
     "from": [
      "page/ClientFeaturePage",
+     "screen/client",
      "screen/clients"
     ],
     "files": [
@@ -5783,6 +5828,7 @@
     "from": [
      "page/ClientFeaturePage",
      "page/ClientPageView",
+     "screen/client",
      "screen/clients"
     ],
     "files": [
@@ -8804,10 +8850,46 @@
       "label": "Client Send Update"
      }
     ],
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/client",
+    "label": "Client",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Client"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     },
+     {
+      "to": "page/ClientSendUpdateSheet",
+      "label": "Client Send Update"
+     },
+     {
+      "to": "page/ClientAccessSheet",
+      "label": "Client Access"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Clients/ClientOverviewView.swift"
+    ]
    },
    {
     "id": "screen/subject",
@@ -8835,6 +8917,14 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "screen/clients",
+      "label": ""
+     },
+     {
+      "to": "screen/client",
+      "label": ""
      },
      {
       "to": "screen/browser",
@@ -12878,6 +12968,7 @@
     "from": [
      "page/ClientFeaturePage",
      "page/ClientPageView",
+     "screen/client",
      "screen/clients"
     ],
     "files": [
@@ -12912,6 +13003,7 @@
     ],
     "from": [
      "page/ClientFeaturePage",
+     "screen/client",
      "screen/clients"
     ],
     "files": [
@@ -12967,6 +13059,7 @@
     "from": [
      "page/ClientFeaturePage",
      "page/ClientPageView",
+     "screen/client",
      "screen/clients"
     ],
     "files": [

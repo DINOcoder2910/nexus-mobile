@@ -52,6 +52,21 @@ final class ClientsLayoutPhoneTests: XCTestCase {
         XCTAssertTrue(access.waitForExistence(timeout: 8), "Back didn't bring the app's page")
     }
 
+    /// Its project opens on top of its page, the project's row brings the client, and Back goes one page at a time.
+    func testItsProjectAndBack() {
+        open(["-NexusTestDark"])
+        openNorthgate()
+        app.buttons["client-project-page"].firstMatch.tap()
+        let row = app.buttons["subject-client"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 12), "the project's page didn't open, or has no row for its client")
+        tableShot("clients-phone-project-dark")
+        row.tap()
+        XCTAssertTrue(app.el("client-ready").waitForExistence(timeout: 12), "the row didn't open the client")
+        tableShot("clients-phone-from-project-dark")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "Back isn't the project's page")
+    }
+
     func testFindAndBack() {
         open()
         let box = app.textFields["clients-find"].firstMatch

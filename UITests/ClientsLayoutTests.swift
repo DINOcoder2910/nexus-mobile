@@ -93,7 +93,12 @@ final class ClientsLayoutTests: XCTestCase {
         app.buttons["client-project-page"].firstMatch.tap()
         XCTAssertTrue(app.el("client-overview").waitForNonExistence(timeout: 10), "Its project page didn't leave Clients")
         XCTAssertTrue(app.staticTexts["Northgate"].firstMatch.waitForExistence(timeout: 10), "the project's page didn't open")
+        let row = app.buttons["subject-client"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the project's page has no row for its client")
         tableShot("clients-pad-project-light")
+        row.tap()
+        XCTAssertTrue(app.el("client-ready").waitForExistence(timeout: 12), "the row didn't open the client")
+        tableShot("clients-pad-from-project-light")
     }
 
     /// Find narrows the apps and people, finds messages in every chat, and says when there is nothing.

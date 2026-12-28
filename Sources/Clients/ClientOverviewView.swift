@@ -198,3 +198,22 @@ struct ClientPartHead: View {
         .accessibilityIdentifier(id)
     }
 }
+
+/// The page on the stack's own path (`Screen.client`, the iPhone), so that its project can open on top of it.
+struct ClientOverviewPage: View {
+    let client: String
+    @Environment(NexusStore.self) private var store
+    @State private var lib = ClientsLibrary.shared
+
+    var body: some View {
+        Group {
+            if let all = lib.list, all[client] == nil {
+                EmptyNote(title: "This client isn't in the folder", detail: "It may have been taken out on the laptop.", icon: "questionmark.folder")
+            } else {
+                ClientOverviewView(client: client, pushed: true, go: { _ in })
+            }
+        }
+        .task(id: store.snapshot.loadedAt) { await lib.load(store.folder) }
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
+    }
+}
