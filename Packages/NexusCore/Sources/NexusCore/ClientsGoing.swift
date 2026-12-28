@@ -102,13 +102,13 @@ public struct ClientGoing: Equatable, Sendable {
         days = Self.eachDay(hub["activeByDay"]?.array ?? [], today: today)
         numbers = Self.numbers(rows, totals, toldToday: days.last { $0.isToday }?.people, today: today, clock: clock, zone: zone)
 
-        screens = Self.bars(Self.named(hub["screens"], ClientActivity.screen) { ClientActivity.number($0["mins"]) })
-        actions = Self.bars(Self.named(hub["actions"], ClientActivity.action))
+        screens = Self.bars(Self.named(hub["screens"], ActivityWords.screen) { ClientActivity.number($0["mins"]) })
+        actions = Self.bars(Self.named(hub["actions"], ActivityWords.action))
         setup = Self.bars(Self.named(hub["setup"], Self.step))
         versions = Self.bars(Self.named(hub["versions"]) { $0 })
         errorsByVersion = Self.bars(Self.named(hub["errorsByVersion"]) { $0 })
-        ai = Self.bars(Self.named(hub["ai"], ClientActivity.spaced))
-        slow = Self.bars(Self.named(hub["slow"], ClientActivity.screen))
+        ai = Self.bars(Self.named(hub["ai"], ActivityWords.spaced))
+        slow = Self.bars(Self.named(hub["slow"], ActivityWords.screen))
         let pulse = ClientActivity.number(totals["pulse"])
         facts = [Fact(name: "New this week", value: "\(total("new7"))"), Fact(name: "Gone quiet", value: "\(total("quiet"))"),
                  Fact(name: "Building their own", value: "\(total("builders"))"), Fact(name: "How it's going", value: pulse > 0 ? "\(JSONValue.format(pulse)) / 5" : "nobody said yet")]
@@ -139,7 +139,7 @@ public struct ClientGoing: Equatable, Sendable {
                 p.need = "Hasn't opened it for \(n == 1 ? "a day" : "\(n) days")"
             }
             Self.strip(&p, d, end: end)
-            if let first = r["top"]?.array?.first?.string, !first.isEmpty { p.mostUsed = "Most used: \(ClientActivity.screen(first))" }
+            if let first = r["top"]?.array?.first?.string, !first.isEmpty { p.mostUsed = "Most used: \(ActivityWords.screen(first))" }
             all.append((p, at, quiet))
         }
         people = Self.sorted(all) { $0.at > $1.at }.map(\.person)
@@ -189,26 +189,26 @@ public struct ClientGoing: Equatable, Sendable {
         let most = Double(max(1, by.filter { $0.key >= from }.values.max() ?? 1))
         return (0...max(0, Days.between(first, last))).map { i in
             let day = Days.add(first, i), n = by[day] ?? 0
-            let name = day == today ? "Today" : ClientActivityLook.long(day)
+            let name = day == today ? "Today" : ActivityWords.long(day)
             return EachDay(day: day, people: n, share: Double(n) / most, isToday: day == today, words: "\(name): \(n) \(n == 1 ? "person" : "people")")
         }
     }
 
     private static func strip(_ p: inout Person, _ days: [ClientActivity.Day], end: String) {
-        let first = Days.add(end, 1 - ClientActivityLook.shown)
+        let first = Days.add(end, 1 - ClientActivityLook.days)
         let recent = days.filter { $0.day >= first && $0.day <= end }
-        p.cells = (0..<ClientActivityLook.shown).map { i in
+        p.cells = (0..<ClientActivityLook.days).map { i in
             let day = Days.add(first, i)
             guard let d = recent.first(where: { $0.day == day }) else { return Cell(day: day, step: 0) }
             return Cell(day: day, step: d.minutes < 10 ? 1 : d.minutes < 30 ? 2 : d.minutes < 60 ? 3 : 4)
         }
-        guard let newest = recent.last else { p.lastHere = "Not here in the last \(ClientActivityLook.shown) days"; return }
+        guard let newest = recent.last else { p.lastHere = "Not here in the last \(ClientActivityLook.days) days"; return }
         p.lastHere = ClientActivityLook.last(newest, end)
-        p.total = ClientActivityLook.time(recent.reduce(0) { $0 + $1.minutes })
+        p.total = ActivityWords.time(recent.reduce(0) { $0 + $1.minutes })
     }
 
     private static let steps = ["guide": "Guide opened", "task": "First task", "class": "First class", "cal": "Calendar joined", "build": "First change built"]
-    private static func step(_ k: String) -> String { steps[k] ?? ClientActivity.spaced(k) }
+    private static func step(_ k: String) -> String { steps[k] ?? ActivityWords.spaced(k) }
 
     private static func name(_ r: JSONValue) -> String {
         let n = Clients.str(r, "name").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -236,7 +236,7 @@ public struct ClientGoing: Equatable, Sendable {
         guard m > 0 else { return "Not used in 30 days" }
         var most: [String] = []
         for k in (r["top"]?.array ?? []).compactMap(\.string) where most.count < 2 {
-            let n = ClientActivity.screen(k)
+            let n = ActivityWords.screen(k)
             if !most.contains(n) { most.append(n) }
         }
         let time = m < 60 ? "\(m) min" : "\(Int((Double(m) / 60).rounded())) h"
@@ -340,7 +340,7 @@ public struct ClientGoingPerson: Equatable, Sendable {
             let m = ClientActivity.number(v["mins"])
             return Minutes(day: day, share: m / most, words: "\(Days.label(day)): \(Int(m.rounded())) min")
         }
-        let each = told.flatMap { ClientGoing.named($0.1["screens"], ClientActivity.screen) { ClientActivity.number($0["mins"]) } }
+        let each = told.flatMap { ClientGoing.named($0.1["screens"], ActivityWords.screen) { ClientActivity.number($0["mins"]) } }
         var order: [String] = [], by: [String: Double] = [:]
         for (n, m) in each {
             if by[n] == nil { order.append(n) }

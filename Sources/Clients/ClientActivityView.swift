@@ -2,19 +2,22 @@ import NexusCore
 import SwiftUI
 
 /// When someone uses the app and how much they do, as on the laptop's Health tab: all of Nexus (the Community's people) or one course,
-/// a line in words, a few numbers and the last 14 days, each opening on what they did. NexusCore `ClientActivity` works it all out.
+/// a line in words, a few numbers, the last 14 days (and earlier ones), each opening on its sittings, then what they use and what they did. A
+/// course has its card first. What isn't known yet is one quiet line. NexusCore `ClientActivity` works it all out.
 struct ClientActivityView: View {
     let page: ClientPersonPage
 
     @State private var chosen = ""
-    @State private var use: ClientActivity?
+    @State private var use: JSONValue?
     @State private var problem: String?
     @State private var again = false
     @State private var asking = true
     /// goes up with Try again
     @State private var tries = 0
-    /// the day that is open
-    @State private var open: String?
+    /// the days he opened or closed; the newest used one starts open
+    @State private var open: [String: Bool] = [:]
+    /// how many days, 14 more a press
+    @State private var shown = ClientActivityLook.days
     @State private var width: CGFloat = 360
     @Environment(\.dynamicTypeSize) private var type
 
@@ -35,15 +38,19 @@ struct ClientActivityView: View {
     private var stacked: Bool { width < 290 || type.isAccessibilitySize }
 
     var body: some View {
+        // (their days are read once for all that is drawn from them)
+        let all = ClientActivity(hub: use, courses: page.courses)
+        let them = ClientActivity.Them(page, zone: all.zone)
         VStack(alignment: .leading, spacing: 14) {
             Text("Activity").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("client-activity")
             if choices.count > 1 { choice }
             if let course {
-                look(ClientActivityLook(ClientActivity(course: course, zone: use?.zone)))
-                ClientCourseCard(course: course)
+                ClientCourseCard(course: course, look: ClientCourseLook(course, them)).id(course.id)
+                let days = ClientActivityLook(ClientActivity(course: course, zone: all.zone), shown: shown)
+                if !days.empty { look(days) }
             } else {
-                everything
+                everything(all, them)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -53,7 +60,7 @@ struct ClientActivityView: View {
 
     /// Side by side where both names fit, else a menu.
     @ViewBuilder private var choice: some View {
-        let picker = Picker("Activity in", selection: Binding(get: { on }, set: { chosen = $0; open = nil })) {
+        let picker = Picker("Activity in", selection: Binding(get: { on }, set: { chosen = $0; open = [:]; shown = ClientActivityLook.days })) {
             ForEach(choices) { c in Text(c.name).tag(c.id) }
         }
         .accessibilityIdentifier("client-activity-choice")
@@ -64,8 +71,7 @@ struct ClientActivityView: View {
         }
     }
 
-    @ViewBuilder private var everything: some View {
-        if let use { look(ClientActivityLook(use)) }
+    @ViewBuilder private func everything(_ all: ClientActivity, _ them: ClientActivity.Them) -> some View {
         if let problem {
             HStack(spacing: 10) {
                 Text(problem).font(.nx(.subheadline)).foregroundStyle(Kit.muted).accessibilityIdentifier("client-activity-problem")
@@ -73,8 +79,21 @@ struct ClientActivityView: View {
                     Button("Try again") { tries += 1 }.buttonStyle(.kit).disabled(asking).accessibilityIdentifier("client-activity-again")
                 }
             }
-        } else if use == nil {
-            if asking { LoadingNote(what: "Asking your G14", rows: 3) } else { nothing }
+        }
+        if use == nil, problem == nil, asking {
+            LoadingNote(what: "Asking your G14", rows: 3)
+        } else {
+            let days = ClientActivityLook(all, shown: shown)
+            // (the G14 away is said by itself: nothing is missing until it has been read)
+            let away = problem != nil && use == nil
+            let missing: String? = away ? "" : them.line(all, page.courses)
+            if !days.empty {
+                look(days, missing: missing)
+            } else if let missing {
+                if !missing.isEmpty { ClientKnownLine(text: missing) }
+            } else {
+                nothing
+            }
         }
     }
 
@@ -98,33 +117,35 @@ struct ClientActivityView: View {
 
     // MARK: one of them
 
-    @ViewBuilder private func look(_ l: ClientActivityLook) -> some View {
-        if l.empty {
-            nothing
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(l.last).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink).accessibilityIdentifier("client-activity-last")
-                if let z = l.zone { Text(z).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+    @ViewBuilder private func look(_ l: ClientActivityLook, missing: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(l.last).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink).accessibilityIdentifier("client-activity-last")
+            if let z = l.zone { Text(z).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        ClientFacts(facts: l.facts)
+        if let missing, !missing.isEmpty { ClientKnownLine(text: missing) }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("When").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
+            if !l.hours.isEmpty { hours(l.hours) }
+            ForEach(l.rows) { r in day(r, newest: r.id == l.newest) }
+            if l.earlier {
+                Button { withAnimation(Kit.spring) { shown += ClientActivityLook.days } } label: { Label("Earlier days", systemImage: "chevron.down") }
+                    .buttonStyle(.kit).padding(.top, 8).accessibilityIdentifier("client-activity-earlier")
             }
-            .fixedSize(horizontal: false, vertical: true)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 10) {
-                ForEach(l.facts) { f in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(f.name).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                        Text(f.value).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                Text("When").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
-                if !l.hours.isEmpty { hours(l.hours) }
-                ForEach(l.rows) { r in day(r) }
-            }
+        }
+        if !l.places.isEmpty {
+            ClientUseTable(title: "What they use", heads: ["Place", "Time", "Used on", "Last used"], more: "places", rows: l.places, wide: wide, id: "client-activity-place")
+        }
+        if !l.did.isEmpty {
+            ClientUseTable(title: "What they did", heads: ["Action", "Times", "", "Last time"], more: "things", rows: l.did, wide: wide, id: "client-activity-action")
         }
     }
 
-    private static let nameWidth: CGFloat = 82
+    /// room for columns, not only for rows of two lines
+    private var wide: Bool { width >= 520 && !type.isAccessibilitySize }
+
+    private static let nameWidth: CGFloat = 96
     private static let totalWidth: CGFloat = 58
 
     private func hours(_ all: [ClientActivityLook.Hour]) -> some View {
@@ -148,11 +169,11 @@ struct ClientActivityView: View {
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder private func day(_ r: ClientActivityLook.Row) -> some View {
+    @ViewBuilder private func day(_ r: ClientActivityLook.Row, newest: Bool) -> some View {
         if r.used {
-            let shown = open == r.id
+            let shown = open[r.id] ?? newest
             VStack(alignment: .leading, spacing: 0) {
-                Button { withAnimation(Kit.spring) { open = shown ? nil : r.id } } label: { line(r).contentShape(Rectangle()) }
+                Button { withAnimation(Kit.spring) { open[r.id] = !shown } } label: { line(r, shown).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(r.spoken)
                     .accessibilityValue(shown ? "Open" : "Closed")
@@ -160,14 +181,17 @@ struct ClientActivityView: View {
                 if shown { did(r) }
             }
         } else {
-            line(r)
+            line(r, false)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(r.spoken)
         }
     }
 
-    private func line(_ r: ClientActivityLook.Row) -> some View {
-        let name = Text(r.name).font(.nx(.footnote)).foregroundStyle(r.used ? Kit.ink : Kit.muted)
+    private func line(_ r: ClientActivityLook.Row, _ open: Bool) -> some View {
+        let name = HStack(spacing: 4) {
+            Image(systemName: open ? "chevron.down" : "chevron.right").font(.nx(.caption2)).foregroundStyle(Kit.muted).opacity(r.used ? 1 : 0).frame(width: 10)
+            Text(r.name).font(.nx(.footnote)).foregroundStyle(r.used ? Kit.ink : Kit.muted)
+        }
         let total = Text(r.total).font(.nx(.footnote, .medium)).foregroundStyle(Kit.ink)
         return Group {
             if stacked {
@@ -208,21 +232,31 @@ struct ClientActivityView: View {
     }
 
     private func did(_ r: ClientActivityLook.Row) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if r.lines.isEmpty { Text("What they did isn't recorded.").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-            ForEach(r.lines) { l in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(l.name).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                    Text(l.value).font(.nx(.subheadline)).foregroundStyle(Kit.ink)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("client-activity-did")
-            }
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(Array(r.sittings.enumerated()), id: \.offset) { _, s in ClientSittingView(sitting: s, stacked: stacked) }
+            if r.sittings.isEmpty, !r.times.isEmpty { Text(r.times).font(.nx(.subheadline)).foregroundStyle(Kit.ink) }
+            if r.sittings.isEmpty, r.groups.isEmpty { Text("What they did that day wasn't recorded.").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+            ForEach(Array(r.groups.enumerated()), id: \.offset) { _, g in totals(g) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
         .padding(.bottom, 8)
+    }
+
+    private func totals(_ g: ClientActivity.Group) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(g.title).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityAddTraits(.isHeader)
+            ForEach(g.lines) { l in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(l.name).font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                    Spacer(minLength: 0)
+                    if !l.value.isEmpty { Text(l.value).font(.nx(.footnote)).foregroundStyle(Kit.muted).multilineTextAlignment(.trailing) }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("client-activity-did")
+            }
+        }
     }
 }

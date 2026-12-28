@@ -19,7 +19,7 @@ extension ClientsSample {
         var days: [(back: Int, mins: Double)]
     }
     private static let everybody = [
-        Someone(id: mila, name: "Mila", version: "1.3.0", os: "macos", ago: 2, since: 60, mins: 372, errors: 0, top: ["planner", "today", "subject/study/learn"], days: [(8, 34), (5, 66), (2, 25), (1, 75), (0, 20)]),
+        Someone(id: mila, name: "Mila", version: "1.3.0", os: "macos", ago: 2, since: 60, mins: 372, errors: 0, top: ["planner", "today", "subject/study/learn"], days: [(8, 34), (5, 66), (2, 25), (1, 68), (0, 20)]),
         Someone(id: "in5s4q1d", name: "Ines Duarte", version: "1.4.0", os: "windows", ago: 40, since: 48, mins: 251, errors: 0, top: ["board", "planner"], days: [(12, 45), (6, 8), (3, 52), (0, 31)]),
         Someone(id: "to8m2r7c", name: "Tomas Berg", version: "1.3.0", os: "windows", ago: 130, since: 41, mins: 184, errors: 3, top: ["calendar"], days: [(9, 12), (7, 28), (4, 95), (1, 18)]),
         Someone(id: "an6t0n3e", name: "Anton Reis", version: "1.4.0", os: "windows", ago: 1500, since: 12, mins: 96, errors: 0, top: ["calendar", "mail"], days: [(11, 40), (1, 56)]),
