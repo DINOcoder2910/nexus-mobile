@@ -53,12 +53,12 @@ struct CardAbout: View {
         CardPart(name: "Not clear?") {
             quiet(shown ? "Claude explains it with this card. Your grade waits." : "Claude nudges you without giving it away.")
             if shown {
-                Button { ask(explain) } label: { Label("Explain it", systemImage: "sparkles") }
+                Button { ask(explain) } label: { Label("Explain it", systemImage: "sparkles").frame(minHeight: space.tap) }
                     .buttonStyle(.kitClaude).accessibilityIdentifier("review-ask")
-                Button("Ask me another way") { ask(another) }
+                Button { ask(another) } label: { Text("Ask me another way").frame(minHeight: space.tap) }
                     .buttonStyle(.kitClaude).accessibilityIdentifier("review-ask-way")
             } else {
-                Button { ask(hint) } label: { Label("Give me a hint", systemImage: "sparkles") }
+                Button { ask(hint) } label: { Label("Give me a hint", systemImage: "sparkles").frame(minHeight: space.tap) }
                     .buttonStyle(.kitClaude).accessibilityIdentifier("review-hint")
             }
         }

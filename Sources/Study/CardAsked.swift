@@ -3,7 +3,7 @@ import NexusCore
 
 /// The card being reviewed: its class and group above, what is asked and then the answer, and where it is from below. What is asked
 /// keeps its place when the answer comes under it.
-struct CardFace: View {
+struct CardAsked: View {
     @Environment(\.space) private var space
     let session: StudySession
     let workstream: String

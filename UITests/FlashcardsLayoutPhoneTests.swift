@@ -1,4 +1,4 @@
-// covers: Sources/Study/{DeckView,DeckList,DeckCards,DeckAbout,DeckNow,CardParts,CardFace,CardAbout,ReviewView,CardDemo}.swift, NC/{CardRound,CardStand,StudySession}.swift
+// covers: Sources/Study/{DeckView,DeckList,DeckCards,DeckAbout,DeckNow,CardParts,CardAsked,CardAbout,ReviewView,CardDemo}.swift, NC/{CardRound,CardStand,StudySession}.swift
 import XCTest
 
 /// Flashcards as redrawn on the iPhone (FlashcardsLayoutTests' twin): the deck he opened with Review at its foot, the class's other

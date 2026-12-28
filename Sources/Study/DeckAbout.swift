@@ -61,7 +61,7 @@ struct DeckAbout: View {
         CardPart(name: "Get more from it") {
             VStack(alignment: .leading, spacing: 8) {
                 if canWrite {
-                    Button(action: does.make) { Label("Make cards with Claude", systemImage: "sparkles") }
+                    Button(action: does.make) { Label("Make cards with Claude", systemImage: "sparkles").frame(minHeight: space.tap) }
                         .buttonStyle(.kitClaude)
                         .accessibilityIdentifier("deck-claude")
                 }

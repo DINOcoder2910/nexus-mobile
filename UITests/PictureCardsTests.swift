@@ -1,4 +1,4 @@
-// covers: Sources/Study/PictureCardViews.swift, Sources/Boards/BoardController+PictureCards.swift, Sources/Study/{ReviewView,CardFace,DeckView}.swift, NC/{PictureCards,StudyDeck,StudySession,SpanishCards}.swift
+// covers: Sources/Study/PictureCardViews.swift, Sources/Boards/BoardController+PictureCards.swift, Sources/Study/{ReviewView,CardAsked,DeckView}.swift, NC/{PictureCards,StudyDeck,StudySession,SpanishCards}.swift
 import XCTest
 
 /// Picture cards on the iPad (Dec 3 2026), as on the laptop: Insert › Picture cards, a box drawn on the board, its parts covered in the

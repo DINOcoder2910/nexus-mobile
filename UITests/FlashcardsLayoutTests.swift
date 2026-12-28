@@ -1,4 +1,4 @@
-// covers: Sources/Study/{DeckView,DeckList,DeckCards,DeckAbout,DeckNow,CardParts,CardFace,CardAbout,ReviewView,CardDemo}.swift, NC/{CardRound,CardStand,StudySession}.swift
+// covers: Sources/Study/{DeckView,DeckList,DeckCards,DeckAbout,DeckNow,CardParts,CardAsked,CardAbout,ReviewView,CardDemo}.swift, NC/{CardRound,CardStand,StudySession}.swift
 import XCTest
 
 /// Flashcards as redrawn on the iPad (Dec 28 2026): the class's decks, the picked deck's cards, how it is reviewed, and a round. On a
@@ -48,8 +48,8 @@ final class FlashcardsLayoutTests: XCTestCase {
         app.openDemoDeck(["-NexusTestDark"])
         tableShot("cards-pad-upright-dark")
         let about = app.buttons["deck-about-open"].firstMatch
-        XCTAssertTrue(about.waitForExistence(timeout: 8), "upright there is no This deck")
-        about.tap()
+        // (the 13-inch one has room for all three upright while its sidebar is away)
+        if about.waitForExistence(timeout: 5) { about.tap() }
         XCTAssertTrue(app.el("deck-setup").waitForExistence(timeout: 8), "This deck didn't come up")
         tableShot("cards-pad-upright-dark-about")
     }

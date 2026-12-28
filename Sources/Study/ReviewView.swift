@@ -71,7 +71,7 @@ struct ReviewView: View {
         VStack(spacing: space.partGap - 6) {
             RoundLine(round: round, current: session.current)
             if Device.isPhone { phoneLine }
-            CardFace(session: session, workstream: lib.study(workstreamId)?.workstream.name ?? "", isNew: past == nil, typed: $typed,
+            CardAsked(session: session, workstream: lib.study(workstreamId)?.workstream.name ?? "", isNew: past == nil, typed: $typed,
                      typing: $typing, pick: { session.pick($0) }, submit: submit)
             ReviewFoot(session: session, canCheck: !typed.trimmingCharacters(in: .whitespaces).isEmpty,
                        reveal: { session.reveal() }, submit: submit, grade: grade)
