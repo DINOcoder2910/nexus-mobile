@@ -353,7 +353,8 @@ final class NexusStore {
 
     // MARK: edits (each reloads and shows the undo bar)
 
-    private func perform(_ make: (TaskEditor, Snapshot) throws -> Change) {
+    @discardableResult
+    private func perform(_ make: (TaskEditor, Snapshot) throws -> Change) -> Bool {
         do {
             let c = try make(editor, snapshot)
             tasksWritten()
@@ -362,9 +363,11 @@ final class NexusStore {
             didWrite(touched: c.paths)
             toast = Toast(message: c.message, change: c, offerParent: c.offerParent)
             recordAction(c)
+            return true
         } catch {
             problem = "\(error)"
             reload()
+            return false
         }
     }
 
@@ -382,6 +385,10 @@ final class NexusStore {
     func setPlan(_ t: NexusTask, _ plan: [PlanEntry]) { perform { try $0.setPlan(t, plan, in: $1) } }
     /// Moves a planned day (the Planner's drag); `from` nil adds the day.
     func move(_ t: NexusTask, from: String?, to: String) { perform { try $0.move(t, from: from, to: to, in: $1) } }
+    /// Several tasks' plans as one step: the evening shutdown's Close the day and its Undo. False when nothing was written.
+    func setPlans(_ plans: [(task: NexusTask, plan: [PlanEntry])], message: String) -> Bool {
+        perform { try $0.setPlans(plans, in: $1, message: message) }
+    }
     /// Even out: every move as one step (the Planner's Even out the week), with one Undo.
     func evenOut(_ moves: [WeekPlan.Move]) {
         let plans = WeekPlan.plans(after: moves).filter { canEdit($0.task) }
