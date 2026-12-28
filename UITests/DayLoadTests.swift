@@ -28,9 +28,12 @@ class DayLoadTests: XCTestCase {
     func all(_ id: String) -> XCUIElementQuery { app.descendants(matching: .any).matching(identifier: id) }
     func el(_ id: String) -> XCUIElement { all(id).firstMatch }
 
+    /// More launch arguments, for a class of its own.
+    var more: [String] = []
+
     func launch(dark: Bool) {
         app = XCUIApplication()
-        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestSchoolWeek", "-NexusTestFullDays"]
+        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestSchoolWeek", "-NexusTestFullDays"] + more
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
@@ -62,6 +65,13 @@ class DayLoadTests: XCTestCase {
     func view(_ name: String) {
         let menu = el("calendar-view")
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
+        // the bar above has an Agenda too, which a menu would cover: that one is pressed
+        if name == "Agenda" {
+            app.segmentedControls["plan-switch"].buttons[name].tap()
+            sleep(2)
+            return
+        }
+        // (where the iPad's five views stand side by side, this presses the one in the middle, and the next line the one asked for)
         let pick = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'calendar-view'", name)).firstMatch
         menu.tap()
         if !pick.waitForExistence(timeout: 4) { menu.tap() }
