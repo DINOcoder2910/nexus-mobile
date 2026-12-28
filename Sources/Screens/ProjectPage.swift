@@ -67,7 +67,7 @@ struct ProjectPage<Extras: View>: View {
         .onChange(of: NotebookAsk.shared.pending) { _, _ in takeAsk() }
         .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream, ask: asked).environment(store) }
         .sheet(item: Binding(get: { slim ? panel : nil }, set: { if slim { panel = $0 } })) { p in
-            panelView(p).background(Kit.page).environment(store).presentationDetents([.large])
+            panelView(p).background(Kit.page).modifier(SheetUndoBar()).environment(store).presentationDetents([.large])
         }
     }
 

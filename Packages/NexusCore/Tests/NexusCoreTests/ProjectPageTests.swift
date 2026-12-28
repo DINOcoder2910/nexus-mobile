@@ -11,7 +11,7 @@ final class ProjectPageTests: XCTestCase {
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("project-page-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root.appendingPathComponent("projects/waterer"), withIntermediateDirectories: true)
-        try "groups:\n  - id: projects\n    label: Projects\n    kind: project\n".write(to: root.appendingPathComponent("nexus.yaml"), atomically: true, encoding: .utf8)
+        try "nexus: 2\ngroups:\n  - id: projects\n    label: Projects\n    kind: project\n".write(to: root.appendingPathComponent("nexus.yaml"), atomically: true, encoding: .utf8)
         try plain.write(to: root.appendingPathComponent(rel), atomically: true, encoding: .utf8)
     }
     override func tearDown() { try? FileManager.default.removeItem(at: root) }
@@ -58,7 +58,7 @@ final class ProjectPageTests: XCTestCase {
         XCTAssertEqual(ProjectStages.of(d), ProjectStages.venture)
         XCTAssertEqual(ProjectStages.line("idea 2026-12-01, trying 2026-12-05", stages: ProjectStages.venture, to: "learning", today: "2026-12-09"),
                        "idea 2026-12-01, learning 2026-12-09")
-        XCTAssertThrowsError(try set("2026-12-04", "live"), "not one of a project's stages")
+        XCTAssertThrowsError(try set("2026-12-04", "live"), "not one of a project's stages") { XCTAssertTrue("\($0)".contains("A stage is one of"), "\($0)") }
     }
 
     func testTheLine() {
