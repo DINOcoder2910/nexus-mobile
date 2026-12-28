@@ -149,7 +149,7 @@ class ExtrasTests: XCTestCase {
     func widgets(dark: Bool) {
         let mode = dark ? "dark" : "light"
         // close the task panel
-        for name in ["Done", "Close"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.tap(); sleep(1); break }
+        closePanel(in: app)
         openSettings()
         app.openSettingsSection("widgets")
         let copy = el("widget-copy-key")
@@ -181,7 +181,7 @@ class ExtrasTests: XCTestCase {
         let mode = dark ? "dark" : "light"
         launch(["-NexusTestExtrasTask"], dark: dark)
         _ = el("panel-activity-toggle").waitForExistence(timeout: 40)
-        for name in ["Done", "Close"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.tap(); sleep(1); break }
+        closePanel(in: app)
         openSettings()
         app.openSettingsSection("sync")
         let first = app.descendants(matching: .any).matching(identifier: "g14-row").firstMatch

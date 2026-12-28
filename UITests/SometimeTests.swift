@@ -1,4 +1,4 @@
-// covers: @tasks, @today, Sources/Common/TaskDetailView.swift, Sources/Screens/{TodayView,TasksView,TaskViewsMenu}.swift, Packages/NexusCore/Sources/NexusCore/{Sometime,TodayPlan,TaskLenses,TaskViews}.swift
+// covers: @tasks, @today, Sources/Common/{TaskDetailView,TaskFactLines}.swift, Sources/Screens/{TodayView,TasksView,TaskViewsMenu}.swift, Packages/NexusCore/Sources/NexusCore/{Sometime,TodayPlan,TaskLenses,TaskViews}.swift
 import XCTest
 import UIKit
 
@@ -93,6 +93,7 @@ class SometimeTests: XCTestCase {
         XCTAssertTrue(card.exists, "the new task's card isn't on Tasks")
         card.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
+        openFact("sometime", in: app)
         let row = el("panel-sometime")
         XCTAssertTrue(slideTask(to: row, in: app), "no Sometime row in the panel")
         let week = row.buttons["This week"].firstMatch
@@ -100,7 +101,7 @@ class SometimeTests: XCTestCase {
         week.tap()
         sleep(1)
         shot("sometime-panel")
-        app.buttons["Done"].firstMatch.tap()
+        closePanel(in: app)
         sleep(1)
 
         // Tasks' Sometime lens lists it
