@@ -2,8 +2,8 @@ import SwiftUI
 import NexusCore
 
 /// Where an opened task shows (his pick, Dec 20 2026; the laptop's nexus `desktop/src/parts/TaskLine/open.ts`): beside the screen
-/// (the side panel, the default), in the list under its own row, over the page (a sheet), or full screen. One switch, "Open as", at
-/// the top of the opened task changes it, and this device remembers it (UserDefaults `taskOpen`, as the laptop keeps `taskOpen` in
+/// (the side panel, the default), in the list under its own row, over the page (a sheet), or full screen. "Open as" in
+/// the opened task's ⋯ changes it, and this device remembers it (UserDefaults `taskOpen`, as the laptop keeps `taskOpen` in
 /// its own prefs.json). The iPhone and a narrow iPad window have no room beside the screen: there the side panel opens over the page.
 enum TaskOpenAs: String, CaseIterable, Identifiable {
     case inline, side, overlay, page
@@ -56,7 +56,7 @@ extension NexusStore {
         }
     }
 
-    /// The opened task's Open as switch: kept, and the task moves there now (a sheet closes first, then the new place opens).
+    /// Open as, picked: kept, and the task moves there now (a sheet closes first, then the new place opens).
     func setTaskOpen(_ m: TaskOpenAs, keeping id: String) {
         guard m != taskOpenAs else { return }
         TaskOpenAs.save(m)
@@ -73,32 +73,19 @@ extension NexusStore {
     }
 }
 
-/// The Open as switch: four small buttons (three on the iPhone) at the top of the opened task.
-struct OpenAsSwitch: View {
+/// Open as in the opened task's ⋯: the four places (three on the iPhone), the one it is in ticked.
+struct OpenAsItems: View {
     @Environment(NexusStore.self) private var store
     let taskId: String
 
     var body: some View {
-        HStack(spacing: 2) {
+        Section("Open as") {
             ForEach(TaskOpenAs.offered) { m in
                 let on = store.taskOpenAs == m || (Device.isPhone && m == .overlay && store.taskOpenAs == .side)
-                Button { store.setTaskOpen(m, keeping: taskId) } label: {
-                    Image(systemName: m.icon).font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(on ? Kit.ink : Kit.faint)
-                        .frame(width: 30, height: 26)
-                        .background(on ? Kit.page : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .shadow(color: on ? .black.opacity(0.08) : .clear, radius: 1, y: 0.5)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open as: \(m.label)")
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("open-as-\(m.rawValue)")
+                Button { store.setTaskOpen(m, keeping: taskId) } label: { Label(m.label, systemImage: on ? "checkmark" : m.icon) }
+                    .accessibilityIdentifier("open-as-\(m.rawValue)")
             }
         }
-        .padding(2)
-        .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("open-as")
     }
 }
 
