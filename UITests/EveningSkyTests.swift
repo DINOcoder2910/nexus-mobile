@@ -1,8 +1,8 @@
-// covers: Sources/Screens/{ShutdownSheet,DoneSky,WeekSkies,WeeklyReviewSheet,HomeSky}.swift, NC/{DoneStars,ShutdownCarry,HomeSky}.swift
+// covers: Sources/Screens/{ShutdownSheet,EveningParts,DayPick,DoneSky,WeekSkies,WeeklyReviewSheet,HomeSky}.swift, NC/{DoneStars,ShutdownCarry,EveningPlan,DayPut,HomeSky}.swift
 import XCTest
 
-/// The evening shutdown as a dusk sky and the week as seven small ones (Dec 23 2026) on the iPad: the stars and their names, Shut
-/// down to night with what moved, Open it again, a day with nothing done, and a day of the week opened. `-NexusTestEvening` makes the
+/// The evening shutdown as a dusk sky and the week as seven small ones (Dec 23 2026) on the iPad: the stars and their names, Close
+/// the day to night with what moved, Open it again, where each open task goes (Today, Tomorrow, Pick) with its Undo, a day with nothing done, and a day of the week opened. `-NexusTestEvening` makes the
 /// day and opens the sheet, `-NexusTestHomeNow` holds the sky's clock. The screenshots are "evening-…". `EveningSkyPhoneTests` runs
 /// the same on the iPhone.
 class EveningSkyTests: XCTestCase {
@@ -39,8 +39,7 @@ class EveningSkyTests: XCTestCase {
         evening()
         XCTAssertTrue(el("shutdown-intro").label.hasPrefix("6 things done today."), "the count in words: \(el("shutdown-intro").label)")
         XCTAssertEqual(app.buttons.matching(identifier: "shutdown-star").count, 6, "one star for each thing done")
-        XCTAssertEqual(app.buttons.matching(identifier: "done-name").count, 6, "their names under it")
-        XCTAssertTrue(el("shutdown-stays").exists, "the one due today doesn't say it stays")
+        XCTAssertEqual(app.buttons.matching(identifier: "done-name").count, 6, "their names in Done today")
         app.buttons.matching(identifier: "shutdown-star").element(boundBy: 2).tap()
         shot("\(name1)-dusk")
 
@@ -54,13 +53,78 @@ class EveningSkyTests: XCTestCase {
 
         app.buttons["shutdown-undo"].firstMatch.tap()
         XCTAssertTrue(app.buttons["shutdown-close"].firstMatch.waitForExistence(timeout: 8), "Undo didn't open the day again")
-        // without the moves: the box unticked, the day closes and nothing leaves today
-        app.buttons["shutdown-carry"].firstMatch.tap()
         app.buttons["shutdown-close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["shutdown-reopen"].firstMatch.waitForExistence(timeout: 8), "no Open it again")
-        XCTAssertFalse(app.buttons["shutdown-undo"].exists, "something moved though he said not to")
         app.buttons["shutdown-reopen"].firstMatch.tap()
         XCTAssertTrue(app.buttons["shutdown-close"].firstMatch.waitForExistence(timeout: 8), "Open it again didn't open the day")
+    }
+
+    /// scrolls the sheet until it can be pressed (`up`: towards the sky)
+    func reach(_ e: XCUIElement, up: Bool = false, _ why: String) {
+        let page = app.scrollViews.containing(.any, identifier: "shutdown-sky").firstMatch
+        var swipes = 0
+        while !(e.waitForExistence(timeout: 2) && e.isHittable) && swipes < 12 {
+            if up { page.swipeDown(velocity: .slow) } else { page.swipeUp(velocity: .slow) }
+            swipes += 1
+        }
+        XCTAssertTrue(e.exists && e.isHittable, why)
+    }
+
+    func labelled(_ format: String, _ words: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label \(format) %@", words)).firstMatch
+    }
+
+    /// Every open task has its choice already set; nothing moves until Close the day, and one Undo takes all of it back.
+    func testWhereEachGoes() {
+        evening(["-NexusTestEveningSlip", "-NexusTestDark"])
+        XCTAssertTrue(app.buttons["Today: Integration worksheet"].firstMatch.isSelected, "what is due today doesn't stay on today")
+        let tomorrow = app.buttons["Tomorrow: Conjugation drill"].firstMatch
+        XCTAssertTrue(tomorrow.isSelected, "the rest isn't set to tomorrow")
+        XCTAssertTrue(app.buttons["Tomorrow: Titration lab write-up"].firstMatch.isSelected, "a short task from yesterday isn't set to tomorrow")
+        let sent = labelled("CONTAINS", "Conjugation drill, from today")
+        XCTAssertTrue(sent.exists, "tomorrow doesn't show what tonight sends there")
+        shot("\(name1)-choices")
+
+        // Pick a day: the button says it, and tomorrow no longer has it
+        let pick = app.buttons["Pick a day: Conjugation drill"].firstMatch
+        reach(pick, "no Pick on the task")
+        pick.tap()
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-day-'")).element(boundBy: 1)
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "Pick has no days")
+        shot("\(name1)-pick")
+        day.tap()
+        let picked = labelled("ENDSWITH", ", picked: Conjugation drill")
+        XCTAssertTrue(picked.waitForExistence(timeout: 5), "Pick doesn't say the day")
+        XCTAssertTrue(sent.waitForNonExistence(timeout: 5), "tomorrow still has what goes to another day")
+        XCTAssertFalse(tomorrow.isSelected, "two choices at once")
+
+        // from an earlier day: it can wait where it is
+        let old = app.buttons["Pick a day: Titration lab write-up"].firstMatch
+        reach(old, "no Pick on the task from yesterday")
+        old.tap()
+        let wait = app.buttons["Leave it where it is"].firstMatch
+        XCTAssertTrue(wait.waitForExistence(timeout: 5), "a task from yesterday can't be left where it is")
+        wait.tap()
+        XCTAssertTrue(app.buttons["Waits, picked: Titration lab write-up"].firstMatch.waitForExistence(timeout: 5), "Pick doesn't say it waits")
+        XCTAssertFalse(app.buttons["shutdown-undo"].exists, "something moved before the day was closed")
+        shot("\(name1)-chosen")
+
+        let close = app.buttons["shutdown-close"].firstMatch
+        reach(close, up: true, "no Close the day")
+        close.tap()
+        XCTAssertTrue(el("shutdown-closed").waitForExistence(timeout: 8), "the day didn't close")
+        XCTAssertTrue(picked.waitForNonExistence(timeout: 5), "the task didn't go to its day")
+        XCTAssertFalse(tomorrow.exists, "the task is still open today")
+        XCTAssertTrue(app.buttons["Waits, picked: Titration lab write-up"].firstMatch.exists, "what waits was moved")
+        sleep(1)
+        shot("\(name1)-closed")
+
+        let undo = app.buttons["shutdown-undo"].firstMatch
+        reach(undo, up: true, "no Undo on the closed day")
+        undo.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 8), "Undo didn't open the day again")
+        XCTAssertTrue(picked.waitForExistence(timeout: 5), "Undo didn't bring the task back, with his choice")
+        XCTAssertFalse(app.buttons["shutdown-undo"].exists, "Undo is still offered")
     }
 
     func testNothingDone() {
@@ -73,7 +137,7 @@ class EveningSkyTests: XCTestCase {
     func testTheWeekAsSevenSkies() {
         evening()
         app.buttons["shutdown-review"].firstMatch.tap()
-        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "the Weekly review didn't open")
+        XCTAssertTrue(el("review-skies").waitForExistence(timeout: 20), "the Weekly review didn't open")
         let skies = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'review-sky-2'"))
         XCTAssertEqual(skies.count, 7, "seven skies")
         sleep(1)

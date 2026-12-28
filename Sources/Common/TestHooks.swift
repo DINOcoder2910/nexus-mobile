@@ -529,7 +529,9 @@ enum TestHooks {
     }
 
     /// `-NexusTestEvening`: sample data, then a day to close (ShutdownSheet.swift), its sheet open: six things done today, two on each
-    /// earlier day of this week, two tasks still open today and one of them due today. With `-NexusTestEveningNone` nothing was done today.
+    /// earlier day of this week, two tasks still open today and one of them due today. With `-NexusTestEveningNone` nothing was done today,
+    /// with `-NexusTestEveningSlip` one more task was planned yesterday and not done, and with `-NexusTestWeekSlips` three more were, for
+    /// the Weekly review (WeekReviewTests).
     static func evening(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
@@ -542,6 +544,14 @@ enum TestHooks {
         }
         let open: [(title: String, due: String?)] = [("Integration worksheet", day), ("Conjugation drill", nil)]
         for r in open { store.add(title: r.title, workstream: "chemistry-hl", due: r.due, plan: [PlanEntry(day: day)], est: "1h") }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestEveningSlip") {
+            store.add(title: "Titration lab write-up", workstream: "chemistry-hl", plan: [PlanEntry(day: Days.add(day, -1))], est: "30m")
+        }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestWeekSlips") {
+            for t in ["Comparative essay outline", "Hand back the calculator", "Spanish vocab list 3"] {
+                store.add(title: t, workstream: "chemistry-hl", plan: [PlanEntry(day: Days.add(day, -1))], est: "45m")
+            }
+        }
         var did: [(title: String, day: String)] = []
         if !none {
             for t in ["Water the plants", "Annotate the poem", "Balance the half-equations", "Chemistry flashcards", "Pack the lab coat", "Vectors past paper Q3"] { did.append((t, day)) }
