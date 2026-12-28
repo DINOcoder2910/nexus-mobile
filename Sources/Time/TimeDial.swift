@@ -217,7 +217,7 @@ private struct DialMiddle<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(spacing: 4) { content() }
+        VStack(spacing: 5) { content() }
             .frame(maxWidth: side * 0.58, maxHeight: side * 0.58)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }

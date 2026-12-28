@@ -156,14 +156,10 @@ struct TodayView: View {
     private func header(_ v: TodayPlan.Day, wide: Bool) -> some View {
         let timedEvents = TodayEvents.spans(cal, v.today).count
         VStack(alignment: .leading, spacing: 6) {
-            if !Device.isPhone {
-                Text(Self.weekday(v.today))
-                    .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
-            }
             HStack(alignment: .firstTextBaseline) {
                 Text(Self.dayMonth(v.today)).font(.nx(size: wide ? 40 : 30, .bold, display: true)).foregroundStyle(Kit.ink)
-                // the iPhone says the day beside the date, so the list starts a line higher
-                if Device.isPhone { Text(Self.weekday(v.today)).font(.nx(.headline, .medium)).foregroundStyle(Kit.muted) }
+                // the day beside the date, so the list starts a line higher
+                Text(Self.weekday(v.today)).font(.nx(.headline, .medium)).foregroundStyle(Kit.muted)
                 Spacer(minLength: 8)
                 if !Device.isPhone && store.snapshot.isDataFolder {
                     HStack(spacing: 8) {

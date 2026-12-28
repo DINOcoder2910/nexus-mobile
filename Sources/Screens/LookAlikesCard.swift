@@ -46,14 +46,14 @@ struct LookAlikesCard: View {
     }
 
     private func pair(_ p: Pair, more: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { head(more); Spacer(minLength: 8); buttons(p) }
                 VStack(alignment: .leading, spacing: 8) { head(more); buttons(p) }
             }
             ForEach([p.a, p.b]) { t in
                 TaskRow(task: t, swipes: .none, testId: "look-alike-task")
-                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .padding(.horizontal, 10).padding(.vertical, Device.isPhone ? 3 : 2)
                     .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
             }
             Text("Merged it will have: " + will(p))
