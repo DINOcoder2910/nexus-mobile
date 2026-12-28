@@ -5,7 +5,7 @@ import NexusCore
 /// after an update, nexus desktop/src/claude/Ships.tsx): the features this device gained, by the day they shipped, newest first, from
 /// the laptop's docs/features.json (Resources/Tools/guide, tools/features/copy.sh, copied again by every iPad train). After an update
 /// the sidebar (More on the iPhone) has a What's new row with the features this device didn't have before, until it is opened or
-/// closed. Also on Roadmap ("What's new in each update"), in Go anywhere and at the top of How Nexus works.
+/// closed. Also on Roadmap ("What's new in each update"), in Go anywhere and under ⋯ of How Nexus works.
 @MainActor @Observable final class WhatsNew {
     static let shared = WhatsNew()
     static let knownKey = "nexus.whatsnew.known"
@@ -19,7 +19,7 @@ import NexusCore
 
     static var device: String { Device.isPhone ? "iphone" : "ipad" }
     static var deviceName: String { Device.isPhone ? "iPhone" : "iPad" }
-    static var mine: [FeaturesView.Feature] { FeaturesView.all.filter { $0.devices.contains(device) } }
+    static var mine: [NexusFeature] { FeaturesModel.all.filter { $0.devices.contains(device) } }
 
     init() {
         let args = ProcessInfo.processInfo.arguments
@@ -95,21 +95,22 @@ struct WhatsNewRow: View {
 /// they shipped, each with what it does, where it is and one thing to try; at the foot, Everything Nexus can do.
 struct WhatsNewView: View {
     var closes = false
+    /// Everything Nexus can do, where How Nexus works is right under this page; without it the app goes there
+    var toFeatures: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(NexusStore.self) private var store
     @State private var g14 = G14PartsLook()
     @State private var fresh: Set<String> = []
-    @State private var showAll = false
 
-    private var groups: [FeaturesView.FeatureGroup] {
+    private var groups: [GuideFeatures.Group] {
         let since = Days.add(Days.today(), -WhatsNew.days)
-        var out: [FeaturesView.FeatureGroup] = []
+        var out: [GuideFeatures.Group] = []
         let list = WhatsNew.mine.filter { $0.added > since || fresh.contains($0.id) }.sorted { $0.added > $1.added }
         let now = list.filter { fresh.contains($0.id) }
-        if !now.isEmpty { out.append(.init(title: "New since your last update", list: now)) }
+        if !now.isEmpty { out.append(.init(name: "New since your last update", list: now)) }
         for f in list where !fresh.contains(f.id) {
             let key = "Shipped \(DayWords.day(f.added))"
-            if let i = out.firstIndex(where: { $0.title == key }) { out[i].list.append(f) } else { out.append(.init(title: key, list: [f])) }
+            if let i = out.firstIndex(where: { $0.name == key }) { out[i].list.append(f) } else { out.append(.init(name: key, list: [f])) }
         }
         return out
     }
@@ -138,19 +139,18 @@ struct WhatsNewView: View {
                 Section {
                     ForEach(grp.list) { f in card(f) }
                 } header: {
-                    Text("\(grp.title) · \(grp.list.count)").font(.nx(.subheadline, .semibold))
-                        .foregroundStyle(grp.title.hasPrefix("New since") ? Theme.accent : .secondary)
+                    Text("\(grp.name) · \(grp.list.count)").font(.nx(.subheadline, .semibold))
+                        .foregroundStyle(grp.name.hasPrefix("New since") ? Theme.accent : .secondary)
                 }
             }
             Section {
-                Button { showAll = true } label: { Label("Everything Nexus can do", systemImage: "sparkles.rectangle.stack") }
+                Button(action: everything) { Label("Everything Nexus can do", systemImage: "sparkles.rectangle.stack") }
                     .accessibilityIdentifier("whatsnew-all")
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("What's new")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $showAll) { FeaturesView() }
         // closer while something is on its way
         .task(id: g14.moving) { await g14.follow(store) }
         .toolbar {
@@ -160,6 +160,18 @@ struct WhatsNewView: View {
             // what this update brought stays at the top while the page is open; the row goes (from the row's sheet: once it closes)
             if fresh.isEmpty { fresh = Set(WhatsNew.shared.unseen) }
             if !closes { WhatsNew.shared.seen() }
+        }
+    }
+
+    /// How Nexus works › Features. Its columns stand only on a stack's first page, so this page goes and the place opens (never a push
+    /// from here), once the way out is done.
+    private func everything() {
+        dismiss()
+        if let toFeatures { toFeatures(); return }
+        GuideDoor.shared.ask = .features
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            WindowRouter.shared.link = URL(string: "nexus://guide")
         }
     }
 
@@ -214,7 +226,7 @@ struct WhatsNewView: View {
         return "Build \(build), built \(DayWords.day(day))"
     }
 
-    private func card(_ f: FeaturesView.Feature) -> some View {
+    private func card(_ f: NexusFeature) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(f.name).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
             Text(f.what).font(.nx(.subheadline)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)

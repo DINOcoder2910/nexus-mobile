@@ -22,36 +22,11 @@ final class ViewMapTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
-    /// How Nexus works, from the sidebar on the iPad and from More on the iPhone (as FeaturesTests.openGuide).
-    func openGuide() {
-        let pad = UIDevice.current.userInterfaceIdiom == .pad
-        if pad {
-            XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
-            func find() -> XCUIElement { app.buttons["How Nexus works"].firstMatch.exists ? app.buttons["How Nexus works"].firstMatch : app.staticTexts["How Nexus works"].firstMatch }
-            var row = find()
-            var swipes = 0
-            while !row.waitForExistence(timeout: 3) && swipes < 6 { app.collectionViews.firstMatch.swipeUp(); swipes += 1; row = find() }
-            XCTAssertTrue(row.waitForExistence(timeout: 10), "the sidebar has no How Nexus works")
-            row.tap()
-        } else {
-            // the iPhone's last tab: More, or Go since the Dec 10 redesign (whichever this build has)
-            let go = app.tabBars.buttons["Go"]
-            _ = app.tabBars.firstMatch.waitForExistence(timeout: 30)
-            let more = go.exists ? go : app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 10), "no Go or More tab")
-            _ = el("today-list").waitForExistence(timeout: 20)
-            sleep(1)
-            more.tap()
-            let row = app.buttons["How Nexus works"].firstMatch
-            var tries = 0
-            while !row.waitForExistence(timeout: 2) && tries < 8 {
-                if !more.isSelected { more.tap(); tries += 1; continue }
-                app.swipeUp(); tries += 1
-            }
-            XCTAssertTrue(row.waitForExistence(timeout: 5), "More has no How Nexus works")
-            row.tap()
-        }
+    /// How Nexus works on this map's tab, by its link (FeaturesTests has the tabs)
+    func openMap(_ tab: String) {
+        XCTAssertTrue(app.goStraight(to: "guide", until: app.el("guide-tabs")), "How Nexus works didn't open")
         sleep(1)
+        app.turnGuideTab(tab)
     }
 
     func testEveryScreenAndThePressesToIt() {
@@ -59,12 +34,8 @@ final class ViewMapTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
-        openGuide()
+        openMap("View map")
 
-        let link = el("guide-viewmap")
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "How Nexus works has the View map")
-        XCTAssertTrue(el("guide-atlas").exists, "and the Feature map (Atlas) beside it: the three maps together")
-        link.tap()
         // the map opens as it was left: back to List if a run left it on Picture
         let listLook = app.buttons["List"].firstMatch
         if listLook.waitForExistence(timeout: 5) && !listLook.isSelected { listLook.tap() }
@@ -108,10 +79,7 @@ final class ViewMapTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
-        openGuide()
-        let link = el("guide-viewmap")
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "How Nexus works has the View map")
-        link.tap()
+        openMap("View map")
         XCTAssertTrue(el("vm-idea-status").waitForExistence(timeout: 10), "each suggestion says where it stands")
         let picture = app.buttons["Picture"].firstMatch
         XCTAssertTrue(picture.waitForExistence(timeout: 5), "the Picture choice")
