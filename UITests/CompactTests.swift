@@ -121,10 +121,10 @@ class CompactTests: XCTestCase {
     func testSeasonBrainAndRecordings() {
         open("applications", ["-NexusTestSeason"], until: "apps-season")
         shot("season")
-        open("recordings", until: "rec-start-meeting")
+        open("recordings", until: "rec-record")
         shot("recordings")
-        finger("rec-start-meeting")
-        XCTAssertLessThan(el("rec-start-meeting").frame.height, 70, "Meeting is as tall as it was")
+        el("rec-record").tap()
+        XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 5), "Record doesn't offer a meeting")
     }
 
     func testBrain() {
