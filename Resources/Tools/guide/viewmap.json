@@ -886,18 +886,6 @@
     "presses": 1,
     "links": [
      {
-      "to": "page/SessionsView",
-      "label": "Sessions"
-     },
-     {
-      "to": "page/FocusSetupView",
-      "label": "Focus Setup"
-     },
-     {
-      "to": "page/StudyBlockView",
-      "label": "Study Block"
-     },
-     {
       "to": "page/TaskPickSheet",
       "label": "Task Pick"
      },
@@ -906,15 +894,35 @@
       "label": "Session"
      },
      {
-      "to": "page/WeeklyGoalsSheet",
-      "label": "Weekly Goals"
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/CramView",
+      "label": "Cram"
      }
     ],
     "from": [
      "screen/habits"
     ],
     "files": [
-     "Sources/Time/TimeViews.swift"
+     "Sources/Time/TimeView.swift"
     ],
     "goAnywhere": true
    },
@@ -2441,6 +2449,7 @@
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/subject",
+     "screen/time",
      "screen/today",
      "screen/workstream"
     ],
@@ -2881,6 +2890,7 @@
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -3291,7 +3301,6 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
-     "page/SessionsView",
      "page/TaskDetailView",
      "screen/calendar",
      "screen/inbox",
@@ -4087,6 +4096,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -4128,6 +4138,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -4151,6 +4162,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -4247,6 +4259,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -4382,7 +4395,6 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
-     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -4802,48 +4814,6 @@
     ]
    },
    {
-    "id": "page/SessionsView",
-    "label": "Time › Sessions",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar foot",
-     "Time",
-     "Sessions"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     }
-    ],
-    "from": [
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/SessionsView.swift"
-    ]
-   },
-   {
-    "id": "page/FocusSetupView",
-    "label": "Time › Focus Setup",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar foot",
-     "Time",
-     "Focus Setup"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/FocusMode.swift"
-    ]
-   },
-   {
     "id": "page/TaskPickSheet",
     "label": "Task Pick (over Time)",
     "group": "Opened over a page",
@@ -4851,24 +4821,6 @@
      "Sidebar foot",
      "Time",
      "Task Pick"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
-    ]
-   },
-   {
-    "id": "page/WeeklyGoalsSheet",
-    "label": "Weekly Goals (over Time)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar foot",
-     "Time",
-     "Weekly Goals"
     ],
     "presses": 2,
     "viaLink": true,
@@ -7822,18 +7774,6 @@
     "presses": 2,
     "links": [
      {
-      "to": "page/SessionsView",
-      "label": "Sessions"
-     },
-     {
-      "to": "page/FocusSetupView",
-      "label": "Focus Setup"
-     },
-     {
-      "to": "page/StudyBlockView",
-      "label": "Study Block"
-     },
-     {
       "to": "page/TaskPickSheet",
       "label": "Task Pick"
      },
@@ -7842,15 +7782,35 @@
       "label": "Session"
      },
      {
-      "to": "page/WeeklyGoalsSheet",
-      "label": "Weekly Goals"
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/ChemPaper1View",
+      "label": "Chem Paper1"
+     },
+     {
+      "to": "page/PhysicsPaper1View",
+      "label": "Physics Paper1"
+     },
+     {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/CramView",
+      "label": "Cram"
      }
     ],
     "from": [
      "screen/habits"
     ],
     "files": [
-     "Sources/Time/TimeViews.swift"
+     "Sources/Time/TimeView.swift"
     ],
     "goAnywhere": true
    },
@@ -9390,6 +9350,7 @@
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/subject",
+     "screen/time",
      "screen/today",
      "screen/workstream"
     ],
@@ -9838,6 +9799,7 @@
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -10255,7 +10217,6 @@
     "from": [
      "page/GateSheet",
      "page/RecordingPage",
-     "page/SessionsView",
      "page/TaskDetailView",
      "screen/calendar",
      "screen/inbox",
@@ -11053,6 +11014,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -11094,6 +11056,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -11117,6 +11080,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -11213,6 +11177,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -11348,7 +11313,6 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
-     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -11780,50 +11744,6 @@
     ]
    },
    {
-    "id": "page/SessionsView",
-    "label": "Time › Sessions",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Time",
-     "Sessions"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     }
-    ],
-    "from": [
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/SessionsView.swift"
-    ]
-   },
-   {
-    "id": "page/FocusSetupView",
-    "label": "Time › Focus Setup",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Time",
-     "Focus Setup"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/FocusMode.swift"
-    ]
-   },
-   {
     "id": "page/TaskPickSheet",
     "label": "Task Pick (over Time)",
     "group": "Opened over a page",
@@ -11832,25 +11752,6 @@
      "Go",
      "Time",
      "Task Pick"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
-    ]
-   },
-   {
-    "id": "page/WeeklyGoalsSheet",
-    "label": "Weekly Goals (over Time)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Time",
-     "Weekly Goals"
     ],
     "presses": 3,
     "viaLink": true,

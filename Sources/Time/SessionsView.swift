@@ -1,8 +1,8 @@
 import SwiftUI
 import NexusCore
 
-/// Every session (Dec 26 2026, the laptop's time/Sessions.tsx): this week, this month or all of them, by subject, task or day, with the
-/// hours added up, in the one table (DataTable, NexusCore SessionTable). The Time screen opens on a day; this is where he looks back.
+/// Time's Sessions tab (Dec 26 2026, the laptop's time/Sessions.tsx): this week, this month or all of them, by subject, task or day, with the
+/// hours added up, in the one table (DataTable, NexusCore SessionTable). The Timer tab shows a day; this is where he looks back.
 struct SessionsView: View {
     @Environment(NexusStore.self) private var store
     @State private var rows: [SessionTable.Row] = []
@@ -16,7 +16,6 @@ struct SessionsView: View {
         } row: { r in
             SessionRow(entry: r.entry) { sheet = .change(r.entry) }
         }
-        .navigationTitle("Every session")
         .sheet(item: $sheet) { m in SessionSheet(mode: m) }
         .onChange(of: tracker.entries, initial: true) { read() }
         .onChange(of: store.snapshot.loadedAt) { read() } // (a task renamed or moved)

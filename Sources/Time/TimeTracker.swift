@@ -275,6 +275,14 @@ final class TimeTracker {
         stopAll(hit, at: Date(), store: store)
     }
 
+    /// Done with the running timer's task: ticked, which stops the timer (Undo on the bar), and iOS's own Focus let go as Stop does.
+    func done(_ task: NexusTask, store: NexusStore) {
+        guard !task.isDone(on: store.today) else { return }
+        let wasFocus: Bool = focus != nil || FocusMode.everyTimer
+        store.toggleDone(task)
+        if wasFocus && current == nil { FocusMode.runShortcut(on: false) }
+    }
+
     /// Time put in by hand: [from, to) on `task`.
     func add(_ task: NexusTask, from: Date, to: Date, store: NexusStore) {
         guard to > from else { store.problem = "The end has to be after the start."; return }

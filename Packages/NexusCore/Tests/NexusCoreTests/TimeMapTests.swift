@@ -102,6 +102,15 @@ final class TimeMapTests: XCTestCase {
         XCTAssertEqual(TimeDial.underRunning(e, now: at(day, 11)), "over 50 minutes")
     }
 
+    func testTheDayInWords() {
+        let day = "2026-12-22"
+        let f = TimeDial.figures([entry(at(day, 8), at(day, 9)), entry(at(day, 10), at(day, 10, 30))], day: day, startHour: 4, now: at(day, 12))
+        XCTAssertEqual(TimeDial.dayWords(f, goal: 10800, today: true), "1h 30m of 3h, 2 sessions since 8am, longest 1h")
+        XCTAssertEqual(TimeDial.dayWords(f, goal: 10800, today: false), "1h 30m, 2 sessions since 8am, longest 1h")
+        XCTAssertEqual(TimeDial.dayWords(TimeDial.Figures(), goal: nil, today: true), "Nothing yet")
+        XCTAssertEqual(TimeDial.dayWords(TimeDial.Figures(), goal: 3600, today: false), "Nothing tracked")
+    }
+
     func testTheLayout() {
         // an 11-inch iPad on its side: beside the open sidebar, and without it; upright; an iPhone; an iPhone on its side
         XCTAssertEqual(TimeLayout.at(874, phone: false), TimeLayout(watch: 320, beside: true, dial: 204, columns: 2))

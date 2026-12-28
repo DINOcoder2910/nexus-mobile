@@ -188,6 +188,17 @@ public enum TimeDial {
         return f
     }
 
+    /// The day in one line: "1h 55m of 3h, 3 sessions since 8am, longest 1h 5m".
+    public static func dayWords(_ f: Figures, goal: TimeInterval?, today: Bool) -> String {
+        let of: String = today ? goal.map { " of \(TimeLog.spent($0))" } ?? "" : ""
+        guard f.sessions > 0 else { return today ? "Nothing yet" + of : "Nothing tracked" }
+        var parts: [String] = [TimeLog.spentOrZero(f.today) + of]
+        let since: String = f.started.map { " since \(clockAp($0))" } ?? ""
+        parts.append("\(f.sessions) session\(f.sessions == 1 ? "" : "s")" + since)
+        if f.sessions > 1, f.longest >= 60 { parts.append("longest \(TimeLog.spent(f.longest))") }
+        return parts.joined(separator: ", ")
+    }
+
     /// The session stopped last: what Continue goes on with.
     public static func lastStopped(_ all: [TimeLog.Entry]) -> TimeLog.Entry? {
         var best: Date?

@@ -4,26 +4,29 @@ import UIKit
 import WebKit
 
 /// The study watch on the Time screen: tracked time on classes puts a mechanical watch together, a step every 25 minutes (NexusCore
-/// `StudyWatch` counts, Resources/Tools/studywatch.html draws: the laptop's own picture, by tools/studywatch/copy.sh). In the list it is
-/// only looked at, so a drag over it scrolls the page; a tap opens it over the screen, where a drag turns it and its controls are.
-struct StudyWatchSection: View {
+/// `StudyWatch` counts, Resources/Tools/studywatch.html draws: the laptop's own picture, by tools/studywatch/copy.sh). On the
+/// page it is only looked at, so a drag over it scrolls the page; a tap opens it over the screen, where a drag turns it and its
+/// controls are (they live inside that page, so the small box of them the laptop has beside the timer waits for the page to have it).
+struct StudyWatchPlace: View {
     @Environment(NexusStore.self) private var store
     /// the Time screen's clock, every 30 s
     let now: Date
-    let wide: Bool
 
     var body: some View {
         let watch = StudyWatchNow.read(store, now)
-        Section {
-            StudyWatchPicture(watch: watch, height: wide ? 520 : 560)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Kit.page)
-                .listRowSeparator(.hidden)
-            if watch.finished && store.snapshot.readOnlyReason == nil {
-                Button("Build another") { TimeTracker.shared.anotherWatch(store: store) }
-                    .accessibilityIdentifier("study-watch-new")
+        StudyWatchPicture(watch: watch)
+            .overlay(alignment: .bottomTrailing) {
+                // over the page's own line of words and bar
+                if watch.finished && store.snapshot.readOnlyReason == nil {
+                    Button("Build another") { TimeTracker.shared.anotherWatch(store: store) }
+                        .mainButton()
+                        .accessibilityIdentifier("study-watch-new")
+                        .padding(.trailing, 16)
+                        .padding(.bottom, 66)
+                }
             }
-        }
+            // dark in light mode too, as the timer beside it
+            .environment(\.colorScheme, .dark)
     }
 }
 
@@ -45,10 +48,9 @@ private enum StudyWatchNow {
     }
 }
 
-/// The row: the web view exists only while the row is on screen and the full one isn't open.
+/// The picture: the web view exists only while it is on screen and the full one isn't open.
 private struct StudyWatchPicture: View {
     let watch: StudyWatch
-    let height: CGFloat
     @State private var showing = false
     @State private var open = false
     @State private var ready = false
@@ -62,29 +64,36 @@ private struct StudyWatchPicture: View {
                     .accessibilityHidden(true)
             }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture { open = true }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(StudyWatchNow.label(watch))
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("study-watch")
-        .overlay(alignment: .bottomTrailing) { opener }
+        .overlay(alignment: .topTrailing) { opener }
         // the page is up, for the UI check: a web page's own ids aren't in the app's tree
         .overlay(alignment: .topLeading) { if ready && !open { StudyWatchReady(id: "study-watch-ready") } }
-        .onAppear { showing = true }
+        // (the page is no list: it says itself when it is scrolled away)
+        .onGeometryChange(for: Bool.self) { g in
+            guard let seen = g.bounds(of: .scrollView(axis: .vertical)) else { return true }
+            return seen.intersects(CGRect(origin: .zero, size: g.size))
+        } action: { on in
+            showing = on
+            if !on { ready = false }
+        }
         .onDisappear { showing = false; ready = false }
     }
 
-    /// Over the picture's foot, above the page's own line of words and bar.
     private var opener: some View {
-        Button { open = true } label: { Label("Turn it", systemImage: "rotate.3d") }
-            .softButton()
+        Button { open = true } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right").font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+            .buttonStyle(.plain)
             .accessibilityLabel("Open the watch to turn it")
             .accessibilityIdentifier("study-watch-open")
-            .padding(.trailing, 16)
-            .padding(.bottom, 74)
+            .padding(6)
             .fullScreenCover(isPresented: $open, onDismiss: { ready = false }) { StudyWatchFull() }
     }
 }
@@ -116,19 +125,19 @@ private struct StudyWatchFull: View {
             }
         }
         .overlay(alignment: .topLeading) { if ready { StudyWatchReady(id: "study-watch-full-ready") } }
+        .preferredColorScheme(.dark)
     }
 }
 
 private struct StudyWatchWeb: UIViewRepresentable {
     let watch: StudyWatch
-    /// in the list: no controls, no touches
+    /// on the page: no controls, no touches, dark
     let looking: Bool
     let onReady: () -> Void
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var calm
 
     private var told: StudyWatchBridge.Told {
-        StudyWatchBridge.Told(n: watch.n, live: watch.live, keep: watch.from, line: StudyWatchNow.line(watch), dark: scheme == .dark, calm: calm)
+        StudyWatchBridge.Told(n: watch.n, live: watch.live, keep: watch.from, line: StudyWatchNow.line(watch), dark: true, calm: calm)
     }
 
     func makeCoordinator() -> StudyWatchBridge { StudyWatchBridge() }
@@ -144,8 +153,8 @@ private struct StudyWatchWeb: UIViewRepresentable {
         // told before it loads, so its first picture is in the right colours and at the right step
         cfg.userContentController.addUserScript(WKUserScript(source: "window.__told = \(told.json)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if looking {
-            // the controls' place stays free for the button over it
-            let css = ".sw-tools{visibility:hidden!important;max-height:40px;overflow:hidden}.sw-full{display:none}"
+            // no controls, and the words clear of the button in the corner
+            let css = ".sw-tools{visibility:hidden!important;max-height:0;overflow:hidden}.sw-full{display:none}.sw-say{padding-right:44px;box-sizing:border-box}"
             cfg.userContentController.addUserScript(WKUserScript(source: "document.head.appendChild(document.createElement('style')).textContent = '\(css)'", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         }
         let web = WKWebView(frame: .zero, configuration: cfg)
@@ -154,6 +163,7 @@ private struct StudyWatchWeb: UIViewRepresentable {
         web.scrollView.backgroundColor = Kit.ui.page
         web.scrollView.isScrollEnabled = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.overrideUserInterfaceStyle = .dark
         web.isUserInteractionEnabled = !looking
         web.accessibilityIdentifier = looking ? "study-watch-web" : "study-watch-full"
         web.isInspectable = true
