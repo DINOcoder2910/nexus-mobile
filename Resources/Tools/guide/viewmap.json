@@ -17,8 +17,28 @@
       "label": "Evening Shutdown"
      },
      {
+      "to": "page/ExamsSheet",
+      "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "screen/exams",
+      "label": ""
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
+     },
+     {
+      "to": "screen/exams",
+      "label": "Finals"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      },
      {
       "to": "screen/habits",
@@ -29,28 +49,16 @@
       "label": ""
      },
      {
-      "to": "page/ExamsSheet",
-      "label": "Exams"
-     },
-     {
-      "to": "screen/subject",
-      "label": ""
-     },
-     {
-      "to": "screen/exams",
-      "label": "Finals"
-     },
-     {
       "to": "screen/home",
       "label": "since-more"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -63,10 +71,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -90,10 +94,6 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -242,10 +242,6 @@
       "label": "Upload Sheet"
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -388,6 +384,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SheetLabelView",
@@ -480,10 +480,6 @@
       "label": "Upload Sheet"
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -626,6 +622,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SheetLabelView",
@@ -1209,16 +1209,16 @@
       "label": "Claude Memory"
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -1603,10 +1603,6 @@
      {
       "to": "screen/bank",
       "label": "Bank"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -2011,10 +2007,6 @@
       "label": ""
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/MathsPrepRedoView",
       "label": "Maths Prep Redo"
      },
@@ -2025,6 +2017,10 @@
      {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -3072,10 +3068,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "files": [
@@ -3293,6 +3285,26 @@
     ]
    },
    {
+    "id": "page/ExamsSheet",
+    "label": "Exams (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Exams"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/home",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Screens/YourDay.swift"
+    ]
+   },
+   {
     "id": "page/LessonPlayerView",
     "label": "Lesson Player (over Today)",
     "group": "Opened over a page",
@@ -3318,26 +3330,6 @@
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ExamsSheet",
-    "label": "Exams (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Exams"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/home",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/YourDay.swift"
     ]
    },
    {
@@ -3370,6 +3362,37 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
+    ]
+   },
+   {
+    "id": "page/SessionSheet",
+    "label": "Session (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Session"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/GateSheet",
+     "page/RecordingPage",
+     "page/SessionsView",
+     "page/TaskDetailView",
+     "screen/calendar",
+     "screen/home",
+     "screen/inbox",
+     "screen/school",
+     "screen/someday",
+     "screen/subject",
+     "screen/tasks",
+     "screen/time",
+     "screen/today",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -3463,41 +3486,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/SessionSheet",
-    "label": "Session (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Session"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/GateSheet",
-     "page/RecordingPage",
-     "page/SessionsView",
-     "page/StickyEditor",
-     "page/TaskDetailView",
-     "screen/browser",
-     "screen/calendar",
-     "screen/home",
-     "screen/inbox",
-     "screen/planner",
-     "screen/school",
-     "screen/second",
-     "screen/someday",
-     "screen/subject",
-     "screen/tasks",
-     "screen/time",
-     "screen/today",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -6443,10 +6431,6 @@
      {
       "to": "page/TaskDetailView",
       "label": "Task Detail"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -7082,8 +7066,28 @@
       "label": "Evening Shutdown"
      },
      {
+      "to": "page/ExamsSheet",
+      "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "screen/exams",
+      "label": ""
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
+     },
+     {
+      "to": "screen/exams",
+      "label": "Finals"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      },
      {
       "to": "screen/habits",
@@ -7094,28 +7098,16 @@
       "label": ""
      },
      {
-      "to": "page/ExamsSheet",
-      "label": "Exams"
-     },
-     {
-      "to": "screen/subject",
-      "label": ""
-     },
-     {
-      "to": "screen/exams",
-      "label": "Finals"
-     },
-     {
       "to": "screen/home",
       "label": "since-more"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ClaudeMemoryView",
@@ -7128,10 +7120,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -7156,10 +7144,6 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -7311,10 +7295,6 @@
       "label": "Upload Sheet"
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -7457,6 +7437,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SheetLabelView",
@@ -7550,10 +7534,6 @@
       "label": "Upload Sheet"
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/OralLivePage",
       "label": "Oral Live"
      },
@@ -7696,6 +7676,10 @@
      {
       "to": "page/PracticeView",
       "label": "Practice"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SheetLabelView",
@@ -8287,16 +8271,16 @@
       "label": "Claude Memory"
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -8690,10 +8674,6 @@
      {
       "to": "screen/bank",
       "label": "Bank"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
@@ -9101,10 +9081,6 @@
       "label": ""
      },
      {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     },
-     {
       "to": "page/MathsPrepRedoView",
       "label": "Maths Prep Redo"
      },
@@ -9115,6 +9091,10 @@
      {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -9770,7 +9750,7 @@
     "how": [
      "Tab bar",
      "Today",
-     "Finals"
+     "Exams"
     ],
     "presses": 2,
     "viaLink": true,
@@ -10170,10 +10150,6 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "files": [
@@ -10397,6 +10373,26 @@
     ]
    },
    {
+    "id": "page/ExamsSheet",
+    "label": "Exams (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Exams"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/home",
+     "screen/second",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Screens/YourDay.swift"
+    ]
+   },
+   {
     "id": "page/LessonPlayerView",
     "label": "Lesson Player (over Today)",
     "group": "Opened over a page",
@@ -10422,26 +10418,6 @@
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ExamsSheet",
-    "label": "Exams (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Exams"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/home",
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/YourDay.swift"
     ]
    },
    {
@@ -10474,6 +10450,37 @@
     ],
     "files": [
      "Sources/Claude/ClaudeModeChip.swift"
+    ]
+   },
+   {
+    "id": "page/SessionSheet",
+    "label": "Session (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Session"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/GateSheet",
+     "page/RecordingPage",
+     "page/SessionsView",
+     "page/TaskDetailView",
+     "screen/calendar",
+     "screen/home",
+     "screen/inbox",
+     "screen/school",
+     "screen/someday",
+     "screen/subject",
+     "screen/tasks",
+     "screen/time",
+     "screen/today",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -10567,41 +10574,6 @@
     ],
     "files": [
      "Sources/Claude/ClaudeChatView.swift"
-    ]
-   },
-   {
-    "id": "page/SessionSheet",
-    "label": "Session (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Session"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/GateSheet",
-     "page/RecordingPage",
-     "page/SessionsView",
-     "page/StickyEditor",
-     "page/TaskDetailView",
-     "screen/browser",
-     "screen/calendar",
-     "screen/home",
-     "screen/inbox",
-     "screen/planner",
-     "screen/school",
-     "screen/second",
-     "screen/someday",
-     "screen/subject",
-     "screen/tasks",
-     "screen/time",
-     "screen/today",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -13607,10 +13579,6 @@
      {
       "to": "page/TaskDetailView",
       "label": "Task Detail"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
      }
     ],
     "from": [
