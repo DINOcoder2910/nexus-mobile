@@ -35,6 +35,7 @@ jobs:
       split: ${{ steps.r.outputs.split }}
       what: ${{ steps.r.outputs.what }}
       name: ${{ steps.r.outputs.name }}
+      older: ${{ steps.r.outputs.older }}
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/client-app }
@@ -45,7 +46,7 @@ jobs:
         # two Macs share it: one tries it, the other makes what is sent; `hand` below puts the two together. "one+other": tried on one kind of Mac, made on the other)
         run: |
           if [ -n "$ASKED" ]; then printf '%s' "$ASKED" > asked.json; else cp tools/client-app/build.json asked.json; fi
-          jq -r '"ref=\(.ref)\nversion=\(.version)\nto=\(.to)\nlink=\(.link // "")\nwhat=\(.what // "app")\nname=\(.name // "")"' asked.json >> "$GITHUB_OUTPUT"
+          jq -r '"ref=\(.ref)\nversion=\(.version)\nto=\(.to)\nlink=\(.link // "")\nwhat=\(.what // "app")\nname=\(.name // "")\nolder=\(.older // "")"' asked.json >> "$GITHUB_OUTPUT"
           jq -r '((.name // "") != "" and .what == "packs") as $two
             | [.on | if type == "string" then fromjson else . end | .[] | if $two and startswith("macos") then split("+") as $macs | {os: $macs[0], part: "try"}, {os: $macs[-1], part: "make"} else {os: .} end]
             | "jobs=\(tojson)\nsplit=\(if any(.[]; .part) then "yes" else "" end)"' asked.json >> "$GITHUB_OUTPUT"
@@ -70,6 +71,15 @@ jobs:
           ref: ${{ needs.what.outputs.ref }}
           ssh-key: ${{ secrets.NEXUS_DEPLOY_KEY }}
           persist-credentials: false
+      # (`older`, by hand only: an older commit whose version is installed first and then updated; nexus tools/client-ci.mjs --what course)
+      - if: needs.what.outputs.older != ''
+        uses: actions/checkout@v4
+        with:
+          repository: DINOcoder2910/nexus
+          ref: ${{ needs.what.outputs.older }}
+          ssh-key: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: nexus-older
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - if: runner.os == 'macOS'
