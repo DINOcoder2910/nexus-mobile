@@ -85,15 +85,19 @@ struct TaskSectionHead: View {
     let key: String
     let workstream: String?
     let tone: Color?
+    /// a redrawn list's: no dot before a day, whose own colour its name has
+    var calm = false
 
     var body: some View {
         HStack(spacing: 7) {
-            if let tone {
+            if calm && tone != nil {
+                EmptyView()
+            } else if let tone {
                 Circle().fill(tone).frame(width: 8, height: 8)
             } else {
                 SubjectDot(color: store.color(workstream: workstream))
             }
-            Text(name).font(.nx(.subheadline, .semibold)).foregroundStyle(tone == Theme.late ? Theme.late : Kit.ink)
+            Text(name).font(.nx(calm ? .callout : .subheadline, .semibold)).foregroundStyle(tone == Theme.late ? Theme.late : calm && tone == Theme.accent ? Theme.accent : Kit.ink)
                 .accessibilityIdentifier(key.hasPrefix("when-") ? key : "")
             Text("\(count)").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
         }

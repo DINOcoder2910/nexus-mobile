@@ -35,6 +35,8 @@ final class NexusStore {
     var inlineTaskId: String?
     /// The window has room for the side panel beside the screen (TaskBeside tells it); without, the panel opens over the page.
     var roomBeside = false
+    /// The screens that show the opened task in a side column of their own (Tasks), the one he used last at the end (TaskOpen.swift).
+    var taskColumns: [UUID] = []
     /// A list's swipe asked for a task's ⋯ (taskSwipes): its row shows the choices.
     var taskMenuId: String?
     /// The capture sheet, with what it starts from.

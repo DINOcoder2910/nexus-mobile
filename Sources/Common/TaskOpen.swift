@@ -73,6 +73,47 @@ extension NexusStore {
     }
 }
 
+/// A redrawn screen (Panes) shows the opened task in its own side column, not beside the whole page (the laptop's `useTaskColumn`). Of
+/// two such screens side by side it is the one he used last.
+extension NexusStore {
+    /// there is a place at the side for the opened task: beside the page, or a screen's own column
+    var sideRoom: Bool { roomBeside || !taskColumns.isEmpty }
+
+    /// the screen takes the opened task (it came up, or he opens a row in it)
+    func takeTaskColumn(_ me: UUID) {
+        if taskColumns.last != me { taskColumns = taskColumns.filter { $0 != me } + [me] }
+    }
+
+    /// It went away: the task shows beside the page again. Where there is no room it closes, or a sheet would come up over the next place.
+    func leaveTaskColumn(_ me: UUID) {
+        guard taskColumns.contains(me) else { return }
+        taskColumns.removeAll { $0 == me }
+        if openTaskId != nil, !sideRoom, taskOpenAs.shown(roomBeside: true) == .side { openTaskId = nil }
+    }
+
+    /// what this screen's column shows now
+    func taskInColumn(_ me: UUID) -> String? {
+        taskColumns.last == me && taskOpenAs.shown(roomBeside: true) == .side ? openTaskId : nil
+    }
+}
+
+/// The screen's part of it: on the iPad, wide enough for more than one column, while it is up.
+struct TakesTaskColumn: ViewModifier {
+    let me: UUID
+    @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var size
+    @State private var up = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { up = true }
+            .onDisappear { up = false; store.leaveTaskColumn(me) }
+            .onChange(of: up && !Device.isPhone && size != .compact, initial: true) { _, on in
+                if on { store.takeTaskColumn(me) } else { store.taskColumns.removeAll { $0 == me } }
+            }
+    }
+}
+
 /// The Open as switch: four small buttons (three on the iPhone) at the top of the opened task.
 struct OpenAsSwitch: View {
     @Environment(NexusStore.self) private var store
@@ -119,8 +160,8 @@ struct TaskOverPage: ViewModifier {
 
     /// the opened task shows as `m` here (beside the screen when there is room, else over the page)
     private func shown(_ m: TaskOpenAs) -> Binding<Bool> {
-        Binding(get: { store.openTaskId != nil && store.taskOpenAs.shown(roomBeside: store.roomBeside) == m },
-                set: { if !$0, store.taskOpenAs.shown(roomBeside: store.roomBeside) == m { store.openTaskId = nil } })
+        Binding(get: { store.openTaskId != nil && store.taskOpenAs.shown(roomBeside: store.sideRoom) == m },
+                set: { if !$0, store.taskOpenAs.shown(roomBeside: store.sideRoom) == m { store.openTaskId = nil } })
     }
 }
 
@@ -135,9 +176,9 @@ struct TaskBeside: View {
     var body: some View {
         let room = size != .compact && width >= 760
         HStack(spacing: 0) {
-            if let id = store.openTaskId, store.taskOpenAs.shown(roomBeside: room) == .side { panel(id) }
+            if let id = store.openTaskId, store.taskColumns.isEmpty, store.taskOpenAs.shown(roomBeside: room) == .side { panel(id) }
         }
-        .animation(Kit.spring, value: store.openTaskId == nil)
+        .animation(Kit.spring, value: store.openTaskId == nil || !store.taskColumns.isEmpty)
         // the window's sheet opens a task over the page instead when there is no room here (App.swift)
         .onChange(of: room, initial: true) { _, now in if store.roomBeside != now { store.roomBeside = now } }
     }

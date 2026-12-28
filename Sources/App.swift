@@ -370,7 +370,7 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true || (Device.isPhone && BookQuiet.shared.on))
         .background {
-            AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.roomBeside) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
+            AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.sideRoom) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: { CmdClickWatch.clear(); runShortcut($0) })
         }
         // an opened task over the page, or full screen (Open as, TaskOpen.swift); beside the screen it is TaskBeside in the detail
@@ -619,7 +619,7 @@ struct RootView: View {
             pendingTab = nil
             quickOpen = false
             store.goAnywhere = false
-            if store.taskOpenAs.shown(roomBeside: store.roomBeside) != .side { store.openTaskId = nil }
+            if store.taskOpenAs.shown(roomBeside: store.sideRoom) != .side { store.openTaskId = nil }
         }
         // the place already picked, under a board or pages opened from it: back to its first page, since `screen` doesn't change
         defer {
