@@ -113,7 +113,8 @@ class LatexTests: XCTestCase {
         XCTAssertTrue(together("Yak", "leak"), "the second tap didn't put the cursor where it was: \(holds("Yak").label)")
         shot("typing-again")
 
-        // maths by eye (Dec 28 2026): a tap on the equation opens it as it looks, the keyboard types in it, and its source follows
+        // maths by eye (Dec 28 2026): a tap on the equation opens it as it looks, the keyboard types in it, Backspace takes it back,
+        // and its source follows
         let equation = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Equation V = x'")).firstMatch
         XCTAssertTrue(equation.waitForExistence(timeout: 10), "the equation isn't on the page")
         equation.tap()
@@ -121,13 +122,17 @@ class LatexTests: XCTestCase {
         sleep(1)
         app.typeText("y")
         shot("maths")
-        // (an iPhone hides the source under it at first)
-        let code = web.buttons["Show the code under it"].firstMatch
-        if code.exists { code.tap() }
-        XCTAssertTrue(holds("xy").exists || holds("yx").exists, "the letter typed in the equation isn't in its source")
         app.typeText(XCUIKeyboardKey.delete.rawValue)
+        app.typeText("z")
+        // (an iPhone hides the source under it at first; a button that stays pressed is a switch or a toggle to XCTest, not a button)
+        let code = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'Show the code under it'")).firstMatch
+        if code.exists { code.tap() }
+        // (the tap is in the middle of the row, so the letter goes in beside whichever sign is nearest)
+        let ways = ["zV = x", "Vz = x", "V z= x", "V =z x", "V = zx", "V = xz"]
+        let has = NSCompoundPredicate(orPredicateWithSubpredicates: ways.map { NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", $0, $0) })
+        let source = web.descendants(matching: .any).matching(has).firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 15), "typing y, Backspace and z in the equation didn't leave z alone in its source")
         shot("maths-source")
-        XCTAssertFalse(web.staticTexts.matching(NSPredicate(format: "label CONTAINS 'xy'")).firstMatch.exists, "Backspace in the equation did nothing")
 
         // straight back: the last word is saved on the way out
         app.navigationBars.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label IN {'Back', 'Maths IA'}")).firstMatch.tap()
