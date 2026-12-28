@@ -598,7 +598,7 @@ struct GoAnywhereSheet: View {
             if !ClientsLibrary.shared.clients.isEmpty { place("clients", "Clients", "briefcase", .clients, sub: "what they say, what they asked for, their updates") }
             place("claude", "Claude", "sparkles", .claude)
         }
-        place("ideas", "Ideas", "lightbulb", .ideas, also: "Roadmap project status ship queue shipping what is shipping landed")
+        place("ideas", "Roadmap", "lightbulb", .ideas, also: "Ideas asks project status ship queue shipping what is shipping landed")
         place("time", "Time", "timer", .time, sub: "tracked time")
         if s.isDataFolder { place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study") }
         if s.introCourse {
@@ -1258,8 +1258,8 @@ struct GoAnywhereSheet: View {
         case .addIdea(let text):
             let said = Ideas.captureKind(text, hasFacts: false)
             let words: String = said.kind == "idea" ? said.text : text
-            let ok: Bool = IdeasFile.add(words, store: store, undo: "Added “\(words)” to Ideas")
-            if let a = asked { handToClaude(a, made: ok ? "the idea “\(words)” (in Ideas)" : nil) }
+            let ok: Bool = IdeasFile.add(words, store: store, undo: "Added “\(words)” to Roadmap")
+            if let a = asked { handToClaude(a, made: ok ? "the idea “\(words)” (on Roadmap)" : nil) }
         case .claudeDo(let words): handToClaude(words, made: nil)
         case .startTimer(let title, let goal, let subject): TimeTracker.shared.start(title: title, goal: goal, subject: subject, store: store)
         case .startTaskTimer(let id, let goal):
@@ -1481,7 +1481,7 @@ struct GoAnywhereSheet: View {
         }
         func ideaRow() {
             guard writable, !q.isEmpty else { return }
-            out.append(Item(id: "fx:idea", title: "Add “\(q)” to Ideas", sub: "your list of ideas", icon: "lightbulb", act: .addIdea(q)))
+            out.append(Item(id: "fx:idea", title: "Add “\(q)” to Roadmap", sub: "your list of asks and ideas", icon: "lightbulb", act: .addIdea(q)))
         }
         switch f {
         case .capture:
@@ -1562,7 +1562,7 @@ struct GoAnywhereSheet: View {
             for x in found {
                 out.append(Item(id: "i:" + x.id, title: x.title ?? x.text, sub: x.topic.map { "Idea · \($0)" } ?? "Idea", icon: "lightbulb", act: .idea(x.id)))
             }
-            if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Ideas", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
+            if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Roadmap", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
         case .settings:
             // Settings' sections the words find, the way its own find field does (a typo forgiven); a tap opens Settings showing them
             let found: [SettingsFind.Section] = SettingsFind.found(q)

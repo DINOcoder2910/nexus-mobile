@@ -70,7 +70,7 @@ enum Added {
     }
 
     /// An idea just added: Undo takes that one entry out (`ideaRemove`), the rest of the list as it is.
-    static func idea(_ store: NexusStore, id: String, text: String, place: String = "Ideas", after: (@MainActor () -> Void)? = nil) {
+    static func idea(_ store: NexusStore, id: String, text: String, place: String = "Roadmap", after: (@MainActor () -> Void)? = nil) {
         var toast = NexusStore.Toast(message: words(text, place))
         let folder = store.folder
         toast.action = .init(label: "Undo", testId: "toast-added-undo") {

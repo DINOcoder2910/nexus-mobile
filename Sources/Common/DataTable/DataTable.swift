@@ -43,13 +43,15 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: Vie
             if (state.asTable || spec.ownHead) && !slim {
                 VStack(alignment: .leading, spacing: 12) {
                     lead()
-                    if !rows.isEmpty || !spec.ownHead { TableBar(spec: spec, state: state, got: got, total: rows.count, slim: false) }
+                    if !spec.framed, !rows.isEmpty || !spec.ownHead { TableBar(spec: spec, state: state, got: got, total: rows.count, slim: false) }
                     if got.shown.rows.isEmpty { nothing(state, got).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) } else {
                         TableGrid(spec: spec, state: state, got: got, look: look, menu: menu)
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 8)
                 .background(Kit.page)
+            } else if spec.framed {
+                framed(state, got, look, slim)
             } else {
                 List {
                     top()
@@ -73,6 +75,54 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: Vie
         .alert("Couldn't change the views", isPresented: Binding(get: { state.problem != nil }, set: { if !$0 { state.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(state.problem ?? "") }
+    }
+
+    // MARK: framed
+
+    // (SwiftUI's own List: the app's keeps rows at a reading width and draws groups as cards)
+    private func framed(_ state: TableState, _ got: TableMemo<Row>.Answer, _ look: TableLook, _ slim: Bool) -> some View {
+        let closed = Set(look.shut)
+        return SwiftUI.List {
+            SwiftUI.Section { top() }.listSectionSeparator(.hidden)
+            if let groups = got.shown.groups {
+                ForEach(groups) { g in
+                    SwiftUI.Section {
+                        if !closed.contains(g.key) {
+                            if let kids = g.kids {
+                                ForEach(kids) { k in
+                                    heading(k, closed.contains(k.key), small: true, state).framedRow(line: false)
+                                    if !closed.contains(k.key) { ForEach(under(k)) { framedRow($0.row, slim) } }
+                                }
+                            } else { ForEach(under(g)) { framedRow($0.row, slim) } }
+                        }
+                    } header: {
+                        heading(g, closed.contains(g.key), small: false, state)
+                            .background(Kit.page)
+                            .listRowInsets(EdgeInsets())
+                    }
+                    .listSectionSeparator(.hidden)
+                }
+            } else {
+                ForEach(got.shown.rows) { framedRow($0, slim) }
+            }
+            if got.shown.rows.isEmpty { nothing(state, got).padding(.horizontal, 16).framedRow(line: false) } else { sums(got, look) }
+            foot()
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 1)
+        .environment(\.defaultMinListHeaderHeight, 1)
+        .background(Kit.page)
+    }
+    private func framedRow(_ r: Row, _ slim: Bool) -> some View {
+        // (on an iPhone the picked one is a page of its own: nothing to light)
+        row(r).framedRow(from: spec.lineFrom, picked: !slim && spec.picked == r.id)
+    }
+    private func heading(_ g: TableSection<Row>, _ shut: Bool, small: Bool, _ state: TableState) -> some View {
+        let says = spec.says?(g.key)
+        return FramedHeading(name: g.name, count: g.rows.count, key: g.key, shut: shut, small: small, words: says?.words, warns: says?.warns ?? false) {
+            withAnimation(Kit.snap) { state.toggle(g.key, spec) }
+        }
     }
 
     /// the views and the tools over the rows, under the list's name where the page holds more than the list
@@ -193,6 +243,66 @@ struct TableHeading: View {
         .accessibilityValue(shut ? "Closed" : "Open")
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("table-group-\(key)")
+    }
+}
+
+/// A framed list's heading: an arrow over the rows' marks, its name, how many and, where there is room, a few quiet words.
+struct FramedHeading: View {
+    let name: String, count: Int, key: String, shut: Bool, small: Bool
+    var words: String?
+    var warns = false
+    let toggle: () -> Void
+    @Environment(\.space) private var space
+
+    var body: some View {
+        Button(action: toggle) {
+            ViewThatFits(in: .horizontal) {
+                if let words { line(words) }
+                line(nil)
+            }
+            .padding(.horizontal, space.colPad)
+            .frame(maxWidth: .infinity, minHeight: space.row - 12, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .textCase(nil)
+        // (a plain list leaves 22 points of its own over a heading)
+        .padding(.top, small ? 2 : 0)
+        .accessibilityLabel("\(name) · \(count)")
+        .accessibilityValue(shut ? "Closed" : "Open")
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("table-group-\(key)")
+    }
+
+    private func line(_ words: String?) -> some View {
+        HStack(spacing: FramedLine.gap) {
+            Image(systemName: "chevron.down").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).rotationEffect(.degrees(shut ? -90 : 0))
+                .frame(width: FramedLine.mark)
+            Text(name).font(.nx(.subheadline, .semibold)).foregroundStyle(warns ? Theme.soon : small ? Kit.muted : Kit.ink).lineLimit(1)
+            Text("\(count)").font(.nx(.subheadline)).foregroundStyle(warns ? Theme.soon : Kit.muted).monospacedDigit()
+            if let words { Text(words).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
+        }
+    }
+}
+
+/// What a framed row starts with: its mark's room, then the air to its words. A screen's own row lines up with the headings by them.
+enum FramedLine {
+    static let mark: CGFloat = 22
+    static let gap: CGFloat = 10
+}
+
+extension View {
+    /// A row right across a framed list: on the page's own tone, the hairline under it from `from` on, lit while it is the picked one.
+    func framedRow(from: CGFloat = 0, line: Bool = true, picked: Bool = false) -> some View {
+        listRowInsets(EdgeInsets())
+            .listRowSeparator(line ? .automatic : .hidden)
+            .listRowSeparatorTint(Kit.line)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in from }
+            .alignmentGuide(.listRowSeparatorTrailing) { $0.width }
+            .listRowBackground(ZStack(alignment: .leading) {
+                picked ? Kit.accentWash : Color.clear
+                if picked { Theme.accent.frame(width: 3) }
+            })
     }
 }
 

@@ -25,22 +25,28 @@ final class DataTableTests: XCTestCase {
         XCTAssertTrue(app.el("roadmap.ask.rq1").waitForNonExistence(timeout: 5), "a tap didn't close Needs you")
         needs.tap()
         XCTAssertTrue(app.el("roadmap.ask.rq1").waitForExistence(timeout: 5), "a tap didn't open it again")
+        // the page is framed: its views, filter and look open from View
+        app.openTableView()
         app.buttons["table-view-done"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Project messages become asks"].firstMatch.waitForExistence(timeout: 5), "Done doesn't show what shipped")
+        app.closePopover()
+        XCTAssertTrue(app.el("roadmap.ask.rq7").exists || app.el("idea.rq7").waitForExistence(timeout: 5), "Done doesn't show what shipped")
         XCTAssertFalse(app.el("roadmap.ask.rq1").exists, "an open ask is under Done")
         shot("roadmap-done")
-        // the table look: a column for each fact, and a row's card with everything the row can do
+        // the table look: a column for each fact, and a tapped row beside it
+        app.openTableView()
         app.buttons["table-view-stands"].firstMatch.tap()
         app.tableLook("Table")
+        app.closePopover()
         let row = app.buttons["table-row-rq1"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "the table look has no row for the ask")
         XCTAssertTrue(app.el("table-head-next").exists, "no Next step column")
         shot("roadmap-table")
         row.tap()
-        XCTAssertTrue(app.buttons["roadmap.menu"].firstMatch.waitForExistence(timeout: 8), "a tapped row didn't open its card")
-        shot("roadmap-card")
-        app.buttons["ideas-card-done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["roadmap.state"].firstMatch.waitForExistence(timeout: 8), "a tapped row didn't open beside the table")
+        shot("roadmap-table-picked")
+        app.openTableView()
         app.tableLook("List")
+        app.closePopover()
         XCTAssertTrue(app.el("roadmap.ask.rq1").waitForExistence(timeout: 8), "List didn't come back")
     }
 
@@ -152,9 +158,17 @@ extension XCUIApplication {
         item.tap()
     }
 
+    /// a framed list's View: its popover, or the iPhone's sheet
+    func openTableView() {
+        buttons["table-open"].firstMatch.tap()
+        XCTAssertTrue(buttons["table-view-done"].firstMatch.waitForExistence(timeout: 8), "View didn't open")
+    }
+
     func tableLook(_ name: String) {
         let b = el("table-look").buttons[name].firstMatch
         XCTAssertTrue(b.waitForExistence(timeout: 8), "no List | Table switch")
+        // (in View's popover it stands under the groups)
+        for _ in 0..<4 where !b.isHittable { buttons["table-add"].firstMatch.swipeUp(velocity: .slow) }
         b.tap()
     }
 

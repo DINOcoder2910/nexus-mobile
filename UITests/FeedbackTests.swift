@@ -60,7 +60,7 @@ final class FeedbackTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Ideas icon in the sidebar")
         row.tap()
         XCTAssertTrue(app.descendants(matching: .any)["table-group-area=App feedback"].firstMatch.waitForExistence(timeout: 15), "the feedback didn't go to Ideas")
-        XCTAssertTrue(app.staticTexts["The planner jumps when I drag a task"].firstMatch.exists, "the feedback's words aren't in Ideas")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'The planner jumps when I drag a task'")).firstMatch.exists, "the feedback's words aren't in Ideas")
         shot("feedback-ipad-in-ideas")
     }
 

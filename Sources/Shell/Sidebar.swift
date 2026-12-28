@@ -407,7 +407,7 @@ struct Sidebar: View {
         }
         // the iPad has these as icons at the foot; the iPhone's More lists them
         if pushes {
-            out.append(.init(id: "ideas", screen: .ideas, title: "Ideas", icon: "lightbulb", count: nil))
+            out.append(.init(id: "ideas", screen: .ideas, title: "Roadmap", icon: "lightbulb", count: nil, ax: "sidebar-Ideas"))
             out.append(.init(id: "youtube", screen: .youtube, title: "YouTube", icon: "play.rectangle", count: nil, ax: "sidebar-youtube"))
             if s.isDataFolder {
                 out.append(.init(id: "browser", screen: .browser, title: "Browser", icon: "globe", count: nil, ax: "sidebar-browser"))
@@ -1046,7 +1046,7 @@ struct Sidebar: View {
         let s = store.snapshot
         var items: [SidebarIcon] = []
         if s.isDataFolder { items.append(.init(screen: .notices, title: "Notifications", icon: "bell", id: "sidebar-notices")) }
-        items.append(.init(screen: .ideas, title: "Ideas", icon: "lightbulb"))
+        items.append(.init(screen: .ideas, title: "Roadmap", icon: "lightbulb", id: "sidebar-Ideas"))
         items.append(.init(screen: .youtube, title: "YouTube", icon: "play.rectangle", id: "sidebar-youtube"))
         if s.isDataFolder { items.append(.init(screen: .browser, title: "Browser", icon: "globe", id: "sidebar-browser")) }
         if s.isDataFolder {
