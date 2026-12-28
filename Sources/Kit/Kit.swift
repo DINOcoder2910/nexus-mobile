@@ -147,6 +147,8 @@ extension View {
 struct KitSwitch<T: Hashable>: View {
     let items: [(T, String)]
     @Binding var selection: T
+    /// 44 points to press on each segment (the redrawn screens)
+    var tall = false
     @Namespace private var lift
 
     var body: some View {
@@ -161,7 +163,7 @@ struct KitSwitch<T: Hashable>: View {
                         .font(.nx(.subheadline, on ? .semibold : .regular))
                         .foregroundStyle(on ? Kit.ink : Kit.muted)
                         .padding(.horizontal, 12)
-                        .frame(height: 30)
+                        .frame(height: tall ? 38 : 30)
                         .background {
                             if on {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -170,6 +172,7 @@ struct KitSwitch<T: Hashable>: View {
                                     .matchedGeometryEffect(id: "lift", in: lift)
                             }
                         }
+                        .padding(.vertical, tall ? 3 : 0)
                         .contentShape(Rectangle()) // (the whole segment takes the press, not only its letters)
                 }
                 .buttonStyle(.plain)
@@ -177,7 +180,8 @@ struct KitSwitch<T: Hashable>: View {
                 .id(value)
             }
         }
-        .padding(3)
+        .padding(.horizontal, 3)
+        .padding(.vertical, tall ? 0 : 3)
         .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
     }
 }

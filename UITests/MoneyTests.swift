@@ -1,4 +1,4 @@
-// covers: Sources/Money/*.swift, Sources/Common/TestHooks+Money.swift, NC/{MoneyMap,MoneyTable}.swift, Sources/Screens/ProjectPart.swift, NC/SampleFolder.swift
+// covers: Sources/Money/*.swift, Sources/Common/TestHooks+Money.swift, NC/{MoneyMap,MoneyTable}.swift, Sources/Screens/{ProjectPart,ProjectPage}.swift, NC/SampleFolder.swift
 import XCTest
 import UIKit
 

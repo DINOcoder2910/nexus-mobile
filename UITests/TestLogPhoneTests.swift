@@ -1,4 +1,4 @@
-// covers: Sources/TestLog/*.swift, Sources/Screens/ProjectPart.swift, NC/TestLog.swift
+// covers: Sources/TestLog/*.swift, Sources/Screens/{ProjectPart,ProjectPage}.swift, NC/TestLog.swift
 import XCTest
 
 /// The test log on the iPhone: TestLogTests's steps (screenshots "phone-testlog-…").

@@ -1711,12 +1711,36 @@
       "label": "Learn"
      },
      {
+      "to": "screen/workshop",
+      "label": "Workshop"
+     },
+     {
       "to": "screen/browser",
       "label": ""
      },
      {
       "to": "screen/notebook",
       "label": ""
+     },
+     {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
+     },
+     {
+      "to": "page/QueriesView",
+      "label": "Queries"
+     },
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
      },
      {
       "to": "page/SheetsBrowser",
@@ -1771,6 +1795,10 @@
       "label": ""
      },
      {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
       "to": "screen/library",
       "label": "Research library"
      },
@@ -1785,10 +1813,6 @@
      {
       "to": "screen/youtube",
       "label": ""
-     },
-     {
-      "to": "page/NotebookEntrySheet",
-      "label": "Notebook Entry"
      },
      {
       "to": "screen/calendar",
@@ -1947,28 +1971,12 @@
       "label": "Practice"
      },
      {
-      "to": "page/QueriesView",
-      "label": "Queries"
-     },
-     {
-      "to": "page/QueryPersonView",
-      "label": "Query Person"
+      "to": "page/NotesEditor",
+      "label": "Notes Editor"
      },
      {
       "to": "screen/money",
       "label": "Money"
-     },
-     {
-      "to": "page/TrySheet",
-      "label": "Try"
-     },
-     {
-      "to": "page/TestLogForm",
-      "label": "Test Log Form"
-     },
-     {
-      "to": "page/TryEditSheet",
-      "label": "Try Edit"
      },
      {
       "to": "page/RecordingPage",
@@ -2782,8 +2790,16 @@
     "id": "screen/workshop",
     "label": "Workshop",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar",
+     "a class",
+     "Workshop"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/Workshop/WorkshopView.swift"
     ],
@@ -5777,31 +5793,13 @@
     ]
    },
    {
-    "id": "page/CourseBenchView",
-    "label": "A class › Course Bench",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "a class",
-     "Course Bench"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Study/CourseraSection.swift"
-    ]
-   },
-   {
-    "id": "page/NotebookEntrySheet",
-    "label": "Notebook Entry (over A class)",
+    "id": "page/TrySheet",
+    "label": "Try (over A class)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "a class",
-     "Notebook Entry"
+     "Try"
     ],
     "presses": 2,
     "viaLink": true,
@@ -5809,7 +5807,43 @@
      "screen/subject"
     ],
     "files": [
-     "Sources/Screens/NotebookEntrySheet.swift"
+     "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/TestLogForm",
+    "label": "Test Log Form (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Test Log Form"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TestLogForm.swift"
+    ]
+   },
+   {
+    "id": "page/TryEditSheet",
+    "label": "Try Edit (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Try Edit"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/TestLog/TrySheet.swift"
     ]
    },
    {
@@ -5862,13 +5896,13 @@
     ]
    },
    {
-    "id": "page/TrySheet",
-    "label": "Try (over A class)",
+    "id": "page/NotebookEntrySheet",
+    "label": "Notebook Entry (over A class)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "a class",
-     "Try"
+     "Notebook Entry"
     ],
     "presses": 2,
     "viaLink": true,
@@ -5876,17 +5910,17 @@
      "screen/subject"
     ],
     "files": [
-     "Sources/TestLog/TrySheet.swift"
+     "Sources/Screens/NotebookEntrySheet.swift"
     ]
    },
    {
-    "id": "page/TestLogForm",
-    "label": "Test Log Form (over A class)",
-    "group": "Opened over a page",
+    "id": "page/CourseBenchView",
+    "label": "A class › Course Bench",
+    "group": "Opened from a page",
     "how": [
      "Sidebar",
      "a class",
-     "Test Log Form"
+     "Course Bench"
     ],
     "presses": 2,
     "viaLink": true,
@@ -5894,17 +5928,17 @@
      "screen/subject"
     ],
     "files": [
-     "Sources/TestLog/TestLogForm.swift"
+     "Sources/Study/CourseraSection.swift"
     ]
    },
    {
-    "id": "page/TryEditSheet",
-    "label": "Try Edit (over A class)",
+    "id": "page/NotesEditor",
+    "label": "Notes Editor (over A class)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "a class",
-     "Try Edit"
+     "Notes Editor"
     ],
     "presses": 2,
     "viaLink": true,
@@ -5912,7 +5946,7 @@
      "screen/subject"
     ],
     "files": [
-     "Sources/TestLog/TrySheet.swift"
+     "Sources/Screens/WorkstreamView.swift"
     ]
    },
    {
@@ -8801,12 +8835,36 @@
       "label": "Learn"
      },
      {
+      "to": "screen/workshop",
+      "label": "Workshop"
+     },
+     {
       "to": "screen/browser",
       "label": ""
      },
      {
       "to": "screen/notebook",
       "label": ""
+     },
+     {
+      "to": "page/TrySheet",
+      "label": "Try"
+     },
+     {
+      "to": "page/TestLogForm",
+      "label": "Test Log Form"
+     },
+     {
+      "to": "page/TryEditSheet",
+      "label": "Try Edit"
+     },
+     {
+      "to": "page/QueriesView",
+      "label": "Queries"
+     },
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
      },
      {
       "to": "page/SheetsBrowser",
@@ -8861,6 +8919,10 @@
       "label": ""
      },
      {
+      "to": "page/NotebookEntrySheet",
+      "label": "Notebook Entry"
+     },
+     {
       "to": "screen/library",
       "label": "Research library"
      },
@@ -8875,10 +8937,6 @@
      {
       "to": "screen/youtube",
       "label": ""
-     },
-     {
-      "to": "page/NotebookEntrySheet",
-      "label": "Notebook Entry"
      },
      {
       "to": "screen/calendar",
@@ -9037,28 +9095,12 @@
       "label": "Practice"
      },
      {
-      "to": "page/QueriesView",
-      "label": "Queries"
-     },
-     {
-      "to": "page/QueryPersonView",
-      "label": "Query Person"
+      "to": "page/NotesEditor",
+      "label": "Notes Editor"
      },
      {
       "to": "screen/money",
       "label": "Money"
-     },
-     {
-      "to": "page/TrySheet",
-      "label": "Try"
-     },
-     {
-      "to": "page/TestLogForm",
-      "label": "Test Log Form"
-     },
-     {
-      "to": "page/TryEditSheet",
-      "label": "Try Edit"
      },
      {
       "to": "page/RecordingPage",
@@ -9877,8 +9919,17 @@
     "id": "screen/workshop",
     "label": "Workshop",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Workshop"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/Workshop/WorkshopView.swift"
     ],
@@ -12929,95 +12980,6 @@
     ]
    },
    {
-    "id": "page/CourseBenchView",
-    "label": "A class › Course Bench",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Course Bench"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Study/CourseraSection.swift"
-    ]
-   },
-   {
-    "id": "page/NotebookEntrySheet",
-    "label": "Notebook Entry (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Notebook Entry"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Screens/NotebookEntrySheet.swift"
-    ]
-   },
-   {
-    "id": "page/QueriesView",
-    "label": "A class › Queries",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Queries"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/QueryPersonView",
-      "label": "Query Person"
-     }
-    ],
-    "from": [
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Queries/QueriesView.swift"
-    ]
-   },
-   {
-    "id": "page/QueryPersonView",
-    "label": "Query Person (over A class)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Query Person"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/MailComposer",
-      "label": "Mail Composer"
-     }
-    ],
-    "from": [
-     "page/QueriesView",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Queries/QueryPersonView.swift"
-    ]
-   },
-   {
     "id": "page/TrySheet",
     "label": "Try (over A class)",
     "group": "Opened over a page",
@@ -13072,6 +13034,114 @@
     ],
     "files": [
      "Sources/TestLog/TrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/QueriesView",
+    "label": "A class › Queries",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Queries"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/QueryPersonView",
+      "label": "Query Person"
+     }
+    ],
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueriesView.swift"
+    ]
+   },
+   {
+    "id": "page/QueryPersonView",
+    "label": "Query Person (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Query Person"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/QueriesView",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Queries/QueryPersonView.swift"
+    ]
+   },
+   {
+    "id": "page/NotebookEntrySheet",
+    "label": "Notebook Entry (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Notebook Entry"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Screens/NotebookEntrySheet.swift"
+    ]
+   },
+   {
+    "id": "page/CourseBenchView",
+    "label": "A class › Course Bench",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Course Bench"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/CourseraSection.swift"
+    ]
+   },
+   {
+    "id": "page/NotesEditor",
+    "label": "Notes Editor (over A class)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Notes Editor"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Screens/WorkstreamView.swift"
     ]
    },
    {
