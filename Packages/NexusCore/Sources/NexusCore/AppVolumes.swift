@@ -121,6 +121,15 @@ public enum AppVolumes {
         return a.playing ? "Making sound now" : ""
     }
 
+    /// the closed row's fact: who makes sound now (not one that is muted, nor Windows' own sounds)
+    public static func line(_ s: State) -> String {
+        if !s.available { return "works with a Windows laptop" }
+        let loud = s.apps.filter { $0.playing && !$0.level.muted && !$0.system }.map(\.name)
+        if loud.isEmpty { return "a volume for each app" }
+        let more = loud.count > 2 ? " and \(loud.count - 2) more" : ""
+        return loud.prefix(2).joined(separator: ", ") + more + " playing"
+    }
+
     // ---- while he drags
 
     /// What the section shows and what still has to go to the laptop. A change shows here at once and goes out one at a time, the

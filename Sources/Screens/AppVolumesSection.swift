@@ -2,46 +2,55 @@ import SwiftUI
 import UIKit
 import NexusCore
 
-/// Apps on the laptop (Settings › Smart home, under Speakers; NC/AppVolumes.swift; the laptop's "Apps on this laptop"): the laptop's
-/// own volume, a slider and a mute for each app that uses its sound, and "Lower music while someone talks". Asked through the hub as
-/// Speakers is. It looks when the section comes on screen, when the app comes back to the front and on a pull down; nothing polls.
-/// `-NexusTestSmartHome` answers from AppVolumesDemo, without a hub.
+/// Apps on the laptop (Smart home, the last row under Speakers; NC/AppVolumes.swift; the laptop's "Apps on this laptop"): one row that
+/// says who makes sound and opens the laptop's own volume, a slider and a mute for each app that uses its sound, and "Lower music while
+/// someone talks". Asked through the hub as Speakers is. It looks when the row comes on screen or opens, when the app comes back to the
+/// front and on a pull down; nothing polls. `-NexusTestSmartHome` answers from AppVolumesDemo, without a hub.
 @MainActor
 struct AppVolumesSection: View {
     /// goes up when the page is pulled down
     let pulls: Int
     @State private var model = AppVolumesModel()
+    @State private var open = false
     @Environment(\.scenePhase) private var phase
 
+    private var words: String { model.problem ?? model.state.map(AppVolumes.line) ?? "asking the laptop" }
+
     var body: some View {
-        Section {
-            if let p = model.problem {
-                Text(p).foregroundStyle(.secondary).accessibilityIdentifier("volumes-error")
-                Button("Look again") { model.look(now: true) }
-                    .softButton()
-                    .accessibilityIdentifier("volumes-again")
-            } else if let s = model.state {
-                if s.available { rows(s) } else {
-                    Text("The volume of each app works with a Windows laptop.").foregroundStyle(.secondary).accessibilityIdentifier("volumes-unavailable")
-                }
-            } else {
-                LoadingNote(what: "Asking the laptop")
-            }
-        } header: {
-            Text("Apps on the laptop")
-        } footer: {
-            Text("When Speakers plays an app, its volume here also changes how loud it is on the speakers. The laptop's own volume doesn't.")
+        HomeItem(icon: "laptopcomputer", lit: model.problem == nil && model.state?.apps.contains { $0.playing && !$0.level.muted && !$0.system } == true,
+                 name: "Apps on the laptop", words: words, bad: model.problem != nil, id: "volumes-open", open: $open) {
+            EmptyView()
+        } fold: {
+            VStack(alignment: .leading, spacing: 4) { inside }
         }
         .onAppear { model.look() }
+        .onChange(of: open) { _, o in if o, model.problem == nil { model.look() } }
         .onChange(of: pulls) { _, _ in model.look(now: true) }
         .onChange(of: phase) { _, p in if p == .active { model.look() } }
     }
 
+    private func said(_ words: String, bad: Bool = false) -> some View {
+        Text(words).font(.nx(.footnote)).foregroundStyle(bad ? Theme.soon : Kit.muted).fixedSize(horizontal: false, vertical: true).padding(.vertical, 4)
+    }
+
+    @ViewBuilder private var inside: some View {
+        if let p = model.problem {
+            said(p, bad: true).accessibilityIdentifier("volumes-error")
+            Button("Look again") { model.look(now: true) }
+                .softButton()
+                .accessibilityIdentifier("volumes-again")
+        } else if let s = model.state {
+            if s.available { rows(s) } else {
+                said("The volume of each app works with a Windows laptop.").accessibilityIdentifier("volumes-unavailable")
+            }
+        } else {
+            LoadingNote(what: "Asking the laptop")
+        }
+    }
+
     @ViewBuilder
     private func rows(_ s: AppVolumes.State) -> some View {
-        if let n = model.note {
-            Text(n).foregroundStyle(.orange).accessibilityIdentifier("volumes-note")
-        }
+        if let n = model.note { said(n, bad: true).accessibilityIdentifier("volumes-note") }
         if let l = s.laptop {
             AppVolumeRow(id: "laptop", name: "The laptop", note: "", symbol: "laptopcomputer", picture: nil, level: l,
                          onVolume: { model.put(.laptopVolume($0)) }, onMute: { model.put(.laptopMute($0)) })
@@ -51,19 +60,21 @@ struct AppVolumesSection: View {
                          onVolume: { model.put(.volume(app: a.id, $0)) }, onMute: { model.put(.mute(app: a.id, $0)) })
         }
         if s.apps.isEmpty {
-            Text("No app on the laptop is using the sound. Play something there, then pull down to look again.")
-                .foregroundStyle(.secondary)
+            said("No app on the laptop is using the sound. Play something there, then pull down to look again.")
                 .accessibilityIdentifier("volumes-none")
         }
         Toggle(isOn: Binding(get: { s.dip }, set: { model.put(.dip($0)) })) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Lower music while someone talks")
+                Text("Lower music while someone talks").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
                 Text("The tutor, a call or Live. Spotify and other players drop to a quarter and come back after.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.nx(.footnote))
+                    .foregroundStyle(Kit.muted)
             }
         }
+        .tint(Theme.accent)
+        .padding(.vertical, 4)
         .accessibilityIdentifier("volumes-dip")
+        said("When Speakers plays an app, its volume here also changes how loud it is on the speakers. The laptop's own volume doesn't.")
     }
 }
 
@@ -81,39 +92,41 @@ struct AppVolumeRow: View {
     @State private var held: Double?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
                 icon.accessibilityHidden(true)
                 VStack(alignment: .leading) {
-                    Text(name)
+                    Text(name).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(2)
                     if !note.isEmpty {
-                        Text(note).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("volumes-state-" + id)
+                        Text(note).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("volumes-state-" + id)
                     }
                 }
                 Spacer()
                 Text(level.muted ? "Muted" : "\(shown)")
+                    .font(.nx(.footnote))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Kit.muted)
                     .accessibilityIdentifier("volumes-level-" + id)
                 Button { onMute(!level.muted) } label: {
                     Image(systemName: level.muted ? "speaker.slash.fill" : "speaker.wave.2")
-                        .font(.title3)
-                        .foregroundStyle(level.muted ? Color.accentColor : Color.secondary)
+                        .font(.nx(.subheadline))
+                        .foregroundStyle(level.muted ? Theme.accent : Kit.muted)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel(level.muted ? "Unmute \(name)" : "Mute \(name)")
                 .accessibilityIdentifier("volumes-mute-" + id)
             }
             Slider(value: Binding(get: { held ?? Double(level.volume) }, set: { move($0) }), in: 0...100, step: 1, onEditingChanged: { editing in
                 held = editing ? Double(level.volume) : nil
             })
+            .tint(Theme.accent)
+            .frame(minHeight: 44)
             .opacity(level.muted ? 0.5 : 1)
             .accessibilityLabel("\(name) volume")
             .accessibilityIdentifier("volumes-slider-" + id)
         }
-        .padding(.vertical, 4)
     }
 
     private var shown: Int { Int((held ?? Double(level.volume)).rounded()) }
@@ -131,7 +144,7 @@ struct AppVolumeRow: View {
         if let p = picture {
             Image(uiImage: p).resizable().scaledToFit().frame(width: 28, height: 28)
         } else {
-            Image(systemName: symbol).font(.title3).foregroundStyle(.secondary).frame(width: 28, height: 28)
+            Image(systemName: symbol).font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(width: 28, height: 28)
         }
     }
 }
