@@ -1,10 +1,11 @@
 import SwiftUI
 import NexusCore
 
-/// The homework radar on Home, "To confirm" (the laptop's Home card, nexus `desktop/backend` radar.rs, Dec 5 2026): the dated things
-/// that reached him from Mail, a followed WhatsApp group or Schoology, one row each (the same thing from two places names both).
+/// The homework radar, "To confirm" (nexus `desktop/backend` radar.rs, Dec 5 2026), opened under its row of Home's Needs you: the dated
+/// things that reached him from Mail, a followed WhatsApp group, Schoology or a recording, one row each (the same thing from two places
+/// names both). The line under a title opens where it came from.
 /// Nothing is added on its own: Add makes the task (`radarAdd`, with its chip back to the message or the assignment), Dismiss lets
-/// it go (`radarDismiss`). Read by Home's own `.task` (a card that loads its own never appears while it is empty), so the card shows only while something waits.
+/// it go (`radarDismiss`); an Add has its Undo on the bar. Read by Home's own `.task` (a card that loads its own never appears while it is empty), so the card shows only while something waits.
 @MainActor
 @Observable
 final class RadarModel {
@@ -24,7 +25,8 @@ final class RadarModel {
             // a step of a task he has (an essay prompt, Dec 17 2026): Add puts it inside that task
             let under = x["fit"]?.string == "part" ? x["match"]?["title"]?.string : nil
             out.append(RadarCard.Item(id: id, from: x["from"]?.string ?? "", title: x["title"]?.string ?? "", due: x["due"]?.string ?? "",
-                                      time: x["time"]?.string, label: x["label"]?.string ?? "", why: x["why"]?.string ?? "", also: also, maybe: maybe, under: under))
+                                      time: x["time"]?.string, label: x["label"]?.string ?? "", why: x["why"]?.string ?? "", also: also, maybe: maybe, under: under,
+                                      link: x["link"]?.string ?? ""))
         }
         return out
     }
@@ -74,10 +76,28 @@ final class RadarModel {
             let r = try SharedBackend.shared.call(add ? "radarAdd" : "radarDismiss", [("id", .string(item.id))], folder: store.folder)
             items = RadarModel.parse(r)
             if add { store.didWrite(listChanged: true) }
-            store.toast = .init(message: add ? (item.under.map { "Added “\(item.title)” inside “\($0)”" } ?? "Added “\(item.title)” to your tasks") : "Let “\(item.title)” go")
+            var bar = NexusStore.Toast(message: add ? (item.under.map { "Added “\(item.title)” inside “\($0)”" } ?? "Added “\(item.title)” to your tasks") : "Let “\(item.title)” go")
+            let changes: [String] = add ? (r["changes"]?.array ?? []).compactMap { $0["change"]?.string } : []
+            if !changes.isEmpty {
+                bar.action = NexusStore.ToastAction(label: "Undo", testId: "confirm-undo") { [weak self] in self?.takeBack(changes, store) }
+            }
+            store.toast = bar
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
         }
+    }
+
+    /// Undo of an Add: Claude Duet's changes taken back, so the task goes and its row is asked again
+    private func takeBack(_ changes: [String], _ store: NexusStore) {
+        let by: JSONValue = .string(Device.isPhone ? "iphone" : "ipad")
+        do {
+            for c in changes { _ = try SharedBackend.shared.call("duetUndo", [("id", .string(c)), ("by", by)], folder: store.folder) }
+            store.reload()
+            store.didWrite(listChanged: true)
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+        Task { await load(store) }
     }
 
     /// -NexusTestRadar: a teacher's mail with a worksheet due in three days and a class group's test, as suggest.rs leaves them, and
@@ -114,6 +134,8 @@ final class RadarModel {
 
 struct RadarCard: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.openURL) private var openURL
+    var go: (Screen) -> Void = { _ in }
     @State private var model = RadarModel.shared
 
     struct Item: Identifiable, Equatable {
@@ -122,6 +144,8 @@ struct RadarCard: View {
         var maybe: String? = nil
         /// the title of the task it is a step of: Add makes it that task's subtask (the laptop's To confirm "Goes inside …")
         var under: String? = nil
+        /// where Schoology has it
+        var link: String = ""
     }
     struct Linked: Equatable { var title: String; var taskTitle: String; var change: String?; var from: String }
 
@@ -155,7 +179,13 @@ struct RadarCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(i.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
                 Text(when).font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
-                Text(places).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
+                Button { open(i) } label: {
+                    Text(places).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2).multilineTextAlignment(.leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens where it came from")
+                .accessibilityIdentifier("confirm-source-\(i.id)")
                 if !i.why.isEmpty { Text(i.why).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2) }
                 if let m = i.maybe {
                     Button { model.link(i, store) } label: { Label("Link to “\(m)”", systemImage: "link").lineLimit(1) }
@@ -168,16 +198,34 @@ struct RadarCard: View {
                 }
             }
             Spacer(minLength: 6)
-            Button("Add") { model.settle(i, add: true, store) }
-                .mainButton()
-                .accessibilityIdentifier("home-radar-add-\(i.id)")
-            Button("Dismiss") { model.settle(i, add: false, store) }
-                .softButton()
-                .accessibilityIdentifier("home-radar-dismiss-\(i.id)")
+            // one over the other where the row is narrow: beside the words they left the title three letters a line
+            let stand = Device.isPhone ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+            stand {
+                Button("Add") { model.settle(i, add: true, store) }
+                    .mainButton()
+                    .accessibilityIdentifier("home-radar-add-\(i.id)")
+                Button("Dismiss") { model.settle(i, add: false, store) }
+                    .softButton()
+                    .accessibilityIdentifier("home-radar-dismiss-\(i.id)")
+            }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-radar-\(i.id)")
+    }
+
+    /// The mail or the chat in Mail, the recording, the assignment on Schoology.
+    private func open(_ i: Item) {
+        switch i.from {
+        // the conversation itself (the row's id is "mail|<conversation>|…")
+        case "mail":
+            let parts = i.id.split(separator: "|").map(String.init)
+            if parts.count > 1 { MailService.shared.openNext = parts[1] }
+            go(.mail)
+        case "whatsapp": go(.mail)
+        case "recording": go(.recordings)
+        default: if let u = URL(string: i.link), !i.link.isEmpty { openURL(u) }
+        }
     }
 
     private func linkedRow(_ l: Linked) -> some View {
