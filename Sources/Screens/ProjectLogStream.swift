@@ -164,10 +164,10 @@ struct ProjectLogStream: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("decision")
                 if editable {
-                    DecisionsCard(workstream: workstream, actions: actions).more(d, side: 44)
+                    DecisionMore(workstream: workstream, actions: actions, decision: d, side: 44)
                 }
             }
-            .contextMenu { if editable { DecisionsCard(workstream: workstream, actions: actions).items(d) } }
+            .contextMenu { if editable { DecisionItems(workstream: workstream, actions: actions, decision: d) } }
         }
     }
 
