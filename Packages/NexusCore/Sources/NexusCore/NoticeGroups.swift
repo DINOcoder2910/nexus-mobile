@@ -134,6 +134,28 @@ public enum NoticeGroups {
         public var to: Double
         /// when the focus ended, when its end card says so
         public var ended: Double?
+        /// the day of its last notice: which tab it is read under
+        public var on: String
+    }
+
+    /// The days Notifications is read by, one at a time.
+    public enum Tab: String, CaseIterable, Sendable {
+        case today, yesterday, earlier
+        public var name: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    }
+
+    public static func dayBefore(_ now: Double) -> String {
+        guard let y = calendar.date(byAdding: .day, value: -1, to: date(now)) else { return "" }
+        return dayOf(y.timeIntervalSince1970 * 1000)
+    }
+
+    public static func tabOf(_ day: String, now: Double) -> Tab {
+        day == dayOf(now) ? .today : day == dayBefore(now) ? .yesterday : .earlier
+    }
+
+    /// What came in on a tab's days; a focus's end card is no notice of its own.
+    public static func came(_ list: [NoticeEntry], in tab: Tab, now: Double) -> [NoticeEntry] {
+        list.filter { endOf($0) == nil && tabOf(dayOf($0.at), now: now) == tab }
     }
 
     private static var calendar: Calendar {
@@ -221,9 +243,8 @@ public enum NoticeGroups {
     private static let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
     private static func dayTitle(_ ms: Double, _ now: Double) -> String {
-        let day: String = dayOf(ms)
-        if day == dayOf(now) { return "" }
-        if let y = calendar.date(byAdding: .day, value: -1, to: date(now)), day == dayOf(y.timeIntervalSince1970 * 1000) { return "Yesterday" }
+        let tab: Tab = tabOf(dayOf(ms), now: now)
+        if tab != .earlier { return tab == .today ? "" : "Yesterday" }
         let p = parts(ms)
         return "\(week[(p.weekday ?? 1) - 1]) \(p.day ?? 0) \(months[(p.month ?? 1) - 1])"
     }
@@ -256,7 +277,7 @@ public enum NoticeGroups {
             if let held = n.held {
                 let run: Making? = running[held].flatMap { n.at - $0.g.to < apart ? $0 : nil }
                 let m = into(run?.g.id ?? "focus:\(held):\(n.id)", n) {
-                    Group(id: "focus:\(held):\(n.id)", kind: .focus, title: "While \(held) was on", day: dayTitle(n.at, now), mode: held, from: n.at, to: n.at)
+                    Group(id: "focus:\(held):\(n.id)", kind: .focus, title: "While \(held) was on", day: dayTitle(n.at, now), mode: held, from: n.at, to: n.at, on: dayOf(n.at))
                 }
                 m.g.to = n.at
                 running[held] = m
@@ -265,11 +286,14 @@ public enum NoticeGroups {
                 run.g.ended = n.at
                 running[end] = nil
             } else {
-                let today: Bool = dayOf(n.at) == dayOf(now)
+                let tab: Tab = tabOf(dayOf(n.at), now: now)
+                let old: Bool = tab == .earlier
                 let p = part(n.at)
-                let key: String = today ? "part:\(p.0)" : "day:\(dayOf(n.at))"
+                // yesterday's are "Morning", "Evening"; the night's words fit both days
+                let name: String = tab == .today || p.0 == "night" ? p.1 : p.0.prefix(1).uppercased() + p.0.dropFirst()
+                let key: String = old ? "day:\(dayOf(n.at))" : "part:\(tab.rawValue):\(p.0)"
                 let m = into(key, n) {
-                    Group(id: key, kind: today ? .part : .day, title: today ? p.1 : dayTitle(n.at, now), day: "", mode: "", from: n.at, to: n.at)
+                    Group(id: key, kind: old ? .day : .part, title: old ? dayTitle(n.at, now) : name, day: "", mode: "", from: n.at, to: n.at, on: dayOf(n.at))
                 }
                 m.g.to = n.at
             }
@@ -280,6 +304,7 @@ public enum NoticeGroups {
         var out: [Group] = []
         for m in made {
             var g: Group = m.g
+            if let last = m.all.last { g.on = dayOf(last.at) }
             for n in m.all.reversed() {
                 if endOf(n) == nil { g.came += 1 }
                 if needsHim(n, now: now, done: done) { needs.append(n); g.needs += 1 }
@@ -293,8 +318,9 @@ public enum NoticeGroups {
 
     private static func newest(_ g: Group) -> Double { max(g.rows.first?.at ?? 0, g.over.first?.at ?? 0) }
 
-    /// Today drawn along one line: each notice in a column by its time (a column holds what came close together), the hours under it
-    /// and the times a focus held notices. It ends now and is at least four hours long. Places are parts of the width, 0 to 1.
+    /// A day drawn along one line: each notice in a column by its time (a column holds what came close together), the hours under it and
+    /// the times a focus held notices. Today ends now, another day on the hour after its last notice; it is at least four hours long.
+    /// Places are parts of the width, 0 to 1.
     public struct DayLine: Equatable, Sendable {
         public struct Column: Equatable, Sendable { public var x: Double; public var list: [NoticeEntry] }
         public struct Hour: Equatable, Sendable { public var x: Double; public var label: String }
@@ -304,36 +330,69 @@ public enum NoticeGroups {
         public var cols: [Column]
         public var hours: [Hour]
         public var spans: [Span]
+        /// where now is on it: 1, or less just after midnight; nil on another day
+        public var nowAt: Double?
+
+        public var list: [NoticeEntry] { cols.flatMap(\.list) }
+
+        /// "15 came in since 8:10am"
+        public var said: String {
+            let all: [NoticeEntry] = list
+            let first: Double = all.map(\.at).min() ?? start
+            return "\(all.count) came in \(all.count > 1 ? "since" : "at") \(NoticeGroups.timeOf(first))"
+        }
     }
 
-    /// `hours`: how many of them fit under the line; `clear`: the part at its right end kept free for "now" (a phone's is wider).
-    public static func dayLine(_ list: [NoticeEntry], now: Double, columns: Int, groups: [Group] = [], hours most: Int = 9,
+    /// `day`: which one, today when nil. `hours`: how many of them fit under the line; `clear`: the part kept free before "now", or at
+    /// another day's right end (a phone's is wider).
+    public static func dayLine(_ list: [NoticeEntry], now: Double, columns: Int, groups: [Group] = [], day: String? = nil, hours most: Int = 9,
                                clear: Double = 1.0 / 24) -> DayLine? {
-        let today: [NoticeEntry] = list.filter { dayOf($0.at) == dayOf(now) && $0.at <= now && endOf($0) == nil }.sorted { $0.at < $1.at }
-        guard let oldest = today.first, columns > 0 else { return nil }
-        let midnight: Double = calendar.startOfDay(for: date(now)).timeIntervalSince1970 * 1000
-        let from: Double = min(oldest.at, now - 4 * hour)
-        let fromHour: Double = calendar.dateInterval(of: .hour, for: date(from)).map { $0.start.timeIntervalSince1970 * 1000 } ?? from
-        let start: Double = max(midnight, fromHour)
-        let end: Double = max(now, start + 4 * hour)
+        let which: String = day ?? dayOf(now)
+        let isToday: Bool = which == dayOf(now)
+        let came: [NoticeEntry] = list.filter { dayOf($0.at) == which && $0.at <= now && endOf($0) == nil }.sorted { $0.at < $1.at }
+        guard let oldest = came.first, let newest = came.last, columns > 0 else { return nil }
+        func hourOf(_ ms: Double) -> Double { calendar.dateInterval(of: .hour, for: date(ms)).map { $0.start.timeIntervalSince1970 * 1000 } ?? ms }
+        let midnight: Date = calendar.startOfDay(for: date(oldest.at))
+        let next: Double = (calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight).timeIntervalSince1970 * 1000
+        let last: Double = isToday ? now : min(next, hourOf(newest.at + hour))
+        let start: Double = max(midnight.timeIntervalSince1970 * 1000, hourOf(min(oldest.at, last - 4 * hour)))
+        let end: Double = max(last, start + 4 * hour)
         let long: Double = end - start
         func col(_ ms: Double) -> Int { min(columns - 1, Int(((ms - start) / long * Double(columns)).rounded(.down))) }
         var by: [Int: [NoticeEntry]] = [:]
-        for n in today { by[col(n.at), default: []].append(n) }
+        for n in came { by[col(n.at), default: []].append(n) }
         let cols: [DayLine.Column] = by.keys.sorted().map { .init(x: (Double($0) + 0.5) / Double(columns), list: by[$0] ?? []) }
+        let nowAt: Double? = isToday ? (now - start) / long : nil
         let step: Double = [1, 2, 3, 4, 6, 8].first { long / hour / $0 <= Double(most) } ?? 12
         var marks: [DayLine.Hour] = []
         var t: Double = start
-        while t < end - long * clear {
+        while (t - start) / long < (nowAt ?? 1) - clear {
             marks.append(.init(x: (t - start) / long, label: timeOf(t)))
             t += step * hour
         }
-        let spans: [DayLine.Span] = groups.filter { $0.kind == .focus && $0.to >= start }.map { g in
+        let spans: [DayLine.Span] = groups.filter { $0.kind == .focus && $0.to >= start && $0.from <= end }.map { g in
             let a: Double = Double(col(max(start, g.from))) / Double(columns)
             let b: Double = Double(col(min(end, g.ended ?? g.to)) + 1) / Double(columns)
             return .init(x: a, w: b - a, name: g.mode, n: g.came)
         }
-        return DayLine(start: start, end: end, cols: cols, hours: marks, spans: spans)
+        return DayLine(start: start, end: end, cols: cols, hours: marks, spans: spans, nowAt: nowAt)
+    }
+
+    private static let numbers = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+
+    /// "Today Claude added two tasks and drafted one reply." (the laptop's notices/Brief.tsx `didWords`); empty when it did nothing.
+    /// `did`: what each thing was, "task", "reply" or another word.
+    public static func didWords(_ did: [String]) -> String {
+        func many(_ n: Int, _ one: String, _ more: String) -> String { "\(n < numbers.count ? numbers[n] : String(n)) \(n == 1 ? one : more)" }
+        let tasks: Int = did.filter { $0 == "task" }.count
+        let replies: Int = did.filter { $0 == "reply" }.count
+        let rest: Int = did.count - tasks - replies
+        var l: [String] = []
+        if tasks > 0 { l.append("added " + many(tasks, "task", "tasks")) }
+        if replies > 0 { l.append("drafted " + many(replies, "reply", "replies")) }
+        if rest > 0 { l.append("did " + (l.isEmpty ? many(rest, "thing", "things") : many(rest, "other thing", "other things"))) }
+        guard let end = l.last else { return "" }
+        return "Today Claude " + (l.count > 1 ? l.dropLast().joined(separator: ", ") + " and " + end : end) + "."
     }
 }
 

@@ -59,6 +59,8 @@ struct NoticeActs {
     var done: @MainActor (NoticeEntry) -> Void
     var snooze: (@MainActor (NoticeEntry) -> Void)?
     var dismiss: @MainActor (NoticeEntry) -> Void
+    /// Settings, Reminders: what notifies him
+    var settings: @MainActor () -> Void
 
     /// the buttons it has now, in the laptop's order
     func offered(_ n: NoticeEntry) -> [String] {
@@ -83,8 +85,33 @@ struct NoticeButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         KitButtonStyle(kind: main ? .tone : .plain, small: true).makeBody(configuration: configuration)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .modifier(NoticeTap())
+    }
+}
+
+/// at least what a finger needs on this device
+private struct NoticeTap: ViewModifier {
+    @Environment(\.space) private var space
+    func body(content: Content) -> some View { content.frame(minHeight: space.tap).contentShape(Rectangle()) }
+}
+
+/// All a notice can do, for its hold menu and its ⋯: why it came as it did on top, then its buttons.
+private struct NoticeMenu: View {
+    let notice: NoticeEntry
+    let acts: NoticeActs
+
+    var body: some View {
+        if let why = NoticeWords.why(notice) { Section(why) { items } } else { items }
+        Divider()
+        Button { acts.settings() } label: { Label("Choose what notifies you", systemImage: "slider.horizontal.3") }
+    }
+
+    @ViewBuilder private var items: some View {
+        // (one he answered can still be opened)
+        ForEach(acts.offered(notice).filter { notice.acted == nil || $0 == "open" }, id: \.self) { a in
+            Button(NoticeActs.label(a)) { acts.run(a, notice) }
+        }
+        if notice.acted == nil { Button("Dismiss") { acts.dismiss(notice) } }
     }
 }
 
@@ -101,130 +128,166 @@ private struct NoticeSign: View {
     }
 }
 
+enum NoticeWords {
+    static func line(_ body: String) -> String {
+        body.split(separator: "\n").map(String.init).joined(separator: " · ")
+    }
+
+    /// what this device knows of why it came as it did: the focus mode that held it
+    static func why(_ n: NoticeEntry) -> String? { n.held.map { "Came quietly: \($0) was on" } }
+}
+
 // MARK: needs you
 
-/// What still waits for a press, with its buttons in sight.
+/// What still waits for a press. The first shows its buttons; a press on another brings that one's out instead.
 struct NoticeNeeds: View {
     let list: [NoticeEntry]
-    /// the buttons beside the words; else under them
-    let wide: Bool
+    let fresh: Set<String>
+    /// picked by him; the first when that one is gone
+    @Binding var pick: String?
+    /// just pressed on the band
+    let shown: String?
     let acts: NoticeActs
+    @Environment(\.space) private var space
+
+    private var on: String? { list.contains { $0.id == pick } ? pick : list.first?.id }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(title: "Needs you", count: list.count)
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(title: "Needs you", count: list.isEmpty ? nil : list.count)
                 .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("notices-needs")
-            VStack(spacing: 0) {
-                ForEach(list) { n in
-                    if n.id != list.first?.id { Rectangle().fill(Kit.line).frame(height: 1).padding(.leading, 60) }
-                    NoticeNeedRow(notice: n, wide: wide, acts: acts).id(n.id)
-                }
+                .padding(.horizontal, space.colPad)
+                .padding(.bottom, 8)
+            if list.isEmpty {
+                Text("Nothing is waiting for you.").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                    .padding(.horizontal, space.colPad)
+                    .accessibilityIdentifier("notices-needs-none")
             }
-            .kitSurface()
+            ForEach(list) { n in
+                NoticeNeedRow(notice: n, on: n.id == on, fresh: fresh.contains(n.id), shown: n.id == shown, acts: acts) {
+                    withAnimation(Kit.snap) { pick = n.id }
+                }
+                .id(n.id)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 private struct NoticeNeedRow: View {
     let notice: NoticeEntry
-    let wide: Bool
+    let on: Bool
+    let fresh: Bool
+    let shown: Bool
     let acts: NoticeActs
+    let pick: () -> Void
+    @Environment(\.space) private var space
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: wide ? .center : .top, spacing: 12) {
-                NoticeSign(kind: notice.kind, size: 34)
-                words.padding(.top, wide ? 0 : 1)
-                if wide { buttons.fixedSize() }
-                clear.padding(.top, wide ? 0 : -6)
-            }
-            if !wide { FlowRow(spacing: 4) { each }.padding(.leading, 46) }
+        VStack(alignment: .leading, spacing: 2) {
+            Button(action: pick) { say }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("notice-pick-\(notice.kind)")
+            if on { FlowRow(spacing: 6) { each }.padding(.leading, 46) }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .padding(.top, 12)
-        .padding(.bottom, wide ? 12 : 4)
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: space.row2, alignment: .leading)
+        .background(shown ? Kit.accentWash : on ? Kit.rests : Color.clear)
+        .contentShape(Rectangle())
+        .contextMenu { NoticeMenu(notice: notice, acts: acts) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notice-need-\(notice.kind)")
     }
 
-    private var words: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(notice.title).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
-            Text(under).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+    private var say: some View {
+        HStack(alignment: .top, spacing: 12) {
+            NoticeSign(kind: notice.kind, size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(notice.title).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                if !notice.body.isEmpty { Text(NoticeWords.line(notice.body)).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+                if type.isAccessibilitySize { time }
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !type.isAccessibilitySize { time.padding(.top, 3) }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .frame(minHeight: space.tap)
+        .contentShape(Rectangle())
     }
 
-    private var under: String {
-        let time: String = NoticeGroups.timeOf(notice.at)
-        return notice.body.isEmpty ? time : "\(time) · \(NoticeWords.line(notice.body))"
-    }
+    private var time: some View { NoticeTime(notice: notice, fresh: fresh) }
 
-    private var buttons: some View { HStack(spacing: 4) { each } }
-
-    private var each: some View {
+    @ViewBuilder private var each: some View {
         let l: [String] = acts.offered(notice)
-        return ForEach(l, id: \.self) { a in
+        ForEach(l, id: \.self) { a in
             Button(NoticeActs.label(a)) { acts.run(a, notice) }
                 .buttonStyle(NoticeButton(main: a == l.first))
                 .accessibilityIdentifier("notice-\(a)-\(notice.kind)")
         }
+        Button("Dismiss") { acts.dismiss(notice) }
+            .buttonStyle(NoticeButton())
+            .accessibilityLabel("Dismiss: \(notice.title)")
+            .accessibilityIdentifier("notice-dismiss-\(notice.kind)")
     }
+}
 
-    private var clear: some View {
-        Button { acts.dismiss(notice) } label: {
-            Image(systemName: "xmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Kit.faint)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+/// When it came, with a dot while he hadn't seen it before.
+private struct NoticeTime: View {
+    let notice: NoticeEntry
+    let fresh: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if fresh { Circle().fill(Theme.accent).frame(width: 6, height: 6).accessibilityLabel("New") }
+            Text(NoticeGroups.timeOf(notice.at)).monospacedDigit()
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Dismiss: \(notice.title)")
-        .accessibilityIdentifier("notice-dismiss-\(notice.kind)")
+        .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+        .fixedSize()
     }
 }
 
-enum NoticeWords {
-    static func line(_ body: String) -> String {
-        body.split(separator: "\n").map(String.init).joined(separator: " · ")
-    }
-}
+// MARK: what came in
 
-// MARK: the groups
-
-/// One group: when and how many (beside its notices on a wide page, else above them), and what is over folded to one line.
+/// One group: when and how many (beside its notices on a wide column, else above them), and what is over folded to one line.
 struct NoticeGroupView: View {
     let group: NoticeGroups.Group
     let wide: Bool
+    /// among several days: a focus group says its own
+    let dated: Bool
     let fresh: Set<String>
     let picked: String?
     let acts: NoticeActs
+    @Environment(\.space) private var space
     @State private var more = false
     @State private var overOpen = false
 
     /// this many at first
-    private var most: Int { group.kind == .day ? 3 : 6 }
+    private static let most = 6
     private var held: Bool { group.kind == .focus }
 
     var body: some View {
         content
-            .padding(held ? 14 : 0)
+            .padding(.vertical, space.partGap / 2)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(held ? Kit.rests : Color.clear, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
-            .onChange(of: picked) { _, id in reveal(id) }
+            // (a tab opened by a press on the band draws its group with the notice already picked)
+            .onChange(of: picked, initial: true) { _, id in reveal(id) }
     }
 
     @ViewBuilder
     private var content: some View {
         if wide {
-            HStack(alignment: .top, spacing: 20) {
-                head.frame(width: 180, alignment: .leading).padding(.top, 10)
+            HStack(alignment: .top, spacing: 16) {
+                head.frame(width: 170, alignment: .leading).padding(.top, 10)
                 rows
             }
         } else {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 head
                 rows
             }
@@ -233,37 +296,41 @@ struct NoticeGroupView: View {
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(group.title).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
-            Text(said).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            Text(group.title).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
+            if wide {
+                if held { Text(when) }
+                Text(count)
+            } else {
+                Text(held ? "\(when) · \(count)" : count)
+            }
         }
+        .font(.nx(.footnote)).foregroundStyle(Kit.muted)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(held ? "notices-held" : "notices-group-\(group.id)")
     }
 
-    /// "4 came in, 2:20pm to 3:40pm. 1 above needs you."
-    private var said: String {
-        var s: String = "\(group.came) came in"
-        if held {
-            let from: String = NoticeGroups.timeOf(group.from)
-            let to: String = NoticeGroups.timeOf(group.to)
-            s += ", " + (group.day.isEmpty ? "" : "\(group.day), ") + from + (from == to ? "" : " to \(to)")
-        }
-        if let e = group.ended { s += ". Ended \(NoticeGroups.timeOf(e))" }
-        if group.needs > 0 { s += ". \(group.needs) above need\(group.needs == 1 ? "s" : "") you" }
-        return s
+    /// "2:20pm to 3:40pm": to the focus's end when that is known, else to the last notice it held
+    private var when: String {
+        let from: String = NoticeGroups.timeOf(group.from)
+        let to: String = NoticeGroups.timeOf(group.ended ?? group.to)
+        return (dated && !group.day.isEmpty ? "\(group.day), " : "") + from + (from == to ? "" : " to \(to)")
+    }
+
+    private var count: String {
+        "\(group.came) came in" + (group.needs > 0 ? ", \(group.needs) need\(group.needs == 1 ? "s" : "") you" : "")
     }
 
     private var rows: some View {
         // one more than the fold is shown rather than folded
-        let shown: [NoticeEntry] = more || group.rows.count <= most + 1 ? group.rows : Array(group.rows.prefix(most))
+        let shown: [NoticeEntry] = more || group.rows.count <= Self.most + 1 ? group.rows : Array(group.rows.prefix(Self.most))
         let left: Int = group.rows.count - shown.count
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(shown) { n in row(n, over: false) }
             if left > 0 { fold("\(left) more", open: false, id: "notices-more") { more = true } }
             if !group.over.isEmpty {
-                fold(NoticeGroups.overWords(group.over), open: overOpen, id: "notices-over") { overOpen.toggle() }
+                fold("Over: " + NoticeGroups.overWords(group.over), open: overOpen, id: "notices-over") { overOpen.toggle() }
                 if overOpen { ForEach(group.over) { n in row(n, over: true) } }
             }
         }
@@ -271,19 +338,19 @@ struct NoticeGroupView: View {
     }
 
     private func row(_ n: NoticeEntry, over: Bool) -> some View {
-        NoticeRow(notice: n, over: over, wide: wide, fresh: fresh.contains(n.id), picked: picked == n.id, acts: acts).id(n.id)
+        NoticeRow(notice: n, over: over, fresh: fresh.contains(n.id), picked: picked == n.id, acts: acts).id(n.id)
     }
 
     private func fold(_ words: String, open: Bool, id: String, _ run: @escaping () -> Void) -> some View {
         Button { withAnimation(Kit.snap) { run() } } label: {
             HStack(spacing: 8) {
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).rotationEffect(.degrees(open ? 90 : 0))
-                    .frame(width: 28)
-                Text(words).font(.nx(.subheadline))
+                    .frame(width: 16)
+                Text(words).font(.nx(.subheadline)).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Kit.muted)
-            .frame(minHeight: 44)
+            .frame(minHeight: max(space.tap, 36))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -291,28 +358,29 @@ struct NoticeGroupView: View {
         .accessibilityIdentifier(id)
     }
 
-    /// one picked on the day line comes out of its fold
+    /// one picked on the band comes out of its fold
     private func reveal(_ id: String?) {
         guard let id else { return }
         if group.over.contains(where: { $0.id == id }) { overOpen = true }
-        if let i = group.rows.firstIndex(where: { $0.id == id }), i >= most { more = true }
+        if let i = group.rows.firstIndex(where: { $0.id == id }), i >= Self.most { more = true }
     }
 }
 
-/// A notice that asks for nothing: a press opens what it is about, ⋯ has the rest.
+/// A notice that asks for nothing: when, whose it is and what it says. A press opens what it is about, ⋯ and a hold have the rest.
 private struct NoticeRow: View {
     let notice: NoticeEntry
     let over: Bool
-    let wide: Bool
     let fresh: Bool
     let picked: Bool
     let acts: NoticeActs
-
-    private var offered: [String] { acts.offered(notice) }
+    @Environment(\.space) private var space
+    @Environment(\.dynamicTypeSize) private var type
+    /// the widest time ("12:20pm") with its dot
+    @ScaledMetric(relativeTo: .footnote) private var timeWidth: CGFloat = 66
 
     var body: some View {
         HStack(alignment: .center, spacing: 0) {
-            if offered.contains("open") {
+            if acts.offered(notice).contains("open") {
                 Button { acts.open(notice) } label: { say }.buttonStyle(.plain)
                     .accessibilityIdentifier("notice-row-\(notice.kind)")
             } else {
@@ -321,41 +389,42 @@ private struct NoticeRow: View {
             if !over { menu }
         }
         .background(picked ? Kit.accentWash : Color.clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+        .contentShape(Rectangle())
+        .contextMenu { NoticeMenu(notice: notice, acts: acts) }
     }
 
     private var say: some View {
-        HStack(alignment: .center, spacing: 12) {
-            NoticeSign(kind: notice.kind)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(notice.title).font(.nx(.callout, over ? .regular : .semibold)).foregroundStyle(over ? Kit.muted : Kit.ink)
-                if !notice.body.isEmpty { Text(NoticeWords.line(notice.body)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(3) }
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if !type.isAccessibilitySize { NoticeTime(notice: notice, fresh: fresh).frame(minWidth: timeWidth, alignment: .leading) }
+            Image(systemName: NoticeLook.icon(notice.kind)).font(.nx(.footnote, .medium)).foregroundStyle(NoticeLook.colour(notice.kind))
+                .frame(width: 22)
+                .accessibilityLabel(NoticeLook.name(notice.kind))
+            VStack(alignment: .leading, spacing: 2) {
+                words.multilineTextAlignment(.leading).lineLimit(type.isAccessibilitySize ? nil : 3)
+                if type.isAccessibilitySize { NoticeTime(notice: notice, fresh: fresh) }
             }
-            .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 1) {
-                HStack(spacing: 5) {
-                    if fresh { Circle().fill(Theme.accent).frame(width: 6, height: 6).accessibilityLabel("New") }
-                    Text(NoticeGroups.timeOf(notice.at)).monospacedDigit()
-                }
-                if let a = notice.acted { Text(NoticeGroups.actedWord(a)) }
-            }
-            .font(.nx(.footnote)).foregroundStyle(Kit.muted)
-            .fixedSize()
+            if let a = notice.acted { Text(NoticeGroups.actedWord(a)).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize() }
         }
-        .padding(.vertical, 8)
-        .padding(.trailing, over ? 8 : 0)
-        .frame(minHeight: 48)
+        .padding(.vertical, 6)
+        .frame(minHeight: max(space.tap, space.row - 6))
         .contentShape(Rectangle())
+        .opacity(over ? 0.75 : 1)
+    }
+
+    /// the title and what it says after it, on one line where that fits
+    private var words: Text {
+        let title: Text = Text(notice.title).font(.nx(.callout, over ? .regular : .semibold)).foregroundStyle(over ? Kit.muted : Kit.ink)
+        guard !notice.body.isEmpty else { return title }
+        let body: Text = Text(NoticeWords.line(notice.body)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+        return Text("\(title)  \(body)")
     }
 
     private var menu: some View {
-        Menu {
-            ForEach(offered, id: \.self) { a in Button(NoticeActs.label(a)) { acts.run(a, notice) } }
-            Button("Dismiss") { acts.dismiss(notice) }
-        } label: {
+        Menu { NoticeMenu(notice: notice, acts: acts) } label: {
             Image(systemName: "ellipsis").font(.system(size: 14, weight: .medium)).foregroundStyle(Kit.faint)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+                .frame(width: max(space.tap, 36), height: max(space.tap, 36)).contentShape(Rectangle())
         }
         .accessibilityLabel("More for \(notice.title)")
         .accessibilityIdentifier("notice-more-\(notice.kind)")

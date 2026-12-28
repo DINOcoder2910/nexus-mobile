@@ -2,8 +2,8 @@
 import XCTest
 import UIKit
 
-/// Notifications (Dec 10 2026, the laptop's Notifications place and focus modes), on sample data: the row to the Claude place (its
-/// brief and what it did moved there on Dec 21 2026), Study turned on for an hour and off again, and the modes' editor letting Mail through Study. All of it is the shared backend's
+/// Notifications (Dec 10 2026, the laptop's Notifications place and focus modes), on sample data: the way to the Claude place (its
+/// whole brief and what it did are there since Dec 21 2026), Study turned on for an hour and off again, and the modes' editor letting Mail through Study. All of it is the shared backend's
 /// (watch.rs, focusmodes.rs). Screenshots are "notices-…" (iPad) and "phone-notices-…" (iPhone) in the ui-check log.
 class NoticesPadTests: XCTestCase {
     let app = XCUIApplication()
@@ -75,12 +75,18 @@ class NoticesPadTests: XCTestCase {
 
     func testClaudeRowAndFocusModes() {
         openNotices()
-        // Claude's brief and what it did moved to the Claude place (Dec 21 2026, ClaudePlaceTests): one row here opens it
+        // Claude's brief stands here in short; the whole of it and what it did are in the Claude place (ClaudePlaceTests)
         let claude = el("notices-claude")
-        XCTAssertTrue(claude.waitForExistence(timeout: 15), "no row to the Claude place")
+        XCTAssertTrue(claude.waitForExistence(timeout: 15), "no Open Claude by the brief")
         shot("1-claude-row")
+        // the arrow by the moon; on the iPhone a line in the bar's ⋯
+        let more = app.buttons["notices-more-menu"].firstMatch
+        if phone {
+            XCTAssertTrue(more.waitForExistence(timeout: 15), "no ⋯ in the bar")
+            more.tap()
+        }
         let modes = app.buttons["notices-focus"].firstMatch
-        XCTAssertTrue(modes.waitForExistence(timeout: 15), "no Focus modes at the top")
+        XCTAssertTrue(modes.waitForExistence(timeout: 15), "no Focus modes in the bar")
         modes.tap()
         // the focus modes: none on, the three built in to turn on
         XCTAssertTrue(app.staticTexts[idle].waitForExistence(timeout: 15), "the focus row (\(idle))")
@@ -126,7 +132,8 @@ class NoticesPadTests: XCTestCase {
         let offAgain = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.staticTexts.matching(NSPredicate(format: "label == %@ OR label == 'No focus mode on'", idle)).firstMatch)], timeout: 10) == .completed
         XCTAssertTrue(offAgain, "off again (\(idle))")
         app.buttons["focus-done"].firstMatch.tap()
-        XCTAssertTrue(modes.waitForExistence(timeout: 10) && modes.isHittable, "Done goes back to Notifications")
+        let bar = phone ? more : modes
+        XCTAssertTrue(bar.waitForExistence(timeout: 10) && bar.isHittable, "Done goes back to Notifications")
     }
 }
 

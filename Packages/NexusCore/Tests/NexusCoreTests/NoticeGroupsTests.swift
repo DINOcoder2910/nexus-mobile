@@ -47,7 +47,9 @@ final class NoticeGroupsTests: XCTestCase {
     func testGroups() {
         let day = day()
         let (needs, g) = NoticeGroups.catchUp(day, now: now, modeOn: "Study")
-        XCTAssertEqual(g.map(\.title), ["This evening", "While Study is on", "This afternoon", "While Study was on", "This morning", "Yesterday", "Sunday 20 December"])
+        XCTAssertEqual(g.map(\.title), ["This evening", "While Study is on", "This afternoon", "While Study was on", "This morning", "Evening", "Sunday 20 December"],
+                       "newest first, yesterday by its parts")
+        XCTAssertEqual(g.map { NoticeGroups.tabOf($0.on, now: now) }, [.today, .today, .today, .today, .today, .yesterday, .earlier], "the tab each is read under")
         guard g.count == 7 else { return }
         XCTAssertEqual([g[3].came, g[3].needs], [2, 1], "a focus: how many, how many are on top")
         XCTAssertEqual([g[3].ended, g[3].from, g[3].to], [at(14), at(13), at(13, 30)], "and when it ended")
@@ -69,11 +71,38 @@ final class NoticeGroupsTests: XCTestCase {
         let night: Double = at(0, 20)
         let early = try XCTUnwrap(NoticeGroups.dayLine([note(at(0, 10), "mail")], now: night, columns: 30))
         XCTAssertEqual([early.start, early.end], [at(0), at(4)], "just after midnight it is four hours long")
+        XCTAssertEqual(try XCTUnwrap(early.nowAt), 1.0 / 12, accuracy: 0.001, "and now is not at its end")
+        XCTAssertTrue(early.hours.allSatisfy { $0.x < 1.0 / 12 }, "no hour still to come over the word now")
+        XCTAssertEqual(line.nowAt, 1)
+        XCTAssertEqual(line.said, "6 came in since 9am")
+        let past = try XCTUnwrap(NoticeGroups.dayLine([note(at(18, 20, 22), "mail"), note(at(19, 5, 22), "mail"), note(at(9), "mail")], now: now, columns: 30, day: "2026-12-22"))
+        XCTAssertEqual([past.start, past.end], [at(16, 0, 22), at(20, 0, 22)], "another day ends on the hour after its last notice")
+        XCTAssertEqual(past.cols.count, 2)
+        XCTAssertNil(past.nowAt)
+        XCTAssertEqual(past.hours.map(\.label), ["4pm", "5pm", "6pm", "7pm"])
+        let late = try XCTUnwrap(NoticeGroups.dayLine([note(at(23, 30, 22), "mail")], now: now, columns: 30, day: "2026-12-22"))
+        XCTAssertEqual([late.start, late.end], [at(20, 0, 22), at(0)], "never past midnight")
+        XCTAssertEqual(late.said, "1 came in at 11:30pm")
         // an iPhone's 311 points: seven places of 44, the hours far enough apart to read
         let phone = try XCTUnwrap(NoticeGroups.dayLine(day, now: now, columns: 7, hours: 5, clear: 0.2))
         XCTAssertLessThanOrEqual(phone.cols.count, 7)
         XCTAssertLessThanOrEqual(phone.hours.count, 5)
         XCTAssertTrue(zip(phone.hours, phone.hours.dropFirst()).allSatisfy { $1.x - $0.x > 0.17 } && phone.hours.allSatisfy { $0.x < 0.8 })
+    }
+
+    func testTabs() {
+        XCTAssertEqual(NoticeGroups.Tab.allCases.map(\.name), ["Today", "Yesterday", "Earlier"])
+        XCTAssertEqual(NoticeGroups.Tab.allCases.map { NoticeGroups.came(day(), in: $0, now: now).count }, [6, 1, 1], "a focus's end card isn't counted")
+        // a focus over midnight is read on the day it ended
+        let g = groups([note(at(23, 0, 22), "mail", held: "Sleep"), note(at(1), "mail", held: "Sleep")])
+        XCTAssertEqual(g.map(\.on), ["2026-12-23"])
+    }
+
+    func testWhatClaudeDid() {
+        XCTAssertEqual(NoticeGroups.didWords(["task", "reply", "task"]), "Today Claude added two tasks and drafted one reply.")
+        XCTAssertEqual(NoticeGroups.didWords(["date"]), "Today Claude did one thing.")
+        XCTAssertEqual(NoticeGroups.didWords(["task", "reply", "date", "date"]), "Today Claude added one task, drafted one reply and did two other things.")
+        XCTAssertEqual(NoticeGroups.didWords([]), "")
     }
 
     // MARK: this device's log
