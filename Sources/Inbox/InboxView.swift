@@ -90,18 +90,30 @@ struct InboxView: View {
 
     var body: some View {
         let q = queue
-        Panes(picked: Binding(get: { several == nil ? picked : nil }, set: { if let k = $0 { pick(k) } else { close() } }), state: $panes) {
-            ScrollViewReader { proxy in
-                list(q)
-                    .task(id: goTo) {
-                        guard let key = goTo else { return }
-                        try? await Task.sleep(for: .milliseconds(150))
-                        guard !Task.isCancelled else { return }
-                        withAnimation(Kit.snap) { proxy.scrollTo(key) }
-                        goTo = nil
-                    }
+        panesOf(q)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
+            .navigationTitle("Inbox")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { bar(q) }
+            .task(id: store.snapshot.loadedAt) { await load() }
+            .onChange(of: RecordingService.shared.version) { _, _ in readRecordings() }
+            .onChange(of: q.keys) { was, now in moved(from: was, to: now, q) }
+            .onChange(of: store.snapshot.loadedAt) { _, _ in unplanned() }
+            .onChange(of: wide, initial: true) { _, now in
+                // (picked by itself, it doesn't come over the list or push a page as the window narrows)
+                if !now && !pressed { picked = nil }
+                pickFirst(q)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+    }
+
+    private var pickedAlone: Binding<String?> {
+        Binding(get: { several == nil ? picked : nil }, set: { if let k = $0 { pick(k) } else { close() } })
+    }
+
+    private func panesOf(_ q: Queue) -> some View {
+        Panes(picked: pickedAlone, state: $panes) {
+            scrolled(q)
         } side: { key in
             side(key, q)
         } rest: {
@@ -110,20 +122,20 @@ struct InboxView: View {
                 pick(key)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
-        .navigationTitle("Inbox")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { bar(q) }
-        .task(id: store.snapshot.loadedAt) { await load() }
-        .onChange(of: RecordingService.shared.version) { _, _ in readRecordings() }
-        .onChange(of: q.keys) { was, now in moved(from: was, to: now, q) }
-        .onChange(of: store.snapshot.loadedAt) { _, _ in unplanned() }
-        .onChange(of: wide, initial: true) { _, now in
-            // (picked by itself, it doesn't come over the list or push a page as the window narrows)
-            if !now && !pressed { picked = nil }
-            pickFirst(q)
+    }
+
+    private func scrolled(_ q: Queue) -> some View {
+        ScrollViewReader { proxy in
+            list(q)
+                .task(id: goTo) {
+                    guard let key = goTo else { return }
+                    try? await Task.sleep(for: .milliseconds(150))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(Kit.snap) { proxy.scrollTo(key) }
+                    goTo = nil
+                }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
     }
 
     private func load() async {
