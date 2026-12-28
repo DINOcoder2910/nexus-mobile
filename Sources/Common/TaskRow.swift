@@ -379,8 +379,8 @@ struct TaskRow: View {
 
     private func calmFact(_ c: Calm) -> Fact? {
         guard let f = TaskFact.of(task, today: store.today, byDay: c.byDay || day != nil, waits: c.waits, doneLens: doneLens) else { return nil }
-        // (they answered: that is what there is to know about the wait)
-        if f.kind == .wait, let r = WaitReplies.shared.byTask[task.id] { return Fact(kind: .replied, text: "\(r.from) replied", fg: Theme.accent) }
+        // (they answered: that is what there is to know about the wait, and it says more than a deadline that is still far off)
+        if f.kind == .wait || f.tone == .quiet, let r = WaitReplies.shared.byTask[task.id] { return Fact(kind: .replied, text: "\(r.from) replied", fg: Theme.accent) }
         let tone: Color = switch f.tone { case .late: Theme.late; case .near: Theme.soon; case .wait: Theme.claude; case .quiet: Kit.muted }
         return Fact(kind: Fact.Kind(rawValue: f.kind.rawValue) ?? .done, text: f.text, fg: tone)
     }

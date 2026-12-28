@@ -13,7 +13,7 @@ extension XCUIApplication {
 
     /// Scrolls the page until the thing is clear of the bars at its top and foot: down first, then all the way back up.
     func bringIntoPage(_ e: XCUIElement, _ bar: String, _ why: String) {
-        let foot: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 150 : 110
+        let foot: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 150 : 60
         func clear() -> Bool {
             e.exists && e.isHittable && e.frame.minY > navigationBars[bar].firstMatch.frame.maxY && e.frame.maxY < windows.firstMatch.frame.maxY - foot
         }

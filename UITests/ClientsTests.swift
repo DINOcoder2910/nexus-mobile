@@ -824,8 +824,10 @@ class ClientsTests: XCTestCase {
     /// A row of the people's list: with six people the client's own rows start under its foot.
     private func inList(_ id: String) {
         let person = button("client-person-asha")
-        let x = phone || !person.exists ? 0.5 : person.frame.midX / app.frame.width
-        let low = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75)), high = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.55))
+        // (the window's own coordinates: the app's are not turned with the iPad, and the drag landed on the sidebar)
+        let w = app.windows.firstMatch
+        let x = phone || !person.exists ? 0.5 : person.frame.midX / w.frame.width
+        let low = w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75)), high = w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.55))
         let b = button(id)
         for _ in 0..<6 where !(b.exists && b.isHittable) { low.press(forDuration: 0.05, thenDragTo: high) }
     }

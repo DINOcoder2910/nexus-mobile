@@ -222,7 +222,7 @@ struct ClientPersonView: View {
                 if let level = page.person.build { levelLine(level) }
             }
             Spacer(minLength: 8)
-            Button { access = true } label: { Label("What they get", systemImage: "lock") }.buttonStyle(.kit)
+            Button { access = true } label: { Label("What they get", systemImage: "lock").frame(minHeight: 30) }.softButton()
                 .accessibilityIdentifier("client-access-open")
             if page.person.hasBuilds { buildsButton(page.person) }
             PageSideButton(name: "Computers", icon: "laptopcomputer")
@@ -258,9 +258,9 @@ struct ClientPersonView: View {
                 Label("Builds", systemImage: "terminal")
                 if p.builds.new > 0 { ClientCount(n: p.builds.new, words: "new") }
             }
-            .fixedSize()
+            .fixedSize().frame(minHeight: 30)
         }
-        .buttonStyle(.kit)
+        .softButton()
         .accessibilityIdentifier("client-person-builds")
     }
 

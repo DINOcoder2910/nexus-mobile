@@ -50,7 +50,9 @@ struct SmartHomeView: View {
                     PrinterPart(go: open)
                 }
                 .padding(.horizontal, space.colPad)
-                .padding(.vertical, space.partGap)
+                .padding(.top, space.partGap)
+                // (the last row scrolls clear of what floats at the foot, as on every page of columns)
+                .padding(.bottom, space.partGap + 56)
                 .frame(maxWidth: 1400)
                 .frame(maxWidth: .infinity)
             }
