@@ -75,6 +75,9 @@ struct SubjectPage: View {
     /// a side project: its own head and its own overview (ProjectPage), as on the laptop (Dec 28 2026)
     private func isProject(_ w: Workstream) -> Bool { w.kind == "project" && IA.kind(w) == nil }
 
+    /// a class in its new layout (Dec 28 2026); a course that keeps a log or an outline, and an IA, keep their own pages
+    private func isClass(_ w: Workstream) -> Bool { w.kind == "class" && IA.kind(w) == nil && !keepsLog(w) && coursera == nil }
+
     @ViewBuilder
     private func page(_ w: Workstream) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -87,14 +90,14 @@ struct SubjectPage: View {
             }
             Group {
                 switch tab.wrappedValue {
-                case .overview: if IA.kind(w) != nil { iaOverview(w) } else if isProject(w) { projectPage(w) } else { overview(w) }
+                case .overview: if isClass(w) { ClassHome(workstream: w) } else if IA.kind(w) != nil { iaOverview(w) } else if isProject(w) { projectPage(w) } else { overview(w) }
                 case .tasks: WorkstreamView(workstreamId: w.id, inPage: true)
                 case .tests: projectTab("project-tests") { TestLogSection(workstream: w) }
                 case .queries: projectTab("project-queries") { QueriesCard(project: w.id) }
-                case .notebooks: notebooksTab(w)
+                case .notebooks: if isClass(w) { ClassNotebooks(workstream: w, notebooks: notebooks, actions: actions) } else { notebooksTab(w) }
                 case .study: StudyPage(workstreamId: w.id)
                 case .grades: GradesView(workstreamId: w.id)
-                case .files: FilesView(path: w.folder, go: go)
+                case .files: if isClass(w) { ClassFiles(workstream: w, go: go) } else { FilesView(path: w.folder, go: go) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
