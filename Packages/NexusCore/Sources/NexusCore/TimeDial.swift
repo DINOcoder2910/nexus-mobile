@@ -96,6 +96,17 @@ public enum TimeDial {
         return left >= 0 ? TimeLog.clock(left + 0.999) : "+" + TimeLog.clock(-left)
     }
 
+    /// Under a running timer's clock: "left of 50 minutes", "over 50 minutes", or when a plain one began.
+    public static func underRunning(_ e: TimeLog.Entry, now: Date) -> String {
+        if let goal = e.goal, let end = e.goalEnd { return "\(now <= end ? "left of" : "over") \(goal) minute\(goal == 1 ? "" : "s")" }
+        return e.startDate.map { "since \(clockAp($0))" } ?? ""
+    }
+
+    /// Ten minutes more on a focus: from the length it was set to, or from now once that is over.
+    public static func tenMore(_ e: TimeLog.Entry, now: Date) -> Int {
+        max(e.goal ?? 0, Int((e.seconds(now: now) / 60).rounded(.up))) + 10
+    }
+
     /// A break's length: "12 min", "1h 5m" (never less than a minute).
     public static func mins(_ seconds: TimeInterval) -> String {
         let m: Int = max(1, Int((seconds / 60).rounded()))
