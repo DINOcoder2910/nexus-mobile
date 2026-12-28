@@ -1,8 +1,8 @@
-// covers: Sources/Ideas/BrainLinked.swift, Sources/Ideas/BrainMap.swift, Sources/Ideas/BrainView.swift, Sources/Common/TestHooks+Brain.swift, NC/BrainLinks.swift
+// covers: Sources/Ideas/{BrainLinked,BrainMap,BrainRows,BrainView}.swift, Sources/Common/TestHooks+Brain.swift, NC/BrainLinks.swift
 import XCTest
 import UIKit
 
-/// The linked Brain (nexus ties.rs): Brain › Linked with the hubs, a hub's page with its small map and rows, a link taken away and
+/// The linked Brain (nexus ties.rs): the Brain's list with the hubs, a hub's page with its small map and rows, a link taken away and
 /// given back, the map with its find and card, and the Linked rows on a task. On `-NexusTestBrainLinks` (TestHooks+Brain: Geography
 /// HL). Screenshots "brainlinks-…", light and dark.
 class BrainLinksTests: XCTestCase {
@@ -47,10 +47,20 @@ class BrainLinksTests: XCTestCase {
         let tabs = app.segmentedControls["ideas.tabs"].firstMatch
         XCTAssertTrue(tabs.waitForExistence(timeout: 15), "Ideas isn't up")
         tabs.buttons["Brain"].tap()
-        let show = app.segmentedControls["brain.show"].firstMatch
-        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | Read later | Linked switch")
-        show.buttons["Linked"].tap()
-        XCTAssertTrue(el("brain.map.row").waitForExistence(timeout: 30), "no Map row: the graph didn't come")
+        XCTAssertTrue(el("brain.keep").waitForExistence(timeout: 10), "the Brain didn't open")
+    }
+
+    /// the hubs: the right half as a list on the iPad, a page on the iPhone
+    func openList() {
+        if phone { el("brain-open-list").tap() } else { app.segmentedControls["brain.side"].firstMatch.buttons["List"].tap() }
+        XCTAssertTrue(el("brain.hub.Geography HL").waitForExistence(timeout: 30), "no hubs: the graph didn't come")
+    }
+
+    /// the whole map: the bar's button on the iPhone, full screen from the right half on the iPad
+    func openMap() {
+        let open = el(phone ? "brain-open-map" : "brain.map.full")
+        XCTAssertTrue(open.waitForExistence(timeout: 30), "nothing opens the whole map")
+        open.tap()
     }
 
     func reach(_ e: XCUIElement, _ what: String) {
@@ -66,12 +76,14 @@ class BrainLinksTests: XCTestCase {
     func testHubAndLinks() {
         launch()
         openLinked()
+        openList()
         let hub = el("brain.hub.Geography HL")
         reach(hub, "no Geography HL among the subjects")
         shot("hubs-light")
         hub.tap()
         XCTAssertTrue(el("brain.hub.title").waitForExistence(timeout: 15), "the hub's page didn't open")
-        XCTAssertTrue(el("link-map").waitForExistence(timeout: 15), "no small map on it")
+        // (on the iPad the big map stands beside it)
+        if phone { XCTAssertTrue(el("link-map").waitForExistence(timeout: 15), "no small map on it") }
         shot("hub-light")
         let essay = chip("Climate essay plan")
         reach(essay, "the essay isn't among what is linked to its subject")
@@ -96,21 +108,21 @@ class BrainLinksTests: XCTestCase {
         XCTAssertTrue(el("brain.hub.title").waitForExistence(timeout: 15), "Open didn't open the unit's page")
         XCTAssertEqual(el("brain.hub.title").label, "1.1 Population")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(el("brain.map").waitForExistence(timeout: 10), "Back didn't come back to the map")
+        XCTAssertTrue(el("brain.map.find").waitForExistence(timeout: 10), "Back didn't come back to the map")
     }
 
-    /// the map opened from its row, pinched, and a unit found on it
+    /// the map opened, pinched, and a unit found on it
     func map(mode: String) {
-        el("brain.map.row").tap()
+        openMap()
+        let find = app.textFields["brain.map.find"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 30), "the map didn't open")
         let map = el("brain.map")
-        XCTAssertTrue(map.waitForExistence(timeout: 15), "the map didn't open")
         sleep(1)
         shot("map-\(mode)")
         let before = map.value as? String ?? ""
         XCTAssertTrue(before.contains("things, zoom"), "the map doesn't say what it shows: \(before)")
         map.pinch(withScale: 2, velocity: 2)
         XCTAssertNotEqual(map.value as? String ?? "", before, "a pinch didn't zoom")
-        let find = app.textFields["brain.map.find"].firstMatch
         find.tap()
         find.typeText("1.1 pop")
         let found = app.buttons["brain.map.found"].firstMatch
@@ -137,7 +149,10 @@ class BrainLinksTests: XCTestCase {
     func testDark() {
         launch(dark: true)
         openLinked()
+        openList()
         shot("hubs-dark")
+        // (back to where the map is opened from)
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() } else { app.segmentedControls["brain.side"].firstMatch.buttons["Map"].tap() }
         map(mode: "dark")
         el("brain.map.open").tap()
         XCTAssertTrue(el("brain.hub.title").waitForExistence(timeout: 15), "Open didn't open the unit's page")

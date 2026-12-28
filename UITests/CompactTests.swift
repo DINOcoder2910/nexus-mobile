@@ -1,4 +1,4 @@
-// covers: Sources/Common/TaskRow.swift, Sources/Screens/{TasksView,TaskDays,TodayView,DropBand,ShutdownSheet,WeeklyReviewSheet,WeekSkies}.swift, Sources/Study/ExamRoadView.swift, Sources/Habits/{HabitsStage,HabitsView}.swift, Sources/Time/{TimeDial,TimeStarter,TimeViews}.swift, Sources/Applications/SeasonView.swift, Sources/Ideas/BrainBandView.swift, Sources/Recordings/RecordingsView.swift, Sources/Kit/{NexusList,KitControls}.swift
+// covers: Sources/Common/TaskRow.swift, Sources/Screens/{TasksView,TaskDays,TodayView,DropBand,ShutdownSheet,WeeklyReviewSheet,WeekSkies}.swift, Sources/Study/ExamRoadView.swift, Sources/Habits/{HabitsStage,HabitsView}.swift, Sources/Time/{TimeDial,TimeStarter,TimeViews}.swift, Sources/Applications/SeasonView.swift, Sources/Ideas/BrainRows.swift, Sources/Recordings/RecordingsView.swift, Sources/Kit/{NexusList,KitControls}.swift
 import XCTest
 
 /// The compact pass of Dec 27 2026: each place it made lower, opened in the dark with one picture ("compact-ipad-tasks",

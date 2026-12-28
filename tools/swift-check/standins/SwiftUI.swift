@@ -407,6 +407,7 @@ extension View {
   nonisolated public func clipped(antialiased: Bool = false) -> some View { M2() }
   nonisolated public func cornerRadius(_ k: CGFloat, antialiased: Bool = true) -> some View { M2() }
   nonisolated public func contentShape<S: Shape>(_ s: S, eoFill: Bool = false) -> some View { M2() }
+  nonisolated public func equatable() -> some View where Self: Equatable { M2() }
   nonisolated public func compositingGroup() -> some View { M2() }
   nonisolated public func drawingGroup(opaque: Bool = false) -> some View { M2() }
   nonisolated public func blendMode(_ m: BlendMode) -> some View { M2() }

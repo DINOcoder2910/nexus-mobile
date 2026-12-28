@@ -521,36 +521,46 @@ private struct RingDrawing: View {
 struct BrainHubPage: View {
     let key: String
     var go: (Screen) -> Void
+    /// the Brain's left half: the big map stands beside it, and the screen's name is Roadmap's
+    var half = false
 
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     @State private var links = LinksLoader()
     @State private var notes = ""
 
     var body: some View {
+        if half { page } else {
+            page.navigationTitle(links.answer?.node?.title ?? "Brain").navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let n = links.answer?.node {
                     head(n)
-                    LinkRingMap(from: links)
+                    if half && !notes.isEmpty { notesPart }
+                    if !half { LinkRingMap(from: links) }
                     if links.groups(skip: []).isEmpty {
                         if links.asked { Text("Nothing is linked to it yet.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
                     } else {
-                        LinkedRows(compact: false, title: "Everything linked", from: links)
+                        LinkedRows(compact: false, title: half ? "Goes with" : "Everything linked", from: links)
                     }
-                    if !notes.isEmpty { notesPart }
+                    if !half && !notes.isEmpty { notesPart }
                 } else if links.asked {
                     EmptyNote(title: "This isn’t in your Brain any more", detail: "It was renamed or removed since.", icon: "link")
                 } else {
                     ProgressView("Reading the links…").frame(maxWidth: .infinity).padding(.top, 60)
                 }
             }
-            .padding(20)
+            .padding(.horizontal, half ? space.colPad : 20)
+            .padding(.top, half ? 0 : 20)
+            .padding(.bottom, half ? 80 : 20)
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .background(Kit.page)
-        .navigationTitle(links.answer?.node?.title ?? "Brain")
-        .navigationBarTitleDisplayMode(.inline)
         .task(id: "\(key)|\(links.round)|\(store.snapshot.loadedAt)") {
             await links.load([("key", .string(key))], folder: store.folder, map: true)
             await readNotes()
@@ -570,8 +580,10 @@ struct BrainHubPage: View {
             Text(n.title).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink).accessibilityIdentifier("brain.hub.title")
             Text(count == 1 ? "1 link" : "\(count) links").font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("brain.hub.count")
             FlowRow(spacing: 8) {
-                Button { go(.brainMap(key)) } label: { Label("Show on the map", systemImage: "circle.hexagongrid") }
-                    .softButton().accessibilityIdentifier("brain.hub.map")
+                if !half {
+                    Button { go(.brainMap(key)) } label: { Label("Show on the map", systemImage: "circle.hexagongrid") }
+                        .softButton().accessibilityIdentifier("brain.hub.map")
+                }
                 place(n)
             }
             .padding(.top, 6)
@@ -582,7 +594,7 @@ struct BrainHubPage: View {
         let id: String = n.open?.id ?? ""
         switch n.open?.kind ?? "" {
         case "subject":
-            Button { go(.subject(id)) } label: { Label("Open \(n.title)", systemImage: "folder") }
+            Button { go(.subject(id)) } label: { Label(n.kind == "subject" ? "Open the class" : "Open \(n.title)", systemImage: "folder") }
                 .softButton().accessibilityIdentifier("brain.hub.subject")
         case "unit":
             Button { go(.learn(n.open?.subject ?? "", "unit:\(n.open?.code ?? "")")) } label: { Label("Learn this unit", systemImage: "graduationcap") }
@@ -596,7 +608,7 @@ struct BrainHubPage: View {
 
     private var notesPart: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Notes").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+            Text(half ? "Remember" : "Notes").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
             Text((try? AttributedString(markdown: notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(notes))
                 .font(.nx(.callout)).textSelection(.enabled)
                 .accessibilityIdentifier("brain.hub.notes")

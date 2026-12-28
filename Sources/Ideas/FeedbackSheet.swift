@@ -252,6 +252,7 @@ extension Screen {
         case .second: return "Second screen"
         case .brainHub, .brainTopic: return "Brain"
         case .brainMap: return "Brain › Map"
+        case .brainList: return "Brain › People and topics"
         // (screens other branches add, until they name themselves here)
         default: return "Nexus"
         }
