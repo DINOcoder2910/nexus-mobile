@@ -193,6 +193,11 @@ extension EnvironmentValues {
     }
 }
 
+extension View {
+    /// A Detail that is a page of its own outside a Panes (a Screen of the iPad's path).
+    func detailPage() -> some View { environment(\.detailPushed, true) }
+}
+
 /// What he picked, in a Panes' side: `head` is its state at the left and small controls at the right (put a Spacer between), then
 /// Close, which Esc presses too; its title and its parts, scrolling on their own; and `foot`, what to do about it, one main button at
 /// most. Another `id` starts at its top. On a page of its own there is no Close, and the bar says the title once it scrolled away.
