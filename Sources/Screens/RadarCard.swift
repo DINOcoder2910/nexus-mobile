@@ -51,11 +51,13 @@ final class RadarModel {
 
     /// Link to: this row's link and day onto the task he has (radarLink), Undo in the toast
     func link(_ item: RadarCard.Item, _ store: NexusStore) {
+        let was = Self.asks(store.folder)
         do {
             let r = try SharedBackend.shared.call("radarLink", [("id", .string(item.id))], folder: store.folder)
             items = RadarModel.parse(r)
+            store.reload()
             store.didWrite(listChanged: true)
-            store.toast = .init(message: "Linked to “\(item.maybe ?? "")”: its link and day are on that task now", action: takeBack([r["change"]?.string].compactMap { $0 }, store))
+            store.toast = .init(message: "Linked to “\(item.maybe ?? "")”: its link and day are on that task now", action: takeBack([r["change"]?.string].compactMap { $0 }, asked: was, store))
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
         }
@@ -72,24 +74,43 @@ final class RadarModel {
 
     /// Add or Dismiss one row; the answer carries the rows still waiting
     func settle(_ item: RadarCard.Item, add: Bool, _ store: NexusStore) {
+        let was = add ? Self.asks(store.folder) : [:]
         do {
             let r = try SharedBackend.shared.call(add ? "radarAdd" : "radarDismiss", [("id", .string(item.id))], folder: store.folder)
             items = RadarModel.parse(r)
-            if add { store.didWrite(listChanged: true) }
+            if add { store.reload(); store.didWrite(listChanged: true) }
             let made = add ? (r["changes"]?.array ?? []).compactMap { $0["change"]?.string } : []
-            store.toast = .init(message: add ? (item.under.map { "Added “\(item.title)” inside “\($0)”" } ?? "Added “\(item.title)” to your tasks") : "Let “\(item.title)” go", action: takeBack(made, store))
+            store.toast = .init(message: add ? (item.under.map { "Added “\(item.title)” inside “\($0)”" } ?? "Added “\(item.title)” to your tasks") : "Let “\(item.title)” go", action: takeBack(made, asked: was, store))
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
         }
     }
 
-    /// Undo of an Add or a Link: Claude Duet's changes taken back, so the task goes and the row is asked again. nil: nothing to undo
-    private func takeBack(_ changes: [String], _ store: NexusStore) -> NexusStore.ToastAction? {
+    /// What each mail and chat still asks (suggest/pending), as it stands in its file
+    private static func asks(_ folder: URL) -> [String: String] {
+        let dir = folder.appendingPathComponent(AskBack.folder, isDirectory: true)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return Dictionary(uniqueKeysWithValues: names.filter { $0.hasSuffix(".json") }.compactMap { n in
+            (try? String(contentsOf: dir.appendingPathComponent(n), encoding: .utf8)).map { (n, $0) }
+        })
+    }
+
+    /// Undo of an Add or a Link: Claude Duet's changes taken back, so the task goes, and the row is asked again. A mail's or a chat's
+    /// ask left its file (`asked`: the files before) as it was added, and the backend's Undo takes only the task away, so the ask is
+    /// put back here (NexusCore AskBack): without it Undo lost both. nil: nothing to undo
+    private func takeBack(_ changes: [String], asked was: [String: String], _ store: NexusStore) -> NexusStore.ToastAction? {
         guard !changes.isEmpty else { return nil }
         let folder = store.folder
+        let left = Self.asks(folder)
         return .init(label: "Undo", testId: "radar-undo") {
             do {
                 for c in changes { _ = try SharedBackend.shared.call("duetUndo", [("id", .string(c)), ("by", .string(Device.isPhone ? "iphone" : "ipad"))], folder: folder) }
+                let now = Self.asks(folder)
+                for (name, before) in was where left[name] != before {
+                    guard let text = AskBack.file(before: before, after: left[name], now: now[name]) else { continue }
+                    try FolderAccess.write(folder.appendingPathComponent(AskBack.folder + "/" + name), text)
+                    SharedBackend.shared.changed([AskBack.folder + "/" + name])
+                }
                 store.reload()
                 store.didWrite(listChanged: true)
                 store.toast = .init(message: "Undone")

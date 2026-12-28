@@ -48,10 +48,13 @@ final class InboxGuesses {
         do {
             let r = try SharedBackend.shared.call("mailStop", [("task", .string(x.task))], folder: folder)
             senders.removeAll { $0.name == x.name }
+            // (this window's store doesn't hear its own notice: the backend wrote, so it reads again here)
+            store.reload()
             store.didWrite(listChanged: true)
             let n = Int(r["n"]?.number ?? 0)
             store.toast = .init(message: "Removed \(n) tasks from \(x.name)'s emails; no more tasks from them", action: .init(label: "Undo", testId: "tosort-sender-undo") {
                 _ = try? SharedBackend.shared.call("mailUnstop", [("sender", r["sender"] ?? .null), ("deleted", r["deleted"] ?? .array([]))], folder: folder)
+                store.reload()
                 store.didWrite(listChanged: true)
                 Task { await InboxGuesses.shared.load(store) }
             })
@@ -79,6 +82,7 @@ final class InboxGuesses {
             }
             for t in ["Check failed UI check run", "Look into failed simulator run", "Check why the UI check failed"] { task(t, "Build bot") }
             task("Cancel Liven before it renews", "Liven")
+            store.reload()
             store.didWrite(listChanged: true)
         }
         let found: (like: [String: Like], senders: [Sender], sorted: Int)? = try? await Task.detached(priority: .utility) { () throws -> (like: [String: Like], senders: [Sender], sorted: Int) in
