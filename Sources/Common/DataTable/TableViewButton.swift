@@ -10,6 +10,8 @@ struct TableViewButton<Row: Identifiable & Equatable>: View where Row.ID == Stri
     let spec: TableSpec<Row>
     let rows: [Row]
     let slim: Bool
+    /// what the page itself shows over the table's views and tools
+    var lead: AnyView?
     @State private var open = false
 
     var body: some View {
@@ -30,20 +32,27 @@ struct TableViewButton<Row: Identifiable & Equatable>: View where Row.ID == Stri
         .accessibilityLabel(!on ? "View" : other ? "View, \(state.name(spec))" : "View, changed")
         .accessibilityIdentifier("table-open")
         .popover(isPresented: Binding(get: { open && !slim }, set: { open = $0 }), arrowEdge: .top) {
-            ScrollView { TablePanel(spec: spec, rows: rows, state: state, slim: false).padding(18) }
+            ScrollView { panel(state, slim: false).padding(18) }
                 .frame(width: 380).frame(minHeight: 320, idealHeight: 600, maxHeight: 680)
                 .background(Kit.page)
                 .presentationCompactAdaptation(.popover)
         }
         .sheet(isPresented: Binding(get: { open && slim }, set: { open = $0 })) {
             NavigationStack {
-                ScrollView { TablePanel(spec: spec, rows: rows, state: state, slim: true).padding(20) }
+                ScrollView { panel(state, slim: true).padding(20) }
                     .background(Kit.page)
                     .navigationTitle("View")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { open = false }.accessibilityIdentifier("table-sheet-done") } }
             }
             .presentationDetents([.medium, .large])
+        }
+    }
+
+    private func panel(_ state: TableState, slim: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let lead { lead }
+            TablePanel(spec: spec, rows: rows, state: state, slim: slim)
         }
     }
 }

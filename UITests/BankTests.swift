@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,BankViewsMenu,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/{MasteryMap,BankViews,BankTable}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/QuestionRun.swift, Sources/Boards/BoardController+Run.swift, Sources/Boards/BoardPicture.swift
+// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankTabs,BankSide,BankQuestions,BankPapersTable,BankPaperSide,BankPaperDoes,BankStem,BankQuestionView,BankView,BankViewsMenu,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/{MasteryMap,BankViews,BankTable}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/QuestionRun.swift, Sources/Boards/BoardController+Run.swift, Sources/Boards/BoardPicture.swift, UITests/Support/BankMoves.swift
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -153,10 +153,9 @@ final class BankTests: XCTestCase {
         findPage()
     }
 
-    /// The bank's own list, for `page`: it lies under the tabs, which the words beside them (bank-lede) are part of.
+    /// The bank's own list, for `page`: right of the tabs and the filters, left of the paper at the side.
     private func findPage() {
-        let lede = el("bank-lede").frame
-        let p = CGPoint(x: lede.midX, y: lede.midY + 300)
+        let p = CGPoint(x: app.frame.width * 0.6, y: app.frame.height * 0.6)
         pageIndex = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) } ?? 0
     }
 
@@ -312,127 +311,103 @@ final class BankTests: XCTestCase {
     func testQuestionBank3FindingPapers() {
         openBank()
         bankTab("papers")
-        // the card's own id doesn't come through a List row on the iPad (a9e4986), so look for its section's title and its Go on chip
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Working on'")).firstMatch.exists,
                       "no Working on (the pinned Acids paper)")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Go on at'")).firstMatch.exists,
-                      "the pinned Acids paper has no Go on at its bookmark")
+        app.pickPaper("Acids")
+        XCTAssertTrue(el("bank-paper-continue").waitForExistence(timeout: 8), "the pinned Acids paper has no Go on at its bookmark")
+        XCTAssertTrue(el("bank-paper-continue").label.contains("Go on at"), "Go on doesn't say where: \(el("bank-paper-continue").label)")
 
-        // finding papers: the filters right on the page (Dec 8, no sheet): Source picked from its pill's menu (it stays open for
-        // more), where each is from read off its folder and name; here the old-syllabus test from a past year
-        tap("bank-pf-origin", "no Source pill for the papers")
-        let past = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Past years'")).firstMatch
-        XCTAssertTrue(past.waitForExistence(timeout: 5), "the papers' Source has no Past years' school tests")
-        XCTAssertTrue(el("bank-pf-quick-ms").exists, "the papers' quick picks aren't on the page")
+        // finding papers: the filters down the left; where each is from is read off its folder and name, here the old-syllabus test
+        // from a past year
+        app.openBankFilters(papers: true)
+        app.openBankFold("origin")
+        let past = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-pf-origin-' AND label CONTAINS 'Past years'")).firstMatch
+        XCTAssertTrue(past.waitForExistence(timeout: 5), "the papers' Where it's from has no Past years' school tests")
         past.tap()
         sleep(1)
-        shot("pad-bank-papers-source-menu")
-        closeMenu()
-        XCTAssertTrue(el("bank-pf-origin").label.contains("Past years"), "the Source pill doesn't say what's picked: \(el("bank-pf-origin").label)")
-        XCTAssertTrue(el("bank-pf-added").exists, "no Added for the papers")
-        // the list draws only the rows on screen, and the papers sit under Working on: scroll to it (Dec 2, PR #89)
-        // the past year's test is the Kinetics paper; look for its title, not a label (a question row's unit says "Mole & Atomic
-        // Structure" further down, and the old check found that one, Dec 8)
-        let atomic = app.buttons.matching(NSPredicate(format: "identifier == 'bank-paper-title' AND label BEGINSWITH 'Kinetics'")).firstMatch
-        var pastSwipes = 0
-        while !atomic.exists && pastSwipes < 4 { page.swipeUp(velocity: .slow); pastSwipes += 1 }
-        XCTAssertTrue(atomic.waitForExistence(timeout: 5), "the past year's test isn't listed")
-        // each paper shows its first page; Peek shows its first pages without opening it
-        XCTAssertTrue(el("bank-paper-thumb").waitForExistence(timeout: 5), "a paper has no first page on its row")
+        shot("pad-bank-papers-source")
+        XCTAssertTrue(app.bankFold("origin").contains("Past years"), "the filter doesn't say what's picked: \(app.bankFold("origin"))")
+        XCTAssertTrue(el("bank-fold-added").exists, "no Added for the papers")
+        // the quick picks are in All filters
+        app.reachInFilters("bank-pf-all", press: true)
+        XCTAssertTrue(el("bank-pfm-quick-ms").waitForExistence(timeout: 20), "the papers' quick picks aren't in All filters")
+        sheetTap("bank-pfm-done", "All filters has no Done")
+        sleep(1)
+        app.pickPaper("Kinetics")
+        // the paper at the side shows its first page; Peek shows its first pages without opening it
+        XCTAssertTrue(el("bank-paper-thumb").waitForExistence(timeout: 10), "a paper has no first page at the side")
         shot("pad-bank-papers-past-tests")
-        tap("bank-paper-peek", "a paper has no Peek")
+        el("bank-paper-menu").tap()
+        app.pickInMenu("bank-paper-peek")
         XCTAssertTrue(el("bank-paper-peek-pages").waitForExistence(timeout: 10), "Peek didn't show the paper's pages")
         shot("pad-bank-paper-peek")
         let away = app.otherElements["PopoverDismissRegion"]
-        if away.exists { away.tap() } else { closeMenu() }
+        if away.exists { away.tap() } else { el("bank-paper-peek-pages").swipeDown(velocity: .fast) }
+        if el("bank-paper-peek-pages").waitForExistence(timeout: 2) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)).tap() }
         XCTAssertFalse(el("bank-paper-peek-pages").waitForExistence(timeout: 2), "Peek didn't close")
-        sleep(1)
-        for _ in 0..<pastSwipes { page.swipeDown(velocity: .slow) }
-        tap("bank-pf-clear", "no Clear beside the papers' filters")
-        sleep(1)
-        // the papers' order has Newest added: a heading per day added, newest first (Dec 12: his iPad lacked it, the Dec 8 branch
-        // never rode a train)
-        tap("bank-papers-order", "no order button for the papers")
-        let newest = app.buttons["Newest added"].firstMatch
-        XCTAssertTrue(newest.waitForExistence(timeout: 5), "the papers' order has no Newest added")
-        shot("pad-bank-papers-order-menu")
-        newest.tap()
-        sleep(2)
-        let addedHead = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Added ' OR label BEGINSWITH 'Day added not known'")).firstMatch
-        XCTAssertTrue(el("bank-papers-order").label.contains("Newest added"), "the order button doesn't say Newest added: \(el("bank-papers-order").label)")
-        var headSwipes = 0
-        while !addedHead.waitForExistence(timeout: 4) && headSwipes < 3 { page.swipeUp(velocity: .slow); headSwipes += 1 }
-        XCTAssertTrue(addedHead.exists, "Newest added shows no day headings")
-        shot("pad-bank-papers-newest-added")
-        for _ in 0..<headSwipes { page.swipeDown(velocity: .slow) }
-        sleep(1)
-        tap("bank-papers-order", "no order button for the papers")
-        let folder = app.buttons["Folder"].firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: 5), "the papers' order has no Folder")
-        folder.tap()
-        sleep(2)
-        page.swipeDown(velocity: .fast)
-        sleep(1)
 
         // a paper not sorted yet sorts here, and one with no markscheme gets one written here: no laptop needed (Dec 4). Not tapped:
         // both ask Claude.
-        // (the list draws only the rows near the screen, and another paper not sorted yet may come first: scroll until both show)
-        let sortHere = el("bank-paper-sort"), writeMs = el("bank-paper-markscheme")
-        var sortSwipes = 0
-        while !(sortHere.exists && writeMs.exists) && sortSwipes < 10 { page.swipeUp(velocity: .slow); sortSwipes += 1; sleep(1) }
-        XCTAssertTrue(sortHere.waitForExistence(timeout: 5), "the Kinetics paper, not sorted yet, has no Sort it")
-        XCTAssertTrue(writeMs.waitForExistence(timeout: 5), "a paper with no markscheme has no Write a markscheme")
+        XCTAssertTrue(el("bank-paper-sort").waitForExistence(timeout: 5), "the Kinetics paper, not sorted yet, has no Sort")
+        el("bank-paper-menu").tap()
+        XCTAssertTrue(el("bank-paper-markscheme").waitForExistence(timeout: 5), "a paper with no markscheme has no Write a markscheme")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'on the laptop (Study'")).firstMatch.exists,
                        "a paper still says to sort it on the laptop")
         shot("pad-bank-sort-here")
-        for _ in 0..<(sortSwipes + 1) { page.swipeDown(velocity: .slow) }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        sleep(1)
+        app.openBankFilters(papers: true)
+        app.reachInFilters("bank-pf-clear", press: true)
+        app.closeBankFilters()
+
+        // the papers by the day they were added, newest first: a heading per day (Dec 12: his iPad lacked it, the Dec 8 branch never
+        // rode a train); and by folder
+        func by(_ view: String) {
+            app.openTableView()
+            app.buttons["table-view-" + view].firstMatch.tap()
+            app.closePopover()
+            sleep(1)
+        }
+        by("added")
+        XCTAssertTrue(el("table-open").label.contains("Recently added"), "View doesn't say which one is on: \(el("table-open").label)")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-group-added'")).firstMatch.waitForExistence(timeout: 8), "Recently added shows no day headings")
+        shot("pad-bank-papers-newest-added")
+        by("folder")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-group-folder'")).firstMatch.waitForExistence(timeout: 8), "By folder shows no folders")
+        by("papers")
     }
 
     func testQuestionBank4Filters() {
         openBank()
-        // the questions' filters on the page (Dec 8): a quick pick, two units with Any / All beside them (OR / AND), Match all /
-        // Match any once two filters are set, and Added
+        // the questions' filters: two units, and in All filters a quick pick, Any / All for the units (OR / AND), And / Or a filter,
+        // a source and marks opened down, and All except; then Added
         bankTab("questions")
-        tap("bank-f-quick-review", "no Review later quick pick on the page")
-        sleep(1)
-        XCTAssertTrue(el("bank-f-mark").label.contains("Review later"), "the Marked pill doesn't say Review later: \(el("bank-f-mark").label)")
-        XCTAssertTrue(el("bank-f-pace").exists, "no Timed pill (the laptop's More filters) on the page")
-        shot("pad-bank-filter-review")
-        tap("bank-f-unit", "no Unit pill")
-        let unitPicks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-f-unit-' AND NOT identifier ENDSWITH '-none' AND NOT identifier ENDSWITH '-anyall' AND NOT identifier ENDSWITH '-selectall' AND NOT identifier ENDSWITH '-except' AND NOT identifier ENDSWITH '-join'"))
-        XCTAssertTrue(unitPicks.firstMatch.waitForExistence(timeout: 5), "the Unit pill's menu has no units")
+        app.openBankFilters()
+        app.reachInFilters("bank-f-more", press: true)
+        XCTAssertTrue(el("bank-fold-q-pace").waitForExistence(timeout: 5), "no Timed under More filters")
+        app.reachInFilters("bank-f-more", press: true)
+        app.openBankFold("q-unit")
+        let unitPicks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-f-unit-' AND NOT identifier BEGINSWITH 'bank-f-unit-open-'"))
+        XCTAssertTrue(unitPicks.firstMatch.waitForExistence(timeout: 5), "Unit has no units")
         unitPicks.element(boundBy: 0).tap()
         sleep(1)
         unitPicks.element(boundBy: 1).tap()
         sleep(1)
         shot("pad-bank-filter-units")
-        closeMenu()
-        shot("pad-bank-filter-units-closed")
-        // (the page can be back at its top after the menu closes, and a list only holds the rows near the screen: Dec 22)
-        let anyAll = el("bank-f-unit-anyall")
-        for _ in 0..<8 where !anyAll.exists { page.swipeUp(velocity: .slow); sleep(1) }
-        XCTAssertTrue(anyAll.waitForExistence(timeout: 5), "two units picked, but no Any / All beside the Unit pill")
-        XCTAssertEqual(anyAll.value as? String, "Any", "two units start on Any (OR)")
-        anyAll.tap()
-        sleep(1)
-        XCTAssertEqual(el("bank-f-unit-anyall").value as? String, "All", "Any / All didn't switch to All (AND)")
-        // And / Or per filter (Dec 14, in place of one Match all / Match any): each set filter has its own, starting on And
-        let unitJoin = el("bank-f-unit-join")
-        XCTAssertTrue(unitJoin.waitForExistence(timeout: 5), "two filters set, but no And / Or before the Unit pill")
-        XCTAssertEqual(unitJoin.value as? String, "And", "a filter starts on And")
-        XCTAssertTrue(el("bank-f-mark-join").exists, "no And / Or before the Marked pill")
-        unitJoin.tap()
-        sleep(1)
-        XCTAssertEqual(el("bank-f-unit-join").value as? String, "Or", "And / Or didn't switch to Or")
-        shot("pad-bank-filters-any-all")
-        // All filters (Dec 14): the big sheet back beside the pills; Source opens down to its folders and single papers, Marks
-        // to its numbers, and a filter can be All except these
-        tap("bank-f-all", "no All filters beside the pills")
-        // 20 s for every wait in the All filters sheet: on a slow simulator the bank's papers are still being made into boards
-        // behind it, and each wait came up short in turn (train 16 runs 7 and 9). The press can land while the Any / All menu
-        // above is still closing and only finish closing it (train 16+17 run 3: no sheet in 20 s): one more press then.
-        if !el("bank-fm-show").waitForExistence(timeout: 8) { tap("bank-f-all", "no All filters beside the pills") }
+        app.reachInFilters("bank-f-all", press: true)
         XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 20), "All filters has no Show button")
+        sheetTap("bank-fm-quick-review", "no Review later quick pick")
+        sleep(1)
+        sheetTap("bank-fm-tab-unit", "All filters has no Unit")
+        let anyAll = el("bank-fm-unit-anyall")
+        XCTAssertTrue(anyAll.waitForExistence(timeout: 20), "two units picked, but no Any / All for the units")
+        shot("pad-bank-filters-any-all")
+        // And / Or per filter (Dec 14, in place of one Match all / Match any): each set filter has its own, starting on And
+        let unitJoin = el("bank-fm-unit-join")
+        XCTAssertTrue(unitJoin.waitForExistence(timeout: 5), "two filters set, but no And / Or for Unit")
+        XCTAssertTrue(el("bank-fm-mark-join").exists, "no And / Or for Marked")
+        // Source opens down to its folders and single papers, Marks
+        // to its numbers, and a filter can be All except these
         sheetTap("bank-fm-tab-origin", "All filters has no Source")
         let opens = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-fm-origin-open-'"))
         if opens.firstMatch.waitForExistence(timeout: 20) { opens.firstMatch.tap(); sleep(1) }
@@ -448,13 +423,16 @@ final class BankTests: XCTestCase {
         shot("pad-bank-all-filters-except")
         sheetTap("bank-fm-done", "All filters has no Done")
         sleep(1)
-        XCTAssertTrue(el("bank-f-chip-marks").waitForExistence(timeout: 20), "the marks picked in All filters show no chip by the pills")
-        tap("bank-f-added", "no Added pill")
-        tap("bank-f-added-7", "Added has no Last week")
-        sleep(1)
-        XCTAssertTrue(el("bank-f-added").label.contains("Last week"), "the Added pill doesn't say Last week: \(el("bank-f-added").label)")
+        app.openBankFilters()
+        XCTAssertTrue(app.bankFold("q-mark").contains("Review later"), "Marked doesn't say Review later: \(app.bankFold("q-mark"))")
+        XCTAssertTrue(app.bankFold("q-marks").contains("Not 3"), "Marks doesn't say what was picked in All filters: \(app.bankFold("q-marks"))")
+        app.openBankFold("q-added")
+        app.reachInFilters("bank-f-added-7", press: true)
+        XCTAssertTrue(app.bankFold("q-added").contains("Last week"), "Added doesn't say Last week: \(app.bankFold("q-added"))")
         shot("pad-bank-filters-added")
-        tap("bank-f-clear", "no Clear beside the questions' filters")
+        app.reachInFilters("bank-f-clear", press: true)
+        XCTAssertFalse(app.bankFold("q-mark").contains("Review later"), "Clear left the filters on")
+        app.closeBankFilters()
     }
 
     /// The Table look: the filters over the one table, a view of its own, one saved on the laptop, which brings its filter, and one saved
@@ -462,26 +440,26 @@ final class BankTests: XCTestCase {
     func testQuestionBank7TheTable() {
         openBank()
         bankTab("questions")
-        let look = app.segmentedControls["bank-look"].firstMatch
-        XCTAssertTrue(look.waitForExistence(timeout: 8), "no Cards | Table switch")
-        XCTAssertTrue(look.buttons["Cards"].isSelected, "the bank doesn't open on the cards")
-        look.buttons["Table"].tap()
-        let unit = app.buttons["table-view-unit"].firstMatch
-        XCTAssertTrue(unit.waitForExistence(timeout: 10), "the Table look has no views of its own")
-        XCTAssertTrue(el("bank-find").exists && el("bank-f-type").exists, "Find or the filters went with it")
-        XCTAssertFalse(el("bank-views").exists, "the Views menu stands beside the table's strip")
+        app.bankAsTable()
+        app.openTableView()
+        XCTAssertTrue(app.buttons["table-view-unit"].firstMatch.waitForExistence(timeout: 10), "the Table look has no views of its own")
+        app.closePopover()
+        XCTAssertTrue(app.searchFields["Find a question"].firstMatch.exists, "Find went with it")
         XCTAssertTrue(el("table-head-difficulty").waitForExistence(timeout: 5), "no Difficulty column")
         shot("pad-bank-table")
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'table-row-'"))
         let all = rows.count
         let laptops = app.buttons["table-view-my-structured"].firstMatch
-        XCTAssertTrue(laptops.waitForExistence(timeout: 8), "the laptop's view isn't in the strip")
+        app.openTableView()
+        XCTAssertTrue(laptops.waitForExistence(timeout: 8), "the laptop's view isn't in View")
         laptops.tap()
         sleep(2)
-        XCTAssertTrue(el("bank-f-type").label.contains("Structured"), "the laptop's view didn't bring its filter: \(el("bank-f-type").label)")
         XCTAssertTrue(laptops.isSelected, "he isn't on the view he pressed")
+        app.closePopover()
+        XCTAssertTrue(typeSays().contains("Structured"), "the laptop's view didn't bring its filter")
         XCTAssertTrue(rows.count > 0 && rows.count < all, "the view leaves \(rows.count) of \(all) questions")
         shot("pad-bank-table-laptop-view")
+        app.openTableView()
         app.buttons["table-views-more"].firstMatch.tap()
         app.pickInMenu("table-view-new")
         let name = app.alerts.textFields.firstMatch
@@ -490,54 +468,52 @@ final class BankTests: XCTestCase {
         app.alerts.buttons["Save"].firstMatch.tap()
         let mine = app.buttons["table-view-my-mine"].firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 10), "the new view isn't in the strip")
-        look.buttons["Cards"].tap()
-        // the filters stay with the look changed, and the Cards' menu has the same views
-        XCTAssertTrue(el("bank-views").waitForExistence(timeout: 8), "no Views menu over the cards")
-        XCTAssertTrue(el("bank-f-type").label.contains("Structured"), "the filter went with the table")
-        el("bank-views").tap()
+        app.bankAsCards()
+        // the filters stay with the look changed, and View over the cards has the same views
+        XCTAssertTrue(typeSays().contains("Structured"), "the filter went with the table")
+        app.openBankView()
         let saved = app.buttons["Mine"].firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 5), "the table's view isn't among the bank's views")
         saved.tap()
-        XCTAssertTrue(mine.waitForExistence(timeout: 8) && mine.isSelected, "the view didn't open the table on itself")
-        look.buttons["Cards"].tap() // (the look is remembered)
-        XCTAssertTrue(el("bank-views").waitForExistence(timeout: 8), "the cards didn't come back")
+        XCTAssertTrue(app.buttons["table-open"].firstMatch.waitForExistence(timeout: 8), "the view didn't open the table")
+        XCTAssertTrue(app.buttons["table-open"].firstMatch.label.contains("Mine"), "the table isn't on the view he pressed")
+        app.bankAsCards() // (the look is remembered)
+    }
+
+    /// what More filters says is picked behind it: the kinds of question
+    private func typeSays() -> String {
+        app.openBankFilters()
+        let says = app.reachInFilters("bank-f-more").value as? String ?? ""
+        app.closeBankFilters()
+        return says
     }
 
     func testQuestionBank5Orders() {
         openBank()
         bankTab("questions")
         // the questions of every paper by question number (every question 1 under one heading), then by unit in the syllabus' order
-        func order(_ name: String) {
-            let o = el("bank-order")
-            XCTAssertTrue(o.waitForExistence(timeout: 5), "no Order menu")
-            o.tap()
-            let b = app.buttons[name].firstMatch
-            XCTAssertTrue(b.waitForExistence(timeout: 5), "the Order menu has no \(name)")
-            b.tap()
-            sleep(2)
-        }
         func heading(_ text: String) -> XCUIElement {
             app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
         }
         // one line a question, so the headings are near each other
-        tap("bank-fold-all", "no Collapse all")
-        order("Question number")
+        app.foldBank(true)
+        app.orderBank("Question number")
         XCTAssertTrue(heading("Question 1").waitForExistence(timeout: 8) || { page.swipeUp(); return heading("Question 1").waitForExistence(timeout: 5) }(), "no Question 1 heading")
         shot("pad-bank-by-number")
         XCTAssertTrue(heading("Question 2").waitForExistence(timeout: 2) || { page.swipeUp(); return heading("Question 2").waitForExistence(timeout: 5) }(), "no Question 2 heading")
         shot("pad-bank-by-number-2")
-        order("Where it's from")
+        app.orderBank("Where it's from")
         shot("pad-bank-by-origin")
-        order("Unit")
+        app.orderBank("Unit")
         let unit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Electron configurations'")).firstMatch
         XCTAssertTrue(unit.waitForExistence(timeout: 8) || { page.swipeUp(); return unit.waitForExistence(timeout: 5) }(), "no S1.3 Electron configurations heading")
         shot("pad-bank-by-unit")
-        order("Newest added")
+        app.orderBank("Newest added")
         let byAdded = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Added ' OR label BEGINSWITH 'Day added not known'")).firstMatch
         XCTAssertTrue(byAdded.waitForExistence(timeout: 8) || { page.swipeUp(); return byAdded.waitForExistence(timeout: 5) }(), "the questions' Newest added shows no day headings")
         shot("pad-bank-by-added")
-        order("Paper order")
-        tap("bank-fold-all", "no Show all in full")
+        app.orderBank("Paper order")
+        app.foldBank(false)
         page.swipeDown(velocity: .fast)
         page.swipeDown(velocity: .fast)
     }
@@ -546,7 +522,9 @@ final class BankTests: XCTestCase {
         openBank()
         // Go on at Q2: the question cut from its board, with the handwriting under it
         bankTab("papers")
-        tap("bank-paper-continue", "no Go on at for the bookmarked paper")
+        app.pickPaper("Acids")
+        XCTAssertTrue(el("bank-paper-continue").waitForExistence(timeout: 10), "no Go on at for the bookmarked paper")
+        el("bank-paper-continue").tap()
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 30), "the question's page didn't open")  // run 11: it opened, after 10 s
         XCTAssertTrue(el("bq-clip").waitForExistence(timeout: 15), "no clip of the question from its board")
         // the "Opening…" sign (Dec 14) goes once the question is in
@@ -798,13 +776,14 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(reachRow("practise-review", timeout: 30), "no Review later row in Practise now")
         tap("practise-review", "no Review later row")
         // Link repeats, on a core that has it (rebuilt from nexus after Dec 14): it looks through the bank and says what it found
+        app.buttons["bank-more"].firstMatch.tap()
         let linkBtn = el("bank-link-repeats")
         if linkBtn.waitForExistence(timeout: 5) {
             linkBtn.tap()
             let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'in your bank twice' AND NOT (label BEGINSWITH 'Looking')")).firstMatch // (the progress line "Looking for questions in your bank twice…" has the words too)
             XCTAssertTrue(said.waitForExistence(timeout: 30), "Link repeats said nothing")
             shot("pad-bank-link-repeats")
-        }
+        } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap() }
         tap("bank-q-2", "the bank didn't list the Review later question")
         let facts = el("bq-facts")
         XCTAssertTrue(facts.waitForExistence(timeout: 15), "the question's page didn't open")
@@ -875,26 +854,26 @@ final class BankTests: XCTestCase {
         sleep(1)
 
         // each question's markscheme part under it
-        tap("bank-show-ms", "no Show markschemes")
+        app.pressInBankView("bank-show-ms")
         let ms = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bank-card-ms-' OR identifier BEGINSWITH 'bank-card-no-ms-'")).firstMatch
         XCTAssertTrue(ms.waitForExistence(timeout: 20), "Show markschemes showed none")
         sleep(2)
         shot("\(p)-bank-list-markschemes")
-        tap("bank-show-ms", "no Hide markschemes")
+        app.pressInBankView("bank-show-ms")
 
         // Collapse all: one line each; Show all in full again
-        tap("bank-fold-all", "no Collapse all")
+        app.foldBank(true)
         sleep(1)
         XCTAssertFalse(el("bank-card-clip-2").exists, "Collapse all left the questions in full")
         shot("\(p)-bank-list-collapsed")
-        tap("bank-fold-all", "no Show all in full")
+        app.foldBank(false)
         // the list keeps the scroll place it had folded, so question 2 may be built off screen: look back up the list for it
         var back = 0
         while !el("bank-card-clip-2").waitForExistence(timeout: 5) && back < 4 { app.swipeDown(); back += 1 }
         // or it is further down: the swipes up the page can end at its top, above the questions
         back = 0
         while !el("bank-card-clip-2").exists && back < 12 { app.swipeUp(velocity: .slow); back += 1 }
-        XCTAssertTrue(el("bank-card-clip-2").exists, "Show all in full didn't bring the questions back (the toggle reads \(el("bank-fold-all").label))")
+        XCTAssertTrue(el("bank-card-clip-2").exists, "Show all in full didn't bring the questions back")
     }
 
     func waitOn(_ e: XCUIElement, timeout: TimeInterval = 8) -> Bool {

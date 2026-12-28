@@ -161,7 +161,7 @@ const RULES = [
       'Sources/Spanish/SpanishSessionView.swift': [1, 'LoadingNote'],
       'Sources/Spanish/SpanishWriting.swift': [1, 'LoadingNote'],
       'Sources/Studio/StudioDesignView.swift': [1, 'LoadingNote'],
-      'Sources/Study/BankView.swift': [3, 'LoadingNote'],
+      'Sources/Study/BankView.swift': [1, 'LoadingNote'],
       'Sources/Study/EconPaper1.swift': [3, 'LoadingNote'],
       'Sources/Study/UploadSheet.swift': [1, 'LoadingNote'],
       'Sources/Tutor/MathsCheck.swift': [1, 'LoadingNote'],

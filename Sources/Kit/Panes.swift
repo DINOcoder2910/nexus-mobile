@@ -197,7 +197,7 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// a Detail on a page pushed from elsewhere (a NavigationLink, not Panes): Back closes it
+    /// A Detail that is a page of its own outside a Panes (pushed by a NavigationLink, or a Screen of the iPad's path): Back closes it.
     func detailPage() -> some View { environment(\.detailPushed, true) }
 }
 
