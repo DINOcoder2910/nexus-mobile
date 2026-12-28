@@ -36,18 +36,11 @@ enum TimeWords {
         return (h == h.rounded() ? String(Int(h)) : String(h)) + "h"
     }
     /// "today", "tomorrow", "Sun", or "Thu 26 Nov" further out.
-    static func dayName(_ iso: String, today: String) -> String {
-        let n = Days.between(today, iso)
-        if n == 0 { return "today" }
-        if n == 1 { return "tomorrow" }
-        if n == -1 { return "yesterday" }
-        return n > 1 && n < 7 ? TodayView.weekday(iso, short: true) : Days.label(iso)
-    }
+    static func dayName(_ iso: String, today: String) -> String { DaySays.name(iso, today: today) }
     /// A deadline as a list says it: "due Sun", "due today" (near), "2 days late" (late).
     static func due(_ iso: String, today: String) -> (text: String, late: Bool, near: Bool) {
         let n = Days.between(today, iso)
-        if n < 0 { return ("\(-n) day\(n == -1 ? "" : "s") late", true, false) }
-        return ("due " + dayName(iso, today: today), false, n == 0)
+        return (DaySays.due(iso, today: today), n < 0, n == 0)
     }
 }
 
