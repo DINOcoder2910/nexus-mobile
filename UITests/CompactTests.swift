@@ -128,7 +128,7 @@ class CompactTests: XCTestCase {
     }
 
     func testBrain() {
-        open("ideas", ["-NexusTestBrain"], until: "ideas.add")
+        open("ideas", ["-NexusTestBrain"], until: "ideas.input")
         let brain = app.buttons["Brain"].firstMatch
         XCTAssertTrue(brain.waitForExistence(timeout: 10), "no Brain in Ideas' switch")
         brain.tap()
