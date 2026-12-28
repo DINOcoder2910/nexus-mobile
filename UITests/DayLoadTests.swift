@@ -126,7 +126,8 @@ class DayLoadTests: XCTestCase {
         let before = head.frame.minY
         page.swipeUp(velocity: .slow)
         sleep(1)
-        XCTAssertLessThan(head.frame.minY, before, "the page didn't scroll")
+        // (the iPad's heads don't move at all, only the lanes under them)
+        if phone { XCTAssertLessThan(head.frame.minY, before, "the page didn't scroll") } else { XCTAssertEqual(head.frame.minY, before, accuracy: 2, "the heads went with the lanes") }
         XCTAssertTrue(head.isHittable, "the day's head left the screen while its day is still there")
         shot("load-planner-scrolled-\(mode)")
     }

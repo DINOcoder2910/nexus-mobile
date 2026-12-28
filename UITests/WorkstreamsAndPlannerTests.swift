@@ -106,9 +106,14 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         openPlanner()
         for g in ["Workstream", "Deadline", "Soonest"] {
             span("2 days")
-            let b = app.buttons[g].firstMatch
+            if !el("bank").exists { el("bank-toggle").tap(); sleep(1) }
+            let menu = el("bank-group")
             var tries = 0
-            while !(b.exists && b.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
+            while !(menu.exists && menu.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
+            lift(menu)
+            menu.tap()
+            let b = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'bank-group'", g)).firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(g) in the bank's menu")
             b.tap()
             sleep(1)
             let t = Date()
@@ -118,9 +123,10 @@ class WorkstreamsAndPlannerTests: XCTestCase {
             if g == "Workstream" { shot("plan-month-day-old") }
         }
         // the bank grows as it is scrolled to, down to its last task
-        let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'not planned'")).firstMatch
-        let want = said.exists ? Int(said.label.prefix { $0.isNumber }) ?? 0 : 0
-        for _ in 0..<12 { page.swipeUp(velocity: .fast) }
+        let said = el("bank-toggle").value as? String ?? ""
+        let want = Int(said.prefix { $0.isNumber }) ?? 0
+        // (on the iPad the bank scrolls on its own, beside the days)
+        for _ in 0..<12 { (phone ? page : el("bank")).swipeUp(velocity: .fast) }
         sleep(1)
         shot("plan-month-bank")
         XCTAssertGreaterThan(want, 0, "the bank doesn't say how many it holds")
