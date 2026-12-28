@@ -69,9 +69,9 @@ final class SidebarEditTests: XCTestCase {
         XCTAssertTrue(el("sidebar-Planner").waitForExistence(timeout: 10), "Reset didn't bring Planner back")
         shot("side-reset")
 
-        // 3. The Inbox is To sort (Dec 2026): no strip of its sources on top any more
+        // 3. The Inbox: no strip of its sources on top any more
         tapSidebarRow("sidebar-Inbox", in: app)
-        XCTAssertTrue(app.staticTexts["To sort"].firstMatch.waitForExistence(timeout: 10), "the Inbox isn't To sort")
+        XCTAssertTrue(el("inbox-list").waitForExistence(timeout: 10), "the Inbox didn't open")
         XCTAssertFalse(el("inbox-strip").exists, "the Inbox still has a strip of its sources")
         sleep(1)
         shot("side-inbox")
