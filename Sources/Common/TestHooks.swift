@@ -1569,7 +1569,7 @@ enum TestHooks {
     }
 
     /// `-NexusTestNoExams`: sample data with no exam set, so Exams asks to place them; `-NexusTestExams`: every subject's paper set, 40
-    /// days on and later, a day or two apart (UITests/ExamRoadTests). An earlier run's exams go first.
+    /// days on and later, a day or two apart (UITests/ExamsLayoutTests). An earlier run's exams go first.
     static func exams(_ store: NexusStore, set: Bool) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let folder = store.folder, b = SharedBackend.shared

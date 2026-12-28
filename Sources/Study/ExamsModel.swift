@@ -94,7 +94,8 @@ final class ExamsModel {
 
     private func loadRest() async {
         forecast = (try? await ask("gradeForecast")).map { GradeForecast.read($0) } ?? []
-        hasPapers = (try? await ask("allPapers")) != nil
+        // (long to read, and only whether it can: once)
+        if !hasPapers { hasPapers = (try? await ask("allPapers")) != nil }
     }
 
     func loadMastery(_ subject: String) async {
