@@ -20,11 +20,13 @@ final class ProjectPageModel {
 /// log and the side scroll on their own under the band; narrower, the side comes under the log. The brief, its own Claude and the
 /// milestone's form open in the side, over the page where there is no side, and as a sheet on an iPhone: this page is itself pushed
 /// there, so it can't be Panes (whose picked page is a navigationDestination), and it goes by the same widths (PanesPlan).
-struct ProjectPage<Extras: View>: View {
+struct ProjectPage<Lead: View, Extras: View>: View {
     let workstream: Workstream
     let model: ProjectPageModel
     let actions: WorkstreamActions
     let open: (SubjectPage.Tab) -> Void
+    /// over the rest: a client's project has the row back to its client there
+    @ViewBuilder let lead: Lead
     /// what every subject's overview shows (sources, notebooks, files, sites)
     @ViewBuilder let extras: Extras
 
@@ -83,7 +85,7 @@ struct ProjectPage<Extras: View>: View {
                     toLog { inColumn { stream } }
                     Kit.line.frame(width: 1)
                     Group {
-                        if let panel { panelView(panel) } else { ScrollView { inColumn { besides } }.scrollDismissesKeyboard(.interactively) }
+                        if let panel { panelView(panel) } else { ScrollView { inColumn { VStack(alignment: .leading, spacing: space.partGap + 6) { lead; besides } } }.scrollDismissesKeyboard(.interactively) }
                     }
                     .frame(width: side)
                 }
@@ -113,6 +115,7 @@ struct ProjectPage<Extras: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 band
                 VStack(alignment: .leading, spacing: space.partGap + 6) {
+                    lead
                     stream
                     besides
                 }

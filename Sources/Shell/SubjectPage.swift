@@ -230,7 +230,7 @@ struct SubjectPage: View {
     }
 
     private func projectPage(_ w: Workstream) -> some View {
-        ProjectPage(workstream: w, model: projectModel, actions: wsActions, open: { t in withAnimation(Kit.spring) { tab.wrappedValue = t } }) {
+        ProjectPage(workstream: w, model: projectModel, actions: wsActions, open: { t in withAnimation(Kit.spring) { tab.wrappedValue = t } }, lead: { clientRow(w) }) {
             // what the overview of every subject shows, each only when there is something
             courseraPart(w)
             studyCard(w)

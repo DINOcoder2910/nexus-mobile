@@ -13,7 +13,10 @@ extension XCUIApplication {
 
     /// Scrolls the page until the thing is clear of the bars at its top and foot: down first, then all the way back up.
     func bringIntoPage(_ e: XCUIElement, _ bar: String, _ why: String) {
-        let foot: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 150 : 60
+        // (the iPhone's floating + stands over the tab bar, on most pages; without it only the bar is in the way, and a page that ends
+        // there can't come higher)
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let foot: CGFloat = !phone ? 60 : buttons["phone-add"].exists ? 150 : 90
         func clear() -> Bool {
             e.exists && e.isHittable && e.frame.minY > navigationBars[bar].firstMatch.frame.maxY && e.frame.maxY < windows.firstMatch.frame.maxY - foot
         }
