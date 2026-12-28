@@ -17,7 +17,7 @@ TestMakerView.swift:tm-instructions | printed as typed at the top of the test
 MessagesView.swift:Message | chats have their own marks (*bold*, MsgRich), read by the other person's app
 MessagesView.swift:msg-poll-q | a chat's poll, shown as typed on the other person's app
 MessagesView.swift:msg-poll-a | a chat's poll, shown as typed on the other person's app
-SmartHomeView.swift:smarthome-say | said aloud by Alexa
+SmartHomeSheets.swift:smarthome-say | said aloud by Alexa
 ClaudePlace.swift:claude-rules-text | a raw markdown file of rules, edited as text
 ClaudeJobPages.swift:job-note | added word for word to a job's prompt
 ClaudeJobPages.swift:cloud-prompt | a cloud job's raw prompt, compared with claude.ai's word for word

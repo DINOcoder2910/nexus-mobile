@@ -1,4 +1,4 @@
-// covers: Sources/Screens/SmartHomeView.swift, Sources/Screens/SpeakersSection.swift, NC/SmartHome.swift, NC/Speakers.swift, Sources/Screens/SettingsView.swift
+// covers: Sources/Screens/SmartHome*.swift, Sources/Screens/HomeItem.swift, Sources/Screens/SpeakersSection.swift, NC/SmartHome.swift, NC/Speakers.swift, Sources/Screens/SettingsView.swift
 import XCTest
 
 /// Smart home on the iPad (Settings › Smart home, SmartHomeView.swift): before any lights, how to add them; a wrong Access Secret

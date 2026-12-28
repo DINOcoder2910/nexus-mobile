@@ -9,11 +9,9 @@ import UIKit
 /// itself, with the address and access code typed once here; the code stays in the Keychain), and the Print archive the laptop
 /// files from the printer's microSD card (each print's picture, its project, its timelapses played here as their pictures).
 /// Nexus only reads the printer: nothing here starts, pauses or stops a print.
-/// Dec 16 (his "add the printer on Smart home"): it is a section of Smart home (`embedded`, SmartHomeView), and the printer's
-/// place (Go anywhere, the iPhone's launcher) opens Smart home at it, as on the laptop.
+/// Its short part (PrinterPart: what prints now and the queue) stands on the Workshop's front and on Smart home and opens this page.
 struct PrinterScreen: View {
-    var embedded = false
-    /// to a queued print's project; nil where the page can't leave (Settings)
+    /// to a queued print's project
     var go: ((Screen) -> Void)?
     @Environment(NexusStore.self) private var store
     @State private var queue = PrintQueueModel()
@@ -56,23 +54,14 @@ struct PrinterScreen: View {
     }
 
     var body: some View {
-        Group {
-            if embedded {
-                content
-                    .padding(.top, 6)
-                    .padding(.bottom, 56) // the archive's last Timelapse button scrolls clear of the screen's foot (a button in the bottom 30 pt isn't hittable)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("printer-page")
-            } else {
-                ScrollView {
-                    content
-                        .padding(20)
-                        .frame(maxWidth: 1100, alignment: .leading)
-                }
-                .accessibilityIdentifier("printer-page")
-                .navigationTitle("3D printer")
-            }
+        ScrollView {
+            content
+                .padding(20)
+                .padding(.bottom, 36) // the archive's last Timelapse button scrolls clear of the screen's foot (a button in the bottom 30 pt isn't hittable)
+                .frame(maxWidth: 1100, alignment: .leading)
         }
+        .accessibilityIdentifier("printer-page")
+        .navigationTitle("3D printer")
         .task(id: store.snapshot.loadedAt) { read() }
         .task {
             // the laptop writes now.json about once a minute while it prints: look again every few seconds

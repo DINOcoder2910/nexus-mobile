@@ -719,7 +719,7 @@
     ],
     "links": [
      {
-      "to": "screen/printer",
+      "to": "screen/smartHome",
       "label": "Smart Home"
      },
      {
@@ -2033,6 +2033,7 @@
      "screen/ias",
      "screen/printer",
      "screen/second",
+     "screen/smartHome",
      "screen/today",
      "screen/workshop"
     ],
@@ -2756,9 +2757,10 @@
     "how": [
      "Sidebar foot",
      "Settings",
-     "Smart Home"
+     "Smart Home",
+     "Printer Screen"
     ],
-    "presses": 2,
+    "presses": 3,
     "viaLink": true,
     "links": [
      {
@@ -2779,10 +2781,51 @@
      }
     ],
     "from": [
-     "page/SettingsPage",
      "screen/second",
-     "screen/settings",
+     "screen/smartHome",
      "screen/workshop"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/smartHome",
+    "label": "Smart Home",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Smart Home"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/printer",
+      "label": "Printer Screen"
+     },
+     {
+      "to": "page/QueuePrintSheet",
+      "label": "Queue Print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/printer",
+      "label": "Printer"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Take it off the list"
+     }
+    ],
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
     ],
     "files": [
      "Sources/Screens/SmartHomeView.swift"
@@ -4663,7 +4706,7 @@
     "viaLink": true,
     "links": [
      {
-      "to": "screen/printer",
+      "to": "screen/smartHome",
       "label": "Smart Home"
      },
      {
@@ -6503,6 +6546,7 @@
     "viaLink": true,
     "from": [
      "screen/printer",
+     "screen/smartHome",
      "screen/workshop"
     ],
     "files": [
@@ -6517,9 +6561,10 @@
      "Sidebar foot",
      "Settings",
      "Smart Home",
+     "Printer Screen",
      "Timelapse Player"
     ],
-    "presses": 3,
+    "presses": 4,
     "viaLink": true,
     "from": [
      "screen/printer"
@@ -6536,9 +6581,10 @@
      "Sidebar foot",
      "Settings",
      "Smart Home",
+     "Printer Screen",
      "Printer Camera Setup"
     ],
-    "presses": 3,
+    "presses": 4,
     "viaLink": true,
     "from": [
      "screen/printer",
@@ -7847,7 +7893,7 @@
     ],
     "links": [
      {
-      "to": "screen/printer",
+      "to": "screen/smartHome",
       "label": "Smart Home"
      },
      {
@@ -9176,6 +9222,7 @@
      "screen/ias",
      "screen/printer",
      "screen/second",
+     "screen/smartHome",
      "screen/today",
      "screen/workshop"
     ],
@@ -9904,9 +9951,10 @@
      "Tab bar",
      "Go",
      "Settings",
-     "Smart Home"
+     "Smart Home",
+     "Printer Screen"
     ],
-    "presses": 3,
+    "presses": 4,
     "viaLink": true,
     "links": [
      {
@@ -9927,10 +9975,52 @@
      }
     ],
     "from": [
-     "page/SettingsPage",
      "screen/second",
-     "screen/settings",
+     "screen/smartHome",
      "screen/workshop"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/smartHome",
+    "label": "Smart Home",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Smart Home"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/printer",
+      "label": "Printer Screen"
+     },
+     {
+      "to": "page/QueuePrintSheet",
+      "label": "Queue Print"
+     },
+     {
+      "to": "screen/printer",
+      "label": ""
+     },
+     {
+      "to": "screen/printer",
+      "label": "Printer"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Take it off the list"
+     }
+    ],
+    "from": [
+     "page/SettingsPage",
+     "screen/settings"
     ],
     "files": [
      "Sources/Screens/SmartHomeView.swift"
@@ -11824,7 +11914,7 @@
     "viaLink": true,
     "links": [
      {
-      "to": "screen/printer",
+      "to": "screen/smartHome",
       "label": "Smart Home"
      },
      {
@@ -13721,6 +13811,7 @@
     "viaLink": true,
     "from": [
      "screen/printer",
+     "screen/smartHome",
      "screen/workshop"
     ],
     "files": [
@@ -13736,9 +13827,10 @@
      "Go",
      "Settings",
      "Smart Home",
+     "Printer Screen",
      "Timelapse Player"
     ],
-    "presses": 4,
+    "presses": 5,
     "viaLink": true,
     "from": [
      "screen/printer"
@@ -13756,9 +13848,10 @@
      "Go",
      "Settings",
      "Smart Home",
+     "Printer Screen",
      "Printer Camera Setup"
     ],
-    "presses": 4,
+    "presses": 5,
     "viaLink": true,
     "from": [
      "screen/printer",

@@ -180,6 +180,7 @@ const RULES = [
       'Sources/Pdf/**': 'marks and fields written into the PDF, the same colours in any reader',
       'Sources/Writing/BlockLook.swift': 'the text colours and highlighters kept in the board\'s text',
       'Sources/LiveActivity/**': 'the Lock Screen\'s and the widgets\' own process, which has no Kit',
+      'Sources/Screens/SmartHomeRoom.swift': 'a picture of a room, the same in light and dark and the same colours as the laptop\'s smarthome.css',
       'Sources/Tutor/BoardTutor.swift': 'the tutor\'s marks on the board\'s picture',
       'Sources/Sticky/StickyNotesView.swift': 'the papers of the sticky notes, the same colours as on the laptop\'s desktop',
       'Sources/Tutor/TutorDrawer.swift': 'the tutor\'s ink on the board',

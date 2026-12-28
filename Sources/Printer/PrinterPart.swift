@@ -3,7 +3,7 @@ import NexusCore
 
 /// The printer as a part of another screen (Dec 28 2026; the laptop's desktop/src/printer/PrinterPart.tsx): what prints now and how far,
 /// what comes next, and Queue a print. The camera, temperatures, filament and archive are on the printer's own page, a tap on its name
-/// away. The Workshop's front has it. It only reads the printer.
+/// away. The Workshop's front and Smart home have it. It only reads the printer.
 struct PrinterPart: View {
     let go: (Screen) -> Void
     @Environment(NexusStore.self) private var store
