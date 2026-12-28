@@ -3192,6 +3192,12 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/GrapherSheetPage",
+      "label": "Grapher Sheet"
+     }
+    ],
     "from": [
      "screen/files",
      "screen/subject"
@@ -6592,6 +6598,25 @@
     ],
     "files": [
      "Sources/Notices/FocusModesView.swift"
+    ]
+   },
+   {
+    "id": "page/GrapherSheetPage",
+    "label": "Grapher Sheet (over Latex)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Latex",
+     "Grapher Sheet"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/latex"
+    ],
+    "files": [
+     "Sources/Writing/GrapherSheetPage.swift"
     ]
    },
    {
@@ -10300,6 +10325,12 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/GrapherSheetPage",
+      "label": "Grapher Sheet"
+     }
+    ],
     "from": [
      "screen/files",
      "screen/subject"
@@ -13765,6 +13796,26 @@
     ],
     "files": [
      "Sources/Notices/FocusModesView.swift"
+    ]
+   },
+   {
+    "id": "page/GrapherSheetPage",
+    "label": "Grapher Sheet (over Latex)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Latex",
+     "Grapher Sheet"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "screen/latex"
+    ],
+    "files": [
+     "Sources/Writing/GrapherSheetPage.swift"
     ]
    },
    {
