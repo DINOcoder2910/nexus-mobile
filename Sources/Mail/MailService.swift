@@ -56,12 +56,35 @@ final class MailService {
                 changed()
                 return
             }
-            if !p.later && !p.thread.isEmpty, let flag = status.flagId {
-                _ = try? await call("mailModify", [("id", .string(p.thread)), ("remove", .array([.string(flag)]))])
-            }
-            await refresh()
-            changed()
+            await answered(p.later ? "" : p.thread)
         }
+    }
+
+    /// a reply has gone: Duet's label comes off its conversation, as on the laptop, and the lists look again
+    func answered(_ thread: String) async {
+        if !thread.isEmpty, let flag = status.flagId {
+            _ = try? await call("mailModify", [("id", .string(thread)), ("remove", .array([.string(flag)]))])
+        }
+        await refresh()
+        changed()
+    }
+
+    /// Undo on a mail in its waiting seconds: it doesn't go, and its words come back for the composer
+    func takeBack(_ p: MailPending) async throws -> MailBox.Draft {
+        pending = nil
+        let v = try await call("mailUnsend", [("id", .string(p.id))] + p.boxArgs)
+        var back = MailBox.unsent(v)
+        back.box = p.box
+        await refresh()
+        return back
+    }
+
+    /// The words as the mail's HTML part beside the plain text (the laptop's mailHtml): bold, lists and tables look as they did in the box.
+    static func withHtml(_ d: MailBox.Draft) -> [(String, JSONValue)] {
+        let args: [(String, JSONValue)] = d.args.object ?? []
+        let html: String = RichWords.shared.mailHtml(d.body)
+        guard !html.isEmpty else { return args }
+        return args.filter { $0.0 != "html" } + [("html", .string(html))]
     }
 
     /// how long the bar stays: Undo send's wait and a moment more, or 8 s for Send later's note

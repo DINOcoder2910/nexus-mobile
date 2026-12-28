@@ -106,6 +106,7 @@ const RULES = [
       'Sources/Pdf/PdfAppView.swift': 'a keyboard command (⌘Z), not a bar',
       'Sources/Claude/ClaudeChatView.swift': 'the Undo of one change, on its card in the chat',
       'Sources/Claude/PlanWithClaude.swift': 'the Undo of one plan, on its card in the chat',
+      'Sources/Claude/ClaudeDraft.swift': 'a mail in its waiting seconds, on the draft it was sent from: it is not a change to his files',
       'Sources/Common/CaptureSheet.swift': 'inside the capture box, which covers the screen\'s UndoBar',
       'Sources/Habits/EveningCheckIn.swift': 'the Undo of the evening\'s entry, on its card for as long as it shows',
       'Sources/Screens/RadarCard.swift': 'the Undo of one linked event, on its card',
