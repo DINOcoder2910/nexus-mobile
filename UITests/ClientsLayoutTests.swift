@@ -1,0 +1,103 @@
+// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientsLibrary}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
+import XCTest
+
+/// Clients as redrawn on the iPad (Dec 28 2026): the list, an app's page and its side, and how they fold. With a version that is ready,
+/// a project and an app with eight people (-NexusTestClientsApp). ClientsLayoutPhoneTests is its iPhone twin. Screenshots "clients-pad-…".
+final class ClientsLayoutTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+    override func tearDown() { XCUIDevice.shared.orientation = .landscapeLeft }
+
+    private func open(_ more: [String] = []) {
+        app.launchForTables(["-NexusTestClients", "-NexusTestClientsApp"] + more)
+        tapSidebarRow("sidebar-clients", in: app)
+        XCTAssertTrue(app.buttons["client-name-harbour"].firstMatch.waitForExistence(timeout: 15), "the list didn't show")
+    }
+
+    /// Harbour Club comes first, so Northgate can stand under the list's foot
+    private func openNorthgate() {
+        let row = app.buttons["client-name-northgate"].firstMatch
+        let x = app.buttons["client-name-harbour"].firstMatch.frame.midX / app.frame.width
+        for _ in 0..<6 where !(row.exists && row.frame.maxY < app.frame.height * 0.8) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.45)))
+        }
+        row.tap()
+        XCTAssertTrue(app.el("client-ready").waitForExistence(timeout: 12), "no card for the version that is ready")
+    }
+
+    /// the side, by its button where it has no room of its own
+    private func showSide() {
+        let more = app.buttons["page-side-open"].firstMatch
+        if !app.el("page-side").exists, more.waitForExistence(timeout: 3) { more.tap() }
+        XCTAssertTrue(app.el("page-side").waitForExistence(timeout: 8), "nothing stands beside its page")
+    }
+
+    func testAnAppsPage() {
+        open(["-NexusTestDark"])
+        XCTAssertTrue(app.buttons["client-name-harbour"].firstMatch.label.contains("8 people"), "an app with many people doesn't say how many")
+        openNorthgate()
+        XCTAssertTrue(app.staticTexts["Northgate Orders 1.4.0 is ready"].firstMatch.exists, "it doesn't say which version")
+        XCTAssertTrue(app.el("client-ready-where").exists, "it doesn't say where it is sent from")
+        XCTAssertTrue(app.buttons["client-overview-person-ravi"].firstMatch.label.contains("one install failed"), "Ravi's failed update isn't said")
+        tableShot("clients-pad-app-normal-dark")
+        showSide()
+        XCTAssertTrue(app.el("client-runs").exists, "it doesn't say how the app runs")
+        XCTAssertTrue(app.staticTexts["Add the Excel button"].firstMatch.exists, "the project's next task isn't there")
+        tableShot("clients-pad-app-side-dark")
+    }
+
+    func testEveryoneOpensInPlace() {
+        open(["-NexusTestDark"])
+        let all = app.buttons["client-everyone-harbour"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 8), "no Everyone")
+        XCTAssertTrue(app.buttons["client-person-omar"].firstMatch.exists, "the one who wrote isn't in the short list")
+        XCTAssertFalse(app.buttons["client-person-lena-f"].firstMatch.exists, "all eight stand in the short list")
+        all.tap()
+        XCTAssertTrue(app.buttons["client-person-lena-f"].firstMatch.waitForExistence(timeout: 8), "Everyone didn't open")
+        tableShot("clients-pad-everyone-dark")
+        all.tap()
+        XCTAssertTrue(app.buttons["client-person-lena-f"].firstMatch.waitForNonExistence(timeout: 8), "Show fewer did nothing")
+    }
+
+    /// Upright: the side goes behind its button; where the list has no room either, a back arrow brings it.
+    func testUprightTheSideFolds() {
+        open(["-NexusTestDark"])
+        openNorthgate()
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        XCTAssertTrue(app.el("client-ready").waitForExistence(timeout: 8), "turning the iPad lost the page")
+        XCTAssertTrue(app.buttons["page-side-open"].firstMatch.waitForExistence(timeout: 8), "no button for the side")
+        tableShot("clients-pad-portrait-dark")
+        showSide()
+        tableShot("clients-pad-portrait-side-dark")
+        app.buttons["page-side-close"].firstMatch.tap()
+        XCTAssertTrue(app.el("page-side").waitForNonExistence(timeout: 8), "Close left the side there")
+        let back = app.buttons["panes-back"].firstMatch
+        if back.exists {
+            back.tap()
+            tableShot("clients-pad-portrait-list-dark")
+        }
+        XCTAssertTrue(app.buttons["client-name-northgate"].firstMatch.waitForExistence(timeout: 8), "the list is out of reach")
+    }
+
+    func testItsProjectPage() {
+        open()
+        openNorthgate()
+        tableShot("clients-pad-app-normal-light")
+        app.buttons["client-project-page"].firstMatch.tap()
+        XCTAssertTrue(app.el("client-overview").waitForNonExistence(timeout: 10), "Its project page didn't leave Clients")
+        XCTAssertTrue(app.staticTexts["Northgate"].firstMatch.waitForExistence(timeout: 10), "the project's page didn't open")
+        tableShot("clients-pad-project-light")
+    }
+
+    func testCompact() {
+        open(["-NexusTestDark", "-NexusTestLayoutCompact"])
+        openNorthgate()
+        tableShot("clients-pad-app-compact-dark")
+    }
+}

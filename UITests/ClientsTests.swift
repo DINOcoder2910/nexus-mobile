@@ -186,7 +186,7 @@ class ClientsTests: XCTestCase {
         // Back is the overview again, then the list
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(button("client-overview-person-ravi").waitForExistence(timeout: 8), "Back didn't bring the overview")
-        reach(button("client-overview-updates"))
+        reachInSide(button("client-overview-updates"))
         press("client-overview-updates", "no Updates in the overview")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-version").firstMatch.waitForExistence(timeout: 10), "the updates didn't open")
     }
@@ -196,15 +196,27 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
         XCTAssertTrue(button("client-overview-person-ravi").exists, "Ravi isn't in the overview")
         shot("11-overview")
-        // under the people, below the iPhone's screen: a row off it isn't in the tree
-        for (row, what) in [("requests", "Requests"), ("access", "Invitations"), ("updates", "Updates")] {
+        // beside the page or behind its button on the iPad, under the people on the iPhone
+        for (row, what) in [("requests", "Requests"), ("updates", "Updates"), ("access", "Invitations")] {
             let r = button("client-overview-" + row)
-            reach(r)
-            XCTAssertTrue(r.exists, "no \(what) in the overview")
+            if row != "requests" { reachInSide(r) }
+            XCTAssertTrue(r.waitForExistence(timeout: 5), "no \(what) in the overview")
         }
         if phone { shot("11-overview-lower") }
+        let close = button("page-side-close")
+        if close.exists { close.tap() }
         let asha = button("client-overview-person-asha")
-        for _ in 0..<4 where !(asha.exists && asha.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeDown() }
+        for _ in 0..<6 where !(asha.exists && asha.isHittable) { page(up: false) }
+    }
+
+    /// A row of what stands beside an app's page: a wide iPad has it at the right, a narrower one behind "Updates and more", the iPhone under
+    /// the page.
+    private func reachInSide(_ e: XCUIElement) {
+        let more = button("page-side-open"), side = piece("page-side")
+        if !phone, more.exists, !side.exists { more.tap(); _ = side.waitForExistence(timeout: 5) }
+        let w = app.windows.firstMatch
+        let x: CGFloat = phone || !side.exists ? 0.5 : side.frame.midX / w.frame.width
+        reachClear(e, x: x)
     }
 
     /// The map of the app: a card for each screen, a piece opened, the shared parts, and a screen's open request.
@@ -229,9 +241,9 @@ class ClientsTests: XCTestCase {
         press("client-name-northgate", "the client's name isn't a button")
         XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
         let row = button("client-overview-map")
-        reachClear(row)
-        XCTAssertTrue(row.label.contains("6 screens, 2 shared parts"), "the row doesn't say what the map has: \(row.label)")
         shot("40-overview-map")
+        reachInSide(row)
+        XCTAssertTrue(row.label.contains("6 screens, 2 shared parts"), "the row doesn't say what the map has: \(row.label)")
         row.tap()
         XCTAssertTrue(piece("client-map-screen-orders").waitForExistence(timeout: 10), "the map didn't open")
         XCTAssertTrue(words("Asha asked for it").exists, "it doesn't say who asked for Orders")
@@ -311,6 +323,8 @@ class ClientsTests: XCTestCase {
         launch(dark: false, ["-NexusTestClientsBoard"])
         openClients("mila")
         press("client-name-community", "Nexus Community isn't in the list")
+        XCTAssertTrue(piece("client-overview").waitForExistence(timeout: 10), "its page didn't open")
+        reachInSide(button("client-overview-board"))
         XCTAssertTrue(button("client-overview-board").waitForExistence(timeout: 10), "no Board in the overview")
         shot("20-community")
         button("client-overview-board").tap()

@@ -1,0 +1,61 @@
+// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientsLibrary}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
+import XCTest
+
+/// Clients as redrawn on the iPhone (Dec 28 2026): the list, and an app's page with its side's content under it. ClientsLayoutTests is its
+/// iPad twin. Screenshots "clients-phone-…".
+final class ClientsLayoutPhoneTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "iPhone only")
+        continueAfterFailure = false
+    }
+
+    private func open(_ more: [String] = []) {
+        app.launchForTables(["-NexusTestClients", "-NexusTestClientsApp"] + more)
+        app.openPlace("clients", "go-p-clients")
+        XCTAssertTrue(app.buttons["client-name-harbour"].firstMatch.waitForExistence(timeout: 15), "the list didn't show")
+    }
+
+    private func drag(until e: XCUIElement) {
+        for _ in 0..<12 where !(e.exists && e.frame.maxY < app.frame.height * 0.8) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+        }
+    }
+
+    private func openNorthgate() {
+        let row = app.buttons["client-name-northgate"].firstMatch
+        drag(until: row)
+        row.tap()
+        XCTAssertTrue(app.el("client-ready").waitForExistence(timeout: 12), "no card for the version that is ready")
+    }
+
+    func testAnAppsPageAndItsSideUnderIt() {
+        open(["-NexusTestDark"])
+        XCTAssertTrue(app.buttons["client-everyone-harbour"].firstMatch.exists, "no Everyone")
+        tableShot("clients-phone-list-dark")
+        openNorthgate()
+        XCTAssertFalse(app.buttons["page-side-open"].firstMatch.exists, "a button for a side that stands under the page")
+        tableShot("clients-phone-app-dark")
+        let runs = app.el("client-runs")
+        drag(until: runs)
+        XCTAssertTrue(runs.exists, "it doesn't say how the app runs")
+        let task = app.staticTexts["Add the Excel button"].firstMatch
+        drag(until: task)
+        XCTAssertTrue(task.exists, "the project's next task isn't there")
+        tableShot("clients-phone-app-lower-dark")
+        let access = app.buttons["client-overview-access"].firstMatch
+        drag(until: access)
+        access.tap()
+        XCTAssertTrue(app.el("client-access-ways").waitForExistence(timeout: 10) || app.el("client-access-ask").exists, "Invitations didn't open")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(access.waitForExistence(timeout: 8), "Back didn't bring the app's page")
+    }
+
+    func testCompactAndLight() {
+        open(["-NexusTestLayoutCompact"])
+        tableShot("clients-phone-list-compact-light")
+        openNorthgate()
+        tableShot("clients-phone-app-compact-light")
+    }
+}
