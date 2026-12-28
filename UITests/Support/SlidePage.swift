@@ -12,13 +12,14 @@ extension XCUIApplication {
     }
 
     /// Scrolls the page until the thing is clear of the bars at its top and foot: down first, then all the way back up.
-    func bringIntoPage(_ e: XCUIElement, _ bar: String, _ why: String) {
+    /// `byPlace`: goes by where it stands alone, for a thing `isHittable` never says yes to (Smart home's printer); press it with `pressPlace`.
+    func bringIntoPage(_ e: XCUIElement, _ bar: String, _ why: String, byPlace: Bool = false) {
         // (the iPhone's floating + stands over the tab bar, on most pages; without it only the bar is in the way, and a page that ends
         // there can't come higher)
         let phone = UIDevice.current.userInterfaceIdiom == .phone
         let foot: CGFloat = !phone ? 60 : buttons["phone-add"].exists ? 150 : 90
         func clear() -> Bool {
-            e.exists && e.isHittable && e.frame.minY > navigationBars[bar].firstMatch.frame.maxY && e.frame.maxY < windows.firstMatch.frame.maxY - foot
+            e.exists && (byPlace || e.isHittable) && e.frame.minY > navigationBars[bar].firstMatch.frame.maxY && e.frame.maxY < windows.firstMatch.frame.maxY - foot
         }
         for up in [true, false] {
             for _ in 0..<12 {
@@ -26,6 +27,12 @@ extension XCUIApplication {
                 slidePage(bar, up: up)
             }
         }
-        XCTAssertTrue(clear(), why)
+        XCTAssertTrue(clear(), "\(why): it stands at \(e.exists ? "\(e.frame)" : "nowhere"), hittable \(e.exists && e.isHittable), the window \(windows.firstMatch.frame)")
+    }
+
+    /// A finger on the middle of the thing, wherever it stands: what lies over it takes the press, as it would his.
+    func pressPlace(_ e: XCUIElement) {
+        let f = e.frame, w = windows.firstMatch
+        w.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX - w.frame.minX, dy: f.midY - w.frame.minY)).tap()
     }
 }

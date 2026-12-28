@@ -298,9 +298,10 @@ class SmartHomeTests: XCTestCase {
         XCTAssertTrue(app.el("smarthome-room").waitForExistence(timeout: 10), "Smart home didn't open")
         let printer = app.buttons["printer-open"].firstMatch
         XCTAssertTrue(printer.waitForExistence(timeout: 10), "no printer on Smart home")
-        see(printer, "the printer can't be reached")
+        // (isHittable said no at every place of the page, twice, run 52296160020: a finger on its middle tells whether he can press it)
+        app.bringIntoPage(printer, "Smart home", "the printer can't be reached", byPlace: true)
         shot("settings-light")
-        printer.tap()
+        app.pressPlace(printer)
         let its = app.navigationBars["3D printer"].firstMatch
         XCTAssertTrue(its.waitForExistence(timeout: 10), "the printer's page didn't open")
         its.buttons["BackButton"].firstMatch.tap()
