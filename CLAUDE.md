@@ -6,12 +6,12 @@ Short on purpose: it loads into every session and every subagent. The iPad and i
 
 - `Packages/NexusCore/` holds the logic without UI; its `Rust/` is the laptop's Rust core as a built library (`tools/rust-core/`). UI tests: one class per area, `…PhoneTests` for the iPhone.
 - `README.md`: what each screen does and how building works (grep it, it is long). `docs/ci-lessons.md`: every past CI failure.
-- Big generated files never to read: the `*Golden.swift` tests, `Resources/` HTML tools and `richcore.js`, the `.xcframework`.
+- Big generated files never to read: the `*Golden.swift` tests, `Resources/` HTML tools, `Packages/NexusCore/Sources/NexusCore/Resources/richcore.js`, the `.xcframework`.
 
 ## Rules
 
 - Branch off `main`, commit each step, push your branch; a PR to `main` merges with his OK: his standing OK covers the iPad merge trains (merged when green), otherwise a "ship it" in the thread. Either way, first show screenshots of every visible change (from CI's UI tests).
-- No Swift compiler for the app in the cloud: `sh tools/swift-check/check.sh --get` parses every file and type-checks NexusCore in under a minute; GitHub's Mac CI does the rest (`build.yml`, `ui-check.yml`). A branch push only compiles the app; the merge train runs the UI tests. For your own UI tests or screenshots put `[ui]` or `[ui-only: XTests]` in the push's last commit message. Mac jobs are scarce: push in batches, and before each push go through the "Before you push" checklist at the top of `docs/ci-lessons.md`. Every CI failure gets its cause and fix added there.
+- No Swift compiler for the app in the cloud: `sh tools/swift-check/check.sh --get` parses every file and type-checks NexusCore in under a minute; GitHub's Mac CI does the rest (`build.yml`, `ui-check.yml`). A push to a `claude/**` branch (no other branch name) only compiles the app; the merge train runs the UI tests. For your own UI tests or screenshots put `[ui]` or `[ui-only: XTests]` in the push's last commit message. Mac jobs are scarce: push in batches, and before each push read "Every push" and the groups your change touches in the "Before you push" checklist at the top of `docs/ci-lessons.md`. Every CI failure gets its cause and fix added in the sections below it.
 - Wait for CI with `subscribe_pr_activity` on the PR (one event when a run ends), not timed check-ins: each look re-reads the whole thread (Dec 17, token cuts).
 - A UI test file starts with a `// covers:` line (`tools/ui-pick/`): a run takes only the UI tests for what changed.
 - Rules both apps implement live in nexus `dev/shared/`; the copy here is `Packages/NexusCore/Tests/NexusCoreTests/Fixtures/shared` (`sh tools/shared-cases/copy.sh ../nexus`). After changing nexus `core/`: `sh tools/rust-core/test.sh ../nexus`.

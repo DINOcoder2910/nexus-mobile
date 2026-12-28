@@ -28,6 +28,8 @@ grep "$at" "$out/parse.txt" || true
 [ $bad = 0 ] && echo "every Swift file parses"
 python3 tools/swift-check/twice.py || bad=1
 python3 tools/swift-check/prose.py || bad=1
+# the checklist every thread reads before a push stays short (docs/ci-lessons.md)
+python3 tools/swift-check/checklist.py || bad=1
 [ "$1" = "--parse" ] && exit $bad
 
 # NexusCore with empty stand-ins for Apple's modules. What a file that imports one of them says is left out, since the stand-in lacks
