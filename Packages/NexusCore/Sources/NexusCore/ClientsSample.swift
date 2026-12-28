@@ -35,6 +35,33 @@ public enum ClientsSample {
     /// The pictures the talk refers to, as paths in the data folder, for the app to draw.
     public static func pictures(now: Date, builds: Bool = false) -> [String] { made(now, builds).pictures }
 
+    /// Northgate's own project, as the laptop would have it (`client: northgate`): where it stands, three tasks, two log entries, its
+    /// brief and a decision. Nothing in it is due or planned near `today`, so no other page of the sample changes.
+    public static func project(today: String) -> [String: String] {
+        let folder = "projects/\(client)", ago = { (n: Int) in Days.add(today, -n) }
+        return [
+            "\(folder)/workstream.yaml": "id: \(client)\nname: Northgate\nkind: project\ncolor: blue\nclient: \(client)\nstatus: active\nstage: building\ngoal: Every branch orders from one app\nnext: Orders to Excel\nnext_due: \(Days.add(today, 20))\n",
+            "\(folder)/tasks.yaml": """
+                tasks:
+                  - id: ngt1
+                    title: Ask which columns the Excel file needs
+                    due: \(Days.add(today, 16))
+                    status: todo
+                  - id: ngt2
+                    title: Show Ravi the bigger text
+                    due: \(Days.add(today, 18))
+                    status: todo
+                  - id: ngt3
+                    title: Write the price for the second app
+                    status: todo
+
+                """,
+            "\(folder)/notes.md": "# Northgate\n\n## What it is\n\nOne app for the branches' orders, on Mac and Windows.\n\n## Still open\n\n- Who may see every branch\n\n## Decisions\n\n- \(ago(6)) The branch's own total comes first, because each branch only checks its own.\n",
+            "\(folder)/\(ago(2)) Call with Asha.md": "*progress · you*\n\nShe wants the orders in Excel once a week.\n",
+            "\(folder)/\(ago(9)) First version sent.md": "*progress · Northgate Claude*\n\nMac and Windows, to both of them.\n",
+        ]
+    }
+
     private static func made(_ now: Date, _ coDevelopers: Bool) -> (files: [String: String], pictures: [String]) {
         let base = "\(Clients.folder)/\(client)"
         func at(_ minutes: Double) -> String { Clients.stamp(now.addingTimeInterval(-minutes * 60), TimeZone(secondsFromGMT: 0) ?? .current) }
@@ -525,8 +552,6 @@ extension ClientsSample {
     public static let harbour = "harbour"
     /// The version that waits at Northgate.
     public static let readyVersion = "1.4.0"
-    /// Northgate's project in the sample.
-    public static let project = "northgate"
 
     /// Beside `files` (`-NexusTestClientsApp`): a version of Northgate's app that is ready, its project with two tasks, and Harbour Club,
     /// eight people with one who wrote. `today` and `tomorrow` are the days the tasks are planned on.
@@ -541,8 +566,8 @@ extension ClientsSample {
                       ("note", s("The total follows the branch, and statements open faster.")), ("files", .array([file("macos"), file("windows")])))
         var files: [String: String] = [
             "\(Clients.folder)/\(client)/ready.json": o(("format", .number(1)), ("at", at(20)), ("builds", .array([build])), ("making", .null), ("problem", .null)).text + "\n",
-            "projects/\(project)/workstream.yaml": "id: \(project)\nname: Northgate\nstatus: active\nclient: \(client)\ngoal: Orders and customers for every branch in one app\n",
-            "projects/\(project)/tasks.yaml": """
+            "projects/\(client)/workstream.yaml": "id: \(client)\nname: Northgate\nstatus: active\nclient: \(client)\ngoal: Orders and customers for every branch in one app\n",
+            "projects/\(client)/tasks.yaml": """
             tasks:
               - id: t-ng-excel
                 title: Add the Excel button

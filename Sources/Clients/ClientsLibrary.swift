@@ -32,7 +32,8 @@ struct ClientAppFacts: Equatable, Sendable {
     var ready: ClientReady?
     /// "6 screens, 2 shared parts", when the laptop has made a map
     var map: String?
-    var project: ClientProject?
+    /// what its project is for (ClientProject)
+    var goal: String?
 }
 
 /// The clients in the data folder, as the laptop writes them (`clients/`, NexusCore `Clients`), read once for the sidebar's count, Go, Home
@@ -97,13 +98,13 @@ final class ClientsLibrary {
         return (Clients.all(in: data), nil)
     }
 
-    /// Reads what an app's page needs: its open requests, a version that is ready, its map and its project.
+    /// Reads what an app's page needs: its open requests, a version that is ready, its map and its project's goal.
     func loadApp(_ id: String, _ store: NexusStore) async {
         guard let c = list?[id] else { return }
-        let (data, projects) = (store.folder, Array(store.snapshot.workstreams.values))
+        let data = store.folder, project = ClientProject.of(c, in: store.snapshot)?.folder
         let got = await Task.detached(priority: .userInitiated) {
             ClientAppFacts(asks: Clients.requests(of: id, in: data)?.openFirst ?? [], ready: Clients.ready(of: id, in: data),
-                           map: Clients.map(of: id, in: data)?.words, project: Clients.project(of: c, among: projects, in: data))
+                           map: Clients.map(of: id, in: data)?.words, goal: project.flatMap { DataFolder.text(data, $0 + "/workstream.yaml") }.flatMap { Projects.standing($0).goal })
         }.value
         if !Task.isCancelled, apps[id] != got { apps[id] = got }
     }

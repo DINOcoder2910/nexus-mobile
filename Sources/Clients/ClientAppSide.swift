@@ -16,7 +16,11 @@ struct ClientAppSide: View {
             VStack(alignment: .leading, spacing: space.partGap) {
                 updates(c)
                 runs(c)
-                if let p = lib.apps[client]?.project { next(p) }
+                if let w = ClientProject.of(c, in: store.snapshot) {
+                    next(w)
+                } else if store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                    start(c)
+                }
                 pages(c)
             }
         }
@@ -56,7 +60,7 @@ struct ClientAppSide: View {
 
     // MARK: its project
 
-    @ViewBuilder private func next(_ p: ClientProject) -> some View {
+    @ViewBuilder private func next(_ p: Workstream) -> some View {
         let tasks = Clients.next(p.id, from: store.planning.open)
         let asked = store.snapshot.tasks.values.filter { $0.isQuestion && !$0.done && !$0.someday && $0.workstream == p.id }.count
         if !tasks.isEmpty || asked > 0 {
@@ -79,6 +83,19 @@ struct ClientAppSide: View {
                 }
             }
         }
+    }
+
+    /// No project yet: one quiet row starts it, with Undo on the bar.
+    private func start(_ c: Client) -> some View {
+        Button { store.startProject(for: c) } label: {
+            Label("Keep next steps, notes and files here", systemImage: "plus")
+                .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Starts a project for this client")
+        .accessibilityIdentifier("client-project-start")
     }
 
     // MARK: its other pages

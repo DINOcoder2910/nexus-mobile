@@ -221,6 +221,47 @@ class ClientsTests: XCTestCase {
         reachClear(e, x: x)
     }
 
+    /// Its own project beside its page: a task ticked there, and the project's own page.
+    func testItsProject() {
+        launch(dark: false)
+        openClients()
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        let task = app.staticTexts["Ask which columns the Excel file needs"].firstMatch
+        reachInSide(task)
+        XCTAssertTrue(task.exists, "the project's task isn't beside its page")
+        XCTAssertFalse(button("client-project-start").exists, "it offers to start a project it has")
+        shot("20-its-project")
+        let close = button("page-side-close")
+        if close.exists { close.tap() }
+        let opens = button("client-project-page")
+        for _ in 0..<8 where !(opens.exists && opens.isHittable) { page(up: false) }
+        opens.tap()
+        XCTAssertTrue(piece("project-standing").waitForExistence(timeout: 12), "the project's page didn't open")
+        shot("23-project-page")
+    }
+
+    /// A client without a project: one quiet row starts it.
+    func testStartingItsProject() {
+        launch(dark: true, ["-NexusTestClientsNoProject"])
+        openClients()
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        XCTAssertFalse(button("client-project-page").exists, "it has a project already")
+        let start = button("client-project-start")
+        reachInSide(start)
+        XCTAssertTrue(start.exists, "no row to start its project")
+        shot("25-no-project")
+        start.tap()
+        XCTAssertTrue(start.waitForNonExistence(timeout: 12), "the project didn't start")
+        let close = button("page-side-close")
+        if close.exists { close.tap() }
+        let opens = button("client-project-page")
+        for _ in 0..<8 where !opens.exists { page(up: false) }
+        XCTAssertTrue(opens.waitForExistence(timeout: 8), "its page doesn't lead to the project")
+        shot("26-started")
+    }
+
     /// The map of the app: a card for each screen, a piece opened, the shared parts, and a screen's open request.
     func testTheMap() {
         launch(dark: false, ["-NexusTestClientsTry", "-NexusTestClientsBoard"])

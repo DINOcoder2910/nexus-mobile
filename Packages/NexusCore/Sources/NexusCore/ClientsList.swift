@@ -173,35 +173,9 @@ extension Clients {
 
     // MARK: its project
 
-    /// Which project is a client's own (nexus dev/shared/client-project.json): the one under projects/ whose workstream.yaml says
-    /// `client: <id>`, the first by id when several do, else the one named as the client is that says no client of its own.
-    public static func project(of client: String, named name: String, in projects: [(id: String, name: String, folder: String, client: String?)]) -> String? {
-        func plain(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-        let here = projects.filter { $0.folder.hasPrefix("projects/") }
-        if let says = here.filter({ $0.client == client }).map(\.id).min() { return says }
-        return here.filter { $0.client == nil && plain($0.name) == plain(name) }.map(\.id).min()
-    }
-
-    /// The same from the folder, with the project's goal; `projects` are the snapshot's workstreams.
-    public static func project(of client: Client, among projects: [Workstream], in data: URL) -> ClientProject? {
-        var goals: [String: String] = [:]
-        let read = projects.filter { $0.folder.hasPrefix("projects/") }.map { w -> (id: String, name: String, folder: String, client: String?) in
-            let text = (try? String(contentsOf: data.appendingPathComponent(w.folder + "/workstream.yaml"), encoding: .utf8)) ?? ""
-            goals[w.id] = Projects.standing(text).goal
-            let says = (try? YamlValue.document(text))?["client"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return (id: w.id, name: w.name, folder: w.folder, client: says.flatMap { $0.isEmpty ? nil : $0 })
-        }
-        return project(of: client.id, named: client.name, in: read).map { ClientProject(id: $0, goal: goals[$0]) }
-    }
-
     /// The next tasks of its project, the soonest first.
     public static func next(_ project: String, from open: [NexusTask], most: Int = 4) -> [NexusTask] {
         func when(_ t: NexusTask) -> String { [t.plannedDays.min(), t.due].compactMap { $0 }.min() ?? "9999" }
         return Array(open.filter { $0.shows(in: project) && !$0.isQuestion }.sorted { (when($0), $0.order) < (when($1), $1.order) }.prefix(most))
     }
-}
-
-public struct ClientProject: Equatable, Sendable {
-    public var id: String
-    public var goal: String?
 }

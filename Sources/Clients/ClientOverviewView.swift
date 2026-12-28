@@ -24,7 +24,7 @@ struct ClientOverviewView: View {
             if let c = lib.list?[client] {
                 let facts = lib.apps[client]
                 VStack(alignment: .leading, spacing: space.partGap) {
-                    head(c, facts?.project)
+                    head(c, ClientProject.of(c, in: store.snapshot), facts?.goal)
                     if let ready = facts?.ready { ClientReadyCard(client: c, ready: ready) }
                     requests(c, facts?.asks ?? [])
                     people(c)
@@ -51,31 +51,31 @@ struct ClientOverviewView: View {
 
     // MARK: its name
 
-    private func head(_ c: Client, _ project: ClientProject?) -> some View {
+    private func head(_ c: Client, _ project: Workstream?, _ goal: String?) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 12) {
-                name(c, project).frame(minWidth: 240, alignment: .leading)
+                name(c, goal).frame(minWidth: 240, alignment: .leading)
                 Spacer(minLength: 8)
                 HStack(spacing: 8) { buttons(project) }.fixedSize()
             }
             VStack(alignment: .leading, spacing: 12) {
-                name(c, project)
+                name(c, goal)
                 if project != nil || side.place == .button { HStack(spacing: 8) { buttons(project) } }
             }
         }
     }
 
-    private func name(_ c: Client, _ project: ClientProject?) -> some View {
+    private func name(_ c: Client, _ goal: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(c.name).font(.nx(.title2, .bold)).foregroundStyle(Kit.ink)
-            Text(project?.goal ?? c.appName).font(.nx(.subheadline)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+            Text(goal ?? c.appName).font(.nx(.subheadline)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("client-overview")
     }
 
-    @ViewBuilder private func buttons(_ project: ClientProject?) -> some View {
+    @ViewBuilder private func buttons(_ project: Workstream?) -> some View {
         if let project {
             Button { WindowRouter.shared.live = .tab(project.id, .overview) } label: { Label("Its project page", systemImage: "folder").frame(minHeight: 30) }
                 .softButton()

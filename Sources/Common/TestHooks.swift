@@ -1389,8 +1389,12 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsTry") {
             files.merge(ClientsSample.tryoutFiles(now: now)) { _, b in b }
         }
+        // Northgate's own project; `-NexusTestClientsNoProject`: none yet
+        try? fm.removeItem(at: store.folder.appendingPathComponent("projects/" + ClientsSample.client))
+        if !ProcessInfo.processInfo.arguments.contains("-NexusTestClientsNoProject"), !ProcessInfo.processInfo.arguments.contains("-NexusTestClientsApp") {
+            files.merge(ClientsSample.project(today: store.today)) { a, _ in a }
+        }
         // `-NexusTestClientsApp`: a version that is ready, Northgate's project with two tasks, and an app with eight people
-        try? fm.removeItem(at: store.folder.appendingPathComponent("projects/" + ClientsSample.project))
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsApp") {
             files.merge(ClientsSample.appFiles(now: now, today: store.today, tomorrow: Days.add(store.today, 1))) { _, b in b }
         }

@@ -130,20 +130,6 @@ final class ClientsListTests: XCTestCase {
         XCTAssertEqual(ClientReady.words([.windows, .macos]), "Mac and Windows")
     }
 
-    // MARK: its project
-
-    func testWhichProjectIsItsOwn() throws {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil)).appendingPathComponent("shared/client-project.json")
-        let all = try JSONValue.parse(String(contentsOf: url, encoding: .utf8))
-        let (id, name) = (all["client"]?["id"]?.string ?? "", all["client"]?["name"]?.string ?? "")
-        let cases = try XCTUnwrap(all["cases"]?.array)
-        XCTAssertFalse(cases.isEmpty)
-        for c in cases {
-            let ps = (c["projects"]?.array ?? []).map { p in (id: p["id"]?.string ?? "", name: p["name"]?.string ?? "", folder: p["folder"]?.string ?? "", client: p["client"]?.string) }
-            XCTAssertEqual(Clients.project(of: id, named: name, in: ps), c["gives"]?.string, c["name"]?.string ?? "")
-        }
-    }
-
     func testTheSampleHasAllOfIt() throws {
         for (path, text) in ClientsSample.files(now: now).merging(ClientsSample.appFiles(now: now, today: "2026-03-05", tomorrow: "2026-03-06"), uniquingKeysWith: { _, b in b }) { try put(path, text) }
         let list = Clients.all(in: data)
@@ -151,8 +137,12 @@ final class ClientsListTests: XCTestCase {
         XCTAssertEqual(Clients.ready(of: north.id, in: data)?.waiting(at: north)?.build.version, ClientsSample.readyVersion)
         XCTAssertEqual(harbour.fact, "8 people")
         XCTAssertEqual(harbour.listed(everyone: false, picked: nil).people.map(\.id), ["omar", "zara", "hamid", "mila-h"])
-        let w = Workstream(id: "northgate", name: "Northgate", kind: nil, color: nil, status: "active", aliases: [], folder: "projects/northgate", group: "projects")
-        XCTAssertEqual(Clients.project(of: north, among: [w], in: data), ClientProject(id: "northgate", goal: "Orders and customers for every branch in one app"))
+        try put("nexus.yaml", "nexus: 2\n")
+        let snap = DataFolder.load(data)
+        let w = try XCTUnwrap(ClientProject.of(north, in: snap))
+        XCTAssertEqual(w.id, "northgate")
+        XCTAssertEqual(Projects.standing(DataFolder.text(data, w.folder + "/workstream.yaml") ?? "").goal, "Orders and customers for every branch in one app")
+        XCTAssertEqual(Clients.next(w.id, from: Array(snap.tasks.values)).map(\.id), ["t-ng-excel", "t-ng-columns"])
         let first = try XCTUnwrap(Clients.requests(of: north.id, in: data)).openFirst
         XCTAssertLessThanOrEqual(first.count, 5)
         XCTAssertTrue(first.allSatisfy { $0.state != .sent && $0.state != .closed })

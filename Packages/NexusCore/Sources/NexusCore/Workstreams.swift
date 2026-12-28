@@ -82,11 +82,12 @@ public enum WorkstreamText {
     }
 
     /// A new workstream.yaml: id, name, then kind, colour and aliases when given, and `status: active`.
-    public static func manifest(id: String, name: String, kind: String? = nil, color: String? = nil, aliases: [String] = []) -> String {
+    public static func manifest(id: String, name: String, kind: String? = nil, color: String? = nil, aliases: [String] = [], client: String? = nil) -> String {
         var l = ["id: \(scalar(id))", "name: \(scalar(name))"]
         if let kind, !kind.isEmpty { l.append("kind: \(scalar(kind))") }
         if let color, !color.isEmpty { l.append("color: \(scalar(color))") }
         if !aliases.isEmpty { l.append("aliases: [\(aliases.map(scalar).joined(separator: ", "))]") }
+        if let client, !client.isEmpty { l.append("client: \(scalar(client))") }
         l.append("status: active")
         return l.joined(separator: "\n") + "\n"
     }
@@ -299,15 +300,28 @@ public struct WorkstreamEditor {
     /// The id and folder are the slug of the name, unique among the workstream ids and the group's folders. Returns its id.
     public func create(group: String, name: String, in s: Snapshot) throws -> (Change, String) {
         try writable(s)
+        guard s.groups.contains(where: { $0.id == group }) else { throw Failure.cannot("Choose a group for it.") }
+        return try make(group: group, name: name, in: s)
+    }
+
+    /// A client's own project (ClientProject): `projects/<slug>/workstream.yaml` with `client: <its id>`, named as the client is. One it
+    /// already has is never doubled.
+    public func createProject(client id: String, named name: String, in s: Snapshot) throws -> (Change, String) {
+        if let has = ClientProject.of(client: id, named: name, in: Array(s.workstreams.values)) { throw Failure.cannot("\(name) already has a project, \(has.name).") }
+        let kind = s.groups.first { $0.id == ClientProject.group }?.kind
+        return try make(group: ClientProject.group, name: name, kind: kind == "project" ? nil : "project", client: id, in: s)
+    }
+
+    private func make(group: String, name: String, kind: String? = nil, client: String? = nil, in s: Snapshot) throws -> (Change, String) {
+        try writable(s)
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw Failure.cannot("A workstream needs a name.") }
-        guard s.groups.contains(where: { $0.id == group }) else { throw Failure.cannot("Choose a group for it.") }
         let taken = Set(s.workstreams.keys.map { $0.lowercased() }).union(namesIn(group))
         let id = WorkstreamText.slugId(name, taken: taken)
         let folder = group + "/" + id
         if exists(folder) { throw Failure.cannot("\(folder) already exists.") }
         let rel = folder + "/workstream.yaml"
-        let text = WorkstreamText.manifest(id: id, name: name)
+        let text = WorkstreamText.manifest(id: id, name: name, kind: kind, client: client)
         try fm.createDirectory(at: url(folder), withIntermediateDirectories: true)
         try write(url(rel), text)
         var c = Change(file: rel, before: "", after: text, message: "Made \(name)")
