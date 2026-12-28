@@ -134,8 +134,10 @@ struct ProjectPage<Extras: View>: View {
 
     /// The scroll view the log is in: Log a step brings its box into sight as it takes the caret.
     private func toLog(@ViewBuilder _ content: () -> some View) -> some View {
-        ScrollViewReader { reader in
-            ScrollView { content() }
+        // (made here: the reader keeps its closure, and a builder that isn't @escaping can't go in one)
+        let inside = content()
+        return ScrollViewReader { reader in
+            ScrollView { inside }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: model.writeStep, initial: true) { _, on in
                     if on { withAnimation(Kit.spring) { reader.scrollTo("log", anchor: .top) } }
