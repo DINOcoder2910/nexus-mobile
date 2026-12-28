@@ -1,4 +1,4 @@
-// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
+// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary,ClientPersonView,ClientPersonSide}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsPersonSide,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
 import XCTest
 
 /// Clients as redrawn on the iPhone (Dec 28 2026): the list, and an app's page with its side's content under it. ClientsLayoutTests is its
@@ -86,6 +86,36 @@ final class ClientsLayoutPhoneTests: XCTestCase {
         box.typeText("zzzz")
         XCTAssertTrue(app.el("clients-find-none").waitForExistence(timeout: 8), "it doesn't say that nothing matches")
         tableShot("clients-phone-find-none-light")
+    }
+
+    /// Asha's chat: her drafts over the reply box with the talk in sight above them, and what stands beside it.
+    func testAPersonsPage() {
+        open(["-NexusTestDark"])
+        aPerson("asha")
+        let drafts = app.el("client-drafts"), reply = app.el("client-reply")
+        XCTAssertTrue(drafts.waitForExistence(timeout: 12), "no drafts over the reply box")
+        XCTAssertLessThanOrEqual(drafts.frame.maxY, reply.frame.minY + 1, "the drafts aren't over the reply box")
+        XCTAssertGreaterThan(app.el("client-talk").frame.height, 100, "the drafts leave no room for the talk")
+        XCTAssertFalse(app.buttons["client-draft-send"].firstMatch.exists, "an unpaired device has a Send that can't work")
+        tableShot("clients-phone-person-chat-dark")
+        app.buttons["client-computers"].firstMatch.tap()
+        XCTAssertTrue(app.el("client-computer").waitForExistence(timeout: 8), "her computer isn't there")
+        XCTAssertTrue(app.el("client-computer").label.contains("Opens in 1.1 seconds, no errors."), app.el("client-computer").label)
+        XCTAssertTrue(app.buttons["client-person-asked"].firstMatch.exists, "no way to all she asked for")
+        XCTAssertTrue(app.buttons["client-person-ask"].firstMatch.exists, "what she asked for isn't there")
+        XCTAssertTrue(app.el("client-person-used").exists, "how far she is in her course isn't there")
+        tableShot("clients-phone-person-side-dark")
+        app.buttons["client-person-asked"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["client-computers-done"].firstMatch.waitForNonExistence(timeout: 8), "the sheet stayed over her requests")
+        XCTAssertTrue(app.el("client-talk").waitForNonExistence(timeout: 8), "her requests didn't open")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.el("client-talk").waitForExistence(timeout: 8), "Back didn't bring the chat")
+    }
+
+    private func aPerson(_ id: String) {
+        let row = app.buttons["client-person-\(id)"].firstMatch
+        drag(until: row)
+        row.tap()
     }
 
     func testCompactAndLight() {

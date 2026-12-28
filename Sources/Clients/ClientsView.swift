@@ -337,7 +337,7 @@ struct ClientPageSide: View {
 
     static func has(_ p: ClientPage) -> Bool {
         switch p {
-        case .overview, .going: return true
+        case .overview, .person, .going: return true
         default: return false
         }
     }
@@ -346,6 +346,7 @@ struct ClientPageSide: View {
         switch page {
         case .overview(let c): ClientAppSide(client: c, show: go)
         case .going(let c): ClientGoingColumn(client: c, state: going, over: over, open: go)
+        case .person(let c, let who): ClientPersonSide(client: c, person: who, show: go)
         default: EmptyView()
         }
     }

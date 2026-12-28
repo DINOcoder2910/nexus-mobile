@@ -1,4 +1,4 @@
-// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
+// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary,ClientPersonView,ClientPersonSide}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsPersonSide,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
 import XCTest
 
 /// Clients as redrawn on the iPad (Dec 28 2026): the list, an app's page and its side, and how they fold. With a version that is ready,
@@ -50,6 +50,50 @@ final class ClientsLayoutTests: XCTestCase {
         XCTAssertTrue(app.el("client-runs").exists, "it doesn't say how the app runs")
         XCTAssertTrue(app.staticTexts["Add the Excel button"].firstMatch.exists, "the project's next task isn't there")
         tableShot("clients-pad-app-side-dark")
+    }
+
+    /// Asha's chat: her drafts over the reply box with the talk in sight above them, and what stands beside it.
+    func testAPersonsPage() {
+        open(["-NexusTestDark"])
+        aPerson("asha")
+        let drafts = app.el("client-drafts"), reply = app.el("client-reply")
+        XCTAssertTrue(drafts.waitForExistence(timeout: 12), "no drafts over the reply box")
+        XCTAssertLessThanOrEqual(drafts.frame.maxY, reply.frame.minY + 1, "the drafts aren't over the reply box")
+        XCTAssertGreaterThan(app.el("client-talk").frame.height, 100, "the drafts leave no room for the talk")
+        XCTAssertFalse(app.buttons["client-draft-send"].firstMatch.exists, "an unpaired device has a Send that can't work")
+        tableShot("clients-pad-person-chat-dark")
+        showSide()
+        XCTAssertTrue(app.el("client-computer").waitForExistence(timeout: 8), "her computer isn't there")
+        XCTAssertTrue(app.el("client-computer").label.contains("Opens in 1.1 seconds, no errors."), app.el("client-computer").label)
+        XCTAssertTrue(app.buttons["client-person-asked"].firstMatch.exists, "no way to all she asked for")
+        XCTAssertTrue(app.buttons["client-person-ask"].firstMatch.exists, "what she asked for isn't there")
+        XCTAssertTrue(app.el("client-person-used").exists, "how far she is in her course isn't there")
+        tableShot("clients-pad-person-side-dark")
+        app.buttons["client-person-ask"].firstMatch.tap()
+        XCTAssertTrue(app.el("client-talk").waitForNonExistence(timeout: 10), "the request didn't open in the chat's place")
+    }
+
+    private func aPerson(_ id: String) {
+        let row = app.buttons["client-person-\(id)"].firstMatch
+        let x = app.buttons["client-name-harbour"].firstMatch.frame.midX / app.frame.width
+        for _ in 0..<6 where !(row.exists && row.frame.maxY < app.frame.height * 0.8) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.45)))
+        }
+        row.tap()
+    }
+
+    /// Ravi's update failed: the one thing that is amber. Upright, the side is behind Computers.
+    func testAPersonsPageUprightAndLight() {
+        open()
+        aPerson("ravi")
+        showSide()
+        XCTAssertTrue(app.el("client-computer").waitForExistence(timeout: 8), "his computer isn't there")
+        XCTAssertTrue(app.el("client-computer").label.contains("Couldn't install 1.3.0"), app.el("client-computer").label)
+        tableShot("clients-pad-person-failed-light")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        XCTAssertTrue(app.buttons["page-side-open"].firstMatch.waitForExistence(timeout: 8), "no Computers button")
+        tableShot("clients-pad-person-portrait-light")
     }
 
     func testEveryoneOpensInPlace() {
@@ -118,7 +162,12 @@ final class ClientsLayoutTests: XCTestCase {
         XCTAssertTrue(hit.label.contains("Asha") && hit.label.contains("counts every branch"), hit.label)
         tableShot("clients-pad-find-dark")
         hit.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The total here counts every branch'")).firstMatch.waitForExistence(timeout: 12), "her chat didn't open")
+        let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The total here counts every branch'")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 12), "her chat didn't open")
+        // the page goes there twice in its first half second
+        let talk = app.el("client-talk")
+        let there = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in talk.frame.contains(CGPoint(x: said.frame.midX, y: said.frame.midY)) }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [there], timeout: 8), .completed, "her chat isn't at the message: \(said.frame) in \(talk.frame)")
         tableShot("clients-pad-find-opened-dark")
         app.buttons["clients-find-clear"].firstMatch.tap()
         box.tap()
