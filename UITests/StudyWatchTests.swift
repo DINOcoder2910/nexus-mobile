@@ -1,8 +1,8 @@
-// covers: Sources/Time/{StudyWatchCard,TimeTracker,TimeViews}.swift, Resources/Tools/studywatch.html, NC/{StudyWatch,TimeLog}.swift
+// covers: Sources/Time/{StudyWatchCard,TimeTracker,TimeView,TimeTimerTab}.swift, Resources/Tools/studywatch.html, NC/{StudyWatch,TimeLog}.swift
 import XCTest
 import UIKit
 
-/// The study watch on the Time screen (Dec 26 2026, the laptop's own picture in a web view): it stands under the timer at its step, the
+/// The study watch on the Time screen (Dec 26 2026, the laptop's own picture in a web view): it stands beside the timer (under it on the iPhone) at its step, the
 /// page scrolls with a drag over it, a tap opens it over the screen, and a finished one offers another, with Undo. The picture itself is
 /// tested in nexus. Screenshots are "study-watch-…" (iPad) and "phone-study-watch-…" (iPhone).
 class StudyWatchPadTests: XCTestCase {
@@ -65,9 +65,12 @@ class StudyWatchPadTests: XCTestCase {
         // a drag over the picture scrolls the page
         let was = el("study-watch").frame.minY
         let middle = el("study-watch").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 160)))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -160)))
         sleep(1)
         XCTAssertGreaterThan(abs(el("study-watch").frame.minY - was), 40, "a drag over the watch didn't scroll the page")
+        // and back (beside the dial the watch begins at the page's top)
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 200)))
+        sleep(1)
         reveal("study-watch-open")
         app.buttons["study-watch-open"].firstMatch.tap()
         XCTAssertTrue(el("study-watch-full-ready").waitForExistence(timeout: 30), "the watch didn't open over the screen")

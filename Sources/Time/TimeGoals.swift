@@ -18,7 +18,7 @@ struct TimeGoals: View {
                     }
                 }
             } footer: {
-                Text("Time › This week shows each bar filling toward its goal. The laptop shows the same goals.")
+                Text("By class on the Timer tab shows each bar filling toward its goal. The laptop shows the same goals.")
             }
         }
         .refreshable { store.reload() }

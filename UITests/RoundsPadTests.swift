@@ -80,7 +80,7 @@ final class RoundsPadTests: XCTestCase {
         // Against the plan: today's estimated tasks with time spent against each estimate
         let plan = app.descendants(matching: .any)["time-plan-row"].firstMatch
         var tries = 0
-        while !plan.exists && tries < 8 { app.swipeUpBesideTheDial(); tries += 1 }
+        while !(plan.exists && plan.isHittable) && tries < 8 { app.swipeUpBesideTheDial(); tries += 1 }
         XCTAssertTrue(plan.exists, "no Against the plan rows for today's estimated tasks")
         shot("rounds-time-plan")
     }
@@ -89,11 +89,8 @@ final class RoundsPadTests: XCTestCase {
         let row = sidebarRow("Time")
         XCTAssertTrue(row.exists, "no Time row")
         row.tap()
-        let more = app.navigationBars.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the Time screen has no More menu")
-        more.tap()
-        let add = app.buttons["Add time…"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "More has no Add time…")
+        let add = app.buttons["time-add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "Time's bar has no Add time")
         add.tap()
         let chem = app.buttons["time-pick-ws-chemistry-hl"].firstMatch
         XCTAssertTrue(chem.waitForExistence(timeout: 10), "Add time doesn't offer the classes")
@@ -103,9 +100,7 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 10), "no session sheet after picking a class")
         save.tap()
         let ses = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Chemistry HL: study")).firstMatch
-        // the day's sessions sit below the dial and the week: swipe down to them, beside the dial (a swipe on its ring turns it)
-        var down = 0
-        while !ses.waitForExistence(timeout: 3) && down < 6 { app.swipeUpBesideTheDial(); down += 1 }
+        app.timeTab("Sessions")
         XCTAssertTrue(ses.waitForExistence(timeout: 10), "the class's time isn't a session of the day")
         shot("rounds-time-add-class")
     }
