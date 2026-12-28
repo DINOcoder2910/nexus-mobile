@@ -84,14 +84,26 @@ struct IdeasView: View {
 
     private var tabs: some View {
         Picker("Show", selection: $tab) {
-            Text("Asks").tag("ideas")
-            Text("Suggestions").tag("suggest")
-            Text("Brain").tag("brain")
-            Text("Map").tag("atlas")
+            ForEach(Self.tabNames, id: \.0) { Text($0.1).tag($0.0) }
         }
         .pickerStyle(.segmented)
         .accessibilityIdentifier("ideas.tabs")
     }
+
+    /// where the four don't fit (upright, or half the screen): the open one, with the others in its menu
+    private var tabMenu: some View {
+        Menu {
+            Picker("Show", selection: $tab) { ForEach(Self.tabNames, id: \.0) { Text($0.1).tag($0.0) } }
+        } label: {
+            HStack(spacing: 5) {
+                Text(Self.tabNames.first { $0.0 == tab }?.1 ?? "Asks").font(.nx(.headline, .semibold))
+                Image(systemName: "chevron.down").font(.nx(.caption2, .semibold))
+            }
+            .foregroundStyle(Kit.ink)
+        }
+        .accessibilityIdentifier("ideas.tabs")
+    }
+    private static let tabNames = [("ideas", "Asks"), ("suggest", "Suggestions"), ("brain", "Brain"), ("atlas", "Map")]
 
     @ToolbarContentBuilder private func bar(_ page: RoadmapPage) -> some ToolbarContent {
         if !slim {
@@ -99,23 +111,15 @@ struct IdeasView: View {
                 HStack(spacing: 14) {
                     // (beside the open sidebar the tabs, Find and View need all of it; the sidebar says where he is)
                     if width >= 1000 { Text("Roadmap").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink) }
-                    tabs.frame(width: 360)
+                    if width >= 760 { tabs.frame(width: 360) } else { tabMenu }
                 }
             }
         }
         if tab == "ideas" {
             ToolbarItem(placement: .topBarTrailing) { TableViewButton(spec: spec(page), rows: page.rows, slim: slim) }
-            if tidies {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { sheet = .tidy } label: { Label("Tidy up", systemImage: "sparkles").labelStyle(.titleAndIcon).font(.nx(.subheadline, .medium)) }
-                        .tint(Theme.claude)
-                        .accessibilityIdentifier("ideas-tidy")
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) { more(page) }
         }
     }
-    private var tidies: Bool { !slim && width >= 860 }
 
     private func more(_ page: RoadmapPage) -> some View {
         Menu {
@@ -124,7 +128,8 @@ struct IdeasView: View {
                     .disabled(model.sorting || model.error != nil)
                     .accessibilityIdentifier("ideas.sort")
             }
-            if !tidies { Button { sheet = .tidy } label: { Label("Tidy up", systemImage: "sparkles") }.accessibilityIdentifier("ideas-tidy") }
+            // (in the bar it was a second sparkle beside Claude's own, with no room for its name)
+            Button { sheet = .tidy } label: { Label("Tidy up", systemImage: "sparkles") }.accessibilityIdentifier("ideas-tidy")
             Button { sheet = .status } label: { Label("Project status", systemImage: "list.bullet.rectangle") }.accessibilityIdentifier("roadmap.status")
             Button { sheet = .new } label: { Label("What's new in each update", systemImage: "gift") }.accessibilityIdentifier("roadmap-whats-new")
         } label: { Image(systemName: "ellipsis") }
@@ -182,14 +187,14 @@ struct IdeasView: View {
                 .swipeActions(edge: .leading) { Button(r.x.done != nil ? "Not done" : "Done") { model.tick(r.x) }.tint(Theme.accent) }
                 .contextMenu { RoadmapMenu(model: model, x: r.x, rename: rename) }
         }
-        .onGeometryChange(for: RoadmapRowLine.Room.self) { $0.size.width < 480 ? .two : $0.size.width < 560 ? .one : .area } action: { room = $0 }
+        .onGeometryChange(for: RoadmapRowLine.Room.self) { $0.size.width < 480 ? .two : $0.size.width < 700 ? .one : .area } action: { room = $0 }
     }
 
     /// where his asks stand, in a line, while there is no side for it
     private func standing(_ page: RoadmapPage) -> some View {
         Button { panes.showRest = true } label: {
             HStack(spacing: 8) {
-                Text(page.line).font(.nx(.footnote)).lineLimit(1)
+                Text(page.short).font(.nx(.footnote)).lineLimit(1)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.nx(.caption2, .semibold))
             }

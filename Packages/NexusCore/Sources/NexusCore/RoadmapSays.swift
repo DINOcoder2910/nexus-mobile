@@ -102,6 +102,15 @@ extension Roadmap {
         }
     }
 
+    /// "21 open · 4 need you · 4 being built": countLine where there is room for a few words
+    public static func shortLine(_ stand: [Stand]) -> String {
+        func n(_ id: String) -> Int { stand.first { $0.id == id }?.count ?? 0 }
+        var bits = ["\(stand.reduce(0) { $0 + $1.count }) open"]
+        if n("needs") > 0 { bits.append(n("needs") == 1 ? "1 needs you" : "\(n("needs")) need you") }
+        if n("building") > 0 { bits.append("\(n("building")) being built") }
+        return bits.joined(separator: " · ")
+    }
+
     /// what shipped in the last two weeks, newest first
     public static func shippedLately(_ items: [Idea], today: String, most: Int = 5) -> [Idea] {
         let since = Days.add(today, -14)

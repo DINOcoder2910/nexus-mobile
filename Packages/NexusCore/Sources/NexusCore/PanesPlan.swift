@@ -49,8 +49,9 @@ public enum PanesPlan: Equatable, Sendable {
     /// `slim`: an iPhone, or a compact horizontal size class.
     public static func at(_ width: CGFloat, slim: Bool) -> PanesPlan {
         if slim { return .pushed }
-        guard width >= wide else { return .over(min(420, width)) }
-        let side = min(440, max(340, (width * 0.31).rounded()))
+        // (a sliver of list beside it would say nothing: then it takes the page)
+        guard width >= wide else { return .over(width < 420 + 200 ? width : 420) }
+        let side = min(440, max(360, (width * 0.31).rounded()))
         return .columns(left: width - side - leftWidth >= leastList ? leftWidth : nil, side: side)
     }
 }

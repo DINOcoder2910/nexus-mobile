@@ -235,7 +235,8 @@ struct Detail<Head: View, Content: View, Foot: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, space.colPad)
                 .padding(.top, 8)
-                .padding(.bottom, space.partGap)
+                // (the feedback button floats over an iPad page's corner: its last line scrolls clear of it)
+                .padding(.bottom, space.partGap + (hasFoot || Device.isPhone ? 0 : 56))
             }
             .modifier(DetailPageTitle(title: title, on: pushed))
             .id(id)
@@ -347,7 +348,7 @@ struct DetailFact {
 /// Facts about it, a name and a value a line; one with nothing to say is left out, and with none there is nothing here.
 struct DetailFacts: View {
     private let facts: [DetailFact]
-    @ScaledMetric(relativeTo: .subheadline) private var names: CGFloat = 96
+    @ScaledMetric(relativeTo: .subheadline) private var names: CGFloat = 92
     @Environment(\.dynamicTypeSize) private var type
 
     init(_ facts: [DetailFact]) { self.facts = facts.filter { $0.value != nil } }

@@ -83,7 +83,7 @@ struct DataTable<Row: Identifiable & Equatable, Top: View, Lead: View, Foot: Vie
     private func framed(_ state: TableState, _ got: TableMemo<Row>.Answer, _ look: TableLook, _ slim: Bool) -> some View {
         let closed = Set(look.shut)
         return SwiftUI.List {
-            top()
+            SwiftUI.Section { top() }.listSectionSeparator(.hidden)
             if let groups = got.shown.groups {
                 ForEach(groups) { g in
                     SwiftUI.Section {
@@ -261,12 +261,13 @@ struct FramedHeading: View {
                 line(nil)
             }
             .padding(.horizontal, space.colPad)
-            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: space.row - 12, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .textCase(nil)
-        .padding(.top, small ? 2 : space.partGap - 8)
+        // (a plain list leaves 22 points of its own over a heading)
+        .padding(.top, small ? 2 : 0)
         .accessibilityLabel("\(name) · \(count)")
         .accessibilityValue(shut ? "Closed" : "Open")
         .accessibilityAddTraits(.isHeader)

@@ -9,13 +9,14 @@ final class PanesPlanTests: XCTestCase {
 
     func testANarrowIPadComesOver() {
         XCTAssertEqual(PanesPlan.at(839, slim: false), .over(420))
-        XCTAssertEqual(PanesPlan.at(400, slim: false), .over(400), "never wider than the screen")
+        XCTAssertEqual(PanesPlan.at(620, slim: false), .over(420))
+        XCTAssertEqual(PanesPlan.at(545, slim: false), .over(545), "no sliver of the list left beside it")
     }
 
     func testAWideOneHasColumns() {
-        XCTAssertEqual(PanesPlan.at(840, slim: false), .columns(left: nil, side: 340), "no room for the left column beside a list that reads well")
-        XCTAssertEqual(PanesPlan.at(919, slim: false), .columns(left: nil, side: 340))
-        XCTAssertEqual(PanesPlan.at(920, slim: false), .columns(left: 260, side: 340))
+        XCTAssertEqual(PanesPlan.at(840, slim: false), .columns(left: nil, side: 360), "no room for the left column beside a list that reads well")
+        XCTAssertEqual(PanesPlan.at(939, slim: false), .columns(left: nil, side: 360))
+        XCTAssertEqual(PanesPlan.at(940, slim: false), .columns(left: 260, side: 360))
         XCTAssertEqual(PanesPlan.at(1200, slim: false), .columns(left: 260, side: 372))
         XCTAssertEqual(PanesPlan.at(1600, slim: false), .columns(left: 260, side: 440))
     }

@@ -47,7 +47,7 @@ struct RoadmapStands: View {
                 }
             }
             .padding(.horizontal, space.colPad)
-            .padding(.vertical, 16)
+            .padding(.top, 16).padding(.bottom, Device.isPhone ? 16 : 72)
         }
     }
 
@@ -118,6 +118,8 @@ struct RoadmapPage {
     var shipped: [Idea] = []
     /// "6 open asks: 1 waits on you, …"
     var line = ""
+    /// the same in the few words an iPhone has room for: "21 open · 4 need you · 4 being built"
+    var short = ""
     /// waiting to be sorted
     var new = 0
     var asks: Bool { !stands.isEmpty }
@@ -131,6 +133,7 @@ struct RoadmapPage {
         questions = rows.filter { $0.at == "needs" && Roadmap.status($0.x) == "waiting" && Roadmap.get($0.x, "waits") != nil }.map(\.x)
         shipped = Roadmap.shippedLately(items, today: today)
         line = Roadmap.countLine(items, today: today)
+        short = Roadmap.shortLine(stands)
         new = rows.filter { $0.at == "new" }.count
     }
 }

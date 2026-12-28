@@ -50,6 +50,7 @@ final class RoadmapSaysTests: XCTestCase {
                      idea("s1", ["status": "shipped"]) { $0.done = "2026-12-20" }, idea("s2", ["status": "shipped"]) { $0.done = "2026-12-27" },
                      idea("old", ["status": "shipped"]) { $0.done = "2026-12-01" }]
         XCTAssertEqual(Roadmap.stand(Roadmap.rows(items, today: today)).map { "\($0.name) \($0.count) \($0.first)" }, ["Needs you 2 w1", "Being built 1 b"])
+        XCTAssertEqual(Roadmap.shortLine(Roadmap.stand(Roadmap.rows(items, today: today))), "3 open · 2 need you · 1 being built")
         XCTAssertEqual(Roadmap.shippedLately(items, today: today).map(\.id), ["s2", "s1"])
         XCTAssertEqual(Roadmap.addedWords(idea("a", added: "2026-12-23") { $0.from = "iPhone" }, today: today), "By you · Wed 23 Dec · iPhone")
         XCTAssertEqual(Roadmap.addedWords(idea("a", ["ref": "x"], added: today), today: today), "By Claude · today")

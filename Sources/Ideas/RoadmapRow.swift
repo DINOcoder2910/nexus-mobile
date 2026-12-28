@@ -81,6 +81,7 @@ struct RoadmapTick: View {
 /// An ask or idea in the list: its mark, its name, the one fact that decides whether he opens it, its area where there is room, and how
 /// long since it was touched. Everything else about it is in RoadmapPicked.
 struct RoadmapRowLine: View {
+    /// a slim list; one with no room for the areas beside the names; a wide one
     enum Room { case two, one, area }
     let id: String
     let said: RoadmapSaid
@@ -96,7 +97,9 @@ struct RoadmapRowLine: View {
     @Environment(\.space) private var space
     @Environment(\.dynamicTypeSize) private var type
 
-    private var two: Bool { room == .two || type.isAccessibilitySize }
+    /// (between slim and wide what it asks him stands under the name: beside it there was no room for it, and the name was cut)
+    private var two: Bool { room == .two || type.isAccessibilitySize || (room == .one && said.note != nil) }
+    private var under: String? { room == .one ? nil : area }
     private var area: String? { busy ? "Claude is on it…" : areas ? said.area : nil }
     private var done: Bool { said.mark == "done" }
 
@@ -151,13 +154,13 @@ struct RoadmapRowLine: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 title.lineLimit(2).multilineTextAlignment(.leading)
-                if let note = said.note { fact(note) } else if let area { Text(area).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
+                if let note = said.note { fact(note) } else if let under { Text(under).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ago
         }
         .padding(.vertical, 8)
-        .frame(minHeight: said.note == nil && area == nil ? space.row : space.row2)
+        .frame(minHeight: said.note == nil && under == nil ? space.row : space.row2)
     }
 }
 
@@ -170,7 +173,9 @@ struct RoadmapAskBox: View {
 
     var body: some View {
         HStack(spacing: FramedLine.gap) {
-            Image(systemName: "plus").font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(width: FramedLine.mark).accessibilityHidden(true)
+            Image(systemName: "plus").font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(width: FramedLine.mark)
+                .padding(.bottom, 5) // (level with the field's words, which stand a little high in it)
+                .accessibilityHidden(true)
             WrittenField(text: $draft, placeholder: "Ask for something, or say what’s wrong…", id: "ideas.input", focus: $focus, onSubmit: add)
             if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button("Add", action: add)

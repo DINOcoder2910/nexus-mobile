@@ -70,8 +70,11 @@ final class TidyPadTests: XCTestCase {
         let side = app.buttons["sidebar-Ideas"].firstMatch
         XCTAssertTrue(side.waitForExistence(timeout: 20), "no Ideas in the sidebar")
         side.tap()
+        let more = app.buttons["ideas.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no ⋯ on Roadmap")
+        more.tap()
         let tidy = el("ideas-tidy")
-        XCTAssertTrue(tidy.waitForExistence(timeout: 15), "no Tidy up on Roadmap")
+        XCTAssertTrue(tidy.waitForExistence(timeout: 5), "no Tidy up under ⋯")
         tidy.tap()
         let twice = el("tidy-row-duplicate")
         XCTAssertTrue(twice.waitForExistence(timeout: 20), "Tidy up doesn't name the phone-remote ask twice")
