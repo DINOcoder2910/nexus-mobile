@@ -1,4 +1,4 @@
-// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientsLibrary}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
+// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
 import XCTest
 
 /// Clients as redrawn on the iPhone (Dec 28 2026): the list, and an app's page with its side's content under it. ClientsLayoutTests is its
@@ -50,6 +50,27 @@ final class ClientsLayoutPhoneTests: XCTestCase {
         XCTAssertTrue(app.el("client-access-ways").waitForExistence(timeout: 10) || app.el("client-access-ask").exists, "Invitations didn't open")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(access.waitForExistence(timeout: 8), "Back didn't bring the app's page")
+    }
+
+    func testFindAndBack() {
+        open()
+        let box = app.textFields["clients-find"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 8), "no box to find in")
+        box.tap()
+        box.typeText("every branch")
+        let hit = app.buttons["clients-hit"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "the message isn't found")
+        tableShot("clients-phone-find-light")
+        hit.tap()
+        XCTAssertTrue(hit.waitForNonExistence(timeout: 10), "her chat didn't open")
+        tableShot("clients-phone-find-opened-light")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(hit.waitForExistence(timeout: 8), "Back lost what was found")
+        app.buttons["clients-find-clear"].firstMatch.tap()
+        box.tap()
+        box.typeText("zzzz")
+        XCTAssertTrue(app.el("clients-find-none").waitForExistence(timeout: 8), "it doesn't say that nothing matches")
+        tableShot("clients-phone-find-none-light")
     }
 
     func testCompactAndLight() {

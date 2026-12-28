@@ -1,4 +1,4 @@
-// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientsLibrary}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
+// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
 import XCTest
 
 /// Clients as redrawn on the iPad (Dec 28 2026): the list, an app's page and its side, and how they fold. With a version that is ready,
@@ -94,6 +94,32 @@ final class ClientsLayoutTests: XCTestCase {
         XCTAssertTrue(app.el("client-overview").waitForNonExistence(timeout: 10), "Its project page didn't leave Clients")
         XCTAssertTrue(app.staticTexts["Northgate"].firstMatch.waitForExistence(timeout: 10), "the project's page didn't open")
         tableShot("clients-pad-project-light")
+    }
+
+    /// Find narrows the apps and people, finds messages in every chat, and says when there is nothing.
+    func testFind() {
+        open(["-NexusTestDark"])
+        let box = app.textFields["clients-find"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 8), "no box to find in")
+        box.tap()
+        box.typeText("omar")
+        XCTAssertTrue(app.buttons["client-name-northgate"].firstMatch.waitForNonExistence(timeout: 8), "an app nobody matches in stays")
+        XCTAssertTrue(app.buttons["client-person-omar"].firstMatch.exists, "Omar went from the list")
+        app.buttons["clients-find-clear"].firstMatch.tap()
+        box.tap()
+        box.typeText("EVERY branch")
+        let hit = app.buttons["clients-hit"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "the message isn't found")
+        XCTAssertTrue(hit.label.contains("Asha") && hit.label.contains("counts every branch"), hit.label)
+        tableShot("clients-pad-find-dark")
+        hit.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The total here counts every branch'")).firstMatch.waitForExistence(timeout: 12), "her chat didn't open")
+        tableShot("clients-pad-find-opened-dark")
+        app.buttons["clients-find-clear"].firstMatch.tap()
+        box.tap()
+        box.typeText("zzzz")
+        XCTAssertTrue(app.el("clients-find-none").waitForExistence(timeout: 8), "it doesn't say that nothing matches")
+        tableShot("clients-pad-find-none-dark")
     }
 
     func testCompact() {

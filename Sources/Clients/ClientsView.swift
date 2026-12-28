@@ -17,6 +17,7 @@ struct ClientsView: View {
     /// the apps whose people all show
     @State private var everyone: Set<String> = []
     @State private var sheet: Sheet?
+    @State private var find = ClientFindState()
 
     /// making an invitation or code at a client, or pairing this device
     private struct Sheet: Identifiable {
@@ -24,6 +25,9 @@ struct ClientsView: View {
         var item: ClientAccessItem
         var id: String { "\(client) \(item)" }
     }
+
+    /// looked for again when a sync brings something
+    private struct Looking: Hashable { var words: String, version: Int }
 
     private var slim: Bool { Device.isPhone || sizeClass == .compact }
 
@@ -50,6 +54,7 @@ struct ClientsView: View {
         .toolbar { bar }
         .sheet(item: $sheet) { ClientAccessSheet(client: $0.client, item: $0.item) }
         .task(id: store.snapshot.loadedAt) { await lib.load(store.folder); settle() }
+        .task(id: Looking(words: find.words, version: lib.version)) { await find.look(in: store.folder) }
         .onChange(of: lib.ask) { _, _ in settle() }
         .onChange(of: open) { _, _ in going.picked = nil }
         .onChange(of: panes.listStands) { _, _ in settle() }
@@ -122,30 +127,75 @@ struct ClientsView: View {
     // MARK: the list
 
     private var list: some View {
-        List(plain: true) {
+        VStack(spacing: 0) {
+            if !lib.clients.isEmpty { ClientFindBox(find: find) }
+            rows
+        }
+        .background(Kit.page)
+    }
+
+    private var rows: some View {
+        let words = find.words
+        let seen = Clients.narrowed(lib.clients, to: words)
+        return List(plain: true) {
             if let problem = lib.problem {
                 ProblemNote(what: "Your clients couldn't be read.", details: problem, action: { Task { await lib.load(store.folder) } }).bareRow()
             }
             if lib.list == nil && lib.problem == nil {
                 LoadingNote(what: "Reading your clients", rows: 3).bareRow()
             }
-            ForEach(lib.clients) { c in
-                row(.overview(client: c.id), on: open == .overview(client: c.id), "client-name-\(c.id)") { head(c) }
+            ForEach(seen) { one in
+                let c = one.client
+                row(.overview(client: c.id), on: open == .overview(client: c.id), "client-name-\(c.id)") { head(c, first: c.id == seen.first?.id) }
                     .accessibilityHint("Opens its page")
-                people(of: c)
-                pages(of: c)
+                if words.isEmpty {
+                    people(of: c)
+                    pages(of: c)
+                } else {
+                    ForEach(one.people) { p in personRow(p, of: c) }
+                }
             }
+            if !words.isEmpty { messages(words, nobody: seen.isEmpty) }
         }
         .listStyle(.plain)
+        .scrollDismissesKeyboard(.immediately)
         .refreshable { await lib.load(store.folder) }
+    }
+
+    /// the messages found in every chat, under the apps and people; the open page stays as it is until he presses one
+    @ViewBuilder private func messages(_ words: String, nobody: Bool) -> some View {
+        if let hits = find.hits, !hits.isEmpty {
+            Text("Messages").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                .padding(.top, nobody ? 0 : space.partGap)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("clients-hits")
+                .modifier(PickedRow(on: false))
+            ForEach(hits) { h in
+                Button {
+                    lib.jump = ClientChatJump(client: h.client, person: h.person, message: h.message)
+                    open = .person(client: h.client, person: h.person)
+                } label: { ClientHitRow(hit: h, name: lib.list?[h.client]?.people.first { $0.id == h.person }?.name ?? h.person, words: words) }
+                    .buttonStyle(.plain)
+                    .modifier(PickedRow(on: false))
+                    .accessibilityHint("Opens the chat at this message")
+                    .accessibilityIdentifier("clients-hit")
+            }
+        } else if nobody, words.count < 2 || find.hits != nil {
+            Text("Nobody and no message with “\(ClientDraft.line(find.text))”.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                .padding(.vertical, 12)
+                .accessibilityIdentifier("clients-find-none")
+                .modifier(PickedRow(on: false))
+        }
+    }
+
+    private func personRow(_ p: ClientPerson, of c: Client) -> some View {
+        row(.person(client: c.id, person: p.id), on: picked(in: c) == p.id, "client-person-\(p.id)") { person(p, of: c) }
     }
 
     @ViewBuilder private func people(of c: Client) -> some View {
         let all = everyone.contains(c.id)
         let shown = c.listed(everyone: all, picked: picked(in: c))
-        ForEach(shown.people) { p in
-            row(.person(client: c.id, person: p.id), on: picked(in: c) == p.id, "client-person-\(p.id)") { person(p, of: c) }
-        }
+        ForEach(shown.people) { p in personRow(p, of: c) }
         if let n = shown.more {
             Button { withAnimation(Kit.snap) { if all { everyone.remove(c.id) } else { everyone.insert(c.id) } } } label: {
                 line("person.2", all ? "Show fewer" : "Everyone") { if !all { Text("\(n)").font(.nx(.footnote)).monospacedDigit().foregroundStyle(Kit.muted) } }
@@ -209,7 +259,7 @@ struct ClientsView: View {
         return false
     }
 
-    private func head(_ c: Client) -> some View {
+    private func head(_ c: Client, first: Bool) -> some View {
         HStack(spacing: 12) {
             ClientTile(client: c)
             VStack(alignment: .leading, spacing: 1) {
@@ -219,8 +269,8 @@ struct ClientsView: View {
             Spacer(minLength: 4)
         }
         .frame(minHeight: space.row2)
-        // (air over an app sets it apart from the one before; the first has the bar over it)
-        .padding(.top, c.id == lib.clients.first?.id ? 0 : space.partGap)
+        // (air over an app sets it apart from the one before; the first has the box over it)
+        .padding(.top, first ? 0 : space.partGap)
         .contentShape(Rectangle())
     }
 
