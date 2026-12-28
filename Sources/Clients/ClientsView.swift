@@ -103,6 +103,12 @@ struct ClientsView: View {
                     .buttonStyle(.plain)
                     .modifier(PickedRow(on: beside && open == .updates(client: c.id)))
                     .accessibilityIdentifier("client-updates-\(c.id)")
+                if c.hasGoing {
+                    Button { open = .going(client: c.id) } label: { line("gauge.with.needle", "How it's going", nil) { EmptyView() } }
+                        .buttonStyle(.plain)
+                        .modifier(PickedRow(on: beside && open == .going(client: c.id)))
+                        .accessibilityIdentifier("client-going-\(c.id)")
+                }
             }
         }
         .listStyle(.plain)
@@ -222,6 +228,7 @@ struct ClientPageView: View {
         case .board(let c, let news): ClientBoardView(client: c, news: news, pushed: pushed, go: go)
         case .map(let c): ClientMapView(client: c, pushed: pushed, go: go)
         case .builds(let c, let who, let one): ClientBuildsView(client: c, person: who, first: one, pushed: pushed, go: go)
+        case .going(let c): ClientGoingView(client: c, pushed: pushed, go: go)
         }
     }
 }

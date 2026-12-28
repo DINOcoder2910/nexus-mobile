@@ -1359,12 +1359,12 @@ enum TestHooks {
     static var clientsHub: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestClients") }
     @MainActor private static var clientsHubAsked = false
     /// `-NexusTestHubAway`: the G14 can't be reached the first time.
-    @MainActor static func clientsHubAnswer(_ route: String) throws -> JSONValue {
+    @MainActor static func clientsHubAnswer(_ route: String, who: String? = nil) throws -> JSONValue {
         if !clientsHubAsked, ProcessInfo.processInfo.arguments.contains("-NexusTestHubAway") {
             clientsHubAsked = true
             throw HubAsk.Failure(kind: "unreachable", words: "away")
         }
-        return ClientsSample.hub(route, now: Date())
+        return ClientsSample.hub(route, who: who, now: Date())
     }
 
     /// `-NexusTestClients` (UITests/ClientsTests): sample data, with an invented client as the laptop writes one (NexusCore ClientsSample):

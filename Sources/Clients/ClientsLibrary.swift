@@ -14,12 +14,14 @@ enum ClientPage: Hashable, Identifiable {
     /// what each screen of its app is for
     case map(client: String)
     case builds(client: String, person: String?, open: String?)
+    /// how it is going for everyone on it (the Community)
+    case going(client: String)
 
     var id: Self { self }
 
     var client: String {
         switch self {
-        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _), .map(let c), .builds(let c, _, _): return c
+        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _), .map(let c), .builds(let c, _, _), .going(let c): return c
         }
     }
 }

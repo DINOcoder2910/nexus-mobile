@@ -27,28 +27,58 @@ enum ClientUse {
                 try? FileManager.default.removeItem(at: url)
                 return Answer()
             }
-            // (never with read=1: that marks their messages read)
-            let found = ClientActivity.kept(try await get("/v2/community/person", [("who", who)]))
+            let found = ClientActivity.kept(try await one(who))
             if !TestHooks.clientsHub {
                 try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? Data(found.text.utf8).write(to: url, options: .atomic)
             }
             return Answer(use: ClientActivity(hub: found))
         } catch {
-            let old = kept(page.client.id, page.person.id)
-            if (error as? HubAsk.Failure)?.kind == "nohub" { return Answer(use: old, problem: "Set up sync in Settings to see this") }
-            return Answer(use: old, problem: "Can't reach your G14 right now", again: true)
+            let old = kept(page.client.id, page.person.id), why = said(error)
+            return Answer(use: old, problem: why.problem, again: why.again)
         }
     }
 
+    /// Why the hub didn't answer, and whether asking once more can help.
+    static func said(_ error: Error) -> (problem: String, again: Bool) {
+        if (error as? HubAsk.Failure)?.kind == "nohub" { return ("Set up sync in Settings to see this", false) }
+        return ("Can't reach your G14 right now", true)
+    }
+
+    /// One of the hub's people in full, by the hub's name for them (never with read=1: that marks their messages read).
+    static func one(_ who: String) async throws -> JSONValue { try await get("/v2/community/person", [("who", who)]) }
+
+    // MARK: everyone (ClientGoingView)
+
+    /// What was kept of everyone last time, to show while the hub is asked.
+    static func keptEveryone() -> JSONValue? {
+        guard !TestHooks.clientsHub, let text = try? String(contentsOf: everyoneFile, encoding: .utf8) else { return nil }
+        return try? JSONValue.parse(text)
+    }
+
+    /// Everyone's reports, kept on this device as far as the page shows them.
+    static func everyone() async throws -> JSONValue {
+        let found = ClientGoing.kept(try await get("/v2/community"))
+        if !TestHooks.clientsHub {
+            let url = everyoneFile
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data(found.text.utf8).write(to: url, options: .atomic)
+        }
+        return found
+    }
+
+    /// (a person's has a dot between two names, so none is called this)
+    private static var everyoneFile: URL { folder.appendingPathComponent("everyone.json") }
+
     private static func get(_ route: String, _ query: [(String, String)] = []) async throws -> JSONValue {
-        if TestHooks.clientsHub { return try await TestHooks.clientsHubAnswer(route) }
+        if TestHooks.clientsHub { return try await TestHooks.clientsHubAnswer(route, who: query.first { $0.0 == "who" }?.1) }
         return try await HubAsk.call("GET", route, query: query, timeout: 15)
     }
 
     /// (both names are a folder's: small letters, digits and dashes)
-    private static func file(_ client: String, _ person: String) -> URL {
+    private static func file(_ client: String, _ person: String) -> URL { folder.appendingPathComponent("\(client).\(person).json") }
+    private static var folder: URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
-        return caches.appendingPathComponent("client-use", isDirectory: true).appendingPathComponent("\(client).\(person).json")
+        return caches.appendingPathComponent("client-use", isDirectory: true)
     }
 }
