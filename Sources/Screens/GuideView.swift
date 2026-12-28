@@ -32,6 +32,8 @@ struct GuideView: View {
     @State private var tab = Tab.features
     @State private var features = FeaturesModel()
     @State private var reader = GuideReader()
+    @State private var viewMap = ViewMapModel()
+    @State private var flowMap = FlowMapModel()
     @State private var whatsNew = false
     @State private var width: CGFloat = 0
 
@@ -50,10 +52,9 @@ struct GuideView: View {
                          toArea: { s in leaving { features.find = ""; features.device = ""; features.show(s); tab = .features } })
                     .modifier(GuideFind(words: $reader.find, prompt: "Find in the guide"))
             case .atlas: GuideAtlas()
-            // the two maps as they were, each with its own find and filters: their new layout (a Panes of their own) goes in their files,
-            // the find as GuideFind and the filter as a toolbar item there
-            case .viewMap: ViewMapView()
-            case .flowMap: FlowMapView()
+            // (these two bring their find and their filter's button themselves)
+            case .viewMap: ViewMapView(model: viewMap)
+            case .flowMap: FlowMapView(model: flowMap)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -84,9 +85,11 @@ struct GuideView: View {
 
     /// To another tab from what is picked: on the iPhone that is a page of the tab being left, and it has to be gone first.
     private func leaving(_ go: @escaping () -> Void) {
-        guard slim, features.picked != nil || reader.page != nil else { return go() }
+        guard slim, features.picked != nil || reader.page != nil || viewMap.picked != nil || flowMap.picked != nil else { return go() }
         features.picked = nil
         reader.page = nil
+        viewMap.picked = nil
+        flowMap.picked = nil
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(700))
             go()

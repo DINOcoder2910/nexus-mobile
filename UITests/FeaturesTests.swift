@@ -149,7 +149,7 @@ class FeaturesTests: XCTestCase {
         app.turnGuideTab("View map")
         XCTAssertTrue(app.el("vm-sum").waitForExistence(timeout: 10) || app.buttons["Picture"].firstMatch.exists, "the View map isn't in its tab")
         app.turnGuideTab("Flow map")
-        XCTAssertTrue(app.el("fm-device").waitForExistence(timeout: 10), "the Flow map isn't in its tab")
+        XCTAssertTrue(app.el("fm-view").waitForExistence(timeout: 10), "the Flow map isn't in its tab")
         tableShot(pre + "flow-map-hosted")
         app.buttons["guide-more"].firstMatch.tap()
         app.pickInMenu("guide-whatsnew")
