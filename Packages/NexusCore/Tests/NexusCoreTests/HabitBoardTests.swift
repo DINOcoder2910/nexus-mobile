@@ -60,11 +60,12 @@ final class HabitBoardTests: XCTestCase {
         XCTAssertEqual(HabitBoard.fraction(h[0]), 3.0 / 8.0, accuracy: 0.0001)
         XCTAssertEqual(HabitBoard.fraction(h[2]), 1)
         // the stay-off habit counts as kept, the rest day isn't due
-        XCTAssertEqual(HabitBoard.lede(b), "1 of 4 today · kept 1 of 7 times this week")
+        XCTAssertEqual(HabitBoard.stands(b), "1 of 4 done today, 1 of 7 this week")
+        XCTAssertEqual(HabitBoard.stands(b, week: false), "1 of 4 done today")
         XCTAssertEqual(HabitBoard.dur(60), "1h")
         XCTAssertEqual(HabitBoard.dur(0), "")
-        XCTAssertEqual(HabitBoard.lede(HabitBoard.Board(today: "2026-12-07", habits: [], nights: [], week: .init())),
-                       "A few small things, every day or a few times a week. Nothing here nags you.")
+        XCTAssertEqual(HabitBoard.weekWords(.init(id: "a", name: "A", weekDone: 5, weekDue: 7)), "5 of 7")
+        XCTAssertEqual(HabitBoard.weekWords(.init(id: "a", name: "A", perWeek: true, weekDone: 1, weekPer: 3, weekDue: 7)), "1 of 3")
     }
 
     /// one press, as the laptop's: a yes/no flips, a count goes up one, minutes ask, sleep and study come from elsewhere

@@ -148,7 +148,7 @@ public enum HabitWeeks {
         public init(table: Bool, perPage: Int) { self.table = table; self.perPage = perPage }
     }
     public static func shape(width: Double, bigText: Bool = false) -> Shape {
-        Shape(table: width >= 640 && !bigText, perPage: width >= 500 ? count : count / 2)
+        Shape(table: width >= 640 && !bigText, perPage: width >= 440 ? count : count / 2)
     }
 
     /// Where a day stands on a strip `width` wide holding `weeks` weeks: its left edge and its width. Weeks stand a little apart.

@@ -99,8 +99,8 @@ class CompactTests: XCTestCase {
         finger("drop-choose")
         open("habits", ["-NexusTestHabits"], until: "habits-today")
         shot("habits")
-        // (three parts under one another on the iPhone, two rows of them on the iPad)
-        low("habits-today", phone ? 610 : 370)
+        // (three parts under one another on the iPhone, a hairline between, since the layout of Dec 28)
+        low("habits-today", phone ? 660 : 370)
         finger("habit-press-water")
     }
 
