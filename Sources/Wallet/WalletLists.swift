@@ -121,6 +121,8 @@ struct WalletDoor: View {
 /// The lists behind the front page.
 enum WalletListing: String, Hashable, Identifiable {
     case passwords, keys, notes, past, old, removed
+    /// changed on this device under older locks (WalletModel.before)
+    case before
     var id: String { rawValue }
     var name: String {
         switch self {
@@ -130,6 +132,7 @@ enum WalletListing: String, Hashable, Identifiable {
         case .past: return "Past trips"
         case .old: return "Old ones"
         case .removed: return "Recently removed"
+        case .before: return "From before the new locks"
         }
     }
     var icon: String {
@@ -140,6 +143,7 @@ enum WalletListing: String, Hashable, Identifiable {
         case .past: return "suitcase"
         case .old: return "archivebox"
         case .removed: return "trash"
+        case .before: return "clock.arrow.circlepath"
         }
     }
     func rows(_ s: WalletShelves) -> [WalletRow] {
@@ -151,6 +155,8 @@ enum WalletListing: String, Hashable, Identifiable {
         case .past: return s.pastTrips.flatMap(\.rows)
         case .old: return s.old
         case .removed: return s.removed
+        // (they aren't on any shelf: WalletBeforeRows)
+        case .before: return []
         }
     }
 }
@@ -164,7 +170,9 @@ struct WalletListingRows: View {
 
     var body: some View {
         let s = model.shelves()
-        if listing.rows(s).isEmpty {
+        if listing == .before {
+            WalletBeforeRows(picked: picked, open: open)
+        } else if listing.rows(s).isEmpty {
             EmptyNote(title: listing == .removed ? "Nothing removed" : "Nothing here", icon: listing.icon)
         } else {
             switch listing {
@@ -234,7 +242,7 @@ struct WalletMenu: View {
     private var isAway: Bool { row.shelf == .old || row.shelf == .past }
 
     var body: some View {
-        if model.isOpen {
+        if model.isOpen, WalletBefore.split(row.id) == nil {
             if isAway {
                 Button { bringBack() } label: { Label("Bring back", systemImage: "arrow.uturn.up") }.accessibilityIdentifier("wallet-do-back")
             } else {

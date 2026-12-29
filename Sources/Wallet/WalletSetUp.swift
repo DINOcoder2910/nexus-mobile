@@ -4,8 +4,6 @@ import SwiftUI
 /// The first Wallet, on an empty page: what it is, then the recovery key to write down, then one of its groups typed back.
 struct WalletSetUp: View {
     @State private var written = false
-    @State private var typed = ""
-    @FocusState private var typing: Bool
     private var model: WalletModel { .shared }
 
     var body: some View {
@@ -34,7 +32,6 @@ struct WalletSetUp: View {
     }
     private func begin() {
         written = false
-        typed = ""
         Task { await model.startMaking() }
     }
     private func point(_ icon: String, _ words: String) -> some View {
@@ -60,9 +57,23 @@ struct WalletSetUp: View {
     }
 
     private func check(_ group: Int) -> some View {
-        let name = ["first", "second", "third", "fourth", "fifth"][min(max(group, 0), 4)]
-        return VStack(alignment: .leading, spacing: 18) {
-            Text("Type the \(name) group").font(.nx(.title2, .bold)).foregroundStyle(Kit.ink)
+        WalletGroupCheck(group: group, action: "Make the Wallet", again: { model.problem = nil; written = false }) { await model.confirmKey($0) }
+    }
+}
+
+/// One group of the key, typed back from the paper.
+struct WalletGroupCheck: View {
+    let group: Int
+    let action: String
+    let again: () -> Void
+    let confirm: (String) async -> Void
+    @State private var typed = ""
+    @FocusState private var typing: Bool
+    private var model: WalletModel { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Type the \(["first", "second", "third", "fourth", "fifth"][min(max(group, 0), 4)]) group").font(.nx(.title2, .bold)).foregroundStyle(Kit.ink)
                 .accessibilityIdentifier("wallet-group-name")
                 .accessibilityValue("\(group + 1)")
             Text("From your paper, to be sure it is right.").font(.nx(.body)).foregroundStyle(Kit.muted)
@@ -70,22 +81,20 @@ struct WalletSetUp: View {
                 .textFieldStyle(.kit).font(.title3.monospaced())
                 .textInputAutocapitalization(.characters).autocorrectionDisabled()
                 .focused($typing)
-                .submitLabel(.done).onSubmit(confirm)
+                .submitLabel(.done).onSubmit(go)
                 .frame(maxWidth: 320)
                 .accessibilityIdentifier("wallet-group")
             if let p = model.problem { Text(p).font(.nx(.footnote)).foregroundStyle(Theme.late).accessibilityIdentifier("wallet-problem") }
             HStack(spacing: 10) {
-                Button("Make the Wallet", action: confirm).mainButton().disabled(typed.trimmingCharacters(in: .whitespaces).count < 5)
+                Button(action, action: go).mainButton().disabled(typed.trimmingCharacters(in: .whitespaces).count < 5)
                     .accessibilityIdentifier("wallet-make")
-                Button("Show it again") { model.problem = nil; written = false }.softButton().accessibilityIdentifier("wallet-key-again")
+                Button("Show it again", action: again).softButton().accessibilityIdentifier("wallet-key-again")
             }
             .controlSize(.large)
         }
         .onAppear { typing = true }
     }
-    private func confirm() {
-        Task { if await model.confirmKey(typed) { typed = "" } }
-    }
+    private func go() { Task { await confirm(typed) } }
 }
 
 /// The recovery key in its five groups, big enough to copy by hand. Covered while someone may be watching, and never copied by a press.
@@ -115,43 +124,29 @@ struct WalletKeyGroups: View {
     }
 }
 
-/// This device takes in a Wallet that is there already: the recovery key is typed.
-struct WalletJoin: View {
-    /// its locks were changed on another device
-    var changed = false
-    var done: () -> Void = {}
-    @State private var typed = ""
-    private var model: WalletModel { .shared }
+/// A whole recovery key, typed: shaped as it grows, with what is missing or wrong under it.
+struct WalletKeyBox: View {
+    @Binding var typed: String
+    var id = "wallet-join-key"
     private var state: WalletKeyTyping { WalletKeyTyping.state(typed) }
-    private var good: Bool {
-        if case .good = state { return true }
+
+    static func isGood(_ typed: String) -> Bool {
+        if case .good = WalletKeyTyping.state(typed) { return true }
         return false
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: "key").font(.system(size: 34)).foregroundStyle(Theme.accent).accessibilityHidden(true)
-            Text(changed ? "Type the new recovery key" : "Open your Wallet here").font(.nx(.title2, .bold)).foregroundStyle(Kit.ink)
-            Text(changed ? "Its locks were changed on another device. The new key is on the paper written then, or on that device: Wallet › ⋯ › Recovery key."
-                 : "Type its recovery key once. It is on your paper, or on a device where the Wallet is open: Wallet › ⋯ › Recovery key.")
-                .font(.nx(.body)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
-            TextField("Five groups of five", text: $typed, axis: .vertical)
-                .textFieldStyle(.kit).font(.title3.monospaced())
-                .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                .frame(maxWidth: 440)
-                .accessibilityIdentifier("wallet-join-key")
-                .onChange(of: typed) { was, now in
-                    // (shaped as it grows; while he takes letters out it is left alone, or a dash could never go)
-                    let s = WalletKeyTyping.shaped(now)
-                    if now.count > was.count, s != now { typed = s }
-                }
-            Text(hint).font(.nx(.footnote)).foregroundStyle(isWrong ? Theme.late : Kit.muted).accessibilityIdentifier("wallet-join-hint")
-            if let p = model.problem { ProblemNote(what: p, id: "wallet-problem") }
-            Button { Task { if await model.join(typed) { typed = ""; done() } } } label: { Text(model.opening ? "Opening" : "Open the Wallet") }
-                .mainButton().controlSize(.large)
-                .disabled(!good || model.opening)
-                .accessibilityIdentifier("wallet-join")
-        }
+        TextField("Five groups of five", text: $typed, axis: .vertical)
+            .textFieldStyle(.kit).font(.title3.monospaced())
+            .textInputAutocapitalization(.characters).autocorrectionDisabled()
+            .frame(maxWidth: 440)
+            .accessibilityIdentifier(id)
+            .onChange(of: typed) { was, now in
+                // (shaped as it grows; while he takes letters out it is left alone, or a dash could never go)
+                let s = WalletKeyTyping.shaped(now)
+                if now.count > was.count, s != now { typed = s }
+            }
+        Text(hint).font(.nx(.footnote)).foregroundStyle(isWrong ? Theme.late : Kit.muted).accessibilityIdentifier("wallet-join-hint")
     }
     private var isWrong: Bool {
         if case .wrong = state { return true }
@@ -163,6 +158,31 @@ struct WalletJoin: View {
         case .more(let n): return "\(n) more"
         case .wrong(let w): return w
         case .good: return "That is a recovery key."
+        }
+    }
+}
+
+/// This device takes in a Wallet that is there already: the recovery key is typed.
+struct WalletJoin: View {
+    /// its locks were changed on another device
+    var changed = false
+    var done: () -> Void = {}
+    @State private var typed = ""
+    private var model: WalletModel { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Image(systemName: "key").font(.system(size: 34)).foregroundStyle(Theme.accent).accessibilityHidden(true)
+            Text(changed ? "Type the new recovery key" : "Open your Wallet here").font(.nx(.title2, .bold)).foregroundStyle(Kit.ink)
+            Text(changed ? "Its locks were changed on another device. The new key is on the paper written then, or on that device: Wallet › ⋯ › Recovery key."
+                 : "Type its recovery key once. It is on your paper, or on a device where the Wallet is open: Wallet › ⋯ › Recovery key.")
+                .font(.nx(.body)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+            WalletKeyBox(typed: $typed)
+            if let p = model.problem { ProblemNote(what: p, id: "wallet-problem") }
+            Button { Task { if await model.join(typed) { typed = ""; done() } } } label: { Text(model.opening ? "Opening" : "Open the Wallet") }
+                .mainButton().controlSize(.large)
+                .disabled(!WalletKeyBox.isGood(typed) || model.opening)
+                .accessibilityIdentifier("wallet-join")
         }
     }
 }

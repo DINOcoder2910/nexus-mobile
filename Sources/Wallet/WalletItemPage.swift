@@ -24,7 +24,10 @@ struct WalletItemPage: View {
     /// "<field>" -> when it hides again
     @State private var hides: [String: Date] = [:]
     private var model: WalletModel { .shared }
-    private var row: WalletRow? { model.rows.first { $0.id == id } }
+    private var row: WalletRow? { model.row(id) }
+    /// as older locks have it: to read and copy from, not to change
+    private var isBefore: Bool { WalletBefore.split(id) != nil }
+    private var changes: Bool { model.isOpen && !isBefore }
 
     private struct Looking: Equatable { var changed: Date?; var open: Bool }
 
@@ -49,7 +52,7 @@ struct WalletItemPage: View {
         .navigationTitle(pushed && row?.kind != "pass" ? row?.title ?? "" : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if pushed, let row, model.isOpen {
+            if pushed, let row, changes {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { edit(row.id) } label: { Label("Edit", systemImage: "pencil") }.accessibilityIdentifier("wallet-edit")
                     Menu { WalletMenu(row: row, moved: moved) } label: { Label("More", systemImage: "ellipsis") }
@@ -60,7 +63,7 @@ struct WalletItemPage: View {
         .task(id: Looking(changed: row?.changed, open: model.isOpen)) {
             guard let row else { return }
             full = await model.item(row.id)
-            if model.isOpen, row.new { await model.seen(row.id) }
+            if changes, row.new { await model.seen(row.id) }
         }
         .onChange(of: model.state) { _, now in
             guard now != .open else { return }
@@ -77,7 +80,7 @@ struct WalletItemPage: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("wallet-item-title")
             Spacer(minLength: 8)
-            if model.isOpen {
+            if changes {
                 WalletRound(name: "Edit", icon: "pencil", id: "wallet-edit") { edit(r.id) }
                 Menu { WalletMenu(row: r, moved: moved) } label: { WalletRoundSign(icon: "ellipsis") }
                     .accessibilityLabel("More")
@@ -87,6 +90,11 @@ struct WalletItemPage: View {
     }
 
     @ViewBuilder private func page(_ r: WalletRow) -> some View {
+        if isBefore {
+            Text("This is how it was under the old locks. Copy what you need into the Wallet by hand.")
+                .font(.nx(.callout)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("wallet-item-before")
+        }
         switch r.kind {
         case "pass": WalletPassFace(row: r) { barcode(r) }.accessibilityElement(children: .contain).accessibilityIdentifier("wallet-pass-face")
         case "card", "id", "document": WalletCardFace(row: r)
@@ -98,7 +106,7 @@ struct WalletItemPage: View {
         if r.shelf == .undated {
             VStack(alignment: .leading, spacing: 8) {
                 Text("It has no date, so it can't step aside once it is over.").font(.nx(.callout)).foregroundStyle(Kit.muted)
-                if model.isOpen { Button("Add the date") { edit(r.id) }.softButton().accessibilityIdentifier("wallet-add-date") }
+                if changes { Button("Add the date") { edit(r.id) }.softButton().accessibilityIdentifier("wallet-add-date") }
             }
         }
         WalletFileRows(row: r)
@@ -112,8 +120,8 @@ struct WalletItemPage: View {
             }
         }
         words(r)
-        if model.isOpen || r.photos.contains(where: { !$0.isFile }) {
-            WalletPhotoTiles(row: r, add: model.isOpen ? { edit(r.id) } : nil)
+        if changes || r.photos.contains(where: { !$0.isFile }) {
+            WalletPhotoTiles(row: r, add: changes ? { edit(r.id) } : nil)
         }
         foot(r)
     }
@@ -197,7 +205,7 @@ struct WalletItemPage: View {
                     Task { if await model.copy(r.id, l.id) { store.toast = .init(message: "Copied. It clears in a minute") } }
                 }
             }
-            if l.kind == .phone, let u = phone(l.value) { sign("phone", "Call", "wallet-call") { openURL(u) } }
+            if l.kind == .phone, let u = WalletLook.phone(l.value) { sign("phone", "Call", "wallet-call") { openURL(u) } }
             if l.kind == .site, let u = site(l.value) {
                 sign("arrow.up.right", "Open the site", "wallet-site") {
                     BrowserModel.page(browserTab).open(u)
@@ -214,10 +222,6 @@ struct WalletItemPage: View {
         .hoverEffect()
         .accessibilityLabel(name)
         .accessibilityIdentifier(id)
-    }
-    private func phone(_ t: String) -> URL? {
-        let n = t.filter { $0.isASCII && $0.isNumber || $0 == "+" }
-        return n.count < 3 ? nil : URL(string: "tel:\(n)")
     }
     private func site(_ t: String) -> URL? {
         guard let u = URL(string: t.contains("://") ? t : "https://\(t)"), ["http", "https"].contains(u.scheme?.lowercased() ?? ""), u.host != nil else { return nil }

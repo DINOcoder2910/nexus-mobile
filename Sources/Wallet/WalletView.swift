@@ -29,15 +29,18 @@ struct WalletView: View {
     @State private var groups: [WalletGroup] = []
     @State private var noteWords: [String: String] = [:]
     @State private var sheet: Over?
+    /// from the locks' sheet on to the one that asks for another device's key
+    @State private var othersChanged = false
     @FocusState private var finding: Bool
 
     private enum Over: Identifiable {
-        case add, edit(String), join
+        case add, edit(String), join, locks
         var id: String {
             switch self {
             case .add: return "add"
             case .edit(let i): return "edit " + i
             case .join: return "join"
+            case .locks: return "locks"
             }
         }
     }
@@ -68,18 +71,19 @@ struct WalletView: View {
         .navigationTitle("Wallet")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if hasPlace && slim { bar } }
-        .sheet(item: $sheet) { over in
+        .sheet(item: $sheet, onDismiss: sheetWent) { over in
             switch over {
             case .add: WalletAddSheet(start: .new)
             case .edit(let id): WalletAddSheet(start: .edit(id))
             case .join: joinSheet
+            case .locks: WalletLocksSheet { othersChanged = true; sheet = nil }
             }
         }
         .sheet(isPresented: Binding(get: { model.recoveryShown != nil }, set: { if !$0 { model.hideRecoveryKey() } })) { WalletKeySheet() }
         .onChange(of: model.state) { was, now in changed(was, now) }
         .onChange(of: picked) { _, now in pickedIsPass = now.flatMap { id in model.rows.first { $0.id == id } }?.kind == "pass" }
         // gone from under his hand: removed on another device
-        .onChange(of: model.rows.map(\.id)) { _, ids in if let p = picked, !ids.isEmpty, !ids.contains(p) { picked = nil } }
+        .onChange(of: model.rows.map(\.id)) { _, ids in if let p = picked, !ids.isEmpty, !ids.contains(p), model.row(p) == nil { picked = nil } }
         .onChange(of: WalletAsk.shared.item, initial: true) { _, _ in answer() }
         .onChange(of: model.rows.count) { _, _ in answer() }
         .task(id: Finding(words: query, state: model.state, rows: model.rows.map(\.changed))) { await find() }
@@ -99,7 +103,17 @@ struct WalletView: View {
         filter = .everything
         groups = []
         noteWords = [:]
-        if case .edit = sheet { sheet = nil }
+        switch sheet {
+        case .edit, .locks: sheet = nil
+        default: break
+        }
+    }
+    private func sheetWent() {
+        model.closeLocks()
+        guard othersChanged else { return }
+        othersChanged = false
+        model.othersLocks()
+        sheet = .join
     }
     private func answer() {
         guard let id = WalletAsk.shared.item, model.rows.contains(where: { $0.id == id }) else { return }
@@ -141,6 +155,7 @@ struct WalletView: View {
     }
     @ViewBuilder private var more: some View {
         Button { Task { await model.showRecoveryKey() } } label: { Label("Recovery key", systemImage: "key") }.accessibilityIdentifier("wallet-do-key")
+        Button { model.openLocks(); sheet = .locks } label: { Label("Change the locks", systemImage: "lock.rotation") }.accessibilityIdentifier("wallet-do-locks")
         Button { listing = .removed } label: { Label("Recently removed", systemImage: "trash") }.accessibilityIdentifier("wallet-do-removed")
         Button { model.lock() } label: { Label("Lock", systemImage: "lock") }.accessibilityIdentifier("wallet-do-lock")
     }
@@ -216,6 +231,7 @@ struct WalletView: View {
                     if !slim { head }
                     WalletSays()
                     if let why = model.closedWhy { Text(why).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("wallet-why") }
+                    if model.isOpen { WalletLocksLines(listing: $listing) { model.openLocks(); sheet = .locks } }
                     if model.isOpen { front } else { closed }
                 }
             }
@@ -226,6 +242,10 @@ struct WalletView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("wallet-page")
+        .onChange(of: model.before.map(\.epoch)) { _, now in
+            if let p = picked, model.row(p) == nil { picked = nil }
+            if now.isEmpty, listing == .before { listing = nil }
+        }
         // the iPhone's lists are pages of their own; beside a picked thing the iPad's stand in the column
         .navigationDestination(item: Binding(get: { slim ? listing : nil }, set: { if slim { listing = $0 } })) { l in
             WalletListingPage(listing: l) { id, moved in item(id, alone: false, moved) }
@@ -249,6 +269,10 @@ struct WalletView: View {
         if model.state == .locksChanged {
             ProblemNote(what: "The Wallet's locks were changed on another device.", safe: "What was here before still opens.", actionLabel: "Type the new key",
                         id: "wallet-locks") { sheet = .join }
+        }
+        if model.lockStep != nil {
+            Text("New locks are being made. It goes on once you open the Wallet.").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("wallet-locks-wait")
         }
         passes(s.now)
         VStack(spacing: 14) {
@@ -366,6 +390,7 @@ private struct WalletListingPage<Item: View>: View {
     let listing: WalletListing
     @ViewBuilder let item: (String, @escaping (String?) -> Void) -> Item
     @Environment(\.space) private var space
+    @Environment(\.dismiss) private var dismiss
     @State private var picked: String?
 
     var body: some View {
@@ -381,6 +406,8 @@ private struct WalletListingPage<Item: View>: View {
         }
         .background(Kit.page)
         .accessibilityIdentifier("wallet-listing")
+        // (the front page under this one may not hear of it)
+        .onChange(of: WalletModel.shared.before.isEmpty) { _, none in if none, listing == .before { dismiss() } }
         .navigationTitle(listing.name)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $picked) { id in item(id) { picked = $0 }.background(Kit.page).detailPage() }

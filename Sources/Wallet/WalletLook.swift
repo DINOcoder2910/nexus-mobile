@@ -4,6 +4,12 @@ import SwiftUI
 
 /// How a thing in the Wallet looks: its colour, its sign, and its face as a card.
 enum WalletLook {
+    /// nil: nothing that can be called
+    static func phone(_ t: String) -> URL? {
+        let n = t.filter { $0.isASCII && $0.isNumber || $0 == "+" }
+        return n.count < 3 ? nil : URL(string: "tel:\(n)")
+    }
+
     /// light and dark are the same: a card has the colour it has
     static func tone(_ r: WalletRow) -> (Color, Color) {
         switch r.kind {

@@ -7,6 +7,10 @@ import UIKit
 /// - with `-NexusTestWalletNo`: the face says no (WalletVault's stand-in);
 /// - `-NexusTestWalletNone`: a data folder with no Wallet, and a hub that is ready for one; `-NexusTestWalletOldHub`: a hub that isn't.
 /// - `-NexusTestWalletPhoto`: Add's camera hands over a drawn pass (WalletTest.pass).
+/// - `-NexusTestWalletLocks` beside `-NexusTestWallet`: the hub is there for a change of the locks; with `-NexusTestWalletLocksStop` the
+///   first one stops once everything is sealed, as if he had left the app;
+/// - `-NexusTestWalletLocksOld` beside it: another device has changed them (the new key is WalletSample.newKey), and this one changed a PIN
+///   and added a note while it was offline.
 /// Days are relative to the one it was made on: `-NexusTestFresh <id>` makes it anew.
 extension TestHooks {
     static func wallet(_ store: NexusStore) {
@@ -16,10 +20,13 @@ extension TestHooks {
         if !store.snapshot.isDataFolder { store.makeSample() }
         guard args.contains("-NexusTestWallet") else { WalletModel.shared.startAgain(); return }
         let at = WalletWhere(data: store.folder, keep: WalletModel.keep)
-        let noKey = args.contains("-NexusTestWalletNoKey")
+        let noKey = args.contains("-NexusTestWalletNoKey"), old = args.contains("-NexusTestWalletLocksOld")
         Task {
             await Task.detached(priority: .userInitiated) {
-                do { try WalletTest.make(at) } catch { print("wallet test: \(error.localizedDescription)") }
+                do {
+                    try WalletTest.make(at)
+                    if old { try await WalletTest.changedElsewhere(at) }
+                } catch { print("wallet test: \(error.localizedDescription)") }
                 if noKey { WalletVault.removeRecovery(); WalletVault.removeSlot() }
             }.value
             WalletModel.shared.startAgain()
@@ -55,6 +62,47 @@ enum WalletTest {
         try WalletVault.keep(key)
         try WalletVault.setSlot(WalletSlotKeys.of(recovery: key, w.place()))
         w.lock()
+    }
+
+    @MainActor private static var stopped = false
+    /// once: what comes after it goes on
+    @MainActor static func stopsLocks() -> Bool {
+        guard !stopped, ProcessInfo.processInfo.arguments.contains("-NexusTestWalletLocksStop") else { return false }
+        stopped = true
+        return true
+    }
+
+    /// The other device's keys, for as long as its change takes.
+    private final class Elsewhere: WalletKeeper, @unchecked Sendable {
+        private var items: [WalletKept: String]
+        private var place: WalletSlotKeys?
+        init(_ key: String, _ s: WalletSlotKeys?) { items = [.recovery: key]; place = s }
+        func read(_ which: [WalletKept], reason: String) async throws -> [WalletKept: String] { items.filter { which.contains($0.key) } }
+        func keep(_ which: WalletKept, _ value: String) throws { items[which] = value }
+        func remove(_ which: WalletKept) throws { items[which] = nil }
+        func slot() throws -> WalletSlotKeys? { place }
+        func setSlot(_ s: WalletSlotKeys) throws { place = s }
+    }
+    /// Another device changed the locks while this one was offline: the synced folder has the new ones only, this device's own copy the
+    /// old ones, with a changed PIN and a new note.
+    static func changedElsewhere(_ at: WalletWhere) async throws {
+        guard let slot = try WalletVault.slot(), try WalletStore.epochs(at, of: slot.place.wallet) == [slot.place.epoch] else { return }
+        let fm = FileManager.default, apart = fm.temporaryDirectory.appendingPathComponent("wallet-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: apart) }
+        try fm.createDirectory(at: apart.appendingPathComponent("data"), withIntermediateDirectories: true)
+        try fm.copyItem(at: at.synced, to: apart.appendingPathComponent("data/" + WalletFiles.folder))
+        let here = try WalletStore.open(WalletWhere(data: apart.appendingPathComponent("data"), keep: at.keep), slot.place, recovery: key, device: "test")
+        if let card = try here.list().first(where: { $0.kind == "card" }) { try here.edit(card.id, ["pin": "1111"]) }
+        _ = try here.add("note", ["title": "Locker", "hidden": "SAMPLE-1111"])
+        here.lock()
+
+        let there = WalletWhere(data: at.synced.deletingLastPathComponent(), keep: apart.appendingPathComponent("keep"))
+        let l = WalletLocks(there, device: "other", kept: Elsewhere(key, slot))
+        let s = try WalletStore.open(there, slot.place, recovery: key, device: "other")
+        let o = try await l.change(s, to: WalletSample.newKey, reason: "")
+        _ = try await l.settle(o.store, o.olds)
+        s.lock()
+        o.store.lock()
     }
 
     private static func drawn(_ words: String) -> Data {
