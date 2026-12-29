@@ -29,6 +29,8 @@ final class SyncService {
         static let enabled = "sync.enabled"
         static let last = "sync.lastSynced"
         static let token = "hub-token"
+        static let standbyG14 = "sync.standbyG14"
+        static let standbyLaptop = "sync.standbyLaptop"
     }
 
     private(set) var hubAddress: String
@@ -47,6 +49,10 @@ final class SyncService {
     private(set) var dropVersion = 0
     /// While offline: the changes here the hub hasn't got (the chip's "Offline · N waiting").
     private(set) var waitingHere = 0
+    /// If the G14 is away (StandbySection): how the last press went, and the two addresses kept while this device syncs through the laptop
+    private(set) var standbyStep: StandbyStep = .idle
+    private var standbyG14: String?
+    private var standbyLaptop: String?
     /// Which hub answered last: "rust" for the Rust hub, nil for the Node hub.
     private(set) var hubImpl: String?
     /// The newest build waiting on the G14 for Sideloadly (What's new › What you're on says when it is newer than this one).
@@ -92,6 +98,12 @@ final class SyncService {
         enabled = d.bool(forKey: Keys.enabled)
         token = Keychain.get(Keys.token) ?? ""
         lastSynced = d.object(forKey: Keys.last) as? Date
+        standbyG14 = d.string(forKey: Keys.standbyG14)
+        standbyLaptop = d.string(forKey: Keys.standbyLaptop)
+        if Self.testStandby != nil {
+            (hubAddress, token, enabled) = (StandbyTest.g14, "test", true)
+            (standbyG14, standbyLaptop) = (nil, nil)
+        }
         if Self.testTooBig {
             // `-NexusTestSyncChip toobig`: Settings › Sync as a file over the hub's limit leaves it
             problems = [SyncProblem(path: "Drop/Boards backup.zip", message: SyncClient.tooBigWords())]
@@ -165,6 +177,94 @@ final class SyncService {
         restart()
     }
 
+    // MARK: if the G14 is away
+
+    enum StandbyStep: Equatable {
+        case idle, asking
+        /// the laptop's hub, or the G14, gave no answer: nothing was changed
+        case laptopSilent, g14Silent
+        /// it answered, and didn't take the token: nothing was changed
+        case laptopRefused, g14Refused
+    }
+
+    /// What Settings › Sync offers (`laptop`: the standby address in the laptop's device file). Nothing while sync is off.
+    func standbyOffer(_ laptop: String?) -> StandbyHub.Offer {
+        guard enabled, isSetUp else { return .none }
+        return StandbyHub.offer(current: hubAddress, g14: standbyG14, laptop: standbyLaptop, standby: laptop)
+    }
+
+    /// Sync through the laptop: its hub has to answer first, then the present address is kept and the laptop's takes its place.
+    func syncThroughLaptop(_ address: String) async {
+        guard let answer = await askBeforeMoving(to: address) else { return }
+        switch answer {
+        case .silent: standbyStep = .laptopSilent
+        case .refused: standbyStep = .laptopRefused
+        case .yes:
+            keepStandby(g14: hubAddress, laptop: address)
+            move(to: address)
+        }
+    }
+
+    /// Back to the G14 once it answers; `anyway` without asking it.
+    func backToG14(_ address: String, anyway: Bool = false) async {
+        if !anyway {
+            guard let answer = await askBeforeMoving(to: address) else { return }
+            if answer != .yes {
+                standbyStep = answer == .refused ? .g14Refused : .g14Silent
+                return
+            }
+        }
+        move(to: address)
+        keepStandby(g14: nil, laptop: nil)
+    }
+
+    private enum StandbyAnswer { case yes, refused, silent }
+
+    /// Does a hub answer there with this device's token? nil when one is being asked already, or the address was edited meanwhile.
+    private func askBeforeMoving(to address: String) async -> StandbyAnswer? {
+        guard standbyStep != .asking else { return nil }
+        let from = hubAddress
+        standbyStep = .asking
+        let answer = await askHub(address)
+        standbyStep = .idle
+        return hubAddress == from ? answer : nil
+    }
+
+    private func askHub(_ address: String) async -> StandbyAnswer {
+        if let t = Self.testStandby { return t.answers(address) ? .yes : .silent }
+        guard let url = HTTPSyncTransport.hubURL(address) else { return .silent }
+        let c = URLSessionConfiguration.ephemeral
+        c.waitsForConnectivity = false
+        c.timeoutIntervalForResource = 8
+        let session = URLSession(configuration: c)
+        defer { session.finishTasksAndInvalidate() }
+        do {
+            _ = try await HTTPSyncTransport(base: url, token: cleanToken, device: cleanDevice, session: session).hello()
+            return .yes
+        } catch SyncError.unauthorized {
+            return .refused
+        } catch {
+            return .silent
+        }
+    }
+
+    private func move(to address: String) {
+        pendingRestart?.cancel()
+        standbyStep = .idle
+        hubAddress = address
+        if Self.testStandby == nil { UserDefaults.standard.set(address, forKey: Keys.hub) }
+        status = .connecting // what the other hub said last says nothing about this one
+        restart()
+    }
+
+    private func keepStandby(g14: String?, laptop: String?) {
+        (standbyG14, standbyLaptop) = (g14, laptop)
+        guard Self.testStandby == nil else { return }
+        let d = UserDefaults.standard
+        d.set(g14, forKey: Keys.standbyG14)
+        d.set(laptop, forKey: Keys.standbyLaptop)
+    }
+
     /// Typing in a field restarts sync once the typing pauses.
     private func settingsChanged() {
         pendingRestart?.cancel()
@@ -183,6 +283,7 @@ final class SyncService {
         loop = nil
         waiting?.cancel()
         guard enabled else { status = .off; LivePresence.shared.stop(); return }
+        if let t = Self.testStandby { status = t.answers(hubAddress) ? .upToDate : .offline; return }
         guard let store, let url = HTTPSyncTransport.hubURL(hubAddress), !cleanToken.isEmpty else { status = .notSetUp; return }
         let key = Self.folderKey(store.folder) + "|" + url.absoluteString
         let full = key + "|" + cleanToken + "|" + cleanDevice
@@ -365,6 +466,11 @@ final class SyncService {
             case .hubEmpty:
                 status = .hubEmpty
                 return .after(60)
+            case .needsFirstSyncChoice where standbyG14 != nil:
+                // the laptop stands in for the G14 (StandbySection): always merged, never asked, so nothing written here while the
+                // G14 was gone is put aside
+                try await client.mergeWithHub()
+                return .after(0.2)
             case .needsFirstSyncChoice(let s):
                 status = .choose(s)
                 return .after(600)
@@ -611,6 +717,20 @@ final class SyncService {
         default: return nil
         }
     }
+
+    /// `-NexusTestStandby laptop|g14|both` (UITests/SettingsLookTests): made-up addresses, and which of the two answers. No network,
+    /// and nothing kept in the settings.
+    struct StandbyTest {
+        static let g14 = "http://100.70.1.1:8743"
+        static let laptop = "http://100.70.1.2:8743"
+        let who: String
+        func answers(_ address: String) -> Bool { who == "both" || who == (address == Self.laptop ? "laptop" : "g14") }
+    }
+    nonisolated static let testStandby: StandbyTest? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-NexusTestStandby"), i + 1 < args.count else { return nil }
+        return StandbyTest(who: args[i + 1])
+    }()
 
     private static func words(_ error: Error) -> String {
         (error as? SyncError)?.plainWords ?? error.localizedDescription

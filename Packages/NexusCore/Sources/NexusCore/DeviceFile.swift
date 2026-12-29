@@ -300,6 +300,8 @@ public struct DeviceInfo: Equatable, Sendable {
     public var send: DeviceSend?
     /// a laptop's live remote: where it listens on Tailscale, and this start's key (Dec 17 2026; PadRemote.swift)
     public var pad: DevicePad?
+    /// where a laptop's standby hub answers when it is on (Dec 29 2026; StandbyHub.swift)
+    public var standby: String?
 
     public var isLaptop: Bool { app == DeviceLink.laptopApp }
 
@@ -336,6 +338,7 @@ public struct DeviceInfo: Equatable, Sendable {
             v.send = DeviceSend(id: sd["id"] as? String ?? "", at: at, to: sd["to"] as? String, url: u, title: sd["title"] as? String ?? "")
         }
         v.pad = DevicePad.parse(o["pad"])
+        v.standby = StandbyHub.url(o["standby"])
         return v
     }
 
