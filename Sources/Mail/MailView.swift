@@ -25,6 +25,8 @@ struct MailView: View {
     @State private var reads: [String: MailBox.Read] = [:]
     @State private var loading = false
     @State private var listError: String?
+    /// Gmail's minute is used up: the list as it was kept, and when to ask again
+    @State private var wait: MailBox.Wait?
     @State private var query = ""
     @State private var searched = ""
     @State private var open: String?
@@ -63,6 +65,13 @@ struct MailView: View {
         .onChange(of: mail.asked) { _, _ in openPending() }
         .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
         .onChange(of: view) { _, _ in open = nil; Task { await load() } }
+        .task(id: wait) {
+            guard let w = wait else { return }
+            try? await Task.sleep(for: .milliseconds(max(1000, w.ms) + 500))
+            guard !Task.isCancelled, wait == w else { return }
+            wait = nil
+            Task { if w.page.isEmpty { await load(quiet: true) } else { await fill() } }
+        }
         .task(id: needsKey) {
             // the list settles first (a page more, Claude's lines): one look for all of it
             guard !loading, mail.status.connected else { return }
@@ -257,6 +266,11 @@ struct MailView: View {
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     .accessibilityIdentifier("mail-error")
             }
+            if wait?.slow == true && !onPeople {
+                Text(MailBox.slowWords).font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.vertical, 6)
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                    .accessibilityIdentifier("mail-slow")
+            }
             if onPeople {
                 let shown: [MailBox.Person] = MailBox.matching(people, query)
                 if shown.isEmpty && !loading && listError == nil {
@@ -273,12 +287,12 @@ struct MailView: View {
                         .accessibilityIdentifier("mail-people-row")
                 }
             }
-            if !onPeople && !loading && rows.isEmpty && listError == nil {
+            if !onPeople && !loading && rows.isEmpty && listError == nil && wait == nil {
                 Text(searched.isEmpty ? (view == "inbox" ? "Your Inbox is empty." : view == "flagged" ? "Nothing needs a reply. When Claude Duet labels mail \(mail.status.flagLabel) in Gmail, it shows here." : "Nothing here.") : "Nothing matches.")
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(.vertical, 24)
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            if !onPeople && !loading && tabbed && shown.isEmpty && !rows.isEmpty && listError == nil {
+            if !onPeople && !loading && tabbed && shown.isEmpty && !rows.isEmpty && listError == nil && wait == nil {
                 Text("Nothing in \(MailBox.tabs.first { $0.id == tab }?.label ?? tab) among these.")
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(.vertical, 24)
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
@@ -361,6 +375,8 @@ struct MailView: View {
             let more = MailBox.rows(v).filter { m in !rows.contains { $0.id == m.id } }
             rows.append(contentsOf: more)
             next = MailBox.next(v)
+            // this page came in part: it comes again once Gmail has room (`wait`), and the tab reads on from there
+            if let w = MailBox.wait(v) { next = w.page.isEmpty ? nil : w.page; wait = w; return }
         }
     }
 
@@ -401,7 +417,7 @@ struct MailView: View {
     }
 
     private func load(quiet: Bool = false) async {
-        if !quiet { loading = true }
+        if !quiet { loading = true; wait = nil }
         defer { loading = false }
         do {
             if onPeople {
@@ -425,14 +441,17 @@ struct MailView: View {
             var args: [(String, JSONValue)] = [("view", .string(view))]
             if !searched.isEmpty { args.append(("q", .string(searched))) }
             let v = try await mail.call("mailList", args)
+            wait = MailBox.wait(v)
             withAnimation(Kit.snap) { rows = MailBox.rows(v) }
             next = MailBox.next(v)
             listError = nil
-            await fill()
+            if wait == nil { await fill() }
             // Claude's lines (a hub without round 2's commands answers an error: the rows keep their first words)
             if let r = try? await mail.call("mailSuggested") { reads = MailBox.reads(r) }
         } catch {
-            listError = (error as? MailError)?.words ?? error.localizedDescription
+            let said: String = (error as? MailError)?.words ?? error.localizedDescription
+            // (Google's own words for it from an older G14: not a failure he can do anything about)
+            if MailBox.isSlow(said) { listError = nil; wait = .init(ms: 60_000, slow: true, page: "") } else { listError = said }
         }
     }
 

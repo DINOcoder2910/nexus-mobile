@@ -1,8 +1,8 @@
-// covers: Sources/Shell/SubjectHome.swift, Sources/Shell/SubjectPage.swift, Packages/NexusCore/Sources/NexusCore/SubjectFeed.swift, Sources/Mail/MailService.swift
+// covers: Sources/Shell/SubjectHome.swift, Sources/Shell/SubjectPage.swift, Sources/Shell/ClassHome.swift, Sources/Shell/ClassSide.swift, Packages/NexusCore/Sources/NexusCore/SubjectFeed.swift, Sources/Mail/MailService.swift
 import XCTest
 
 /// A class's Home on the iPad (Dec 12 2026, the laptop's "Rethink the subject pages", his pick "A: Class home"): the first part is
-/// called Home and starts with Study, then what its teachers sent (mail, school mail, the class chat) and its files in Drive, read on
+/// called Home and has, beside its tasks and pages, what its teachers sent (mail, school mail, the class chat) and its files in Drive, read on
 /// the G14 through the hub: `-NexusTestMail` answers from the pretend mailbox and Drive. A Drive file's + makes a task from it.
 /// Screenshots "pad-subject-home…" are for the ship it. Skips itself on the iPhone.
 final class SubjectHomeTests: XCTestCase {
@@ -54,7 +54,7 @@ final class SubjectHomeTests: XCTestCase {
         // a file's +: make a task from it
         let more = app.buttons.matching(identifier: "drive-more").firstMatch
         n = 0
-        while !more.isHittable && n < 4 { app.swipeUp(velocity: .slow); n += 1 }
+        while !more.isHittable && n < 8 { app.swipeUp(velocity: .slow); n += 1 }
         more.tap()
         let make = app.buttons["Make a task from it"].firstMatch
         XCTAssertTrue(make.waitForExistence(timeout: 10), "a Drive file's + has no Make a task from it")

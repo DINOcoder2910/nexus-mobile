@@ -30,7 +30,8 @@ class StretchTests: XCTestCase {
 
     func launch(dark: Bool) {
         app = XCUIApplication()
-        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestStretches", "-NexusTestSlowToast"]
+        // (a folder of its own: LibraryTests leaves a project called Chemistry IA in the shared one, a better match for those words)
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString] + (dark ? ["-NexusTestDark"] : []) + ["-NexusTestStretches", "-NexusTestSlowToast"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }

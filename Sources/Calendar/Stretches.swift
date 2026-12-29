@@ -648,7 +648,7 @@ struct StretchEditor: View {
         NavigationStack {
             page
             .background(Kit.page)
-            .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+            .modifier(SheetUndoBar())
             .navigationTitle("Working on")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

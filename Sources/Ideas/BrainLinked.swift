@@ -359,7 +359,7 @@ struct LinkedSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        .modifier(SheetUndoBar())
         .task(id: links.round) { await links.load([("path", .string(path))], folder: store.folder) }
     }
 }

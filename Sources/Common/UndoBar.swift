@@ -75,9 +75,16 @@ struct SheetUndoBar: ViewModifier {
         if beside { content } else {
             content
                 .safeAreaInset(edge: .bottom) { ZStack(alignment: .bottom) { if !covered { UndoBar() } }.animation(.snappy, value: store.toast) }
-                .onAppear { store.sheetBars += 1 }
-                .onDisappear { store.sheetBars = max(0, store.sheetBars - 1) }
+                .modifier(OwnsUndoBar())
         }
+    }
+}
+
+/// A sheet that draws its own Undo bar says so here, so the window's doesn't show the same words behind it.
+struct OwnsUndoBar: ViewModifier {
+    @Environment(NexusStore.self) private var store
+    func body(content: Content) -> some View {
+        content.onAppear { store.sheetBars += 1 }.onDisappear { store.sheetBars = max(0, store.sheetBars - 1) }
     }
 }
 

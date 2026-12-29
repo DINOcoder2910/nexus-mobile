@@ -27,6 +27,7 @@ final class WriteOnItPadTests: XCTestCase {
 
     /// Taps what has this identifier, scrolling the list it is in until it can be tapped.
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
+        if app.studyTap(id) { return }
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         let l = list ?? app.collectionViews.firstMatch
@@ -46,7 +47,8 @@ final class WriteOnItPadTests: XCTestCase {
         tap("sidebar-Study", "no Study row", in: sidebar)
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
-        let search = el("study-sheets-search")
+        tap("study-sheets", "no way to every sheet")
+        let search = app.searchFields["Search sheets"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "no sheets beside the Study page")
         search.tap()
         // (the list keeps what was found last while the app runs)
@@ -140,8 +142,8 @@ final class WriteOnItPadTests: XCTestCase {
         var n = 0
         // back from the board the sheets may show unsearched (the Acids row far below): search for it again
         while !yours.exists && n < 4 {
-            let f = el("study-sheets-search")
-            if !f.exists { openAcidsSheet() }
+            let f = app.searchFields["Search sheets"].firstMatch
+            if !f.exists && app.studyTap("study-sheets") { sleep(1) } else if !f.exists { openAcidsSheet() }
             else if !((f.value as? String) ?? "").lowercased().contains("acids") { f.tap(); f.typeText("acids\n") } // Return puts the keyboard away
             sleep(2); n += 1
         }

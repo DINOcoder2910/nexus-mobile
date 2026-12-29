@@ -389,6 +389,7 @@ struct CaptureSheet: View {
             .overlay(alignment: .bottom) {
                 if filedOut == nil || store.toast?.action?.testId != "toast-sort-undo" { UndoBar().animation(.snappy, value: store.toast) }
             }
+            .modifier(OwnsUndoBar())
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
             .navigationTitle(start.recording != nil ? "Capture for \(start.recordingTitle)" : parent != nil ? "New subtask" : isIdea ? "New idea" : "Capture")
             .navigationBarTitleDisplayMode(.inline)

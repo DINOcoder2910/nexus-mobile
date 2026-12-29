@@ -31,6 +31,7 @@ final class OralTests: XCTestCase {
 
     /// Scrolls (down, then back up) until the element is on screen.
     func reveal(_ e: XCUIElement, _ what: String) {
+        if app.studyShow(e) { return }
         var swipes = 0
         while !(e.exists && e.isHittable) && swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
         while !(e.exists && e.isHittable) && swipes < 16 { app.swipeDown(velocity: .slow); swipes += 1 }
@@ -356,6 +357,7 @@ final class OralPhoneTests: XCTestCase {
 
     /// Scrolls (down, then back up) until the element is on screen.
     func reveal(_ e: XCUIElement, _ what: String) {
+        if app.studyShow(e) { return }
         var swipes = 0
         while !(e.exists && e.isHittable) && swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
         while !(e.exists && e.isHittable) && swipes < 16 { app.swipeDown(velocity: .slow); swipes += 1 }

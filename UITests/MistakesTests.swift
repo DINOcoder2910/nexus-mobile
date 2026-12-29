@@ -29,6 +29,7 @@ class MistakesTests: XCTestCase {
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
     func tap(_ id: String, _ why: String) {
+        if app.studyTap(id) { return }
         let e = el(id)
         XCTAssertTrue(e.waitForExistence(timeout: 15), why)
         e.tap()
@@ -37,6 +38,7 @@ class MistakesTests: XCTestCase {
     /// Swipes the Study page's own list (the one holding the shelf: on a wide iPad the practice sheets are a second list
     /// beside it, so "the last list" scrolled the wrong one, train 4 run 9) until the row is on screen.
     func reach(_ e: XCUIElement) -> Bool {
+        if app.studyShow(e) { return true }
         var n = 0
         // the Study page's list, found while its Learn group is on screen: once swiped away, "containing shelf-learn" matches
         // nothing (a lazy list drops it) and the last list was another column (iPad train 14+15 run 2): keep swiping where it is
@@ -125,8 +127,8 @@ class MistakesTests: XCTestCase {
             shot("mistakes-fact-older-core")
             return
         }
-        var swipes = 0
-        while !fact.isHittable && swipes < 5 { app.swipeUp(velocity: .slow); swipes += 1 }
+        // (at the page's right on the iPad, which scrolls by itself)
+        app.slide(to: fact)
         XCTAssertTrue(fact.label.contains("to go back over"), "the Mistakes fact: \(fact.label)")
         shot("mistakes-fact")
         fact.tap()

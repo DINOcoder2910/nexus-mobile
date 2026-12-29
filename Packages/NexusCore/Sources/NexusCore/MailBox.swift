@@ -436,6 +436,27 @@ public enum MailBox {
     /// the tabs show only when the G14's Nexus sorts (an older one sends no buckets)
     public static func sorted(_ rows: [Row]) -> Bool { rows.contains { !$0.bucket.isEmpty } }
     /// a list's next page, if Gmail has one
+    /// Gmail gives so much a minute (the laptop's mailspend.rs), so an answer can come in part. `rest`: this page has more to come in that
+    /// many ms; `slow`: Gmail asked for a wait that long, and what was kept came instead.
+    public struct Wait: Equatable {
+        public var ms: Double
+        public var slow: Bool
+        /// the page to ask again ("" the first)
+        public var page: String
+        public init(ms: Double, slow: Bool, page: String) { self.ms = ms; self.slow = slow; self.page = page }
+    }
+    public static func wait(_ v: JSONValue) -> Wait? {
+        if let ms = v["slow"]?.number, ms > 0 { return Wait(ms: ms, slow: true, page: next(v) ?? "") }
+        if let r = v["rest"], let ms = r["in"]?.number { return Wait(ms: ms, slow: false, page: r["page"]?.string ?? "") }
+        return nil
+    }
+    public static let slowWords = "Gmail needs a minute. New mail comes by itself."
+    /// Google's own words for the same, from a G14 that doesn't say `slow` yet
+    public static func isSlow(_ words: String) -> Bool {
+        let w = words.lowercased()
+        return w.contains("quota exceeded") || w.contains("rate limit exceeded") || w.contains("user-rate limit")
+    }
+
     public static func next(_ v: JSONValue) -> String? { v["next"]?.string.flatMap { $0.isEmpty ? nil : $0 } }
 
     public static func rows(_ v: JSONValue) -> [Row] {

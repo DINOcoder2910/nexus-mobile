@@ -382,13 +382,14 @@ public enum TimeLog {
 
     /// The Time screen's streak line, as the laptop's (TimeExtras.tsx): the Study habit's own streak when there is one ("3 weeks in
     /// a row at your goal" for a few-days-a-week habit), else days with 30 minutes or more.
-    public static func streakLine(studyHabit h: HabitBoard.Habit?, entries: [Entry], today: String, now: Date = Date()) -> String {
+    public static func streakLine(studyHabit h: HabitBoard.Habit?, entries: [Entry], today: String, goal: TimeInterval? = nil, now: Date = Date()) -> String {
         if let h {
             let unit: String = h.perWeek ? "week" : "day"
             return "\(h.streak) \(unit)\(h.streak == 1 ? "" : "s") in a row at your goal"
         }
-        let n: Int = dayStreak(entries, today: today, now: now)
-        return "\(n) day\(n == 1 ? "" : "s") in a row with 30 minutes or more"
+        // (a daily goal set without a Study habit is the bar instead)
+        let n: Int = dayStreak(entries, today: today, bar: goal ?? 1800, now: now)
+        return "\(n) day\(n == 1 ? "" : "s") in a row \(goal == nil ? "with 30 minutes or more" : "at your goal")"
     }
 
     /// "14:05" for a stamp, local time.

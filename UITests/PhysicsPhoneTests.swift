@@ -25,6 +25,7 @@ final class PhysicsPhoneTests: XCTestCase {
 
     /// Taps a row of a list, scrolling it into the top 70% of the screen (BankPhoneTests' way).
     func tap(_ id: String, _ why: String) {
+        if app.studyTap(id) { return }
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // (Go, where Study is a tile, is a scroll view, not a list)
