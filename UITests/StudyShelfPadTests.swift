@@ -116,12 +116,15 @@ final class StudyShelfPadTests: XCTestCase {
         openStudy("study-page-spanish-ab")
         reveal("study-es-types", "Text types is under Learn")
         shot("pad-shelf-spanish")
-        // the groups in order, going down the page: each below the one before while both are on screen
+        // the groups in order, along a line and then down the page (two stand side by side): checked while both are on screen
         var prev = "shelf-learn"
         for g in ["shelf-practise", "shelf-write", "shelf-exam"] {
             reveal(g, "no \(g)")
             let a = el(prev)
-            if a.exists && a.isHittable { XCTAssertLessThan(a.frame.minY, el(g).frame.minY, "\(prev) comes before \(g)") }
+            if a.exists && a.isHittable {
+                let f = a.frame, n = el(g).frame
+                XCTAssertTrue(f.minY < n.minY - 1 || (abs(f.minY - n.minY) <= 1 && f.minX < n.minX), "\(prev) comes before \(g): \(f), \(n)")
+            }
             prev = g
         }
         // every subject has the question bank (Dec 12 2026), Spanish too, under Practise

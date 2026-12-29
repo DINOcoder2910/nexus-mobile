@@ -53,7 +53,10 @@ struct SmallerSheet: View {
         if let j = jobs.going(ask.url) { show(j.id); return }
         switch ask.open {
         case .choose: break
-        case .typing: bySize = true; typing = true
+        case .typing:
+            bySize = true
+            // (the iPad's number pad is a bubble that opened before the box had its place and stood on it: there it comes on a tap)
+            typing = Device.isPhone
         case .go(let mb): go(mb)
         }
     }

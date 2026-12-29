@@ -30,8 +30,10 @@ extension XCUIApplication {
             if row.isHittable && f.midY > p.minY + 50 && f.midY < p.maxY - 60 { return true }
             let up = f.midY > p.midY
             let gap = min(0.55, max(0.12, abs(f.midY - p.midY) / max(1, p.height)))
-            // at the page's own margin, where nothing takes the press
-            let from = part.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: up ? 0.8 : 0.22))
+            // at the page's own margin, where nothing takes the press; the units' column begins at the sidebar, whose edge takes a drag
+            // two points in, so there it is the middle
+            let across = part.identifier == "study-units-column" ? 0.5 : 0.01
+            let from = part.coordinate(withNormalizedOffset: CGVector(dx: across, dy: up ? 0.8 : 0.22))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: (up ? -1 : 1) * gap * p.height)), withVelocity: .default, thenHoldForDuration: 0.15)
             if row.frame == f { break }
         }

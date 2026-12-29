@@ -164,7 +164,11 @@ class SmallerTests: XCTestCase {
         XCTAssertTrue(el("smaller-share").exists || el("smaller-why").exists, "it never ended")
         shot("shared-done")
         el("smaller-done").tap()
-        XCTAssertTrue(el("share-place").waitForExistence(timeout: 10), "Share to Nexus went with the box")
+        XCTAssertTrue(el("share-smaller").waitForExistence(timeout: 10), "Share to Nexus went with the box")
+        // (the last way to send it is under the sheet's edge on the iPad, and a list builds a row as it comes)
+        var down = 0
+        while !el("share-place").waitForExistence(timeout: 2) && down < 4 { app.swipeUp(); down += 1 }
+        XCTAssertTrue(el("share-place").exists, "Share to Nexus came back without its places")
     }
 }
 

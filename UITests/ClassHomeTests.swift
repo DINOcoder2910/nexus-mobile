@@ -64,6 +64,18 @@ final class ClassHomeTests: XCTestCase {
         XCTAssertTrue(app.el("coming-row").waitForExistence(timeout: 8), "the button didn't bring what is coming")
         sleep(1)
         tableShot("class-home-pad-portrait-dark-side")
+        // (with the sidebar out an upright 11-inch iPad has no room beside it: it takes the page on purpose, and its button closes it)
+        side.tap()
+        XCTAssertTrue(app.el("coming-row").waitForNonExistence(timeout: 8), "its button didn't close it")
+        for name in ["ToggleSidebar", "Hide Sidebar"] {
+            let b = app.buttons[name].firstMatch
+            if b.exists && b.isHittable { b.tap(); break }
+        }
+        sleep(2)
+        guard side.waitForExistence(timeout: 5) else { return }
+        side.tap()
+        XCTAssertTrue(app.el("coming-row").waitForExistence(timeout: 8), "the button didn't bring it with the sidebar away")
+        sleep(1)
         app.el("subject-next").coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
         XCTAssertTrue(app.el("coming-row").waitForNonExistence(timeout: 8), "a tap beside it didn't close it")
     }
