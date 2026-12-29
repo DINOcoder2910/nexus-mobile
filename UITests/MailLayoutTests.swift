@@ -48,7 +48,9 @@ final class MailLayoutTests: XCTestCase {
         let box = app.buttons["mail-reply-box"].firstMatch
         XCTAssertTrue(box.isHittable && box.label.contains("Reply to Mr Lopez"), "the answer box isn't in view: \(box.label)")
         XCTAssertTrue(app.buttons["mail-forward"].firstMatch.isHittable && app.el("mail-answer-claude").isHittable, "no Forward or Claude in the box")
-        XCTAssertGreaterThan(app.el("mail-thread").frame.width, app.el("mail-row-t11").frame.width, "the mail hasn't the most room")
+        // (against the window: a row of the list gives itself 610 points where 305 show)
+        let wide = app.windows.firstMatch.frame.width
+        XCTAssertGreaterThan(app.el("mail-thread").frame.width, wide * 0.45, "the mail hasn't the most room")
         tableShot("mail-pad-normal-dark-reading")
         app.buttons["detail-close"].firstMatch.tap()
         XCTAssertTrue(app.el("mail-needs-says").waitForExistence(timeout: 8), "Close didn't bring back Needs you")
