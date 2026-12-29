@@ -55,6 +55,7 @@ struct BrainView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+                if store.snapshot.isDataFolder { WalletBrainRow() }
             }
             Section {
                 controls
