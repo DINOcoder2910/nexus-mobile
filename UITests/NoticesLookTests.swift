@@ -109,7 +109,7 @@ class NoticesLookTests: XCTestCase {
         mark.tap()
         let row = app.buttons.matching(NSPredicate(format: "identifier == 'notice-row-plan' AND label CONTAINS 'Biology reading'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "its row stayed in the fold")
-        sleep(1)
+        for _ in 0..<5 where !row.isHittable { sleep(1) }
         XCTAssertTrue(row.isHittable, "the page didn't go to its row")
         shot("band-pressed-dark")
     }

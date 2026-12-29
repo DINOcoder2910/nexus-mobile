@@ -15,6 +15,7 @@ struct PlannerView: View {
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var cal
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var eventSheet: EventSheet?
     @Environment(\.space) private var space
     /// The bank, on the iPhone and on a page wide enough for it beside a whole week (PlanColumnsPlan.roomy).
@@ -252,8 +253,13 @@ struct PlannerView: View {
             HStack(spacing: 6) { title(first, last); steps; Spacer(minLength: 4); if !all { bankButton(w, words: false) } }
             spanSwitch
             if !all {
-                HStack(spacing: 8) { sum(w).font(.nx(.callout)); Spacer(minLength: 0); showButton(words: false) }
-                EvenOutButton(days: over)
+                // (one row: a line of its own for the button pushes the days down)
+                HStack(spacing: 8) {
+                    sum(w).font(.nx(.callout)); Spacer(minLength: 0)
+                    if !typeSize.isAccessibilitySize { EvenOutButton(days: over, short: true) }
+                    showButton(words: false)
+                }
+                if typeSize.isAccessibilitySize { EvenOutButton(days: over) }
             }
         }
     }

@@ -149,8 +149,9 @@ extension XCUIApplication {
         return side.exists ? [side.frame.midX / w, (left + 160) / w] : [(left + 160) / w]
     }
 
+    /// (from above the Accept bar: on the iPhone it stands at 0.80 to 0.90, over the tab bar, and a drag begun on it moves nothing)
     private func recDrag(_ x: CGFloat, up: Bool) {
-        let low = coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.84)), high = coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.52))
+        let low = coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.76)), high = coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
         (up ? low : high).press(forDuration: 0.02, thenDragTo: up ? high : low, withVelocity: .slow, thenHoldForDuration: 0)
     }
 

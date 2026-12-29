@@ -48,7 +48,8 @@ final class MailService {
         pending = p
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(Self.barSeconds(p)))
-            guard pending?.id == p.id else { return }
+            // (all of it, not its id alone: sent, taken back and sent again, the first one's wait must not end the second's)
+            guard pending == p else { return }
             pending = nil
             // from a project's mailbox: look at its Sent, so its page can say he followed up (Queries)
             if !p.box.isEmpty {
@@ -161,6 +162,7 @@ final class MailFake {
     private var nudges: [String: Double] = [:]
     struct Out { var id: String; var at: Double; var later: Bool; var args: JSONValue }
     private var outbox: [Out] = []
+    private var queuedSoFar = 0
     /// what the last rule run moved (mailRulesUndo puts it back)
     private var ruled: [String] = []
 
@@ -518,7 +520,8 @@ final class MailFake {
                 var fields = a.object ?? []
                 fields.removeAll { $0.0 == "undo" || $0.0 == "at" }
                 // (8 s: a slow CI Mac takes a few seconds between seeing Undo and tapping it)
-                let out = Out(id: "out\(outbox.count + sent.count + 1)", at: later ?? now + 8000, later: later != nil, args: .object(fields))
+                queuedSoFar += 1 // (an id taken back isn't given again, as on the G14)
+                let out = Out(id: "out\(queuedSoFar)", at: later ?? now + 8000, later: later != nil, args: .object(fields))
                 outbox.append(out)
                 return .object([("ok", .bool(true)), ("queued", .string(out.id)), ("at", .number(out.at)), ("later", .bool(out.later))])
             }

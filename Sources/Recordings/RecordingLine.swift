@@ -220,8 +220,11 @@ struct RecordingLine: View {
             VStack(alignment: .leading, spacing: 0) {
                 Divider().overlay(tint.opacity(0.3))
                 HStack(alignment: .top, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(open) { m in cardRow(m) }
+                    if small && open.count > 1 {
+                        // (the line stays at the top there: several things in one pin scroll in their own part, or no page is left under it)
+                        ScrollView { cardRows(open) }.frame(height: 236)
+                    } else {
+                        cardRows(open)
                     }
                     Spacer(minLength: 8)
                     Button { picked = [] } label: {
@@ -240,6 +243,13 @@ struct RecordingLine: View {
         guard let i = RecordingTrack.said(at: m.at, starts: track.starts) else { return nil }
         let p = track.ps[i]
         return p.text == m.text ? nil : "“" + (p.who.isEmpty ? "" : p.who + ": ") + p.text + "”"
+    }
+
+    private func cardRows(_ open: [RecordingTrack.Mark]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(open) { m in cardRow(m) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func cardRow(_ m: RecordingTrack.Mark) -> some View {
@@ -262,7 +272,10 @@ struct RecordingLine: View {
                         .buttonStyle(.plain).accessibilityLabel("Open the picture")
                 }
                 if let inWords {
-                    Button("In the words") { inWords(m.at) }
+                    Button("In the words") {
+                        if small { picked = [] } // (the words come up right under the line)
+                        inWords(m.at)
+                    }
                         .font(.nx(.footnote, .semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("rec-mark-words")

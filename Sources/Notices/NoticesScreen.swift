@@ -283,6 +283,9 @@ struct NoticesScreen: View {
             // the group opens first
             try? await Task.sleep(for: .milliseconds(120))
             withAnimation(Kit.spring) { scroll.scrollTo(id, anchor: .center) }
+            // and once more when that has settled: a fold that opens late had no row to go to yet (nothing moves if it is there)
+            try? await Task.sleep(for: .milliseconds(600))
+            if model.picked == id { scroll.scrollTo(id, anchor: .center) }
             try? await Task.sleep(for: .seconds(2))
             if model.picked == id { withAnimation(.easeOut(duration: 0.3)) { model.picked = nil } }
         }

@@ -19,7 +19,7 @@ extension TestHooks {
             "id: templates, title: Notion templates for dentists, tier: check, rank: 2, who: you, state: paused, next: Ask one dentist, worth: 1200, touched: \(d(-9))",
             "id: market-app, title: Wix app market app, tier: check, rank: 3, who: you, touched: \(d(-3))",
             "id: extension, title: Chrome extension with a paid tier, tier: bet, rank: 1, who: claude, next: Build the free one, worth: 1500, touched: \(d(-4))",
-            "id: channel, title: STEM explainer channel, tier: bet, rank: 2, who: you, next: Record one minute, mins: 45, worth: 500, touched: \(d(-5))",
+            "id: channel, title: STEM explainer channel, tier: bet, rank: 2, who: you, state: moving, next: Record one minute, mins: 45, worth: 500, touched: \(d(-5))",
             "id: prints, title: Print shop designs, tier: bet, rank: 3, who: you, touched: \(d(-16))",
             "id: diagrams, title: Licensing lab diagrams, tier: watch, who: you, next: Look at one licence, worth: 700, touched: \(d(-30))",
             "id: chat-apps, title: Chat apps, tier: watch, who: you",

@@ -856,6 +856,7 @@ struct RecordingPage: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
+                .layoutPriority(1) // (or the space beside it takes half, and the place's name breaks)
                 .accessibilityIdentifier("rec-subject")
                 Spacer(minLength: 0)
             }

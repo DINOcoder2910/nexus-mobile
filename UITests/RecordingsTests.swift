@@ -113,6 +113,7 @@ class RecordingsTests: XCTestCase {
         shot("rec-line-pin")
         app.buttons["rec-mark-words"].firstMatch.tap()
         XCTAssertTrue(app.buttons["rec-para"].firstMatch.waitForExistence(timeout: 5), "the words didn't show")
+        if phone { XCTAssertFalse(close.exists, "the pin's card stands over the words") }
         sleep(1)
         shot("rec-line-words")
         back()
@@ -428,8 +429,10 @@ class RecordingsTests: XCTestCase {
         XCTAssertLessThanOrEqual(stop.frame.maxX, app.windows.firstMatch.frame.maxX - 16, "the card is wider than the screen")
         shot("rec-chip-5-card-hour")
         // the live help's card shows its words whole: on the iPhone these take two lines each, and one of them was cut to one
+        // (the place has a line of its own now, "Blacksburg, Virginia" whole on it)
         if phone {
-            for words in ["Ayaan, Virginia Tech ka acceptance rate kya hai?", "A public research university, strong in engineering.", "Blacksburg, Virginia"] {
+            XCTAssertTrue(app.staticTexts["Blacksburg, Virginia"].firstMatch.waitForExistence(timeout: 5), "not on the live card: where it is")
+            for words in ["Ayaan, Virginia Tech ka acceptance rate kya hai?", "A public research university, strong in engineering."] {
                 XCTAssertTrue(app.staticTexts[words].firstMatch.waitForExistence(timeout: 5), "not on the live card: \(words)")
                 // his name's line is there twice: in the alert, and among the lines said
                 for text in app.staticTexts.matching(NSPredicate(format: "label == %@", words)).allElementsBoundByIndex {

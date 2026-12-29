@@ -123,6 +123,8 @@ struct EvenOutButton: View {
     let days: [String]
     /// the least side it takes a press on (a redrawn screen gives `space.tap`)
     var tap: CGFloat = 0
+    /// beside the week's sum on the iPhone, which has said which days: "Even out"
+    var short = false
     /// On a day's own head: quiet, "Even out" or its icon alone.
     enum Head { case words, icon }
     var head: Head?
@@ -153,10 +155,12 @@ struct EvenOutButton: View {
     @ViewBuilder
     private var button: some View {
         if !days.isEmpty && store.snapshot.readOnlyReason == nil {
+            let words: String = days.count == 1 ? "Even out \(TodayView.weekday(days[0]))" : "Even out the week"
             Button(action: go) {
-                Text(days.count == 1 ? "Even out \(TodayView.weekday(days[0]))" : "Even out the week").lineLimit(1).fixedSize()
+                Text(short ? "Even out" : words).lineLimit(1).fixedSize()
             }
             .buttonStyle(KitTapStyle(least: tap))
+            .accessibilityLabel(words)
             .accessibilityHint("Moves what doesn't fit to days with room, before each deadline")
             .accessibilityIdentifier("even-week")
         }
