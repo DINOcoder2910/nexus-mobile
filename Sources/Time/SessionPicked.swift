@@ -67,6 +67,8 @@ struct SessionPicked: View {
                 DatePicker("Day", selection: $times.day, in: ...Date(), displayedComponents: .date)
                     .labelsHidden().datePickerStyle(.compact)
                     .accessibilityIdentifier("session-day")
+                    // (a date picker's own first line is its top edge, which left "Day" standing above it)
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
             },
             DetailFact("How long") {
                 if entry.running { TimerClock(entry: entry).foregroundStyle(Theme.accent) } else {
