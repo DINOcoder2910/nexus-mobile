@@ -1,4 +1,4 @@
-// covers: Sources/Wallet/WalletAdd*.swift, Sources/Wallet/WalletCamera.swift, Sources/Wallet/WalletBarcode.swift, Sources/Wallet/WalletModel.swift, NC/WalletForm.swift, NC/WalletShelves.swift, Sources/Common/TestHooks+Wallet.swift
+// covers: Sources/Wallet/WalletReader.swift, Sources/Wallet/WalletPassCamera.swift, NC/WalletReading*.swift, NC/WalletSheetReader.swift, NC/WalletPassFile.swift, Sources/Wallet/WalletAdd*.swift, Sources/Wallet/WalletCamera.swift, Sources/Wallet/WalletBarcode.swift, Sources/Wallet/WalletModel.swift, NC/WalletForm.swift, NC/WalletShelves.swift, Sources/Common/TestHooks+Wallet.swift
 import XCTest
 
 /// Adding to the Wallet and changing what is there, on the iPad and (WalletAddPhoneTests) the iPhone: a card, a pass, a password, a note
@@ -137,22 +137,73 @@ class WalletAddTests: XCTestCase {
         find("concert", opens: "Sample concert")
     }
 
+    /// what a box of the form holds
+    private func holds(_ field: String, _ want: String) {
+        let e = el("wallet-add-\(field)")
+        inSheet(e, "no box for \(field)")
+        XCTAssertEqual(e.value as? String, want, field)
+    }
+    /// after Camera or Files: the words that say what was read
+    private func read(_ button: String) -> String {
+        press(button, "no \(button)")
+        let note = el("wallet-add-note")
+        XCTAssertTrue(note.waitForExistence(timeout: 40), "nothing says what was read")
+        return note.label
+    }
+
+    /// The camera on the paper of a flight he has: what is new goes into it, and no second one is made.
     func testAPassFromItsPhoto() {
         wallet(open: true, ["-NexusTestWalletPhoto"])
         start("pass")
-        press("wallet-add-camera", "no Camera")
-        let note = el("wallet-add-note")
-        XCTAssertTrue(note.waitForExistence(timeout: 30), "nothing says what became of the photo")
-        XCTAssertTrue(note.label.contains("filled in from the barcode"), "its code wasn't read: \(note.label)")
+        let note = read("wallet-add-camera")
+        XCTAssertTrue(note.contains("Filled in"), "it wasn't read: \(note)")
         XCTAssertTrue(el("wallet-add-shot-photo").exists, "the photo isn't in the form")
+        XCTAssertTrue(el("wallet-add-already").waitForExistence(timeout: 5), "it doesn't know the pass is there already")
         shot("pass-read-dark")
-        let from = el("wallet-add-from")
-        inSheet(from, "no box for from")
-        XCTAssertEqual(from.value as? String, "DEL")
-        XCTAssertEqual(el("wallet-add-to").value as? String, "HND")
-        let seat = el("wallet-add-seat")
-        inSheet(seat, "no box for the seat")
-        XCTAssertEqual(seat.value as? String, "24A")
+        holds("from", "DEL")
+        holds("to", "HND")
+        holds("seat", "24A")
+        saved()
+    }
+
+    /// The airline's own file
+    func testAnAppleWalletPass() {
+        wallet(open: true, ["-NexusTestWalletFile", "pkpass"])
+        start("pass")
+        let note = read("wallet-add-files")
+        XCTAssertTrue(note.contains("Filled in"), "it wasn't read: \(note)")
+        XCTAssertTrue(el("wallet-add-shot-file").exists, "the file isn't in the form")
+        shot("pass-pkpass-dark")
+        holds("from", "BOM")
+        holds("to", "DEL")
+        holds("seat", "12F")
+        saved()
+        find("Delhi", opens: "BOM to DEL")
+        shot("pass-pkpass-in-dark")
+    }
+
+    /// A hotel's mail has no code: its words fill the form in.
+    func testCheckInDetailsFromAPDF() {
+        wallet(open: true, dark: false, ["-NexusTestWalletFile", "pdf"])
+        start("pass")
+        let note = read("wallet-add-files")
+        XCTAssertTrue(note.contains("Filled in"), "it wasn't read: \(note)")
+        shot("stay-pdf-light")
+        holds("title", "Sample Garden Hotel")
+        holds("booking", "SAMPLE77")
+        saved()
+        find("Garden Hotel", opens: "Sample Garden Hotel")
+    }
+
+    /// Two people in one PDF: two passes, and one of them can be left out.
+    func testTwoPeopleInOnePDF() {
+        wallet(open: true, ["-NexusTestWalletFile", "two"])
+        start("pass")
+        let note = read("wallet-add-files")
+        XCTAssertTrue(note.contains("2 passes"), "not two: \(note)")
+        XCTAssertTrue(el("wallet-add-legs").exists, "nothing to change between them")
+        shot("pass-two-dark")
+        holds("seat", "31A")
         saved()
     }
 

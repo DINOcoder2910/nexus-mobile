@@ -95,29 +95,21 @@ struct WalletCode {
 }
 
 extension WalletBarcode {
-    struct Read: Equatable, Sendable {
-        var text: String
-        /// one of `WalletBarcode.formats`
-        var format: String
-    }
-
-    /// The barcode in a picture, found on this device; an airline's before any other on the same paper. Takes a moment: not on the main thread.
-    nonisolated static func read(_ image: UIImage) -> Read? {
-        guard let cg = image.cgImage else { return nil }
-        let all = observations(cg, orientation(image.imageOrientation)).compactMap { o -> (Read, CGFloat)? in
+    /// The barcodes in an upright picture, found on this device, the biggest first. Takes a moment: not on the main thread.
+    nonisolated static func all(_ cg: CGImage) -> [WalletCodeSeen] {
+        observations(cg).compactMap { o -> (WalletCodeSeen, CGFloat)? in
             guard let format = named(o.symbology), let t = o.payloadStringValue, !t.isEmpty else { return nil }
-            return (Read(text: WalletBarcode.text(read: t, raw: o.payloadData), format: format), o.boundingBox.width * o.boundingBox.height)
+            return (WalletCodeSeen(text: WalletBarcode.text(read: t, raw: o.payloadData), format: format), o.boundingBox.width * o.boundingBox.height)
         }
-        if let pass = all.first(where: { !flights($0.0.text, format: $0.0.format).isEmpty }) { return pass.0 }
-        return all.max { $0.1 < $1.1 }?.0
+        .sorted { $0.1 > $1.1 }.map(\.0)
     }
 
-    private nonisolated static func observations(_ cg: CGImage, _ way: CGImagePropertyOrientation) -> [VNBarcodeObservation] {
+    private nonisolated static func observations(_ cg: CGImage) -> [VNBarcodeObservation] {
         func ask(_ revision: Int?) -> [VNBarcodeObservation] {
             let r = VNDetectBarcodesRequest()
             if let revision { r.revision = revision }
             r.symbologies = [.aztec, .qr, .pdf417, .code128]
-            try? VNImageRequestHandler(cgImage: cg, orientation: way).perform([r])
+            try? VNImageRequestHandler(cgImage: cg, orientation: .up).perform([r])
             return r.results ?? []
         }
         let found = ask(nil)
@@ -134,18 +126,6 @@ extension WalletBarcode {
         case .pdf417: return "pdf417"
         case .code128: return "code128"
         default: return nil
-        }
-    }
-    private nonisolated static func orientation(_ o: UIImage.Orientation) -> CGImagePropertyOrientation {
-        switch o {
-        case .down: return .down
-        case .left: return .left
-        case .right: return .right
-        case .upMirrored: return .upMirrored
-        case .downMirrored: return .downMirrored
-        case .leftMirrored: return .leftMirrored
-        case .rightMirrored: return .rightMirrored
-        default: return .up
         }
     }
 }

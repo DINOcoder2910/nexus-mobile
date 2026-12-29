@@ -155,7 +155,7 @@ private struct WalletPhotoPage: View {
         .walletOnScreen()
     }
 }
-private struct WalletCloseButton: View {
+struct WalletCloseButton: View {
     let action: () -> Void
     var body: some View {
         WalletRound(name: "Close", icon: "xmark", id: "wallet-over-close", action: action).keyboardShortcut(.cancelAction).padding(16)
@@ -220,7 +220,7 @@ struct WalletFileRows: View {
                     HStack(spacing: 14) {
                         WalletTile(icon: "doc")
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(f.type == "application/pdf" ? "Its PDF" : "Its file").font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+                            Text(f.type == "application/pdf" ? "Its PDF" : f.type == WalletShot.pkpass ? "Its Apple Wallet file" : "Its file").font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
                             Text(ByteCountFormatter.string(fromByteCount: Int64(f.size), countStyle: .file)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                         }
                         Spacer(minLength: 8)

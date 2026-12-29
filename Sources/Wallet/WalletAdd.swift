@@ -195,18 +195,30 @@ private struct WalletAddForm: View {
     let another: (() -> Void)?
     @State private var more = false
 
+    private var legs: some View {
+        Picker("Pass", selection: $draft.at) {
+            ForEach(draft.forms.indices, id: \.self) { i in Text(draft.name(i)).tag(i) }
+        }
+        .accessibilityIdentifier("wallet-add-legs")
+    }
+
     var body: some View {
         Form {
             if draft.forms.count > 1 {
                 Section {
-                    Picker("Flight", selection: $draft.at) {
-                        ForEach(draft.forms.indices, id: \.self) { i in Text(draft.forms[i].autoTitle).tag(i) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .accessibilityIdentifier("wallet-add-legs")
+                    if draft.forms.count < 4 { legs.pickerStyle(.segmented).labelsHidden() } else { legs.pickerStyle(.menu) }
+                    Button("Leave this one out", role: .destructive) { draft.leaveOut() }.frame(minHeight: 44).accessibilityIdentifier("wallet-add-leave-out")
                 } footer: {
-                    Text("Each flight becomes a pass of its own, under one trip.")
+                    Text("Each becomes a pass of its own.").accessibilityIdentifier("wallet-add-several")
+                }
+            }
+            if let had = draft.already {
+                Section {
+                    Button("Add it as another one") { draft.addAnother() }.frame(minHeight: 44).accessibilityIdentifier("wallet-add-as-another")
+                } header: {
+                    Text("You have this pass already")
+                } footer: {
+                    Text("Saving puts what is new into “\(had.title)”.").accessibilityIdentifier("wallet-add-already")
                 }
             }
             // (a pass fills itself in from its photo, so that comes first)
