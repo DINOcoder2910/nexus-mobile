@@ -1,0 +1,23 @@
+{
+  "about": "A currency converter typed as a line (Dec 29 2026): the laptop's Alt+Space and the iPad and iPhone's Go anywhere answer these alike. A line is <amount> <currency> [to|in|into|=] <currency>. With no second currency it goes into `home`, but only for a symbol, a currency's name or usd/eur/gbp/jpy, and never for 'pounds' (a weight) or a line already in `home`. Commas in the amount are dropped, k is thousands and m millions. `value` is rounded to the currency's own decimals (none for JPY, KRW, VND, IDR; 2 for the rest). Rates are units per 1 USD.",
+  "home": "INR",
+  "rates": { "USD": 1, "INR": 93.5, "JPY": 162.5, "EUR": 0.9366, "GBP": 0.7824, "AED": 3.6725, "KRW": 1450, "CAD": 1.4, "SGD": 1.3 },
+  "cases": [
+    { "in": "1000 yen", "amount": 1000, "from": "JPY", "to": "INR", "value": 575.38 },
+    { "in": "¥1,000", "amount": 1000, "from": "JPY", "to": "INR", "value": 575.38 },
+    { "in": "1000 JPY to INR", "amount": 1000, "from": "JPY", "to": "INR", "value": 575.38 },
+    { "in": "5000 rupees in yen", "amount": 5000, "from": "INR", "to": "JPY", "value": 8690 },
+    { "in": "₹5000 to ¥", "amount": 5000, "from": "INR", "to": "JPY", "value": 8690 },
+    { "in": "rs 5000 = yen", "amount": 5000, "from": "INR", "to": "JPY", "value": 8690 },
+    { "in": "10k yen in dollars", "amount": 10000, "from": "JPY", "to": "USD", "value": 61.54 },
+    { "in": "$20", "amount": 20, "from": "USD", "to": "INR", "value": 1870 },
+    { "in": "20 usd", "amount": 20, "from": "USD", "to": "INR", "value": 1870 },
+    { "in": "12.50 euros into yen", "amount": 12.5, "from": "EUR", "to": "JPY", "value": 2169 },
+    { "in": "£40 to inr", "amount": 40, "from": "GBP", "to": "INR", "value": 4780.16 },
+    { "in": "40 pounds in rupees", "amount": 40, "from": "GBP", "to": "INR", "value": 4780.16 },
+    { "in": "100 cad to sgd", "amount": 100, "from": "CAD", "to": "SGD", "value": 92.86 },
+    { "in": "50000 won to rupees", "amount": 50000, "from": "KRW", "to": "INR", "value": 3224.14 },
+    { "in": "100 dirhams in rupees", "amount": 100, "from": "AED", "to": "INR", "value": 2545.95 }
+  ],
+  "none": ["40 pounds", "40 pounds to kg", "5000 rupees", "100 cad", "5 km to mi", "yen", "1000", "100 yen to km", "buy 1000 yen", "-5 yen", "100 xyz to inr"]
+}
