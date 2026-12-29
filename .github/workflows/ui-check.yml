@@ -140,7 +140,8 @@ jobs:
   compile:
     needs: plan
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    # (22 minutes as a rule; one Mac took more than 45 over the same commit, Dec 28)
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Generate the Xcode project
@@ -150,13 +151,15 @@ jobs:
       - name: Pack it for the UI tests
         if: needs.plan.outputs.mode == 'ui'
         run: tar -C DerivedData/Build -cf - Products | gzip -1 > app.tgz && ls -lh app.tgz
+      # twice: GitHub's storage can drop it half way, and then the whole compile was for nothing (run 52385272324)
       - uses: actions/upload-artifact@v4
+        id: handed
         if: needs.plan.outputs.mode == 'ui'
-        with:
-          name: app-for-tests
-          path: app.tgz
-          compression-level: 0
-          retention-days: 3
+        continue-on-error: true
+        with: { name: app-for-tests, path: app.tgz, compression-level: 0, retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        if: needs.plan.outputs.mode == 'ui' && steps.handed.outcome == 'failure'
+        with: { name: app-for-tests, path: app.tgz, compression-level: 0, retention-days: 3, overwrite: true }
 
   # The core's own tests, apart from the compile so that one push shows both and neither waits for the other's Mac. On an Intel
   # Mac when the app's Rust core has a build for one (tools/rust-core/intel, tools/ui-pick/mode.py).
