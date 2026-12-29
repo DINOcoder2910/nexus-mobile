@@ -71,11 +71,15 @@ enum ActivityWords {
     private static let actions: [String: String] = [
         "tick": "Tasks ticked", "taskAdd": "Tasks added", "taskEdit": "Tasks changed", "capture": "Things captured", "parseLine": "Lines typed in a quick add",
         "newFile": "Files made", "claudeTurn": "Questions to Claude", "tutorTurn": "Questions to the tutor", "recordingBegin": "Recordings started",
+        "cardGrade": "Cards reviewed", "learnDone": "Lessons finished", "boardNew": "Boards made", "boardEdit": "Changes on boards", "msgSend": "Messages sent",
+        "ideaAdd": "Ideas added", "capturePhoto": "Photos captured", "packAdd": "Features added", "stickySave": "Notes stuck up",
     ]
-    /// The laptop counts commands by their name: the common ones in words, the rest as they are, spaced ("cardGrade" -> "Card grade").
+    /// what Nexus runs by itself while they work (saving as they type, keeping a copy, setting up): never something they did
+    static let itself: Set<String> = ["webKeysSet", "boardTextSave", "historyKeep", "claudeChatSave"]
+    /// The laptop counts commands by their name: the common ones in words, the rest as they are, spaced ("habitLog" -> "Habit log").
     static func action(_ key: String) -> String { actions[key] ?? spaced(key) }
 
-    /// "3 tasks ticked", "1 task ticked", "Card grade 9 times"
+    /// "3 tasks ticked", "1 task ticked", "Habit log 9 times"
     static func did(_ key: String, _ n: Int) -> String {
         guard let name = actions[key] else { return n == 1 ? spaced(key) : "\(spaced(key)) \(n) times" }
         var words = name.split(separator: " ").map { String($0) }

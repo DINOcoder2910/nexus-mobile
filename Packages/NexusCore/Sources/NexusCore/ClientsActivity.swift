@@ -110,7 +110,7 @@ public struct ClientActivity: Equatable, Sendable, Identifiable {
             return all.count - 1
         }
         for (k, s) in v?["screens"]?.object ?? [] { places[at(ActivityWords.screen(k), &places)].n += number(s["mins"]) }
-        for (k, n) in v?["actions"]?.object ?? [] where whole(n) > 0 { did[at(ActivityWords.action(k), &did)].n += Double(whole(n)) }
+        for (k, n) in v?["actions"]?.object ?? [] where whole(n) > 0 && !ActivityWords.itself.contains(k) { did[at(ActivityWords.action(k), &did)].n += Double(whole(n)) }
         for x in visits {
             let i = at(ActivityWords.screen(x.screen), &places)
             places[i].last = max(places[i].last ?? 0, x.span.to)
@@ -211,7 +211,7 @@ public struct ClientActivity: Equatable, Sendable, Identifiable {
             return (name, time + (s.opens == 0 ? "" : s.opens == 1 ? ", opened once" : ", opened \(s.opens) times"))
         }
         var done: [String: Int] = [:]
-        for (key, n) in v?["actions"]?.object ?? [] where whole(n) > 0 { done[ActivityWords.action(key), default: 0] += whole(n) }
+        for (key, n) in v?["actions"]?.object ?? [] where whole(n) > 0 && !ActivityWords.itself.contains(key) { done[ActivityWords.action(key), default: 0] += whole(n) }
         let most = done.sorted { a, b in a.value == b.value ? ActivityWords.before(a.key, b.key) : a.value > b.value }
         return [group("Screens", screens), group("What they did", most.map { ($0.key, "\($0.value)") })].compactMap { $0 }
     }

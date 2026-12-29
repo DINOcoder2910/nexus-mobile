@@ -465,7 +465,8 @@ class ClientsTests: XCTestCase {
     private func openCourse() {
         let name = "10-hour intro to physics"
         let choice = piece("client-activity-choice")
-        for _ in 0..<14 where !(choice.exists && choice.isHittable) { drag(up: false) }
+        // (what lies under the see-through bar at the top counts as hittable, and the tap goes to the bar)
+        for _ in 0..<14 where !(choice.exists && choice.isHittable && choice.frame.minY >= barEnd(over: choice)) { drag(up: false) }
         let segment = app.segmentedControls.buttons[name].firstMatch
         if segment.exists { segment.tap() } else {
             choice.tap()
@@ -518,6 +519,12 @@ class ClientsTests: XCTestCase {
         scroll(to: own)
         XCTAssertTrue(last.firstMatch.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.firstMatch.label)
         shot("36-activity-course-day")
+    }
+
+    /// where the bars over it end
+    private func barEnd(over e: XCUIElement) -> CGFloat {
+        let x = e.frame.midX
+        return app.navigationBars.allElementsBoundByIndex.map { $0.frame }.filter { $0.minX <= x && x <= $0.maxX }.map { $0.maxY }.max() ?? 0
     }
 
     private func activityPart(_ id: String, _ words: String) -> XCUIElement {
