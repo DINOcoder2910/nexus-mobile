@@ -30,7 +30,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 STANDINS = os.path.join(HERE, 'standins')
 # in the order they build: a later one may import an earlier one
-ORDER = ['CoreGraphics', 'UniformTypeIdentifiers', 'UIKit', 'PDFKit', 'PencilKit', 'WebKit', 'SwiftUI', 'PhotosUI', 'QuickLook', 'XCTest']
+ORDER = ['CoreGraphics', 'UniformTypeIdentifiers', 'UIKit', 'PDFKit', 'PencilKit', 'WebKit', 'SwiftUI', 'PhotosUI', 'QuickLook', 'VisionKit', 'Translation', 'XCTest']
 LANES = 4
 PATIENCE = 20     # seconds the compiler may think about one expression
 

@@ -35,6 +35,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if translateCheck { translateSample() }
+        if travelCheck { travelSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClients") { clients(store) }
