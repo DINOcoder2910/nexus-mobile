@@ -137,6 +137,9 @@ class TravelTests: XCTestCase {
         shot("money-light")
         twoTurns()
         shot("translate-light")
+        tap("travel-tab-phrases", "no Phrases tab")
+        XCTAssertTrue(says("すみません"), "the phrases didn't come")
+        shot("phrases-light")
     }
 
     func testGoAnywhere() {
