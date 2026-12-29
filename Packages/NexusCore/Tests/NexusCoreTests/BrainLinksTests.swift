@@ -73,7 +73,7 @@ final class BrainLinksTests: XCTestCase {
         let odd = try XCTUnwrap(BrainLinks.Graph.read(parse(#"{"types":["for"],"nodes":[{},{"k":"b","h":9,"d":1}],"edges":[[0,1,0],[0,7,0],[1,0,4],[1]]}"#)))
         XCTAssertEqual(odd.edges, [.init(0, 1, 0)])
         XCTAssertEqual(odd.nodes[1].t, "b")
-        XCTAssertEqual(BrainLinks.layout(odd).count, 2)
+        XCTAssertEqual(BrainLinks.layout(odd).pos.count, 2)
     }
 
     // MARK: words
@@ -126,31 +126,131 @@ final class BrainLinksTests: XCTestCase {
 
     // MARK: the whole map
 
-    func testLayoutIsTheLaptops() throws {
-        // printed by the laptop's own layout() (BrainMap.tsx at nexus 663ac0b8) for the graph above
-        let want: [(Double, Double, Double, String)] = [
-            (-19.18985, -237.44792, 3.84853, "ws:Economics HL"),
-            (7.10379, 257.67311, 3.60000, "ws:Math AA"),
-            (-29.58084, -238.36600, 1.80000, "ws:Economics HL"),
-            (-186.94355, 59.30921, 1.80000, "person"),
-            (-260.00000, 430.45430, 1.80000, "alone"),
-            (-188.77523, 46.71716, 3.84853, "person"),
-            (-7.12992, -230.68208, 1.80000, "ws:Economics HL"),
-            (-15.75333, -240.38361, 3.84853, "ws:Economics HL"),
-            (41.76737, 236.48661, 3.60000, "ws:Math AA"),
-            (0.00000, -202.80000, 3.84853, "ws:Economics HL"),
-            (0.00000, 202.80000, 3.84853, "ws:Math AA"),
-            (260.00000, 416.23550, 1.80000, "alone"),
-            (-19.36941, -228.49758, 1.80000, "ws:Economics HL"),
-        ]
-        let got = BrainLinks.layout(try graph())
-        XCTAssertEqual(got.count, want.count)
-        for (i, (p, w)) in zip(got, want).enumerated() {
+    /// Two subjects, a topic called what one of them is, clusters whose keys put them on top of each other, and two things in the tray.
+    static let crowdText = #"""
+{"types":["part of","about"],"count":{"hubs":11,"things":17,"links":38,"alone":2},"edges":[[10,0,0],[2,0,1],[5,2,1],[3,5,1],[4,3,1],[7,8,1],[1,7,1],[6,1,1],[9,8,1],[13,3,1],[14,10,0],[14,0,1],[15,2,0],[15,3,1],[16,3,0],[16,5,1],[17,3,0],[17,1,1],[18,1,0],[18,0,1],[19,5,0],[19,3,1],[20,10,0],[20,5,1],[21,2,0],[21,1,1],[22,3,0],[22,0,1],[23,3,0],[23,3,1],[24,1,0],[24,5,1],[25,5,0],[25,1,1],[26,10,0],[26,0,1],[27,2,0],[27,3,1]],"nodes":[
+{"k":"ws:bio","kind":"subject","t":"Biology","s":"Biology","hub":true,"d":5,"h":-1,"open":{"kind":"x"}},
+{"k":"ws:art","kind":"subject","t":"Art","s":"Art","hub":true,"d":3,"h":-1,"open":{"kind":"x"}},
+{"k":"topic:Biology","kind":"topic","t":"biology","s":null,"hub":true,"d":3,"h":-1,"open":{"kind":"x"}},
+{"k":"topic:Rowing","kind":"topic","t":"Rowing","s":null,"hub":true,"d":4,"h":-1,"open":{"kind":"x"}},
+{"k":"topic:Chess","kind":"topic","t":"Chess","s":null,"hub":true,"d":2,"h":-1,"open":{"kind":"x"}},
+{"k":"person:Nell","kind":"person","t":"Nell","s":null,"hub":true,"d":3,"h":-1,"open":{"kind":"x"}},
+{"k":"person:Otto","kind":"person","t":"Otto","s":null,"hub":true,"d":1,"h":-1,"open":{"kind":"x"}},
+{"k":"college:Elm","kind":"college","t":"Elm College","s":null,"hub":true,"d":2,"h":-1,"open":{"kind":"x"}},
+{"k":"project:kite","kind":"project","t":"Kite","s":null,"hub":true,"d":2,"h":-1,"open":{"kind":"x"}},
+{"k":"place:desk","kind":"place","t":"Desk","s":null,"hub":true,"d":1,"h":-1,"open":{"kind":"x"}},
+{"k":"unit:bio/1","kind":"unit","t":"Cells","s":"Biology","hub":true,"d":2,"h":0,"open":{"kind":"x"}},
+{"k":"note:9","kind":"note","t":"Nothing yet","s":null,"hub":false,"d":0,"h":-1,"open":{"kind":"x"}},
+{"k":"note:10","kind":"note","t":"Nor this","s":null,"hub":false,"d":0,"h":-1,"open":{"kind":"x"}},
+{"k":"stray","kind":"note","t":"Stray","s":null,"hub":false,"d":1,"h":-1,"open":{"kind":"x"}},
+{"k":"note:k0","kind":"note","t":"Kept 0","s":"Biology","hub":false,"d":2,"h":10,"open":{"kind":"x"}},
+{"k":"note:k1","kind":"note","t":"Kept 1","s":null,"hub":false,"d":2,"h":2,"open":{"kind":"x"}},
+{"k":"note:k2","kind":"note","t":"Kept 2","s":null,"hub":false,"d":2,"h":3,"open":{"kind":"x"}},
+{"k":"note:k3","kind":"note","t":"Kept 3","s":null,"hub":false,"d":2,"h":3,"open":{"kind":"x"}},
+{"k":"note:k4","kind":"note","t":"Kept 4","s":null,"hub":false,"d":2,"h":1,"open":{"kind":"x"}},
+{"k":"note:k5","kind":"note","t":"Kept 5","s":null,"hub":false,"d":2,"h":5,"open":{"kind":"x"}},
+{"k":"note:k6","kind":"note","t":"Kept 6","s":"Biology","hub":false,"d":2,"h":10,"open":{"kind":"x"}},
+{"k":"note:k7","kind":"note","t":"Kept 7","s":null,"hub":false,"d":2,"h":2,"open":{"kind":"x"}},
+{"k":"note:k8","kind":"note","t":"Kept 8","s":null,"hub":false,"d":2,"h":3,"open":{"kind":"x"}},
+{"k":"note:k9","kind":"note","t":"Kept 9","s":null,"hub":false,"d":2,"h":3,"open":{"kind":"x"}},
+{"k":"note:k10","kind":"note","t":"Kept 10","s":null,"hub":false,"d":2,"h":1,"open":{"kind":"x"}},
+{"k":"note:k11","kind":"note","t":"Kept 11","s":null,"hub":false,"d":2,"h":5,"open":{"kind":"x"}},
+{"k":"note:k12","kind":"note","t":"Kept 12","s":"Biology","hub":false,"d":2,"h":10,"open":{"kind":"x"}},
+{"k":"note:k13","kind":"note","t":"Kept 13","s":null,"hub":false,"d":2,"h":2,"open":{"kind":"x"}}]}
+"""#
+
+    private func check(_ got: BrainLinks.Placement, _ want: [(Double, Double, Double, String)], _ tray: [Double]) {
+        XCTAssertEqual(got.pos.count, want.count)
+        for (i, (p, w)) in zip(got.pos, want).enumerated() {
             XCTAssertEqual(p.x, w.0, accuracy: 0.001, "x of \(i)")
             XCTAssertEqual(p.y, w.1, accuracy: 0.001, "y of \(i)")
             XCTAssertEqual(p.r, w.2, accuracy: 0.001, "r of \(i)")
             XCTAssertEqual(p.hue, w.3, "hue of \(i)")
         }
+        guard let t = got.tray else { return XCTFail("no tray") }
+        for (a, b) in zip([t.x, t.y, t.w, t.h, Double(t.n)], tray) { XCTAssertEqual(a, b, accuracy: 0.001, "the tray") }
+    }
+
+    // The numbers in the next two were printed by the laptop's own mapdraw.ts (nexus claude/project-thread-uklyhg, Dec 28 2026) in node.
+
+    func testLayoutIsTheLaptops() throws {
+        check(BrainLinks.layout(try graph()), [
+            (-19.18985, -222.78837, 3.84853, "ws:Economics HL"),
+            (7.10379, 243.01357, 3.60000, "ws:Math AA"),
+            (-29.58084, -223.70646, 1.80000, "ws:Economics HL"),
+            (-155.88621, -14.38555, 1.80000, "person"),
+            (-7.50000, 367.51357, 1.80000, "alone"),
+            (-157.71790, -26.97759, 3.84853, "person"),
+            (-7.12992, -216.02254, 1.80000, "ws:Economics HL"),
+            (-15.75333, -225.72407, 3.84853, "ws:Economics HL"),
+            (41.76737, 221.82707, 3.60000, "ws:Math AA"),
+            (0.00000, -188.14045, 3.84853, "ws:Economics HL"),
+            (0.00000, 188.14045, 3.84853, "ws:Math AA"),
+            (7.50000, 367.51357, 1.80000, "alone"),
+            (-19.36941, -213.83803, 1.80000, "ws:Economics HL"),
+        ], [-22, 353.01357, 44, 29, 2])
+    }
+
+    func testACrowdJoinedInATallPane() throws {
+        let read = try XCTUnwrap(BrainLinks.Graph.read(parse(Self.crowdText)))
+        let (g, stands) = BrainLinks.joined(read)
+        XCTAssertEqual(stands, ["topic:Biology":"ws:bio"])
+        XCTAssertEqual(g.nodes.map(\.d), [8, 3, 4, 2, 3, 1, 2, 2, 1, 2, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2])
+        XCTAssertEqual(g.nodes.map(\.h), [-1, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, 9, 0, 2, 2, 1, 4, 9, 0, 2, 2, 1, 4, 9, 0])
+        XCTAssertEqual(g.edges.count, 37)
+        let root = BrainLinks.rootsOf(g)
+        XCTAssertEqual(root, [0, 1, 2, 3, 4, 5, 6, 7, 8, 0, -1, -1, -1, 0, 0, 2, 2, 1, 4, 0, 0, 2, 2, 1, 4, 0, 0])
+        XCTAssertEqual(BrainLinks.between(g, root).map { [$0.a, $0.b, $0.n] }, [[0, 4, 2], [2, 4, 3], [2, 3, 1], [6, 7, 1], [1, 6, 1], [1, 5, 1], [7, 8, 1], [0, 2, 3], [1, 2, 1], [0, 1, 2], [1, 4, 2]])
+        let p = BrainLinks.layout(g, pane: true)
+        check(p, [
+            (-2.25329, 184.09106, 4.69706, "ws:Biology"),
+            (1.79877, -186.86615, 4.03923, "ws:Art"),
+            (134.11424, -68.77246, 4.20000, "topic"),
+            (104.78648, 13.49016, 3.84853, "topic"),
+            (-75.86028, -0.92099, 4.03923, "person"),
+            (-151.94769, -38.21706, 3.60000, "person"),
+            (-113.18832, 73.82648, 3.84853, "college"),
+            (29.74813, 47.63991, 3.84853, "project"),
+            (-12.42259, -55.74594, 3.60000, "place"),
+            (52.40328, 200.35456, 3.84853, "ws:Biology"),
+            (-7.50000, 358.70287, 1.80000, "alone"),
+            (7.50000, 358.70287, 1.80000, "alone"),
+            (-48.47487, 63.22692, 1.80000, "note"),
+            (64.06668, 190.87002, 1.80000, "ws:Biology"),
+            (-32.72434, 130.64622, 1.80000, "ws:Biology"),
+            (123.97260, -52.55857, 1.80000, "topic"),
+            (143.50106, -60.48113, 1.80000, "topic"),
+            (54.73837, -188.16366, 1.80000, "ws:Art"),
+            (-74.69730, -9.17051, 1.80000, "person"),
+            (42.45400, 204.02718, 1.80000, "ws:Biology"),
+            (7.33542, 234.20287, 1.80000, "ws:Biology"),
+            (130.81252, -76.00243, 1.80000, "topic"),
+            (120.30073, -65.04104, 1.80000, "topic"),
+            (20.93857, -209.75807, 1.80000, "ws:Art"),
+            (-62.42453, 6.98392, 1.80000, "person"),
+            (38.24985, 208.94118, 1.80000, "ws:Biology"),
+            (-34.36517, 146.72169, 1.80000, "ws:Biology"),
+        ], [-22, 344.20287, 44, 29, 2])
+        let reach: [Double] = [66, 58.38478, 20, 15, 17.07107, 15, 15, 15, 15, 18.66025, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+        for (a, b) in zip(p.reach, reach) { XCTAssertEqual(a, b, accuracy: 0.001) }
+
+        // everything linked is in sight, a hub comes with what is around it, and its page lights what is under it
+        let cam = BrainLinks.whole(p, g, root, width: 600, height: 700)
+        for (i, a) in p.pos.enumerated() where g.nodes[i].d > 0 {
+            let at = cam.toScreen(a, width: 600, height: 700)
+            XCTAssertTrue((0...600).contains(at.x) && (50...666).contains(at.y), "\(i) is out of sight")
+        }
+        XCTAssertEqual(BrainLinks.onto(p, 0, width: 600, height: 700).toScreen(p.pos[0], width: 600, height: 700).x, 300, accuracy: 0.001)
+        XCTAssertTrue(BrainLinks.family(g, 0).isSuperset(of: g.nodes.indices.filter { root[$0] == 0 }))
+        XCTAssertFalse(BrainLinks.family(g, 0).contains(10))
+        XCTAssertLessThanOrEqual(BrainLinks.curves(g, root).count, 14)
+    }
+
+    /// The same graph, nothing joined: nothing is copied and no key stands for another.
+    func testNothingToJoin() throws {
+        let g = try graph(), j = BrainLinks.joined(g)
+        XCTAssertTrue(j.stands.isEmpty)
+        XCTAssertEqual(j.graph, g)
     }
 
     func testFind() throws {
@@ -174,7 +274,7 @@ final class BrainLinksTests: XCTestCase {
     }
 
     func testFitAndHitTest() throws {
-        let placed = BrainLinks.layout(try graph()), w = 390.0, h = 600.0
+        let placed = BrainLinks.layout(try graph()).pos, w = 390.0, h = 600.0
         let cam = BrainLinks.fit(placed, width: w, height: h)
         for p in placed {
             let at = cam.toScreen(p, width: w, height: h)

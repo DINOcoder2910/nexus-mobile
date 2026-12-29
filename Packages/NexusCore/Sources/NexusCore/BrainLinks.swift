@@ -325,66 +325,208 @@ public enum BrainLinks {
     }
     static func unit(_ h: UInt32) -> Double { Double(h % 100_000) / 100_000 }
 
-    /// Where the hubs that belong to no subject gather.
+    /// Where the hubs that belong to no subject gather, inside the ring of subjects.
     static let camp: [String: (Double, Double)] = [
-        "person": (-150, 40), "topic": (150, -20), "project": (120, 230), "college": (-80, 250), "place": (0, -230),
+        "person": (-130, -45), "topic": (130, -45), "project": (125, 75), "college": (-125, 75), "place": (0, -125),
     ]
+    static let trayStep = 15.0
 
-    /// Where each thing goes: subjects on a ring, everything else around its home hub, from its own key. A port of the laptop's
-    /// `layout` (BrainMap.tsx), number for number: change both together.
-    public static func layout(_ g: Graph) -> [Placed] {
+    /// The tray at the map's foot: what nothing links to yet (`n` things), in rows.
+    public struct Tray: Equatable, Sendable {
+        public var x: Double, y: Double, w: Double, h: Double, n: Int
+    }
+
+    /// Where everything is. `reach`: how far each thing's own things lie around it.
+    public struct Placement: Equatable, Sendable {
+        public var pos: [Placed], tray: Tray?, reach: [Double]
+    }
+
+    /// The hubs that are a cluster of their own on the map.
+    static let rootKinds: Set<String> = ["subject", "college", "project", "person", "topic", "place"]
+    static func isRoot(_ n: GNode) -> Bool { n.d > 0 && rootKinds.contains(n.kind) }
+
+    /// A topic called what a subject, a person or a college is called is that one's, not a second cluster beside it: its things and
+    /// links go to the other, and `stands` says which key stands for it now. (This, `layout`, `rootsOf` and `between` are ports of the
+    /// laptop's desktop/src/brain/mapdraw.ts, number for number: change both together.)
+    public static func joined(_ g: Graph) -> (graph: Graph, stands: [String: String]) {
+        let nodes = g.nodes
+        var named: [String: Int] = [:]
+        for (i, n) in nodes.enumerated() where isRoot(n) && n.kind != "topic" { named[g.lower[i]] = i }
+        let to: [Int] = nodes.indices.map { nodes[$0].kind == "topic" ? named[g.lower[$0]] ?? $0 : $0 }
+        guard to.enumerated().contains(where: { $0.offset != $0.element }) else { return (g, [:]) }
+        var at = [Int](repeating: -1, count: nodes.count)
+        var out: [GNode] = [], stands: [String: String] = [:]
+        for (i, n) in nodes.enumerated() {
+            if to[i] == i { at[i] = out.count; out.append(n) } else { stands[n.k] = nodes[to[i]].k }
+        }
+        func now(_ i: Int) -> Int { at[to[i]] }
+        for i in out.indices where nodes.indices.contains(out[i].h) { out[i].h = now(out[i].h) }
+        let edges: [Graph.Edge] = g.edges.compactMap { e in
+            let a = now(e.from), b = now(e.to)
+            return a == b ? nil : Graph.Edge(a, b, e.type)
+        }
+        for (i, n) in nodes.enumerated() where to[i] != i { out[now(i)].d += n.d }
+        return (Graph(types: g.types, nodes: out, edges: edges, count: g.count, reading: g.reading), stands)
+    }
+
+    /// Which cluster each thing is in (the hub at the end of its homes), -1 for one in none.
+    public static func rootsOf(_ g: Graph) -> [Int] {
+        let nodes = g.nodes
+        var top = [Int](repeating: -2, count: nodes.count)
+        func rootOf(_ i: Int, _ depth: Int) -> Int {
+            if top[i] != -2 { return top[i] }
+            let n = nodes[i]
+            top[i] = isRoot(n) ? i : nodes.indices.contains(n.h) && n.h != i && depth < 8 ? rootOf(n.h, depth + 1) : -1
+            return top[i]
+        }
+        for i in nodes.indices { _ = rootOf(i, 0) }
+        return top
+    }
+
+    /// What two clusters share, as one line of the map: `n` links.
+    public struct Shared: Equatable, Sendable {
+        public var a: Int, b: Int, n: Int
+        /// which way its curve bends, from the two keys
+        public var bendsUp: Bool
+    }
+
+    /// How many links each two clusters share, in the links' order.
+    public static func between(_ g: Graph, _ root: [Int]) -> [Shared] {
+        var out: [Shared] = [], at: [Int: Int] = [:]
+        for e in g.edges {
+            let p = root[e.from], q = root[e.to]
+            if p < 0 || q < 0 || p == q { continue }
+            let a = min(p, q), b = max(p, q), k = a * g.nodes.count + b
+            if let i = at[k] { out[i].n += 1 } else {
+                at[k] = out.count
+                out.append(Shared(a: a, b: b, n: 1, bendsUp: hash(g.nodes[a].k + g.nodes[b].k) % 2 == 1))
+            }
+        }
+        return out
+    }
+
+    /// The strongest of those only: with everything a little about everything else, all of them would be a net over the picture.
+    public static func curves(_ g: Graph, _ root: [Int]) -> [Shared] {
+        let clusters = root.enumerated().reduce(0) { $0 + ($1.offset == $1.element ? 1 : 0) }
+        let most = max(12, Int((1.5 * Double(clusters)).rounded()))
+        let sorted = between(g, root).enumerated().sorted { $0.element.n != $1.element.n ? $0.element.n > $1.element.n : $0.offset < $1.offset }
+        return sorted.prefix(most).map(\.element)
+    }
+
+    /// What belongs to a thing whose page is open: everything under it, and what it is linked to.
+    public static func family(_ g: Graph, _ at: Int) -> Set<Int> {
+        guard g.nodes.indices.contains(at) else { return [] }
+        var out = Set(g.near(at)).union([at])
+        for i in g.nodes.indices {
+            var j = i, depth = 0
+            while j != at, depth < 8, g.nodes.indices.contains(g.nodes[j].h), g.nodes[j].h != j { j = g.nodes[j].h; depth += 1 }
+            if j == at { out.insert(i) }
+        }
+        return out
+    }
+
+    /// Where each thing goes: subjects on a ring (each with the room its things need), everything else around its home hub, from its
+    /// own key; clusters stand clear of each other; what nothing links to is in rows in a tray under it all. `pane`: for a place about
+    /// as tall as it is wide.
+    public static func layout(_ g: Graph, pane: Bool = false) -> Placement {
         let nodes = g.nodes
         let english = Locale(identifier: "en")
-        let subjects = nodes.indices.filter { nodes[$0].kind == "subject" }.sorted {
+        let subjects = nodes.indices.filter { nodes[$0].kind == "subject" && nodes[$0].d > 0 }.sorted {
             let c = nodes[$0].k.compare(nodes[$1].k, options: [], range: nil, locale: english) // (the laptop's localeCompare)
             return c == .orderedSame ? $0 < $1 : c == .orderedAscending
         }
+        let wide = pane ? 1.08 : 1.8, tall = pane ? 1.12 : 0.86
         var kids = [Int](repeating: 0, count: nodes.count)
         for n in nodes where nodes.indices.contains(n.h) { kids[n.h] += 1 }
+        let reach: [Double] = nodes.indices.map { i in
+            let m = Double(max(1, kids[i])).squareRoot()
+            return nodes[i].kind == "subject" ? 40 + 13 * m : 10 + 5 * m
+        }
         var out = [Placed?](repeating: nil, count: nodes.count)
         func hueOf(_ n: GNode) -> String { if let s = n.s, !s.isEmpty { return "ws:\(s)" } else { return n.kind } }
 
-        let ring = max(260, 70 * Double(subjects.count))
+        // each subject's share of the ring is the room it needs, so two busy ones never run into each other
+        let need: [Double] = subjects.map { reach[$0] + 45 }
+        let all: Double = need.reduce(0, +)
+        let ring: Double = max(235 + (need.max() ?? 0) * 0.8, (2 * all) / (Double.pi * 2 * tall))
+        var before: Double = -(need.first ?? 0)
         for (j, i) in subjects.enumerated() {
-            let a = Double(j) / Double(subjects.count) * Double.pi * 2 - Double.pi / 2
-            out[i] = Placed(x: cos(a) * ring, y: sin(a) * ring * 0.78, r: 0, hue: hueOf(nodes[i]))
+            let a: Double = ((before + need[j]) / all) * Double.pi - Double.pi / 2
+            before += 2 * need[j]
+            out[i] = Placed(x: cos(a) * ring * wide, y: sin(a) * ring * tall, r: 0, hue: hueOf(nodes[i]))
         }
-        var loose = 0
-        let looseCount = nodes.reduce(0) { $0 + ($1.d == 0 ? 1 : 0) }
 
         func place(_ i: Int, _ depth: Int) -> Placed {
             if let have = out[i] { return have }
             let n = nodes[i], h = hash(n.k)
+            let a: Double = unit(h) * Double.pi * 2, far: Double = unit(h >> 7).squareRoot()
             let p: Placed
-            if n.d == 0 {
-                // nothing links to it yet: a row at the foot of the map
-                let w = Double(max(1, looseCount - 1))
-                let along = 2 * ring * Double(loose) / w
-                loose += 1
-                p = Placed(x: along - ring, y: ring + 150 + unit(h >> 3) * 30, r: 0, hue: "alone")
-            } else if nodes.indices.contains(n.h), n.h != i, depth < 6 {
+            if nodes.indices.contains(n.h), n.h != i, depth < 6 {
                 let home = place(n.h, depth + 1)
-                let m = Double(kids[n.h]).squareRoot()
-                let spread = nodes[n.h].kind == "subject" ? 40 + 13 * m : 10 + 5 * m
-                let a = unit(h) * Double.pi * 2
-                let d = spread * (0.35 + 0.65 * unit(h >> 7).squareRoot())
-                let own = home.hue == "alone" || !(n.s ?? "").isEmpty
-                p = Placed(x: home.x + cos(a) * d, y: home.y + sin(a) * d, r: 0, hue: own ? hueOf(n) : home.hue)
+                let d: Double = reach[n.h] * (0.35 + 0.65 * far)
+                p = Placed(x: home.x + cos(a) * d, y: home.y + sin(a) * d, r: 0, hue: (n.s ?? "").isEmpty ? home.hue : hueOf(n))
             } else {
                 let c = camp[n.kind] ?? (0, 0)
-                let a = unit(h) * Double.pi * 2
-                let d = 90 * unit(h >> 7).squareRoot()
-                p = Placed(x: c.0 + cos(a) * d, y: c.1 + sin(a) * d, r: 0, hue: hueOf(n))
+                let d: Double = 78 * far
+                p = Placed(x: (c.0 + cos(a) * d) * 1.4, y: c.1 + sin(a) * d, r: 0, hue: hueOf(n))
             }
             out[i] = p
             return p
         }
-        return nodes.indices.map { i in
+
+        let tops = nodes.indices.filter { isRoot(nodes[$0]) && nodes[$0].h < 0 }
+        for (i, p) in zip(tops, apart(nodes, reach, tops, tops.map { place($0, 0) })) { out[i] = p }
+
+        var loose: [Int] = [], foot = 0.0
+        for (i, n) in nodes.enumerated() { if n.d == 0 { loose.append(i) } else { foot = max(foot, place(i, 0).y) } }
+        var tray: Tray?
+        if !loose.isEmpty {
+            let cols = min(loose.count, max(12, Int(((ring * wide * 1.6) / trayStep).rounded(.down))))
+            let rows = (loose.count + cols - 1) / cols
+            let w = Double(cols) * trayStep + 14, h = Double(rows) * trayStep + 14
+            let t = Tray(x: -w / 2, y: foot + 110, w: w, h: h, n: loose.count)
+            for (j, i) in loose.enumerated() {
+                let x: Double = t.x + 7 + (Double(j % cols) + 0.5) * trayStep, y: Double = t.y + 7 + (Double(j / cols) + 0.5) * trayStep
+                out[i] = Placed(x: x, y: y, r: 0, hue: "alone")
+            }
+            tray = t
+        }
+        let pos: [Placed] = nodes.indices.map { i in
             var p = place(i, 0)
-            p.r = nodes[i].hub ? min(11, 3 + Double(nodes[i].d).squareRoot() * 0.6) : 1.8
-            p.hub = nodes[i].hub
+            p.hub = nodes[i].hub && nodes[i].d > 0
+            p.r = p.hub ? min(11, 3 + Double(nodes[i].d).squareRoot() * 0.6) : 1.8
             return p
         }
+        return Placement(pos: pos, tray: tray, reach: reach)
+    }
+
+    /// Clusters stand clear of each other, names and all: pushed apart from where their own keys put them, so each stays near its place.
+    private static func apart(_ nodes: [GNode], _ reach: [Double], _ tops: [Int], _ start: [Placed]) -> [Placed] {
+        var at = start
+        let room: [Double] = tops.map { reach[$0] + (nodes[$0].kind == "subject" ? 34 : 27) }
+        for t in 0..<120 {
+            var hit = false
+            for a in at.indices { at[a].x *= 0.994; at[a].y *= 0.994 }
+            for a in at.indices {
+                for b in at.indices where b > a {
+                    let both: Double = room[a] + room[b]
+                    var dx: Double = at[b].x - at[a].x, dy: Double = at[b].y - at[a].y
+                    let d: Double = (dx * dx + dy * dy).squareRoot()
+                    if d >= both { continue }
+                    if d < 0.01 {
+                        let w: Double = unit(hash(nodes[tops[b]].k)) * Double.pi * 2
+                        dx = cos(w); dy = sin(w)
+                    } else { dx /= d; dy /= d }
+                    // (the bigger of the two moves less)
+                    let push: Double = (both - d) * 0.5, mine: Double = room[b] / both
+                    at[a].x -= dx * push * mine; at[a].y -= dy * push * mine
+                    at[b].x += dx * push * (1 - mine); at[b].y += dy * push * (1 - mine)
+                    hit = true
+                }
+            }
+            if !hit && t > 60 { break }
+        }
+        return at
     }
 
     /// How the map is looked at: `s` points for each of its units, moved by `x`, `y` (in its units) from the middle of the screen.
@@ -415,6 +557,27 @@ public enum BrainLinks {
         return Camera(s: min(width / (x1 - x0 + 120), height / (y1 - y0 + 120)), x: -(x0 + x1) / 2, y: -(y0 + y1) / 2)
     }
 
+    /// Every cluster in sight with its things (the tray only where there is nothing else), clear of what stands over the map's top and foot.
+    public static func whole(_ p: Placement, _ g: Graph, _ root: [Int], width: Double, height: Double, top: Double = 50, foot: Double = 34) -> Camera {
+        var x0 = Double.infinity, x1 = -Double.infinity, y0 = Double.infinity, y1 = -Double.infinity
+        for (i, a) in p.pos.enumerated() where g.nodes[i].d > 0 {
+            let r: Double = root[i] == i ? p.reach[i] : 0
+            x0 = min(x0, a.x - r); x1 = max(x1, a.x + r); y0 = min(y0, a.y - r); y1 = max(y1, a.y + r)
+        }
+        if !x0.isFinite {
+            guard let t = p.tray else { return Camera() }
+            x0 = t.x; x1 = t.x + t.w; y0 = t.y; y1 = t.y + t.h
+        }
+        let across: Double = (width - 56) / max(1, x1 - x0), down: Double = (height - top - foot) / max(1, y1 - y0)
+        let s: Double = max(0.02, min(1.6, across, down))
+        return Camera(s: s, x: -(x0 + x1) / 2, y: -(y0 + y1) / 2 + (top - foot) / 2 / s)
+    }
+
+    /// One thing in the middle: a hub with all that is around it, anything else close up.
+    public static func onto(_ p: Placement, _ i: Int, width: Double, height: Double, least: Double = 0) -> Camera {
+        guard p.pos[i].hub else { return .on(p.pos[i], s: max(least, 3)) }
+        return .on(p.pos[i], s: min(3.2, max(least, (min(width, height) * 0.38) / (p.reach[i] + 14))))
+    }
     /// The thing a finger at (x, y) on the screen means, or nil: the nearest dot within `reach` points (the biggest dot is drawn under 18).
     /// A hub counts as `hubLead` points nearer than it is, so it wins over the small dots crowded around it, yet a dot
     /// touched well away from the hub's middle is still that dot.

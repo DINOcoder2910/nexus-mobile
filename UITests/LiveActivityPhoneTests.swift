@@ -118,9 +118,7 @@ final class LiveActivityPhoneTests: XCTestCase {
 
         // a recording joins it
         openMoreRow("Recordings")
-        let start = app.buttons["rec-start-meeting"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 15), "the Recordings screen didn't open")
-        start.tap()
+        app.startRecording("rec-start-meeting")
         XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "recording didn't start")
         sleep(3)
         back()

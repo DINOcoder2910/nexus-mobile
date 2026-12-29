@@ -306,6 +306,8 @@ enum Screen: Hashable, Codable {
     /// The linked Brain (Sources/Ideas/BrainLinked.swift, BrainMap.swift): a hub's page by its key, a person's or topic's page by its
     /// name, and the map of everything linked, opened on a thing by its key ("" the whole of it)
     case brainHub(String), brainTopic(String), brainMap(String)
+    /// the Brain's people, topics and hubs as a list (BrainRows.swift), where it has no room beside what was kept
+    case brainList
     /// IAs: every Internal Assessment side by side, its feedback, words and dates (Sources/Screens/IAsView.swift)
     case ias
     /// The LaTeX editor on a project folder, a .tex or a .bib (Sources/Writing/LatexView.swift)
@@ -1257,7 +1259,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .brainHub, .brainTopic, .brainMap, .book: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .brainHub, .brainTopic, .brainMap, .brainList, .book: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1333,6 +1335,7 @@ struct RootView: View {
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
         case .brainHub(let key): return "a hub's page in the Brain (\(key)) and what is linked to it"
         case .brainTopic(let name): return "\(name)'s page in the Brain (brain/topics/\(name).md)"
+        case .brainList: return "the Brain's people, topics and hubs as a list"
         case .brainMap(let key): return "the Brain's map of everything linked" + (key.isEmpty ? "" : ", at \(key)")
         }
     }
@@ -1561,6 +1564,7 @@ struct RootView: View {
             case .brainHub(let key): BrainHubPage(key: key, go: go)
             case .brainTopic(let name): BrainTopicScreen(name: name)
             case .brainMap(let key): BrainMapPage(focus: key)
+            case .brainList: BrainListPage()
             }
         }
     }

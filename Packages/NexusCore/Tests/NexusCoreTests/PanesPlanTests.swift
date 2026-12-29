@@ -76,4 +76,13 @@ final class PanesPlanTests: XCTestCase {
         XCTAssertNil(PanesPlan.leftAlone(956, slim: true))
         XCTAssertEqual(PanesPlan.at(910, slim: false), .columns(left: nil, side: 360), "with a side there is no room for it")
     }
+
+    /// The Brain: the list about 40%, never under 380, the map the rest; a narrow iPad has the list alone.
+    func testHalves() {
+        XCTAssertEqual(PanesPlan.at(1366, slim: false, shape: .halves), .columns(left: nil, side: 820))
+        XCTAssertEqual(PanesPlan.at(1000, slim: false, shape: .halves), .columns(left: nil, side: 600))
+        XCTAssertEqual(PanesPlan.at(850, slim: false, shape: .halves), .columns(left: nil, side: 470))
+        XCTAssertEqual(PanesPlan.at(839, slim: false, shape: .halves), .over(839))
+        XCTAssertEqual(PanesPlan.at(1366, slim: true, shape: .halves), .pushed)
+    }
 }

@@ -46,8 +46,9 @@ public enum PanesPlan: Equatable, Sendable {
     /// the list is never squeezed under this by the left column: that one folds away first
     static let leastList: CGFloat = 320
 
-    /// Which of the two gets the most room: the list, or what is picked where that is a page to read (Mail).
-    public enum Shape: Sendable { case list, reading }
+    /// Which of the two gets the most room: the list, or what is picked where that is a page to read (Mail). `halves`: two halves that
+    /// always stand together, about 40 and 60 (the Brain's list and its map); a narrow iPad has the first alone.
+    public enum Shape: Sendable { case list, reading, halves }
 
     // reading (the laptop's mail/mailplace.css: 206px, clamp(320px, 31%, 420px), the rest)
     static let readingLeft: CGFloat = 206
@@ -58,6 +59,7 @@ public enum PanesPlan: Equatable, Sendable {
     public static func at(_ width: CGFloat, slim: Bool, shape: Shape = .list) -> PanesPlan {
         if slim { return .pushed }
         if shape == .reading { return reading(width) }
+        if shape == .halves { return width >= wide ? .columns(left: nil, side: width - max(380, (width * 0.4).rounded())) : .over(width) }
         // (a sliver of list beside it would say nothing: then it takes the page)
         guard width >= wide else { return .over(width < 420 + 200 ? width : 420) }
         let side = min(440, max(360, (width * 0.31).rounded()))

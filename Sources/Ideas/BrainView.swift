@@ -2,80 +2,69 @@ import SwiftUI
 import UIKit
 import NexusCore
 
-/// The Brain on the iPad and iPhone (ledger-27; the laptop's Brain place, backend brain.rs): what you kept (Keep in the Capture
-/// sheet, the laptop's Alt+K, Mail, WhatsApp, Web, Recordings), newest first by day, each with its people and topics; and the
-/// people and topics themselves, each page with its notes, its dated Log (what any Claude did about it) and the things linked to
-/// it. Read from `brain/` in the data folder as it syncs (Claude on the G14 sorts and links what you keep); Keep opens Capture.
-/// The Research library's sources stand among what was kept, under Research and in the find (Dec 22 2026, the laptop's
-/// brain/Sources.tsx); nothing is copied, and the library stays its own place. Ideas' Brain tab (IdeasView's switch).
+/// The Brain on the iPad and iPhone (the laptop's Brain place, desktop/src/brain/Brain.tsx, backend brain.rs; redrawn Dec 28 2026): put
+/// something in, find it again, see what it belongs to. Roadmap's Brain tab (IdeasView's switch).
+///
+/// A wide iPad has two halves (Panes, `.halves`): the Keep box and what was kept, by when, at the left; the live map (BrainMap.swift), or
+/// the same as a list (BrainSideList), at the right. A person, topic or hub picked anywhere turns the left half into its page while the
+/// map moves to it; Everything, or Esc, goes back. A narrow iPad and the iPhone have the kept things alone: the map and the list open
+/// from the bar as pages, and a topic is a page.
+///
+/// Read from `brain/` in the data folder as it syncs (Claude on the G14 sorts and links what is kept); Keep opens Capture. The Research
+/// library's sources stand among what was kept, and nothing is copied. (Cards, the kept things as a table, is PR 280's.)
 struct BrainView: View {
     @Environment(NexusStore.self) private var store
-    @State private var items: [Brain.Item] = []
-    @State private var pages: [Brain.Page] = []
+    @Environment(\.horizontalSizeClass) private var across
+    @Environment(\.space) private var space
+    @Environment(\.pushPage) private var pushPage
+    @State private var shelf = BrainShelfList()
+    @State private var names = BrainNames()
     /// the Research library's sources (papers/library.json, backend `papers`), newest first
     @State private var sources: [LibraryPaper] = []
     @State private var loaded = false
-    @State private var find = ""
-    @State private var show = "kept"
-    /// a tag picked over the topics ("Claude research"): only its pages, each saying how old its notes are
-    @State private var tag: String?
     @State private var stamp: Date?
-    /// Claude's memory topics (claude/memory/): Brain › What Claude knows
-    @State private var knows: [ClaudeMemory.Topic] = []
-    /// everything linked, shared with the map; the long hub groups shown whole; whether the tidy-up's line is open
-    @State private var graph = BrainGraphModel.shared
-    @State private var whole: Set<String> = []
-    @State private var tidyOpen = false
-    /// a kept thing opened from its row's hold menu
-    @State private var openedItem: Brain.Item?
-    @State private var shownFor = ""
-    @Environment(\.pushPage) private var pushPage
-
-    /// the band's clusters (BrainBandView), worked out after the list stands; nil until then
-    @State private var clusters: [BrainBand.Cluster]?
-    /// the cluster the list is kept to, by its key
-    @State private var on: String?
-    /// a cluster's own page, opened from the line over the list
-    @State private var opened: String?
-    /// the kept things were read again: the band is worked out again
+    /// the kept things were read again: so is the graph
     @State private var reads = 0
-    @State private var width: CGFloat = 0
+    @State private var find = ""
+    @State private var show = Show.all
+    @State private var tidyOpen = false
+    /// a kept thing opened from its row
+    @State private var openedItem: Brain.Item?
+    @State private var graph = BrainGraphModel.shared
+    /// the person, topic or hub whose page the left half shows (.brainTopic or .brainHub)
+    @State private var picked: Screen?
+    @State private var side = "map"
+    /// the map waits until the list stands
+    @State private var mapReady = false
+    @State private var panes = PanesState()
+    @State private var leftWidth: CGFloat = 0
     @FocusState private var finding: Bool
-    @Environment(\.selectScreen) private var selectScreen
 
-    private var lit: BrainBand.Cluster? { on.flatMap { k in clusters?.first { $0.key == k } } }
-    private var wide: Bool { !Device.isPhone && width >= 640 }
+    private enum Show: String { case all, unsorted, later, research }
+
+    private var items: [Brain.Item] { shelf.items }
+    private var pages: [Brain.Page] { shelf.pages }
+    /// the kept things have the page to themselves
+    private var alone: Bool { Device.isPhone || across == .compact || panes.restHidden }
+    private var searching: Bool { !find.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var unsorted: Int { items.reduce(0) { $0 + ($1.isSorted ? 0 : 1) } }
 
     var body: some View {
-        List {
-            Section {
-                BrainBandView(kept: items.count, week: week, clusters: clusters, small: show == "topics" || !find.isEmpty, on: $on, capture: "Capture something", openMap: openMap) {
-                    store.capture = .init(workstream: nil, parent: nil, plan: nil)
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+        VStack(spacing: 0) {
+            bar
+            Kit.line.frame(height: 1).accessibilityHidden(true)
+            Panes(picked: .constant(String?.none), state: $panes, shape: .halves) {
+                left
+            } side: { _ in
+                EmptyView()
+            } rest: {
+                right
+            } left: {
+                EmptyView()
             }
-            Section {
-                controls
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                if show != "topics", show != "research", let lit { litRow(lit) }
-            }
-            if show == "topics" { topicList } else { keptList }
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(Device.isPhone ? 14 : 18)
-        .textCase(nil)
-        .scrollDismissesKeyboard(.immediately)
-        .background(GeometryReader { g in
-            Color.clear
-                .onAppear { width = g.size.width }
-                .onChange(of: g.size.width) { _, w in width = w }
-        })
+        .background(Kit.page)
         .navigationDestination(item: $openedItem) { x in BrainItemPage(item: x, pages: pages, items: items) }
-        .navigationDestination(item: $opened) { n in BrainTopicPage(name: n, pages: pages, items: items) }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {
             await load()
@@ -84,185 +73,322 @@ struct BrainView: View {
                 if Self.modified(store.folder) != stamp { await load() }
             }
         }
-        .task(id: reads) { await loadBand() }
+        // the graph once the list is on the screen, and again when what was kept or the folder was read again
+        .task(id: "\(reads)|\(store.snapshot.loadedAt)") {
+            guard loaded else { return }
+            try? await Task.sleep(for: .milliseconds(120))
+            if Task.isCancelled { return }
+            mapReady = true
+            await graph.load(store, again: true)
+        }
         .onChange(of: store.toast?.id) { _, _ in Task { await load() } }
-        // read when the Linked list opens and when the folder was read again
-        .task(id: "\(show)|\(store.snapshot.loadedAt)") {
-            let again: Bool = shownFor != show
-            shownFor = show
-            if show == "topics" { await graph.load(store, again: again) }
+    }
+
+    // MARK: going somewhere
+
+    private var push: (Screen) -> Void { pushPage ?? { PagePushes.ask($0) } }
+
+    /// A person's, topic's or hub's page turns the left half; everything else is a page as ever.
+    private func aim(_ s: Screen) {
+        switch s {
+        case .brainTopic where !alone: turn(s)
+        case .brainHub(let key) where !alone:
+            // (a class with things kept under its name has one page: its notes, what was kept and its links)
+            let title: String? = graph.made?.read.index(of: key).flatMap { graph.made?.read.nodes[$0].t }
+            if let title, key.hasPrefix("ws:") || key.hasPrefix("person:"), hasPage(title) { turn(.brainTopic(title)) } else { turn(s) }
+        default: push(s)
         }
     }
 
-    private func openMap() {
-        let show: (Screen) -> Void = pushPage ?? { PagePushes.ask($0) }
-        show(.brainMap(on ?? ""))
+    private func turn(_ s: Screen) {
+        find = ""
+        finding = false
+        picked = s
     }
 
-    private var week: Int {
-        let since = Days.add(store.today, -6)
-        return items.reduce(0) { $0 + ($1.day >= since ? 1 : 0) }
+    private func hasPage(_ name: String) -> Bool {
+        let found = Brain.page(name, items: items, pages: pages)
+        return found.page.hasPage || !found.items.isEmpty
     }
 
-    /// Find and what the list shows, in one row (one under the other on the iPhone and in a narrow window).
-    private var controls: some View {
-        let row = wide ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 10))
-        return row {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Kit.faint)
-                TextField(show == "topics" ? "Find a subject, person or topic" : "Find in your Brain", text: $find)
-                    .font(.nx(.body))
-                    .focused($finding)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("brain.find")
-                if !find.isEmpty {
-                    Button { find = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint).frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear")
-                    .accessibilityIdentifier("brain.find.clear")
-                }
-            }
-            .padding(.leading, 14)
-            .frame(minHeight: 44)
-            .background(Kit.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .contentShape(Rectangle())
-            .onTapGesture { finding = true }
-            Picker("Show", selection: $show) {
-                Text("Kept").tag("kept")
-                // pages kept with the Browser's Read later on the laptop (Dec 12 2026, its Brain filter 'later')
-                Text("Read later").tag("later")
-                if !sources.isEmpty || show == "research" { Text("Research").tag("research") }
-                // the linked Brain: the hubs Nexus makes itself, the map, and the people and topics (the laptop's front page)
-                Text("Linked").tag("topics")
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: wide ? (sources.isEmpty ? 380 : 460) : .infinity)
-            .accessibilityIdentifier("brain.show")
+    /// what the map stands on
+    private var at: BrainAt {
+        switch picked {
+        case .brainTopic(let name): return .name(Brain.canonical(name, pages: pages))
+        case .brainHub(let key): return .key(key)
+        default: return .all
         }
     }
 
-    /// The cluster the list is kept to, its page, and the way back to everything.
-    private func litRow(_ c: BrainBand.Cluster) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(c.title).font(.nx(.callout, .semibold)).lineLimit(2)
-                Text("\(c.items.count) kept · \(c.count) linked").font(.nx(.footnote)).foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("brain-lit")
+    // MARK: the bar
+
+    private var bar: some View {
+        HStack(spacing: 12) {
+            if !Device.isPhone { filter.frame(width: 270) }
             Spacer(minLength: 0)
-            Button("Open its page") { openPage(c) }
-                .font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent)
-                .frame(minHeight: 44)
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("brain-lit-open")
-            Button { on = nil } label: {
-                Image(systemName: "xmark").font(.nx(.footnote, .semibold)).foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
+            findBox.frame(maxWidth: Device.isPhone ? .infinity : 340)
+            if alone {
+                barButton("circle.hexagongrid", "Map", "brain-open-map") { push(.brainMap("")) }
+                barButton("list.bullet.indent", "People and topics", "brain-open-list") { push(.brainList) }
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Show everything")
-            .accessibilityIdentifier("brain-lit-off")
+            more
         }
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, 6)
     }
 
-    /// A subject's, project's or person's own page where there is one (the iPad's sidebar), else its Brain page.
-    private func openPage(_ c: BrainBand.Cluster) {
-        let id = c.key.hasPrefix("ws:") ? String(c.key.dropFirst(3)) : ""
-        if let selectScreen, store.workstream(id) != nil { selectScreen(.subject(id)) } else { opened = c.title }
+    private var filter: some View {
+        Picker("Show", selection: $show) {
+            Text("Everything").tag(Show.all)
+            Text(unsorted > 0 ? "Not sorted \(unsorted)" : "Not sorted").tag(Show.unsorted)
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("brain.show")
     }
 
-    @ViewBuilder private var keptList: some View {
-        let later: Bool = show == "later"
-        let only: Set<String>? = lit?.items
-        let research: Bool = show == "research"
-        let shown: [Brain.Item] = research ? [] : Brain.found(items, find).filter { x in (!later || Self.isLater(x)) && (only?.contains(x.id) ?? true) }
-        // a cluster holds kept things only, so its list has no sources
-        let papers: [LibraryPaper] = later || (only != nil && !research) ? [] : Brain.sourcesFound(sources, find)
-        if research && find.isEmpty { libraryLink }
-        if loaded && shown.isEmpty && papers.isEmpty {
-            nothing(later: later, research: research)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("brain.none")
-                .listRowBackground(Color.clear)
-        }
-        if find.trimmingCharacters(in: .whitespaces).isEmpty {
-            let kept: [String: [Brain.Item]] = Dictionary(grouping: shown, by: \.day)
-            let added: [String: [LibraryPaper]] = Dictionary(grouping: papers, by: \.day)
-            ForEach(Brain.days(shown, papers), id: \.self) { d in
-                Section(dayWord(d)) {
-                    ForEach(kept[d] ?? []) { x in itemLink(x) }
-                    ForEach(added[d] ?? []) { p in sourceLink(p) }
+    private var findBox: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Kit.faint)
+            TextField("Find in your Brain", text: $find)
+                .font(.nx(.body))
+                .focused($finding)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("brain.find")
+            if !find.isEmpty {
+                Button { find = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
+                .accessibilityIdentifier("brain.find.clear")
+            }
+        }
+        .padding(.leading, 12)
+        .frame(minHeight: 44)
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture { finding = true }
+    }
+
+    private func barButton(_ icon: String, _ name: String, _ id: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Image(systemName: icon).font(.nx(.body)).foregroundStyle(Kit.ink).frame(width: 40, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect()
+        .accessibilityLabel(name)
+        .accessibilityIdentifier(id)
+    }
+
+    private var more: some View {
+        Menu {
+            // pages kept with the Browser's Read later on the laptop (Dec 12 2026, its Brain filter 'later')
+            Button { look(.later) } label: { Label("Read later", systemImage: show == .later ? "checkmark" : "bookmark") }
+                .accessibilityIdentifier("brain.view.later")
+            Button { look(.research) } label: { Label("Research", systemImage: show == .research ? "checkmark" : "books.vertical") }
+                .accessibilityIdentifier("brain.view.research")
+            if let t = graph.tidy, t.count > 0 {
+                Divider()
+                Button { openTidy() } label: { Label("Tidy up (\(t.count))", systemImage: "checkmark.circle") }.accessibilityIdentifier("brain.tidy.menu")
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.nx(.body)).foregroundStyle(Kit.ink).frame(width: 40, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("brain.more")
+    }
+
+    private func look(_ s: Show) {
+        picked = nil
+        show = show == s ? .all : s
+    }
+
+    private func openTidy() {
+        picked = nil
+        find = ""
+        tidyOpen = true
+    }
+
+    // MARK: the right half
+
+    @ViewBuilder private var right: some View {
+        if side == "map" {
+            if mapReady {
+                BrainMapView(at: at, fresh: fresh, pick: { aim(LinkOpen.page($0)) }, fullScreen: { push(.brainMap($0)) }) { choice }
+            } else {
+                BrainNight().overlay(alignment: .topTrailing) { choice.padding(12).environment(\.colorScheme, .dark) }
             }
         } else {
-            // finding (Dec 16, his "the search is not good"): the people and topics the words name first, then everything kept that
-            // holds every word, best match first (its title, then its topics), as the laptop's Brain find lists them
-            let named = research ? [] : Brain.pagesFound(items: items, pages: pages, find)
-            if !named.isEmpty && only == nil {
-                Section("People and topics") { ForEach(named.prefix(6)) { r in topicLink(r) } }
-            }
-            if !shown.isEmpty {
-                Section("Kept · \(shown.count)") { ForEach(Brain.best(shown, find)) { x in itemLink(x) } }
-            }
-            if !papers.isEmpty {
-                Section("Research library · \(papers.count)") { ForEach(papers) { p in sourceLink(p) } }
+            VStack(spacing: 0) {
+                HStack { Spacer(minLength: 0); choice }.padding(12)
+                BrainSideList(shelf: shelf, loaded: loaded).environment(\.pushPage, aim)
             }
         }
     }
 
-    private var libraryLink: some View {
-        Section {
-            NavigationLink { LibraryView() } label: {
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Open the Research library")
-                        Text("These are its sources: cite them and sort them by tag there").font(.nx(.caption)).foregroundStyle(.secondary)
-                    }
-                } icon: { Image(systemName: "books.vertical") }
-            }
-            .accessibilityIdentifier("brain.library")
+    private var choice: some View {
+        Picker("Map or list", selection: $side) {
+            Text("Map").tag("map")
+            Text("List").tag("list")
         }
+        .pickerStyle(.segmented)
+        .frame(width: 130)
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("brain.side")
     }
 
-    /// a source opens its own page in the library: its link, reading status, notes and references
-    private func sourceLink(_ p: LibraryPaper) -> some View {
-        NavigationLink { PaperPage(paper: p, changed: { loadSources() }) } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "books.vertical").foregroundStyle(Theme.claude).frame(width: 24).padding(.top, 2)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(p.title).lineLimit(2)
-                    if !p.byline.isEmpty { Text(p.byline).font(.nx(.footnote)).foregroundStyle(.secondary).lineLimit(1) }
-                    Text(Brain.sourceLine(p)).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+    /// what he kept in the last two weeks is lit on the map
+    private var fresh: Set<String> {
+        let since = Days.add(store.today, -13)
+        return Set(items.lazy.filter { $0.day >= since }.map { "file:" + $0.path })
+    }
+
+    // MARK: the left half
+
+    private var left: some View {
+        ZStack {
+            // (kept while a page is open, so going back is at once and where he was)
+            home
+                .opacity(picked == nil && !searching ? 1 : 0)
+                .allowsHitTesting(picked == nil && !searching)
+                .accessibilityHidden(picked != nil || searching)
+            if searching {
+                results.background(Kit.page)
+            } else if let picked {
+                VStack(spacing: 0) {
+                    back
+                    page(picked).id(picked)
                 }
+                .background(Kit.page)
             }
-            .padding(.vertical, 2)
         }
-        .accessibilityIdentifier("brain.source." + p.id)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { leftWidth = $0 }
     }
 
-    private func loadSources() {
-        let folder = store.folder
-        Task { @MainActor in
-            let v = try? await Task.detached(priority: .userInitiated, operation: { try SharedBackend.shared.call("papers", folder: folder) }).value
-            if let v { sources = (v["papers"]?.array ?? []).map(LibraryPaper.init) }
+    private var back: some View {
+        HStack {
+            Button { picked = nil } label: {
+                Label("Everything", systemImage: "chevron.left").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .hoverEffect()
+            .accessibilityIdentifier("brain.back")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, space.colPad)
+    }
+
+    @ViewBuilder private func page(_ s: Screen) -> some View {
+        Group {
+            switch s {
+            case .brainTopic(let name): BrainTopicPage(name: name, pages: pages, items: items, half: true, openItem: { openedItem = $0 })
+            case .brainHub(let key): BrainHubPage(key: key, go: aim, half: true)
+            default: EmptyView()
+            }
+        }
+        .environment(\.pushPage, aim)
+        .accessibilityAction(.escape) { picked = nil }
+    }
+
+    private var home: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if Device.isPhone { filter.padding(.vertical, 10) } else { Color.clear.frame(height: 12) }
+                BrainKeepBox { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+                if tidyOpen, let t = graph.tidy, t.count > 0 { tidyList(t) }
+                kept
+                if alone { foot.padding(.top, space.partGap) }
+            }
+            .padding(.horizontal, space.colPad)
+            .padding(.bottom, 80)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("brain.home")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !alone { foot.padding(.horizontal, space.colPad).background(Kit.page) }
         }
     }
 
-    private func dayWord(_ d: String) -> String {
-        d.isEmpty ? "Earlier" : d == store.today ? "Today" : d == Days.add(store.today, -1) ? "Yesterday" : Days.label(d)
+    /// How much is kept and what there is to tidy, which opens that.
+    @ViewBuilder private var foot: some View {
+        let asks: Int = graph.tidy?.count ?? 0
+        if loaded && (!items.isEmpty || asks > 0) {
+            HStack(spacing: 4) {
+                Text(items.count == 1 ? "1 thing kept" : "\(BrainLinks.thousands(items.count)) things kept").foregroundStyle(Kit.muted)
+                    .accessibilityIdentifier("brain-count")
+                if asks > 0 {
+                    Text("·").foregroundStyle(Kit.faint).accessibilityHidden(true)
+                    Button { openTidy() } label: { Text("\(asks) to tidy").foregroundStyle(Kit.ink).frame(minHeight: 44).contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("brain.tidy")
+                }
+                Spacer(minLength: 0)
+            }
+            .font(.nx(.footnote))
+            .frame(minHeight: 44)
+        }
     }
 
-    private func itemLink(_ x: Brain.Item) -> some View {
-        NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x, wide: wide) }
+    // MARK: what was kept
+
+    private func heading(_ words: String) -> some View {
+        Text(words).font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted).accessibilityAddTraits(.isHeader)
+            .padding(.top, space.partGap).padding(.bottom, 4)
+    }
+
+    /// The list by when: Today, Yesterday, This week, then each month; the library's sources on the days they were added.
+    @ViewBuilder private var kept: some View {
+        let list: [Brain.Item] = Brain.sorted(items.filter(shown))
+        let papers: [LibraryPaper] = show == .all || show == .research ? sources : []
+        if show == .later || show == .research { viewHead }
+        if show == .research { library }
+        if loaded && list.isEmpty && papers.isEmpty { nothing }
+        let byDay: [String: [Brain.Item]] = Dictionary(grouping: list, by: \.day)
+        let added: [String: [LibraryPaper]] = Dictionary(grouping: papers, by: \.day)
+        ForEach(Brain.byWhen(Brain.days(list, papers), today: store.today)) { g in
+            heading(g.head)
+            ForEach(g.days, id: \.self) { d in
+                ForEach(byDay[d] ?? []) { x in row(x) }
+                ForEach(added[d] ?? []) { p in sourceRow(p) }
+            }
+        }
+    }
+
+    private func shown(_ x: Brain.Item) -> Bool {
+        switch show {
+        case .all: return true
+        case .unsorted: return !x.isSorted
+        case .later: return Self.isLater(x)
+        case .research: return false
+        }
+    }
+
+    /// which view from the menu is on, and the way back
+    private var viewHead: some View {
+        HStack {
+            Text(show == .later ? "Read later" : "Research").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Button("Show everything") { show = .all }
+                .font(.nx(.footnote, .medium)).foregroundStyle(Theme.accent).buttonStyle(.plain).frame(minHeight: 44)
+                .accessibilityIdentifier("brain.view.off")
+        }
+        .padding(.top, 8)
+    }
+
+    private func row(_ x: Brain.Item) -> some View {
+        BrainKeptRow(item: x, end: .topic(names) { aim(.brainTopic($0)) }, wide: leftWidth >= 430) { openedItem = x }
             .contextMenu {
                 Button { openedItem = x } label: { Label("Open", systemImage: "arrow.up.right.square") }
                     .accessibilityIdentifier("brain-menu-open")
                 if let u = x.url, let url = URL(string: u) {
                     Button { UIApplication.shared.open(url) } label: { Label("Open the link", systemImage: "safari") }
+                }
+                ForEach(x.topics, id: \.self) { t in
+                    Button { aim(.brainTopic(names.name(t))) } label: { Label(names.name(t), systemImage: "number") }
                 }
                 if Self.isLater(x) {
                     Button { BrainItemPage.setPlace(x.id, "Web", undo: true, store: store) } label: { Label("Done reading", systemImage: "checkmark.circle") }
@@ -271,147 +397,158 @@ struct BrainView: View {
             }
     }
 
-    /// A page's row, held.
-    @ViewBuilder
-    private func pageMenu(_ screen: Screen) -> some View {
-        if let pushPage {
-            Button { pushPage(screen) } label: { Label("Open", systemImage: "arrow.up.right.square") }
-        }
-        NewTabItem(screen: screen)
-    }
-
-    @ViewBuilder private func nothing(later: Bool, research: Bool) -> some View {
-        if research {
-            EmptyNote(title: find.isEmpty ? "No sources yet" : "No source holds “\(find)”", icon: "books.vertical")
-        } else if !find.isEmpty {
-            EmptyNote(title: "Nothing kept holds “\(find)”", icon: "magnifyingglass")
-        } else if later {
-            EmptyNote(title: "Nothing waits to be read", detail: "Read later in the laptop's Browser keeps a page here.", icon: "bookmark")
-        } else if let lit {
-            EmptyNote(title: "Nothing kept about \(lit.title) yet", icon: "brain")
-        } else {
-            EmptyNote(title: "Nothing kept yet", detail: "Keep a note, a link or a photo from the Capture sheet: Claude files it and links it to its people and topics.", icon: "brain")
-        }
-    }
-
-    @ViewBuilder private var topicList: some View {
-        let tags = Brain.tagCounts(pages)
-        if !tags.isEmpty {
-            Section("Tags") {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(tags) { g in
-                            Button { tag = tag == g.name ? nil : g.name } label: {
-                                Label("\(g.name) \(g.pages)", systemImage: "tag").font(.nx(.footnote, .semibold))
-                                    .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(Capsule().fill(tag == g.name ? Theme.claude.opacity(0.18) : Color.secondary.opacity(0.12)))
-                                    .foregroundStyle(tag == g.name ? Theme.claude : .primary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("brain.tag." + g.name)
-                        }
-                    }
+    private var library: some View {
+        NavigationLink { LibraryView() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "books.vertical").foregroundStyle(Kit.muted).frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Open the Research library").font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+                    Text("These are its sources: cite them and sort them by tag there").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        .multilineTextAlignment(.leading)
                 }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: space.row2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("brain.library")
+    }
+
+    /// a source opens its own page in the library: its link, reading status, notes and references
+    private func sourceRow(_ p: LibraryPaper) -> some View {
+        NavigationLink { PaperPage(paper: p, changed: { loadSources() }) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "books.vertical").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                    .frame(width: 40, height: 40).background(Kit.rests, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(p.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    if !p.byline.isEmpty { Text(p.byline).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
+                    Text(Brain.sourceLine(p)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 6)
+            .frame(minHeight: space.row2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("brain.source." + p.id)
+    }
+
+    @ViewBuilder private var nothing: some View {
+        Group {
+            switch show {
+            case .research: EmptyNote(title: "No sources yet", icon: "books.vertical")
+            case .later: EmptyNote(title: "Nothing waits to be read", detail: "Read later in the laptop's Browser keeps a page here.", icon: "bookmark")
+            case .unsorted: EmptyNote(title: "Everything is sorted", icon: "checkmark.circle")
+            case .all: EmptyNote(title: "Nothing kept yet", detail: "Keep a note, a link or a photo above: Claude files it and links it to its people and topics.", icon: "brain")
             }
         }
-        let every: [Brain.TopicRow] = Brain.topicRows(items: items, pages: pages)
-        let rows: [Brain.TopicRow] = every.filter { find.isEmpty || $0.name.localizedCaseInsensitiveContains(find) }
-            .filter { r in tag.map { t in r.tags.contains { $0.lowercased() == t.lowercased() } } ?? true }
-        if let tag {
-            Section("\(tag) · \(rows.count)") { ForEach(rows) { r in topicLink(r) } }
-        } else {
-            let hubs: [BrainLinks.HubGroup] = foundHubs(besides: every)
-            if loaded && rows.isEmpty && hubs.isEmpty {
-                Text(find.isEmpty ? "No people or topics yet: Claude links each thing you keep to the people and topics it is about." : "Nothing here is called “\(find)”.")
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("brain.none")
-            }
-            if find.isEmpty { mapRows }
-            ForEach(hubs.filter { $0.kind != "person" && $0.kind != "topic" }) { g in hubSection(g) }
-            peopleSection(rows.filter { $0.kind == "person" }, hubs.first { $0.kind == "person" }, "People")
-            peopleSection(rows.filter { $0.kind != "person" }, hubs.first { $0.kind == "topic" }, "Topics")
-            if !knows.isEmpty && find.isEmpty { knowsSection }
-        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("brain.none")
     }
 
-    private var knowsSection: some View {
-        Section("What Claude knows · \(knows.count)") {
-            ForEach(knows) { t in
-                NavigationLink { ClaudeMemoryView(only: t.name) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "sparkles").foregroundStyle(Theme.claude).frame(width: 24)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(t.title)
-                            Text(t.facts.count == 1 ? "1 fact" : "\(t.facts.count) facts").font(.nx(.caption)).foregroundStyle(.secondary)
-                        }
+    // MARK: finding
+
+    /// (Dec 16, his "the search is not good") the people, topics and hubs the words name first, then everything kept that holds every
+    /// word, best match first, then the library's sources, as the laptop's Brain find lists them
+    private var results: some View {
+        let list: [Brain.Item] = Brain.best(Brain.found(items, find).filter { show == .research || shown($0) }, find)
+        let papers: [LibraryPaper] = show == .all || show == .research ? Brain.sourcesFound(sources, find) : []
+        let kept: [Brain.Item] = show == .research ? [] : list
+        let named: [Brain.TopicRow] = show == .research ? [] : Array(Brain.pagesFound(items: items, pages: pages, find).prefix(6))
+        let hubs: [BrainLinks.HubRow] = show == .research ? [] : foundHubs
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if !named.isEmpty || !hubs.isEmpty {
+                    heading("People and topics")
+                    ForEach(named) { r in
+                        nameRow(r.kind == "person" ? "person.crop.circle" : "number", r.name, "brain.topic." + r.name) { aim(.brainTopic(r.name)) }
+                    }
+                    ForEach(hubs) { r in
+                        nameRow(LinkLook.icon(r.node.kind), r.sub.map { "\(r.title) · \($0)" } ?? r.title, "brain.hub." + r.node.title) { aim(LinkOpen.page(r.node)) }
                     }
                 }
-                .accessibilityIdentifier("brain-memory-topic")
-            }
-        }
-    }
-
-    // MARK: the hubs Nexus makes itself (each subject, exam, college, project), and the map
-
-    /// The hub groups that `find` names, the people and topics already in the list (by name or another name) left out.
-    private func foundHubs(besides rows: [Brain.TopicRow]) -> [BrainLinks.HubGroup] {
-        guard let groups = graph.made?.groups else { return [] }
-        var here = Set<String>(rows.map { $0.name.lowercased() })
-        for p in pages {
-            here.insert(p.name.lowercased())
-            for a in p.aliases { here.insert(a.lowercased()) }
-        }
-        return groups.compactMap { g -> BrainLinks.HubGroup? in
-            var out = g
-            if g.kind == "person" || g.kind == "topic" { out.rows = out.rows.filter { !here.contains($0.node.title.lowercased()) } }
-            if !find.isEmpty { out.rows = out.rows.filter { r in names(r).contains { $0.localizedCaseInsensitiveContains(find) } } }
-            return out.rows.isEmpty ? nil : out
-        }
-    }
-    private func names(_ r: BrainLinks.HubRow) -> [String] { [r.node.title, r.title] }
-
-    /// The whole map, then the weekly tidy-up as one quiet line that opens into what it found (the laptop links new things).
-    @ViewBuilder private var mapRows: some View {
-        if let m = graph.made {
-            Section {
-                ScreenRow(screen: .brainMap("")) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "circle.hexagongrid").foregroundStyle(Theme.accent).frame(width: 24)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Map")
-                            Text("\(BrainLinks.thousands(m.graph.count.hubs)) hubs · \(BrainLinks.thousands(m.graph.count.links)) links")
-                                .font(.nx(.caption)).foregroundStyle(.secondary)
-                        }
-                    }
+                if !kept.isEmpty {
+                    heading("Kept · \(kept.count)")
+                    ForEach(kept) { x in row(x) }
                 }
-                .accessibilityIdentifier("brain.map.row")
-                if let t = graph.tidy, t.count > 0 {
-                    DisclosureGroup(isExpanded: $tidyOpen) {
-                        ForEach(Array(t.lines.enumerated()), id: \.offset) { _, l in tidyLine(l) }
-                        Text("Your laptop links new things as they come.").font(.nx(.caption)).foregroundStyle(.secondary)
-                    } label: {
-                        Text("\(t.count) to tidy").font(.nx(.footnote)).foregroundStyle(.secondary)
-                    }
-                    .accessibilityIdentifier("brain.tidy")
+                if !papers.isEmpty {
+                    heading("Research library · \(papers.count)")
+                    ForEach(papers) { p in sourceRow(p) }
+                }
+                if named.isEmpty && hubs.isEmpty && kept.isEmpty && papers.isEmpty {
+                    EmptyNote(title: "Nothing in your Brain holds “\(find)”", icon: "magnifyingglass")
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("brain.none")
                 }
             }
+            .padding(.horizontal, space.colPad)
+            .padding(.bottom, 80)
         }
+        .scrollDismissesKeyboard(.immediately)
+    }
+
+    private var foundHubs: [BrainLinks.HubRow] {
+        let q = find.trimmingCharacters(in: .whitespaces)
+        let groups = shelf.hubs(graph.made?.groups ?? [], besides: Brain.topicRows(items: items, pages: pages))
+        let rows = groups.flatMap(\.rows).filter { $0.node.title.localizedCaseInsensitiveContains(q) || $0.title.localizedCaseInsensitiveContains(q) }
+        return Array(rows.prefix(6))
+    }
+
+    private func nameRow(_ icon: String, _ name: String, _ id: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).foregroundStyle(Kit.muted).frame(width: 40)
+                Text(name).font(.nx(.body)).foregroundStyle(Kit.ink).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: max(44, space.row))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    // MARK: the tidy-up
+
+    /// The weekly tidy-up: what it found (the laptop links new things).
+    private func tidyList(_ t: BrainLinks.Tidy) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("\(t.count) to tidy").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button { tidyOpen = false } label: {
+                    Image(systemName: "xmark").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.muted).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+                .accessibilityIdentifier("brain.tidy.close")
+            }
+            ForEach(Array(t.lines.enumerated()), id: \.offset) { _, l in tidyLine(l) }
+            Text("Your laptop links new things as they come.").font(.nx(.caption)).foregroundStyle(Kit.muted)
+        }
+        .padding(.top, space.partGap)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("brain.tidy.list")
     }
 
     @ViewBuilder private func tidyLine(_ l: BrainLinks.TidyLine) -> some View {
         switch l {
         case .loose(let words, detail: let detail), .orphans(let words, detail: let detail):
             VStack(alignment: .leading, spacing: 2) {
-                Text(words).font(.nx(.footnote))
-                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(.secondary) }
+                Text(words).font(.nx(.footnote)).foregroundStyle(Kit.ink)
+                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Kit.muted) }
             }
         case .twice(let a, let b):
             VStack(alignment: .leading, spacing: 4) {
-                Text("Same one twice?").font(.nx(.footnote))
+                Text("Same one twice?").font(.nx(.footnote)).foregroundStyle(Kit.ink)
                 FlowRow(spacing: 6) {
                     ForEach([a, b]) { n in
-                        Button { LinkOpen.open(n, store: store, push: pushPage) } label: {
-                            Text(n.title).font(.nx(.footnote)).foregroundStyle(Theme.accent).padding(.trailing, 10).frame(minHeight: 32).contentShape(Rectangle())
+                        Button { LinkOpen.open(n, store: store, push: aim) } label: {
+                            Text(n.title).font(.nx(.footnote)).foregroundStyle(Theme.accent).padding(.trailing, 10).frame(minHeight: 44).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -420,77 +557,14 @@ struct BrainView: View {
         }
     }
 
-    private func hubSection(_ g: BrainLinks.HubGroup) -> some View {
-        let head: String = g.number.map { "\(g.head) · \($0)" } ?? g.head
-        return Section(head) { hubRows(g) }
-    }
+    // MARK: reading
 
-    @ViewBuilder private func hubRows(_ g: BrainLinks.HubGroup) -> some View {
-        let shown: [BrainLinks.HubRow] = g.shown(all: whole.contains(g.kind) || !find.isEmpty)
-        ForEach(shown) { r in hubRow(r) }
-        if shown.count < g.rows.count {
-            Button("Show all \(g.rows.count)") { whole.insert(g.kind) }
-                .accessibilityIdentifier("brain.hubs.more." + g.kind)
+    private func loadSources() {
+        let folder = store.folder
+        Task { @MainActor in
+            let v = try? await Task.detached(priority: .userInitiated, operation: { try SharedBackend.shared.call("papers", folder: folder) }).value
+            if let v { sources = (v["papers"]?.array ?? []).map(LibraryPaper.init) }
         }
-    }
-
-    private func hubRow(_ r: BrainLinks.HubRow) -> some View {
-        ScreenRow(screen: LinkOpen.page(r.node)) {
-            HStack(spacing: 10) {
-                Image(systemName: LinkLook.icon(r.node.kind)).foregroundStyle(hubColor(r.node)).frame(width: 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(r.title)
-                    if let sub = r.sub { Text(sub).font(.nx(.caption)).foregroundStyle(.secondary) }
-                }
-                Spacer(minLength: 0)
-                if r.count > 0 { Text(BrainLinks.thousands(r.count)).font(.nx(.footnote)).foregroundStyle(.secondary).monospacedDigit() }
-            }
-        }
-        .contextMenu { pageMenu(LinkOpen.page(r.node)) }
-        .accessibilityIdentifier("brain.hub." + r.node.title)
-    }
-
-    /// a subject in its own colour, as in the sidebar
-    private func hubColor(_ n: BrainLinks.Node) -> Color {
-        guard n.kind == "subject", let id = n.open?.id, store.workstream(id) != nil else { return Theme.claude }
-        return store.color(workstream: id)
-    }
-
-    /// People or Topics: those with a page or something kept, then the hubs that have neither.
-    @ViewBuilder private func peopleSection(_ rows: [Brain.TopicRow], _ more: BrainLinks.HubGroup?, _ head: String) -> some View {
-        let n: Int = rows.count + (more?.rows.count ?? 0)
-        if n > 0 {
-            Section("\(head) · \(n)") {
-                ForEach(rows) { r in topicLink(r) }
-                if let more { hubRows(more) }
-            }
-        }
-    }
-
-    private func topicLink(_ r: Brain.TopicRow) -> some View {
-        ScreenRow(screen: .brainTopic(r.name)) {
-            HStack(spacing: 10) {
-                Image(systemName: r.kind == "person" ? "person.crop.circle" : "number").foregroundStyle(Theme.claude).frame(width: 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(r.name)
-                    Text(Self.topicFacts(r)).font(.nx(.caption)).foregroundStyle(.secondary)
-                    if !r.updated.isEmpty {
-                        Text(Brain.asOf(r.updated, today: store.today)).font(.nx(.caption))
-                            .foregroundStyle(Brain.isStale(r.updated, today: store.today) ? Color.orange : .secondary)
-                    }
-                }
-            }
-        }
-        .contextMenu { pageMenu(.brainTopic(r.name)) }
-        .accessibilityIdentifier("brain.topic." + r.name)
-    }
-
-    static func topicFacts(_ r: Brain.TopicRow) -> String {
-        var f: [String] = []
-        f.append(r.items == 1 ? "1 thing kept" : "\(r.items) things kept")
-        if !r.last.isEmpty { f.append("last \(Days.label(r.last))") }
-        if !r.hasPage { f.append("no page yet") }
-        return f.joined(separator: " · ")
     }
 
     /// kept with the Browser's Read later, still to read
@@ -503,48 +577,24 @@ struct BrainView: View {
         return max(a ?? .distantPast, b ?? .distantPast, c ?? .distantPast)
     }
 
-    /// The list, read off the main thread (a big Brain is thousands of files), and the band's turn when something changed.
+    /// The list, read off the main thread (a big Brain is thousands of files), and the graph's turn when something changed.
     private func load() async {
         let root = store.folder
         if Self.testSeed, !Self.seeded { Self.seeded = true; Self.seed(root) }
         loadSources()
         let at = Self.modified(root)
-        let r = await Task.detached(priority: .userInitiated) { Self.read(root) }.value
+        // (every item in brain/ and every page in brain/topics/, conflict copies and hidden files left out, as brain.rs does)
+        let r = await Task.detached(priority: .userInitiated) { () -> BrainShelfList in
+            let kept = BrainFiles.read(root)
+            return BrainShelfList(items: kept.items, pages: kept.pages, knows: ClaudeMemory.topics(in: root))
+        }.value
         if Task.isCancelled { return }
         stamp = at
-        knows = r.knows
-        pages = r.pages
-        if items != r.items || !loaded { items = r.items; reads += 1 }
+        let changed: Bool = !loaded || shelf.items != r.items || shelf.pages != r.pages
+        shelf = r
+        names = BrainNames(r.pages, store)
         loaded = true
-    }
-
-    /// Every item in brain/ and every page in brain/topics/ (conflict copies and hidden files left out, as brain.rs does).
-    nonisolated private static func read(_ root: URL) -> (items: [Brain.Item], pages: [Brain.Page], knows: [ClaudeMemory.Topic]) {
-        let kept = BrainFiles.read(root)
-        return (kept.items, kept.pages, ClaudeMemory.topics(in: root))
-    }
-
-    /// The band's clusters from the laptop's own graph (`linkGraph`), asked for once the list is on the screen; a graph still being
-    /// worked out is asked for again in a moment. No graph: no band, the list is all there.
-    private func loadBand() async {
-        guard loaded, !items.isEmpty else { return }
-        try? await Task.sleep(for: .milliseconds(120))
-        let folder = store.folder, its = items, since = Days.add(store.today, -13)
-        for _ in 0..<60 {
-            if Task.isCancelled { return }
-            let r = await Task.detached(priority: .utility) { () -> (clusters: [BrainBand.Cluster], reading: Bool)? in
-                guard let v = try? SharedBackend.shared.call("linkGraph", folder: folder) else { return nil }
-                let g = BrainBand.Graph(v)
-                return (g.nodes.isEmpty ? [] : BrainBand.clusters(g, items: its, since: since), g.reading)
-            }.value
-            if Task.isCancelled { return }
-            if r?.reading != true || r?.clusters.isEmpty == false {
-                clusters = r?.clusters ?? []
-            }
-            if r?.reading != true { return }
-            try? await Task.sleep(for: .milliseconds(1500))
-        }
-        if clusters == nil { clusters = [] }
+        if changed { reads += 1 }
     }
 
     // MARK: the UI check's Brain (-NexusTestBrain): three kept things, a page with notes and a Log, a person with no page
@@ -558,6 +608,8 @@ struct BrainView: View {
             ("brain/\(today) A video on entropy.md", "---\nid: b2\ntitle: A video on entropy\nadded: \"\(today)T18:00\"\nfrom: iPhone\nkind: video\nurl: \"https://youtu.be/dQw4w9WgXcQ\"\ntopics: [chem]\n---\n\nWatch before Thursday's class.\n"),
             ("brain/\(Days.add(today, -2)) Bed alarm wake time idea.md", "---\nid: b3\ntitle: Show the bed alarm's wake time on Today\nadded: \"\(Days.add(today, -2))T21:30\"\nfrom: laptop\nkind: note\ntopics: [Bed alarm]\n---\n\nA small line under the day's first block.\n"),
             ("brain/\(today) Equilibrium explained.md", "---\nid: b4\ntitle: Equilibrium explained\nadded: \"\(today)T20:00\"\nfrom: laptop\nkind: link\nurl: \"https://www.chemguide.co.uk/physical/equilibria/lechatelier.html\"\nplace: Read later\n---\n\nKept with Read later in the Browser.\n"),
+            // an older one, under its month
+            ("brain/\(Days.add(today, -45)) How a stage lift works.md", "---\nid: b5\ntitle: How a stage lift works\nadded: \"\(Days.add(today, -45))T16:20\"\nfrom: iPad\nkind: note\ntopics: [Robotics]\nsorted: true\n---\n\nTwo screws, one motor and a belt between them.\n"),
             ("brain/topics/Chemistry.md", "---\nkind: topic\naliases: [chem]\n---\n\n# Chemistry\n\nFinals paper 1 on the 9th. Weakest: redox.\n\n## Log\n- \(today): Filed the redox class and made 6 cards\n- \(Days.add(today, -1)): Planned two revision blocks\n"),
             ("brain/topics/Browser research.md", "---\nkind: topic\ntags: [Claude research]\nupdated: \(Days.add(today, -20))\n---\n\n# Browser research\n\nEngine: WebView2 (checked \(Days.add(today, -20))).\n\n## Log\n- \(Days.add(today, -20)): Merged four passes into one note\n"),
             // Claude's memory (claude/memory/, claudemem.rs): one topic, as Brain › What Claude knows lists it
@@ -567,37 +619,8 @@ struct BrainView: View {
             ("brain/topics/Money ideas research.md", "---\nkind: topic\ntags: [Claude research, money]\nupdated: \(today)\n---\n\n# Money ideas research\n\nApify tools first (checked \(today)).\n"),
         ]
         for (rel, text) in files { try? FolderAccess.write(root.appendingPathComponent(rel), text) }
-        // (the backend may have drawn its graph before these files were there: the band had none of their clusters)
+        // (the backend may have drawn its graph before these files were there: the map had none of them)
         SharedBackend.shared.changed(files.map { $0.0 })
-    }
-}
-
-/// One kept thing in a list: its kind, title, the start of its words, its people and topics.
-struct BrainRow: View {
-    let item: Brain.Item
-    /// the iPad's full width: its topics and time at the row's end
-    var wide = false
-    var body: some View {
-        HStack(alignment: wide ? .center : .top, spacing: 12) {
-            Image(systemName: BrainItemPage.icon(item.kind)).foregroundStyle(Kit.muted)
-                .frame(width: 40, height: 40)
-                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).font(.nx(.body, .medium)).lineLimit(2)
-                if !item.excerpt.isEmpty { Text(BlockFacts.plainText(item.excerpt)).font(.nx(.footnote)).foregroundStyle(.secondary).lineLimit(wide ? 1 : 2) }
-                if !wide && !item.topics.isEmpty { Text(item.topics.joined(separator: " · ")).font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted) }
-            }
-            if wide {
-                Spacer(minLength: 16)
-                ForEach(item.topics.prefix(2), id: \.self) { t in
-                    Text(BrainBand.short(t)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                Text(item.added.count >= 16 ? String(item.added.dropFirst(11).prefix(5)) : "").font(.nx(.footnote)).foregroundStyle(.secondary).monospacedDigit()
-            }
-        }
-        .padding(.vertical, 2)
     }
 }
 
@@ -690,78 +713,122 @@ struct BrainItemPage: View {
     }
 }
 
-/// A person or topic: its own notes, its Log (newest first: what any Claude did about it), and what is kept about it.
+/// A person or topic: what to remember, what happened (its Log, newest first: what any Claude did about it), what is kept about it and
+/// what it goes with. A page of its own, or the Brain's left half (`half`), where `openItem` opens a kept thing.
 struct BrainTopicPage: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.pushPage) private var pushPage
+    @Environment(\.space) private var space
     let name: String
     let pages: [Brain.Page]
     let items: [Brain.Item]
+    var half = false
+    var openItem: ((Brain.Item) -> Void)?
     @State private var links = LinksLoader()
 
     var body: some View {
         let found = Brain.page(name, items: items, pages: pages)
-        let p: Brain.Page = found.page
-        let linked: [Brain.Item] = found.items
-        if p.kind == "person" { person(p, linked) } else { topic(p, linked) }
-    }
-
-    /// A person: where things stand, then the one timeline (Dec 23 2026, the laptop's Person.tsx), as on their People page.
-    private func person(_ p: Brain.Page, _ linked: [Brain.Item]) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if !p.aliases.isEmpty { Text("Also called " + p.aliases.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(.secondary) }
-                if !p.tags.isEmpty { Label(p.tags.joined(separator: ", "), systemImage: "tag").font(.nx(.footnote)).foregroundStyle(.secondary).accessibilityIdentifier("brain.page.tags") }
-                if !p.updated.isEmpty { asOf(p) }
-                PersonOverview(name: p.name, aliases: p.aliases, kept: linked) { EmptyView() }
+        let page = ScrollView {
+            LazyVStack(alignment: .leading, spacing: space.partGap) {
+                head(found.page, found.items)
+                if found.page.kind == "person" {
+                    // where things stand, then the one timeline (Dec 23 2026, the laptop's Person.tsx), as on their People page
+                    PersonOverview(name: found.page.name, aliases: found.page.aliases, kept: found.items) { EmptyView() }
+                } else {
+                    topic(found.page, found.items)
+                }
             }
-            .padding(Device.isPhone ? 16 : 28)
-            .padding(.bottom, 60)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, half || Device.isPhone ? space.colPad : 28)
+            .padding(.top, half ? 0 : 16)
+            .padding(.bottom, 80)
+            .frame(maxWidth: 860, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: half ? .leading : .center)
         }
         .background(Kit.page)
-        .navigationTitle(p.name)
+        .task(id: "\(name)|\(links.round)") {
+            if found.page.kind != "person" { await links.load([("name", .string(found.page.name))], folder: store.folder, map: !half) }
+        }
+        if half { page } else {
+            page.navigationTitle(found.page.name).navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func head(_ p: Brain.Page, _ kept: [Brain.Item]) -> some View {
+        let names = BrainNames(pages, store)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Circle().fill(names.color(p.name)).frame(width: 10, height: 10).accessibilityHidden(true)
+                Text(p.name).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("brain.page.title")
+            }
+            Text(Brain.keptLine(kept, today: store.today)).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("brain.page.count")
+            if !p.aliases.isEmpty { Text("Also called " + p.aliases.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+            if !p.tags.isEmpty {
+                Label(p.tags.joined(separator: ", "), systemImage: "tag").font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("brain.page.tags")
+            }
+            if p.kind == "person", !p.updated.isEmpty { asOf(p) }
+            if let w = names.classes[p.name.lowercased()], let pushPage {
+                Button { pushPage(.subject(w.id)) } label: { Label("Open the class", systemImage: "folder") }
+                    .softButton().accessibilityIdentifier("brain.page.class").padding(.top, 6)
+            }
+        }
     }
 
     private func asOf(_ p: Brain.Page) -> some View {
-        Text("Notes " + Brain.asOf(p.updated, today: store.today)).font(.nx(.footnote))
-            .foregroundStyle(Brain.isStale(p.updated, today: store.today) ? Color.orange : .secondary)
+        Text(Brain.asOf(p.updated, today: store.today)).font(.nx(.footnote))
+            .foregroundStyle(Brain.isStale(p.updated, today: store.today) ? Theme.dynamic(Tok.warn) : Kit.muted)
             .accessibilityIdentifier("brain.page.asof")
     }
 
-    private func topic(_ p: Brain.Page, _ linked: [Brain.Item]) -> some View {
-        List {
-            Section {
-                Label("Topic", systemImage: "number").foregroundStyle(Theme.claude)
-                if !p.aliases.isEmpty { Text("Also called " + p.aliases.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(.secondary) }
-                if !p.tags.isEmpty { Label(p.tags.joined(separator: ", "), systemImage: "tag").font(.nx(.footnote)).foregroundStyle(.secondary).accessibilityIdentifier("brain.page.tags") }
+    private func part<C: View>(_ name: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func topic(_ p: Brain.Page, _ linked: [Brain.Item]) -> some View {
+        if !p.notes.isEmpty || !p.updated.isEmpty || !p.hasPage {
+            part("Remember") {
                 if !p.updated.isEmpty { asOf(p) }
-                if !p.notes.isEmpty { Text(written: p.notes).accessibilityIdentifier("brain.page.notes") }
-                if !p.hasPage { Text("No page yet: Claude makes one the first time it writes about \(p.name).").font(.nx(.footnote)).foregroundStyle(.secondary) }
-            }
-            if !p.log.isEmpty {
-                Section("Log") {
-                    ForEach(p.log) { l in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(l.day.isEmpty ? "" : Days.label(l.day)).font(.nx(.caption)).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
-                            Text(written: l.text)
-                        }
-                    }
-                }
-            }
-            if links.ring?.worthDrawing == true { Section { LinkRingMap(from: links) } }
-            if !links.groups(skip: []).isEmpty {
-                Section("Linked in Nexus") { LinkedRows(compact: false, title: nil, from: links).padding(.vertical, 4) }
-            }
-            Section(linked.count == 1 ? "1 thing kept" : "\(linked.count) things kept") {
-                ForEach(linked) { x in
-                    NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+                if !p.notes.isEmpty { Text(written: p.notes).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled).accessibilityIdentifier("brain.page.notes") }
+                if !p.hasPage {
+                    Text("No page yet: Claude makes one the first time it writes about \(p.name).").font(.nx(.footnote)).foregroundStyle(Kit.muted)
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle(p.name)
-        .task(id: "\(name)|\(links.round)") {
-            await links.load([("name", .string(p.name))], folder: store.folder, map: true)
+        if !p.log.isEmpty {
+            part("What happened") {
+                ForEach(Array(p.log.enumerated()), id: \.offset) { _, l in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(l.day == store.today ? "Today" : l.day.isEmpty ? "" : Days.label(l.day)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                            .frame(width: 84, alignment: .leading)
+                        Text(written: l.text).font(.nx(.callout)).foregroundStyle(Kit.ink)
+                    }
+                    .frame(minHeight: 28)
+                }
+            }
+        }
+        if !linked.isEmpty {
+            part("Kept here") {
+                VStack(spacing: 0) {
+                    ForEach(linked) { x in
+                        BrainKeptRow(item: x, end: .when(today: store.today), wide: true, page: openItem == nil ? BrainItemPage(item: x, pages: pages, items: items) : nil) { openItem?(x) }
+                    }
+                }
+            }
+        }
+        goesWith
+    }
+
+    @ViewBuilder private var goesWith: some View {
+        if !links.groups(skip: []).isEmpty {
+            part("Goes with") {
+                // (the big map stands beside the half)
+                if !half, links.ring?.worthDrawing == true { LinkRingMap(from: links) }
+                LinkedRows(compact: false, title: nil, from: links)
+            }
         }
     }
 }

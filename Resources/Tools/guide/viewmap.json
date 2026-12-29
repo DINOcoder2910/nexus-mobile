@@ -137,6 +137,7 @@
      "page/KeptThing",
      "screen/brainTopic",
      "screen/home",
+     "screen/ideas",
      "screen/subject"
     ],
     "files": [
@@ -875,12 +876,44 @@
       "label": "Claude Memory"
      },
      {
-      "to": "page/BrainTopicPage",
-      "label": "Brain Topic"
+      "to": "screen/brainTopic",
+      "label": ""
+     },
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "brain.hub.subject"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
      },
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      }
     ],
     "from": [
@@ -1336,8 +1369,20 @@
     "presses": 1,
     "links": [
      {
-      "to": "page/RecordingPage",
-      "label": "Recording"
+      "to": "page/RecordingHowSheet",
+      "label": "Recording How"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
      }
     ],
     "from": [
@@ -1934,6 +1979,7 @@
      "screen/brainHub",
      "screen/home",
      "screen/ias",
+     "screen/ideas",
      "screen/printer",
      "screen/second",
      "screen/smartHome",
@@ -2448,6 +2494,7 @@
      "screen/bank",
      "screen/bankPaper",
      "screen/bankSet",
+     "screen/recordings",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -2533,6 +2580,7 @@
      "screen/bankPaper",
      "screen/browser",
      "screen/home",
+     "screen/recordings",
      "screen/second",
      "screen/study",
      "screen/studyPage",
@@ -3059,6 +3107,8 @@
      "page/StudyToolHost",
      "screen/bank",
      "screen/brainHub",
+     "screen/ideas",
+     "screen/recordings",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -3185,7 +3235,7 @@
      },
      {
       "to": "screen/subject",
-      "label": "Learn this unit"
+      "label": "brain.hub.subject"
      },
      {
       "to": "screen/learn",
@@ -3200,13 +3250,14 @@
     "id": "screen/brainTopic",
     "label": "Brain Topic",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar foot",
+     "Roadmap",
+     "Brain Topic"
+    ],
+    "presses": 2,
+    "viaLink": true,
     "links": [
-     {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
-     },
      {
       "to": "screen/calendar",
       "label": ""
@@ -3228,6 +3279,10 @@
       "label": "Mail Composer"
      }
     ],
+    "from": [
+     "screen/brainList",
+     "screen/ideas"
+    ],
     "files": [
      "Sources/Ideas/BrainLinked.swift"
     ]
@@ -3236,13 +3291,39 @@
     "id": "screen/brainMap",
     "label": "Brain Map",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar foot",
+     "Roadmap",
+     "Show on the map"
+    ],
+    "presses": 2,
+    "viaLink": true,
     "from": [
-     "screen/brainHub"
+     "screen/brainHub",
+     "screen/ideas"
     ],
     "files": [
      "Sources/Ideas/BrainMap.swift"
+    ]
+   },
+   {
+    "id": "screen/brainList",
+    "label": "Brain List",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainRows.swift"
     ]
    },
    {
@@ -3507,6 +3588,7 @@
      "page/SpanishSessionView",
      "page/SpanishWriteView",
      "page/UploadSheetView",
+     "screen/brainList",
      "screen/claude",
      "screen/home",
      "screen/ideas",
@@ -4579,7 +4661,7 @@
      "page/BrainTopicPage",
      "page/KeptThing",
      "screen/brainTopic",
-     "screen/recordings",
+     "screen/ideas",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -5069,9 +5151,6 @@
      }
     ],
     "from": [
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -5079,21 +5158,50 @@
     ]
    },
    {
-    "id": "page/BrainTopicPage",
-    "label": "Roadmap › Brain Topic",
+    "id": "page/MailReader",
+    "label": "Roadmap › Mail Reader",
     "group": "Opened from a page",
     "how": [
      "Sidebar foot",
      "Roadmap",
-     "Brain Topic"
+     "Mail Reader"
     ],
     "presses": 2,
     "viaLink": true,
     "links": [
      {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
+      "to": "page/FileAsSheetView",
+      "label": "File As Sheet"
      },
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/ideas",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Mail/MailView.swift"
+    ]
+   },
+   {
+    "id": "page/KeptThing",
+    "label": "Roadmap › Kept Thing",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Roadmap",
+     "Kept Thing"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
      {
       "to": "screen/calendar",
       "label": ""
@@ -5107,20 +5215,50 @@
       "label": "Mail Reader"
      },
      {
-      "to": "page/KeptThing",
-      "label": "Kept Thing"
-     },
-     {
       "to": "page/MailComposer",
       "label": "Mail Composer"
      }
     ],
     "from": [
-     "page/MailPersonSheet",
-     "screen/ideas"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "screen/brainTopic",
+     "screen/ideas",
+     "screen/subject"
     ],
     "files": [
-     "Sources/Ideas/BrainView.swift"
+     "Sources/Shell/PersonOverview.swift"
+    ]
+   },
+   {
+    "id": "page/MailComposer",
+    "label": "Mail Composer (over Roadmap)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Roadmap",
+     "Mail Composer"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "page/QueryPersonView",
+     "screen/brainTopic",
+     "screen/ideas",
+     "screen/mail",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Mail/MailView.swift"
     ]
    },
    {
@@ -5503,33 +5641,21 @@
     ]
    },
    {
-    "id": "page/MailComposer",
-    "label": "Mail Composer (over Mail)",
+    "id": "page/RecordingHowSheet",
+    "label": "Recording How (over Recordings)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
-     "Mail",
-     "Mail Composer"
+     "Recordings",
+     "Recording How"
     ],
     "presses": 2,
     "viaLink": true,
-    "links": [
-     {
-      "to": "page/MailPersonSheet",
-      "label": "Mail Person"
-     }
-    ],
     "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "page/QueryPersonView",
-     "screen/brainTopic",
-     "screen/mail",
-     "screen/subject"
+     "screen/recordings"
     ],
     "files": [
-     "Sources/Mail/MailView.swift"
+     "Sources/Recordings/RecordingRow.swift"
     ]
    },
    {
@@ -6528,81 +6654,6 @@
     ],
     "files": [
      "Sources/Screens/WorkstreamView.swift"
-    ]
-   },
-   {
-    "id": "page/MailReader",
-    "label": "A class › Mail Reader",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "a class",
-     "Mail Reader"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/FileAsSheetView",
-      "label": "File As Sheet"
-     },
-     {
-      "to": "page/MailPersonSheet",
-      "label": "Mail Person"
-     }
-    ],
-    "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "screen/brainTopic",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Mail/MailView.swift"
-    ]
-   },
-   {
-    "id": "page/KeptThing",
-    "label": "A class › Kept Thing",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "a class",
-     "Kept Thing"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
-     },
-     {
-      "to": "screen/calendar",
-      "label": ""
-     },
-     {
-      "to": "page/RecordingPage",
-      "label": "Recording"
-     },
-     {
-      "to": "page/MailReader",
-      "label": "Mail Reader"
-     },
-     {
-      "to": "page/MailComposer",
-      "label": "Mail Composer"
-     }
-    ],
-    "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "screen/brainTopic",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Shell/PersonOverview.swift"
     ]
    },
    {
@@ -7670,6 +7721,47 @@
     ]
    },
    {
+    "id": "page/BrainTopicPage",
+    "label": "Mail Person (over Mail) › Brain Topic",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Mail",
+     "Mail Person",
+     "Brain Topic"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/MailPersonSheet"
+    ],
+    "files": [
+     "Sources/Ideas/BrainView.swift"
+    ]
+   },
+   {
     "id": "page/MailPeek",
     "label": "Mail Person (over Mail) › Mail Peek",
     "group": "Opened from a page",
@@ -7963,6 +8055,7 @@
      "page/KeptThing",
      "screen/brainTopic",
      "screen/home",
+     "screen/ideas",
      "screen/subject"
     ],
     "files": [
@@ -8711,12 +8804,44 @@
       "label": "Claude Memory"
      },
      {
-      "to": "page/BrainTopicPage",
-      "label": "Brain Topic"
+      "to": "screen/brainTopic",
+      "label": ""
+     },
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "brain.hub.subject"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
      },
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
      }
     ],
     "from": [
@@ -9179,8 +9304,20 @@
     "presses": 2,
     "links": [
      {
-      "to": "page/RecordingPage",
-      "label": "Recording"
+      "to": "page/RecordingHowSheet",
+      "label": "Recording How"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
      }
     ],
     "from": [
@@ -9785,6 +9922,7 @@
      "screen/brainHub",
      "screen/home",
      "screen/ias",
+     "screen/ideas",
      "screen/printer",
      "screen/second",
      "screen/smartHome",
@@ -10299,6 +10437,7 @@
      "screen/bank",
      "screen/bankPaper",
      "screen/bankSet",
+     "screen/recordings",
      "screen/study",
      "screen/studyPage",
      "screen/subject",
@@ -10384,6 +10523,7 @@
      "screen/bankPaper",
      "screen/browser",
      "screen/home",
+     "screen/recordings",
      "screen/second",
      "screen/study",
      "screen/studyPage",
@@ -10919,6 +11059,8 @@
      "page/StudyToolHost",
      "screen/bank",
      "screen/brainHub",
+     "screen/ideas",
+     "screen/recordings",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -11046,7 +11188,7 @@
      },
      {
       "to": "screen/subject",
-      "label": "Learn this unit"
+      "label": "brain.hub.subject"
      },
      {
       "to": "screen/learn",
@@ -11061,13 +11203,15 @@
     "id": "screen/brainTopic",
     "label": "Brain Topic",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Go",
+     "Roadmap",
+     "Brain Topic"
+    ],
+    "presses": 3,
+    "viaLink": true,
     "links": [
-     {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
-     },
      {
       "to": "screen/calendar",
       "label": ""
@@ -11089,6 +11233,10 @@
       "label": "Mail Composer"
      }
     ],
+    "from": [
+     "screen/brainList",
+     "screen/ideas"
+    ],
     "files": [
      "Sources/Ideas/BrainLinked.swift"
     ]
@@ -11097,13 +11245,40 @@
     "id": "screen/brainMap",
     "label": "Brain Map",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Go",
+     "Roadmap",
+     "Show on the map"
+    ],
+    "presses": 3,
+    "viaLink": true,
     "from": [
-     "screen/brainHub"
+     "screen/brainHub",
+     "screen/ideas"
     ],
     "files": [
      "Sources/Ideas/BrainMap.swift"
+    ]
+   },
+   {
+    "id": "screen/brainList",
+    "label": "Brain List",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": ""
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainRows.swift"
     ]
    },
    {
@@ -11372,6 +11547,7 @@
      "page/SpanishSessionView",
      "page/SpanishWriteView",
      "page/UploadSheetView",
+     "screen/brainList",
      "screen/claude",
      "screen/home",
      "screen/ideas",
@@ -12446,7 +12622,7 @@
      "page/BrainTopicPage",
      "page/KeptThing",
      "screen/brainTopic",
-     "screen/recordings",
+     "screen/ideas",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -12947,9 +13123,6 @@
      }
     ],
     "from": [
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -12957,22 +13130,52 @@
     ]
    },
    {
-    "id": "page/BrainTopicPage",
-    "label": "Roadmap › Brain Topic",
+    "id": "page/MailReader",
+    "label": "Roadmap › Mail Reader",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Go",
      "Roadmap",
-     "Brain Topic"
+     "Mail Reader"
     ],
     "presses": 3,
     "viaLink": true,
     "links": [
      {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
+      "to": "page/FileAsSheetView",
+      "label": "File As Sheet"
      },
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/ideas",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Mail/MailView.swift"
+    ]
+   },
+   {
+    "id": "page/KeptThing",
+    "label": "Roadmap › Kept Thing",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Roadmap",
+     "Kept Thing"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
      {
       "to": "screen/calendar",
       "label": ""
@@ -12986,20 +13189,51 @@
       "label": "Mail Reader"
      },
      {
-      "to": "page/KeptThing",
-      "label": "Kept Thing"
-     },
-     {
       "to": "page/MailComposer",
       "label": "Mail Composer"
      }
     ],
     "from": [
-     "page/MailPersonSheet",
-     "screen/ideas"
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "screen/brainTopic",
+     "screen/ideas",
+     "screen/subject"
     ],
     "files": [
-     "Sources/Ideas/BrainView.swift"
+     "Sources/Shell/PersonOverview.swift"
+    ]
+   },
+   {
+    "id": "page/MailComposer",
+    "label": "Mail Composer (over Roadmap)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Roadmap",
+     "Mail Composer"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "page/QueryPersonView",
+     "screen/brainTopic",
+     "screen/ideas",
+     "screen/mail",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Mail/MailView.swift"
     ]
    },
    {
@@ -13400,34 +13634,22 @@
     ]
    },
    {
-    "id": "page/MailComposer",
-    "label": "Mail Composer (over Mail)",
+    "id": "page/RecordingHowSheet",
+    "label": "Recording How (over Recordings)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
      "Go",
-     "Mail",
-     "Mail Composer"
+     "Recordings",
+     "Recording How"
     ],
     "presses": 3,
     "viaLink": true,
-    "links": [
-     {
-      "to": "page/MailPersonSheet",
-      "label": "Mail Person"
-     }
-    ],
     "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "page/QueryPersonView",
-     "screen/brainTopic",
-     "screen/mail",
-     "screen/subject"
+     "screen/recordings"
     ],
     "files": [
-     "Sources/Mail/MailView.swift"
+     "Sources/Recordings/RecordingRow.swift"
     ]
    },
    {
@@ -14448,83 +14670,6 @@
     ],
     "files": [
      "Sources/Screens/WorkstreamView.swift"
-    ]
-   },
-   {
-    "id": "page/MailReader",
-    "label": "A class › Mail Reader",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Mail Reader"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/FileAsSheetView",
-      "label": "File As Sheet"
-     },
-     {
-      "to": "page/MailPersonSheet",
-      "label": "Mail Person"
-     }
-    ],
-    "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "screen/brainTopic",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Mail/MailView.swift"
-    ]
-   },
-   {
-    "id": "page/KeptThing",
-    "label": "A class › Kept Thing",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Subjects",
-     "a class",
-     "Kept Thing"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
-     },
-     {
-      "to": "screen/calendar",
-      "label": ""
-     },
-     {
-      "to": "page/RecordingPage",
-      "label": "Recording"
-     },
-     {
-      "to": "page/MailReader",
-      "label": "Mail Reader"
-     },
-     {
-      "to": "page/MailComposer",
-      "label": "Mail Composer"
-     }
-    ],
-    "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "screen/brainTopic",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Shell/PersonOverview.swift"
     ]
    },
    {
@@ -15601,6 +15746,48 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/BrainTopicPage",
+    "label": "Mail Person (over Mail) › Brain Topic",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Mail",
+     "Mail Person",
+     "Brain Topic"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/MailReader",
+      "label": "Mail Reader"
+     },
+     {
+      "to": "page/KeptThing",
+      "label": "Kept Thing"
+     },
+     {
+      "to": "page/MailComposer",
+      "label": "Mail Composer"
+     }
+    ],
+    "from": [
+     "page/MailPersonSheet"
+    ],
+    "files": [
+     "Sources/Ideas/BrainView.swift"
     ]
    },
    {

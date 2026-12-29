@@ -11,6 +11,8 @@ struct RecordingLine: View {
     let player: RecPlayer
     /// the subject's colour: the one who talks most
     let tint: Color
+    /// the iPhone's, staying at the top: play at the wave's left, the rest in one line under it
+    var small = false
     /// what to say when there is nothing to play
     var quiet: String
     /// a mark's picture, by its file in the recording's folder
@@ -18,6 +20,8 @@ struct RecordingLine: View {
     var openPicture: (String) -> Void
     /// shows the words said at a time (nil: there are none)
     var inWords: ((Double) -> Void)?
+    /// pins a moment of one of the kinds
+    var pin: ((Double, String) -> Void)?
 
     @State private var picked: [String] = []
     @State private var wide = !Device.isPhone
@@ -25,16 +29,35 @@ struct RecordingLine: View {
 
     private var side: Bool { wide && !typeSize.isAccessibilitySize }
     private let pinRow: CGFloat = 46
-    private var lineHeight: CGFloat { side ? 56 : 60 }
+    private var lineHeight: CGFloat { small ? 44 : side ? 56 : 60 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if side {
+        VStack(alignment: .leading, spacing: small ? 2 : 6) {
+            if small {
+                HStack(alignment: .bottom, spacing: 12) {
+                    if player.has { playButton(44) }
+                    line
+                }
+                if player.has {
+                    HStack(spacing: 12) {
+                        RecClock(player: player, total: track.total)
+                        speed(height: 44)
+                        Spacer(minLength: 8)
+                        pinHere(words: true)
+                    }
+                    .frame(height: 40)
+                }
+                foot
+            } else if side {
                 HStack(alignment: .bottom, spacing: 18) {
                     if player.has { controls.frame(height: lineHeight) }
                     line
                 }
-                foot
+                HStack(alignment: .top, spacing: 12) {
+                    foot
+                    Spacer(minLength: 0)
+                    pinHere(words: true)
+                }
             } else {
                 line
                 if player.has { controls }
@@ -42,11 +65,8 @@ struct RecordingLine: View {
             }
             card
         }
-        .padding(.horizontal, side ? 20 : 14)
-        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 600 } action: { wide = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 460 } action: { wide = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rec-track")
     }
@@ -55,14 +75,7 @@ struct RecordingLine: View {
 
     private var controls: some View {
         HStack(spacing: 12) {
-            Button { player.toggle() } label: {
-                Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                    .font(.system(size: 18, weight: .semibold)).foregroundStyle(Kit.page)
-                    .frame(width: 48, height: 48).background(Kit.ink, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(player.playing ? "Pause" : "Play")
-            .accessibilityIdentifier("rec-play")
+            playButton(48)
             if side {
                 VStack(alignment: .leading, spacing: 0) {
                     RecClock(player: player, total: track.total)
@@ -72,9 +85,25 @@ struct RecordingLine: View {
             } else {
                 RecClock(player: player, total: track.total)
                 Spacer(minLength: 8)
+                pinHere(words: false)
                 speed(height: 44)
             }
         }
+    }
+
+    private func playButton(_ size: CGFloat) -> some View {
+        Button { player.toggle() } label: {
+            Image(systemName: player.playing ? "pause.fill" : "play.fill")
+                .font(.system(size: 18, weight: .semibold)).foregroundStyle(Kit.page)
+                .frame(width: size, height: size).background(Kit.ink, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(player.playing ? "Pause" : "Play")
+        .accessibilityIdentifier("rec-play")
+    }
+
+    @ViewBuilder private func pinHere(words: Bool) -> some View {
+        if player.has, let pin { RecPinHere(player: player, words: words, pin: pin) }
     }
 
     private static func words(_ r: Float) -> String { r == r.rounded() ? "\(Int(r))×" : String(format: "%g×", Double(r)) }
@@ -95,7 +124,7 @@ struct RecordingLine: View {
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
             }
             .font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted)
-            .frame(minWidth: 44, minHeight: height, alignment: side ? .leading : .trailing)
+            .frame(minWidth: 44, minHeight: height, alignment: side || small ? .leading : .trailing)
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Speed \(Self.words(player.rate))")
@@ -159,8 +188,10 @@ struct RecordingLine: View {
 
     // MARK: under it
 
+    private var foot: some View { VStack(alignment: .leading, spacing: 6) { voices } }
+
     @ViewBuilder
-    private var foot: some View {
+    private var voices: some View {
         if !track.voices.isEmpty {
             FlowRow(spacing: 14) {
                 ForEach(track.voices, id: \.who) { v in

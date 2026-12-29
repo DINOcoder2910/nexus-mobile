@@ -91,4 +91,25 @@ final class BrainShelfTests: XCTestCase {
         XCTAssertEqual(Brain.sourceLine(papers[1]), "Research · to read · Chemistry IA · #IA")
         XCTAssertEqual(Brain.sourceLine(papers[2]), "Research · to read")
     }
+
+    /// The Brain's list by when, as the laptop's byWhen: today, yesterday, the last week, then a month, with its year when it is another.
+    func testByWhen() {
+        let days = ["2026-12-28", "2026-12-27", "2026-12-26", "2026-12-22", "2026-12-21", "2026-12-02", "2026-11-30", "2025-11-30", ""]
+        XCTAssertEqual(Brain.byWhen(days, today: "2026-12-28"), [
+            .init(head: "Today", days: ["2026-12-28"]), .init(head: "Yesterday", days: ["2026-12-27"]),
+            .init(head: "This week", days: ["2026-12-26", "2026-12-22"]), .init(head: "December", days: ["2026-12-21", "2026-12-02"]),
+            .init(head: "November", days: ["2026-11-30"]), .init(head: "November 2025", days: ["2025-11-30"]), .init(head: "Earlier", days: [""]),
+        ])
+        XCTAssertEqual(Brain.byWhen([], today: "2026-12-28"), [])
+    }
+
+    func testSortedAndTheKeptLine() {
+        let a = Brain.parseItem(path: "brain/2026-12-28 A.md", text: "---\nid: a\nadded: \"2026-12-28T09:10\"\nsorted: true\n---\n\nWords\n")
+        let b = Brain.parseItem(path: "brain/2026-12-20 B.md", text: "---\nid: b\nadded: \"2026-12-20T09:10\"\n---\n\nWords\n")
+        XCTAssertTrue(a.isSorted)
+        XCTAssertFalse(b.isSorted)
+        XCTAssertEqual(Brain.keptLine([b, a], today: "2026-12-28"), "2 things kept, last one today")
+        XCTAssertEqual(Brain.keptLine([b], today: "2026-12-28"), "1 thing kept, last one Sun 20 Dec")
+        XCTAssertEqual(Brain.keptLine([], today: "2026-12-28"), "Nothing kept yet")
+    }
 }

@@ -53,23 +53,25 @@ class BrainResearchTests: XCTestCase {
         brain.tap()
     }
 
-    /// The Brain's list moved by a held drag on it (right of the sidebar), without a fling.
+    /// The Brain's list moved by a held drag on it (its left half on the iPad, not the map), without a fling.
     func slide(from: CGFloat, to: CGFloat) {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: from))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: to)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        let home = app.scrollViews["brain.home"].firstMatch
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+            .press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)), withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
     func testResearchStandsInTheBrain() {
         openBrain()
         let show = app.segmentedControls["brain.show"].firstMatch
         XCTAssertTrue(show.waitForExistence(timeout: 15), "the Brain didn't open")
-        let research = show.buttons["Research"].firstMatch
-        XCTAssertTrue(research.waitForExistence(timeout: 15), "no Research beside Kept")
+        app.buttons["brain.more"].firstMatch.tap()
+        let research = app.buttons["brain.view.research"].firstMatch
+        XCTAssertTrue(research.waitForExistence(timeout: 15), "no Research in the menu")
         research.tap()
         let article = el("brain.source.smith2021rates")
         XCTAssertTrue(article.waitForExistence(timeout: 10), "the article isn't under Research")
         XCTAssertTrue(el("brain.library").exists, "no way to the library")
-        // (the band over the list leaves room for one day's sources, and a List has no row below the screen's foot: slid up a little
+        // (the list has no row far below the screen's foot: slid up a little
         // at a time, so the article stays in sight)
         let book = el("brain.source.atkins2018physical")
         var drags = 0
@@ -88,22 +90,13 @@ class BrainResearchTests: XCTestCase {
 
         // among everything kept, and in the find
         XCTAssertTrue(show.waitForExistence(timeout: 10), "Back didn't return to the Brain")
-        show.buttons["Kept"].firstMatch.tap()
-        let list = app.collectionViews.containing(.any, identifier: "brain.keep").firstMatch
-        var pulls = 0
-        while !(article.exists && article.isHittable) && pulls < 8 {
-            let page = list.exists ? list : app.collectionViews.element(boundBy: max(0, app.collectionViews.count - 1))
-            page.swipeUp(velocity: .slow)
-            pulls += 1
-        }
+        let all = app.buttons["brain.view.off"].firstMatch
+        for _ in 0..<5 where !(all.exists && all.isHittable) { slide(from: 0.4, to: 0.7) }
+        all.tap()
+        for _ in 0..<8 where !(article.exists && article.isHittable) { slide(from: 0.75, to: 0.45) }
         XCTAssertTrue(article.exists, "the article isn't among what was kept")
         shot("kept")
         let field = el("brain.find")
-        pulls = 0
-        while !(field.exists && field.isHittable) && pulls < 8 {
-            app.collectionViews.element(boundBy: max(0, app.collectionViews.count - 1)).swipeDown()
-            pulls += 1
-        }
         XCTAssertTrue(field.exists, "no find field")
         field.tap()
         field.typeText("rates water")
