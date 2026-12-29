@@ -34,13 +34,14 @@ struct WalletView: View {
     @FocusState private var finding: Bool
 
     private enum Over: Identifiable {
-        case add, edit(String), join, locks
+        case add, edit(String), join, locks, looked
         var id: String {
             switch self {
             case .add: return "add"
             case .edit(let i): return "edit " + i
             case .join: return "join"
             case .locks: return "locks"
+            case .looked: return "looked"
             }
         }
     }
@@ -77,6 +78,7 @@ struct WalletView: View {
             case .edit(let id): WalletAddSheet(start: .edit(id))
             case .join: joinSheet
             case .locks: WalletLocksSheet { othersChanged = true; sheet = nil }
+            case .looked: WalletLookedSheet()
             }
         }
         .sheet(isPresented: Binding(get: { model.recoveryShown != nil }, set: { if !$0 { model.hideRecoveryKey() } })) { WalletKeySheet() }
@@ -104,7 +106,7 @@ struct WalletView: View {
         groups = []
         noteWords = [:]
         switch sheet {
-        case .edit, .locks: sheet = nil
+        case .edit, .locks, .looked: sheet = nil
         default: break
         }
     }
@@ -156,6 +158,7 @@ struct WalletView: View {
     @ViewBuilder private var more: some View {
         Button { Task { await model.showRecoveryKey() } } label: { Label("Recovery key", systemImage: "key") }.accessibilityIdentifier("wallet-do-key")
         Button { model.openLocks(); sheet = .locks } label: { Label("Change the locks", systemImage: "lock.rotation") }.accessibilityIdentifier("wallet-do-locks")
+        Button { sheet = .looked } label: { Label("What Claude looked at", systemImage: "eye") }.accessibilityIdentifier("wallet-do-looked")
         Button { listing = .removed } label: { Label("Recently removed", systemImage: "trash") }.accessibilityIdentifier("wallet-do-removed")
         Button { model.lock() } label: { Label("Lock", systemImage: "lock") }.accessibilityIdentifier("wallet-do-lock")
     }

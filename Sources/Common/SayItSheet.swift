@@ -79,7 +79,7 @@ struct SayItSheet: View {
                                 Button("Ask Claude about it") {
                                     let rest = o.rest
                                     dismiss()
-                                    ClaudeChatSession.open(looking: nil, draft: rest)
+                                    ClaudeChatSession.open(looking: nil, draft: rest, typed: true)
                                 }
                                 .buttonStyle(.borderless)
                             }

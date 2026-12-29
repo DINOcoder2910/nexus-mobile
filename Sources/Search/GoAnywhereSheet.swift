@@ -1247,7 +1247,7 @@ struct GoAnywhereSheet: View {
         case .task(let id): afterClose { store.openTaskId = id }
         case .capture(let text): afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil, text: text) }
         case .newTask: afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
-        case .ask(let text): afterClose { ClaudeChatSession.open(looking: nil, draft: text) }
+        case .ask(let text): afterClose { ClaudeChatSession.open(looking: nil, draft: text, typed: true) }
         case .day(let iso):
             store.calendarDay = iso
             go(.calendar)

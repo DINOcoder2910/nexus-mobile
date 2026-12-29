@@ -1,4 +1,5 @@
 import NexusCore
+import SwiftUI
 import UIKit
 
 /// The UI checks' Wallets, all made up (NexusCore WalletSample), by launch argument:
@@ -11,6 +12,8 @@ import UIKit
 ///   first one stops once everything is sealed, as if he had left the app;
 /// - `-NexusTestWalletLocksOld` beside it: another device has changed them (the new key is WalletSample.newKey), and this one changed a PIN
 ///   and added a note while it was offline.
+/// - `-NexusTestClaudeKept` beside `-NexusClaudeDemo`: the pretend Claude's conversations are kept on the device, and the chat has a line
+///   that says whether the secret it read is in any file of the app (WalletLeftBehind).
 /// Days are relative to the one it was made on: `-NexusTestFresh <id>` makes it anew.
 extension TestHooks {
     static func wallet(_ store: NexusStore) {
@@ -36,6 +39,41 @@ extension TestHooks {
 }
 
 #if targetEnvironment(simulator)
+/// Looks for the hidden number of WalletSample's insurance in every file under the app's folders and in UserDefaults, by its letters and
+/// digits alone, in one and in two bytes a letter. "clean", "found: <where>", or how many files there were.
+struct WalletLeftBehind: View {
+    @State private var says = "not looked"
+    var body: some View {
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClaudeKept") {
+            Button(says) { Task { says = "looking"; says = await Task.detached { Self.look() }.value } }
+                .font(.nx(.caption)).accessibilityIdentifier("wallet-left-behind")
+        }
+    }
+    nonisolated static func look() -> String {
+        let mark = Array("samplepolicy0000".utf8), home = URL(fileURLWithPath: NSHomeDirectory())
+        func holds(_ d: Data) -> Bool {
+            // (a file's last writing is under its own name, in a database's log or not: every file is read whole)
+            let plain = d.compactMap { b -> UInt8? in
+                switch b {
+                case 48...57, 97...122: return b
+                case 65...90: return b + 32
+                default: return nil
+                }
+            }
+            return Data(plain).range(of: Data(mark)) != nil
+        }
+        if holds(Data(String(describing: UserDefaults.standard.dictionaryRepresentation()).utf8)) { return "found: UserDefaults" }
+        var n = 0, chats = 0
+        for case let u as URL in FileManager.default.enumerator(at: home, includingPropertiesForKeys: [.isRegularFileKey]) ?? .init() {
+            guard (try? u.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true, let d = try? Data(contentsOf: u, options: .mappedIfSafe) else { continue }
+            n += 1
+            if u.path.contains("claude-chats"), d.range(of: Data(WalletDots.dots.utf8)) != nil { chats += 1 }
+            if holds(d) { return "found: \(u.lastPathComponent)" }
+        }
+        return chats == 0 ? "no chat with dots in \(n) files" : "clean"
+    }
+}
+
 enum WalletTest {
     static let key = "00000-00000-00000-00000-00000"
 
@@ -44,6 +82,8 @@ enum WalletTest {
         WalletVault.removeRecovery()
         WalletVault.removeSlot()
         try? FileManager.default.removeItem(at: WalletModel.keep)
+        try? FileManager.default.removeItem(at: WalletModel.lookedFile)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClaudeKept") { try? FileManager.default.removeItem(at: ClaudeArchive.folder) }
         try? FileManager.default.createDirectory(at: WalletModel.keep, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: FolderAccess.defaultFolder.appendingPathComponent(WalletFiles.folder))
     }

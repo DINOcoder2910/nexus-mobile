@@ -1,3 +1,4 @@
+import CryptoKit
 import ImageIO
 import NexusCore
 import SwiftUI
@@ -72,6 +73,12 @@ final class WalletModel {
     var locks: Locks?
     /// a change of the locks stopped here on the way
     private(set) var lockStep: WalletLockStep?
+
+    /// What Claude looked at, while it is open; what takes its changes back, by the name on their cards; the ids they changed
+    /// (WalletModel+Claude)
+    var claudeLooked: WalletLooked?
+    @ObservationIgnored var claudeBacks: [String: WalletClaude.Back] = [:]
+    @ObservationIgnored var claudeMoved: [String: String] = [:]
 
     var isOpen: Bool { state == .open }
     /// The pass to have at hand, for Today's quiet line. Travel passes need no face.
@@ -202,9 +209,9 @@ final class WalletModel {
     func take(_ o: WalletLocks.Opened) async {
         slot = o.slot
         newerLocks = false
-        await take(o.store)
+        await take(o.store, looked: o.looked)
     }
-    private func take(_ s: WalletStore) async {
+    private func take(_ s: WalletStore, looked: SymmetricKey) async {
         if let store { Self.close(store) }
         store = s
         state = .open
@@ -215,6 +222,7 @@ final class WalletModel {
         if UIApplication.shared.applicationState == .background { leftTheScreen() }
         tick()
         let g = generation
+        await openLooked(looked)
         let r = try? await Self.off { try s.report() }
         guard g == generation else { return }
         noted(r)
@@ -246,6 +254,10 @@ final class WalletModel {
         pictures = [:]
         before.forEach { b in if let s = b.store { Self.close(s) } }
         before = []
+        claudeLooked = nil
+        claudeBacks = [:]
+        claudeMoved = [:]
+        ClaudeChatSession.shared.walletClosed()
         locks = nil
         closedWhy = why.words
         if let was { Self.close(was) }
@@ -613,7 +625,7 @@ final class WalletModel {
             newerLocks = false
             making = nil
             generation += 1
-            await take(s)
+            await take(s, looked: WalletLooked.key(recovery: key, slot.place))
             AppServices.sync.wake()
             return true
         } catch {
