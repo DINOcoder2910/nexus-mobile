@@ -18,7 +18,8 @@ struct HabitForm: View {
     @State private var goal: String
     @State private var saving = false
 
-    private static let kinds: [(String, String)] = [("check", "Yes or no"), ("count", "Number"), ("minutes", "Minutes"), ("sleep", "Sleep"), ("study", "Study")]
+    // ("Yes/no", which the laptop says as "Yes or no": five choices in a 360-point side cut the longer one short)
+    private static let kinds: [(String, String)] = [("check", "Yes/no"), ("count", "Number"), ("minutes", "Minutes"), ("sleep", "Sleep"), ("study", "Study")]
     private static let parts: [(String, String)] = [("morning", "Morning"), ("anytime", "Any time"), ("evening", "Evening")]
 
     init(habit: HabitBoard.Habit?, starters: [HabitStarter] = [], acts: HabitActs, onSave: @escaping ([(String, JSONValue)]) async -> Bool,
@@ -38,6 +39,8 @@ struct HabitForm: View {
             if let habit { facts(habit) }
             if !starters.isEmpty { suggestions }
             fields
+            // (the iPad's feedback button stands above the foot here: the last field scrolls clear of it)
+            if habit != nil && !Device.isPhone { Color.clear.frame(height: 48).accessibilityHidden(true) }
         } head: {
             if let habit {
                 Text(HabitBoard.now(habit)).font(.nx(.subheadline)).foregroundStyle(Kit.muted).monospacedDigit().lineLimit(1)
@@ -120,7 +123,7 @@ struct HabitForm: View {
 
     private func choice(_ name: String, _ all: [(String, String)], _ on: Binding<String>, _ id: String) -> some View {
         Picker(name, selection: on) {
-            ForEach(all, id: \.0) { Text($0.1).tag($0.0) }
+            ForEach(all, id: \.0) { Text($0.1).accessibilityLabel($0.1.replacingOccurrences(of: "/", with: " or ")).tag($0.0) }
         }
         .pickerStyle(.segmented)
         .accessibilityIdentifier(id)
@@ -185,6 +188,7 @@ struct HabitForm: View {
                 .buttonStyle(KitButtonStyle(kind: .plain, small: true))
                 .accessibilityHint("Its days are kept, and More brings it back")
                 .accessibilityIdentifier("habit-side-away")
+                .ownFoot() // (three buttons fill the foot of a 360-point side: the feedback button covered this one)
         }
     }
 
