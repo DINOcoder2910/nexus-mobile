@@ -21,6 +21,8 @@ final class NexusStore {
 
     /// The last edit, for the undo bar.
     var toast: Toast?
+    /// Sheets up in this window that show the undo bar themselves (SheetUndoBar): the window's own stays away meanwhile.
+    var sheetBars = 0
     /// An edit's Actions log line being written (NexusStore+Actions.swift), by its bar, so the bar's Undo marks it undone there.
     @ObservationIgnored var recorded: [UUID: Task<String?, Never>] = [:]
     /// An edit that could not be made, shown as an alert.
@@ -33,6 +35,8 @@ final class NexusStore {
     var inlineTaskId: String?
     /// The window has room for the side panel beside the screen (TaskBeside tells it); without, the panel opens over the page.
     var roomBeside = false
+    /// The screens that show the opened task in a side column of their own (Tasks), the one he used last at the end (TaskOpen.swift).
+    var taskColumns: [UUID] = []
     /// A list's swipe asked for a task's ⋯ (taskSwipes): its row shows the choices.
     var taskMenuId: String?
     /// The capture sheet, with what it starts from.
@@ -106,6 +110,8 @@ final class NexusStore {
         var record = false
         /// Open the board's tutor panel once it has arrived (Learn's "Work it out with the tutor on a board", LearnWeb.swift).
         var tutor = false
+        /// The bank's questions this one is among: Previous and Next question on the board (BoardController+Run.swift).
+        var run: QuestionRun? = nil
     }
 
     struct Toast: Identifiable, Equatable {
@@ -349,7 +355,8 @@ final class NexusStore {
 
     // MARK: edits (each reloads and shows the undo bar)
 
-    private func perform(_ make: (TaskEditor, Snapshot) throws -> Change) {
+    @discardableResult
+    private func perform(_ make: (TaskEditor, Snapshot) throws -> Change) -> Bool {
         do {
             let c = try make(editor, snapshot)
             tasksWritten()
@@ -358,9 +365,11 @@ final class NexusStore {
             didWrite(touched: c.paths)
             toast = Toast(message: c.message, change: c, offerParent: c.offerParent)
             recordAction(c)
+            return true
         } catch {
             problem = "\(error)"
             reload()
+            return false
         }
     }
 
@@ -378,6 +387,13 @@ final class NexusStore {
     func setPlan(_ t: NexusTask, _ plan: [PlanEntry]) { perform { try $0.setPlan(t, plan, in: $1) } }
     /// Moves a planned day (the Planner's drag); `from` nil adds the day.
     func move(_ t: NexusTask, from: String?, to: String) { perform { try $0.move(t, from: from, to: to, in: $1) } }
+    /// Several tasks' plans as one step with one Undo: the evening shutdown's Close the day, the Weekly review's All to tomorrow.
+    /// False when nothing was written.
+    @discardableResult
+    func setPlans(_ plans: [(task: NexusTask, plan: [PlanEntry])], message: String) -> Bool {
+        guard !plans.isEmpty else { return false }
+        return perform { try $0.setPlans(plans, in: $1, message: message) }
+    }
     /// Even out: every move as one step (the Planner's Even out the week), with one Undo.
     func evenOut(_ moves: [WeekPlan.Move]) {
         let plans = WeekPlan.plans(after: moves).filter { canEdit($0.task) }
@@ -444,6 +460,11 @@ final class NexusStore {
     func moveTask(_ t: NexusTask, to workstream: String?) { perform { try $0.moveTask(t, to: workstream, in: $1) } }
     /// Several moves as one step with one Undo (the Inbox's "File N where they point").
     func moveTasks(_ moves: [(task: NexusTask, to: String?)], message: String) { perform { try $0.moveTasks(moves, in: $1, message: message) } }
+    /// Several edits as one step with one Undo (the Inbox: NexusCore TaskEditor.together).
+    func together(_ message: String, _ steps: [(TaskEditor, Snapshot) throws -> Change]) {
+        guard !steps.isEmpty else { return }
+        perform { editor, s in try editor.together(steps.map { step in { try step($0, s) } }, message: message) }
+    }
     /// The checklist's moves: under the one above, back out after its parent, up or down among the ones beside it.
     func nest(_ t: NexusTask) { perform { try $0.nest(t, in: $1) } }
     func unnest(_ t: NexusTask) { perform { try $0.unnest(t, in: $1) } }
@@ -585,6 +606,9 @@ final class NexusStore {
     func parkWorkstream(_ w: Workstream, _ on: Bool) { performWs { try $0.park(w, on, in: $1) } }
     func colorWorkstream(_ w: Workstream, _ color: String?) { performWs { try $0.color(w, color, in: $1) } }
     func weekGoal(_ w: Workstream, _ minutes: Int?) { performWs { try $0.weekGoal(w, minutes, in: $1) } }
+    func moveProject(_ w: Workstream, to stage: String) { performWs { try $0.stage(w, stage, today: today, in: $1) } }
+    @discardableResult
+    func setMilestone(_ w: Workstream, goal: String, next: String, due: String?) -> Bool { performWs { try $0.milestone(w, goal: goal, next: next, due: due, in: $1) } }
     func addDecision(_ w: Workstream, _ text: String) { performWs { try $0.decision(w, text, date: today, in: $1) } }
     /// Change a decision where it stands, or take it out (`to` empty); Undo on the bar.
     func changeDecision(_ w: Workstream, date: String?, _ what: String, to: String) {

@@ -166,9 +166,9 @@ struct Sidebar: View {
         // the study decks: read with the folder (their due count is the Study row's number)
         .task(id: store.filesRead) { await StudyLibrary.shared.refreshSoon(store) }
         // the Spanish workstreams (the Spanish row), read with the folder too
-        .task(id: store.filesRead) { SpanishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { await SpanishLibrary.shared.refreshSoon(store) }
         // the English workstreams (Study's English link), read with the folder too
-        .task(id: store.filesRead) { EnglishLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.filesRead) { await EnglishLibrary.shared.refreshSoon(store) }
         // the Claude row's count: what today's brief says needs you (Sources/Claude/ClaudeNow.swift)
         .task(id: store.snapshot.loadedAt) { await ClaudeNow.shared.ensure(store) }
         // Clients' row and its count
@@ -258,9 +258,14 @@ struct Sidebar: View {
             ForEach(SidebarLayout.inOrder(s.groups, by: layoutModel.layout.groups) { $0.id }) { g in
                 let list = SidebarLayout.inOrder(s.workstreams(in: g), by: layoutModel.layout.subjects) { $0.id }
                     .filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
+                let firstIA: String? = list.first { IA.kind($0) != nil }?.id
                 if !list.isEmpty {
                     Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
-                        ForEach(list) { w in subject(w) }
+                        ForEach(list) { w in
+                            // the group's IAs: all of them side by side, above the first one
+                            if w.id == firstIA { row(.ias, "IAs", "text.book.closed", count: nil) }
+                            subject(w)
+                        }
                     } header: {
                         groupHead(g.label)
                             .accessibilityIdentifier("sidebar-group-\(g.id)")
@@ -402,7 +407,7 @@ struct Sidebar: View {
         }
         // the iPad has these as icons at the foot; the iPhone's More lists them
         if pushes {
-            out.append(.init(id: "ideas", screen: .ideas, title: "Ideas", icon: "lightbulb", count: nil))
+            out.append(.init(id: "ideas", screen: .ideas, title: "Roadmap", icon: "lightbulb", count: nil, ax: "sidebar-Ideas"))
             out.append(.init(id: "youtube", screen: .youtube, title: "YouTube", icon: "play.rectangle", count: nil, ax: "sidebar-youtube"))
             if s.isDataFolder {
                 out.append(.init(id: "browser", screen: .browser, title: "Browser", icon: "globe", count: nil, ax: "sidebar-browser"))
@@ -1041,7 +1046,7 @@ struct Sidebar: View {
         let s = store.snapshot
         var items: [SidebarIcon] = []
         if s.isDataFolder { items.append(.init(screen: .notices, title: "Notifications", icon: "bell", id: "sidebar-notices")) }
-        items.append(.init(screen: .ideas, title: "Ideas", icon: "lightbulb"))
+        items.append(.init(screen: .ideas, title: "Roadmap", icon: "lightbulb", id: "sidebar-Ideas"))
         items.append(.init(screen: .youtube, title: "YouTube", icon: "play.rectangle", id: "sidebar-youtube"))
         if s.isDataFolder { items.append(.init(screen: .browser, title: "Browser", icon: "globe", id: "sidebar-browser")) }
         if s.isDataFolder {

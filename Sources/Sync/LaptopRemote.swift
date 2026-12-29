@@ -4,7 +4,8 @@ import Network
 import NexusCore
 
 /// The iPad and iPhone as a live remote for the laptop (Dec 17 2026; the laptop's docs/sync.md "The live remote", its
-/// src-tauri padlink.rs): a touchpad, typing, keys and shortcuts, play and volume, Nexus's places and the laptop's open windows.
+/// src-tauri padlink.rs and backend padremote.rs): a touchpad, typing, keys and
+/// shortcuts, play and volume, Nexus's places and the laptop's open windows, and the head as a mouse (HeadMouse.swift).
 /// The laptop says in its device file where it listens on Tailscale and this start's key (NexusCore DevicePad); this connects
 /// there straight, so the pointer follows the finger with no wait. Without Tailscale the Nexus presses still go through the hub
 /// (round 3's Remote, DeviceLinkService.remote), a second or two each. Opened from Settings › Laptop › Open Remote.
@@ -137,6 +138,8 @@ import NexusCore
     private(set) var port: UInt16 = 0
     /// each line's kind as it came ("m" a move, "c" a click, "k" a key, "t" typing, "go" a place …)
     private(set) var got: [String] = []
+    /// how far the moves that came have taken its pointer from where it started
+    private(set) var pointer = (x: 0, y: 0)
     @ObservationIgnored private var listener: NWListener?
     @ObservationIgnored private var conns: [NWConnection] = []
     @ObservationIgnored private var bufs: [ObjectIdentifier: Data] = [:]
@@ -195,7 +198,9 @@ import NexusCore
             reply = #"{"focused":true}"#
         }
         let kind = o.keys.sorted().first(where: { $0 != "n" && $0 != "down" }) ?? "?"
-        if kind != "z" && o["hello"] == nil { got.append(kind) }
+        // (a run of moves is one: the head sends 25 a second, and a click between them has to stay in sight)
+        if kind != "z" && o["hello"] == nil && !(kind == "m" && got.last == "m") { got.append(kind) }
+        if let m = o["m"] as? [NSNumber], m.count == 2 { pointer = (pointer.x + m[0].intValue, pointer.y + m[1].intValue) }
         if let reply { c.send(content: Data((reply + "\n").utf8), completion: .contentProcessed { _ in }) }
     }
 }
@@ -254,6 +259,13 @@ struct LaptopRemoteView: View {
     @State private var part: Part = Device.isPhone ? .pad : .keys
     /// what a press through the hub did (no live link)
     @State private var hubNote: String?
+    @Environment(\.scenePhase) private var phase
+    /// the AirPods move the pointer: off each time the Remote opens
+    @State private var head = HeadMouse()
+    @AppStorage("remoteHeadSpeed") private var headSpeed = 1.0
+    @AppStorage("remoteHeadDwell") private var headDwell = false
+    /// whether the screen was already kept awake (a recording) before the head took over
+    @State private var wasAwake: Bool?
 
     var body: some View {
         NavigationStack {
@@ -273,8 +285,12 @@ struct LaptopRemoteView: View {
                     }
                 }
                 if DeviceLinkService.testing {
-                    Text("Got: " + PadFake.shared.got.suffix(10).joined(separator: " "))
-                        .font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("remote-got")
+                    // one row: under the keyboard every line counts
+                    HStack(spacing: 14) {
+                        Text("Got: " + PadFake.shared.got.suffix(10).joined(separator: " ")).accessibilityIdentifier("remote-got")
+                        Text("Pointer at \(PadFake.shared.pointer.x), \(PadFake.shared.pointer.y)").accessibilityIdentifier("remote-pointer")
+                    }
+                    .font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
             .padding(16)
@@ -282,13 +298,30 @@ struct LaptopRemoteView: View {
             .navigationTitle("Remote")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }.accessibilityIdentifier("remote-done")
                 }
             }
         }
-        .onAppear { connect() }
-        .onDisappear { link.stop() }
+        .onAppear {
+            let l = link
+            head.send = { l.send($0) }
+            head.set(speed: headSpeed, dwell: headDwell)
+            connect()
+        }
+        .onDisappear {
+            head.turn(false, live: false)
+            keepAwake(false)
+            link.stop()
+        }
+        .onChange(of: link.live) { _, now in if now { head.begin() } else { head.pause() } }
+        .onChange(of: phase) { _, now in
+            if now == .background { head.pause() } else if now == .active && link.live { head.begin() }
+        }
+        .onChange(of: headSpeed) { _, v in head.set(speed: v, dwell: headDwell) }
+        .onChange(of: headDwell) { _, v in head.set(speed: headSpeed, dwell: v) }
+        // hands off the glass: the screen would lock, and the pointer stop
+        .onChange(of: head.state == .working) { _, now in keepAwake(now) }
         // (the keyboard of Type on the laptop goes away with a change of part, so the keys under it can be reached)
         .onChange(of: part) { _, _ in UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     }
@@ -336,7 +369,7 @@ struct LaptopRemoteView: View {
                 .lineLimit(3).accessibilityIdentifier("remote-status")
             Spacer(minLength: 8)
             if !link.live {
-                Button("Try again") { connect() }.buttonStyle(.bordered).accessibilityIdentifier("remote-retry")
+                Button("Try again") { connect() }.softButton().accessibilityIdentifier("remote-retry")
             }
         }
     }
@@ -358,46 +391,85 @@ struct LaptopRemoteView: View {
         link.start(name: laptop.device, pad: pad, from: from)
     }
 
+    private func keepAwake(_ on: Bool) {
+        if on {
+            if wasAwake == nil { wasAwake = UIApplication.shared.isIdleTimerDisabled }
+            UIApplication.shared.isIdleTimerDisabled = true
+        } else if let was = wasAwake {
+            UIApplication.shared.isIdleTimerDisabled = was
+            wasAwake = nil
+        }
+    }
+
     // MARK: the touchpad
 
+    /// While the keyboard is up the pointer's part gives way: a small pad, and the buttons under it wait (a tap on the pad still
+    /// clicks). At its full height the page had no room over the keyboard and slid up, Keys, Nexus and Windows under the top bar.
+    private var typing: Bool { KeyboardWatch.shared.up }
+
+    /// the pointer: with a finger, or with the head
     private var touchpad: some View {
         VStack(spacing: 10) {
-            TouchpadSurface { link.send($0) }
-                .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius))
-                .overlay(RoundedRectangle(cornerRadius: Kit.surfaceRadius).stroke(Kit.line))
-                .overlay(alignment: .bottom) {
-                    Text("Tap to click · two fingers to scroll or right-click · hold, then move, to drag")
-                        .font(.nx(.caption)).foregroundStyle(Kit.faint).multilineTextAlignment(.center)
-                        .padding(12).allowsHitTesting(false)
-                }
-                // (low enough on the iPad to give way to the keyboard: at 260 the page was pushed up, Keys, Nexus and Windows under Done)
-                .frame(minHeight: Device.isPhone ? 260 : 80)
-            HStack(spacing: 10) {
-                wideButton("Left click", id: "remote-left") { link.send(PadRemote.click(0, times: 1)) }
-                wideButton("Right click", id: "remote-right") { link.send(PadRemote.click(2, times: 1)) }
+            Toggle(isOn: Binding(get: { head.on }, set: { head.turn($0, live: link.live) })) {
+                Label("Move with AirPods", systemImage: "airpodspro")
             }
-            HStack(spacing: 10) {
-                TypeField { link.send($0) }
-                    .frame(height: 40)
-                Button {
-                    link.send(PadRemote.keys("enter"))
-                } label: {
-                    Image(systemName: "return").frame(width: 44, height: 40)
+            .font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+            .accessibilityIdentifier("remote-head-switch")
+            VStack(spacing: 10) {
+                if head.on {
+                    HeadMousePanel(head: head, speed: $headSpeed, dwell: $headDwell)
+                } else {
+                    fingerPad
                 }
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Enter")
-                .accessibilityIdentifier("remote-enter")
+                typeRow
+            }
+            .disabled(!link.live)
+            .opacity(link.live ? 1 : 0.5)
+        }
+    }
+
+    private var fingerPad: some View {
+        VStack(spacing: 10) {
+            TouchpadSurface { link.send($0) }
+                .kitSurface()
+                .overlay(RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous).stroke(Kit.line))
+                .overlay(alignment: .bottom) {
+                    if !typing {
+                        Text("Tap to click · two fingers to scroll or right-click · hold, then move, to drag")
+                            .font(.nx(.caption)).foregroundStyle(Kit.faint).multilineTextAlignment(.center)
+                            .padding(12).allowsHitTesting(false)
+                    }
+                }
+                .frame(minHeight: typing ? 60 : (Device.isPhone ? 260 : 80))
+            if !typing {
+                HStack(spacing: 10) {
+                    wideButton("Left click", id: "remote-left") { link.send(PadRemote.click(0, times: 1)) }
+                    wideButton("Right click", id: "remote-right") { link.send(PadRemote.click(2, times: 1)) }
+                }
             }
         }
-        .disabled(!link.live)
-        .opacity(link.live ? 1 : 0.5)
+    }
+
+    private var typeRow: some View {
+        HStack(spacing: 10) {
+            TypeField { link.send($0) }
+                .frame(height: 40)
+            Button {
+                link.send(PadRemote.keys("enter"))
+            } label: {
+                Image(systemName: "return").frame(width: 44, height: 40)
+            }
+            .softButton()
+            .accessibilityLabel("Enter")
+            .accessibilityIdentifier("remote-enter")
+        }
     }
 
     private func wideButton(_ title: String, id: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
             Text(title).font(.nx(.subheadline, .medium)).frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.bordered)
+        .softButton()
         .accessibilityIdentifier(id)
     }
 
@@ -421,7 +493,7 @@ struct LaptopRemoteView: View {
             } label: {
                 Label("Lock the laptop", systemImage: "lock").frame(maxWidth: .infinity, minHeight: 40)
             }
-            .buttonStyle(.bordered)
+            .softButton()
             .accessibilityIdentifier("remote-lock")
         }
         .disabled(!link.live)
@@ -461,7 +533,7 @@ struct LaptopRemoteView: View {
                 Text(k.title).font(.nx(.caption2)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+            .kitSurface(radius: Kit.controlRadius)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -500,9 +572,10 @@ struct LaptopRemoteView: View {
             if link.live { link.send(PadRemote.go(id)) } else if hub { press(id) }
         } label: {
             Label(name, systemImage: icon)
-                .font(.nx(.subheadline))
+                .font(.nx(.subheadline)).lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+                .kitSurface(radius: Kit.controlRadius)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -551,7 +624,7 @@ struct LaptopRemoteView: View {
                 Spacer(minLength: 0)
             }
             .padding(10)
-            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+            .kitSurface(radius: Kit.controlRadius)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -5,9 +5,10 @@ import NexusCore
 /// Settings › Calendars: whether Nexus may read the device's calendars, which ones show, and how to add the Google and school ones.
 struct CalendarSettings: View {
     @Environment(CalendarStore.self) private var cal
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        // (no access, or not asked for yet: said here first, with its press)
+        SettingsNeedsHere("calendar")
         Section {
             if cal.canRead {
                 Toggle("Events on Today and the Planner", isOn: Binding(get: { cal.eventsOnPlan }, set: { cal.eventsOnPlan = $0 }))
@@ -29,13 +30,6 @@ struct CalendarSettings: View {
                         }
                     }
                 }
-            } else if cal.notAsked {
-                Button("Show my calendars in Nexus") { Task { await cal.requestAccess() } }
-            } else {
-                Label("Nexus may not read your calendars.", systemImage: "lock").foregroundStyle(.secondary)
-                Button("Open Settings to allow it") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
             }
             // the school timetable: the data folder's, every device's (TimetableEditor)
             NavigationLink {
@@ -45,7 +39,7 @@ struct CalendarSettings: View {
             }
             .accessibilityIdentifier("settings-timetable")
         } header: {
-            Text("Calendars")
+            SettingsHeading("Calendars", key: "calendar")
         } footer: {
             Text("Nexus shows the calendars this \(Device.name) already has, and edits them with the system's event sheets. To add your Google calendar or the school's Microsoft 365 one, open the Settings app › Calendar › Accounts (on iOS 18 and later: Apps › Calendar › Calendar Accounts) › Add Account. If the school blocks that, publish your calendar in Outlook on the web and add its ICS link there as a Subscribed Calendar (read only). Events stay in the calendars; nothing is written to the data folder. Study blocks the laptop copies to your calendar are left out here, since their tasks show already.")
         }

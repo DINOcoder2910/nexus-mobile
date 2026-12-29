@@ -1,7 +1,7 @@
 import Foundation
 
 /// A client's own project (nexus docs/clients.md, Its project; the cases both apps run: dev/shared/client-project.json): an ordinary
-/// project under `projects/`, whose parts the client's overview shows around the client's own.
+/// project under `projects/`, whose next tasks stand beside the client's page.
 public enum ClientProject {
     public static let group = "projects"
 
@@ -26,22 +26,4 @@ public enum ClientProject {
     }
 
     private static func plain(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-}
-
-extension Projects {
-    /// The start of a project's brief (its notes.md): the first lines that hold words, its headings kept, not its title nor its
-    /// Decisions, which show on their own (the laptop's `briefStart`, Project.tsx).
-    public static func briefStart(_ notes: String, lines most: Int = 8) -> [String] {
-        var out: [String] = []
-        var skip = false
-        for raw in notes.components(separatedBy: "\n") {
-            let l = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            let title = l.hasPrefix("# "), heading = l.hasPrefix("## ")
-            if title || heading { skip = heading && l.dropFirst(3).trimmingCharacters(in: .whitespaces).lowercased() == "decisions" }
-            if skip || title || l.isEmpty { continue }
-            out.append(l)
-            if out.count == most { break }
-        }
-        return out
-    }
 }

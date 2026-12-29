@@ -1,7 +1,7 @@
 import Foundation
 
 /// Money's picture and table (nexus `desktop/src/income/Money.tsx`, from the backend's `money`): every stream placed by its verdict and
-/// sized by what it could bring a month, and the same streams as rows narrowed by whose move it is. What a stream could bring is
+/// sized by what it could bring a month. The same streams as rows are MoneyTable's. What a stream could bring is
 /// never earned money: `sums` words what came in, from the backend's `income`, apart from it.
 public enum MoneyMap {
     /// what was decided about a stream, in the order the picture climbs to Go
@@ -18,7 +18,7 @@ public enum MoneyMap {
         }
     }
 
-    public enum Whose: String, CaseIterable, Sendable { case all, you, claude, other }
+    public enum Whose: Sendable { case you, claude, other }
 
     public struct Stream: Equatable, Identifiable, Sendable {
         public var id: String
@@ -33,13 +33,17 @@ public enum MoneyMap {
         public var waits: String
         public var kill: String
         public var note: String
+        /// what Claude thinks of it
+        public var think: String
+        /// the day it last moved, "" for one that never has
+        public var touched: String
         /// days since it last moved; 999 for one that never has
         public var quiet: Int
         public var late: Bool
         public var open: Bool
 
         public init(id: String, title: String, verdict: Verdict = .bet, rank: Int? = nil, state: String = "moving", who: String = "you", next: String = "",
-                    mins: Int? = nil, worth: Int? = nil, waits: String = "", kill: String = "", note: String = "", quiet: Int = 0, late: Bool = false, open: Bool = true) {
+                    mins: Int? = nil, worth: Int? = nil, waits: String = "", kill: String = "", note: String = "", think: String = "", touched: String = "", quiet: Int = 0, late: Bool = false, open: Bool = true) {
             self.id = id
             self.title = title
             self.verdict = verdict
@@ -52,6 +56,8 @@ public enum MoneyMap {
             self.waits = waits
             self.kill = kill
             self.note = note
+            self.think = think
+            self.touched = touched
             self.quiet = quiet
             self.late = late
             self.open = open
@@ -123,24 +129,6 @@ public enum MoneyMap {
         var out: [String: String] = [:]
         for (i, s) in list.enumerated() { out[s.id] = hues[i % hues.count] }
         return out
-    }
-
-    // MARK: the table
-
-    /// the rows for whose move it is, the ones without a next step first; under All a paused one stays, done and cut ones are `gone`
-    public static func rows(_ streams: [Stream], _ whose: Whose) -> [Stream] {
-        let live = streams.filter { $0.open || $0.state == "paused" }
-        let list = whose == .all ? live : live.filter { $0.open && $0.whose == whose }
-        return list.filter(\.needsStep) + list.filter { !$0.needsStep }
-    }
-
-    public static func gone(_ streams: [Stream]) -> [Stream] { streams.filter { !$0.open && $0.state != "paused" } }
-
-    public static func count(_ streams: [Stream], _ whose: Whose) -> Int { rows(streams, whose).count }
-
-    /// the filter that holds a stream a mark opened: the one picked if it does, else All
-    public static func filter(_ whose: Whose, showing id: String, in streams: [Stream]) -> Whose {
-        rows(streams, whose).contains { $0.id == id } ? whose : .all
     }
 
     // MARK: words
@@ -224,6 +212,6 @@ extension MoneyMap.Stream {
         func whole(_ k: String) -> Int? { v[k]?.number.map { Int($0) } }
         self.init(id: text("id"), title: text("title"), verdict: MoneyMap.Verdict(rawValue: text("tier")) ?? .bet, rank: whole("rank"),
                   state: v["state"]?.string ?? "moving", who: v["who"]?.string ?? "you", next: text("next"), mins: whole("mins"), worth: whole("worth"),
-                  waits: text("waits"), kill: text("kill"), note: text("note"), quiet: whole("quiet") ?? 999, late: v["late"]?.bool == true, open: v["open"]?.bool != false)
+                  waits: text("waits"), kill: text("kill"), note: text("note"), think: text("think"), touched: text("touched"), quiet: whole("quiet") ?? 999, late: v["late"]?.bool == true, open: v["open"]?.bool != false)
     }
 }

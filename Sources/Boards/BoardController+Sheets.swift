@@ -122,7 +122,7 @@ extension BoardController {
                 c.image = UIImage(systemName: "doc.text", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .medium))
                 c.baseBackgroundColor = Kit.ui.rests
                 c.baseForegroundColor = .secondaryLabel
-                let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.openCleanPrintout(id) })
+                let b = BarButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.openCleanPrintout(id) })
                 b.accessibilityLabel = "The PDF on its own"
                 b.accessibilityIdentifier = "printout-clean"
                 b.toolTip = "The PDF on its own, with no ink"

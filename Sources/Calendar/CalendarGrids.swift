@@ -9,7 +9,7 @@ import NexusCore
 struct TimeGridView: View {
     let days: [String]
     let today: String
-    /// The time now in minutes of `today` (past 24:00 until the app's day turns).
+    /// The time now in minutes of `today`, the date by the clock.
     let now: Int
     /// How full each day is, by day (empty: not said).
     let loads: [String: WeekPlan.Day]
@@ -19,6 +19,8 @@ struct TimeGridView: View {
     let openDay: (String) -> Void
     let newEvent: (String, Int) -> Void
     let dropTask: (String, String, Int) -> Bool
+    /// An event's sheet, asked for from its hold menu.
+    let show: (EventSheet) -> Void
     /// What he is working on over the days (Stretches.swift); nil: not shown.
     var stretches: StretchBoard?
 
@@ -189,6 +191,7 @@ struct TimeGridView: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, th in
                 if let th {
                     Button { tap(th) } label: { pill(th, on: day) }.buttonStyle(.plain)
+                        .calendarMenu(th, show: show)
                         .accessibilityIdentifier(th.task == nil ? "cal-allday" : "cal-allday-task")
                 } else {
                     Color.clear.frame(height: pillHeight)
@@ -490,6 +493,8 @@ struct TimeGridView: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .contentShape(Rectangle())
         .onTapGesture { tap(th) }
+        // before the task's drag, as Today's day has them: a hold opens the menu, and a hold that then moves is still the drag
+        .calendarMenu(th, show: show)
         if let t = th.task, case .task = th.kind {
             base.draggable(t.id) {
                 Text(t.text).padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
@@ -564,6 +569,8 @@ struct MonthGridView: View {
     let loads: [String: WeekPlan.Day]
     let things: (String) -> [CalThing]
     let openDay: (String) -> Void
+    /// An event's sheet, asked for from its hold menu.
+    let show: (EventSheet) -> Void
     /// What he is working on over the days (Stretches.swift); nil: not shown.
     var stretches: StretchBoard?
 
@@ -649,7 +656,7 @@ struct MonthGridView: View {
                 }
                 .padding(.leading, 4)
             } else {
-                ForEach(list.prefix(room)) { line($0) }
+                ForEach(list.prefix(room)) { th in line(th).contentShape(Rectangle()).calendarMenu(th, show: show) }
                 if list.count > room && fits > 0 {
                     Text("+\(list.count - room)").font(.nx(.caption2)).foregroundStyle(.secondary)
                 }

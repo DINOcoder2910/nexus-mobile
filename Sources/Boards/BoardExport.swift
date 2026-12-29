@@ -35,11 +35,18 @@ enum BoardExport {
 
     /// The part `rect` of the board (board units) into `cg`, `k` points per unit.
     static func draw(_ b: BoardController, _ rect: CGRect, in cg: CGContext, k: CGFloat, page: CGRect) {
+        b.clearForPicture { drawClear(b, rect, in: cg, k: k, page: page) }
+    }
+
+    private static func drawClear(_ b: BoardController, _ rect: CGRect, in cg: CGContext, k: CGFloat, page: CGRect) {
         UIColor.white.setFill()
         cg.fill(page)
+        // the sections' boxes are under everything, printouts too (their titles come with the things)
+        b.drawSectionBoxes(rect, in: cg, k: k)
+        b.drawArrowLines(rect, in: cg, k: k)
         // printouts, part by part: a page Insert space opened is two parts with room between them, each its slice of the page at
         // the page's own shape (drawing the page into its whole frame stretched it over the room: the question bank's pictures)
-        for p in b.pdfs.values {
+        for p in b.pdfs.values where !b.isFoldedAway(p.item.id) {
             for s in p.segments where PdfPrintout.rect(s).intersects(rect) {
                 guard let pg = p.doc.page(at: s.page) else { continue }
                 let size = PdfPrintout.displaySize(pg)
@@ -61,10 +68,13 @@ enum BoardExport {
         let hidPdf = b.pdfLayer.isHidden, hidSel = b.selection.isHidden
         b.pdfLayer.isHidden = true
         b.selection.isHidden = true
+        b.showSectionBoxes(false)
+        b.showArrowLines(false)
+        defer { b.showSectionBoxes(true); b.showArrowLines(true) }
         cg.saveGState()
         cg.scaleBy(x: k, y: k)
         cg.translateBy(x: -(rect.minX + b.offset.x), y: -(rect.minY + b.offset.y))
-        b.world.layer.render(in: cg)
+        b.cardsForPicture(rect.offsetBy(dx: b.offset.x, dy: b.offset.y)) { b.world.layer.render(in: cg) }
         cg.restoreGState()
         b.pdfLayer.isHidden = hidPdf
         b.selection.isHidden = hidSel

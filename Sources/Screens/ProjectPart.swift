@@ -1,7 +1,8 @@
 import SwiftUI
 import NexusCore
 
-/// A side project's part of its subject page's overview (a workstream of kind `project`), as on the laptop (nexus
+/// The project's part of the overview of a course that keeps a log, and an IA's (`plain`); a side project has a page of its own
+/// (ProjectPage). As on the laptop (nexus
 /// desktop/src/screens/Project.tsx): where it stands (stage, goal, the next milestone), the questions its own Claude left for
 /// you, answered here (the answer goes in the question's note and it is ticked, as the laptop does it), and its log, the dated
 /// notes its Claude writes through the Nexus connector (NexusCore Projects). Its link with its own Claude project: ProjectLinkCard.
@@ -15,11 +16,11 @@ struct ProjectPart: View {
     @Environment(\.pushPage) private var pushPage
     let workstream: Workstream
     var part: Part = .all
+    /// an IA's page (the laptop's ProjectGlance `plain`): its questions, and its log once it has one; no stage, pulse or Claude project
+    var plain = false
 
     @State private var standing = Projects.Standing()
     @State private var log: [Projects.LogEntry] = []
-    /// typed answers and the questions answered here, kept outside the view so a redraw of the page keeps them
-    private var drafts: ProjectAnswerDrafts { ProjectAnswerDrafts.shared }
     @State private var allLog = false
     /// Project messages (nexus projmsg.rs `projMessages`): what the Claudes of his projects and the Nexus Claude ask each other about
     /// this one; empty while the backend has none (or is older than the command)
@@ -31,40 +32,36 @@ struct ProjectPart: View {
     @State private var writing = false
     /// a stopped timer's Notebook entry for this project (NotebookAsk): the sheet opens with it filled in
     @State private var asked: NotebookAsk.Ask?
+    /// the people who write to the project's own mailbox, when it has one (Sources/Queries)
+    @State private var queries = QueriesModel.shared
 
     private var questions: [NexusTask] {
-        let s = store.snapshot
-        return s.order.compactMap { s.tasks[$0] }.filter { $0.workstream == workstream.id && Projects.isQuestion($0) && !$0.done && !drafts.answered.contains($0.id) }
+        ProjectQuestions.waiting(workstream.id, store)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            if part != .side { standingCard }
-            if part != .side && hasBuild {
+            if part != .side && !plain { standingCard }
+            if part != .side && queries.shows(workstream.id) { QueriesCard(project: workstream.id) }
+            if part != .side && !plain && hasBuild {
                 Button { pushPage?(.workshop(workstream.id)) } label: { Label("Its Workshop page", systemImage: "cube") }
                     .font(.nx(.subheadline, .medium))
                     .softButton()
                     .accessibilityIdentifier("project-workshop")
             }
-            if isMoneyIdeas && part != .main { MoneyProjectCard() }
             // the side column's top on a wide iPad; under where it stands on the iPhone and a narrow window
-            if part != .main { pulseCard }
+            if part != .main && !plain { pulseCard }
             let qs = part == .main ? [] : questions
             if !qs.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     head("Questions for you", count: qs.count)
-                    VStack(spacing: 0) {
-                        ForEach(Array(qs.enumerated()), id: \.element.id) { i, q in
-                            if i > 0 { Kit.line.frame(height: 1) }
-                            questionRow(q).padding(14)
-                        }
-                    }
-                    .kitSurface()
+                    ProjectQuestions(workstream: workstream, questions: qs)
                 }
             }
-            if !messages.isEmpty && part != .main { messagesCard }
-            if part != .side { ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject) }
-            if part != .side { logCard }
+            if !messages.isEmpty && part != .main { ProjectMessages(messages: messages) }
+            if part != .side && !plain { ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject) }
+            if part != .side && !plain { TestLogSection(workstream: workstream) }
+            if part != .side && !(plain && log.isEmpty) { logCard }
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
         .task(id: workstream.id) {
@@ -73,13 +70,10 @@ struct ProjectPart: View {
             canLog = await Task.detached(priority: .utility) { SharedBackend.shared.knows("projLog", folder: folder) }.value
             takeAsk()
         }
+        // asked while the page shows; on a view that is always there, since the answer decides whether the section shows
+        .task(id: workstream.id) { if part != .side { await QueriesModel.shared.watch(workstream.id) } }
         .onChange(of: NotebookAsk.shared.pending) { _, _ in takeAsk() }
         .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream, ask: asked).environment(store) }
-    }
-
-    /// the Money ideas project (nexus money.rs PROJECT, or its name): its page shows What to do now
-    private var isMoneyIdeas: Bool {
-        workstream.id == "money-ideas" || workstream.name.lowercased() == "money ideas"
     }
 
     /// How it's moving (the laptop's ProjectPulse): its log entries a week over the last 8 weeks, the kinds of entry it has, and its
@@ -191,30 +185,6 @@ struct ProjectPart: View {
         .accessibilityIdentifier("project-standing")
     }
 
-    private func questionRow(_ q: NexusTask) -> some View {
-        let a = Projects.asked(q.note)
-        let editable = store.snapshot.readOnlyReason == nil && store.canEdit(q)
-        let typed = Binding(get: { drafts.text[q.id] ?? "" }, set: { drafts.text[q.id] = $0 })
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(q.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
-            if !a.context.isEmpty || a.by != nil {
-                Text(written: [a.context, a.by.map { "from \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.nx(.callout)).foregroundStyle(Kit.muted)
-            }
-            if editable {
-                HStack(alignment: .bottom, spacing: 8) {
-                    WrittenField(text: typed, placeholder: "Your answer", oneLine: false, minHeight: 24, boxed: true, id: "project-answer-box")
-                    Button("Answer") { answer(q) }
-                        .mainButton()
-                        .disabled(typed.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("project-answer")
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain)
-    }
-
     private var logCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             head("Log", count: log.isEmpty ? nil : log.count)
@@ -242,6 +212,145 @@ struct ProjectPart: View {
             .kitSurface()
         }
     }
+
+    /// A stopped timer asked for a notebook entry on this project: open the sheet with it, once the page has settled.
+    private func takeAsk() {
+        guard part != .side, canLog, let a = NotebookAsk.shared.pending, a.project == workstream.id else { return }
+        NotebookAsk.shared.pending = nil
+        asked = a
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            writing = true
+        }
+    }
+
+    private func load() {
+        standing = Projects.standing(DataFolder.text(store.folder, workstream.folder + "/workstream.yaml") ?? "")
+        let files = DataFolder.files(store.folder, in: workstream.folder).map { $0.path }
+        hasBuild = FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(workstream.folder + "/build/build.yaml").path)
+        log = Projects.log(folder: workstream.folder, files: files) { DataFolder.text(store.folder, $0) }
+        messages = ProjectMessages.read(workstream.id, folder: store.folder)
+    }
+}
+
+/// The project page's typed answers and the questions answered on this device (ProjectPart), kept for the app's life.
+@MainActor @Observable
+final class ProjectAnswerDrafts {
+    static let shared = ProjectAnswerDrafts()
+    var text: [String: String] = [:]
+    var answered: Set<String> = []
+}
+
+/// One entry of a project's log: its day, title and kind, and what it says (the project's page, and its build's page in the Workshop).
+struct ProjectLogRow: View {
+    @Environment(NexusStore.self) private var store
+    let entry: Projects.LogEntry
+
+    /// A log entry's kind: a blocker in the soon colour, a notebook entry (FTC engineering notebook) in the accent.
+    private func kindChip(_ k: String) -> some View {
+        let color: Color = k == "blocker" ? Theme.soon : (k == "notebook" ? Theme.accent : .secondary)
+        let icon: String? = k == "notebook" ? "book.closed" : nil
+        return Chip(text: Projects.kindName(k), icon: icon, color: color)
+    }
+
+    var body: some View {
+        let l = entry
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(Days.relative(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
+                if let k = l.kind { kindChip(k) }
+                Spacer(minLength: 0)
+            }
+            let gist = Projects.written(l.text)
+            if !gist.isEmpty || l.by != nil {
+                Text(written: [gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
+                    .font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("project-log-entry")
+    }
+}
+
+/// The questions its Claude left, each answered where it stands (a side project's page and ProjectPart).
+struct ProjectQuestions: View {
+    @Environment(NexusStore.self) private var store
+    let workstream: Workstream
+    let questions: [NexusTask]
+    /// typed answers and the questions answered here, kept outside the view so a redraw of the page keeps them
+    private var drafts: ProjectAnswerDrafts { ProjectAnswerDrafts.shared }
+
+    static func waiting(_ id: String, _ store: NexusStore) -> [NexusTask] {
+        let s = store.snapshot, answered = ProjectAnswerDrafts.shared.answered
+        return s.order.compactMap { s.tasks[$0] }.filter { $0.workstream == id && Projects.isQuestion($0) && !$0.done && !answered.contains($0.id) }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(questions.enumerated()), id: \.element.id) { i, q in
+                if i > 0 { Kit.line.frame(height: 1) }
+                questionRow(q).padding(14)
+            }
+        }
+        .kitSurface()
+    }
+
+    private func questionRow(_ q: NexusTask) -> some View {
+        let a = Projects.asked(q.note)
+        let editable = store.snapshot.readOnlyReason == nil && store.canEdit(q)
+        let typed = Binding(get: { drafts.text[q.id] ?? "" }, set: { drafts.text[q.id] = $0 })
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(q.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+            if !a.context.isEmpty || a.by != nil {
+                Text(written: [a.context, a.by.map { "from \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.nx(.callout)).foregroundStyle(Kit.muted)
+            }
+            if editable {
+                HStack(alignment: .bottom, spacing: 8) {
+                    WrittenField(text: typed, placeholder: "Your answer", oneLine: false, minHeight: 24, boxed: true, id: "project-answer-box")
+                    Button("Answer") { answer(q) }
+                        .mainButton()
+                        .disabled(typed.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("project-answer")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The answer into the question's note, then ticked, in one step: the laptop's own projAnswer through the shared core, as
+    /// Home's ClaudeAsksCard does (a note edit then a tick as two writes could leave it answered but not ticked).
+    private func answer(_ q: NexusTask) {
+        let a = (drafts.text[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !a.isEmpty else { return }
+        do {
+            try SharedBackend.shared.call("projAnswer", [("task", .string(q.id)), ("answer", .string(a))], folder: store.folder)
+            drafts.text[q.id] = nil
+            drafts.answered.insert(q.id) // gone at once, whenever the folder is read again
+            store.reload()
+            store.didWrite(listChanged: true)
+            store.toast = .init(message: "Answered. \(workstream.name)'s Claude sees it next time")
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+    }
+}
+
+/// What the Claudes of his projects and the Nexus Claude ask each other about this one.
+struct ProjectMessages: View {
+    @Environment(NexusStore.self) private var store
+    let messages: [JSONValue]
+
+    /// none while the backend has none, or is older than the command
+    nonisolated static func read(_ id: String, folder: URL) -> [JSONValue] {
+        let got = try? SharedBackend.shared.call("projMessages", [("for", .string(id)), ("limit", .number(12))], folder: folder)
+        return got?["messages"]?.array ?? []
+    }
+
+    var body: some View { messagesCard }
 
     private var messagesCard: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -285,83 +394,5 @@ struct ProjectPart: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project-message")
-    }
-
-    /// A stopped timer asked for a notebook entry on this project: open the sheet with it, once the page has settled.
-    private func takeAsk() {
-        guard part != .side, canLog, let a = NotebookAsk.shared.pending, a.project == workstream.id else { return }
-        NotebookAsk.shared.pending = nil
-        asked = a
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            writing = true
-        }
-    }
-
-    private func load() {
-        standing = Projects.standing(DataFolder.text(store.folder, workstream.folder + "/workstream.yaml") ?? "")
-        let files = DataFolder.files(store.folder, in: workstream.folder).map { $0.path }
-        hasBuild = FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(workstream.folder + "/build/build.yaml").path)
-        log = Projects.log(folder: workstream.folder, files: files) { DataFolder.text(store.folder, $0) }
-        let got = try? SharedBackend.shared.call("projMessages", [("for", .string(workstream.id)), ("limit", .number(12))], folder: store.folder)
-        messages = got?["messages"]?.array ?? []
-    }
-
-    /// The answer into the question's note, then ticked, in one step: the laptop's own projAnswer through the shared core, as
-    /// Home's ClaudeAsksCard does (a note edit then a tick as two writes could leave it answered but not ticked).
-    private func answer(_ q: NexusTask) {
-        let a = (drafts.text[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !a.isEmpty else { return }
-        do {
-            try SharedBackend.shared.call("projAnswer", [("task", .string(q.id)), ("answer", .string(a))], folder: store.folder)
-            drafts.text[q.id] = nil
-            drafts.answered.insert(q.id) // gone at once, whenever the folder is read again
-            store.reload()
-            store.didWrite(listChanged: true)
-            store.toast = .init(message: "Answered. \(workstream.name)'s Claude sees it next time")
-        } catch {
-            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
-        }
-    }
-}
-
-/// The project page's typed answers and the questions answered on this device (ProjectPart), kept for the app's life.
-@MainActor @Observable
-final class ProjectAnswerDrafts {
-    static let shared = ProjectAnswerDrafts()
-    var text: [String: String] = [:]
-    var answered: Set<String> = []
-}
-
-/// One entry of a project's log: its day, title and kind, and what it says (the project's page, and its build's page in the Workshop).
-struct ProjectLogRow: View {
-    @Environment(NexusStore.self) private var store
-    let entry: Projects.LogEntry
-
-    /// A log entry's kind: a blocker in the soon colour, a notebook entry (FTC engineering notebook) in the accent.
-    private func kindChip(_ k: String) -> some View {
-        let color: Color = k == "blocker" ? Theme.soon : (k == "notebook" ? Theme.accent : .secondary)
-        let icon: String? = k == "notebook" ? "book.closed" : nil
-        return Chip(text: Projects.kindName(k), icon: icon, color: color)
-    }
-
-    var body: some View {
-        let l = entry
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(TimeWords.dayName(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
-                Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
-                if let k = l.kind { kindChip(k) }
-                Spacer(minLength: 0)
-            }
-            let gist = Projects.written(l.text)
-            if !gist.isEmpty || l.by != nil {
-                Text(written: [gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
-                    .font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("project-log-entry")
     }
 }

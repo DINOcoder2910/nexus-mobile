@@ -85,23 +85,6 @@ struct InboxFileControls: View {
     }
 }
 
-/// "File N where they point", shown when more than one Inbox task names its subject.
-struct InboxFileAllButton: View {
-    @Environment(NexusStore.self) private var store
-    let rows: [NexusTask]
-
-    var body: some View {
-        let n = InboxFiling.guessed(rows, store: store).count
-        if n > 1 {
-            Button { InboxFiling.fileAll(rows, store: store) } label: {
-                Label("File \(n) where they point", systemImage: "tray.and.arrow.up")
-            }
-            .disabled(store.snapshot.readOnlyReason != nil)
-            .accessibilityIdentifier("inbox-file-all")
-        }
-    }
-}
-
 /// Where an Inbox task came from (Mail, its link's label or site) and, after a week, how long it has waited: the laptop's Inbox
 /// chips (home.rs `via` / `age`).
 struct InboxFrom: View {
@@ -149,32 +132,9 @@ enum InboxLater {
         return days.allSatisfy { $0 > today }
     }
 
-    /// the soonest day one of them comes back
-    static func back(_ tasks: [NexusTask], today: String) -> String {
-        var soonest = Days.add(today, 1)
-        var first = true
-        for t in tasks {
-            for d in t.plannedDays where Days.isIso(d) && d > today {
-                if first || d < soonest { soonest = d; first = false }
-            }
-        }
-        return soonest
-    }
-
     /// Tomorrow, next Monday, in a week
     static func days(_ today: String) -> [(label: String, day: String)] {
         let monday = Days.add(Days.weekStart(today), 7)
         return [(label: "Tomorrow", day: Days.add(today, 1)), (label: "Next Monday", day: monday), (label: "In a week", day: Days.add(today, 7))]
-    }
-
-    @ViewBuilder
-    static func menu(_ t: NexusTask, store: NexusStore) -> some View {
-        let options = days(store.today)
-        Section("Not now: back on") {
-            ForEach(options.indices, id: \.self) { i in
-                let o = options[i]
-                Button { store.plan(t, on: o.day) } label: { Label("\(o.label) (\(Days.label(o.day)))", systemImage: "clock.arrow.circlepath") }
-            }
-        }
     }
 }

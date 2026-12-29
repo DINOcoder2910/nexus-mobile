@@ -1,173 +1,149 @@
 import SwiftUI
 import NexusCore
 
-/// How Nexus works › Everything Nexus can do, as the laptop's Features tab (F1; nexus desktop/src/screens/Features.tsx): every
-/// feature on the laptop, iPad and iPhone from the laptop's `docs/features.json` (a copy in Resources/Tools/guide, by
-/// tools/features/copy.sh). Each card: what it does, where it is, one thing to try, the devices, the day it first shipped (New for a
-/// week), and Tried it (kept on this device). Find, and All | New | Worth trying | Not tried yet, and a device.
+/// How Nexus works › Features (the laptop's desktop/src/screens/Features.tsx): the kinds at the left, the list by area, and what he
+/// picked beside it (FeaturePicked). Where the left column has no room it is a menu over the list.
 struct FeaturesView: View {
-    struct Feature: Identifiable {
-        let id: String
-        let name: String
-        let area: String
-        let what: String
-        let place: String
-        let tryIt: String
-        let devices: [String]
-        let added: String
-        let star: Bool
-    }
-
-    struct FeatureGroup: Identifiable {
-        let title: String
-        var list: [Feature]
-        var id: String { title }
-    }
-
-    enum Show: String, CaseIterable, Identifiable {
-        case all = "All", new = "New", star = "Worth trying", untried = "Not tried yet"
-        var id: String { rawValue }
-    }
+    @Bindable var model: FeaturesModel
+    let readMore: (NexusFeature) -> Void
 
     @Environment(NexusStore.self) private var store
-    @State private var find = ""
-    @State private var show: Show = .all
-    @State private var device = ""
-    @State private var tried: [String] = UserDefaults.standard.stringArray(forKey: FeaturesView.triedKey) ?? []
-
-    static let triedKey = "nexus.features.tried"
-    /// a feature counts as new for this many days after it first shipped, as on the laptop
-    static let newDays = 7
-    static let deviceNames: [String: String] = ["laptop": "Laptop", "ipad": "iPad", "iphone": "iPhone"]
-
-    /// The laptop's list, read once.
-    static let all: [Feature] = {
-        guard let url = Bundle.main.url(forResource: "features", withExtension: "json", subdirectory: "Tools/guide"),
-              let text = try? String(contentsOf: url, encoding: .utf8),
-              let v = try? JSONValue.parse(text) else { return [] }
-        var out: [Feature] = []
-        for f in v["features"]?.array ?? [] {
-            guard let id = f["id"]?.string, let name = f["name"]?.string else { continue }
-            let devices: [String] = (f["devices"]?.array ?? []).compactMap(\.string)
-            out.append(Feature(id: id, name: name, area: f["area"]?.string ?? "", what: f["what"]?.string ?? "", place: f["where"]?.string ?? "",
-                               tryIt: f["try"]?.string ?? "", devices: devices, added: f["added"]?.string ?? "", star: f["star"]?.bool == true))
-        }
-        return out
-    }()
-
-    private var since: String { Days.add(store.today, -Self.newDays) }
-    private func isNew(_ f: Feature) -> Bool { f.added > since }
-
-    private var shown: [Feature] {
-        let words = find.lowercased().split(separator: " ").map(String.init)
-        var out: [Feature] = []
-        for f in Self.all {
-            if !device.isEmpty && !f.devices.contains(device) { continue }
-            switch show {
-            case .all: break
-            case .new: if !isNew(f) { continue }
-            case .star: if !f.star { continue }
-            case .untried: if tried.contains(f.id) { continue }
-            }
-            if !words.isEmpty {
-                let t = "\(f.name) \(f.what) \(f.place) \(f.tryIt) \(f.area)".lowercased()
-                if !words.allSatisfy({ t.contains($0) }) { continue }
-            }
-            out.append(f)
-        }
-        if show == .new { out.sort { $0.added > $1.added } }
-        return out
-    }
-
-    /// in the guide's order, area by area; "New" by the day things shipped, newest first
-    private var groups: [FeatureGroup] {
-        var out: [FeatureGroup] = []
-        for f in shown {
-            let key = show == .new ? "Shipped \(DayWords.day(f.added))" : f.area
-            if let i = out.firstIndex(where: { $0.title == key }) { out[i].list.append(f) } else { out.append(FeatureGroup(title: key, list: [f])) }
-        }
-        return out
-    }
+    @Environment(\.space) private var space
+    @State private var panes = PanesState()
 
     var body: some View {
-        let fresh = Self.all.filter { isNew($0) }.count
-        let triedCount = Self.all.filter { tried.contains($0.id) }.count
-        List {
-            Section {
-                Text("\(Self.all.count) features on the laptop, iPad and iPhone · \(fresh) new this week · you have tried \(triedCount).")
-                    .font(.nx(.subheadline)).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("feat-lede")
-                Picker("Show", selection: $show) {
-                    ForEach(Show.allCases) { s in Text(s == .new ? "New (\(fresh))" : s.rawValue).tag(s) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("feat-show")
-                Picker("Device", selection: $device) {
-                    Text("Any device").tag("")
-                    Text("Laptop").tag("laptop")
-                    Text("iPad").tag("ipad")
-                    Text("iPhone").tag("iphone")
-                }
-                .accessibilityIdentifier("feat-device")
+        Panes(picked: $model.picked, state: $panes) {
+            list
+        } side: { id in
+            if let f = FeaturesModel.all.first(where: { $0.id == id }) {
+                FeaturePicked(feature: f, new: model.page.fresh.contains(id), tried: model.ask.tried.contains(id), toggle: { model.toggle(id) },
+                              readMore: GuideFeatures.chapter(of: f) == nil ? nil : { readMore(f) }) { model.picked = nil }
             }
-            if groups.isEmpty {
-                Text(find.isEmpty ? "No feature matches." : "No feature matches “\(find)”. The guide may still say it.")
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("feat-none")
-            }
-            ForEach(groups) { g in
-                Section {
-                    ForEach(g.list) { f in card(f) }
-                } header: {
-                    Text("\(g.title) · \(g.list.count)").font(.nx(.subheadline, .semibold))
-                }
-            }
+        } rest: {
+            FeaturesIdle(count: FeaturesModel.all.count, tried: FeaturesModel.all.reduce(0) { $0 + (model.ask.tried.contains($1.id) ? 1 : 0) },
+                         next: model.next) { model.picked = $0 }
+        } left: {
+            kinds
         }
-        .listStyle(.insetGrouped)
-        .searchable(text: $find, prompt: "Find a feature")
-        .navigationTitle("Everything Nexus can do")
-        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { model.looked(store.today) }
+        .onChange(of: store.today) { _, now in model.looked(now) }
     }
 
-    private func card(_ f: Feature) -> some View {
-        let done = tried.contains(f.id)
-        let devices = f.devices.compactMap { Self.deviceNames[$0] }.joined(separator: " · ")
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(f.name).font(.nx(.body, .semibold)).foregroundStyle(done ? Kit.faint : Kit.ink)
-                if f.star { Image(systemName: "star.fill").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityLabel("Worth trying") }
-                Spacer(minLength: 4)
-                if isNew(f) {
-                    Text("New · \(DayWords.day(f.added))").font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
-                        .accessibilityIdentifier("feat-new")
-                }
+    private var kinds: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(model.page.kinds) { c in row(c) }
+                Color.clear.frame(height: space.partGap)
+                ForEach(model.page.areas) { c in row(c) }
             }
-            Text(f.what).font(.nx(.subheadline)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
-            line("Where", f.place)
-            line("Try", f.tryIt)
-            HStack(spacing: 10) {
-                Text(devices).font(.nx(.caption)).foregroundStyle(.secondary)
-                Spacer()
-                Button { toggle(f.id) } label: {
-                    Label(done ? "Tried" : "Tried it", systemImage: done ? "checkmark.circle.fill" : "circle")
-                        .font(.nx(.caption, .semibold))
+            .padding(.horizontal, space.colPad - 10)
+            .padding(.vertical, 12)
+        }
+    }
+    private func row(_ c: GuideFeatures.Count) -> some View {
+        GuideNavRow(name: c.scope.name, count: c.count, on: model.page.scope == c.scope, id: "feat-show-" + c.scope.key) { model.show(c.scope) }
+    }
+
+    private var menu: some View {
+        let page = model.page
+        let count = (page.kinds + page.areas).first { $0.scope == page.scope }?.count
+        return GuidePickMenu(title: page.scope.name, count: count, id: "feat-show") {
+            Section { ForEach(page.kinds) { c in item(c) } }
+            Section { ForEach(page.areas) { c in item(c) } }
+        }
+    }
+    private func item(_ c: GuideFeatures.Count) -> some View {
+        GuideMenuItem(name: "\(c.scope.name) (\(c.count))", on: model.page.scope == c.scope, id: "feat-show-" + c.scope.key) { model.show(c.scope) }
+    }
+
+    private var list: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    Color.clear.frame(height: 1).id("feat-top")
+                    if model.page.groups.isEmpty { none }
+                    ForEach(model.page.groups) { g in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(g.name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                            Text("\(g.list.count)").font(.nx(.footnote)).foregroundStyle(Kit.muted).monospacedDigit()
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, space.colPad)
+                        .padding(.top, space.partGap).padding(.bottom, 6)
+                        ForEach(g.list) { f in
+                            FeatureRow(feature: f, new: model.page.scope != .new && model.page.fresh.contains(f.id), tried: model.ask.tried.contains(f.id),
+                                       picked: model.picked == f.id) { model.picked = f.id }
+                        }
+                    }
                 }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("feat-tried")
-                .accessibilityValue(done ? "tried" : "not tried")
+                // (the iPhone's + and the iPad's feedback button float over the foot)
+                .padding(.bottom, 80)
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .onChange(of: model.ask) { was, now in
+                if was.asked != now.asked || was.find != now.find || was.device != now.device { proxy.scrollTo("feat-top", anchor: .top) }
+            }
+            .task(id: model.goTo) {
+                guard let id = model.goTo else { return }
+                // (its rows are only just there)
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                proxy.scrollTo(id, anchor: .center)
+                model.goTo = nil
             }
         }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .contain)
+        .safeAreaInset(edge: .top, spacing: 0) { if panes.leftFolded { menu } }
+    }
+
+    private var none: some View {
+        Text(model.find.isEmpty ? "Nothing here." : "No feature matches “\(model.find)”. The guide may still say it.")
+            .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            .padding(space.colPad)
+            .accessibilityIdentifier("feat-none")
+    }
+}
+
+/// A feature in the list: its name, what it does in a few words, new or tried, and its devices.
+private struct FeatureRow: View {
+    let feature: NexusFeature
+    let new: Bool
+    let tried: Bool
+    let picked: Bool
+    let pick: () -> Void
+
+    @Environment(\.space) private var space
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        Button(action: pick) {
+            // (at the largest text the icons go under the words)
+            let across = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+            across {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(feature.name).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(feature.short).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 12) {
+                    if tried {
+                        Image(systemName: "checkmark").font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent).accessibilityLabel("Tried")
+                    } else if new {
+                        Text("new").font(.nx(.footnote)).foregroundStyle(Theme.accent)
+                    }
+                    FeatureDevices(devices: feature.devices)
+                }
+                .fixedSize()
+            }
+            .padding(.horizontal, space.colPad).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: space.row2, alignment: .leading)
+            .background(picked ? Kit.selected : .clear)
+            .overlay(alignment: .bottom) { Kit.line.frame(height: 1).padding(.leading, space.colPad) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(picked ? .isSelected : [])
         .accessibilityIdentifier("feat-card")
-    }
-
-    private func line(_ label: String, _ text: String) -> some View {
-        (Text(label).bold() + Text(" " + text)).font(.nx(.footnote)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func toggle(_ id: String) {
-        if let i = tried.firstIndex(of: id) { tried.remove(at: i) } else { tried.append(id) }
-        UserDefaults.standard.set(tried, forKey: Self.triedKey)
+        .id(feature.id)
     }
 }

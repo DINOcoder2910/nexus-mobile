@@ -132,6 +132,8 @@ struct ToolStep {
 struct ToolBarItems<Own: View, Ask: View, Main: View, More: View>: ToolbarContent {
     var undo: ToolStep?
     var redo: ToolStep?
+    /// ⋯ in the page's own ink, where green in the bar means "this one is open" (the book reader)
+    var plainMore = false
     @ViewBuilder var own: () -> Own
     @ViewBuilder var claude: () -> Ask
     @ViewBuilder var main: () -> Main
@@ -149,6 +151,7 @@ struct ToolBarItems<Own: View, Ask: View, Main: View, More: View>: ToolbarConten
                 Menu { more() } label: { Image(systemName: "ellipsis.circle") }
                     .accessibilityLabel("More")
                     .accessibilityIdentifier("tool-more")
+                    .tint(plainMore ? Kit.ink : Theme.accent)
             }
         }
     }

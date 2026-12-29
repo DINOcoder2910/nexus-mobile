@@ -186,6 +186,9 @@ extension BoardController {
             canvas.undoManager?.removeAllActions()
             inkTrail = []
             noteInk()
+            sectionsRead(firstLook: false)
+            drawSections()
+            drawArrows()
         }
         readTook = r.took
         HangWatch.note("board: the rest of \(path)'s ink in, \(Int(r.took * 1000)) ms after opening began")
@@ -259,7 +262,7 @@ extension BoardController {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.rereading = false
-                guard self.stamps == before, !self.dirty, !self.penDown, self.presentedViewController == nil, self.spaceLive == nil,
+                guard self.stamps == before, !self.dirty, self.saveJob == nil, !self.penDown, !self.covered, self.spaceLive == nil,
                       self.writing == nil else { return }
                 HangWatch.note("board: read \(self.path) again in \(Int(r.took * 1000)) ms")
                 self.applyKeepingView(r)

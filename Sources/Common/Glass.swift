@@ -45,7 +45,7 @@ struct GlassSettings: View {
     var body: some View {
         Section {
             Toggle("Glass", isOn: $on).accessibilityIdentifier("settings-glass")
-        } header: { Text("Look") } footer: {
+        } header: { SettingsHeading("Look", key: "look") } footer: {
             Text(on ? "The toast, the edge drawer and Go anywhere are glass: what is behind them shows through, softened. Pages stay solid."
                  : "The toast, the edge drawer and Go anywhere are solid.")
         }

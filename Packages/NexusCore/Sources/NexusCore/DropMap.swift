@@ -32,19 +32,19 @@ public enum DropMap {
     }
 
     /// where the curves end: behind this device
-    public static func hub(stacked: Bool) -> (x: Double, y: Double) { stacked ? (0.5, 215) : (0.56, 96) }
+    public static func hub(stacked: Bool) -> (x: Double, y: Double) { stacked ? (0.5, 180) : (0.56, 72) }
 
     /// the other devices, seen from this iPhone or iPad
     public static func places(iPhone: Bool, stacked: Bool) -> [Place] {
         let other = iPhone ? ("iPad", Shape.pad) : ("iPhone", Shape.phone)
         if stacked {
-            return [Place(name: other.0, shape: other.1, x: 0.17, y: 128, bendX: 0.14, bendY: 150),
-                    Place(name: "Laptop", shape: .pc, x: 0.5, y: 128, bendX: 0.5, bendY: 150),
-                    Place(name: "G14", shape: .pc, x: 0.83, y: 128, bendX: 0.86, bendY: 150)]
+            return [Place(name: other.0, shape: other.1, x: 0.17, y: 114, bendX: 0.14, bendY: 132),
+                    Place(name: "Laptop", shape: .pc, x: 0.5, y: 114, bendX: 0.5, bendY: 132),
+                    Place(name: "G14", shape: .pc, x: 0.83, y: 114, bendX: 0.86, bendY: 132)]
         }
-        return [Place(name: other.0, shape: other.1, x: 0.11, y: 96, bendX: 0.29, bendY: 4),
-                Place(name: "Laptop", shape: .pc, x: 0.28, y: 100, bendX: 0.37, bendY: 46),
-                Place(name: "G14", shape: .pc, x: 0.86, y: 100, bendX: 0.73, bendY: 12)]
+        return [Place(name: other.0, shape: other.1, x: 0.11, y: 66, bendX: 0.29, bendY: 10),
+                Place(name: "Laptop", shape: .pc, x: 0.28, y: 78, bendX: 0.37, bendY: 46),
+                Place(name: "G14", shape: .pc, x: 0.86, y: 78, bendX: 0.73, bendY: 14)]
     }
 
     /// which place a sender's name is ("Duo", "Alex's iPad"); nil for one with no place here

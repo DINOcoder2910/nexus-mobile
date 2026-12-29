@@ -148,6 +148,8 @@ class GoAnywherePadTests: XCTestCase {
         XCTAssertTrue(app.buttons["go-guide"].firstMatch.waitForExistence(timeout: 5), "no guide paragraph for “\(asked)”")
         XCTAssertTrue(app.buttons["go-search-boards"].firstMatch.exists, "no Search boards for … at the foot")
         shot("guide")
+        app.buttons["go-guide"].firstMatch.tap()
+        XCTAssertTrue(app.el("guide-title").waitForExistence(timeout: 10), "a guide paragraph didn't open its chapter")
     }
 }
 

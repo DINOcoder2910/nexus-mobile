@@ -39,6 +39,8 @@ struct NexusMobileApp: App {
                 .tint(Theme.accent)
                 // text that names no style of its own is the kit's body type
                 .font(.nx(.body))
+                // Normal or Compact (Kit/LayoutMode.swift), for every page and sheet
+                .layoutSpacing()
         }
         .onChange(of: phase) { _, now in appPhase(now) }
         // iOS wakes the app now and then: sync once, read the folder, and give iOS the reminders again
@@ -243,7 +245,7 @@ enum Screen: Hashable, Codable {
     case messages
     /// Clients: everyone he builds an app for, what they say and asked for, and their versions (Sources/Clients; clients/)
     case clients
-    /// A client's overview as a page of its own, on top of where he is (its project's page; the iPhone's list of clients)
+    /// a client's page on top of where he is, on the iPhone (from its project's page, and from the list of clients)
     case client(String)
     /// A subject's page (a workstream in the new look: its next tasks, notebooks, study and files), and its Study page.
     case subject(String), studyPage(String)
@@ -257,6 +259,10 @@ enum Screen: Hashable, Codable {
     case bank(String, String?)
     /// A practice set of a subject's question bank (its id), a page of the path too, so its board full screen closes back to it (Dec 22 2026)
     case bankSet(String, String)
+    /// one paper of the question bank by itself: what stands at its list's side, where a slim iPad window has no side (BankPaperPage)
+    case bankPaper(String, String)
+    /// a test made from the question bank (its paper key), a page of the path as those are
+    case bankTest(String, String)
     /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
     case courses
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
@@ -268,6 +274,8 @@ enum Screen: Hashable, Codable {
     /// 3D printer: the printer live as the laptop sees it, its camera live on the home network, the Print archive from its card
     /// (Sources/Printer/PrinterScreen.swift; nexus printer.rs + printercard.rs)
     case printer
+    /// Smart home: his lights as a room, the speakers, what happens by itself, the printer's part (Sources/Screens/SmartHomeView.swift)
+    case smartHome
     /// Workshop: a page for each physical thing he builds; "" is its front, else a build's page by its project's id
     /// (Sources/Workshop; nexus workshop.rs)
     case workshop(String)
@@ -298,6 +306,16 @@ enum Screen: Hashable, Codable {
     /// The linked Brain (Sources/Ideas/BrainLinked.swift, BrainMap.swift): a hub's page by its key, a person's or topic's page by its
     /// name, and the map of everything linked, opened on a thing by its key ("" the whole of it)
     case brainHub(String), brainTopic(String), brainMap(String)
+    /// IAs: every Internal Assessment side by side, its feedback, words and dates (Sources/Screens/IAsView.swift)
+    case ias
+    /// The LaTeX editor on a project folder, a .tex or a .bib (Sources/Writing/LatexView.swift)
+    case latex(String)
+    /// Books: the shelf (Sources/Books/BooksView.swift), and a book in the reader: its .epub, a highlight's id or a place in it to open at
+    case books, book(String, String?, String?)
+}
+
+extension Screen {
+    var isBook: Bool { if case .book = self { true } else { false } }
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -337,6 +355,9 @@ struct RootView: View {
     @State private var subjectsPath: [Screen] = []
     @State private var morePath: [Screen] = []
     @State private var quickOpen = false
+    /// This window has put back what was open last time, and a link that came before that (.onOpenURL).
+    @State private var started = false
+    @State private var linkAtStart: URL?
     /// The iPad's tabs (NexusTabs.swift, Dec 15 2026), and the tab whose place is being picked (its pages and board follow it).
     @State private var tabs = NavTabs()
     @State private var pendingTab: NavTab?
@@ -355,9 +376,9 @@ struct RootView: View {
         @Bindable var store = store
         shell
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
-        .statusBarHidden(store.openBoard?.solve == true)
+        .statusBarHidden(store.openBoard?.solve == true || (Device.isPhone && BookQuiet.shared.on))
         .background {
-            AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.roomBeside) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
+            AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.sideRoom) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: { CmdClickWatch.clear(); runShortcut($0) })
         }
         // an opened task over the page, or full screen (Open as, TaskOpen.swift); beside the screen it is TaskBeside in the detail
@@ -440,7 +461,8 @@ struct RootView: View {
         }
         // the Live Activity's links (nexus://task/<id>, nexus://recordings, nexus://snap; NexusLive), and the laptop's links to
         // places in Nexus (a board, a recording, an idea, a school, a subject; NexusCore NexusLinkTarget)
-        .onOpenURL { url in openLink(url) }
+        // (as the app starts, a link waits until the tabs and the board of last time are back, or they came over the place it opened)
+        .onOpenURL { url in if started || url.isFileURL { openLink(url) } else { linkAtStart = url } }
         // every email opens in Mail (Dec 21 2026): a Gmail link any screen opens (a task's From, a notice, Claude's memory, a chat's
         // link) goes to the conversation in Mail; anything else, and Gmail when Mail isn't set up, the system opens (MailLinks)
         .environment(\.openURL, OpenURLAction { url in WrittenOpen.open(url, store: store) ? .handled : .systemAction })
@@ -488,7 +510,12 @@ struct RootView: View {
             else if start == nil, store.openBoard == nil, let path = LastBoard.toReopen(store.folder) { store.openBoard = .init(path: path) }
             // the board is gone (renamed or deleted on another device), or another tab came back: the sidebar as always
             if store.openBoard == nil, columns == .detailOnly { columns = .all }
+            started = true
             answerRouter()
+            if let url = linkAtStart {
+                linkAtStart = nil
+                openLink(url)
+            }
             InkBoardMove.runIfNeeded(store)
             TestHooks.run(store)
             RecordingDemo.atStart(store)
@@ -516,6 +543,13 @@ struct RootView: View {
         if url.isFileURL {
             // a PDF opened in Nexus from another app (Files › Share › Nexus, Open in…): Nexus PDF, the file edited where it is
             if PdfOpen.isPDF(url) { NexusPdf.shared.open(url, root: store.folder, scoped: true); return }
+            // a book handed over the same way: into Books, and open
+            if BookPage.opens(url.lastPathComponent) {
+                BookAdd.handed(url, store: store) { rel in
+                    if Device.isPhone { screen = .book(rel, nil, nil) } else { PagePushes.ask(.book(rel, nil, nil)) }
+                }
+                return
+            }
             guard SharedSound.isSound(url) else { return }
             store.openTaskId = nil
             screen = .recordings
@@ -555,6 +589,12 @@ struct RootView: View {
             let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
             if kind == "school" { screen = .school(id) } else { screen = .workstream(id) }
             return
+        case .project(let id)?:
+            // someone wrote to a side project's mailbox (Queries): its page, on the overview that shows them
+            guard store.workstream(id) != nil else { return }
+            SubjectNav.shared.tabs[id] = .overview
+            screen = .subject(id)
+            return
         case .whatsapp?:
             store.toast = .init(message: "WhatsApp chats open in Nexus on the laptop.")
             return
@@ -578,6 +618,24 @@ struct RootView: View {
         default:
             break
         }
+        // a place: what is open over the page goes first (a task beside the page stays, as when a place is picked in the sidebar;
+        // sheets with words you haven't sent, Capture and Say it, stay up over the place)
+        var place = false
+        if let host = url.host, case .place? = Launcher.link(host) { place = true }
+        let before = screen
+        if place {
+            pendingTab = nil
+            quickOpen = false
+            store.goAnywhere = false
+            if store.taskOpenAs.shown(roomBeside: store.sideRoom) != .side { store.openTaskId = nil }
+        }
+        // the place already picked, under a board or pages opened from it: back to its first page, since `screen` doesn't change
+        defer {
+            if place, let now = screen, now == before {
+                toFirstPage()
+                if Device.isPhone { showOnPhone(now); screen = nil }
+            }
+        }
         switch url.host {
         case "task":
             let id = url.pathComponents.dropFirst().joined(separator: "/")
@@ -599,10 +657,12 @@ struct RootView: View {
         case "habits": screen = .habits
         case "sticky", "stickies": screen = .stickyNotes
         case "printer": screen = .printer
+        case "smarthome": screen = .smartHome
         case "workshop": screen = .workshop(url.pathComponents.dropFirst().joined(separator: "/"))
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        case "books": screen = .books
         case "voice": screen = .voice
         // Your tools, or one of them (the toast when Claude has made one)
         case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
@@ -677,6 +737,7 @@ struct RootView: View {
                     }
                     .overlay(alignment: .trailing) { dockAndFloat(geo.size) }
                     .modifier(TabDropPage(tabs: tabs, place: placeTab))
+                    .environment(\.besideTab, tabs.tab(tabs.beside) != nil)
                 }
             }
         }
@@ -1139,8 +1200,9 @@ struct RootView: View {
     private func openOnTop(_ s: Screen) {
         NavTrace.note("openOnTop \(s), board \(store.openBoard != nil)")
         if CmdClickWatch.take() { openTab(s, front: true); return }
-        // from a board: on top of the pages that were under it, given back when the stack shows again
-        if store.openBoard != nil, !pathUnderBoard.isEmpty, s != screen {
+        // from a board: on top of the pages that were under it (none: the screen's own first page), given back when the stack shows
+        // again. A page pushed while the board stood in the stack's place was dropped (a book's card opened Today, Dec 26 2026).
+        if store.openBoard != nil, boardShown || !pathUnderBoard.isEmpty, s != screen {
             var p = pathUnderBoard
             if let i = p.lastIndex(of: s) { p.removeSubrange((i + 1)...) } else { p.append(s) }
             pathUnderBoard = p
@@ -1194,7 +1256,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .courses, .brainHub, .brainTopic, .brainMap: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .brainHub, .brainTopic, .brainMap, .book: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1217,7 +1279,7 @@ struct RootView: View {
         case .notebook(let path): return "the notebook \(path)"
         case .settings: return "Settings"
         case .study: return "Study"
-        case .ideas: return "Ideas"
+        case .ideas: return "Roadmap"
         case .time: return "Time (tracked time)"
         case .claude: return "Claude (its brief, what it did on its own, its jobs: claude/sweep, claude/did, claude/background.json)"
         case .applications: return "Applications"
@@ -1238,12 +1300,15 @@ struct RootView: View {
         case .studyUnit(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the unit \(code)"
         case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
         case .bankSet(let id, _): return (store.workstream(id).map { "a practice set in \($0.name)'s question bank" } ?? id)
+        case .bankTest(let id, _): return (store.workstream(id).map { "a test in \($0.name)'s question bank" } ?? id)
+        case .bankPaper(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper)"
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
         case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
+        case .smartHome: return "Smart home (the lights, speakers, wake-up light and schedules, the printer)"
         case .workshop(let id):
             if id.isEmpty { return "the Workshop (the things you build: each project's build/build.yaml)" }
             return store.workstream(id).map { "the Workshop build \($0.name) (\($0.folder)/build: its parts, print files and steps)" } ?? id
@@ -1251,13 +1316,17 @@ struct RootView: View {
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
-        case .client(let id): return "Clients, the overview of \(id) (clients/\(id), with its project's parts from projects/)"
+        case .client(let id): return "Clients, the page of \(id) (clients/\(id)/)"
         case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
         case .mytools(let id): return id.isEmpty ? "Your tools (small tools Claude made for him: Tools/)" : "his own tool \(id) (Tools/\(id)/)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .studio(let id): return id.isEmpty ? "Studio (launch films, ads and films kept on this device: Studio/)" : "a film, launch film or ad set in Studio (Studio/\(id)/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
+        case .ias: return "IAs (each IA's feedback, words and dates: ia.yaml and ia-docs.json in its folder)"
+        case .latex(let path): return "the LaTeX editor on \(path)"
+        case .books: return "Books (every .epub in the folder; highlights in \(BookPage.notes)/)"
+        case .book(let path, _, _): return "the book \(path)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1432,8 +1501,7 @@ struct RootView: View {
             case .calendar: CalendarView()
             case .tasks: TasksView(lens: .all)
             case .someday: TasksView(lens: .someday)
-            // To sort (Dec 2026): its To confirm and New in Drop are inside it (ToSortView.swift); the strip of links went
-            case .inbox: WorkstreamView(workstreamId: nil)
+            case .inbox: InboxView()
             case .workstream(let id): WorkstreamView(workstreamId: id)
             case .boards: BoardsView()
             case .boardSearch: BoardSearchView()
@@ -1459,12 +1527,15 @@ struct RootView: View {
             case .studyUnit(let id, let code): UnitDetailView(workstreamId: id, code: code)
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
             case .bankSet(let id, let set): BankSetView(workstreamId: id, set: set)
+            case .bankPaper(let id, let paper): BankPaperPage(workstreamId: id, path: paper)
+            case .bankTest(let id, let key): MathsPrepPaperView(workstreamId: id, paper: key)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()
             case .habits: HabitsView(go: go)
             case .stickyNotes: StickyNotesView()
-            case .printer: SmartHomeView(printer: true)
+            case .printer: PrinterScreen(go: go)
+            case .smartHome: SmartHomeView(go: go)
             case .workshop(let id): if id.isEmpty { WorkshopView(go: go) } else { BuildPage(id: id, go: go) }
             case .notices: NoticesScreen()
             case .history: ActionsView()
@@ -1476,6 +1547,10 @@ struct RootView: View {
             case .studio(let id): if id.isEmpty { StudioView() } else { StudioOpen(id: id) }
             case .library: LibraryView()
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
+            case .ias: IAsView(go: go)
+            case .latex(let path): LatexView(path: path)
+            case .books: BooksView(go: go)
+            case .book(let path, let mark, let at): BookView(path: path, mark: mark, at: at)
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) }
                 else if id == IntroCourse.id { IntroCoursePage(at: at) }
@@ -1785,7 +1860,8 @@ private extension View {
                         .accessibilityIdentifier("tabs-unfold")
                 }
             }
-            if s != .claude && store.snapshot.isDataFolder {
+            // (a book has Ask Claude in its own bar, about the words picked in it)
+            if s != .claude && !s.isBook && store.snapshot.isDataFolder {
                 ToolbarItem(placement: .topBarTrailing) {
                     let claude = ClaudeChatSession.shared
                     Button {

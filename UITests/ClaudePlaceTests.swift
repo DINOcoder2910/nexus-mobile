@@ -245,9 +245,10 @@ class ClaudePlacePadTests: XCTestCase {
         while !(home.exists && home.isHittable) && swipes < 6 && phone { app.scrollViews.firstMatch.swipeUp(velocity: .slow); swipes += 1 }
         XCTAssertTrue(home.exists, "no Home to open")
         home.tap()
+        // in the day brief, which the two lines under the greeting open
         let open = el("home-claude-open")
-        var n = 0
-        while !(open.exists && open.isHittable) && n < 4 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(el("home-sum").waitForExistence(timeout: 15), "Home's sky has no lines")
+        el("home-sum").tap()
         XCTAssertTrue(open.waitForExistence(timeout: 15), "Home has no Claude card")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "home-claude-need").count >= 1, "the brief's top need on Home")
         sleep(1)

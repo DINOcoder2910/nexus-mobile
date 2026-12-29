@@ -36,18 +36,11 @@ enum TimeWords {
         return (h == h.rounded() ? String(Int(h)) : String(h)) + "h"
     }
     /// "today", "tomorrow", "Sun", or "Thu 26 Nov" further out.
-    static func dayName(_ iso: String, today: String) -> String {
-        let n = Days.between(today, iso)
-        if n == 0 { return "today" }
-        if n == 1 { return "tomorrow" }
-        if n == -1 { return "yesterday" }
-        return n > 1 && n < 7 ? TodayView.weekday(iso, short: true) : Days.label(iso)
-    }
+    static func dayName(_ iso: String, today: String) -> String { DaySays.name(iso, today: today) }
     /// A deadline as a list says it: "due Sun", "due today" (near), "2 days late" (late).
     static func due(_ iso: String, today: String) -> (text: String, late: Bool, near: Bool) {
         let n = Days.between(today, iso)
-        if n < 0 { return ("\(-n) day\(n == -1 ? "" : "s") late", true, false) }
-        return ("due " + dayName(iso, today: today), false, n == 0)
+        return (DaySays.due(iso, today: today), n < 0, n == 0)
     }
 }
 
@@ -201,6 +194,7 @@ struct NextUpCard: View {
     let v: TodayPlan.Day
     /// a half of Today's band (NowBandView): no surface of its own
     var band = false
+    @Environment(\.space) private var space
 
     var body: some View {
         let color = store.color(task)
@@ -228,24 +222,26 @@ struct NextUpCard: View {
 
     private func half(_ color: Color, _ start: Int?, _ running: Bool) -> some View {
         let files = store.files(of: task)
+        let words = VStack(alignment: .leading, spacing: 2) {
+            Text(when(start)).font(.nx(.footnote, .semibold)).foregroundStyle(color)
+            Text(task.text).font(.nx(size: 20, .semibold, display: true)).foregroundStyle(Kit.ink)
+                .lineLimit(2).multilineTextAlignment(.leading)
+        }
         return VStack(alignment: .leading, spacing: 4) {
-            BandHead {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(when(start)).font(.nx(.footnote, .semibold)).foregroundStyle(color)
-                    Text(task.text).font(.nx(size: 20, .semibold, display: true)).foregroundStyle(Kit.ink)
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                }
+            if !Device.isPhone { words } else { BandHead {
+                words
             } full: {
                 bandActions(start, running, named: true)
             } short: {
                 bandActions(start, running, named: false)
-            }
+            } }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { facts(color); if !files.isEmpty { TaskFileChips(files: files) } }
                 VStack(alignment: .leading, spacing: 5) { facts(color); if !files.isEmpty { TaskFileChips(files: files) } }
             }
+            if !Device.isPhone { bandActions(start, running, named: true).padding(.top, 6) }
         }
-        .padding(.horizontal, 18).padding(.top, 13).padding(.bottom, 12)
+        .padding(.horizontal, space.colPad).padding(.vertical, space.colPad - 6)
     }
 
     /// Write on it, and Start, which keeps its name whatever the room: the page's one green button
@@ -336,9 +332,29 @@ struct TodayRow: View {
     let v: TodayPlan.Day
     let suggestion: TodayPlan.Suggestion?
     var repeating = false
+    /// the calm row (Today): its time before it, or first under it where the list is narrow
+    var calm: TaskRow.Calm? = nil
 
-    /// the one task row (TaskRow), with Today's time (or Claude's suggested one) at the right; its facts are its chips
     var body: some View {
+        if let calm { quiet(calm) } else { line }
+    }
+
+    /// a time Claude suggests has Accept with it: before the facts in a wide list, else at the right
+    private func quiet(_ c: TaskRow.Calm) -> some View {
+        let take: (() -> Void)? = suggestion.map { s in { withAnimation(Kit.spring) { store.take(s, v) } } }
+        let accept = store.canEdit(task) ? take.map { AnyView(AcceptTime(take: $0)) } : nil
+        return TaskRow(task: task, calm: c, when: when(take), day: v.today, showCrumb: false, showTime: false, acts: c.wide ? accept : nil, after: c.wide ? nil : accept)
+            .opacity(task.isDone(on: store.today) ? 0.55 : 1)
+            .background(Kit.page)
+    }
+
+    private func when(_ take: (() -> Void)?) -> TaskRow.When? {
+        if let t = TodayPlan.clock(v.time(task)) { return .init(text: TimeWords.clockAp(t)) }
+        return suggestion.map { .init(text: TimeWords.clockAp($0.span.start), take: take) }
+    }
+
+    /// the one task row (TaskRow), with Today's time (or Claude's suggested one) at the right; its facts are its chips (Second screen)
+    private var line: some View {
         TaskRow(task: task, day: v.today, showCrumb: false, showTime: false,
                 note: task.isDone(on: store.today) ? .init(text: "done") : nil,
                 after: AnyView(time.lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: Device.isPhone ? 44 : 78, alignment: .trailing)))
@@ -346,6 +362,20 @@ struct TodayRow: View {
             .frame(minHeight: 52)
             .opacity(task.isDone(on: store.today) ? 0.5 : 1)
             .background(Kit.page)
+    }
+}
+
+private struct AcceptTime: View {
+    @Environment(\.space) private var space
+    let take: () -> Void
+
+    var body: some View {
+        Button(action: take) {
+            Text("Accept").font(.nx(.footnote, .semibold)).foregroundStyle(Theme.claude)
+                .padding(.horizontal, 6).frame(minWidth: space.tap, minHeight: space.tap).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("row-accept")
     }
 }
 
@@ -364,307 +394,44 @@ private extension TodayRow {
     }
 }
 
-// MARK: The day
-
-/// Today's hours from 8 am to 10 pm: events, timed tasks in their subject's wash, the free stretches hatched, Claude's suggested times
-/// (Accept), and the line for now. Drop a task on an hour to give it that time.
-struct DayCard: View {
-    @Environment(NexusStore.self) private var store
-    @Environment(CalendarStore.self) private var cal
-    let v: TodayPlan.Day
-    @Binding var eventSheet: EventSheet?
-    /// on the page beside the list, with a heading as large as the list's (Today), rather than on a surface
-    var open = false
-    @State private var showEvents = true
-    @State private var dropAt: Int?
-    @State private var dragging: String?
-
-    static let h0 = 8
-    /// The end of the app's day as an hour past midnight (Days.dayStartHour, 4 am: 28), so the hours run until the day ends.
-    static var h1: Int { 24 + Days.dayStartHour }
-    static let px: CGFloat = 40, inset: CGFloat = 8, labels: CGFloat = 46
-    /// The hours shown: 8 am to the end of the app's day (4 am), starting at the whole hour before anything earlier, so no block hangs off the card.
-    static func span(_ spans: [(start: Int, end: Int)]) -> ClosedRange<Int> {
-        let a = spans.map(\.start).min().map { $0 / 60 } ?? h0
-        return max(0, min(h0, a))...h1
-    }
-    static func y(_ m: Int, from h: Int) -> CGFloat { inset + CGFloat(m - h * 60) / 60 * px }
-    static func minute(_ y: CGFloat, _ hours: ClosedRange<Int>) -> Int {
-        let m = Double(hours.lowerBound * 60) + Double(y - inset) / Double(px) * 60
-        // a task's time is a clock time on its day, so a drop lands before midnight
-        return min(max(Int((m / 15).rounded()) * 15, hours.lowerBound * 60), min(hours.upperBound, 24) * 60 - 15)
-    }
-
-    private struct Block { var id: String; var start: Int; var end: Int; var kind: Kind }
-    private enum Kind { case event(CalEvent), task(NexusTask), suggestion(TodayPlan.Suggestion) }
-
-    var body: some View {
-        let allEvents = TodayEvents.spans(cal, v.today, past: Days.dayStartHour * 60)
-        let events = showEvents ? allEvents : []
-        let allDay = TodayEvents.allDay(cal, v.today)
-        let timed: [Block] = (v.list + v.done).compactMap { t in
-            guard let s = TodayPlan.clock(v.time(t)) else { return nil }
-            let m = TodayPlan.minutes(t)
-            return Block(id: "t" + t.id, start: s, end: s + (m > 0 ? m : TodayPlan.defaultBlock), kind: .task(t))
-        }
-        let blocks: [Block] = events.enumerated().map { Block(id: "e\($0.offset)", start: $0.element.start, end: $0.element.end, kind: .event($0.element.event)) }
-            + timed + v.suggestions.map { Block(id: "s" + $0.id, start: $0.span.start, end: $0.span.end, kind: .suggestion($0)) }
-        let hit = { (a: Int, b: Int, c: Int, d: Int) in a < d && c < b }
-        // free time still to come: a stretch he is in starts now, one that is over says nothing (the laptop's)
-        let free = v.gaps.map { TodayPlan.Span(max($0.start, (v.now + 14) / 15 * 15), $0.end) }.filter { g in
-            g.minutes >= 30 && !blocks.contains { b in
-                if case .task(let t) = b.kind, t.done { return false }
-                return hit(g.start, g.end, b.start, b.end)
-            }
-        }
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("The day").font(.nx(size: open ? 22 : 17, .semibold, display: true)).foregroundStyle(Kit.ink)
-                Spacer()
-                if !v.suggestions.isEmpty {
-                    Button { withAnimation(Kit.spring) { for s in v.suggestions { accept(s) } } } label: {
-                        Label("Use these times", systemImage: "sparkles")
-                    }
-                    .buttonStyle(KitButtonStyle(kind: .claude, small: true))
-                    .accessibilityIdentifier("use-times")
-                }
-                Button { withAnimation(Kit.snap) { showEvents.toggle() } } label: {
-                    HStack(spacing: 3) { Text("Events"); if showEvents { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) } }
-                }
-                .font(.nx(.caption)).foregroundStyle(Kit.faint).buttonStyle(.plain)
-            }
-            .padding(.horizontal, 8)
-            (Text("\(allEvents.count) event\(allEvents.count == 1 ? "" : "s")").foregroundColor(Kit.muted).fontWeight(.medium)
-                + Text(" · \(timed.count) timed · \(TimeWords.about(v.freeLeft)) free"))
-                .font(.nx(.caption)).foregroundStyle(Kit.faint)
-                .padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 8)
-            if !allDay.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(allDay) { e in
-                            Text(e.title).font(.nx(.caption, .medium)).foregroundStyle(Kit.ink)
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(e.color.opacity(0.16), in: Capsule())
-                                .onTapGesture { eventSheet = e.sheet }
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                }
-                .padding(.bottom, 6)
-            }
-            hours(blocks, free)
-        }
-        .padding(.top, open ? 0 : 16).padding(.bottom, 12).padding(.leading, open ? 0 : 6).padding(.trailing, open ? 0 : 10)
-        .kitSurface(open ? .clear : Kit.rests, radius: 18)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("day-card")
-    }
-
-    private func hours(_ blocks: [Block], _ free: [TodayPlan.Span]) -> some View {
-        let placed = Dictionary(uniqueKeysWithValues: DayLayout.place(blocks.map { DayLayout.Span(id: $0.id, start: $0.start, end: $0.end) }).map { ($0.id, $0) })
-        let hours = Self.span(blocks.map { (start: $0.start, end: $0.end) }), h0 = hours.lowerBound, last = hours.upperBound * 60
-        let y = { (m: Int) in Self.y(m, from: h0) }
-        let height = y(hours.upperBound * 60) + 8
-        return GeometryReader { g in
-            let left = Self.labels + 6, width = g.size.width - left - 2
-            ZStack(alignment: .topLeading) {
-                ForEach(hours, id: \.self) { h in
-                    Text("\(h % 12 == 0 ? 12 : h % 12) \(h < 12 || h >= 24 ? "am" : "pm")").font(.nx(size: 11)).foregroundStyle(Kit.faint)
-                        .offset(x: 6, y: y(h * 60) - 8)
-                    Rectangle().fill(Kit.ink.opacity(0.06)).frame(width: g.size.width - Self.labels, height: 1)
-                        .offset(x: Self.labels, y: y(h * 60))
-                }
-                ForEach(free, id: \.start) { s in
-                    Text(TimeWords.about(s.minutes) + " free").font(.nx(size: 11.5)).foregroundStyle(Kit.faint)
-                        .padding(.leading, 10)
-                        .frame(width: width, height: blockHeight(s.start, s.end), alignment: .leading)
-                        .background(Hatch().stroke(Kit.ink.opacity(0.05), lineWidth: 1).clipShape(RoundedRectangle(cornerRadius: 8)))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Kit.ink.opacity(0.05)))
-                        .offset(x: left, y: y(s.start) + 1)
-                }
-                ForEach(blocks, id: \.id) { b in
-                    let p = placed[b.id]
-                    let cols = CGFloat(max(p?.columns ?? 1, 1)), col = CGFloat(p?.column ?? 0)
-                    let w = (width - (cols - 1) * 4) / cols
-                    block(b).frame(width: w, height: blockHeight(b.start, min(b.end, last)), alignment: .topLeading)
-                        .offset(x: left + col * (w + 4), y: y(b.start) + 1)
-                }
-                if let m = dropAt {
-                    let t = store.task(dragging)
-                    let e = m + max(t.map(TodayPlan.minutes) ?? 0, TodayPlan.defaultBlock)
-                    HStack(spacing: 7) {
-                        if let t { SubjectDot(color: store.color(t)); Text(t.text).lineLimit(1) } else { Text("Drop here").lineLimit(1) }
-                        Spacer(minLength: 4)
-                        Text("\(TimeWords.clock(m)) – \(TimeWords.clock(e))").font(.nx(size: 11, .semibold)).foregroundStyle(Theme.accent)
-                    }
-                    .font(.nx(size: 12.5, .medium)).foregroundStyle(Kit.ink).padding(.horizontal, 9)
-                    .frame(width: width, height: blockHeight(m, e))
-                    .background(Kit.page, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
-                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                    .offset(x: left, y: y(m) + 1)
-                    .allowsHitTesting(false)
-                }
-                // after midnight the app's day is still yesterday's (until 4 am): the line sits below 12 am
-                let now = v.now < Days.dayStartHour * 60 && v.today != Days.iso(Date()) ? v.now + 24 * 60 : v.now
-                if now >= h0 * 60 && now <= last {
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(Theme.accent).frame(height: 2)
-                        Circle().fill(Theme.accent).frame(width: 8, height: 8).offset(x: -4)
-                    }
-                    .frame(width: g.size.width - 44, height: 8)
-                    .offset(x: 44, y: y(now) - 4)
-                    .allowsHitTesting(false)
-                }
-            }
-            .frame(width: g.size.width, height: height, alignment: .topLeading)
-            .contentShape(Rectangle())
-            .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: HourDrop(at: $dropAt, dragging: $dragging, hours: hours) { id, m in place(id, at: m) })
-        }
-        .frame(height: height)
-        .animation(Kit.snap, value: dropAt)
-    }
-
-    private func blockHeight(_ a: Int, _ b: Int) -> CGFloat { max(18, CGFloat(b - a) / 60 * Self.px - 2) }
-
-    @ViewBuilder
-    private func block(_ b: Block) -> some View {
-        switch b.kind {
-        case .event(let e):
-            VStack(alignment: .leading, spacing: 1) {
-                Text(e.title).font(.nx(size: 12.5, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
-                if b.end - b.start >= 40 {
-                    Text(e.location ?? "\(TimeWords.clock(b.start)) – \(TimeWords.clock(b.end))").font(.nx(size: 11)).foregroundStyle(Kit.muted).lineLimit(1)
-                }
-            }
-            .padding(.horizontal, 9).padding(.vertical, 4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Kit.page, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .shadow(color: .black.opacity(0.07), radius: 2, y: 1)
-            .contentShape(Rectangle())
-            .onTapGesture { eventSheet = e.sheet }
-            .accessibilityIdentifier("day-event")
-        case .task(let t):
-            let color = store.color(t)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(t.text).font(.nx(size: 12.5, .medium)).foregroundStyle(Kit.ink).lineLimit(b.end - b.start >= 45 ? 2 : 1)
-                    .strikethrough(t.done, color: Kit.muted)
-                if b.end - b.start >= 45 {
-                    let m = TodayPlan.minutes(t)
-                    Text(TimeWords.clock(b.start) + (m > 0 ? " · " + TimeWords.dur(m) : "")).font(.nx(size: 11)).foregroundStyle(Kit.muted)
-                }
-            }
-            .padding(.leading, 11).padding(.trailing, 8).padding(.vertical, 4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(color.opacity(0.14))
-            .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .opacity(t.done ? 0.5 : dragging == t.id ? 0.35 : 1)
-            .contentShape(Rectangle())
-            .onTapGesture { store.open(t) }
-            .contextMenu { TaskMenu(task: t, day: v.today) }
-            .draggable(t.id) {
-                HStack(spacing: 7) { SubjectDot(color: color); Text(t.text).font(.nx(.subheadline, .medium)) }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Kit.page, in: RoundedRectangle(cornerRadius: 10))
-                    .onAppear { dragging = t.id }
-            }
-            .accessibilityIdentifier("day-task")
-        case .suggestion(let s):
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.claude)
-                Text(s.title).font(.nx(size: 12.5, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
-                Spacer(minLength: 4)
-                Button("Accept") { withAnimation(Kit.spring) { accept(s) } }
-                    .font(.nx(size: 11, .semibold)).foregroundStyle(Theme.claude).buttonStyle(.plain)
-                    .accessibilityIdentifier("day-accept")
-            }
-            .padding(.horizontal, 9)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(Theme.claude.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.claude, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("day-sugg")
-        }
-    }
-
-    private func accept(_ s: TodayPlan.Suggestion) {
-        guard let t = store.task(s.id), store.canEdit(t) else { return }
-        store.setTime(t, on: v.today, TimeWords.hm(s.span.start))
-    }
-
-    /// A task dropped on an hour: planned today at that time (moved from the day it slipped from, or tomorrow).
-    private func place(_ id: String, at m: Int) {
-        dragging = nil
-        guard let t = store.task(id), store.canEdit(t) else { return }
-        withAnimation(Kit.spring) { store.planToday(t, at: TimeWords.hm(m)) }
-    }
-}
-
-/// Diagonal hatching for a free stretch.
-private struct Hatch: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        var x = -r.height
-        while x < r.width {
-            p.move(to: CGPoint(x: x, y: r.height)); p.addLine(to: CGPoint(x: x + r.height, y: 0))
-            x += 7
-        }
-        return p
-    }
-}
-
-/// The day card's drop: where the finger is, as a quarter hour, and the dropped task's id.
-private struct HourDrop: DropDelegate {
-    @Binding var at: Int?
-    @Binding var dragging: String?
-    var hours: ClosedRange<Int>
-    var drop: (String, Int) -> Void
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        at = DayCard.minute(info.location.y, hours)
-        return DropProposal(operation: .move)
-    }
-    func dropExited(info: DropInfo) { at = nil }
-    func performDrop(info: DropInfo) -> Bool {
-        let m = DayCard.minute(info.location.y, hours)
-        at = nil
-        guard let p = info.itemProviders(for: [.plainText, .utf8PlainText, .text]).first else { dragging = nil; return false }
-        _ = p.loadObject(ofClass: NSString.self) { s, _ in
-            guard let s = s as? String else { return }
-            DispatchQueue.main.async { drop(s, m) }
-        }
-        return true
-    }
-}
-
 // MARK: Slipped
 
 /// What slipped from earlier days: tick it, or Today plans it again; Claude says when they would fit later today.
 struct SlippedCard: View {
     @Environment(NexusStore.self) private var store
     let v: TodayPlan.Day
-    /// rows on the page (Today), rather than on a surface
-    var open = false
+    /// calm rows on the page (Today), three until Show all, rather than on a surface
+    var calm: TaskRow.Calm? = nil
+    /// under this a row has room for Today only, and Tomorrow is in a menu beside it
+    var width: CGFloat = 0
+    @Environment(CalendarStore.self) private var cal
+    @Environment(\.space) private var space
     @State private var all = false
 
     var body: some View {
         let rows = v.slipped.filter { $0.task.hasId }
-        let shown = all ? rows : Array(rows.prefix(4))
+        let few = calm == nil ? 4 : 3
+        let shown = all ? rows : Array(rows.prefix(few))
+        let side: CGFloat = calm == nil ? 0 : space.colPad
         let need = shown.reduce(0) { n, r in let m = TodayPlan.minutes(r.task); return n + (m > 0 ? m : 20) }
         let gap = v.gaps.map { TodayPlan.Span(max($0.start, v.now), $0.end) }.filter { need > 0 && $0.end - $0.start >= need }.max { $0.start < $1.start }
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHead(title: "Slipped", note: rows.isEmpty ? "nothing" : "\(rows.count) from earlier days")
+        VStack(alignment: .leading, spacing: calm == nil ? 10 : 2) {
+            HStack(spacing: 6) {
+                SectionHead(title: "Slipped", note: rows.isEmpty ? "nothing" : "\(rows.count) from earlier days").lineLimit(1)
+                Spacer(minLength: 0)
+                if calm != nil && !rows.isEmpty { acts(rows, few) }
+            }
+            .padding(.leading, side).padding(.trailing, max(0, side - 10))
             VStack(spacing: 0) {
                 if rows.isEmpty {
                     Text("Nothing slipped. Everything from earlier days is done or planned again.")
-                        .font(.nx(.callout)).foregroundStyle(Kit.faint).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).padding(.horizontal, 6)
+                        .font(.nx(.callout)).foregroundStyle(Kit.faint).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).padding(.horizontal, calm == nil ? 6 : side)
                 }
                 ForEach(Array(shown.enumerated()), id: \.element.task.id) { i, r in
-                    if i > 0 { Divider().overlay(Kit.ink.opacity(0.06)) }
-                    row(r)
+                    if i > 0 { if let calm { CalmHairline(timed: calm.timed && calm.wide) } else { Divider().overlay(Kit.ink.opacity(0.06)) } }
+                    if let calm { quiet(r, calm) } else { row(r) }
                 }
-                if rows.count > 4 {
+                if calm == nil && rows.count > 4 {
                     Button(all ? "Show fewer" : "\(rows.count - 4) more") { withAnimation(Kit.spring) { all.toggle() } }
                         .font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted).buttonStyle(.plain)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10).padding(.horizontal, 6)
@@ -682,30 +449,86 @@ struct SlippedCard: View {
                     }
                     .padding(10)
                     .background(Theme.claude.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 8).padding(.horizontal, side)
                 }
             }
-            .padding(.horizontal, open ? 0 : 10).padding(.vertical, open ? 0 : 6)
-            .overlay(alignment: .top) { if open { Rectangle().fill(Kit.line).frame(height: 1) } }
-            .kitSurface(open ? .clear : Kit.rests, radius: 18)
+            .padding(.horizontal, calm == nil ? 10 : 0).padding(.vertical, calm == nil ? 6 : 0)
+            .kitSurface(calm == nil ? Kit.rests : .clear, radius: 18)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("slipped")
         }
     }
 
+    /// Show all, and Spread them out; in a narrow list they are in one menu
+    @ViewBuilder
+    private func acts(_ rows: [TodayPlan.Slip], _ few: Int) -> some View {
+        let more = rows.count > few, spread = rows.filter { store.canEdit($0.task) }.count > 1
+        let showAll = Button(all ? "Show fewer" : "Show all \(rows.count)") { withAnimation(Kit.snap) { all.toggle() } }
+            .accessibilityIdentifier("slipped-all")
+        let spreadOut = Button { withAnimation(Kit.spring) { store.spreadSlipped(rows, calendar: cal) } } label: { Label("Spread them out", systemImage: "rectangle.split.2x1") }
+            .accessibilityHint("Plans each on its roomiest day before its deadline")
+            .accessibilityIdentifier("slipped-spread")
+        if width >= 520 {
+            HStack(spacing: 4) {
+                if more { showAll }
+                if spread { spreadOut }
+            }
+            .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+        } else {
+            if more { showAll.buttonStyle(KitButtonStyle(kind: .plain, small: true)) }
+            if spread {
+                Menu { spreadOut } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).foregroundStyle(Kit.ink)
+                        .frame(width: space.tap, height: space.tap).contentShape(Rectangle())
+                }
+                .accessibilityLabel("More for Slipped")
+                .accessibilityIdentifier("slipped-more")
+            }
+        }
+    }
+
+    private func was(_ r: TodayPlan.Slip) -> TaskRow.Note {
+        let day: String = Days.past(r.was, today: v.today)
+        return .init(text: r.late ? "was due \(day)" : "was \(day)", tone: calm == nil ? Theme.late : Theme.soon)
+    }
+
+    private func move(_ r: TodayPlan.Slip, to day: String) {
+        withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: day) }
+    }
+
+    /// Today and Tomorrow, side by side or the second in a menu beside the first
+    private func again(_ r: TodayPlan.Slip, both: Bool) -> some View {
+        HStack(spacing: both ? 6 : 0) {
+            Button("Today") { move(r, to: v.today) }
+                .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                .frame(minHeight: space.tap)
+                .accessibilityIdentifier("to-today")
+            if both {
+                Button("Tomorrow") { move(r, to: Days.add(v.today, 1)) }
+                    .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                    .accessibilityIdentifier("to-tomorrow")
+            } else {
+                Menu { Button("Tomorrow") { move(r, to: Days.add(v.today, 1)) }.accessibilityIdentifier("to-tomorrow") } label: {
+                    Image(systemName: "chevron.down").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                        .frame(width: 34, height: space.tap).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Another day")
+                .accessibilityIdentifier("slip-more")
+            }
+        }
+    }
+
+    private func quiet(_ r: TodayPlan.Slip, _ c: TaskRow.Calm) -> some View {
+        let buttons = store.canEdit(r.task) ? AnyView(again(r, both: width >= 520)) : nil
+        var c = c
+        c.picked = c.picked && store.openTaskId == r.task.id
+        return TaskRow(task: r.task, calm: c, showCrumb: false, note: was(r), acts: c.wide ? buttons : nil, after: c.wide ? nil : buttons)
+    }
+
     private func row(_ r: TodayPlan.Slip) -> some View {
         // the one task row, with when it slipped as its own chip and Today / Tomorrow beside it
-        let day: String = Days.past(r.was, today: v.today)
-        let was: String = r.late ? "was due \(day)" : "was \(day)"
-        return TaskRow(task: r.task, showCrumb: false, note: .init(text: was, tone: Theme.late), acts: store.canEdit(r.task) ? AnyView(HStack(spacing: 6) {
-            Button("Today") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: v.today) } }
-                .buttonStyle(KitButtonStyle(kind: .tone, small: true))
-                .accessibilityIdentifier("to-today")
-            Button("Tomorrow") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: Days.add(v.today, 1)) } }
-                .buttonStyle(KitButtonStyle(kind: .plain, small: true))
-                .accessibilityIdentifier("to-tomorrow")
-        }) : nil)
-        .padding(.vertical, 6).padding(.horizontal, 6)
+        TaskRow(task: r.task, showCrumb: false, note: was(r), acts: store.canEdit(r.task) ? AnyView(again(r, both: true)) : nil)
+            .padding(.vertical, 6).padding(.horizontal, 6)
     }
 
     private func putThere(_ rows: [TodayPlan.Slip], at start: Int) {

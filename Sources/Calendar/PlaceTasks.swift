@@ -154,8 +154,8 @@ private struct PlaceAtTime: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Place") {
                         let c = Calendar.current
-                        let day = Days.iso(when)
-                        let time = DayLayout.hhmm(c.component(.hour, from: when) * 60 + c.component(.minute, from: when))
+                        let minute = c.component(.hour, from: when) * 60 + c.component(.minute, from: when)
+                        let day = store.planning.planDay(date: Days.iso(when), minute: minute), time = DayLayout.hhmm(minute)
                         var plan = task.plan.filter { $0.day != day }
                         plan.append(PlanEntry(day: day, time: time))
                         plan.sort { $0.day < $1.day }

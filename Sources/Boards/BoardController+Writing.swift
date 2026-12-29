@@ -93,7 +93,7 @@ extension BoardController {
         if let it = content.items.first(where: { $0.id == id }) {
             // a block with drafts is never removed for being empty: another draft may hold its words
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, BlockDrafts.list(it).isEmpty {
-                content.items.removeAll { $0.id == id }
+                content.items.removeAll { goesWith(id, $0) }
                 content.texts[id] = nil
                 // a new block left empty just goes, as on the laptop
                 if !w.startText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { undoStep("Delete text") }
@@ -181,7 +181,7 @@ extension BoardController {
 
     func deleteBlock(_ id: String) {
         guard let w = writing, w.id == id else {
-            changeItems("Delete") { c in c.items.removeAll { $0.id == id }; c.texts[id] = nil }
+            changeItems("Delete") { c in c.items.removeAll { goesWith(id, $0) }; c.texts[id] = nil }
             return
         }
         let before = w.before
@@ -190,7 +190,7 @@ extension BoardController {
         w.editorView.removeFromSuperview()
         w.tabs.removeFromSuperview()
         w.releaseRich()
-        content.items.removeAll { $0.id == id }
+        content.items.removeAll { goesWith(id, $0) }
         content.texts[id] = nil
         registerItemsUndo(before, "Delete text")
         rebuildItems()
@@ -254,6 +254,7 @@ extension BoardController {
     func redrawStrokes() {
         shifting = true
         canvas.drawing = ledger.drawing(content.strokes, offset: offset)
+        sections.inkKey = nil
         strokeCount = canvas.drawing.strokes.count
         shifting = false
         noteInk()
@@ -281,15 +282,21 @@ extension BoardController {
     // MARK: the Writing view and find (next)
 
     /// The Writing view: the block full screen, with its headings down the side and its word count. The same block on the board.
+    /// With something beside the board (Side by side, another tab) it keeps to the board's own pane.
     func openWritingView(_ id: String) {
         endWriting()
-        guard let it = content.items.first(where: { $0.id == id }) else { return }
+        guard writingPane == nil, let it = content.items.first(where: { $0.id == id }) else { return }
         loadDraftFiles(id)
         let session = WritingSession(board: self, item: it, fullscreen: true)
         writingFull = session
         syncStrokes()
         session.beforeStrokes = content.strokes
         let vc = WritingViewController(session: session)
+        if let split, split.sharesWidth {
+            writingPane = vc
+            split.cover(vc, over: self)
+            return
+        }
         vc.modalPresentationStyle = .fullScreen
         present(vc, animated: true)
     }
@@ -360,6 +367,8 @@ extension BoardController {
     }
 
     @objc private func relayMaths() {
+        cardsMathDrawn()
+        mapsMathDrawn()
         rebuildItems()
         if let w = writing {
             w.restyle()

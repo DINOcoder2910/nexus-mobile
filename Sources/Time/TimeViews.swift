@@ -122,12 +122,12 @@ struct SidebarTimerRow: View {
     }
 }
 
-// MARK: - the task panel's Time section
+// MARK: - the time worked on a task
 
+/// Under Takes in the opened task: what was timed against what it should take, each session (tap to change it), and Add time.
 struct TaskTimeSection: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
-    let editable: Bool
     @State private var sheet: SessionSheet.Mode?
     private var tracker: TimeTracker { .shared }
 
@@ -137,36 +137,11 @@ struct TaskTimeSection: View {
         let spent = tracker.seconds(task.id, in: s)
         let own = tracker.seconds(task.id, in: s, subs: false)
         let est = store.planning.estimate(task)
-        let mine = tracker.running.first { $0.task == task.id }
-        let other = mine == nil ? tracker.current : nil
-        Section {
-            HStack(spacing: 12) {
-                if let mine {
-                    Button { tracker.stop(store: store) } label: {
-                        HStack(spacing: 6) { Image(systemName: "stop.fill").imageScale(.small); TimerClock(entry: mine) }
-                            .lineLimit(1).fixedSize()
-                    }
-                    .mainButton()
-                    .accessibilityIdentifier("task-timer")
-                } else {
-                    Button { tracker.start(task, store: store) } label: { Label("Start timer", systemImage: "play.fill") }
-                        .softButton()
-                        .disabled(!task.hasId || store.snapshot.readOnlyReason != nil)
-                        .accessibilityIdentifier("task-timer")
-                }
-                Spacer()
-                if spent > 0 {
-                    Text(TimeLog.spent(spent) + (est.map { " of \(hoursText($0))" } ?? "") + " spent")
-                        .font(.nx(.callout)).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
-                } else {
-                    Text("Nothing yet").font(.nx(.callout)).foregroundStyle(.secondary)
-                }
-            }
-            if spent - own >= 60 {
-                Text("\(TimeLog.spent(spent - own)) on its subtasks").font(.nx(.caption)).foregroundStyle(.secondary)
-            }
-            if let other {
-                Text("A timer runs on “\(tracker.title(other, in: s))”: starting this one stops it.").font(.nx(.caption)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            if spent > 0 {
+                Text(TimeLog.spent(spent) + (est.map { " of \(hoursText($0))" } ?? "") + " spent"
+                     + (spent - own >= 60 ? ", \(TimeLog.spent(spent - own)) of it on its steps" : ""))
+                    .font(.nx(.footnote)).foregroundStyle(Kit.muted)
             }
             ForEach(all.prefix(8)) { e in
                 Button { sheet = .change(e) } label: { SessionLine(entry: e, showTask: e.task != task.id) }
@@ -175,8 +150,9 @@ struct TaskTimeSection: View {
             }
             if all.count > 8 { Text("\(all.count - 8) more on the Time screen").font(.nx(.caption)).foregroundStyle(.secondary) }
             Button { sheet = .add(task.id, day: store.today) } label: { Label("Add time…", systemImage: "plus.circle") }
+                .font(.nx(.subheadline))
                 .sheet(item: $sheet) { m in SessionSheet(mode: m) }
-        } header: { Text("Time") }
+        }
     }
 }
 
@@ -425,10 +401,17 @@ struct TimeView: View {
         let per: [TimeInterval] = days.map { TimeLog.daySeconds(all, $0, now: now) }
         return List {
             Section { header(days: days, per: per, today: today, now: now, all: all).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+                .listSectionSpacing(4) // its words belong to the dial under them
             stage(all, now: now)
             numbers(days: days, per: per, shown: shown, today: today, now: now)
             pictures(all, shown: shown, today: today, now: now)
             sessions(days: days, shown: shown, today: today, now: now)
+            if !all.isEmpty {
+                Section {
+                    NavigationLink { SessionsView() } label: { Label("Every session", systemImage: "tablecells") }
+                        .accessibilityIdentifier("time-sessions")
+                }
+            }
             Section {
                 NavigationLink { FocusSetupView() } label: {
                     Label("Focus on this \(Device.isPhone ? "iPhone" : "iPad")", systemImage: "moon.circle")
@@ -440,6 +423,7 @@ struct TimeView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listTop()
     }
 
     /// The one card that starts a timer and then is it (TimeStarter.swift), with Start studying under it: a block filled with what is
@@ -669,28 +653,8 @@ struct TimeView: View {
             Text(shown > today ? "That day is still to come." : "Nothing tracked that day.").font(.nx(.callout)).foregroundStyle(.secondary)
         }
         ForEach(list) { e in
-            let canResume = tracker.canResume(e, store: store)
-            HStack(spacing: 10) {
-                Button { sheet = .change(e) } label: { SessionLine(entry: e, showDay: false) }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("session-row")
-                // Resume: the same task or subject timed again from now (the laptop's Time screen has it too)
-                if canResume {
-                    Button { tracker.resume(e, store: store) } label: {
-                        HStack(spacing: 4) { Image(systemName: "play.fill").imageScale(.small); Text("Resume") }.font(.nx(.caption)).lineLimit(1).fixedSize()
-                    }
-                    .softButton().controlSize(.small).tint(Theme.accent)
-                    .accessibilityLabel("Resume \(tracker.title(e, in: store.snapshot))")
-                    .accessibilityIdentifier("session-resume")
-                }
-            }
-            .padding(.vertical, roomy ? 4 : 0)
-            .swipeActions { Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") } }
-            .contextMenu {
-                if canResume { Button { tracker.resume(e, store: store) } label: { Label("Resume", systemImage: "play") } }
-                Button { sheet = .change(e) } label: { Label("Change its times", systemImage: "clock") }
-                Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") }
-            }
+            SessionRow(entry: e, showDay: false) { sheet = .change(e) }
+                .padding(.vertical, roomy ? 4 : 0)
         }
     }
 

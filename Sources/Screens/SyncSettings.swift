@@ -13,7 +13,16 @@ struct SyncSettings: View {
     @State private var g14 = G14Section.Look()
 
     var body: some View {
-        // (first: Settings' "See them" opens this page for these)
+        // what needs him, before the settings: as a card with its press, or as the question itself
+        SettingsNeedsHere("sync")
+        switch sync.status {
+        case .choose(let s): firstSync(s)
+        case .paused(let paths): paused(paths)
+        case .notDataFolder: missingFolder
+        default: EmptyView()
+        }
+
+        // (Settings' "See them" opens this page for these)
         if !sync.conflictCopies.isEmpty {
             Section {
                 ForEach(sync.conflictCopies, id: \.self) { path in
@@ -26,10 +35,23 @@ struct SyncSettings: View {
             }
         }
 
+        if !sync.problems.isEmpty {
+            Section {
+                ForEach(sync.problems, id: \.self) { p in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(p.path).font(.callout.monospaced())
+                        Text(p.message).font(.nx(.caption)).foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                SectionTitle(title: "Not synced", count: sync.problems.count)
+            }
+        }
+
         Section {
             LabeledContent("Hub address") {
                 TextField("Hub address", text: Binding(get: { sync.hubAddress }, set: { sync.setHubAddress($0) }),
-                          prompt: Text("http://100.x.y.z:8743"))
+                          prompt: Text(verbatim: "http://100.x.y.z:8743"))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -55,8 +77,11 @@ struct SyncSettings: View {
             }
             Toggle("Sync with the hub", isOn: Binding(get: { sync.enabled }, set: { sync.setEnabled($0) }))
             if sync.enabled {
-                LabeledContent("Status") {
-                    Text(sync.statusText).foregroundStyle(sync.statusColor).multilineTextAlignment(.trailing)
+                // (what stopped it is said at the top)
+                if !saidAbove {
+                    LabeledContent("Status") {
+                        Text(sync.statusText).foregroundStyle(sync.statusColor).multilineTextAlignment(.trailing)
+                    }
                 }
                 if let last = sync.lastSynced {
                     LabeledContent("Last synced") { Text(last, format: .relative(presentation: .named)) }
@@ -72,7 +97,7 @@ struct SyncSettings: View {
                 SyncActivityButton()
             }
         } header: {
-            Text("Sync")
+            SettingsHeading("Sync", key: "sync")
         } footer: {
             Text("Keeps this \(Device.name)'s data folder the same as the laptop's, through the hub on the G14. The address and token come from the hub's first start (Tailscale's address works anywhere, the home network's at home). The device name goes into the name of a conflict copy made from this \(Device.name).")
         }
@@ -84,29 +109,17 @@ struct SyncSettings: View {
             }
         }
 
-        switch sync.status {
-        case .choose(let s): firstSync(s)
-        case .paused(let paths): paused(paths)
-        case .notDataFolder: missingFolder
-        default: EmptyView()
-        }
-
         SyncFixesSection(fixes: fixes)
 
-        if !sync.problems.isEmpty {
-            Section {
-                ForEach(sync.problems, id: \.self) { p in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(p.path).font(.callout.monospaced())
-                        Text(p.message).font(.nx(.caption)).foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                SectionTitle(title: "Not synced", count: sync.problems.count)
-            }
-        }
         DuoShutSection(jobs: duoJobs)
         G14Section(look: g14)
+    }
+
+    private var saidAbove: Bool {
+        switch sync.status {
+        case .problem, .notSetUp, .hubEmpty, .choose, .paused, .notDataFolder: return true
+        default: return false
+        }
     }
 
     private func firstSync(_ s: FirstSyncSummary) -> some View {

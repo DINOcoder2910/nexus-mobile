@@ -124,6 +124,11 @@ final class IdeasModel {
         reloadIfChanged() // (a thread's update_idea that arrived meanwhile stays)
         save(Roadmap.set(items, x.id, values, today: today, now: now), message: message)
     }
+    /// an ask that went quiet, still wanted: touched today, nothing else changed
+    func keep(_ x: Idea) {
+        reloadIfChanged()
+        save(Roadmap.keep(items, x.id, now: now), message: "Kept: \(x.shownTitle)")
+    }
     /// his answer to the question waiting on him: kept on the ask, where the thread on it reads it
     @discardableResult
     func answer(_ x: Idea, _ text: String) -> Bool {
@@ -223,6 +228,7 @@ final class IdeasModel {
     static let roadmapSeed = ProcessInfo.processInfo.arguments.contains("-NexusTestRoadmap")
     static let suggestSeed = ProcessInfo.processInfo.arguments.contains("-NexusTestSuggest")
     static func roadmapAsks(_ today: String) -> [Idea] {
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestRoadmapMany") { return manyAsks(today) }
         func ask(_ id: String, _ title: String, _ keys: [(String, String)], done: String? = nil) -> Idea {
             var x = Idea(id: id, text: title); x.title = title; x.topic = "Nexus"; x.kind = "nexus"; x.added = "2026-12-05"; x.from = "Claude Duet"; x.done = done
             x.extra = keys.map { .init(key: $0.0, yaml: Ideas.scalar($0.1)) }
@@ -240,5 +246,50 @@ final class IdeasModel {
             ask("sg1", "Build the iPad half in the same thread", [("status", "suggested"), ("why", "Dec 9-10: two iPad halves were missed until he asked"), ("rule", "memory")]),
             ask("sg2", "Open Today from what it showed last", [("status", "suggested"), ("why", "Performance: Today's p95 was 900 ms against a 300 ms budget")]),
         ] : []) + (TidyView.seed ? [ask("rq8", "A phone as a remote for the laptop", [("status", "asked")])] : [])
+    }
+
+    /// -NexusTestRoadmapMany: a full list for the pictures, some in every group (made up, as in the laptop's own pictures)
+    private static func manyAsks(_ today: String) -> [Idea] {
+        func ask(_ id: String, _ title: String, _ area: String, _ ago: Int, _ keys: [(String, String)], _ more: (inout Idea) -> Void = { _ in }) -> Idea {
+            var x = Idea(id: id, text: title)
+            x.title = title; x.topic = area; x.kind = "nexus"; x.from = "iPhone"
+            x.added = Days.add(today, -ago - 1); x.organised = x.added; x.edited = Days.add(today, -ago) + "T09:00:00Z"
+            more(&x)
+            x.extra = keys.map { .init(key: $0.0, yaml: Ideas.scalar($0.1)) }
+            return x
+        }
+        let asked = [("status", "asked")], built = [("status", "built"), ("owner", "Small fixes")]
+        func building(_ thread: String) -> [(String, String)] { [("status", "building"), ("owner", thread)] }
+        return [
+            ask("m1", "Play music when a study timer starts", "Time and focus", 4,
+                [("status", "waiting"), ("owner", "Focus and timers"), ("next", "Starting and stopping with the timer works. Ships by itself once you answer."),
+                 ("waits", "Should it always play the same playlist, or a different one for each class?"), ("branch", "claude/project-thread-timer-music")]) {
+                $0.text = "when i start a timer for studying can it just start playing something by itself, like the one i always use, and then stop when the timer stops. and it shouldnt start if im already playing something"
+                $0.who = "claude"
+            },
+            ask("m2", "Lights come on before my alarm", "Smart home", 6, [("status", "waiting"), ("owner", "Smart home"), ("waits", "Which lights come on first?")]),
+            ask("m3", "Mark a whole paper from photos of my working", "Question bank", 1, [("status", "waiting"), ("owner", "Question bank"), ("waits", "Is this layout right, or should the marks sit under each answer?")]),
+            ask("m4", "Hide a class once its exam is over", "Classes", 22, [("status", "later"), ("due", Days.add(today, -1))]),
+            ask("m5", "Search inside handwriting on boards", "Boards", 2, building("Boards")),
+            ask("m6", "Weekly review should say what slipped and why", "Planning", 3, building("Planner")),
+            ask("m7", "Drag an email onto the calendar to make time for it", "Calendar", 3, building("Calendar")),
+            ask("m8", "Spanish verbs: ask only the tenses I get wrong", "Flashcards", 5, building("Flashcards")),
+            ask("m9", "Undo for every action, not only tasks", "Everywhere", 6, built),
+            ask("m10", "Shorter Settings, with the rare ones folded", "Settings", 4, built),
+            ask("m11", "Recordings: jump to where a task was said", "Recordings", 2, built),
+            ask("m12", "Boards are too bright at night", "Boards", 0, asked) { $0.note = "Dark paper, ink turned light" },
+            ask("m13", "Show travel time before events that have a place", "Calendar", 0, asked),
+            ask("m14", "Turn a photo of the whiteboard into notes", "Capture", 1, asked),
+            ask("m15", "English A: keep quotes by theme, with the act and scene", "Notes", 2, asked),
+            ask("m16", "Tell me when two deadlines fall on one day", "Planning", 3, asked),
+            ask("m17", "A quieter sound when a timer ends", "Time and focus", 4, asked),
+            ask("m18", "Print a week on one page", "Calendar", 5, asked),
+            ask("m19", "Remember where I stopped in a long PDF", "Files", 6, asked),
+            ask("m20", "A map of the places in my history notes", "Notes", 3, [("status", "later"), ("due", Days.add(today, 12))]),
+            ask("m21", "Change the app's icon with the seasons", "Look", 12, [("status", "parked")]),
+            ask("m22", "Exam countdown on Home", "Home", 0, [("status", "shipped")]) { $0.done = today },
+            ask("m23", "Search answers as you type", "Search", 3, [("status", "shipped")]) { $0.done = Days.add(today, -3) },
+            ask("m24", "Six pen colours of my own", "Boards", 6, [("status", "shipped")]) { $0.done = Days.add(today, -6) },
+        ]
     }
 }

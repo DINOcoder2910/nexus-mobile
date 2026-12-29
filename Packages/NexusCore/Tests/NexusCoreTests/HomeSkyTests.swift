@@ -85,20 +85,26 @@ final class HomeSkyTests: XCTestCase {
 
     func testTheLineSaysNowNextOrFirst() {
         let items = HomeSky.items(events: [], list: [task("Redox", time: "10:30", est: "1h"), task("Club", time: "17:30")], done: [], day: day)
-        XCTAssertEqual(HomeSky.line(items, first: "x", now: 615), .init("Next ", "Redox", ", in 15 min"))
-        XCTAssertEqual(HomeSky.line(items, first: "x", now: 640), .init("Now ", "Redox", ", until 11:30am"))
-        XCTAssertEqual(HomeSky.line(items, first: "x", now: 700), .init("Next ", "Club", ", in 5h 50m"))
-        XCTAssertEqual(HomeSky.line(items, first: "x", now: 1100), .init("First on your list: ", "x", ""))
+        XCTAssertEqual(HomeSky.line(items, first: "x", now: 615), .init("", "Redox", " is next, in 15 minutes."))
+        XCTAssertEqual(HomeSky.line(items, first: "x", now: 640), .init("", "Redox", " is on now, until 11:30am."))
+        XCTAssertEqual(HomeSky.line(items, first: "x", now: 700), .init("", "Club", " is next, in 5h 50m."))
+        XCTAssertEqual(HomeSky.line(items, first: "x", now: 1100), .init("", "x", " is first on your list."))
         XCTAssertNil(HomeSky.line([], first: nil, now: 600))
     }
 
     func testTheSentence() {
         func said(_ b: [HomeSky.Bit]) -> String { b.map(\.text).joined() }
-        XCTAssertEqual(said(HomeSky.sentence(planned: 8, minutes: 415, due: 1, keys: [6, 20])),
-                       "8 things planned today, about 7h. 1 due today. 2 key dates ahead, the next in 6 days.")
-        XCTAssertEqual(said(HomeSky.sentence(planned: 1, minutes: 0, due: 0, keys: [-2])), "1 thing planned today. 1 key date ahead, the next already late.")
-        XCTAssertEqual(said(HomeSky.sentence(planned: 0, minutes: 0, due: 0, keys: [])), "Nothing planned today.")
-        XCTAssertEqual(HomeSky.sentence(planned: 2, minutes: 5, due: 0, keys: []), [.init("2 things planned today", bold: true), .init(", about 5m.")])
+        XCTAssertEqual(said(HomeSky.sentence(planned: 8, minutes: 415, due: 1)), "8 things planned, about 7h, and one is due today.")
+        XCTAssertEqual(said(HomeSky.sentence(planned: 1, minutes: 0, due: 2)), "1 thing planned, and 2 are due today.")
+        XCTAssertEqual(said(HomeSky.sentence(planned: 0, minutes: 0, due: 0)), "Nothing planned today.")
+        XCTAssertEqual(HomeSky.sentence(planned: 2, minutes: 5, due: 0), [.init("2 things planned", bold: true), .init(", about 5m.")])
+        // from the shutdown's time on: what is left, then how tomorrow starts
+        XCTAssertEqual(said(HomeSky.evening(left: ["Call Grandma", "Read 4.2"], minutes: 60, done: 3)), "3 of 5 done. Call Grandma and 1 more are left, about 1h.")
+        XCTAssertEqual(said(HomeSky.evening(left: ["Call Grandma"], minutes: 0, done: 0)), "0 of 1 done. Call Grandma is left.")
+        XCTAssertEqual(said(HomeSky.evening(left: [], minutes: 0, done: 4)), "All 4 done.")
+        XCTAssertEqual(said(HomeSky.evening(left: [], minutes: 0, done: 0)), "Nothing was planned today.")
+        XCTAssertEqual(HomeSky.tomorrow(first: .init(id: "e", title: "English A", start: 540, end: 600), due: "Essay"), .init("Tomorrow starts at 9am with ", "English A", "."))
+        XCTAssertEqual(HomeSky.tomorrow(first: nil, due: "Essay"), .init("", "Essay", " is due tomorrow."))
         XCTAssertEqual([0, 540, 750, 1050, 1440].map { HomeSky.clock($0) }, ["12am", "9am", "12:30pm", "5:30pm", "12am"])
     }
 }

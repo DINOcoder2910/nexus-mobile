@@ -155,6 +155,7 @@ struct PhoneLauncherGrid: View {
         case "habits": return data ? Tile(id: id, title: "Habits", icon: "leaf", ax: "sidebar-habits", screen: .habits) : nil
         case "stickies": return data ? Tile(id: id, title: "Sticky notes", icon: "note.text", ax: "sidebar-stickies", screen: .stickyNotes) : nil
         case "printer": return data ? Tile(id: id, title: "3D printer", icon: "printer", ax: "sidebar-printer", screen: .printer) : nil
+        case "smarthome": return data ? Tile(id: id, title: "Smart home", icon: "lightbulb.2", ax: "sidebar-smarthome", screen: .smartHome) : nil
         case "workshop": return data ? Tile(id: id, title: "Workshop", icon: "cube", ax: "sidebar-workshop", screen: .workshop("")) : nil
         case "time": return data ? Tile(id: id, title: "Time", icon: "timer", screen: .time) : nil
         case "someday": return data ? Tile(id: id, title: "Someday", icon: "moon.zzz", screen: .someday) : nil
@@ -180,6 +181,7 @@ struct PhoneLauncherGrid: View {
         // (these three were on More's list and left out when Go took its place: nothing on the iPhone opened them)
         case "notices": return data ? Tile(id: id, title: "Notifications", icon: "bell", ax: "sidebar-notices", screen: .notices) : nil
         case "money": return data ? Tile(id: id, title: "Money", icon: "indianrupeesign.circle", ax: "sidebar-money", screen: .money) : nil
+        case "books": return data ? Tile(id: id, title: "Books", icon: "books.vertical", ax: "sidebar-books", screen: .books) : nil
         case "mytools": return data ? Tile(id: id, title: "Your tools", icon: "square.grid.2x2", ax: "sidebar-mytools", screen: .mytools("")) : nil
         case "reports": return data ? Tile(id: id, title: "Reports", icon: "chart.bar.xaxis", ax: "sidebar-reports", screen: .reports) : nil
         case "clients":
@@ -187,7 +189,7 @@ struct PhoneLauncherGrid: View {
             return Tile(id: id, title: "Clients", icon: "briefcase", count: ClientsLibrary.shared.badge, ax: "sidebar-clients", screen: .clients)
         case "studio": return data ? Tile(id: id, title: "Studio", icon: "film", ax: "sidebar-studio", screen: .studio("")) : nil
         case "history": return data ? Tile(id: id, title: "History", icon: "clock.arrow.circlepath", ax: "sidebar-history", screen: .history) : nil
-        case "ideas": return Tile(id: id, title: "Ideas", icon: "lightbulb", screen: .ideas)
+        case "ideas": return Tile(id: id, title: "Roadmap", icon: "lightbulb", ax: "sidebar-Ideas", screen: .ideas)
         case "browser": return data ? Tile(id: id, title: "Browser", icon: "globe", ax: "sidebar-browser", screen: .browser) : nil
         case "youtube": return Tile(id: id, title: "YouTube", icon: "play.rectangle", ax: "sidebar-youtube", screen: .youtube)
         case "files": return data ? Tile(id: id, title: "Files", icon: "folder", screen: .files("")) : nil
@@ -283,6 +285,7 @@ struct PhoneLauncherGrid: View {
         case "habits": return .habits
         case "stickies": return .stickyNotes
         case "printer": return .printer
+        case "smarthome": return .smartHome
         case "workshop": return .workshop("")
         case "time": return .time
         case "someday": return .someday
@@ -302,6 +305,7 @@ struct PhoneLauncherGrid: View {
         case "browser": return .browser
         case "youtube": return .youtube
         case "files": return .files("")
+        case "books": return .books
         case "mytools": return .mytools("")
         case "home": return .home
         case "settings": return .settings

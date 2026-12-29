@@ -31,7 +31,7 @@ struct ExamRoadView: View {
             if look.width > 0 {
                 content
             } else {
-                Color.clear.frame(height: 420)
+                Color.clear.frame(height: 340)
             }
         }
         .frame(maxWidth: .infinity)
@@ -54,23 +54,23 @@ struct ExamRoadView: View {
                     calendar(s)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
                     side
                     calendar(s)
                 }
             }
         }
         .padding(.horizontal, CGFloat(s.pad))
-        .padding(.top, 20)
+        .padding(.top, 16)
         ExamRoadLine(placed: placed, today: today, width: look.width, pad: CGFloat(s.pad), open: open)
     }
 
     // MARK: the heading and the subjects
 
     private var side: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             heading.padding(.horizontal, 6)
-            VStack(spacing: 2) {
+            VStack(spacing: 0) {
                 ForEach(rows) { r in
                     ExamPickRow(subject: r.subject, paper: r.paper, picked: picked(r), color: store.color(workstream: r.subject.id), stacked: shape.stacked,
                                 pick: $look.pick) { openRow(r) }
@@ -84,10 +84,10 @@ struct ExamRoadView: View {
     private var heading: some View {
         if let first = placed.first {
             let h = ExamRoad.headline(first, today: today)
-            VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: 10) {
                 Text(h.count)
-                    .font(.nx(size: h.isNumber ? 60 : 32, .bold, display: true, relativeTo: .largeTitle))
-                    .monospacedDigit()
+                    .font(.nx(size: h.isNumber ? 44 : 26, .bold, display: true, relativeTo: .largeTitle))
+                    .monospacedDigit().lineLimit(1).fixedSize()
                 Text(h.rest).font(.nx(.callout)).foregroundStyle(.white.opacity(0.88)).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(.white)
@@ -98,7 +98,7 @@ struct ExamRoadView: View {
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Place your exams")
-                    .font(.nx(size: 30, .bold, display: true, relativeTo: .largeTitle))
+                    .font(.nx(size: 26, .bold, display: true, relativeTo: .largeTitle))
                     .accessibilityAddTraits(.isHeader)
                 Text("Pick a subject, then press its day.").font(.nx(.callout)).foregroundStyle(.white.opacity(0.88))
                     .fixedSize(horizontal: false, vertical: true)
@@ -151,12 +151,12 @@ struct ExamRoadView: View {
     }
 
     private func calendar(_ s: ExamRoad.Shape) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             strip(s)
             months(s)
         }
         .padding(.horizontal, CGFloat(s.inset))
-        .padding(.vertical, 10)
+        .padding(.vertical, 7)
         .background(ExamSky.ground.opacity(s.beside ? 0.3 : 0.42), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("road-calendar")
@@ -177,7 +177,7 @@ struct ExamRoadView: View {
     private func arrow(_ icon: String, _ name: String, _ id: String, off: Bool, _ go: @escaping () -> Void) -> some View {
         Button(action: go) {
             Image(systemName: icon).font(.nx(.subheadline, .semibold)).foregroundStyle(.white)
-                .frame(width: 38, height: 40).contentShape(Rectangle())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(ExamRoadPress())
         .disabled(off)
@@ -194,7 +194,7 @@ struct ExamRoadView: View {
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: 48).frame(height: 28)
                 .background(ExamSky.ground.opacity(on ? 0.5 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .frame(height: 40).contentShape(Rectangle())
+                .frame(height: 44).contentShape(Rectangle())
         }
         .buttonStyle(ExamRoadPress())
         .accessibilityLabel("\(ExamRoad.monthName(m)) \(String(ExamRoad.year(m)))")
@@ -204,8 +204,11 @@ struct ExamRoadView: View {
 
     @ViewBuilder
     private func months(_ s: ExamRoad.Shape) -> some View {
+        // a week's row is lower than a finger (a calendar's rows can't overlap), so a day is wider than it is tall
         let tall: CGFloat = Device.isPhone ? 42 : 38
-        let height: CGFloat = ExamMonth.head + tall * 6
+        // months turned by the arrows take the weeks they have; one swiped to keeps room for six, or the page would move under the finger
+        let weeks: Int = s.months > 1 ? (at..<(at + s.months)).map { m in ExamRoad.weeks(m).filter { week in week.contains { $0 != nil } }.count }.max() ?? 6 : 6
+        let height: CGFloat = ExamMonth.head + tall * CGFloat(weeks)
         let byDay = Dictionary(grouping: placed, by: \.date)
         if s.months > 1 {
             HStack(alignment: .top, spacing: CGFloat(ExamRoad.Shape.monthGap)) {
@@ -302,7 +305,7 @@ private struct ExamPickRow: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(minHeight: stacked ? 48 : 44)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 
@@ -390,7 +393,7 @@ private struct ExamPickRow: View {
 /// A month: its name, Monday to Sunday, and a button for each day, an exam's in its subject's colour.
 private struct ExamMonth: View {
     /// the height of the name and the week's letters
-    static let head: CGFloat = 52
+    static let head: CGFloat = 42
 
     let month: Int
     let today: String
@@ -421,7 +424,7 @@ private struct ExamMonth: View {
         }
         .lineLimit(1)
         .padding(.leading, 8)
-        .frame(height: 30)
+        .frame(height: 26)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -432,7 +435,7 @@ private struct ExamMonth: View {
                 Text(w).font(.nx(.caption2)).foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity)
             }
         }
-        .frame(height: Self.head - 30)
+        .frame(height: Self.head - 26)
         .accessibilityHidden(true)
     }
 
@@ -508,8 +511,8 @@ private struct ExamRoadLine: View {
     let open: (ExamRoad.Paper) -> Void
 
     /// the sky above the ground that the lights shine into, and the ground
-    static let air: CGFloat = 60
-    static let ground: CGFloat = 60
+    static let air: CGFloat = 44
+    static let ground: CGFloat = 40
 
     /// The road starts and ends a little inside the page, so a light today or at the end is whole.
     private var long: CGFloat { max(1, width - 2 * pad - 12) }
@@ -520,7 +523,7 @@ private struct ExamRoadLine: View {
             marks
             if lights.isEmpty { none }
             ForEach(lights) { l in
-                light(l).position(x: long * CGFloat(l.x), y: Self.air - 22)
+                light(l).position(x: long * CGFloat(l.x), y: Self.air - 15)
                     .transition(.opacity)
             }
         }
@@ -534,13 +537,13 @@ private struct ExamRoadLine: View {
         Text("Each exam lights up here as you place it.")
             .font(.nx(.footnote)).foregroundStyle(.white.opacity(0.85))
             .lineLimit(1).minimumScaleFactor(0.8)
-            .position(x: long / 2, y: Self.air + 20)
+            .position(x: long / 2, y: Self.air + 11)
             .accessibilityIdentifier("road-none")
     }
 
     private var marks: some View {
         let names: [ExamRoad.Mark] = ExamRoad.marks(last: placed.last?.date, today: today, width: Double(long))
-        let foot: CGFloat = Self.air + Self.ground - 15
+        let foot: CGFloat = Self.air + Self.ground - 10
         return ZStack(alignment: .topLeading) {
             Circle().fill(.white).frame(width: 10, height: 10).position(x: 5, y: Self.air)
             Text("Today").position(x: 17, y: foot)
@@ -573,7 +576,7 @@ private struct ExamLamp: View {
         ZStack(alignment: .bottom) {
             ExamBeam()
                 .fill(LinearGradient(colors: [color.opacity(0.75), color.opacity(0)], startPoint: .bottom, endPoint: .top))
-                .frame(width: 26, height: 54)
+                .frame(width: 26, height: 40)
                 .padding(.bottom, 15)
             Circle()
                 .fill(RadialGradient(colors: [.white, .white, color], center: .center, startRadius: 0, endRadius: 7))
@@ -581,8 +584,8 @@ private struct ExamLamp: View {
                 .shadow(color: color.opacity(0.9), radius: 8)
                 .padding(.bottom, 8)
         }
-        // 74 high round y = air - 22: the lamp's middle (15 above the foot) is on the ground line
-        .frame(width: 30, height: 74, alignment: .bottom)
+        // 60 high round y = air - 15: the lamp's middle (15 above the foot) is on the ground line
+        .frame(width: 30, height: 60, alignment: .bottom)
         .contentShape(Rectangle())
     }
 }

@@ -15,19 +15,11 @@ struct MistakesView: View {
     @State private var loaded = false
 
     var body: some View {
-        List {
+        BankTabList(on: practise != nil) {
             if let s = stack {
                 Section {
                     Text(MistakeStack.line(s)).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("mistakes-lede")
                     if !s.items.isEmpty {
-                        if let practise {
-                            Button { practiseThem(practise) } label: {
-                                Label("Practise them", systemImage: "play.fill").font(.nx(.body, .semibold))
-                            }
-                            .tint(Theme.accent)
-                            .disabled(making)
-                            .accessibilityIdentifier("mistakes-practise")
-                        }
                         NavigationLink { MistakesWalk(workstreamId: workstreamId, items: s.items) } label: {
                             Label("Go through them", systemImage: practise == nil ? "play.fill" : "list.bullet").font(.nx(.body, practise == nil ? .semibold : .regular))
                         }
@@ -63,7 +55,16 @@ struct MistakesView: View {
                 Text("The mistakes list needs this app updated to the laptop's Nexus.").foregroundStyle(.secondary)
             }
         }
-        .listStyle(.insetGrouped)
+        .toolbar {
+            if let practise, stack?.items.isEmpty == false {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { practiseThem(practise) } label: { Label("Practise them", systemImage: "play.fill").font(.nx(.subheadline, .semibold)) }
+                        .mainButton().controlSize(.small).tint(Theme.accent)
+                        .disabled(making)
+                        .accessibilityIdentifier("mistakes-practise")
+                }
+            }
+        }
         .toolNamed(practise == nil, "Mistakes", id: workstreamId, here: "mistakes")
         .task(id: BankLibrary.shared.version) { await load() }
     }

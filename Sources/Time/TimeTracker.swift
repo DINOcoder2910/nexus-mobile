@@ -10,7 +10,9 @@ final class TimeTracker {
     static let shared = TimeTracker()
 
     /// Every session in every file.
-    private(set) var entries: [TimeLog.Entry] = []
+    private(set) var entries: [TimeLog.Entry] = [] { didSet { ended = nil } }
+    /// what the ended sessions add up to by task, kept until a session changes
+    @ObservationIgnored private var ended: [String: TimeInterval]?
     /// Files that do not parse (or were written by a newer Nexus), said on the Time screen.
     private(set) var problems: [String] = []
     @ObservationIgnored private var folder: URL?
@@ -63,19 +65,19 @@ final class TimeTracker {
     func isRunning(_ id: String) -> Bool { entries.contains { $0.running && $0.task == id } }
 
     /// The task and every subtask under it.
-    static func ids(under id: String, in s: Snapshot) -> Set<String> {
-        var out: Set<String> = [id]
-        var stack = [id]
-        while let x = stack.popLast() {
-            for c in s.tasks[x]?.children ?? [] where !out.contains(c) { out.insert(c); stack.append(c) }
-        }
-        return out
-    }
+    static func ids(under id: String, in s: Snapshot) -> Set<String> { s.withSubtasks(id) }
 
     /// Seconds spent on a task (and its subtasks), a running timer counted to `now`.
     func seconds(_ id: String, in s: Snapshot, subs: Bool = true, now: Date = Date()) -> TimeInterval {
         let ids = subs ? Self.ids(under: id, in: s) : [id]
         return entries.filter { ids.contains($0.task) }.reduce(0) { $0 + $1.seconds(now: now) }
+    }
+
+    /// Seconds by the task they were tracked on, for a list of tasks.
+    func byTask() -> [String: TimeInterval] {
+        let going = running, kept = ended ?? TimeLog.byTask(entries.filter { !$0.running })
+        ended = kept
+        return kept.merging(TimeLog.byTask(going)) { $0 + $1 }
     }
 
     func sessions(of id: String, in s: Snapshot, subs: Bool = true) -> [TimeLog.Entry] {

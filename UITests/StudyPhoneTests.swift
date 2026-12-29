@@ -1,4 +1,4 @@
-// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,PracticeView,StudyViews}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
+// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,PracticeView,StudyViews}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudySheetsTable,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
 import XCTest
 
 /// Study on the iPhone (Nov 16 2026): the same features as the iPad, laid out for the phone: the Study page as one list (the practice
@@ -109,18 +109,15 @@ final class StudyPhoneTests: XCTestCase {
         shot("phone-study-page-lower")
 
         tap("study-sheets", "no Practice sheets row")
-        XCTAssertTrue(el("study-sheets-list").waitForExistence(timeout: 8), "no sheets list")
+        XCTAssertTrue(el("study-sheet").waitForExistence(timeout: 8), "no sheets list")
         sleep(1)
         shot("phone-study-sheets")
-        let filter = el("study-sheets-filter")
-        if filter.waitForExistence(timeout: 5) {
-            filter.tap(); sleep(1)
-            shot("phone-study-sheets-filter")
-            app.buttons["Unit"].firstMatch.tap(); sleep(1)
-            let r1 = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'R1 '")).firstMatch
-            if r1.waitForExistence(timeout: 3) { r1.tap(); sleep(1); shot("phone-study-sheets-r1") }
-            else { app.tap() }
-        }
+        // the one table's sheet of tools: only the ones without a markscheme
+        app.addTableCondition("ms", "table-option-none", phone: true, before: { self.shot("phone-study-sheets-filter") })
+        XCTAssertTrue(app.buttons["table-chip-0"].firstMatch.waitForExistence(timeout: 5), "no chip says what is filtered")
+        shot("phone-study-sheets-no-markscheme")
+        app.buttons["table-chip-off-0"].firstMatch.tap()
+        XCTAssertTrue(el("study-sheet").waitForExistence(timeout: 5), "taking the condition off didn't bring the sheets back")
         back()
 
         tap("study-theme-R1", "no R1 theme row")

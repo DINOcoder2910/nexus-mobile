@@ -109,6 +109,17 @@ class App(unittest.TestCase):
         self.assertIn('UITests/PlantedTests.swift:3: error:', out)
         self.assertNotIn('Old.swift', out)
 
+    def test_a_querys_word_asked_of_an_element_is_a_fault(self):
+        self.put('Sources/Clean.swift', CLEAN)
+        self.put('UITests/AllTests.swift', '''import XCTest
+final class AllTests: XCTestCase {
+    func testAll() { print(XCUIApplication().staticTexts["Tasks"].allElementsBoundByIndex.count) }
+}
+''')
+        code, out = self.check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("UITests/AllTests.swift:3: error: value of type 'XCUIElement' has no member 'allElementsBoundByIndex'", out)
+
     def test_what_a_stand_in_lacks_is_told_apart(self):
         self.put('Sources/Where.swift', GAP)
         code, out = self.check()

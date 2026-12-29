@@ -117,9 +117,15 @@ final class InkLedger {
     /// The fingerprints of each split stroke's parts on the canvas, by stroke id, so a save that didn't erase from it needn't make them again.
     private var partPrints: [String: [String]] = [:]
 
+    /// Strokes a folded section hides (BoardController+Sections.swift): on the board and in every save, not on the canvas.
+    var heldBack: Set<String> = []
+    /// Every stroke's id in the files' order, as last drawn or saved (kept while some are held back).
+    private var order: [String] = []
+
     /// The drawing for these strokes (in drawing order), remembering which canvas stroke is which.
     func drawing(_ strokes: [BoardStroke], offset: CGPoint) -> PKDrawing {
         known = [:]; stored = [:]; partPrints = [:]
+        order = heldBack.isEmpty ? [] : strokes.map(\.id)
         // each stroke's PencilKit strokes and fingerprints made at once over the cores (a big board's thousands, as it opens),
         // then taken in order
         let made: [(pks: [PKStroke], prints: [String], whole: String?)] = Parallel.map(strokes) { (s: BoardStroke) -> (pks: [PKStroke], prints: [String], whole: String?) in
@@ -139,7 +145,7 @@ final class InkLedger {
                 known[fp] = Seen(id: s.id, part: nil)
                 if let w = m.whole { known[w] = Seen(id: s.id, part: nil) }
             }
-            out.append(contentsOf: m.pks)
+            if !heldBack.contains(s.id) { out.append(contentsOf: m.pks) }
         }
         return PKDrawing(strokes: out)
     }
@@ -211,6 +217,14 @@ final class InkLedger {
             }
         }
         lastIds = ids
+        if !heldBack.isEmpty {
+            // what a fold keeps off the canvas is written as it was, in its place (one an Undo brought back is the canvas's again)
+            heldBack = heldBack.filter { !used.contains($0) && stored[$0] != nil }
+            for (fp, seen) in known where heldBack.contains(seen.id) { nextKnown[fp] = seen }
+            for id in heldBack { nextStored[id] = stored[id]; nextParts[id] = partPrints[id] }
+            order = BoardSections.merged(shown: out.map(\.id), held: heldBack, order: order)
+            out = order.compactMap { nextStored[$0] }
+        }
         known = nextKnown
         stored = nextStored
         partPrints = nextParts

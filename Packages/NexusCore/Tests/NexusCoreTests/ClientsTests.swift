@@ -109,7 +109,6 @@ final class ClientsTests: XCTestCase {
         XCTAssertEqual(ClientProject.client(of: w, among: [c], in: s)?.id, "northgate")
         XCTAssertEqual(s.tasks.values.filter { $0.workstream == w.id }.count, 3)
         let notes = try XCTUnwrap(DataFolder.text(data, w.folder + "/notes.md"))
-        XCTAssertEqual(Projects.briefStart(notes), ["## What it is", "One app for the branches' orders, on Mac and Windows.", "## Still open", "- Who may see every branch"])
         XCTAssertEqual(WorkstreamText.decisions(notes).count, 1)
         XCTAssertEqual(Projects.log(folder: w.folder, files: DataFolder.files(data, in: w.folder).map { $0.path }) { DataFolder.text(self.data, $0) }.map(\.title), ["Call with Asha", "First version sent"])
     }
@@ -436,12 +435,13 @@ final class ClientsTests: XCTestCase {
         try put("clients/northgate/asha/progress.json", """
         {"physics10":{"course":"physics10","at":"2026-12-22T10:00:00Z",\(good),
           "tests":[{"title":"Test 1","got":9,"of":12,"at":"2026-12-22T09:00:00Z"},{"title":"More than all","got":13,"of":12}],
-          "days":[{"day":"2026-12-21","seconds":1840,"tried":12,"right":9,"hints":2,"videos":1,"times":[["16:05","16:48"]],"lessons":["Motion"]},
+          "days":[{"day":"2026-12-21","seconds":1840,"tried":12,"right":9,"hints":2,"videos":1,"times":[["16:05","16:48"],["9","x"]],"lessons":["Motion"],
+              "parts":[{"lesson":"Motion","seconds":1200,"times":[["16:20","16:48"],null],"tried":12,"right":9},{"lesson":"","seconds":1,"tried":0,"right":0},{"lesson":"Graphs","seconds":-1,"tried":0,"right":0},7]},
             {"day":"2026-02-30","seconds":60,"tried":1,"right":1,"hints":0,"videos":0},
             {"day":"2026-12-22","seconds":60,"tried":1,"right":2,"hints":0,"videos":0},
             {"day":"2026-12-22","seconds":60,"tried":1,"right":1,"hints":0,"videos":0,"times":[["16:48","16:05"]]},
             {"day":"2026-12-22","seconds":60,"tried":1,"right":1,"hints":0,"videos":0}],
-          "lessons":[{"title":"Motion","topic":1,"done":true,"seconds":3480,"right":8,"tried":10,"hints":1},{"title":"Springs","topic":null,"done":false,"seconds":0,"right":0,"tried":0,"hints":0},{"title":"Broken","seconds":-1}]},
+          "lessons":[{"title":"Motion","topic":1,"done":true,"seconds":3480,"right":8,"tried":10,"hints":1,"from":"2026-12-21T16:05","to":"soon","doneAt":"2026-12-21"},{"title":"Springs","from":null,"to":"2026-12-21","doneAt":"2026-02-30","topic":null,"done":false,"seconds":0,"right":0,"tried":0,"hints":0},{"title":"Broken","seconds":-1}]},
          "later":{"course":"later","at":"2026-12-23T10:00:00Z",\(good)},
          "no-day":{"course":"no-day","at":"soon",\(good)},
          "more":{"course":"more","at":"2026-12-23T10:00:00Z",\(good.replacingOccurrences(of: "\"right\":8", with: "\"right\":11"))},
@@ -457,6 +457,8 @@ final class ClientsTests: XCTestCase {
         XCTAssertEqual(c.lessons.map(\.topic), [1, nil])
         XCTAssertEqual(c.days.map(\.day), ["2026-12-21", "2026-12-22"], "a bad day costs that day only")
         XCTAssertEqual(c.days.map(\.times), [[ClientActivity.Span(from: 965, to: 1008)], []])
+        XCTAssertEqual(c.days.map(\.parts), [[.init(lesson: "Motion", seconds: 1200, times: [.init(from: 980, to: 1008)], right: 9, tried: 12)], []], "a bad part costs that part only")
+        XCTAssertEqual(c.lessons.map { [$0.from, $0.to, $0.doneAt] }, [["2026-12-21T16:05", nil, "2026-12-21"], [nil, nil, nil]])
         XCTAssertEqual(all[0].days, [], "none from an older app")
         XCTAssertEqual(c.tests.map(\.at), ["2026-12-22T09:00:00Z"])
         XCTAssertEqual([20, 60, 3600, 3660].map(ClientCourse.spent), ["under 1m", "1m", "1h", "1h 1m"])

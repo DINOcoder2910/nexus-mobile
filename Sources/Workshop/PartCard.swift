@@ -1,10 +1,11 @@
 import SwiftUI
 import NexusCore
 
-/// The picked part (the laptop's PartCard): what it is, how many are ready, its newest file, and what to do about it. Over the model
-/// on the iPad, in the list's place on the iPhone.
+/// The picked part (the laptop's PartCard): what it is, how many are ready, its newest file, and what to do about it. At the
+/// foot of the lists, or in their place on the iPhone. Changing a printed or made part with Claude is in the page's bar.
 struct PartCard: View {
     @Environment(\.openURL) private var openURL
+    @Environment(\.space) private var space
     let build: Workshop.Build
     let part: Workshop.Part?
     /// a piece of the model the parts list doesn't have
@@ -27,11 +28,14 @@ struct PartCard: View {
     var openChange: (Workshop.Change) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             head
             if let part { known(part) } else { unknown }
         }
-        .padding(14)
+        .padding(.leading, space.colPad)
+        .padding(.trailing, max(6, space.colPad - 12))
+        .padding(.top, 6)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("part-card")
@@ -52,7 +56,7 @@ struct PartCard: View {
     }
 
     private func icon(_ name: String, _ words: String, id: String, run: @escaping () -> Void) -> some View {
-        Button(action: run) { Image(systemName: name).font(.system(size: 14, weight: .medium)).foregroundStyle(Kit.muted).frame(width: 36, height: 36).contentShape(Rectangle()) }
+        Button(action: run) { Image(systemName: name).font(.system(size: 14, weight: .medium)).foregroundStyle(Kit.muted).frame(width: 44, height: 44).contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .accessibilityLabel(words)
             .accessibilityIdentifier(id)
@@ -98,7 +102,8 @@ struct PartCard: View {
     private func facts(_ p: Workshop.Part) -> [(String, String)] {
         var out: [(String, String)] = []
         let of = [p.material, p.settings].filter { !$0.isEmpty }.joined(separator: ", ")
-        out.append((p.how.words, of.isEmpty ? (p.how == .print ? "No material set" : "") : of))
+        let got = p.status == .ready || p.how == .kit ? p.how.words : p.how.todo.prefix(1).uppercased() + p.how.todo.dropFirst()
+        out.append((got, of.isEmpty ? (p.how == .print ? "No material set" : "") : of))
         let dims = p.size.isEmpty ? size ?? "" : p.size
         if !dims.isEmpty { out.append(("Size", "\(dims) mm")) }
         if let c = p.cost {
@@ -143,8 +148,10 @@ struct PartCard: View {
         if let u = URL(string: p.link), u.scheme?.hasPrefix("http") == true {
             Button("Shop page") { openURL(u) }.buttonStyle(KitButtonStyle(kind: .plain, small: true))
         }
-        Button { ask() } label: { Label("Change it", systemImage: "sparkles") }.buttonStyle(KitButtonStyle(kind: .claude, small: true))
-            .accessibilityLabel("Change it with Claude").accessibilityIdentifier("part-ask")
+        if p.how == .buy || p.how == .kit {
+            Button { ask() } label: { Label("Ask about it", systemImage: "sparkles") }.buttonStyle(KitButtonStyle(kind: .claude, small: true))
+                .accessibilityLabel("Ask Claude about it").accessibilityIdentifier("part-ask")
+        }
         if inModel { Button("Hide", action: hide).buttonStyle(KitButtonStyle(kind: .plain, small: true)).accessibilityIdentifier("part-hide") }
     }
 }

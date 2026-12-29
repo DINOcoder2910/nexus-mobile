@@ -49,7 +49,9 @@ final class WriteOnItPadTests: XCTestCase {
         let search = el("study-sheets-search")
         XCTAssertTrue(search.waitForExistence(timeout: 10), "no sheets beside the Study page")
         search.tap()
-        search.typeText("acids\n") // Return puts the keyboard away: left up, it covers the sidebar's foot and swipes type on it
+        // (the list keeps what was found last while the app runs)
+        if !((search.value as? String) ?? "").lowercased().contains("acids") { search.typeText("acids") }
+        search.typeText("\n") // Return puts the keyboard away: left up, it covers the sidebar's foot and swipes type on it
         sleep(1)
         hideKeyboard()
     }
@@ -117,7 +119,7 @@ final class WriteOnItPadTests: XCTestCase {
         // Markscheme button stays on screen
         XCTAssertTrue(el("board-mode-menu").waitForExistence(timeout: 5), "no Draw ▾ on the tight bar beside the markscheme")
         XCTAssertTrue(el("board-ms").isHittable, "the Markscheme button is off the bar beside the markscheme")
-        // the board menu (⋯ has no room there) is in Draw ▾
+        // Draw ▾ holds the board menu too, for when ⋯ has no room
         el("board-mode-menu").tap()
         XCTAssertTrue(labelled("Board menu").waitForExistence(timeout: 5), "no Board menu in Draw ▾ on the tight bar")
         shot("write-board-tight-menu")

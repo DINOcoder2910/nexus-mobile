@@ -86,4 +86,73 @@ final class PrinterTests: XCTestCase {
         // no AVI around them: found by their marks
         XCTAssertEqual(Printer.mjpegFrames(jpgs[0] + jpgs[1]).count, 2)
     }
+
+    // MARK: the print queue
+
+    private func sample() throws -> Printer.Queue {
+        Printer.queue(try JSONValue.parse("""
+        {"projects": [{"id": "lamp", "name": "Desk lamp"}], "queue": [
+          {"id": "a", "name": "Desk hook", "note": "", "link": "", "added": "2026-12-20", "done": "", "printed": null, "needsLoad": false},
+          {"id": "b", "name": "Old", "done": "2026-12-21", "printed": null, "material": "PETG", "needsLoad": false},
+          {"id": "c", "name": "Arm", "note": "4 walls", "project": "lamp", "projectName": "lamp", "part": "arm", "material": "PETG", "done": "", "printed": null, "needsLoad": true},
+          {"id": "d", "name": "Clips", "material": "PLA", "note": "ten of them", "done": "", "printed": null, "needsLoad": false},
+          {"id": "e", "name": "Foot", "done": "", "printed": "2026-12-22T10:00"}]}
+        """))
+    }
+
+    func testReadsThePrintQueue() throws {
+        let q = try sample()
+        XCTAssertEqual(q.projects.map(\.name), ["Desk lamp"])
+        XCTAssertEqual(q.done.map(\.id), ["b", "e"], "ticked by him, or a print of its name finished")
+        XCTAssertEqual(q.done.map(\.overDay), ["2026-12-21", "2026-12-22"])
+        XCTAssertEqual(q.waiting(without: nil).map(\.id), ["a", "c", "d"])
+        XCTAssertEqual(q.items[2].line, "for Desk lamp, arm, 4 walls", "its filament is on the chip, not here")
+        XCTAssertEqual(q.items[3].line, "PLA, ten of them")
+        XCTAssertEqual(q.items[0].line, "")
+        let now = try XCTUnwrap(Printer.now(#"{"state": "RUNNING", "job": "Desk_hook_plate_1.gcode.3mf", "left": 72, "eta": {"time": "16:01"}}"#))
+        XCTAssertEqual(q.running(now)?.id, "a")
+        XCTAssertEqual(q.waiting(without: "a").map(\.id), ["c", "d"])
+        XCTAssertEqual(Printer.nowLine(now), "1h 12m left, done at 16:01")
+        let idle = try XCTUnwrap(Printer.now(#"{"state": "FINISH", "job": "Desk hook"}"#))
+        XCTAssertNil(q.running(idle), "a print that ended isn't running")
+        XCTAssertEqual(Printer.queue(.null), Printer.Queue(items: [], projects: []))
+    }
+
+    func testTheQueuesOrder() throws {
+        let was = ["a", "b", "c", "d"]
+        XCTAssertNil(Printer.movedTo(was, was).map(\.id))
+        for id in was {
+            for to in was.indices {
+                var now = was.filter { $0 != id }
+                now.insert(id, at: to)
+                guard now != was else { continue }
+                let m = try XCTUnwrap(Printer.movedTo(was, now))
+                var again = was.filter { $0 != m.id }
+                again.insert(m.id, at: m.to)
+                XCTAssertEqual(again, now, "the move the file gets makes the same order")
+            }
+        }
+        let q = try sample()
+        XCTAssertEqual(q.moved("d", to: 0).ids, ["d", "a", "b", "c", "e"])
+        XCTAssertEqual(q.moved("a", to: 99).ids, ["b", "c", "d", "e", "a"])
+        XCTAssertEqual(q.moved("gone", to: 0).ids, q.ids)
+        let rows = [60.0, 60, 80, 60]
+        XCTAssertEqual(Printer.dropRow(from: 1, by: 20, heights: rows), 1)
+        XCTAssertEqual(Printer.dropRow(from: 1, by: 45, heights: rows), 2)
+        XCTAssertEqual(Printer.dropRow(from: 1, by: 115, heights: rows), 3)
+        XCTAssertEqual(Printer.dropRow(from: 1, by: -999, heights: rows), 0)
+        XCTAssertEqual(Printer.dropRow(from: 0, by: 999, heights: rows), 3)
+    }
+
+    func testTheJobIsAQueuedPrint() throws {
+        XCTAssertTrue(Printer.sameJob("Planet_carrier - Plate 2.gcode.3mf", name: "Planet carrier"))
+        XCTAssertTrue(Printer.sameJob("arm.3mf", name: "The long arm", part: "Arm"))
+        XCTAssertFalse(Printer.sameJob("", name: ""))
+        XCTAssertFalse(Printer.sameJob("Desk hook", name: "Desk hooks"))
+        XCTAssertEqual(Printer.jobName("Desk hook.gcode.3mf"), "Desk hook")
+        XCTAssertEqual(Printer.jobName(""), "A print")
+        let n = try XCTUnwrap(Printer.now(#"{"state": "RUNNING", "problems": [{"title": "Print not moving"}]}"#))
+        XCTAssertEqual(Printer.trouble(n, spot: false), "")
+        XCTAssertEqual(Printer.trouble(n, spot: true), "Print not moving")
+    }
 }

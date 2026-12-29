@@ -86,6 +86,8 @@ struct KitButtonStyle: ButtonStyle {
             .padding(.horizontal, small ? 10 : 14)
             .frame(minHeight: small ? 30 : 36)
             .background(background, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+            // (a plain one has no background to press: only its words took the finger)
+            .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
             .animation(Kit.snap, value: configuration.isPressed)
@@ -130,6 +132,21 @@ struct ShortWhole: Layout {
     }
 }
 
+/// The kit's button in a redrawn screen: it looks the same and takes the press on at least `space.tap`.
+struct KitTapStyle: ButtonStyle {
+    var kind: KitButtonStyle.Kind = .tone
+    var small = true
+    /// another least side than the spacing's
+    var least: CGFloat?
+    @Environment(\.space) private var space
+
+    func makeBody(configuration: Configuration) -> some View {
+        KitButtonStyle(kind: kind, small: small).makeBody(configuration: configuration)
+            .frame(minWidth: least ?? space.tap, minHeight: least ?? space.tap)
+            .contentShape(Rectangle())
+    }
+}
+
 extension ButtonStyle where Self == KitButtonStyle {
     static var kit: KitButtonStyle { KitButtonStyle() }
     static var kitPrimary: KitButtonStyle { KitButtonStyle(kind: .primary) }
@@ -147,6 +164,10 @@ extension View {
 struct KitSwitch<T: Hashable>: View {
     let items: [(T, String)]
     @Binding var selection: T
+    /// 44 points to press on each segment (the redrawn screens)
+    var tall = false
+    /// each segment's id for a UI test
+    var ids: [String] = []
     @Namespace private var lift
 
     var body: some View {
@@ -161,7 +182,7 @@ struct KitSwitch<T: Hashable>: View {
                         .font(.nx(.subheadline, on ? .semibold : .regular))
                         .foregroundStyle(on ? Kit.ink : Kit.muted)
                         .padding(.horizontal, 12)
-                        .frame(height: 30)
+                        .frame(height: tall ? 38 : 30)
                         .background {
                             if on {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -170,13 +191,25 @@ struct KitSwitch<T: Hashable>: View {
                                     .matchedGeometryEffect(id: "lift", in: lift)
                             }
                         }
+                        .padding(.vertical, tall ? 3 : 0)
+                        .contentShape(Rectangle()) // (the whole segment takes the press, not only its letters)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .modifier(NamedPart(id: i < ids.count ? ids[i] : nil))
                 .id(value)
             }
         }
-        .padding(3)
+        .padding(.horizontal, 3)
+        .padding(.vertical, tall ? 0 : 3)
         .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+    }
+}
+
+/// An id where there is one: an empty one would take the place of an id set on the whole.
+private struct NamedPart: ViewModifier {
+    let id: String?
+    func body(content: Content) -> some View {
+        if let id { content.accessibilityIdentifier(id) } else { content }
     }
 }

@@ -29,7 +29,7 @@ struct ClaudeSettings: View {
                 .accessibilityIdentifier("set-claude-memory-row")
             if let note = account.notice { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
         } header: {
-            Text("Claude")
+            SettingsHeading("Claude", key: "claude")
         } footer: {
             Text("One switch for every Claude feature on this \(Device.name); the Plan · API slider beside each one shows which is in use and switches it too (its gear opens this section). API uses your key from the Claude Console and answers fastest, anywhere. Your plan runs on your computer through the hub: the Duo when Nexus is open there, otherwise the G14. Spending counts only this iPad's API replies; the laptop has its own switch.")
         }
@@ -38,6 +38,7 @@ struct ClaudeSettings: View {
                 .padding(24)
                 .presentationDetents([.height(280)])
         }
+        EnginesSection()
     }
 }
 
@@ -68,7 +69,7 @@ struct ClaudeChatSettings: View {
             .accessibilityIdentifier("pref-claudeParts")
             Stepper("Plan up to \(dayHours.formatted()) h a day", value: $dayHours, in: 1...14, step: 0.5)
         } header: {
-            Text("Claude chat")
+            SettingsHeading("Claude chat", key: "chat")
         } footer: {
             Text("The conversation (the Claude row, the ✦ button) starts on this model; its header changes it for the next message. Claude reads your data folder and shows each change as a card to accept or reject. The day brief is written once a day from your plans (no files read), with a cheap model; off, the plain summary shows. /plan keeps a day to about this many hours.")
         }

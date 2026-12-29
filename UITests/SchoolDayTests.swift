@@ -47,7 +47,7 @@ class SchoolDayTests: XCTestCase {
         shot("school-day-today-\(device)-\(mode)")
         if dark { return }
         go("Home")
-        XCTAssertTrue(el("class-card-now").waitForExistence(timeout: 15), "Home has no class card")
+        XCTAssertTrue(app.openNeed("class", until: el("class-card-now")), "Home has no class row that opens its card")
         sleep(1)
         shot("school-day-home-\(device)-\(mode)")
         el("class-card-record").tap()
@@ -124,8 +124,8 @@ class SchoolDayTests: XCTestCase {
         app.launchArguments = ["-NexusTestSchoolDay", "-NexusTestAlsoUpNext"]
         app.launch()
         openToday()
-        let list = el("next-up-list")
-        XCTAssertTrue(list.waitForExistence(timeout: 20), "Today has no Also up next")
+        openAlso("learn", in: app)
+        // (openAlso saw its list open; the list's own id, next-up-list, is lost under also-open)
         let carry = el("next-up-learn")
         XCTAssertTrue(carry.waitForExistence(timeout: 5), "no Carry on row for the lesson started yesterday")
         XCTAssertTrue(el("next-up-learnChecks").exists, "no Learn checks row")

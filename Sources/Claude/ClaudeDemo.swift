@@ -30,6 +30,9 @@ enum ClaudeDemo {
         // Nexus PDF's All tools (PdfToolsReading.swift, UITests/PdfToolsTests)
         if req.system == PdfTClaude.askSystem { return "A catalyst gives the reaction a route with a lower activation energy, so more collisions succeed [p. 1]. The Arrhenius plot gives the activation energy [p. 2]." }
         if req.system == PdfTClaude.translateSystem { return "Hoja de trabajo de cinética\n\n1. Define la constante de velocidad k y da sus unidades para una reacción de segundo orden." }
+        // its mind map and its translation in the page's layout (PdfMindMapView, PdfTranslation; the laptop's own questions)
+        if req.system.contains("mind maps for a student") { return pdfMap }
+        if req.system.contains("translate documents faithfully") { return pdfPieces(req.messages.last?.text ?? "") }
         if req.system == PdfTClaude.cardsSystem { return "What does a catalyst do? — Gives a route with a lower activation energy\nWhat is the rate-determining step? — The slowest step of a mechanism" }
         let last = req.messages.last?.text ?? ""
         if last.contains(ClaudeChat.planHead) { return plan(last) }
@@ -66,6 +69,21 @@ enum ClaudeDemo {
             return "<do action=\"task_change\">{\"action\": \"done\", \"id\": \"\(line[..<colon])\"}</do>"
         }
         return "<do action=\"task_find\">{\"q\": \"redox worksheet\"}</do>"
+    }
+
+    static let pdfMap = #"{"subject":"Rates of reaction","branches":[{"text":"Rate law","page":1,"children":[{"text":"Rate constant k","page":1,"children":[{"text":"Units depend on the order","page":1}]},{"text":"Order from initial rates","page":1,"children":[]}]},{"text":"Catalysts","page":1,"children":[{"text":"Lower activation energy","page":1,"children":[]},{"text":"Another route","page":1,"children":[]}]},{"text":"Arrhenius plot","page":2,"children":[{"text":"Gradient is -Ea/R","page":2,"children":[]},{"text":"ln k against 1/T","page":2,"children":[]}]},{"text":"Mechanisms","page":2,"children":[{"text":"Rate-determining step","page":2,"children":[]}]}]}"#
+
+    /// each numbered piece answered with Spanish words about as long as it is
+    static func pdfPieces(_ prompt: String) -> String {
+        let spanish = "la velocidad de la reacción depende de la temperatura y de la concentración de cada reactivo en la mezcla".split(separator: " ").map(String.init)
+        var out: [String] = []
+        for line in prompt.components(separatedBy: "\n") where line.hasPrefix("[") {
+            guard let end = line.firstIndex(of: "]"), let n = Int(line[line.index(after: line.startIndex)..<end]) else { continue }
+            let count = max(1, line[line.index(after: end)...].split(separator: " ").count)
+            let words = (0..<count).map { spanish[$0 % spanish.count] }.joined(separator: " ")
+            out.append("[\(n)] \(words.prefix(1).uppercased() + words.dropFirst()).")
+        }
+        return (out + ["[end]"]).joined(separator: "\n")
     }
 
     static let weekParts = """

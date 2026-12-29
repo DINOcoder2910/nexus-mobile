@@ -1,7 +1,8 @@
 import Foundation
 import NexusCore
 
-/// A page of Clients: a client's overview, a person's talk, what a client asked for (one of them opened), who can come in and what each gets, its updates, its board, the map of its app.
+/// A page of Clients: a client's overview, a person's talk, what a client asked for (one of them opened), who can come in and what each gets,
+/// its updates, its board, the map of its app, what its co-developers built (`person`: only theirs; `open`: a feature's id or a build's key).
 enum ClientPage: Hashable, Identifiable {
     case overview(client: String)
     case person(client: String, person: String)
@@ -12,18 +13,37 @@ enum ClientPage: Hashable, Identifiable {
     case board(client: String, news: Bool)
     /// what each screen of its app is for
     case map(client: String)
+    case builds(client: String, person: String?, open: String?)
+    /// how it is going for everyone on it (the Community)
+    case going(client: String)
 
     var id: Self { self }
 
     var client: String {
         switch self {
-        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _), .map(let c): return c
+        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _), .map(let c), .builds(let c, _, _), .going(let c): return c
         }
     }
 }
 
+/// A message in someone's chat, by its id in the talk's file (ClientTalkItem).
+struct ClientChatJump: Equatable, Sendable {
+    var client: String
+    var person: String
+    var message: String
+}
+
+/// What an app's page and its side say besides what the list knows.
+struct ClientAppFacts: Equatable, Sendable {
+    var asks: [ClientRequest] = []
+    /// "6 screens, 2 shared parts", when the laptop has made a map
+    var map: String?
+    /// what its project is for (ClientProject)
+    var goal: String?
+}
+
 /// The clients in the data folder, as the laptop writes them (`clients/`, NexusCore `Clients`), read once for the sidebar's count, Go, Home
-/// and the place itself, and again when a sync brings something in. The app writes `seen.json`, the files
+/// and the place itself, and again when a sync brings something in. The app writes `seen.json`, a build's `read.json`, the files
 /// under `drafts/` and the news that waits (`news-draft.json`) there, and what a paired device asks the laptop for (ClientPresses); what goes to a client goes from the laptop.
 @MainActor
 @Observable
@@ -37,8 +57,13 @@ final class ClientsLibrary {
     private(set) var version = 0
     /// a page asked for from outside the place (a notice, Home)
     var ask: ClientPage?
+    /// a message to open a chat at (find): the chat's page goes there once, marks it and takes this away
+    var jump: ClientChatJump?
     /// what he is typing, in each draft and in a new reply, kept on this device until it is saved: a sync or another page never loses it
     private var typing: [String: String] = [:]
+
+    /// what an open app's page says besides the list, by client: kept, so coming back to it shows at once
+    private(set) var apps: [String: ClientAppFacts] = [:]
 
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var round = 0
@@ -79,6 +104,17 @@ final class ClientsLibrary {
         guard FileManager.default.fileExists(atPath: dir.path) else { return (ClientList(), nil) }
         do { _ = try FileManager.default.contentsOfDirectory(atPath: dir.path) } catch { return (ClientList(), error.localizedDescription) }
         return (Clients.all(in: data), nil)
+    }
+
+    /// Reads what an app's page needs: its open requests, its map and its project's goal.
+    func loadApp(_ id: String, _ store: NexusStore) async {
+        guard let c = list?[id] else { return }
+        let data = store.folder, project = ClientProject.of(c, in: store.snapshot)?.folder
+        let got = await Task.detached(priority: .userInitiated) {
+            ClientAppFacts(asks: Clients.requests(of: id, in: data)?.openFirst ?? [],
+                           map: Clients.map(of: id, in: data)?.words, goal: project.flatMap { DataFolder.text(data, $0 + "/workstream.yaml") }.flatMap { Projects.standing($0).goal })
+        }.value
+        if !Task.isCancelled, apps[id] != got { apps[id] = got }
     }
 
     // MARK: what he is typing
@@ -156,6 +192,28 @@ final class ClientsLibrary {
         let w = await Task.detached(priority: .userInitiated) { Clients.markRead(person, of: client, in: data) }.value
         // not told: it only means the count stays until the next time
         if let w { try? await write(w, store) }
+    }
+
+    /// He has looked at these builds: a `read.json` beside each that isn't marked yet, then one read of the whole.
+    func markBuildsRead(_ builds: [ClientBuild], _ store: NexusStore) async throws {
+        guard store.snapshot.readOnlyReason == nil, !builds.isEmpty else { return }
+        let data = store.folder
+        let (paths, failed) = await Task.detached(priority: .userInitiated) { () -> ([String], Error?) in
+            var out: [String] = []
+            for b in builds {
+                guard let w = Clients.markBuildRead(b, in: data) else { continue }
+                do {
+                    _ = try SharedBackend.shared.call("writeText", [("path", .string(w.path)), ("text", .string(w.text))], folder: data)
+                    out.append(w.path)
+                } catch { return (out, error) }
+            }
+            return (out, nil)
+        }.value
+        if !paths.isEmpty {
+            store.didWrite(touched: paths)
+            await load(data)
+        }
+        if let failed { throw failed }
     }
 
     /// A change to a draft: its new file first, then the old one goes.

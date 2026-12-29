@@ -110,7 +110,7 @@ struct PanelChecklist: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Kit.faint).frame(width: 18)
-                TextField("Add a subtask", text: $addText)
+                TextField(store.snapshot.children(of: task).isEmpty ? "Add a step: q1-5 by thu 30m" : "Add a step", text: $addText)
                     .font(.nx(.subheadline)).focused($focus, equals: Self.add).autocorrectionDisabled().submitLabel(.next)
                     .onSubmit(addIt)
                     .accessibilityIdentifier("subtask-add")

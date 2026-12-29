@@ -1,4 +1,4 @@
-// covers: Sources/Shell/ScreenNames.swift, Sources/Shell/SubjectPage.swift, Sources/Screens/ProjectPart.swift
+// covers: Sources/Shell/ScreenNames.swift, Sources/Shell/SubjectPage.swift, Sources/Screens/{ProjectPart,ProjectPage}.swift
 import XCTest
 
 /// Does each screen use the window's width (his Dec 11 2026 ask: "do this for all screens", with the View map showing which do)?
@@ -45,6 +45,9 @@ class WidthTests: XCTestCase {
             let open = springboard.buttons["Open"].firstMatch
             if open.waitForExistence(timeout: 2) { open.tap() }
             sleep(2)
+            // Home's sky is one drawing over the whole width, which counts as a card here, and on an iPhone on its side it is the whole
+            // first screen: what is measured is the page under it
+            if phone && name == "home" { pastTheSky() }
             var fill = try measure()
             // a screen still reading (train 16: Learn was blank at 2 s while the backend was busy) is measured once more
             if Self.full.contains(name) && fill < 0.25 { sleep(5); fill = try measure() }
@@ -57,6 +60,19 @@ class WidthTests: XCTestCase {
             add(a)
         }
         XCTAssertTrue(narrow.isEmpty, "full-width screens went narrow: " + narrow.joined(separator: ", "))
+    }
+
+    /// Slides Home until what stands under its sky begins in the upper half.
+    func pastTheSky() {
+        let under = app.descendants(matching: .any)["needs-you"].firstMatch
+        for _ in 0..<5 {
+            if under.exists && under.frame.minY < app.windows.firstMatch.frame.midY { return }
+            // (right of the tab bar and left of the +; the page's own margin may be outside the safe area here)
+            let win = app.windows.firstMatch
+            win.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.65))
+                .press(forDuration: 0.05, thenDragTo: win.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.25)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertTrue(under.exists, "nothing under Home's sky")
     }
 
     static func rounded(_ x: Double) -> Double { (x * 100).rounded() / 100 }

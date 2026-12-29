@@ -4,7 +4,7 @@ import UIKit
 
 /// Tasks' filters hide, not only show (his ask Dec 21 2026: "let me be able to hide certain projects or filters or views instead of
 /// only showing some"; the laptop's twin is nexus `desktop/tests/hidefilters.mjs`), on sample data: Hide… leaves a place's tasks
-/// out and keeps a struck-through chip that brings them back; a tab pressed and held hides, and the tabs menu brings it back.
+/// out and keeps a struck-through chip that brings them back; a tab pressed and held hides, and ⋯ › Tabs to show brings it back.
 /// Screenshots "hide-…" (light and dark) for his ship it; `HideFiltersPhoneTests` runs it on the iPhone.
 class HideFiltersTests: XCTestCase {
     var app = XCUIApplication()
@@ -66,7 +66,7 @@ class HideFiltersTests: XCTestCase {
         goTasks()
         XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
         // the filters are one panel (Dec 23 2026): the places, the tags, the order
-        XCTAssertTrue(el("tasks-filter").waitForExistence(timeout: 8), "no Filter")
+        XCTAssertTrue(el("tasks-filter").waitForExistence(timeout: 8), "no View")
         el("tasks-filter").tap()
         XCTAssertTrue(el("subject-chips").waitForExistence(timeout: 8), "no subject chips")
 
@@ -86,7 +86,7 @@ class HideFiltersTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "hidden")).firstMatch.exists, "the count doesn't say some are hidden")
         shot("hide-place-\(mode)")
 
-        // a tab he doesn't use: press and hold, Hide; the tabs menu brings it back
+        // a tab he doesn't use: press and hold, Hide; ⋯ › Tabs to show brings it back
         let done = el("lens-Done")
         if done.waitForExistence(timeout: 4) {
             done.press(forDuration: 1.2)
@@ -95,8 +95,10 @@ class HideFiltersTests: XCTestCase {
             hideTab.tap()
             sleep(1)
             XCTAssertFalse(el("lens-Done").exists, "the Done tab is still in the row")
-            let tabs = el("lens-tabs")
-            XCTAssertTrue(tabs.exists, "no tabs button")
+            XCTAssertTrue(el("tasks-more").exists, "no ⋯")
+            el("tasks-more").tap()
+            let tabs = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tabs to show'")).firstMatch
+            XCTAssertTrue(tabs.waitForExistence(timeout: 4), "⋯ has no Tabs to show")
             tabs.tap()
             sleep(1)
             shot("hide-tabs-menu-\(mode)")

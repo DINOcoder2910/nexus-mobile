@@ -5,17 +5,21 @@ import NexusCore
 /// a few questions about the day, each answered by talking (on-device dictation) or typing, any of them skipped. Then one Claude
 /// call turns the answers into a short note of the day (journal/<day>.md, the backend's `checkinSave`, the same file the laptop
 /// writes), ticks the habits you said you kept (`habitLog`), and adds only the things you said you'd do (as Say it files them), all
-/// with one Undo. Nothing asks for it: it waits on the sheet until pressed.
+/// with one Undo. Nothing asks for it: it shows once Talk it through on the sheet's sky is pressed (Dec 28 2026).
 struct EveningCheckIn: View {
     @Environment(NexusStore.self) private var store
     let day: String
     /// what is still open from today's plan (the second question names it)
     let left: [String]
+    /// goes up with each press of Talk it through
+    var begun = 0
+    /// whether he checked in today already, for that button's words
+    var onHad: (Bool) -> Void = { _ in }
+    @Environment(\.space) private var space
 
     @State private var step = -1
     @State private var answers: [String] = []
-    @State private var listening = false
-    @State private var listener: Listener?
+    @State private var dictation = Dictation()
     @State private var busy: String?
     @State private var problem: String?
     @State private var had = false
@@ -31,37 +35,40 @@ struct EveningCheckIn: View {
 
     var body: some View {
         let qs = CheckInWords.questions(left)
+        let shows: Bool = done != nil || step >= 0 || problem != nil
         VStack(alignment: .leading, spacing: 10) {
-            SectionHead(title: "Check in", note: step >= 0 ? "\(step + 1) of \(qs.count)" : "optional, out loud or typed")
-            VStack(alignment: .leading, spacing: 10) {
-                if let done { doneCard(done) } else if step < 0 { startCard } else { question(qs) }
-                if let problem {
-                    Text(problem).font(.nx(.footnote)).foregroundStyle(Theme.late).accessibilityIdentifier("checkin-problem")
-                }
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .kitSurface(Kit.rests, radius: 14)
+            if shows { card(qs) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, shows ? space.partGap : 0)
         .accessibilityElement(children: .contain)
+        .onChange(of: begun) { withAnimation(Kit.spring) { start() } }
+        .onChange(of: had) { onHad(had) }
         .task(id: day) { await readHad() }
-        .onDisappear { listener?.cancel(); listening = false }
+        .onDisappear { dictation.leave() }
     }
 
-    private var startCard: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Text(had ? "You checked in today. Talk again to add to it." : "Talk about your day for a minute. Claude writes it down, ticks the habits you kept and adds what you said you'd do.")
-                .font(.nx(.callout)).foregroundStyle(Kit.muted)
-                .accessibilityIdentifier("checkin-intro")
-            Spacer(minLength: 6)
-            Button {
-                answers = CheckInWords.questions(left).map { _ in "" }
-                step = 0
-                problem = nil
-            } label: { Label(had ? "Check in again" : "Check in", systemImage: "mic") }
-                .buttonStyle(KitButtonStyle(kind: .tone, small: true))
-                .accessibilityIdentifier("checkin-start")
+    @ViewBuilder
+    private func card(_ qs: [String]) -> some View {
+        SectionHead(title: "Check in", note: step >= 0 && done == nil ? "\(step + 1) of \(qs.count)" : nil)
+        VStack(alignment: .leading, spacing: 10) {
+            if let done { doneCard(done) } else if step >= 0 { question(qs) }
+            if let problem {
+                Text(problem).font(.nx(.footnote)).foregroundStyle(Theme.late).accessibilityIdentifier("checkin-problem")
+            }
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kitSurface(Kit.rests, radius: 14)
+    }
+
+    /// Talk it through, pressed on the sky. (What is being answered stays.)
+    private func start() {
+        guard step < 0, busy == nil else { return }
+        answers = CheckInWords.questions(left).map { _ in "" }
+        done = nil
+        problem = nil
+        step = 0
     }
 
     private func question(_ qs: [String]) -> some View {
@@ -74,10 +81,10 @@ struct EveningCheckIn: View {
                 .padding(10)
                 .background(Kit.page, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             HStack(spacing: 8) {
-                Button { Task { await toggleMic() } } label: {
-                    Label(listening ? "Done talking" : "Talk", systemImage: listening ? "stop.circle.fill" : "mic.fill")
+                DictationMic(title: dictation.listening ? "Done talking" : "Talk", icon: dictation.listening ? "stop.circle.fill" : "mic.fill") {
+                    Task { await toggleMic() }
                 }
-                .buttonStyle(KitButtonStyle(kind: listening ? .tone : .plain, small: true))
+                .buttonStyle(KitButtonStyle(kind: dictation.listening ? .tone : .plain, small: true))
                 .disabled(busy != nil)
                 .accessibilityIdentifier("checkin-mic")
                 if let busy {
@@ -85,21 +92,22 @@ struct EveningCheckIn: View {
                     Text(busy).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
                 }
                 Spacer(minLength: 6)
-                Button("Not now") { stopMic(); step = -1 }
+                Button("Not now") { dictation.leave(); step = -1 }
                     .buttonStyle(KitButtonStyle(kind: .plain, small: true))
                     .accessibilityIdentifier("checkin-cancel")
                 if last {
-                    Button("Write up my day") { stopMic(); Task { await finish(qs) } }
+                    Button("Write up my day") { dictation.leave(); Task { await finish(qs) } }
                         .buttonStyle(KitButtonStyle(kind: .tone, small: true))
                         .disabled(busy != nil)
                         .accessibilityIdentifier("checkin-finish")
                 } else {
-                    Button(answer.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip" : "Next") { stopMic(); step += 1 }
+                    Button(answer.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip" : "Next") { dictation.leave(); step += 1 }
                         .buttonStyle(KitButtonStyle(kind: .tone, small: true))
                         .disabled(busy != nil)
                         .accessibilityIdentifier("checkin-next")
                 }
             }
+            DictationLine(dictation: dictation, text: answer.wrappedValue)
         }
     }
 
@@ -121,27 +129,10 @@ struct EveningCheckIn: View {
     // MARK: talking
 
     private func toggleMic() async {
-        if listening {
-            guard let l = listener else { return }
-            listening = false
-            let text = await l.stop()
-            if !text.isEmpty, step < answers.count { answers[step] = text }
-            return
-        }
-        if let why = await Listener.ask() { problem = why; return }
-        let l = Listener()
+        // (the question it was asked on: a tidy that ends after Next goes to its own answer or nowhere)
         let at = step
-        let before = step < answers.count ? answers[step].trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        l.onPartial = { t in if at < answers.count { answers[at] = before.isEmpty ? t : before + " " + t } }
-        if let why = l.start() { problem = why; return }
-        listener = l
-        listening = true
-        problem = nil
-    }
-
-    private func stopMic() {
-        if listening { listener?.cancel() }
-        listening = false
+        let answer = Binding<String>(get: { at < answers.count ? answers[at] : "" }, set: { if at < answers.count { answers[at] = $0 } })
+        problem = await dictation.toggle(answer, folder: store.folder)
     }
 
     // MARK: writing up

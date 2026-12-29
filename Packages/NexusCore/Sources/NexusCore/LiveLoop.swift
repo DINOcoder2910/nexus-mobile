@@ -147,7 +147,7 @@ public final class LiveLoop {
 /// or the one title whose words he said ("chemistry" for Chemistry HL, "chemistry tasks" for its Tasks). Several that fit equally ("question
 /// bank", with a bank in each subject) are nobody's: Claude is asked instead.
 public enum LivePlace {
-    static let other = ["roadmap": "ideas", "notebooks": "search boards", "boards": "search boards", "email": "mail", "emails": "mail", "timer": "time",
+    static let other = ["ideas": "roadmap", "notebooks": "search boards", "boards": "search boards", "email": "mail", "emails": "mail", "timer": "time",
                         "week": "planner", "schedule": "calendar", "web": "browser", "internet": "browser"]
 
     public static func pick(_ name: String, among titles: [String]) -> Int? {

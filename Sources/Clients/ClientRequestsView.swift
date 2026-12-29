@@ -3,7 +3,8 @@ import QuickLook
 import SwiftUI
 
 /// What a client's people asked for, in the laptop's three groups: what waits for him, what Claude is on, what is done. A row opens in
-/// place, one at a time: their words, what Claude changed, why it is stuck.
+/// place, one at a time: their words, what Claude changed, why it is stuck. On a paired device its buttons are the laptop's (ClientPresses);
+/// trying a fix himself stays there, since that opens the app.
 struct ClientRequestsView: View {
     let client: String
     /// the one to open at first
@@ -18,11 +19,18 @@ struct ClientRequestsView: View {
     @State private var files = false
     @State private var began = false
     @State private var preview: URL?
+    @State private var presses = ClientPresses.shared
+    /// the one he writes a change for, and the words
+    @State private var asking: String?
+    @State private var change = ""
+    @State private var trying: ClientRequest?
+    @State private var posting: ClientRequest?
 
     var body: some View {
         ScrollViewReader { proxy in
             List {
                 PageHead(title: pushed ? nil : "Requests", sub: about).bareRow()
+                failed
                 if let requests {
                     if requests.isEmpty {
                         EmptyNote(title: "Nothing asked for yet", icon: "tray").bareRow()
@@ -53,6 +61,13 @@ struct ClientRequestsView: View {
         }
         .modifier(ClientBar(pushed: pushed, title: "Requests"))
         .quickLookPreview($preview)
+        .sheet(item: $trying) { r in if let c = lib.list?[client], let commit = r.fix?.commit { ClientTryoutSheet(client: c, request: r, commit: commit) } }
+        .sheet(item: $posting) { r in if let c = lib.list?[client] { ClientPostSheet(client: c, request: r) } }
+    }
+
+    @ViewBuilder private var failed: some View {
+        let all = presses.failed(client, [.work, .tryout, .tryoutEnd])
+        if !all.isEmpty { Section("Didn't go through") { ForEach(all) { PressFailedRow(press: $0) } } }
     }
 
     private var about: String {
@@ -126,7 +141,12 @@ struct ClientRequestsView: View {
             }
         }
         if let t = r.tryout { tried(t) }
-        if let l = laptop(r) { Text(l).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("client-request-laptop") }
+        if presses.paired {
+            if let c = lib.list?[client] { choose(r, c) }
+        } else if let l = laptop(r) {
+            Text(l).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("client-request-laptop")
+            PressPairHere(client: client)
+        }
         FlowRow(spacing: 8) {
             ForEach(r.people) { p in
                 Button { go(.person(client: client, person: p.id)) } label: {
@@ -244,6 +264,137 @@ struct ClientRequestsView: View {
 
     private func text(_ t: String) -> some View {
         Text(t).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: his choices
+
+    private struct Choice: Identifiable {
+        var id: String
+        var title: String
+        var away = false
+        var run: () -> Void
+    }
+
+    /// The laptop's choices for where a request stands: the next thing to do as the filled button, the rest behind one more.
+    private func choices(_ r: ClientRequest, _ c: Client) -> (main: Choice?, more: [Choice]) {
+        let tried = r.tryout?.state, said: [ClientTryout.Say] = r.tryout?.heard.compactMap(\.say) ?? []
+        let bad: Bool = said.contains(.wrong), good: Bool = r.tryout?.liked == true, out: Bool = tried == .making || tried == .sent
+        let made: Bool = r.fix?.made == true
+        func step(_ s: ClientPress.Step, _ title: String, away: Bool = false) -> Choice {
+            Choice(id: "client-do-\(s.rawValue)", title: title, away: away) { Task { await work(r, s, c) } }
+        }
+        let ship = step(.ship, good ? "Put it live" : "Ship it")
+        let ask = Choice(id: "client-do-more", title: "Ask for a change") { write(r) }
+        let give = Choice(id: "client-do-try", title: tried == nil ? "Let them try it" : "Send it to try again") { trying = r }
+        let end = Choice(id: "client-do-end", title: "End the try-out", away: true) { Task { await endTry(r, c) } }
+        let aside = step(.close, "Set aside", away: true)
+        // made by hand or in Customize, so there is nothing of Claude's to ship: it waits for the next update like a shipped one
+        let byHand: [Choice] = r.needsFix && !made ? [step(.done, "Mark done")] : []
+        // (his own Nexus is changed in Customize, on the laptop)
+        let claude: Bool = r.needsFix && c.id != "community"
+        switch r.state {
+        case .ready where made:
+            let others: [Choice] = (r.canTry && !out ? [give] : []) + (out ? [end] : [])
+            if bad { return (ask, [ship] + others + [aside]) }
+            if r.canTry && tried == nil { return (give, [ship, ask, aside]) }
+            return (ship, [ask] + others + [aside])
+        case .ready: return (nil, [aside])
+        case .stuck:
+            let fix: [Choice] = made ? [ship, ask] + (r.canTry && !out ? [give] : []) + (out ? [end] : []) : []
+            if good { return (ship, fix.filter { $0.id != ship.id } + [aside]) }
+            return claude ? (step(.fix, "Try again"), fix + byHand + [aside]) : (nil, fix + byHand + [aside])
+        case .asked: return (claude ? step(.fix, "Start") : nil, byHand + [aside])
+        case .queued, .working: return (nil, [step(.stop, "Stop")])
+        case .closed: return (nil, [step(.open, "Open again")])
+        case .shipping, .shipped, .sent: return (nil, [])
+        }
+    }
+
+    @ViewBuilder private func choose(_ r: ClientRequest, _ c: Client) -> some View {
+        if let held = presses.holding([.work, .tryout, .tryoutEnd], r.id, c, request: r) {
+            PressWaits(press: held)
+        } else {
+            if let n = next(r, c) { Text(n).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("client-request-next") }
+            if asking == r.id { box(r, c) } else {
+                let all = choices(r, c)
+                FlowRow(spacing: 10) {
+                    if let m = all.main { PressButton(m.title, .main, id: m.id, action: m.run) }
+                    if all.more.count == 1, let one = all.more.first {
+                        PressButton(one.title, id: one.id, action: one.run)
+                    } else if !all.more.isEmpty {
+                        PressMore(title: all.main == nil ? "What to do" : "More", id: "client-request-more") {
+                            ForEach(all.more) { o in Button(o.title, role: o.away ? .destructive : nil, action: o.run).accessibilityIdentifier(o.id) }
+                        }
+                    }
+                }
+                .disabled(presses.busy)
+            }
+        }
+        if let held = presses.holding([.post], r.id, c) {
+            PressWaits(press: held)
+        } else if c.board != nil, ask(r) == nil, r.kind != .question, ![.shipped, .sent, .closed].contains(r.state) {
+            PressButton("Put on the board", id: "client-request-put") { posting = r }
+        }
+    }
+
+    /// What a press does, or what comes next, in a line over the buttons.
+    private func next(_ r: ClientRequest, _ c: Client) -> String? {
+        switch r.state {
+        case .ready, .stuck:
+            guard r.fix?.made == true else { return c.id == "community" && r.needsFix ? "Claude fixes Nexus itself in Customize, on your laptop." : nil }
+            let live: String = r.tryout?.liked == true ? "Put it live" : "Ship it"
+            return "\(live) puts the change in \(c.appName)'s code. Nothing goes to them until you send an update. To try it yourself, open it on your laptop."
+        case .asked:
+            if !r.needsFix { return "Nothing to change in the app. Answer in the chat." }
+            return c.id == "community" ? "Claude fixes Nexus itself in Customize, on your laptop." : nil
+        case .queued: return "Claude starts it when the one before is done."
+        case .shipping: return "It lands by itself. Nothing goes to them until you send an update."
+        case .shipped: return "Goes out with the next update you send."
+        case .working, .sent, .closed: return nil
+        }
+    }
+
+    private func box(_ r: ClientRequest, _ c: Client) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            WrittenField(text: $change, placeholder: "What should be different", oneLine: false, boxed: true, id: "client-change-text")
+            FlowRow(spacing: 10) {
+                PressButton("Ask Claude", .main, icon: PressKey.icon, id: "client-change-send") { Task { await work(r, .more, c) } }
+                    .disabled(presses.busy || changeWords.isEmpty)
+                PressButton("Cancel", .plain, id: "client-change-cancel") { asking = nil }
+            }
+        }
+    }
+
+    private var changeWords: String { change.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func write(_ r: ClientRequest) {
+        // (what the laptop said no to is there again)
+        change = presses.refused(.work, r.id, client)?.text ?? ""
+        withAnimation(.snappy(duration: 0.2)) { asking = r.id }
+    }
+
+    private func work(_ r: ClientRequest, _ s: ClientPress.Step, _ c: Client) async {
+        // he ships the one he looked at, never "whatever is there"
+        if s == .ship && r.fix?.commit == nil { return }
+        let does: String
+        switch s {
+        case .fix: does = "Have Claude start on"
+        case .more: does = "Ask for a change to"
+        case .stop: does = "Stop Claude on"
+        case .ship: does = "Ship"
+        case .close: does = "Set aside"
+        case .done: does = "Mark as done"
+        case .open: does = "Open again"
+        }
+        let act = ClientPress.Act.work(id: r.id, s, text: s == .more ? changeWords : nil, state: r.state, commit: r.fix?.commit)
+        if await presses.ask(act, "\(does) “\(r.title)”", seen: ClientPressed.seen(.work, r.id, c, r), client: client, store), s == .more {
+            asking = nil
+            change = ""
+        }
+    }
+
+    private func endTry(_ r: ClientRequest, _ c: Client) async {
+        _ = await presses.ask(.tryoutEnd(id: r.id), "End the try-out of “\(r.title)”", seen: ClientPressed.seen(.tryoutEnd, r.id, c, r), client: client, store)
     }
 
     /// what the laptop does next with it, when that waits for him

@@ -1,4 +1,4 @@
-// covers: Sources/Screens/WhatsNewView.swift
+// covers: Sources/Screens/{WhatsNewView,G14PartsRows}.swift
 import XCTest
 
 /// What's new on the iPhone (train 9: the phone step runs only …PhoneTests classes, so WhatsNewTests' iPhone test never ran):

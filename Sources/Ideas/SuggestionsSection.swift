@@ -4,20 +4,28 @@ import NexusCore
 /// Suggested (Dec 10 2026, the laptop's Roadmap › Suggestions, RunSuggestions.tsx): what the daily self-improvement run suggests,
 /// each with its reason and evidence (`why`). A change to how Claude works says where it goes (`rule`); the rest are changes to
 /// Nexus. Accept makes it an ask (the next daily run makes an accepted rule change itself); Not now parks it, and the run won't
-/// suggest it again without new evidence. Shown at the top of Ideas only while one waits.
-struct SuggestionsSection: View {
+/// suggest it again without new evidence. A tab of its own on the Roadmap.
+struct SuggestionsPage: View {
     let model: IdeasModel
-    let items: [Idea]
 
     var body: some View {
-        let open = items.filter(Roadmap.isSuggested)
-        if !open.isEmpty {
-            Section {
-                ForEach(open) { x in row(x) }
-            } header: {
-                Text("Suggested · \(open.count)").foregroundStyle(Theme.claude).accessibilityIdentifier("suggestions.head")
-            } footer: {
-                Text("From the daily run, each with why. Accept makes it an ask; Not now sets it aside for good.")
+        let open = model.items.filter(Roadmap.isSuggested)
+        if open.isEmpty {
+            ScrollView {
+                EmptyNote(title: "No suggestions now", detail: "The daily run writes its ideas for Nexus here, each with why. You accept one or say not now.", icon: "lightbulb")
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("suggestions.none")
+            }
+            .background(Kit.page)
+        } else {
+            List {
+                Section {
+                    ForEach(open) { x in row(x) }
+                } header: {
+                    Text("Suggested · \(open.count)").foregroundStyle(Theme.claude).accessibilityIdentifier("suggestions.head")
+                } footer: {
+                    Text("From the daily run, each with why. Accept makes it an ask; Not now sets it aside for good.")
+                }
             }
         }
     }

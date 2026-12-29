@@ -234,7 +234,7 @@ extension BoardController {
         defer { CATransaction.commit() }
         let o = linkOverlay
         o.begin()
-        let all = linkItems
+        let all = linkItems.filter { !BoardArrows.isArrow($0) } // (an arrow draws itself: BoardController+Arrows.swift)
         let vis = view.bounds
         let now = Date()
         links.flash = links.flash.filter { $0.value > now }
@@ -266,6 +266,7 @@ extension BoardController {
             btn.setTitleColor(on ? .white : c, for: .normal)
             btn.backgroundColor = on ? c : .white
             btn.layer.borderColor = c.cgColor
+            btn.alpha = focusAlpha(id)
             let w = max(22, CGFloat(String(n).count) * 7 + 14)
             btn.frame = CGRect(x: min(vis.maxX - w - 4, max(4, r.maxX - w / 2)), y: min(vis.maxY - 26, max(4, r.minY - 12)), width: w, height: 22)
         }
@@ -273,7 +274,7 @@ extension BoardController {
         // the links shown: those of the picked or pinned thing, the ones just made, or all of them
         let focusIds = Set([selected, links.pinned].compactMap { $0 })
         let shown = all.filter { l in
-            links.showAll || links.flash[l.id] != nil || focusIds.contains { BoardLinks.side(l, on: $0) != nil }
+            focused.has(l.id) && (links.showAll || links.flash[l.id] != nil || focusIds.contains { BoardLinks.side(l, on: $0) != nil })
         }
         let shownIds = Set(shown.map(\.id))
         links.grow = links.grow.filter { shownIds.contains($0.key) }
@@ -504,7 +505,7 @@ extension BoardController {
         if !readOnly {
             var c = links.mode ? UIButton.Configuration.tinted() : UIButton.Configuration.plain()
             c.image = UIImage(systemName: "link", withConfiguration: size)
-            let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.toggleLinkMode() })
+            let b = BarButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.toggleLinkMode() })
             b.accessibilityLabel = links.mode ? "Link mode on" : "Link mode"
             b.isSelected = links.mode
             // colour only while link mode is on, as every button of the bar
@@ -513,7 +514,7 @@ extension BoardController {
         }
         var m = UIButton.Configuration.plain()
         m.image = UIImage(systemName: "point.3.connected.trianglepath.dotted", withConfiguration: size)
-        let mb = UIButton(configuration: m)
+        let mb = BarButton(configuration: m)
         mb.menu = linksMenu()
         mb.showsMenuAsPrimaryAction = true
         mb.accessibilityLabel = "Links"

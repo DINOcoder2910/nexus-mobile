@@ -42,6 +42,8 @@ final class BankLibrary {
         /// the day it went into the bank (bank.rs `paper_added`: its first sort, else the file's day), YYYY-MM-DD
         var added: String?
         var hidden: Bool { facts["hidden"]?.bool == true || facts["noQuestions"]?.bool == true || duplicate }
+        /// it as a row of the papers' table, and as its filters ask
+        let cells: BankPapers.Row
         var id: String { path }
         var isPdf: Bool { path.lowercased().hasSuffix(".pdf") }
 
@@ -70,6 +72,7 @@ final class BankLibrary {
             bookmark = v["bookmark"]?.string
             lastWritten = v["lastWritten"]?.string
             working = v["working"]?.bool ?? pinned
+            cells = BankPapers.Row(v)
         }
 
         /// The papers you're working on: pinned ones first, then the last written on (copies and hidden sheets left out).
@@ -211,6 +214,8 @@ final class BankLibrary {
     }
     /// The question the list was last at (scrolled back to when the list comes back).
     var lastAt: String?
+    /// The question he had gone on to when the board closed (BoardController+Run.swift): the question's page shows that one.
+    var movedTo: QuestionRun.Stop?
     /// Each list's questions as it last showed them, and what it asked for (filters, order, version): a list built again (the iPad,
     /// back from a board) shows them at once instead of reading them again first (Dec 2 2026: Back showed the top of the list, and
     /// the question about 8 s later).
@@ -583,15 +588,18 @@ struct BankFilter: Equatable, Hashable {
     var src = "", marks = "", or = ""
     /// the filters on Except: everything but what's picked ("unit|origin"; his Dec 14 "everything except these units")
     var not = ""
+    /// what only a view saved on the laptop sets here: the paper's syllabus, tests or practice, IB or not (each a chip to take off)
+    var syllabus = "", use = "", ibdp = ""
     var any: Bool { !"\(find)\(picked)".isEmpty }
     /// every pick list's value together (empty when nothing is picked but maybe the words)
-    var picked: String { "\(unit)\(type)\(command)\(mark)\(written)\(difficulty)\(origin)\(src)\(marks)\(level)\(paperNo)\(worked)\(gdc)\(pace)\(markedBefore)\(addedFrom)\(addedTo)" }
+    var picked: String { "\(unit)\(type)\(command)\(mark)\(written)\(difficulty)\(origin)\(src)\(marks)\(level)\(paperNo)\(worked)\(gdc)\(pace)\(markedBefore)\(addedFrom)\(addedTo)\(syllabus)\(use)\(ibdp)" }
     /// the filters set, by the key And / Or goes on (Source's places and single papers are one filter, Added's days one)
     var setKeys: [String] {
         [("unit", unit), ("type", type), ("command", command), ("mark", mark), ("written", written), ("difficulty", difficulty), ("origin", origin + src),
          ("marks", marks), ("level", level), ("paperNo", paperNo), ("worked", worked), ("gdc", gdc), ("pace", pace), ("markedBefore", markedBefore),
-         ("added", addedFrom + addedTo)].filter { !$0.1.isEmpty }.map(\.0)
+         ("added", addedFrom + addedTo)].filter { !$0.1.isEmpty }.map(\.0) + rare.map(\.key)
     }
+    private var rare: [(key: String, value: String)] { [(key: "syllabus", value: syllabus), (key: "use", value: use), (key: "ibdp", value: ibdp)].filter { !$0.value.isEmpty } }
     /// how many filters are set (And / Or shows from two)
     var setCount: Int { setKeys.count }
     /// the Or filters, Match any from before meaning every one
@@ -602,67 +610,30 @@ struct BankFilter: Equatable, Hashable {
                                        ("worked", worked), ("gdc", gdc), ("pace", pace), ("markedBefore", markedBefore),
                                        ("addedFrom", addedFrom), ("addedTo", addedTo), ("all", self.all), ("match", match),
                                        ("src", src), ("marks", marks), ("or", or), ("not", not)]
-        return all.filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
+        return (all + rare.map { ($0.key, $0.value) }).filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
     }
-}
 
-/// Finding papers, as the laptop's bank has it (Bank.tsx `keepPaper`): where each is from, what it is, a unit it covers, its level,
-/// whether it has a markscheme, its syllabus; and the words of its name.
-struct PaperFilter: Equatable, Hashable {
-    var find = "", origin = "", kind = "", unit = "", level = "", ms = "", era = ""
-    /// Added, Any / All per list and Match any, as BankFilter's
-    var added = "", addedFrom = "", addedTo = "", all = "", match = ""
-    /// single papers and exam papers as the source, and the Or filters (as BankFilter's)
-    var src = "", or = "", not = ""
-    var any: Bool { !(find + origin + src + kind + unit + level + ms + era + addedFrom + addedTo).isEmpty }
-    var setKeys: [String] {
-        [("origin", origin + src), ("kind", kind), ("unit", unit), ("level", level), ("ms", ms), ("era", era), ("added", addedFrom + addedTo)].filter { !$0.1.isEmpty }.map(\.0)
+    // MARK: a saved view (NexusCore BankViews)
+
+    /// each filter by the laptop's name for it
+    private static var named: [(String, WritableKeyPath<BankFilter, String>)] {
+        let first: [(String, WritableKeyPath<BankFilter, String>)] = [("find", \.find), ("unit", \.unit), ("type", \.type), ("command", \.command), ("mark", \.mark),
+                                                                      ("written", \.written), ("difficulty", \.difficulty), ("origin", \.origin), ("level", \.level)]
+        let then: [(String, WritableKeyPath<BankFilter, String>)] = [("paperNo", \.paperNo), ("syllabus", \.syllabus), ("use", \.use), ("worked", \.worked), ("gdc", \.gdc),
+                                                                     ("ibdp", \.ibdp), ("markedBefore", \.markedBefore), ("pace", \.pace), ("added", \.added)]
+        let last: [(String, WritableKeyPath<BankFilter, String>)] = [("addedFrom", \.addedFrom), ("addedTo", \.addedTo), ("all", \.all), ("match", \.match), ("src", \.src),
+                                                                     ("marks", \.marks), ("or", \.or), ("not", \.not)]
+        return first + then + last
     }
-    var setCount: Int { setKeys.count }
-    var orKeys: String { match == "any" ? setKeys.joined(separator: "|") : or }
-
-    /// a unit code and a code a paper covers are the same unit, or one is inside the other ("R3.2" and "R3.2.1")
-    static func sameUnit(_ u: String, _ c: String) -> Bool { c == u || c.hasPrefix(u + ".") || u.hasPrefix(c + ".") }
-
-    func keeps(_ p: BankLibrary.Paper, exam: [String: [String]] = [:]) -> Bool {
-        let f = find.trimmingCharacters(in: .whitespaces).lowercased()
-        if !f.isEmpty && !"\(p.title) \(p.whereOn ?? "") \(p.unit ?? "")".lowercased().contains(f) { return false }
-        // each list's choices joined by "|": a paper passes a list when it matches any of them (all of them on All), and the
-        // filters set when it passes all of them (any one on Match any), as the laptop's Bank.tsx `keepPaper`
-        let allOf = all.split(separator: "|").map(String.init)
-        var got: [(String, Bool)] = []
-        func list(_ k: String, _ v: String, _ ok: (String) -> Bool) {
-            guard !v.isEmpty else { return }
-            let picks = v.split(separator: "|").map(String.init)
-            got.append((k, allOf.contains(k) ? picks.allSatisfy(ok) : picks.contains(where: ok)))
-        }
-        if src.isEmpty {
-            list("origin", origin) { p.origin.contains($0) }
-        } else {
-            // the places picked or a single paper (p:) or exam paper (t:), any one
-            let picks = origin.split(separator: "|").map { "o:\($0)" } + src.split(separator: "|").map(String.init)
-            got.append(("origin", picks.contains { x in
-                if x.hasPrefix("o:") { return p.origin.contains(String(x.dropFirst(2))) }
-                if x.hasPrefix("p:") { return String(x.dropFirst(2)) == p.path }
-                return x.hasPrefix("t:") && (exam[x]?.contains(p.path) ?? false)
-            }))
-        }
-        list("kind", kind) { p.kind == $0 }
-        list("unit", unit) { u in p.covers.contains { Self.sameUnit(u, $0) } }
-        list("level", level) { (p.level ?? "").contains($0) }
-        list("ms", ms) { $0 == "with" ? p.markscheme != nil : p.markscheme == nil }
-        list("era", era) { $0 == "unknown" ? p.era == nil : p.era == $0 }
-        if !addedFrom.isEmpty || !addedTo.isEmpty {
-            let a = p.added ?? ""
-            got.append(("added", !a.isEmpty && (addedFrom.isEmpty || a >= addedFrom) && (addedTo.isEmpty || a <= addedTo)))
-        }
-        // every And filter must pass, and one of the Or ones (bank.rs `joined`)
-        // a filter on Except keeps what it would have left out
-        let nots = Set(not.split(separator: "|").map(String.init))
-        got = got.map { ($0.0, nots.contains($0.0) ? !$0.1 : $0.1) }
-        let ors = Set(orKeys.split(separator: "|").map(String.init))
-        let orGot = got.filter { ors.contains($0.0) }.map(\.1)
-        return got.filter { !ors.contains($0.0) }.allSatisfy(\.1) && (orGot.isEmpty || orGot.contains(true))
+    var forView: [String: String] {
+        var out: [String: String] = [:]
+        for (k, at) in Self.named { out[k] = self[keyPath: at] }
+        return out
+    }
+    static func ofView(_ v: [String: String]) -> BankFilter {
+        var f = BankFilter()
+        for (k, at) in named { f[keyPath: at] = v[k] ?? "" }
+        return f
     }
 }
 
@@ -691,15 +662,22 @@ struct BankRow: Identifiable, Equatable {
     var group: String?
     /// the day it went into the bank (marked on a board: that day; else its paper's), YYYY-MM-DD
     var added: String?
+    /// the marks given and what they were out of (bankScore), and whether it is a worked example (never in a set)
+    var got: Double?, of: Double?
+    var worked = false
+    /// it as a row of the Table look
+    let cells: BankTable.Row
     var id: String { paper + "#" + q }
 
     static func == (a: BankRow, b: BankRow) -> Bool {
         a.paper == b.paper && a.q == b.q && a.title == b.title && a.sort == b.sort && a.mark == b.mark && a.markedAt == b.markedAt
+            && a.got == b.got && a.of == b.of && a.worked == b.worked
             && a.written == b.written && a.strokes == b.strokes && a.place == b.place && a.pinned == b.pinned && a.bookmark == b.bookmark
             && a.from?.page == b.from?.page && a.from?.y == b.from?.y && a.to?.page == b.to?.page && a.to?.y == b.to?.y && a.group == b.group
     }
 
     init(_ v: JSONValue) {
+        cells = BankTable.Row(v)
         paper = v["paper"]?.string ?? ""
         q = v["q"]?.string ?? ""
         title = v["title"]?.string ?? ""
@@ -708,6 +686,9 @@ struct BankRow: Identifiable, Equatable {
         sort = .object(["topics", "type", "marks", "command", "difficulty", "sure", "by", "fixed", "label", "stem"].compactMap { k in v[k].map { (k, $0) } })
         mark = v["mark"]?.string
         markedAt = v["markedAt"]?.string
+        got = v["got"]?.number
+        of = v["of"]?.number
+        worked = v["worked"]?.bool ?? false
         written = v["written"]?.string ?? "none"
         strokes = Int(v["strokes"]?.number ?? 0)
         lastWritten = v["lastWritten"]?.string

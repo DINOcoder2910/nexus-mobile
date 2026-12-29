@@ -109,6 +109,7 @@ final class RoadmapTests: XCTestCase {
         let x = next.first { $0.id == "rq1" }!
         XCTAssertEqual(Roadmap.get(x, "answer"), "Yes, go")
         XCTAssertEqual(Roadmap.get(x, "answered"), "2026-12-06")
+        XCTAssertEqual(Roadmap.status(x), Roadmap.get(x, "owner") == nil ? "asked" : "building", "answered, it is the thread's again")
         XCTAssertEqual(Roadmap.answer(items, "rq1", "  ", today: "2026-12-06", now: nil), items, "nothing typed: nothing")
     }
 

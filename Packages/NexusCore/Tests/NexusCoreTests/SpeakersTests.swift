@@ -51,6 +51,68 @@ final class SpeakersTests: XCTestCase {
         XCTAssertEqual(Speakers.words(s.speakers[2]), "Bluetooth")
     }
 
+    func testWhatAllTheSpeakersPlay() throws {
+        var s = try Speakers.state(answer).get()
+        XCTAssertEqual(Speakers.allWords(s), "Spotify · Khruangbin - Maria También")
+        XCTAssertEqual(s.delay, 1.8, "a laptop that doesn't say has the usual one")
+        s.nowPlaying = ""
+        XCTAssertEqual(Speakers.allWords(s), "play Spotify")
+        s.app = ""
+        XCTAssertEqual(Speakers.allWords(s), "play everything on the laptop")
+        let all = answer.replacingOccurrences(of: "{\"app\":\"Spotify\",\"title\":\"Khruangbin - Maria También\"}", with: "{\"app\":\"All apps\",\"title\":\"\"}")
+        XCTAssertEqual(try Speakers.state(all).get().nowPlaying, "playing everything on the laptop")
+    }
+
+    func testTheAppsToPick() throws {
+        let s = try Speakers.state(answer).get()
+        let apps = try Speakers.apps("{\"result\":[{\"id\":\"chrome.exe\",\"name\":\"Google Chrome\",\"active\":true},{\"name\":\"no id\"}]}").get()
+        XCTAssertEqual(apps, [Speakers.App(id: "chrome.exe", name: "Google Chrome", active: true)])
+        XCTAssertEqual(Speakers.choices(apps, s).map(\.name), ["Spotify", "Google Chrome"], "the picked app is there though it is closed")
+        XCTAssertEqual(Speakers.apps("{\"error\":\"no\"}"), .failure(SpeakersError(words: "no")))
+    }
+
+    func testWhereTheAppPlays() throws {
+        var s = try Speakers.state(answer).get()
+        XCTAssertEqual(Speakers.whereWords(s), "")
+        s.appStatus = "parked"
+        XCTAssertEqual(Speakers.whereWords(s), "Spotify plays only on the speakers")
+        s.appStatus = "waiting"
+        XCTAssertTrue(Speakers.whereWords(s).contains("VB-CABLE"))
+        s.cable = true
+        XCTAssertEqual(Speakers.whereWords(s), "Moving Spotify to the speakers…")
+    }
+
+    func testBusyAndWrong() throws {
+        var s = try Speakers.state(answer).get()
+        XCTAssertTrue(s.busy, "one is trying again")
+        XCTAssertTrue(Speakers.wrong(s.speakers[1]))
+        s.speakers[1].status = "playing"
+        XCTAssertFalse(s.busy)
+        XCTAssertFalse(Speakers.wrong(s.speakers[1]), "it plays: its last error is over")
+        s.scanning = true
+        XCTAssertTrue(s.busy)
+    }
+
+    func testTheSliderKeepsAComfortableWidth() {
+        XCTAssertEqual(Speakers.sliderWidth(column: 500), 180)
+        XCTAssertEqual(Speakers.sliderWidth(column: 320), 144)
+        XCTAssertEqual(Speakers.sliderWidth(column: 296), 120)
+        XCTAssertNil(Speakers.sliderWidth(column: 280), "it goes under the name")
+        XCTAssertNil(Speakers.sliderWidth(column: 500, large: true), "large type needs the line for the name")
+    }
+
+    func testStudyMusicsLine() throws {
+        let speakers = try Speakers.state(answer).get().speakers
+        var m = Speakers.Study()
+        XCTAssertEqual(Speakers.studyLine(m, of: speakers), "starts with a study timer")
+        m.speakers = ["Study Room"]
+        XCTAssertEqual(Speakers.studyLine(m, of: speakers), "with a study timer, on Study Room")
+        m.speakers = speakers.map(\.name)
+        XCTAssertEqual(Speakers.studyLine(m, of: speakers), "with a study timer, on every speaker")
+        m.error = "Spotify isn't open"
+        XCTAssertEqual(Speakers.studyLine(m, of: speakers), "Last time: Spotify isn't open")
+    }
+
     /// Dec 22: which speakers study music plays on, picked here as on the laptop
     func testStudyMusicsSpeakers() throws {
         let speakers = try Speakers.state(answer).get().speakers

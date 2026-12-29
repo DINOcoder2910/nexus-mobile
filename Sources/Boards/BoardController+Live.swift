@@ -60,13 +60,16 @@ extension BoardController {
     /// Pencil down on the canvas: the laptop shows that this iPad is drawing here.
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         LivePresence.shared.tell(board: path, what: "drawing")
+        sourceRest()
         quickRing.writing(true)
+        focusPen(down: true)
     }
 
     /// Pencil up: the quick ring comes back a moment later.
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         pencilUpAt = CACurrentMediaTime()
         quickRing.writing(false)
+        focusPen(down: false)
     }
 
     /// Typing in a block (the block editor calls this on each change): the laptop shows "Typing on the iPad" on it.
@@ -193,13 +196,20 @@ extension BoardController {
 
     /// After a save that merged the laptop's work: its strokes onto the canvas, its words into the blocks.
     func afterReconcile(_ r: LiveBoard.Reconciled) {
+        let held = ledger.heldBack
         if !r.mergedTiles.isEmpty {
             shifting = true
             canvas.drawing = ledger.drawing(content.strokes, offset: offset)
+            sections.inkKey = nil
             strokeCount = canvas.drawing.strokes.count
             shifting = false
         }
         if !r.mergedTiles.isEmpty || !r.mergedTexts.isEmpty || !r.drafts.isEmpty { rebuildItems(); paintPresence() }
+        if ledger.heldBack != held {
+            // the laptop opened or shut a fold: the Undo steps from before have the ink as it was then, without what was hidden
+            canvas.undoManager?.removeAllActions()
+            inkTrail = []
+        }
         if let d = r.drafts.first {
             tell("The same lines of a block changed on \(d.replacingOccurrences(of: "From ", with: "").components(separatedBy: " ").dropLast().joined(separator: " ")) at the same time. Yours stay; theirs are kept as the draft \"\(d)\".")
         }

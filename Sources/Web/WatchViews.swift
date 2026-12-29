@@ -121,7 +121,8 @@ struct NextEpisodeCard: View {
         .kitSurface(Kit.paper)
         .shadow(color: .black.opacity(0.18), radius: 14, y: 4)
         .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        // (on the left: Capture's + and the feedback button stand in the right corner, and Stay was under them; Dec 26 2026)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     }
 }
 

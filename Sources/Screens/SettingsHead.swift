@@ -54,7 +54,7 @@ enum SettingsFacts {
         }
     }
 
-    /// `-NexusTestSettings needs|well` (UITests/SettingsLookTests): made-up facts, since a simulator can't be offline for two days.
+    /// `-NexusTestSettings needs|well|stopped` (UITests/SettingsLookTests): made-up facts, since a simulator can't be offline for two days.
     private static let seeded: SettingsNeeds.Facts? = {
         let args: [String] = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-NexusTestSettings"), i + 1 < args.count else { return nil }
@@ -72,64 +72,154 @@ enum SettingsFacts {
             f.conflicts = 2
             f.hasKey = false
         }
+        // (the sections that say their own need first)
+        if args[i + 1] == "stopped" {
+            f.calendars = .refused
+            f.sync = .problem("The hub has no room left.")
+        }
         return f
     }()
 }
 
-/// The top of Settings: how things stand in one line, then each thing that needs him with its press.
-struct SettingsHead: View {
-    let needs: [SettingsNeeds.Need]
-    let line: String
-    /// how many show before "Show all"
-    let most: Int
-    /// a section opens beside the list (`open`), not as a page
-    let wide: Bool
-    let open: (String) -> Void
-    @State private var all = false
+/// The facts, from any part of Settings: the list, Needs you, and a section that says its own need first.
+struct SettingsLook: DynamicProperty {
+    @Environment(NexusStore.self) private var store
+    @Environment(SyncService.self) private var sync
+    @Environment(CalendarStore.self) private var cal
+    @Environment(ReminderCenter.self) private var reminders
 
-    var body: some View {
-        // (one more than fits shows as itself: "Show 1 more" takes the same room)
-        let shown = all || needs.count <= most + 1 ? needs : Array(needs.prefix(most))
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Circle().fill(tone).frame(width: 9, height: 9).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
-                    .accessibilityHidden(true)
-                Text(line).font(.nx(needs.isEmpty ? .title3 : .title2, .semibold)).foregroundStyle(Kit.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("settings-line")
-            }
-            .padding(.bottom, needs.isEmpty ? 4 : 10)
-            ForEach(shown) { n in
-                Rectangle().fill(Kit.line).frame(height: 1)
-                SettingsNeedRow(need: n, wide: wide, open: open)
-            }
-            if shown.count < needs.count {
-                Rectangle().fill(Kit.line).frame(height: 1)
-                Button { withAnimation(Kit.snap) { all = true } } label: {
-                    Text("Show \(needs.count - shown.count) more").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("settings-needs-more")
-            }
-            if !needs.isEmpty { Rectangle().fill(Kit.line).frame(height: 1) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    @MainActor func facts(clashes: Int? = nil) -> SettingsNeeds.Facts {
+        SettingsFacts.now(store: store, sync: sync, calendar: cal, reminders: reminders, clashes: clashes)
     }
 
-    private var tone: Color {
-        if needs.isEmpty { return Theme.planned }
-        return needs.contains(where: \.bad) ? Theme.late : Theme.soon
+    @MainActor func first(on section: String) -> [SettingsNeeds.Need] {
+        let f = facts()
+        return SettingsNeeds.first(on: section, f, needs: SettingsNeeds.needs(f, now: Date()))
     }
 }
 
-/// One thing that needs him: what it is, why it matters, and the press.
+/// An open page's name and, under it, where it shows or what it is for.
+struct SettingsTitle: View {
+    let name: String
+    let about: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("settings-title")
+            if let about {
+                Text(about).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    .accessibilityIdentifier("settings-about-line")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct SettingsTitledKey: EnvironmentKey { static let defaultValue: String? = nil }
+
+extension EnvironmentValues {
+    /// the section whose name stands as the page's title
+    var settingsTitled: String? {
+        get { self[SettingsTitledKey.self] }
+        set { self[SettingsTitledKey.self] = newValue }
+    }
+}
+
+/// A section's own heading: left out under the page's title, which says it already; there when sections stand together (Find).
+struct SettingsHeading: View {
+    let name: String
+    let key: String
+    @Environment(\.settingsTitled) private var titled
+
+    init(_ name: String, key: String) { self.name = name; self.key = key }
+
+    var body: some View {
+        if titled != key { Text(name) }
+    }
+}
+
+/// Needs you: each thing with its press. When the last one is met while he is here, it says that all is well.
+struct SettingsNeedsList: View {
+    let needs: [SettingsNeeds.Need]
+    let line: String
+    /// a section opens beside the list (`open`), not as a page
+    let wide: Bool
+    let open: (String) -> Void
+    @Environment(\.space) private var space
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: space.partGap / 2) {
+                SettingsTitle(name: "Needs you", about: needs.isEmpty ? nil : "Each with the press that fixes it.")
+                    .padding(.bottom, space.partGap / 2)
+                ForEach(needs) { SettingsNeedRow(need: $0, wide: wide, open: open) }
+                if needs.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: "checkmark.circle").foregroundStyle(Theme.planned).accessibilityHidden(true)
+                        Text(line).foregroundStyle(Kit.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("settings-line")
+                    }
+                    .font(.nx(.body))
+                }
+            }
+            // (a form's words start 20 points into its row, 40 in all: beside the list the title stays put from page to page. Not a form
+            // itself: a row there takes every link in it for its own)
+            .frame(maxWidth: 820)
+            .padding(.horizontal, wide ? 40 : space.colPad).padding(.vertical, space.partGap)
+            .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("settings-needs")
+    }
+}
+
+/// Needs you on a page of its own (the iPhone, a narrow window). It reads the facts itself, so a need met while it is open goes.
+struct SettingsNeedsPage: View {
+    @State var clashes: Int?
+    private let look = SettingsLook()
+
+    var body: some View {
+        let facts = look.facts(clashes: clashes)
+        let needs = SettingsNeeds.needs(facts, now: Date())
+        SettingsNeedsList(needs: needs, line: SettingsNeeds.line(facts, needs: needs), wide: false) { _ in }
+            .background(Kit.page)
+            .navigationTitle("Needs you")
+            .navigationBarTitleDisplayMode(.inline)
+            .titleOnScroll("Needs you")
+            .task { clashes = ShortcutConflicts.errorCount(ShortcutConflicts.compute(ShortcutCenter.shared.ipad)) }
+    }
+}
+
+/// The needs a section's page says before its settings (which: SettingsNeeds.first).
+struct SettingsNeedsHere: View {
+    let section: String
+    private let look = SettingsLook()
+
+    init(_ section: String) { self.section = section }
+
+    var body: some View {
+        let needs = look.first(on: section)
+        if !needs.isEmpty {
+            Section {
+                ForEach(needs) { SettingsNeedRow(need: $0, wide: true, here: true) { _ in } }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+        }
+    }
+}
+
+/// One thing that needs him, on a soft card: what it is, why it matters, and the press.
 struct SettingsNeedRow: View {
     let need: SettingsNeeds.Need
     let wide: Bool
+    /// on its section's own page: a press that would only open that page is left out
+    var here = false
     let open: (String) -> Void
+    @Environment(\.space) private var space
     @Environment(SyncService.self) private var sync
     @Environment(CalendarStore.self) private var cal
     @Environment(\.openURL) private var openURL
@@ -141,8 +231,7 @@ struct SettingsNeedRow: View {
         let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         layout {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Circle().fill(need.bad ? Theme.late : Theme.soon).frame(width: 7, height: 7)
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 2 }
+                Image(systemName: "exclamationmark.triangle").font(.nx(.subheadline)).foregroundStyle(need.bad ? Theme.late : Theme.soon)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(need.text).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
@@ -153,11 +242,12 @@ struct SettingsNeedRow: View {
                 .accessibilityIdentifier("settings-need-" + need.id)
             }
             if !big { Spacer(minLength: 0) }
-            press
+            if !(here && need.press == .page) { press }
         }
-        .padding(.vertical, 10)
-        .frame(minHeight: 60)
+        .padding(.horizontal, space.colPad).padding(.vertical, 10)
+        .frame(minHeight: space.row2)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Kit.warnWash, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
         .sheet(isPresented: $addingKey) {
             ClaudeKeyForm { addingKey = false }
                 .padding(24)
@@ -197,15 +287,21 @@ struct SettingsNeedRow: View {
     }
 }
 
-/// The sections in their groups. With `pick` a press chooses one (the list beside the section); without it each row opens a page.
+/// Needs you while something does, then the sections in their groups. With `pick` a press chooses one (the list beside the section); without it each row opens a page.
 struct SettingsList: View {
     let groups: [SettingsGroups.Group]
     let marks: [String: SettingsNeeds.Mark]
+    /// how many things need him; none, no row
+    let needs: Int
+    /// for the page Needs you opens (counted by SettingsView)
+    var clashes: Int?
     let open: String?
     let pick: ((String) -> Void)?
+    @Environment(\.space) private var space
 
     var body: some View {
-        VStack(alignment: .leading, spacing: pick == nil ? 26 : 18) {
+        VStack(alignment: .leading, spacing: space.partGap) {
+            if needs > 0 { needsRow }
             ForEach(groups) { g in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(g.name).font(.nx(pick == nil ? .headline : .footnote, pick == nil ? .semibold : .medium))
@@ -223,6 +319,26 @@ struct SettingsList: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var needsRow: some View {
+        Group {
+            if let pick {
+                Button { pick(SettingsGroups.needsYou) } label: { needsLabel }
+            } else {
+                NavigationLink { SettingsNeedsPage(clashes: clashes) } label: { needsLabel }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Needs you")
+        .accessibilityValue("\(needs)")
+        .accessibilityAddTraits(open == SettingsGroups.needsYou ? .isSelected : [])
+        .accessibilityIdentifier("settings-section-" + SettingsGroups.needsYou)
+    }
+
+    private var needsLabel: some View {
+        SettingsRowLabel(name: "Needs you", icon: "exclamationmark.triangle", mark: .init("\(needs)", needs: true), leaves: pick == nil,
+                         on: open == SettingsGroups.needsYou, list: pick != nil)
     }
 
     private func row(_ key: String) -> some View {
@@ -284,6 +400,7 @@ struct SettingsRowLabel: View {
     let on: Bool
     /// in the list beside a section (tighter, washed when it is the open one)
     let list: Bool
+    @Environment(\.space) private var space
 
     var body: some View {
         HStack(spacing: 12) {
@@ -300,7 +417,7 @@ struct SettingsRowLabel: View {
             }
         }
         .padding(.horizontal, list ? 12 : 0).padding(.vertical, 6)
-        .frame(minHeight: list ? 44 : 52)
+        .frame(minHeight: space.row)
         .background(on ? Kit.selected : Color.clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
         .contentShape(Rectangle())
     }
@@ -311,10 +428,7 @@ struct SettingsRowLabel: View {
 
     @ViewBuilder private var word: some View {
         if let mark {
-            HStack(spacing: 6) {
-                if mark.needs { Circle().fill(Theme.soon).frame(width: 6, height: 6) }
-                Text(mark.word).font(.nx(list ? .footnote : .subheadline)).foregroundStyle(mark.needs ? Theme.soon : Kit.muted).lineLimit(1)
-            }
+            Text(mark.word).font(.nx(list ? .footnote : .subheadline)).foregroundStyle(mark.needs ? Theme.soon : Kit.muted).lineLimit(1)
         }
     }
 }

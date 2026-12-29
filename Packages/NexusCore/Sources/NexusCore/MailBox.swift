@@ -74,6 +74,7 @@ public enum MailBox {
         if s.outbox > 0 { v.append(ViewItem(id: "outbox", label: "Scheduled", icon: "calendar.badge.clock", count: s.outbox, duet: false)) }
         v.append(ViewItem(id: "drafts", label: "Drafts", icon: "pencil", count: 0, duet: false))
         v.append(ViewItem(id: "sent", label: "Sent", icon: "paperplane", count: 0, duet: false))
+        v.append(ViewItem(id: "all", label: "All mail", icon: "archivebox", count: 0, duet: false))
         v.append(ViewItem(id: "people", label: "People", icon: "person.2", count: 0, duet: false))
         let duetIds = Set(s.duetLabels.map(\.id))
         for l in s.labels {
@@ -273,6 +274,9 @@ public enum MailBox {
         public var remind: Double? = nil
         /// files going with it (round 7 on the laptop)
         public var files: [File] = []
+        /// the project whose own mailbox it goes from (Queries; empty: his Gmail), and that mailbox's address, for showing
+        public var box = ""
+        public var from = ""
         public init(kind: Kind) { self.kind = kind }
         public var args: JSONValue {
             var o: [(String, JSONValue)] = [("to", .string(to)), ("cc", .string(cc)), ("subject", .string(subject)), ("body", .string(body))]
@@ -282,6 +286,7 @@ public enum MailBox {
             if !references.isEmpty { o.append(("references", .string(references))) }
             if !draftId.isEmpty { o.append(("draftId", .string(draftId))) }
             if let r = remind { o.append(("remind", .number(r))) }
+            if !box.isEmpty { o.append(("box", .string(box))) }
             if !files.isEmpty {
                 o.append(("files", .array(files.map { .object([("name", .string($0.name)), ("type", .string($0.type)), ("data", .string($0.data))]) })))
             }
