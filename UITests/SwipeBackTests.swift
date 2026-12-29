@@ -11,7 +11,7 @@ class SwipeBackTests: XCTestCase {
         try XCTSkipIf((UIDevice.current.userInterfaceIdiom == .phone) != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = false
         XCUIDevice.shared.orientation = Self.forPhone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestDark"]
+        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestDark", "-NexusTestNavTrace"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
@@ -43,7 +43,15 @@ class SwipeBackTests: XCTestCase {
     }
 
     func waitFor(_ e: XCUIElement, _ why: String) {
-        XCTAssertTrue(e.waitForExistence(timeout: 12), why)
+        if e.waitForExistence(timeout: 12) { return }
+        trace()
+        XCTFail(why)
+    }
+
+    /// The screens the app noted and whose each touch on the edge was, for a failure's why.
+    func trace() {
+        let t = el("nav-trace")
+        print("UISTEP trace: " + (t.exists ? t.label : "(none)"))
     }
 
     func openBoard() {
@@ -83,7 +91,9 @@ final class SwipeBackPhoneTests: SwipeBackTests {
 
     func waitTab(_ name: String, _ why: String) {
         let e = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: tab(name))
-        XCTAssertEqual(XCTWaiter().wait(for: [e], timeout: 12), .completed, why)
+        if XCTWaiter().wait(for: [e], timeout: 12) == .completed { return }
+        trace()
+        XCTFail(why)
     }
 
     func testAcrossTheTabs() throws {
