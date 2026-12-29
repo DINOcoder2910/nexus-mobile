@@ -151,8 +151,10 @@ struct WalletSheetReader {
     private let layout: WalletLayout
     private let whole: String
     private let codes: Int
+    private let coded: [WalletForm]
 
-    init?(_ sheet: WalletSheet, today: String) {
+    /// `coded`: the flights in the page's codes. Many passes print a time and no day, and the code has the day.
+    init?(_ sheet: WalletSheet, coded: [WalletForm] = [], today: String) {
         guard var l = WalletLayout(sheet.words) else { return nil }
         var f = WalletFinds(today: today)
         l.read(into: &f)
@@ -160,6 +162,7 @@ struct WalletSheetReader {
         finds = f
         whole = l.rows.map { $0.map(\.text).joined(separator: "  ") }.joined(separator: "\n")
         codes = sheet.codes.count
+        self.coded = coded
         lookForRoutes()
         lookForNumbers()
         lookForDays()
@@ -381,7 +384,7 @@ struct WalletSheetReader {
         }
         let day = one(.day, shared: true)
         var times = WalletJourneyTimes()
-        times.day = day?.value
+        times.day = day?.value ?? codedDay(f)
         times.leaves = (one(.start, shared: !legs) ?? (type != "flight" || finds.has(.boards) ? one(.time, shared: !legs) : nil))?.value
         times.boards = one(.boards, shared: !legs)?.value
         times.lands = one(.end, shared: !legs)?.value
@@ -390,6 +393,18 @@ struct WalletSheetReader {
         times.fill(&f)
         if day?.unsure == true || (heads.count > 1 && legs && finds.of(.day).count == 1), !f["start"].isEmpty { f.unsure.insert("start") }
         return f
+    }
+
+    /// The day the code gives this same flight; nil for another one, or where the codes have it on two days.
+    private func codedDay(_ f: WalletForm) -> String? {
+        guard f["type"] == "flight" else { return nil }
+        let n = WalletPlain.number(f["carrier"], f["line"])
+        func isIt(_ c: WalletForm) -> Bool {
+            if WalletPlain.number(c["carrier"], c["line"]) == n { return true }
+            return n.isEmpty && !f["from"].isEmpty && f["from"] == c["from"] && f["to"] == c["to"]
+        }
+        let days = Set(coded.filter(isIt).compactMap { WalletTimes.day($0["start"]) })
+        return days.count == 1 ? days.first : nil
     }
 
     // MARK: stays and events

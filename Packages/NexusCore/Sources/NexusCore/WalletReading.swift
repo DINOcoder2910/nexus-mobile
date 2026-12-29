@@ -66,7 +66,7 @@ extension WalletReading {
             for i in legs.indices { WalletAirports.fill(&legs[i]) }
             fromCodes += legs
         }
-        let read = WalletSheetReader(WalletSheet(words: s.words, codes: codes), today: today)?.forms ?? []
+        let read = WalletSheetReader(WalletSheet(words: s.words, codes: codes), coded: fromCodes, today: today)?.forms ?? []
         if fromCodes.isEmpty { return kept(others, in: read) }
 
         var out = fromCodes

@@ -146,6 +146,8 @@ class WalletAddTests: XCTestCase {
         inSheet(e, "no box for \(field)")
         XCTAssertEqual(e.value as? String, want, field)
     }
+    /// what the words after a reading say wasn't there
+    private func missing(_ note: String) -> String { note.range(of: "Not found").map { String(note[$0.upperBound...]) } ?? "" }
     /// after Camera or Files: the words that say what was read
     private func read(_ button: String) -> String {
         press(button, "no \(button)")
@@ -160,6 +162,7 @@ class WalletAddTests: XCTestCase {
         start("pass")
         let note = read("wallet-add-camera")
         XCTAssertTrue(note.contains("Filled in"), "it wasn't read: \(note)")
+        XCTAssertFalse(missing(note).contains("time"), "it shows when it leaves: \(note)")
         XCTAssertTrue(el("wallet-add-shot-photo").exists, "the photo isn't in the form")
         XCTAssertTrue(el("wallet-add-already").waitForExistence(timeout: 5), "it doesn't know the pass is there already")
         shot("pass-read-dark")
@@ -204,6 +207,7 @@ class WalletAddTests: XCTestCase {
         start("pass")
         let note = read("wallet-add-files")
         XCTAssertTrue(note.contains("2 passes"), "not two: \(note)")
+        XCTAssertFalse(missing(note).contains("time"), "both show when they leave: \(note)")
         XCTAssertTrue(el("wallet-add-legs").exists, "nothing to change between them")
         shot("pass-two-dark")
         holds("seat", "31A")

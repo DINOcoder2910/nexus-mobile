@@ -40,6 +40,21 @@ final class WalletReadingTests: XCTestCase {
 
     // MARK: flights
 
+    /// The day is in the code alone, the times in the words alone, as on many paper passes (the drawn pass of the UI tests).
+    func testTimesOfAPassThatPrintsNoDay() {
+        func pass(_ number: String) -> WalletSheet {
+            page([("BOARDING PASS", 0.05, 0.06), ("SAMPLE/SOMEONE", 0.05, 0.14), ("DEL", 0.05, 0.25), ("HND", 0.28, 0.25),
+                  ("FLIGHT", 0.05, 0.42), ("SEAT", 0.23, 0.42), ("GATE", 0.40, 0.42), (number, 0.05, 0.47), ("24A", 0.23, 0.47), ("14", 0.40, 0.47),
+                  ("BOARDING", 0.05, 0.59), ("DEPARTURE", 0.23, 0.59), ("20:55", 0.05, 0.64), ("21:40", 0.23, 0.64)],
+                 codes: [code(legs: [("DEL", "HND", "0412", 363, "024A")])], height: 0.03)
+        }
+        let f = read(pass("NX 412"))
+        XCTAssertEqual(f.count, 1)
+        check(f.first, ["start": "2026-12-29T21:40", "boards": "20:55", "gate": "14", "seat": "24A"])
+        // (another flight's times are not this one's)
+        XCTAssertFalse(read(pass("NX 999")).contains { $0["line"] == "999" && !$0["start"].isEmpty })
+    }
+
     func testABoardingPassWithItsLabelsAboveTheirValues() {
         let f = read(page(boardingPass))
         XCTAssertEqual(f.count, 1)
