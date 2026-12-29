@@ -61,7 +61,7 @@ struct SayItSheet: View {
                 if let k = kept {
                     Section {
                         Label(k.line, systemImage: "lock").accessibilityIdentifier("sayit-wallet")
-                        if undone == nil {
+                        if undone == nil && !k.added.isEmpty {
                             Button { takeOut(k.added) } label: { Label("Undo", systemImage: "arrow.uturn.backward") }.accessibilityIdentifier("sayit-wallet-undo")
                         } else if let undone { Text(undone).font(.nx(.callout)).foregroundStyle(Kit.muted) }
                     }

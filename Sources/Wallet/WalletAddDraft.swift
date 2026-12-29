@@ -190,6 +190,9 @@ final class WalletDraft {
 
     enum Saved { case done, sealed([WalletModel.Added]), failed }
 
+    /// All that `save` made new, for an Undo; a pass it brought up to date isn't in it.
+    private(set) var added: [WalletModel.Added] = []
+
     func save() async -> Saved {
         if let w = wrong { problem = w; return .failed }
         let model = WalletModel.shared
@@ -216,6 +219,7 @@ final class WalletDraft {
                 }
             } else {
                 guard let a = await model.add(kind, f.fields, photos: pictures(mine, in: nil)) else { return failed() }
+                added.append(a)
                 if case .drop = a { sealed.append(a) }
             }
             // (what is in already isn't added twice when a later one fails)

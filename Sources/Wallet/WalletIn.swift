@@ -30,18 +30,30 @@ enum WalletIn {
         default: break
         }
         guard let (found, extra) = await look(said: said, things: things) else { return .failed("There was nothing in it the Wallet can keep.") }
+        // each through the form's own saving: it brings a pass that is there already up to date, and names the pictures
         var added: [WalletModel.Added] = []
-        for (i, f) in (found.forms + extra).enumerated() {
-            // (the words' own item has no picture)
-            let shots = i < found.forms.count ? found.shots.filter { $0.form == i }.map(\.picture) : []
-            if let a = await model.add(f.kind, f.fields, photos: shots) { added.append(a); continue }
-            let why = model.problem ?? "The Wallet couldn’t take it."
+        for one in [found] + extra.map({ WalletPasses(kind: $0.kind, forms: [$0], shots: [], note: nil) }) {
+            let draft = WalletDraft(found: settled(one))
+            let r = await draft.save()
+            added += draft.added
+            guard case .failed = r else { continue }
             // all of it or none, so trying again adds nothing twice
             for a in added { _ = await model.undo(a) }
             model.problem = nil
-            return .failed(why)
+            return .failed(draft.problem ?? "The Wallet couldn’t take it.")
         }
-        return .kept(added, words(found.forms + extra, original: original))
+        return .kept(added, words(found.forms + extra, new: added.count, original: original))
+    }
+
+    /// Nobody looks at the form before this is saved: a time read with doubt is left out (its day stays), and so is an end that can't be.
+    private static func settled(_ p: WalletPasses) -> WalletPasses {
+        var p = p
+        guard p.kind == "pass" else { return p }
+        for i in p.forms.indices {
+            for n in p.forms[i].unsure { p.forms[i][n] = WalletTimes.day(p.forms[i][n]) ?? "" }
+            if p.forms[i].problem != nil { for n in ["end", "zone_end", "boards"] { p.forms[i][n] = "" } }
+        }
+        return p
     }
 
     /// What was shared, filled in for him to check and save. nil: nothing the Wallet can keep.
@@ -72,7 +84,7 @@ enum WalletIn {
 
     /// A .pkpass is for the Wallet and nothing else.
     nonisolated static func isPass(name: String, type: String?) -> Bool {
-        (name as NSString).pathExtension.lowercased() == "pkpass" || type == "com.apple.pkpass"
+        ["pkpass", "pkpasses"].contains((name as NSString).pathExtension.lowercased()) || type?.hasPrefix("com.apple.pkpass") == true
     }
 
     // MARK: what it is
@@ -86,6 +98,8 @@ enum WalletIn {
             if own.kind == "note", own["hidden"].isEmpty, pass.forms[0]["note"].isEmpty { pass.forms[0]["note"] = said; return (pass, []) }
             return (pass, [own])
         }
+        // (a pass that can't be read shows nothing: it isn't kept as if it did)
+        if things.contains(where: { isPass(name: $0.name, type: $0.type) }) { return nil }
         let read = await Task.detached(priority: .userInitiated) { () -> (shots: [WalletShot], seen: [String]) in
             var shots: [WalletShot] = [], seen: [String] = []
             var photos = 0, files = 0
@@ -125,9 +139,11 @@ enum WalletIn {
         return (r.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     }
 
-    private static func words(_ forms: [WalletForm], original: Bool) -> String {
+    private static func words(_ forms: [WalletForm], new: Int, original: Bool) -> String {
         let what = forms.count == 1 ? WalletAddSheet.named(forms[0].kind) : "\(forms.count) things"
-        return "In the Wallet: \(what)." + (original ? " The original picture is still where it was." : "")
+        var out = new == 0 ? "The Wallet had it already. It is up to date now." : "In the Wallet: \(what)."
+        if forms.contains(where: { !$0.unsure.isEmpty }) { out += " Check its day and time there." }
+        return out + (original ? " The original picture is still where it was." : "")
     }
 }
 
@@ -165,6 +181,8 @@ extension NexusStore.Toast {
     /// `line` says what kind of thing went in, never what is in it.
     @MainActor static func wallet(_ line: String, _ added: [WalletModel.Added], _ store: NexusStore) -> NexusStore.Toast {
         var t = NexusStore.Toast(message: line)
+        // (nothing new to take out where a pass was only brought up to date)
+        if added.isEmpty { return t }
         t.action = .init(label: "Undo", testId: "toast-wallet-undo") {
             Task { @MainActor in if let why = await WalletIn.takeBack(added) { store.problem = why } }
         }
