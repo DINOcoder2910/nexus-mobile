@@ -223,7 +223,7 @@ struct PhoneBrowserBar<More: View>: View {
     private func round(_ sign: String) -> some View {
         Image(systemName: sign).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
             .frame(width: side, height: side)
-            .glassLayer(Circle(), solid: Kit.rests)
+            .barGlass(Circle())
             .contentShape(Circle())
     }
 
@@ -270,7 +270,7 @@ struct PhoneBrowserBar<More: View>: View {
         }
         .overlay(alignment: .bottomLeading) { PhoneProgress(model: model) }
         .clipShape(Capsule())
-        .glassLayer(Capsule(), solid: Kit.rests)
+        .barGlass(Capsule())
         .highPriorityGesture(
             DragGesture(minimumDistance: 16)
                 .updating($drag) { v, d, _ in d = abs(v.translation.width) > abs(v.translation.height) ? v.translation.width : 0 }
@@ -295,7 +295,7 @@ struct PhoneBrowserBar<More: View>: View {
         Button { tabs.bar.whole() } label: {
             Text(WebLists.site(model.address)).font(.nx(.footnote)).foregroundStyle(Kit.ink).lineLimit(1).truncationMode(.middle)
                 .padding(.horizontal, 14).frame(height: 30)
-                .glassLayer(Capsule(), solid: Kit.rests)
+                .barGlass(Capsule())
                 .frame(maxWidth: 240, minHeight: 44, alignment: .bottom)
                 .contentShape(Rectangle())
         }
@@ -322,7 +322,7 @@ struct PhoneBrowserBar<More: View>: View {
                 .padding(2)
                 .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Kit.ink, lineWidth: 1.8) }
                 .frame(width: side, height: side)
-                .glassLayer(Circle(), solid: Kit.rests)
+                .barGlass(Circle())
                 .contentShape(Circle())
         } primaryAction: {
             tabs.photograph()
@@ -457,7 +457,7 @@ struct PhoneAddress: View {
             .overlay { Capsule().strokeBorder(Theme.accent, lineWidth: 1).allowsHitTesting(false) }
             Button(action: close) {
                 Text("Cancel").font(.nx(.callout)).foregroundStyle(Kit.ink).fixedSize().padding(.horizontal, 16).frame(height: side)
-                    .glassLayer(Capsule(), solid: Kit.rests).contentShape(Capsule())
+                    .barGlass(Capsule()).contentShape(Capsule())
             }
             .accessibilityIdentifier("browser-address-cancel")
         }
@@ -486,5 +486,13 @@ struct PhoneAddress: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+private extension View {
+    /// Glass with most of the bar's own colour in it: over a white page in dark mode bare glass went grey and its white signs were
+    /// hard to read.
+    func barGlass<S: InsettableShape>(_ shape: S) -> some View {
+        background(Kit.rests.opacity(0.82), in: shape).glassLayer(shape, solid: Kit.rests)
     }
 }

@@ -26,7 +26,7 @@ final class BrowserBarPhoneTests: XCTestCase {
     }
     /// the address holds `words` (its value is the whole address)
     private func at(_ words: String, _ why: String, line: UInt = #line) {
-        XCTAssertTrue(holds("value CONTAINS %@", words, el("browser-address")), "\(why): \(el("browser-address").value as? String ?? "")", line: line)
+        XCTAssertTrue(holds("value CONTAINS %@", words, el("browser-address"), 25), "\(why): \(el("browser-address").value as? String ?? "")", line: line)
     }
     private func count(_ n: Int, line: UInt = #line) {
         XCTAssertTrue(holds("value == %@", "\(n)", el("browser-tabs")), "not \(n) tabs: \(el("browser-tabs").value as? String ?? "")", line: line)
