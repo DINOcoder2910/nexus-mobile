@@ -13,7 +13,8 @@ extension BrowserPage {
                     Text(Self.dateWords(store.today)).font(.nx(.title, .semibold)).foregroundStyle(Kit.ink)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("browser-date")
-                    StartSearch { model.go($0) }
+                    // (on the iPhone the bar at the foot is the search box)
+                    if !Device.isPhone { StartSearch { model.go($0) } }
                     spaceRow
                 }
                 sites

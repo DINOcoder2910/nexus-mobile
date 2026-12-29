@@ -57,6 +57,14 @@ enum ClaudeHands {
     // MARK: the Browser's tabs
 
     static func webTabs() -> String {
+        if Device.isPhone {
+            let tabs = PhoneWebTabs.shared
+            let lines: [String] = tabs.ids.compactMap { id in
+                guard let m = BrowserModel.peek(id), !m.showStart, !m.address.isEmpty else { return nil }
+                return "\(NavTabs.number(id)): \(m.title.isEmpty ? m.address : m.title), \(m.address)\(id == tabs.active ? " (in front)" : "")"
+            }
+            return lines.isEmpty ? "No web page is open." : lines.joined(separator: "\n")
+        }
         guard hasTabs, let tabs = NavTabs.front else {
             let m = BrowserModel.shared
             return m.showStart || m.address.isEmpty ? "No web page is open." : "Open in the Browser: \(m.title), \(m.address)"

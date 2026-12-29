@@ -1685,7 +1685,7 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) { if !PhoneSideways.on(tall) { phoneAdd(which, path.wrappedValue).padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84)) } }
         .overlay(alignment: .bottomLeading) { phonePills(which, path.wrappedValue) }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() }.padding(.bottom, path.wrappedValue.last == .browser ? PhoneBrowser.barRoom : 0) }
     }
 
     /// The floating +: one button that opens the Capture box, on every screen with nothing of its own at the foot.
@@ -1695,7 +1695,7 @@ struct RootView: View {
         // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
         // Go's own first screen has Capture and Photo as big buttons, so no + there either
         let goRoot = which == .go && path.isEmpty
-        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .settings && path.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
+        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .browser && path.last != .settings && path.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
             // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
             // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
             Button { addFrom(which, path.last) } label: {
@@ -1728,7 +1728,8 @@ struct RootView: View {
         let recording = RecordingService.shared.active.map { !$0.filming } == true && path.last != .recordings
         let timing = showsTimer(which, path) && !PhoneSideways.on(tall)
         // (nor over the box you write in: Claude's and Messages' are down there)
-        if (recording || timing) && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+        // (nor over the Browser's bar: a page there has the whole screen)
+        if (recording || timing) && path.last != .browser && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
             VStack(alignment: .leading, spacing: 8) {
                 if recording { RecordingPill() }
                 if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -1753,7 +1754,7 @@ struct RootView: View {
         if PhoneSideways.on(tall) {
             let path = phonePath(tab)
             HStack {
-                if showsTimer(tab, path) && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+                if showsTimer(tab, path) && path.last != .browser && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
                     RunningTimerPill(short: true)
                 }
                 Spacer(minLength: 0)
