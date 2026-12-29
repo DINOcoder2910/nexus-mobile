@@ -24,7 +24,7 @@ final class ClassTasksPhoneTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(app.el(id).frame.height, 33, "\(id) is too low to press")
         }
         tableShot("class-tasks-phone-dark")
-        app.staticTexts["Physics HW sheet"].firstMatch.tap()
+        app.classSheet.tap()
         XCTAssertTrue(app.el("panel-title").waitForExistence(timeout: 8), "the task didn't open")
         XCTAssertFalse(app.el("task-side").exists, "the iPhone has a side column")
         sleep(1)
@@ -35,7 +35,7 @@ final class ClassTasksPhoneTests: XCTestCase {
         open(["-NexusTestDark"])
         app.classLens("waiting")
         XCTAssertTrue(app.staticTexts["Lab report"].firstMatch.waitForExistence(timeout: 5), "the task that waits isn't under Waiting on")
-        XCTAssertFalse(app.staticTexts["Physics HW sheet"].exists, "Waiting on has a task that doesn't wait")
+        XCTAssertFalse(app.classSheet.exists, "Waiting on has a task that doesn't wait")
         app.reachInClass(app.el("ws-notes-edit"), "the class's notes can't be edited")
         tableShot("class-tasks-phone-notes")
     }

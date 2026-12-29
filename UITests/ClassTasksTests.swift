@@ -14,9 +14,12 @@ extension XCUIApplication {
             part?.tap()
         }
         XCTAssertTrue(el("class-tasks-bar").waitForExistence(timeout: 10), "the class's Tasks isn't the Tasks list")
-        XCTAssertTrue(staticTexts["Physics HW sheet"].firstMatch.waitForExistence(timeout: 10), "its own task isn't listed")
+        XCTAssertTrue(classSheet.waitForExistence(timeout: 10), "its own task isn't listed")
         sleep(1)
     }
+
+    /// its starred task: the star is part of what the row says ("★ Physics HW sheet")
+    var classSheet: XCUIElement { staticTexts.matching(NSPredicate(format: "label ENDSWITH 'Physics HW sheet'")).firstMatch }
 
     /// a lens from the line's menu
     func classLens(_ id: String) {
@@ -52,7 +55,7 @@ final class ClassTasksTests: XCTestCase {
         app.openClassTasks(pad: true)
     }
     private func pick() {
-        app.staticTexts["Physics HW sheet"].firstMatch.tap()
+        app.classSheet.tap()
         XCTAssertTrue(app.el("task-side").waitForExistence(timeout: 8), "a tap didn't open it at the side")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "task-side").count, 1, "it is beside the page as well")
         sleep(1)
@@ -72,11 +75,11 @@ final class ClassTasksTests: XCTestCase {
         open(["-NexusTestDark", "-classTasksLens", "all", "-classTasksView", "list"])
         app.classLens("waiting")
         XCTAssertTrue(app.staticTexts["Lab report"].firstMatch.waitForExistence(timeout: 5), "the task that waits isn't under Waiting on")
-        XCTAssertFalse(app.staticTexts["Physics HW sheet"].exists, "Waiting on has a task that doesn't wait")
+        XCTAssertFalse(app.classSheet.exists, "Waiting on has a task that doesn't wait")
         app.classLens("all")
         app.el("tasks-find").tap()
         app.typeText("waves")
-        XCTAssertTrue(app.staticTexts["Physics HW sheet"].firstMatch.waitForNonExistence(timeout: 5), "Find kept them all")
+        XCTAssertTrue(app.classSheet.waitForNonExistence(timeout: 5), "Find kept them all")
         app.el("tasks-find-close").tap()
         app.reachInClass(app.el("ws-notes-edit"), "the class's notes can't be edited")
         tableShot("class-tasks-pad-notes")
