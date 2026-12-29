@@ -175,6 +175,8 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
     public let isNew: Bool
     public private(set) var values: [String: String]
     public private(set) var secrets: [String: Secret] = [:]
+    /// Boxes a page filled in that could be read two ways ("03/04"), until he writes in them himself
+    public internal(set) var unsure: Set<String> = []
     private var was: [String: String]
     /// the network its number gave, until he writes another
     private var guessed = ""
@@ -212,6 +214,7 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
         get { values[field] ?? "" }
         set {
             values[field] = typed(field, newValue)
+            unsure.remove(field)
             guard kind == "card" else { return }
             if field == "number", self["network"].isEmpty || self["network"] == guessed {
                 guessed = WalletCard.network(newValue) ?? ""
@@ -439,7 +442,7 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
         values["barcode_format"] = format
     }
     /// "DEL to NRT"; there and back: "DEL to BOM"
-    private static func trip(_ legs: [[String: String]]) -> String {
+    static func trip(_ legs: [[String: String]]) -> String {
         let from = legs[0]["from"] ?? "", last = legs[legs.count - 1]["to"] ?? ""
         return from + " to " + (last == from ? legs[(legs.count - 1) / 2]["to"] ?? "" : last)
     }
