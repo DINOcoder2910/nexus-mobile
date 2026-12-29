@@ -109,6 +109,7 @@ enum AppServices {
         sync.attach(store)
         reminders.attach(store, calendar)
         SpotlightIndex.update(store)
+        WalletModel.shared.start()
         store.onReload = {
             reminders.reschedule()
             SpotlightIndex.update(store)

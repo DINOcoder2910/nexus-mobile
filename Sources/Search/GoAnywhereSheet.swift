@@ -1138,7 +1138,7 @@ struct GoAnywhereSheet: View {
             seen += 1
             if seen > 60_000 { break }
             let ext = u.pathExtension.lowercased()
-            if ext == "board" { e.skipDescendants(); continue }
+            if ext == "board" || e.level == 1 && WalletFiles.has(u.lastPathComponent) { e.skipDescendants(); continue }
             guard fileKinds.contains(ext) else { continue }
             let full = u.resolvingSymlinksInPath().standardizedFileURL.path
             if full.hasPrefix(base.path + "/") { out.append(String(full.dropFirst(base.path.count + 1))) }

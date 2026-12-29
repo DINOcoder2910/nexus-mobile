@@ -209,6 +209,7 @@ struct DropView: View {
 
     /// What PasteButton handed over: a picture goes as "Screenshot <date time>.<its type>", a link or words as a small text file.
     private func addPasted(_ providers: [NSItemProvider]) async {
+        if WalletClipboard.holds { store.toast = .init(message: WalletClipboard.refusal); return }
         busy = true
         defer { busy = false }
         var urls: [URL] = []

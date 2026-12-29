@@ -21,7 +21,9 @@ enum TestSpeed {
         if let i = args.firstIndex(of: "-NexusTestFresh"), i + 1 < args.count, UserDefaults.standard.string(forKey: "testFreshDone") != args[i + 1] {
             UserDefaults.standard.set(args[i + 1], forKey: "testFreshDone")
             try? FileManager.default.removeItem(at: FolderAccess.defaultFolder)
+            WalletTest.clear()
         }
+        if WalletTest.none { WalletTest.clear() }
         #endif
     }
 }

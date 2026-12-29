@@ -20,6 +20,7 @@ enum TestHooks {
         }
         // `-NexusTestMailFirstTime`: no tab of Mail's chosen yet (MailTests.testMailImportantFirst)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMailFirstTime") { UserDefaults.standard.removeObject(forKey: "nexus-mail-tab-2") }
+        wallet(store)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestCallEvent") { callEvent() }

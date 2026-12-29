@@ -146,6 +146,8 @@ enum FeedbackPictures {
     /// The key window as it looks now, taken before the sheet covers it.
     @MainActor
     static func screen() -> UIImage? {
+        // (never the Wallet: this picture goes into the data folder)
+        if WalletCover.shared.viewUp { return nil }
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
         guard let w = windows.first(where: \.isKeyWindow) ?? windows.first, w.bounds.width > 0 else { return nil }
         let r = UIGraphicsImageRenderer(bounds: w.bounds)

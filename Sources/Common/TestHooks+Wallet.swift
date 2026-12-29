@@ -1,0 +1,74 @@
+import NexusCore
+import UIKit
+
+/// The UI checks' Wallets, all made up (NexusCore WalletSample), by launch argument:
+/// - `-NexusTestWallet`: one with passes, cards, IDs, passwords, keys and notes, locked. Its recovery key is 25 zeros in five groups;
+/// - with `-NexusTestWalletNoKey`: this device has no key to it yet;
+/// - with `-NexusTestWalletNo`: the face says no (WalletVault's stand-in);
+/// - `-NexusTestWalletNone`: a data folder with no Wallet, and a hub that is ready for one; `-NexusTestWalletOldHub`: a hub that isn't.
+/// Days are relative to the one it was made on: `-NexusTestFresh <id>` makes it anew.
+extension TestHooks {
+    static func wallet(_ store: NexusStore) {
+        #if targetEnvironment(simulator)
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains(where: { $0.hasPrefix("-NexusTestWallet") }) else { return }
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        guard args.contains("-NexusTestWallet") else { WalletModel.shared.startAgain(); return }
+        let at = WalletWhere(data: store.folder, keep: WalletModel.keep)
+        let noKey = args.contains("-NexusTestWalletNoKey")
+        Task {
+            await Task.detached(priority: .userInitiated) {
+                do { try WalletTest.make(at) } catch { print("wallet test: \(error.localizedDescription)") }
+                if noKey { WalletVault.removeRecovery(); WalletVault.removeSlot() }
+            }.value
+            WalletModel.shared.startAgain()
+        }
+        #endif
+    }
+}
+
+#if targetEnvironment(simulator)
+enum WalletTest {
+    static let key = "00000-00000-00000-00000-00000"
+
+    /// Before anything reads them (TestSpeed.start): this device's keys and its own copy, which would bring the last test's Wallet back.
+    static func clear() {
+        WalletVault.removeRecovery()
+        WalletVault.removeSlot()
+        try? FileManager.default.removeItem(at: WalletModel.keep)
+        try? FileManager.default.createDirectory(at: WalletModel.keep, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: FolderAccess.defaultFolder.appendingPathComponent(WalletFiles.folder))
+    }
+    static var none: Bool {
+        let a = ProcessInfo.processInfo.arguments
+        return a.contains("-NexusTestWalletNone") || a.contains("-NexusTestWalletOldHub")
+    }
+
+    static func make(_ at: WalletWhere) throws {
+        guard try WalletStore.look(at).isEmpty else { return }
+        let w = try WalletStore.make(at, recovery: key, device: "test")
+        for i in WalletSample.items() {
+            let photos = i.photo.map { [WalletPicture(type: "image/jpeg", bytes: drawn($0))] } ?? []
+            _ = try w.add(i.kind, i.fields, photos: photos)
+        }
+        try WalletVault.keep(key)
+        try WalletVault.setSlot(WalletSlotKeys.of(recovery: key, w.place()))
+        w.lock()
+    }
+
+    private static func drawn(_ words: String) -> Data {
+        let size = CGSize(width: 900, height: 600)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.8) { c in
+            UIColor(white: 0.88, alpha: 1).setFill()
+            c.fill(CGRect(origin: .zero, size: size))
+            UIColor(white: 0.7, alpha: 1).setFill()
+            c.fill(CGRect(x: 60, y: 150, width: 220, height: 280))
+            let font: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 48), .foregroundColor: UIColor.darkGray]
+            (words as NSString).draw(at: CGPoint(x: 60, y: 50), withAttributes: font)
+            ("0000 0000 0000" as NSString).draw(at: CGPoint(x: 330, y: 260), withAttributes: font)
+        }
+    }
+}
+#endif

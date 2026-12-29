@@ -77,7 +77,10 @@ struct SecondScreenView: View {
             }
         }
         // a screen propped beside the laptop doesn't go dark
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            WalletModel.shared.closeFor(.secondScreen)
+        }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 

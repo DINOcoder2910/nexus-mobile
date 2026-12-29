@@ -1,0 +1,697 @@
+import ImageIO
+import NexusCore
+import SwiftUI
+import UIKit
+import UIKit.UIGestureRecognizerSubclass
+
+/// The Wallet as the app has it (nexus docs/wallet.md): which state it is in, what is open, and when it closes. The screens read this and
+/// call it; the sealed store is NexusCore's `WalletStore`, the keys are in `WalletVault`.
+///
+/// What it holds in plain (rows, shown secrets, photos) is here and nowhere else, and goes when it closes: a screen keeps no copy.
+/// `problem` is its own line of words, never the app's toast.
+@MainActor
+@Observable
+final class WalletModel {
+    static let shared = WalletModel()
+
+    enum State: Equatable {
+        case looking
+        /// no Wallet anywhere yet
+        case none
+        /// there is one in the folder and this device hasn't its key: type the recovery key (`join`)
+        case needsKey
+        /// its locks were changed on another device: the new recovery key is needed (`join`). `open` still opens what was here before
+        case locksChanged
+        /// only travel passes show
+        case locked
+        case open
+    }
+    /// Making the first one.
+    enum Making: Equatable {
+        case checking
+        /// shown to write down; then he types the `group`th (0 to 4) of its five groups (`confirmKey`)
+        case show(key: String, group: Int)
+        case keeping
+    }
+    enum Why {
+        case him, idle, away, device, remote, secondScreen
+        var words: String? {
+            switch self {
+            case .him, .device: return nil
+            case .idle: return "Closed after 2 minutes without a touch."
+            case .away: return "Closed while Nexus was away."
+            case .remote: return "Closed because the laptop's remote started."
+            case .secondScreen: return "Closed because the Second screen started."
+            }
+        }
+    }
+    /// What `add` did, for its Undo.
+    enum Added: Equatable, Sendable { case item(String), drop(String) }
+
+    static var copiedFor: TimeInterval { WalletClock.copied }
+
+    private(set) var state: State = .looking
+    private(set) var making: Making?
+    /// the system's question is up, or the Wallet is being opened
+    private(set) var opening = false
+    var problem: String?
+    /// why it closed by itself, until it is opened again
+    private(set) var closedWhy: String?
+    /// everything open (locked: the travel passes), without secrets
+    private(set) var rows: [WalletRow] = []
+    private(set) var report: WalletReport?
+    /// "<item>/<field>" -> the value, for 30 seconds
+    private(set) var shown: [String: String] = [:]
+    private(set) var pictures: [String: UIImage] = [:]
+    /// the recovery key of the open Wallet, after `showRecoveryKey`
+    private(set) var recoveryShown: String?
+
+    var isOpen: Bool { state == .open }
+    /// The pass to have at hand, for Today's quiet line. Travel passes need no face.
+    var passNow: WalletRow? { rows.first { $0.shelf == .now } }
+    func shelves(_ filter: WalletFilter = .everything) -> WalletShelves { WalletShelves(rows, filter) }
+
+    @ObservationIgnored private var store: WalletStore?
+    @ObservationIgnored private var slot: WalletSlotKeys?
+    @ObservationIgnored private var newerLocks = false
+    /// Goes up at each lock: what a call brings back from before it is thrown away, so a lock during an open wins.
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var clock: WalletClock?
+    @ObservationIgnored private var ticking: Task<Void, Never>?
+    @ObservationIgnored private var hiding: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var minutes: Task<Void, Never>?
+    @ObservationIgnored private var started = false
+    @ObservationIgnored private var away: UIBackgroundTaskIdentifier = .invalid
+
+    // MARK: start
+
+    /// Once, at launch: always closed, the travel passes open.
+    func start() {
+        guard !started else { return }
+        started = true
+        WalletCover.shared.start()
+        let nc = NotificationCenter.default
+        func on(_ name: Notification.Name, _ f: @escaping @MainActor (Notification) -> Void) {
+            _ = nc.addObserver(forName: name, object: nil, queue: .main) { n in MainActor.assumeIsolated { f(n) } }
+        }
+        on(UIApplication.didEnterBackgroundNotification) { [weak self] _ in self?.leftTheScreen() }
+        on(UIApplication.willEnterForegroundNotification) { [weak self] _ in self?.cameBack() }
+        on(UIApplication.protectedDataWillBecomeUnavailableNotification) { [weak self] _ in self?.lock(.device) }
+        // typing is a touch too: the keyboard is a window of its own
+        on(UITextField.textDidChangeNotification) { [weak self] _ in self?.touched() }
+        on(UITextView.textDidChangeNotification) { [weak self] _ in self?.touched() }
+        on(NexusStore.readAgain) { [weak self] n in
+            guard let paths = n.userInfo?["touched"] as? [String], paths.contains(where: WalletFiles.has) else { return }
+            Task { await self?.reload() }
+        }
+        Task { await look() }
+    }
+
+    private var at: WalletWhere { WalletWhere(data: AppServices.store.folder, keep: Self.keep) }
+    private var device: String { AppServices.sync.thisDevice }
+
+    /// This device's own copy of the sealed files, outside the synced folder: what vanishes there comes back from here. Not in a backup.
+    nonisolated static let keep: URL = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var u = base.appendingPathComponent("wallet-keep", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        var v = URLResourceValues()
+        v.isExcludedFromBackup = true
+        try? u.setResourceValues(v)
+        return u
+    }()
+
+    /// The files and the keys are never touched on the main thread.
+    private nonisolated static func off<T: Sendable>(_ f: @escaping @Sendable () throws -> T) async throws -> T {
+        try await Task.detached(priority: .userInitiated) { try f() }.value
+    }
+
+    /// What there is in the folder and in the Keychain, then the travel passes.
+    func look() async {
+        guard state != .open else { return }
+        let g = generation, w = at
+        do {
+            let (found, slot) = try await Self.off { (try WalletStore.look(w), try WalletVault.slot()) }
+            guard g == generation, state != .open else { return }
+            settle(found, slot)
+            await openTravel()
+        } catch {
+            if g == generation { say(error) }
+        }
+    }
+    private func settle(_ found: [WalletPlace], _ slot: WalletSlotKeys?) {
+        self.slot = slot
+        newerLocks = slot.map { s in found.contains { $0.wallet == s.place.wallet && $0.epoch > s.place.epoch } } ?? false
+        state = slot != nil ? resting : found.isEmpty ? .none : .needsKey
+    }
+    private var resting: State { newerLocks ? .locksChanged : .locked }
+
+    private func openTravel() async {
+        guard store == nil, let slot, state != .open else { return }
+        let g = generation, w = at, d = device
+        do {
+            let s = try await Self.off { try WalletStore.openTravel(w, slot, device: d) }
+            guard g == generation, store == nil else { Self.close(s); return }
+            store = s
+            await refresh()
+        } catch {
+            if g == generation { say(error) }
+        }
+    }
+
+    // MARK: open and close
+
+    /// His face or the passcode, then everything; what was added while it was locked is taken in.
+    func open() async {
+        guard state == .locked || state == .locksChanged, !opening, let slot else { return }
+        opening = true
+        defer { opening = false }
+        problem = nil
+        closedWhy = nil
+        let g = generation, w = at, d = device
+        do {
+            let key = try await WalletVault.recovery(reason: "Open the Wallet")
+            guard g == generation else { return }
+            let s = try await Self.off { try WalletStore.open(w, slot.place, recovery: key, device: d) }
+            guard g == generation else { Self.close(s); return }
+            await take(s)
+        } catch is WalletVault.Cancelled {
+        } catch let e as WalletVault.Gone {
+            if g == generation { state = .needsKey; say(e) }
+        } catch {
+            if g == generation { say(error) }
+        }
+    }
+
+    private func take(_ s: WalletStore) async {
+        if let store { Self.close(store) }
+        store = s
+        state = .open
+        closedWhy = nil
+        clock = WalletClock(openedAt: Self.clockNow)
+        // (he went away while it was opening)
+        if !UIApplication.shared.isProtectedDataAvailable { lock(.device); return }
+        if UIApplication.shared.applicationState == .background { leftTheScreen() }
+        tick()
+        let g = generation
+        let r = try? await Self.off { try s.report() }
+        guard g == generation else { return }
+        noted(r)
+        await refresh()
+    }
+
+    /// Nothing answers from here on: the keys, the rows, what was shown and every photo are let go of. Then the travel passes again.
+    func lock(_ why: Why = .him) {
+        guard state == .open else {
+            // the system's question may be up: what it brings is thrown away
+            if opening {
+                generation += 1
+                Task { await openTravel() }
+            }
+            return
+        }
+        generation += 1
+        let was = store
+        store = nil
+        state = resting
+        clock = nil
+        ticking?.cancel()
+        ticking = nil
+        rows = []
+        report = nil
+        problem = nil
+        recoveryShown = nil
+        hideAll()
+        pictures = [:]
+        closedWhy = why.words
+        if let was { Self.close(was) }
+        endAway()
+        Task { await openTravel() }
+    }
+    /// The live remote or the Second screen started.
+    func closeFor(_ why: Why) { lock(why) }
+
+    /// (not on the main thread: the core takes one call at a time, and this one waits for what is running)
+    private static func close(_ s: WalletStore) { Task.detached(priority: .high) { s.lock() } }
+
+    // MARK: closing by itself
+
+    private static let clockStart = ContinuousClock.now
+    /// seconds, going on while the device sleeps, and not moved by setting the time
+    private static var clockNow: TimeInterval { (ContinuousClock.now - clockStart) / .seconds(1) }
+
+    func touched() { clock?.touched(at: Self.clockNow) }
+
+    private func tick() {
+        ticking?.cancel()
+        ticking = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, let c = self.clock else { return }
+                if c.isOver(at: Self.clockNow) { self.lock(self.away == .invalid ? .idle : .away); return }
+                WalletTouches.watch()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+    private func leftTheScreen() {
+        guard clock != nil else { return }
+        clock?.left(at: Self.clockNow)
+        hideAll()
+        recoveryShown = nil
+        // time to close while away; iOS taking it back early closes it at once
+        guard away == .invalid else { return }
+        away = UIApplication.shared.beginBackgroundTask(withName: "Wallet closes") { [weak self] in
+            MainActor.assumeIsolated {
+                self?.lock(.away)
+                self?.endAway()
+            }
+        }
+        // (no time given at all: nothing would close it, so it closes now)
+        if away == .invalid { lock(.away) }
+    }
+    private func cameBack() {
+        // iOS stops timers, so the clock says it here, before anything is drawn
+        if clock?.cameBack(at: Self.clockNow) == false { lock(.away) }
+        endAway()
+        Task { await refresh() }
+    }
+    private func endAway() {
+        guard away != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(away)
+        away = .invalid
+    }
+
+    // MARK: reading
+
+    /// The Wallet's view came up: what is for now is worked out again.
+    func cameUp() {
+        start()
+        guard minutes == nil else { Task { await refresh() }; return }
+        minutes = Task { [weak self] in
+            while WalletCover.shared.viewUp {
+                await self?.refresh()
+                try? await Task.sleep(for: .seconds(60))
+            }
+            self?.minutes = nil
+        }
+    }
+
+    /// The list again: after a change, and as time goes on (a pass that is over steps aside).
+    func refresh() async {
+        guard let s = store else { return }
+        let g = generation
+        do {
+            let list = try await Self.off { try s.list() }
+            // (still the same part: opening puts all of it in the place of the travel part)
+            if g == generation, store === s { rows = list }
+        } catch {
+            if g == generation, store === s { say(error) }
+        }
+    }
+    /// Sync brought files under wallet/.
+    func reload() async {
+        guard let s = store else { await look(); return }
+        let g = generation
+        do {
+            let r = try await Self.off { try s.load() }
+            guard g == generation, store === s else { return }
+            noted(r)
+            await refresh()
+        } catch {
+            if g == generation { say(error) }
+        }
+    }
+    private func noted(_ r: WalletReport?) {
+        guard let r else { return }
+        report = r
+        newerLocks = r.newerEpoch != nil
+        if state == .locked || state == .locksChanged { state = resting }
+        // it wrote files of its own: they go to the other devices
+        if r.taken > 0 || r.putBack > 0 { AppServices.sync.wake() }
+    }
+
+    /// Over what is open: names, sites, places, dates and note words, never a secret or a number.
+    func search(_ words: String) async -> [WalletRow] {
+        guard let s = store else { return [] }
+        let g = generation
+        let hits = try? await Self.off { try s.search(words) }
+        return g == generation ? hits ?? [] : []
+    }
+    /// One item with its long texts (note, words, barcode). `rows` has all of the rest.
+    func item(_ id: String) async -> WalletRow? {
+        guard let s = store else { return nil }
+        let g = generation
+        do {
+            let r = try await Self.off { try s.item(id) }
+            return g == generation ? r : nil
+        } catch {
+            if g == generation { say(error) }
+            return nil
+        }
+    }
+
+    static func key(_ item: String, _ field: String) -> String { item + "/" + field }
+
+    /// Puts a photo in `pictures` (drawn from there, so that it goes with the rest), at most 2400 points long.
+    func loadPicture(_ item: String, _ field: String) async {
+        let k = Self.key(item, field)
+        guard pictures[k] == nil, let s = store else { return }
+        let g = generation
+        do {
+            let p = try await Self.off { Self.picture(try s.photo(item, field)) }
+            if g == generation, let p { pictures[k] = p }
+        } catch {
+            if g == generation { say(error) }
+        }
+    }
+    func dropPicture(_ item: String, _ field: String) { pictures[Self.key(item, field)] = nil }
+    /// A kept file's bytes (a PDF). The caller lets go of them when `isOpen` ends, and writes them nowhere.
+    func file(_ item: String, _ field: String) async -> Data? {
+        guard let s = store else { return nil }
+        let g = generation
+        do {
+            let d = try await Self.off { try s.photo(item, field) }
+            return g == generation ? d : nil
+        } catch {
+            if g == generation { say(error) }
+            return nil
+        }
+    }
+    private nonisolated static func picture(_ d: Data) -> UIImage? {
+        let how: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 2400]
+        guard let s = CGImageSourceCreateWithData(d as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let i = CGImageSourceCreateThumbnailAtIndex(s, 0, how as CFDictionary) else { return nil }
+        return UIImage(cgImage: i)
+    }
+
+    // MARK: secrets
+
+    /// The value in `shown`, for 30 seconds; then dots.
+    func show(_ item: String, _ field: String) async {
+        guard let s = store else { return }
+        guard !WalletCover.shared.watched else { problem = "The screen is being recorded or mirrored, so this stays covered."; return }
+        let k = Self.key(item, field), g = generation
+        do {
+            let v = try await Self.off { try s.secret(item, field) }
+            guard g == generation, !WalletCover.shared.watched else { return }
+            shown[k] = v
+            hiding[k]?.cancel()
+            hiding[k] = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(WalletClock.shown))
+                if !Task.isCancelled { self?.hide(item, field) }
+            }
+        } catch {
+            if g == generation { say(error) }
+        }
+    }
+    func shownValue(_ item: String, _ field: String) -> String? { shown[Self.key(item, field)] }
+    func hide(_ item: String, _ field: String) {
+        let k = Self.key(item, field)
+        shown[k] = nil
+        hiding.removeValue(forKey: k)?.cancel()
+    }
+    func hideAll() {
+        shown = [:]
+        hiding.values.forEach { $0.cancel() }
+        hiding = [:]
+    }
+
+    /// On this device's clipboard for a minute. true: it is there.
+    @discardableResult
+    func copy(_ item: String, _ field: String) async -> Bool {
+        guard let s = store else { return false }
+        let g = generation
+        do {
+            let v = try await Self.off { () throws -> String in
+                let r = try s.item(item)
+                return try r.fields[field] ?? s.secret(item, field)
+            }
+            guard g == generation else { return false }
+            WalletClipboard.put(v)
+            return true
+        } catch {
+            if g == generation { say(error) }
+            return false
+        }
+    }
+
+    /// The recovery key again, to write down: his face again, and gone when the Wallet closes or the app leaves the screen.
+    func showRecoveryKey() async {
+        guard state == .open, !opening else { return }
+        opening = true
+        defer { opening = false }
+        let g = generation
+        do {
+            let key = try await WalletVault.recovery(reason: "Show the recovery key")
+            if g == generation, state == .open { recoveryShown = key }
+        } catch is WalletVault.Cancelled {
+        } catch {
+            if g == generation { say(error) }
+        }
+    }
+    func hideRecoveryKey() { recoveryShown = nil }
+
+    // MARK: writing
+
+    /// A new item. Locked: a pass goes in with the travel passes, anything else is sealed until the Wallet is next opened.
+    func add(_ kind: String, _ fields: [String: String], photos: [WalletPicture] = []) async -> Added? {
+        if let s = store, s.whole || kind == "pass" {
+            return await write(s) { .item(try $0.add(kind, fields, photos: photos)) }
+        }
+        guard let slot else { problem = "This \(Device.name) hasn't the Wallet's key yet. Open the Wallet here once first."; return nil }
+        let w = at, d = device
+        problem = nil
+        do {
+            let id = try await Self.off { try WalletStore.drop(w, slot, device: d, kind, fields, photos: photos) }
+            AppServices.sync.wake()
+            return .drop(id)
+        } catch {
+            say(error)
+            return nil
+        }
+    }
+    /// Undo of `add`: an item goes under Recently removed, one added while locked is gone. false: it couldn't be.
+    func undo(_ a: Added) async -> Bool {
+        switch a {
+        case .item(let id): return await remove(id)
+        case .drop(let id):
+            guard let slot else { return false }
+            let w = at, d = device
+            do {
+                let gone = try await Self.off { try WalletStore.takeBack(w, slot, device: d, id) }
+                if gone { AppServices.sync.wake() } else { problem = "The Wallet has taken it in already. It is under Just added." }
+                return gone
+            } catch {
+                say(error)
+                return false
+            }
+        }
+    }
+    /// Changed fields; nil or empty empties one.
+    @discardableResult func edit(_ id: String, _ changes: [String: String?]) async -> Bool { await done { try $0.edit(id, changes) } }
+    @discardableResult func addPhoto(_ id: String, _ p: WalletPicture) async -> Bool {
+        let ok = await done { try $0.addPhoto(id, p) }
+        if ok { dropPicture(id, p.field) }
+        return ok
+    }
+    /// Its id from now on; nil: it couldn't be.
+    func setKind(_ id: String, _ kind: String) async -> String? { await write(store) { try $0.setKind(id, kind) } }
+    @discardableResult func putAway(_ id: String) async -> Bool { await done { try $0.putAway(id) } }
+    @discardableResult func bringBack(_ id: String) async -> Bool { await done { try $0.bringBack(id) } }
+    @discardableResult func remove(_ id: String) async -> Bool { await done { try $0.remove(id) } }
+    @discardableResult func restore(_ id: String) async -> Bool { await done { try $0.restore(id) } }
+    /// He opened its page: it leaves Just added.
+    @discardableResult func seen(_ id: String) async -> Bool { await done { try $0.seen(id) } }
+    /// The screen asks twice before this.
+    @discardableResult func removeForGood(_ id: String) async -> Bool { await done { try $0.removeForGood(id) } }
+
+    private func done(_ f: @escaping @Sendable (WalletStore) throws -> Void) async -> Bool {
+        await write(store) { s -> Bool in
+            try f(s)
+            return true
+        } ?? false
+    }
+    private func write<T: Sendable>(_ s: WalletStore?, _ f: @escaping @Sendable (WalletStore) throws -> T) async -> T? {
+        guard let s else { problem = WalletFailure.locked.words; return nil }
+        let g = generation
+        problem = nil
+        do {
+            let r = try await Self.off { try f(s) }
+            AppServices.sync.wake()
+            if g == generation { await refresh() }
+            return r
+        } catch {
+            if g == generation { say(error) }
+            return nil
+        }
+    }
+
+    // MARK: the first one
+
+    /// The hub is asked first, then one sync, then the folder is looked at again. Nothing is made, and `problem` says why, unless all of it
+    /// is well; then the key is shown.
+    func startMaking() async {
+        guard state == .none, making == nil else { return }
+        making = .checking
+        problem = nil
+        do {
+            try WalletVault.ready()
+            try await WalletHub.check()
+            await look()
+            guard state == .none else {
+                making = nil
+                problem = "There is a Wallet already, made on another device. Type its recovery key to open it here."
+                return
+            }
+            making = .show(key: try await Self.off { try WalletStore.newKey() }, group: Int.random(in: 1...3))
+        } catch {
+            making = nil
+            say(error)
+        }
+    }
+    func cancelMaking() { if making != .keeping { making = nil } }
+
+    /// `typed`: the group asked for. Then the key is kept, read back (his face), and only then the Wallet is made.
+    @discardableResult
+    func confirmKey(_ typed: String) async -> Bool {
+        guard case .show(let key, let group) = making else { return false }
+        guard WalletKeyTyping.confirms(key, group: group, typed: typed) else { problem = "That isn't what stands there. Check it against what you wrote down."; return false }
+        making = .keeping
+        problem = nil
+        let w = at, d = device
+        do {
+            try WalletVault.keep(key)
+            guard try await WalletVault.recovery(reason: "Keep the Wallet's key") == key else { throw WalletVault.Failure("The key didn't come back as it was kept, so nothing was made.") }
+            let (s, slot) = try await Self.off { () throws -> (WalletStore, WalletSlotKeys) in
+                let s = try WalletStore.make(w, recovery: key, device: d)
+                let slot = try WalletSlotKeys.of(recovery: key, s.place())
+                try WalletVault.setSlot(slot)
+                return (s, slot)
+            }
+            self.slot = slot
+            newerLocks = false
+            making = nil
+            generation += 1
+            await take(s)
+            AppServices.sync.wake()
+            return true
+        } catch {
+            // the same key again, since he has written it down; unless there is a Wallet now: then the key is typed as on any device
+            let there = (try? await Self.off { try WalletStore.look(w) })?.isEmpty == false
+            if there {
+                making = nil
+                await look()
+            } else {
+                WalletVault.removeRecovery()
+                making = .show(key: key, group: group)
+            }
+            if !(error is WalletVault.Cancelled) { say(error) }
+            return false
+        }
+    }
+
+    /// This device takes in a Wallet that is there: the key is read, opens it, and only then is kept.
+    @discardableResult
+    func join(_ typed: String) async -> Bool {
+        guard state != .open, !opening else { return false }
+        opening = true
+        defer { opening = false }
+        problem = nil
+        let g = generation, w = at, d = device, mine = slot?.place.wallet
+        do {
+            try WalletVault.ready()
+            let (s, slot, key) = try await Self.off { () throws -> (WalletStore, WalletSlotKeys, String) in
+                let key = try WalletKeyTyping.read(typed)
+                let found = try WalletStore.look(w)
+                var last: Error = WalletFailure("There is no Wallet in the data folder yet. Sync first.")
+                // (more than one: two devices made theirs at the same time; the key says which)
+                for p in found.filter({ $0.wallet == mine }) + found.filter({ $0.wallet != mine }) {
+                    do {
+                        let s = try WalletStore.open(w, p, recovery: key, device: d)
+                        return (s, try WalletSlotKeys.of(recovery: key, p), key)
+                    } catch { last = error }
+                }
+                throw last
+            }
+            guard g == generation else { Self.close(s); return false }
+            do {
+                try WalletVault.keep(key)
+                try WalletVault.setSlot(slot)
+            } catch {
+                Self.close(s)
+                throw error
+            }
+            self.slot = slot
+            newerLocks = false
+            await take(s)
+            return true
+        } catch {
+            if g == generation { say(error) }
+            return false
+        }
+    }
+
+    /// Only words written for him; another error's own can name a file.
+    private func say(_ e: Error) {
+        if e is WalletFailure || e is WalletVault.Failure || e is WalletVault.Gone { problem = e.localizedDescription } else { problem = "The Wallet's files can't be read or written just now." }
+    }
+
+    #if targetEnvironment(simulator)
+    /// After a test's folder was made.
+    func startAgain() {
+        lock()
+        generation += 1
+        store = nil
+        rows = []
+        making = nil
+        state = .looking
+        if started { Task { await look() } } else { start() }
+    }
+    #endif
+}
+
+/// Whether a first Wallet may be made: only with a hub that keeps `wallet/` out of the backup that keeps everything for ever.
+@MainActor
+enum WalletHub {
+    static func check() async throws {
+        #if targetEnvironment(simulator)
+        if let has = testHasWallet {
+            if !has { throw old }
+            return
+        }
+        #endif
+        let sync = AppServices.sync
+        guard sync.enabled, sync.isSetUp else { throw WalletFailure("The Wallet needs your hub first, so that it is never on one device only. Set it up in Settings › Sync, then make it.") }
+        guard let hello = try? await sync.hubHello() else { throw WalletFailure("Your hub can't be reached just now, so nothing was made. Try again when it can.") }
+        guard hello.features.contains("wallet") else { throw old }
+        guard let r = await sync.backgroundCycle(AppServices.store), !r.problems.contains(where: { WalletFiles.has($0.path) }) else {
+            throw WalletFailure("The sync didn't finish, so nothing was made: another device may have a Wallet already. Try again in a moment.")
+        }
+    }
+    private static var old: WalletFailure { WalletFailure("Your hub needs its update first: the one it runs would keep the Wallet's files in its backup for ever. Nothing was made.") }
+
+    #if targetEnvironment(simulator)
+    static let testHasWallet: Bool? = {
+        let a = ProcessInfo.processInfo.arguments
+        return a.contains("-NexusTestWalletOldHub") ? false : a.contains("-NexusTestWalletNone") ? true : nil
+    }()
+    #endif
+}
+
+/// Sees every touch in the app's windows while the Wallet is open, and takes none.
+private final class WalletTouches: UIGestureRecognizer {
+    static func watch() {
+        for case let s as UIWindowScene in UIApplication.shared.connectedScenes {
+            for w in s.windows where !(w.gestureRecognizers ?? []).contains(where: { $0 is WalletTouches }) {
+                let g = WalletTouches(target: nil, action: nil)
+                g.cancelsTouchesInView = false
+                g.delaysTouchesEnded = false
+                w.addGestureRecognizer(g)
+            }
+        }
+    }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        WalletModel.shared.touched()
+        state = .failed
+    }
+}
