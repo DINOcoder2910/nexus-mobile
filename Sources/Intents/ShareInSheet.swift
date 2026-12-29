@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import NexusCore
 
 /// What Share to Nexus (ShareToNexusIntent) handed over: each shared thing as a file in the app's caches, until the sheet is done.
@@ -22,10 +23,30 @@ struct ShareIn: Identifiable, Equatable {
         for f in files {
             let clean: String = BoardFormat.freeName(f.name.isEmpty ? "Shared \(n)" : f.name, taken: Set(out.map(\.name)))
             let url: URL = dir.appendingPathComponent(clean)
-            if (try? f.data.write(to: url)) != nil { out.append(Item(name: clean, type: f.type, url: url)) }
+            if (try? f.data.write(to: url, options: [.atomic, .completeFileProtection])) != nil { out.append(Item(name: clean, type: f.type, url: url)) }
             n += 1
         }
         return ShareIn(items: out)
+    }
+
+    /// A pass or a picture another app opened in Nexus; nil: something else. The app's own copy (Documents/Inbox) goes once it is read:
+    /// what is for the Wallet leaves nothing plain behind. A file of his, opened where it is, is only read.
+    static func opened(_ url: URL) -> ShareIn? {
+        let type = UTType(filenameExtension: url.pathExtension)
+        guard WalletIn.isPass(name: url.lastPathComponent, type: nil) || type?.conforms(to: .image) == true else { return nil }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        let inbox = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox", isDirectory: true)
+        if url.deletingLastPathComponent().resolvingSymlinksInPath().path == inbox.resolvingSymlinksInPath().path { try? FileManager.default.removeItem(at: url) }
+        return stash([(url.lastPathComponent, type?.identifier, data)])
+    }
+
+    /// At launch: what a share left when Nexus was closed in the middle of it.
+    @MainActor static func sweep() {
+        guard WindowRouter.shared.shareIn == nil else { return }
+        let base: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Shared-in", isDirectory: true)
+        try? FileManager.default.removeItem(at: base)
     }
 }
 
@@ -43,6 +64,9 @@ struct ShareInSheet: View {
     /// Make smaller's box, and the shared things that go on as their smaller files (Sources/Smaller)
     @State private var smaller: SmallerAsk?
     @State private var lighter: [UUID: URL] = [:]
+    /// the Wallet is reading what was shared
+    @State private var reading = false
+    @State private var walletProblem: String?
 
     private struct Loaded: Identifiable {
         let id: UUID
@@ -100,6 +124,18 @@ struct ShareInSheet: View {
                         Label(done, systemImage: "checkmark.circle").accessibilityIdentifier("share-done")
                     }
                 } else if !l.isEmpty && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                    if forWallet(l) {
+                        Section {
+                            Button { toWallet(l) } label: { choice("Wallet", "Locked, and Claude doesn’t see it: a pass, a card, an ID, a password", "lock") }
+                                .disabled(reading)
+                                .accessibilityIdentifier("share-wallet")
+                            if reading { LoadingNote(what: "Reading it on this \(Device.name)") }
+                        } footer: {
+                            if let p = walletProblem { Text(p).foregroundStyle(Theme.late).accessibilityIdentifier("share-wallet-problem") }
+                        }
+                    }
+                    // (a pass is for the Wallet and nothing else)
+                    if !onlyPasses {
                     Section {
                         if l.contains(where: { $0.kind == .sound }) {
                             Button { Task { await toRecordings(l) } } label: {
@@ -131,6 +167,7 @@ struct ShareInSheet: View {
                         if l.count > 1 && (photo != nil || said != nil) {
                             Text("Capture takes the first photo and the link or words; a notebook or a place takes everything.")
                         }
+                    }
                     }
                 }
             }
@@ -209,6 +246,38 @@ struct ShareInSheet: View {
         case .link(let u): return u
         case .text(let t): return t
         default: return name
+        }
+    }
+
+    // MARK: the Wallet
+
+    private var onlyPasses: Bool { share.items.allSatisfy { WalletIn.isPass(name: $0.name, type: $0.type) } }
+
+    /// All of it can go there: passes, pictures, PDFs and words.
+    private func forWallet(_ l: [Loaded]) -> Bool {
+        !l.isEmpty && l.allSatisfy { x in
+            if WalletIn.isPass(name: x.item.name, type: x.item.type) { return true }
+            switch x.kind {
+            case .image, .pdf, .text: return true
+            default: return false
+            }
+        }
+    }
+
+    /// Read here, then the Wallet's own form with what was found, to check and save. The shared copy goes with this sheet.
+    private func toWallet(_ l: [Loaded]) {
+        reading = true
+        walletProblem = nil
+        var said: [String] = [], things: [WalletThing] = []
+        for x in l {
+            if case .text(let t) = x.kind { said.append(t) } else { things.append(WalletThing(name: x.item.name, type: x.item.type, data: x.data)) }
+        }
+        Task {
+            let found = await WalletIn.found(said: said.joined(separator: "\n"), things: things)
+            reading = false
+            guard let found else { walletProblem = "The Wallet couldn’t read it. Nothing was kept."; return }
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { store.walletIn = .init(start: .found(found)) }
         }
     }
 

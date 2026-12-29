@@ -75,6 +75,18 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - com.adobe.pdf
+          # passes and pictures: Sources/Intents/ShareInSheet.swift asks where they go (a pass goes to the Wallet)
+          - CFBundleTypeName: Pass
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.apple.pkpass
+              - app.nexus.mobile.pkpasses
+          - CFBundleTypeName: Picture
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.image
           # books: copied into Books/ and opened (Sources/Books)
           - CFBundleTypeName: EPUB
             CFBundleTypeRole: Viewer
@@ -88,6 +100,14 @@ targets:
               - public.audio
               - com.apple.m4a-audio
               - public.mpeg-4-audio
+        # several passes in one file: named here in case iOS has no name of its own for the ending
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: app.nexus.mobile.pkpasses
+            UTTypeDescription: Passes
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [pkpasses]
+              public.mime-type: [application/vnd.apple.pkpasses]
         UIRequiresFullScreen: false
         # the iPad can have several Nexus windows (side by side, Stage Manager); each has its own task panel, add sheet and Undo
         UIApplicationSceneManifest:

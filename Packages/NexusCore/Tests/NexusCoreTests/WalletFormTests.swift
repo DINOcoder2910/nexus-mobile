@@ -167,12 +167,27 @@ final class WalletFormTests: XCTestCase {
         XCTAssertEqual(f.fields["barcode"], "SAMPLE-GARDEN-0000")
     }
 
+    /// Typed, with no zone picked: the clocks at its airports. One he picked stays.
+    func testATypedFlightHasItsAirportsClocks() {
+        var f = WalletForm("pass")
+        f["type"] = "flight"; f["from"] = "DEL"; f["to"] = "NRT"; f["start"] = "2031-05-04T01:00"; f["end"] = "2031-05-04T12:30"
+        XCTAssertEqual(f.fields["zone"], "330")
+        XCTAssertEqual(f.fields["zone_end"], "540")
+        f["zone"] = "60"
+        XCTAssertEqual(f.fields["zone"], "60")
+        f["type"] = "train"; f["zone"] = ""
+        XCTAssertNil(f.fields["zone"])
+    }
     func testTextOutsideASCII() {
         XCTAssertEqual(WalletBarcode.bytes("Zoë", format: "qr"), Data([0x5A, 0x6F, 0xEB]))
         XCTAssertNil(WalletBarcode.bytes("Zoë", format: "code128"))
         XCTAssertEqual(WalletBarcode.bytes("東", format: "qr"), Data("東".utf8))
         XCTAssertEqual(WalletBarcode.text(read: "Zoﾋ", raw: Data([0x5A, 0x6F, 0xEB])), "Zoë")
-        XCTAssertEqual(WalletBarcode.text(read: "Zoë", raw: Data("Zoë".utf8)), "Zoë")
+        // (UTF-8 in the code: a character for each byte, so it is drawn as the same code)
+        let two = WalletBarcode.text(read: "Zoë", raw: Data("Zoë".utf8))
+        XCTAssertEqual(two, "ZoÃ«")
+        XCTAssertEqual(WalletBarcode.bytes(two, format: "qr"), Data("Zoë".utf8))
+        XCTAssertEqual(WalletBarcode.text(read: "Zoe", raw: Data("Zoë".utf8)), "Zoe")
         XCTAssertEqual(WalletBarcode.text(read: "Zoë", raw: nil), "Zoë")
         XCTAssertEqual(WalletBarcode.text(read: "SAMPLE", raw: Data([0x40, 0xEB])), "SAMPLE")
     }
@@ -206,7 +221,8 @@ final class WalletFormTests: XCTestCase {
         XCTAssertEqual([f["title"], f["boards"], f["zone"]], ["Off to see the sea", "20:55", "330"])
         // the day moves, and boarding with it
         f["start"] = "2026-12-30T21:40"
-        XCTAssertEqual(f.changes, ["start": "2026-12-30T21:40", "boards": "2026-12-30T20:55"])
+        // (and where it lands gets its clock, which nobody had picked)
+        XCTAssertEqual(f.changes, ["start": "2026-12-30T21:40", "boards": "2026-12-30T20:55", "zone_end": "540"])
     }
 
     func testABlankFormMayClose() {

@@ -62,6 +62,8 @@ final class NexusStore {
     var sayIt = false
     /// Share to Nexus's sheet (ShareInSheet): what was shared, waiting for where it goes.
     var shareIn: ShareIn?
+    /// the Wallet's Add over whatever shows: a shared pass or picture filled in, or "add to wallet" with nothing yet
+    var walletIn: WalletIn.Sheet?
     /// App feedback's sheet (FeedbackSheet), from the screen it names.
     var feedback: FeedbackStart?
     /// The evening shutdown, asked for from the one box (Shut down the day).

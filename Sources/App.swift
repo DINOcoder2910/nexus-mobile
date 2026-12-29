@@ -110,6 +110,7 @@ enum AppServices {
         reminders.attach(store, calendar)
         SpotlightIndex.update(store)
         WalletModel.shared.start()
+        ShareIn.sweep()
         store.onReload = {
             reminders.reschedule()
             SpotlightIndex.update(store)
@@ -392,6 +393,7 @@ struct RootView: View {
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
         .sheet(item: $store.shareIn) { share in ShareInSheet(share: share) }
+        .sheet(item: $store.walletIn) { w in WalletAddSheet(start: w.start) }
         .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
             if now != nil, CmdClickWatch.take() { boardInNewTab(hadBoard: old != nil) }
@@ -553,6 +555,8 @@ struct RootView: View {
                 }
                 return
             }
+            // a pass or a picture from another app (Mail's boarding pass, a screenshot's Share): the same choices as Share to Nexus
+            if let share = ShareIn.opened(url) { WindowRouter.shared.shareIn = share; return }
             guard SharedSound.isSound(url) else { return }
             store.openTaskId = nil
             screen = .recordings

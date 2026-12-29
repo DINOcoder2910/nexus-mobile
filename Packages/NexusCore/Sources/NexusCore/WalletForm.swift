@@ -175,6 +175,8 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
     public let isNew: Bool
     public private(set) var values: [String: String]
     public private(set) var secrets: [String: Secret] = [:]
+    /// Boxes a page filled in that could be read two ways ("03/04"), until he writes in them himself
+    public internal(set) var unsure: Set<String> = []
     private var was: [String: String]
     /// the network its number gave, until he writes another
     private var guessed = ""
@@ -212,6 +214,7 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
         get { values[field] ?? "" }
         set {
             values[field] = typed(field, newValue)
+            unsure.remove(field)
             guard kind == "card" else { return }
             if field == "number", self["network"].isEmpty || self["network"] == guessed {
                 guessed = WalletCard.network(newValue) ?? ""
@@ -391,10 +394,17 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
         let asked = WalletKinds.asks(kind, type: type).map(\.id)
         return asked + Self.carried.filter { values[$0] != nil && !asked.contains($0) }.sorted()
     }
+    /// With the clocks at a flight's airports where he picked none: by the ones here it would be over at the wrong hour.
+    private var clocked: WalletForm {
+        var f = self
+        WalletAirports.fill(&f)
+        return f
+    }
     /// A new item's fields
     public var fields: [String: String] {
         var out: [String: String] = [:]
-        for n in mine { let t = stored(n); if !t.isEmpty { out[n] = t } }
+        let f = clocked
+        for n in mine { let t = f.stored(n); if !t.isEmpty { out[n] = t } }
         return out
     }
     /// What an edit changes. An emptied field is nil; a secret he only looked at with Change stays as it was.
@@ -403,13 +413,14 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
         before.values = was
         before.secrets = [:]
         var out: [String: String?] = [:]
+        let now = ["from", "to", "start", "end"].contains { self[$0].trimmed != before[$0].trimmed } ? clocked : self
         for n in mine {
             if let s = secrets[n] {
                 let t = stored(n)
                 if s == .emptied { out[n] = .some(nil) } else if s == .changed, !t.isEmpty { out[n] = t }
                 continue
             }
-            let t = stored(n)
+            let t = now.stored(n)
             if t != before.stored(n) { out[n] = .some(t.isEmpty ? nil : t) }
         }
         return out
@@ -439,7 +450,7 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
         values["barcode_format"] = format
     }
     /// "DEL to NRT"; there and back: "DEL to BOM"
-    private static func trip(_ legs: [[String: String]]) -> String {
+    static func trip(_ legs: [[String: String]]) -> String {
         let from = legs[0]["from"] ?? "", last = legs[legs.count - 1]["to"] ?? ""
         return from + " to " + (last == from ? legs[(legs.count - 1) / 2]["to"] ?? "" : last)
     }
@@ -451,11 +462,13 @@ extension WalletBarcode {
         if format == "code128" { return text.data(using: .ascii) }
         return text.data(using: .isoLatin1) ?? Data(text.utf8)
     }
-    /// What the reader made of a code (`read`), and its raw bytes where it gives them. Outside ASCII the reader guesses; bytes that are
-    /// no UTF-8 and one for each character are Latin-1.
+    /// What the reader made of a code (`read`), and its raw bytes where it gives them. The text kept has one character
+    /// for each byte (0 to 255), on every device. Outside ASCII the reader guesses: bytes that say in UTF-8 what it read are those of the
+    /// code, and so are bytes that are no UTF-8 and one for each character.
     public static func text(read: String, raw: Data?) -> String {
         if read.allSatisfy(\.isASCII) { return read }
-        guard let raw, String(data: raw, encoding: .utf8) == nil, let t = String(data: raw, encoding: .isoLatin1), t.count == read.count else { return read }
-        return t
+        guard let raw, let t = String(data: raw, encoding: .isoLatin1) else { return read }
+        if let u = String(data: raw, encoding: .utf8) { return u == read ? t : read }
+        return t.count == read.count ? t : read
     }
 }

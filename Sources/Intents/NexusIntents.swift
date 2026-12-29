@@ -22,6 +22,16 @@ struct AddToNexusIntent: AppIntent {
         let store = AppServices.store
         let sync = AppServices.sync
         store.reloadIfChanged()
+        // for the Wallet: before anything reads or files it. Siri can't ask twice, so a line that may be meant for it goes there only
+        // when it holds something secret
+        if let words = WalletCatch.siri(text) {
+            switch await WalletIn.keep(said: words) {
+            case .failed(let why): return .result(dialog: IntentDialog(stringLiteral: why))
+            case .kept(_, let line):
+                await sync.backgroundCycle(store)
+                return .result(dialog: IntentDialog(stringLiteral: line))
+            }
+        }
         // a thought ("what if…", "idea: …", a question with no date) goes to Ideas, as the Capture sheet files it
         let p = CaptureParse.parseLine(text, in: store.snapshot, today: store.today, plan: nil, commands: false)
         let dated = p.kind == .task && (p.facts.due != nil || !p.facts.planEntries.isEmpty || p.facts.est != nil)
@@ -234,6 +244,7 @@ enum IdeasFile {
 enum QuickAdd {
     static func add(_ line: String, store: NexusStore) -> (title: String, place: String)? {
         guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { return nil }
+        if case .yes = WalletCatch.read(line) { store.problem = "That is for the Wallet, so no task was made. Add it from Capture."; return nil }
         let p = CaptureParse.parseLine(line, in: store.snapshot, today: store.today, plan: nil, commands: false)
         guard p.kind == .task, p.ok else { return nil }
         let l = CaptureParse.land(p, in: store.snapshot)

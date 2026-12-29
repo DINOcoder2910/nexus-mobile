@@ -4,12 +4,15 @@ import NexusCore
 /// Adding to the Wallet and changing what is there: first what it is, then that kind's few fields, the rest under More, and its photos.
 /// It works while the Wallet is locked too: what isn't a pass is sealed until it is opened. An edit goes when the Wallet closes.
 struct WalletAddSheet: View {
-    enum Start: Equatable { case new, edit(String) }
+    /// `found`: what another app shared, filled in to check
+    enum Start { case new, edit(String), found(WalletPasses) }
     let start: Start
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: WalletDraft?
     @State private var gone = false
+    /// (what was found fills the first form only, not the one after "something else instead")
+    @State private var began = false
     @State private var asking = false
     /// after the question: another kind, not away
     @State private var another = false
@@ -17,7 +20,7 @@ struct WalletAddSheet: View {
     @State private var sealed: [WalletModel.Added] = []
 
     private var model: WalletModel { WalletModel.shared }
-    private var editing: Bool { start != .new }
+    private var editing: Bool { if case .edit = start { return true } else { return false } }
 
     var body: some View {
         NavigationStack {
@@ -119,6 +122,7 @@ struct WalletAddSheet: View {
     // MARK: doing
 
     private func begin() async {
+        if case .found(let f) = start, !began { began = true; draft = WalletDraft(found: f); return }
         guard case .edit(let id) = start, draft == nil else { return }
         guard let row = await model.item(id) else { gone = true; return }
         draft = WalletDraft(row)
@@ -195,18 +199,30 @@ private struct WalletAddForm: View {
     let another: (() -> Void)?
     @State private var more = false
 
+    private var legs: some View {
+        Picker("Pass", selection: $draft.at) {
+            ForEach(draft.forms.indices, id: \.self) { i in Text(draft.name(i)).tag(i) }
+        }
+        .accessibilityIdentifier("wallet-add-legs")
+    }
+
     var body: some View {
         Form {
             if draft.forms.count > 1 {
                 Section {
-                    Picker("Flight", selection: $draft.at) {
-                        ForEach(draft.forms.indices, id: \.self) { i in Text(draft.forms[i].autoTitle).tag(i) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .accessibilityIdentifier("wallet-add-legs")
+                    if draft.forms.count < 4 { legs.pickerStyle(.segmented).labelsHidden() } else { legs.pickerStyle(.menu) }
+                    Button("Leave this one out", role: .destructive) { draft.leaveOut() }.frame(minHeight: 44).accessibilityIdentifier("wallet-add-leave-out")
                 } footer: {
-                    Text("Each flight becomes a pass of its own, under one trip.")
+                    Text("Each becomes a pass of its own.").accessibilityIdentifier("wallet-add-several")
+                }
+            }
+            if let had = draft.already {
+                Section {
+                    Button("Add it as another one") { draft.addAnother() }.frame(minHeight: 44).accessibilityIdentifier("wallet-add-as-another")
+                } header: {
+                    Text("You have this pass already")
+                } footer: {
+                    Text("Saving puts what is new into “\(had.title)”.").accessibilityIdentifier("wallet-add-already")
                 }
             }
             // (a pass fills itself in from its photo, so that comes first)

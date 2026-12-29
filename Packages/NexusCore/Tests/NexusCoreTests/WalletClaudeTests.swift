@@ -36,7 +36,9 @@ final class WalletClaudeTests: XCTestCase {
     func testFindNamesSecretsAndGivesNone() throws {
         let all = try find(#"{"past": true}"#), ahead = try find("{}")
         XCTAssertTrue(all.contains(#""secrets":["cvv","number","pin"]"#) || (all.contains("\"pin\"") && all.contains("\"cvv\"")), all)
-        for secret in ["41234", "907", "0000 0000", "SAMPLE-", "SAMPLE0000", "BOOKMARK", "BARMARK", "2000-01-01", "blue one"] { XCTAssertFalse(all.contains(secret), secret) }
+        // (an id is random letters and digits, and may hold any short number)
+        let words = all.replacingOccurrences(of: #""id":"[^"]*""#, with: "", options: .regularExpression)
+        for secret in ["41234", "907", "0000 0000", "SAMPLE-", "SAMPLE0000", "BOOKMARK", "BARMARK", "2000-01-01", "blue one"] { XCTAssertFalse(words.contains(secret), secret) }
         XCTAssertTrue(all.contains("DEL to BOM"))
         XCTAssertFalse(ahead.contains("DEL to BOM"))
         XCTAssertTrue(ahead.contains("2 more over or put away"))

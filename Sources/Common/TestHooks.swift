@@ -34,6 +34,10 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPlanWeek") { planWeek(store, there: true) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvenWeek") { evenWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestWalletShare") { WindowRouter.shared.shareIn = WalletTest.shared() }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-NexusTestWalletLeak") { store.problem = WalletTest.leaks(ProcessInfo.processInfo.arguments[i + 1]) }
+        #endif
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if translateCheck { translateSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }

@@ -247,6 +247,18 @@ struct HomeAddField: View {
     private func add() {
         let line = adding.trimmingCharacters(in: .whitespaces)
         guard !line.isEmpty else { return }
+        // "add to wallet": to the Wallet and nowhere else
+        if case .yes(let words) = WalletCatch.read(line), !words.isEmpty {
+            Task {
+                switch await WalletIn.keep(said: words) {
+                case .failed(let why): store.problem = why
+                case .kept(let added, let said):
+                    adding = ""
+                    store.toast = .wallet(said, added, store)
+                }
+            }
+            return
+        }
         // the add's own toast says where it went, with Undo
         if QuickAdd.add(line, store: store) != nil {
             adding = ""
