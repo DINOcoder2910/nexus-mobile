@@ -385,7 +385,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         // the notes are on the page's Tasks tab, which says how many are open, "Tasks 2" (the iPad's sidebar has a Tasks row and sign of
         // its own, left of 300)
         let tasksTab = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Tasks([ ,]+[0-9]+)?")).allElementsBoundByIndex
-            .first { $0.frame.minX > (phone ? 0 : 300) && $0.frame.minY > (phone ? 100 : 150) }
+            .first { $0.frame.minX > (phone ? 0 : 300) && $0.frame.minY > 100 }
         XCTAssertNotNil(tasksTab, "the project's page has no Tasks tab")
         tasksTab?.tap()
         sleep(1)
