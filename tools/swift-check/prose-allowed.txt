@@ -23,7 +23,7 @@ ClaudePlace.swift:claude-rules-text | a raw markdown file of rules, edited as te
 ClaudeJobPages.swift:job-note | added word for word to a job's prompt
 ClaudeJobPages.swift:cloud-prompt | a cloud job's raw prompt, compared with claude.ai's word for word
 # ---- answers that are marked or matched
-ReviewView.swift:Type the answer | matched to the card's answer
+CardAsked.swift:review-type | matched to the card's answer
 MathsCheck.swift:maths-input | lines of maths
 EconPaper1.swift:text:text) | an exam answer, written and counted as in the exam
 EconPaper1.swift:econ-drill-text | an exam answer, written and counted as in the exam

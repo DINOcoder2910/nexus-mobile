@@ -12,7 +12,8 @@ struct ExamReadinessSection: View {
     struct Row: Equatable { var paper: String; var days: Int; var line: String }
 
     var body: some View {
-        Group {
+        // (always a view, so its task runs: on an empty Group it never did)
+        VStack(alignment: .leading, spacing: 4) {
             if let r = row {
                 Section {
                     VStack(alignment: .leading, spacing: 3) {

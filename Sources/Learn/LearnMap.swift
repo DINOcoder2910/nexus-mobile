@@ -11,7 +11,7 @@ import SwiftUI
 final class LearnMap {
     static let shared = LearnMap()
 
-    struct Lesson: Hashable { var id: String; var title: String; var unit: String; var done: Bool }
+    struct Lesson: Hashable { var id: String; var title: String; var unit: String; var done: Bool; var minutes = 0 }
     struct Unit: Hashable { var code: String; var title: String; var lessons: [Lesson] }
     struct Course: Hashable {
         var units: [Unit] = []
@@ -19,6 +19,8 @@ final class LearnMap {
         var total = 0
         /// the lesson to go on with (the laptop's Continue)
         var next: Lesson?
+        /// that lesson was opened before
+        var begun = false
         var lessons: [Lesson] { units.flatMap(\.lessons) }
         func unit(_ code: String) -> Unit? { units.first { $0.code.caseInsensitiveCompare(code) == .orderedSame && !$0.lessons.isEmpty } }
         /// the unit a bank question sorted under `code` is in: that unit, or the one it sits inside (the laptop's LearnTopicLink)
@@ -86,7 +88,8 @@ final class LearnMap {
             let code: String = text(u["code"])
             var lessons: [Lesson] = []
             for l in u["lessons"]?.array ?? [] {
-                lessons.append(Lesson(id: text(l["id"]), title: text(l["title"]), unit: code, done: l["done"]?.bool ?? false))
+                lessons.append(Lesson(id: text(l["id"]), title: text(l["title"]), unit: code, done: l["done"]?.bool ?? false,
+                                      minutes: Int(l["minutes"]?.number ?? 0)))
             }
             c.units.append(Unit(code: code, title: text(u["title"]), lessons: lessons))
         }
@@ -97,6 +100,7 @@ final class LearnMap {
         if let n = v["counts"]?["done"]?.number { c.done = Int(n) } else { c.done = doneHere }
         if let n = v["continue"], n != .null, !text(n["id"]).isEmpty {
             c.next = Lesson(id: text(n["id"]), title: text(n["title"]), unit: text(n["unit"]), done: false)
+            c.begun = n["started"]?.bool ?? false
         }
         return c
     }
@@ -112,69 +116,9 @@ extension View {
     }
 }
 
-/// "Learn this unit" on a unit's page (the laptop's LearnUnitLink beside the unit's In class switch): the unit's Learn lessons done
-/// of all and the next one, opening Learn on the unit's lessons. Nothing when the unit has no lessons.
-struct LearnUnitSection: View {
-    @Environment(NexusStore.self) private var store
-    let workstreamId: String
-    let code: String
-
-    var body: some View {
-        Group {
-            if let w = store.workstream(workstreamId), let u = LearnMap.shared.courses[workstreamId]?.unit(code) {
-                Section {
-                    NavigationLink { LearnView(workstream: w, at: "unit:" + u.code) } label: {
-                        HStack(spacing: 12) {
-                            LearnRing(done: Self.done(u), total: u.lessons.count).frame(width: 22, height: 22)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Learn this unit")
-                                Text(Self.line(u)).font(.nx(.caption)).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("learn-unit")
-                }
-            }
-        }
-    }
-}
-
-extension LearnUnitSection {
-    static func done(_ u: LearnMap.Unit) -> Int {
-        var n = 0
-        for l in u.lessons where l.done { n += 1 }
-        return n
-    }
-
-    /// "2 of 5 lessons done · next: Electrode potentials"
-    static func line(_ u: LearnMap.Unit) -> String {
-        let total: Int = u.lessons.count
-        let head = "\(done(u)) of \(total) lessons done"
-        guard let next = u.lessons.first(where: { !$0.done }) else { return head }
-        return "\(head) · next: \(next.title)"
-    }
-}
-
-/// Lessons done of all, as a ring (the laptop's LearnRing).
-struct LearnRing: View {
-    let done: Int
-    let total: Int
-
-    private var share: Double {
-        guard total > 0 else { return 0 }
-        let d: Double = Double(done)
-        let t: Double = Double(total)
-        return d / t
-    }
-
-    var body: some View {
-        let f: Double = share
-        ZStack {
-            Circle().stroke(.primary.opacity(0.15), lineWidth: 2.5)
-            Circle().trim(from: 0, to: f).stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
-        }
-        .accessibilityLabel("\(done) of \(total) done")
-    }
+/// A unit's lessons, counted (Study's Learn it card).
+enum LearnUnitSection {
+    static func done(_ u: LearnMap.Unit) -> Int { u.lessons.filter(\.done).count }
 }
 
 /// "Learn <unit>: <the next lesson>" under a bank question marked Hard (the laptop's LearnTopicLink on its bank card): the first lesson

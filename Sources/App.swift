@@ -1523,7 +1523,7 @@ struct RootView: View {
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
             case .oralPage(let id): OralPage(workstreamId: id)
-            case .studyTheme(let id, let code): ThemeUnitsView(workstreamId: id, theme: code)
+            case .studyTheme(let id, let code): UnitDetailView(workstreamId: id, code: code)
             case .studyUnit(let id, let code): UnitDetailView(workstreamId: id, code: code)
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
             case .bankSet(let id, let set): BankSetView(workstreamId: id, set: set)

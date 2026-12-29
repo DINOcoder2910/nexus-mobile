@@ -256,15 +256,7 @@
       "label": "Deck"
      },
      {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
       "label": "Unit Detail"
      },
      {
@@ -280,8 +272,8 @@
       "label": "Maths Prep Paper"
      },
      {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/OralLivePage",
@@ -424,20 +416,36 @@
       "label": "Maths Prep Home"
      },
      {
-      "to": "page/PracticeView",
-      "label": "Practice"
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/StudyCoursePage",
+      "label": "Study Course"
      },
      {
       "to": "page/SessionSheet",
       "label": "Session"
      },
      {
-      "to": "page/SheetLabelView",
-      "label": "Sheet Label"
+      "to": "page/RecordingPage",
+      "label": "Recording"
      },
      {
       "to": "page/StudyBlockView",
       "label": "Study Block"
+     },
+     {
+      "to": "page/PracticeView",
+      "label": "Practice"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
      },
      {
       "to": "screen/bankSet",
@@ -623,15 +631,7 @@
       "label": ""
      },
      {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
       "label": "Unit Detail"
      },
      {
@@ -647,10 +647,6 @@
       "label": "Maths Prep Paper"
      },
      {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
-     },
-     {
       "to": "page/AllPapersView",
       "label": "All Papers"
      },
@@ -661,6 +657,10 @@
      {
       "to": "page/PaperPage",
       "label": "Paper"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/OralLivePage",
@@ -801,6 +801,22 @@
      {
       "to": "page/MathsPrepHome",
       "label": "Maths Prep Home"
+     },
+     {
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/StudyCoursePage",
+      "label": "Study Course"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
      },
      {
       "to": "page/SheetLabelView",
@@ -1395,6 +1411,7 @@
     ],
     "presses": 1,
     "from": [
+     "page/StudyCoursePage",
      "screen/subject"
     ],
     "files": [
@@ -1422,6 +1439,7 @@
      }
     ],
     "from": [
+     "page/StudyCoursePage",
      "screen/subject"
     ],
     "files": [
@@ -1603,15 +1621,7 @@
       "label": "Query Person"
      },
      {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
       "label": "Unit Detail"
      },
      {
@@ -1625,10 +1635,6 @@
      {
       "to": "screen/bankTest",
       "label": "Maths Prep Paper"
-     },
-     {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
      },
      {
       "to": "screen/files",
@@ -1693,6 +1699,10 @@
      {
       "to": "page/DeckView",
       "label": "Deck"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/OralLivePage",
@@ -1827,8 +1837,16 @@
       "label": "Maths Prep Home"
      },
      {
-      "to": "page/PracticeView",
-      "label": "Practice"
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/StudyCoursePage",
+      "label": "Study Course"
      },
      {
       "to": "page/NotesEditor",
@@ -1853,6 +1871,10 @@
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
+     },
+     {
+      "to": "page/PracticeView",
+      "label": "Practice"
      },
      {
       "to": "page/SheetLabelView",
@@ -1927,15 +1949,7 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
       "label": "Unit Detail"
      },
      {
@@ -1951,8 +1965,8 @@
       "label": "Maths Prep Paper"
      },
      {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/OralLivePage",
@@ -2095,6 +2109,26 @@
       "label": "Maths Prep Home"
      },
      {
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/StudyCoursePage",
+      "label": "Study Course"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
+     },
+     {
       "to": "page/DeckView",
       "label": "Deck"
      },
@@ -2105,10 +2139,6 @@
      {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
-     },
-     {
-      "to": "page/StudyBlockView",
-      "label": "Study Block"
      },
      {
       "to": "screen/bankSet",
@@ -2161,10 +2191,6 @@
      {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
-     },
-     {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
      },
      {
       "to": "page/SpanishAddCardSheet",
@@ -2288,71 +2314,12 @@
     "how": [
      "Sidebar",
      "Study",
-     "Theme Units"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/studyUnit",
-      "label": ""
-     },
-     {
-      "to": "page/RecordingPage",
-      "label": "Recording"
-     },
-     {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
-     },
-     {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
-     },
-     {
-      "to": "page/SheetLabelView",
-      "label": "Sheet Label"
-     }
-    ],
-    "from": [
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/StudyPage.swift"
-    ]
-   },
-   {
-    "id": "screen/studyUnit",
-    "label": "Study › A unit",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Study",
      "Unit Detail"
     ],
     "presses": 2,
     "viaLink": true,
     "links": [
      {
-      "to": "page/RecordingPage",
-      "label": "Recording"
-     },
-     {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/bank",
       "label": "Bank"
      },
@@ -2361,8 +2328,24 @@
       "label": "Lesson Player"
      },
      {
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/DeckView",
+      "label": "Deck"
      },
      {
       "to": "page/SheetLabelView",
@@ -2373,12 +2356,64 @@
      "screen/exams",
      "screen/study",
      "screen/studyPage",
-     "screen/studyTheme",
      "screen/subject",
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/StudyPage.swift"
+     "Sources/Study/StudyUnitPage.swift"
+    ]
+   },
+   {
+    "id": "screen/studyUnit",
+    "label": "Study › A unit",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "forecast-move"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     }
+    ],
+    "from": [
+     "screen/exams",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/StudyUnitPage.swift"
     ]
    },
    {
@@ -2635,7 +2670,7 @@
       "label": "All Papers"
      },
      {
-      "to": "screen/studyUnit",
+      "to": "screen/studyTheme",
       "label": "Unit Detail"
      },
      {
@@ -3358,10 +3393,13 @@
      "screen/home",
      "screen/learn",
      "screen/second",
+     "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
      "screen/studyUnit",
-     "screen/today"
+     "screen/subject",
+     "screen/today",
+     "screen/workstream"
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
@@ -3381,6 +3419,7 @@
     "from": [
      "page/EveningShutdownSheet",
      "page/FileAsSheetView",
+     "page/ReviewView",
      "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -3448,6 +3487,7 @@
     ],
     "from": [
      "page/FileAsSheetView",
+     "page/ReviewView",
      "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -3486,6 +3526,7 @@
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
+     "page/ReviewView",
      "screen/claude",
      "screen/learn",
      "screen/school",
@@ -3510,6 +3551,7 @@
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
+     "page/ReviewView",
      "screen/claude",
      "screen/learn",
      "screen/school",
@@ -3718,39 +3760,8 @@
       "label": "Practice"
      },
      {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
       "to": "page/ReviewView",
       "label": "Review"
-     }
-    ],
-    "from": [
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/StudyViews.swift"
-    ]
-   },
-   {
-    "id": "page/SheetsBrowser",
-    "label": "A workstream › Sheets Browser",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Study",
-     "Sheets Browser"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SheetLabelView",
-      "label": "Sheet Label"
      }
     ],
     "from": [
@@ -3762,38 +3773,7 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/SheetsBrowser.swift"
-    ]
-   },
-   {
-    "id": "page/UploadSheetView",
-    "label": "Upload Sheet (over A workstream)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Study",
-     "Upload Sheet"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
-     }
-    ],
-    "from": [
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/UploadSheet.swift"
+     "Sources/Study/DeckView.swift"
     ]
    },
    {
@@ -4416,40 +4396,23 @@
     ]
    },
    {
-    "id": "page/PracticeView",
-    "label": "A workstream › Practice",
+    "id": "page/SheetsBrowser",
+    "label": "A workstream › Sheets Browser",
     "group": "Opened from a page",
     "how": [
      "Sidebar",
      "Study",
-     "Practice"
+     "Sheets Browser"
     ],
     "presses": 2,
     "viaLink": true,
-    "from": [
-     "page/DeckView",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
+    "links": [
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     }
     ],
-    "files": [
-     "Sources/Study/PracticeView.swift"
-    ]
-   },
-   {
-    "id": "page/SheetLabelView",
-    "label": "Sheet Label (over A workstream)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Study",
-     "Sheet Label"
-    ],
-    "presses": 2,
-    "viaLink": true,
     "from": [
-     "page/SheetsBrowser",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -4458,7 +4421,121 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/SheetLabelView.swift"
+     "Sources/Study/SheetsBrowser.swift"
+    ]
+   },
+   {
+    "id": "page/UploadSheetView",
+    "label": "Upload Sheet (over A workstream)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Upload Sheet"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     }
+    ],
+    "from": [
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/UploadSheet.swift"
+    ]
+   },
+   {
+    "id": "page/StudyCoursePage",
+    "label": "A workstream › Study Course",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Study Course"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/CourseBenchView",
+      "label": "Course Bench"
+     },
+     {
+      "to": "screen/browser",
+      "label": ""
+     },
+     {
+      "to": "screen/youtube",
+      "label": ""
+     }
+    ],
+    "from": [
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/StudyWeekCards.swift"
+    ]
+   },
+   {
+    "id": "page/RecordingPage",
+    "label": "A workstream › Recording",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Recording"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/recordings",
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Recordings/RecordingsView.swift"
     ]
    },
    {
@@ -4509,6 +4586,52 @@
     ],
     "files": [
      "Sources/Study/StartStudy.swift"
+    ]
+   },
+   {
+    "id": "page/PracticeView",
+    "label": "A workstream › Practice",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Practice"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/DeckView",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/PracticeView.swift"
+    ]
+   },
+   {
+    "id": "page/SheetLabelView",
+    "label": "Sheet Label (over A workstream)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Sheet Label"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SheetsBrowser",
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/SheetLabelView.swift"
     ]
    },
    {
@@ -5404,49 +5527,6 @@
     ]
    },
    {
-    "id": "page/RecordingPage",
-    "label": "Recordings › Recording",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Recordings",
-     "Recording"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     }
-    ],
-    "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "screen/brainTopic",
-     "screen/recordings",
-     "screen/studyTheme",
-     "screen/studyUnit",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Recordings/RecordingsView.swift"
-    ]
-   },
-   {
     "id": "page/MailComposer",
     "label": "Mail Composer (over Mail)",
     "group": "Opened over a page",
@@ -5905,6 +5985,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/StudyCoursePage",
      "screen/subject"
     ],
     "files": [
@@ -6203,7 +6284,6 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "page/DeckView",
      "page/ListenPaperPage",
      "page/SpanishChatView",
      "page/SpanishGuideView",
@@ -6488,6 +6568,24 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     }
+    ],
     "from": [
      "page/CramView",
      "page/DeckView",
@@ -7418,15 +7516,7 @@
       "label": "Deck"
      },
      {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
       "label": "Unit Detail"
      },
      {
@@ -7442,8 +7532,8 @@
       "label": "Maths Prep Paper"
      },
      {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/OralLivePage",
@@ -7586,20 +7676,36 @@
       "label": "Maths Prep Home"
      },
      {
-      "to": "page/PracticeView",
-      "label": "Practice"
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/StudyCoursePage",
+      "label": "Study Course"
      },
      {
       "to": "page/SessionSheet",
       "label": "Session"
      },
      {
-      "to": "page/SheetLabelView",
-      "label": "Sheet Label"
+      "to": "page/RecordingPage",
+      "label": "Recording"
      },
      {
       "to": "page/StudyBlockView",
       "label": "Study Block"
+     },
+     {
+      "to": "page/PracticeView",
+      "label": "Practice"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
      },
      {
       "to": "screen/bankSet",
@@ -7790,15 +7896,7 @@
       "label": ""
      },
      {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
       "label": "Unit Detail"
      },
      {
@@ -7814,10 +7912,6 @@
       "label": "Maths Prep Paper"
      },
      {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
-     },
-     {
       "to": "page/AllPapersView",
       "label": "All Papers"
      },
@@ -7828,6 +7922,10 @@
      {
       "to": "page/PaperPage",
       "label": "Paper"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/OralLivePage",
@@ -7968,6 +8066,22 @@
      {
       "to": "page/MathsPrepHome",
       "label": "Maths Prep Home"
+     },
+     {
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/StudyCoursePage",
+      "label": "Study Course"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
      },
      {
       "to": "page/SheetLabelView",
@@ -8573,6 +8687,7 @@
     ],
     "presses": 2,
     "from": [
+     "page/StudyCoursePage",
      "screen/subject"
     ],
     "files": [
@@ -8601,6 +8716,7 @@
      }
     ],
     "from": [
+     "page/StudyCoursePage",
      "screen/subject"
     ],
     "files": [
@@ -8786,15 +8902,7 @@
       "label": "Query Person"
      },
      {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
       "label": "Unit Detail"
      },
      {
@@ -8808,10 +8916,6 @@
      {
       "to": "screen/bankTest",
       "label": "Maths Prep Paper"
-     },
-     {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
      },
      {
       "to": "screen/files",
@@ -8876,6 +8980,10 @@
      {
       "to": "page/DeckView",
       "label": "Deck"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/OralLivePage",
@@ -9010,8 +9118,16 @@
       "label": "Maths Prep Home"
      },
      {
-      "to": "page/PracticeView",
-      "label": "Practice"
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/StudyCoursePage",
+      "label": "Study Course"
      },
      {
       "to": "page/NotesEditor",
@@ -9036,6 +9152,10 @@
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
+     },
+     {
+      "to": "page/PracticeView",
+      "label": "Practice"
      },
      {
       "to": "page/SheetLabelView",
@@ -9110,15 +9230,7 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/studyTheme",
-      "label": "Theme Units"
-     },
-     {
-      "to": "screen/studyUnit",
       "label": "Unit Detail"
      },
      {
@@ -9134,8 +9246,8 @@
       "label": "Maths Prep Paper"
      },
      {
-      "to": "page/UploadSheetView",
-      "label": "Upload Sheet"
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
      },
      {
       "to": "page/OralLivePage",
@@ -9278,6 +9390,26 @@
       "label": "Maths Prep Home"
      },
      {
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/StudyCoursePage",
+      "label": "Study Course"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
+     },
+     {
       "to": "page/DeckView",
       "label": "Deck"
      },
@@ -9288,10 +9420,6 @@
      {
       "to": "page/SheetLabelView",
       "label": "Sheet Label"
-     },
-     {
-      "to": "page/StudyBlockView",
-      "label": "Study Block"
      },
      {
       "to": "screen/bankSet",
@@ -9344,10 +9472,6 @@
      {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
-     },
-     {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
      },
      {
       "to": "page/SpanishAddCardSheet",
@@ -9471,71 +9595,12 @@
     "how": [
      "Tab bar",
      "Study",
-     "Theme Units"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/studyUnit",
-      "label": ""
-     },
-     {
-      "to": "page/RecordingPage",
-      "label": "Recording"
-     },
-     {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
-     },
-     {
-      "to": "page/LessonPlayerView",
-      "label": "Lesson Player"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
-     },
-     {
-      "to": "page/SheetLabelView",
-      "label": "Sheet Label"
-     }
-    ],
-    "from": [
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/StudyPage.swift"
-    ]
-   },
-   {
-    "id": "screen/studyUnit",
-    "label": "Study › A unit",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
      "Unit Detail"
     ],
     "presses": 2,
     "viaLink": true,
     "links": [
      {
-      "to": "page/RecordingPage",
-      "label": "Recording"
-     },
-     {
-      "to": "page/SheetsBrowser",
-      "label": "Sheets Browser"
-     },
-     {
       "to": "screen/bank",
       "label": "Bank"
      },
@@ -9544,8 +9609,24 @@
       "label": "Lesson Player"
      },
      {
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/DeckView",
+      "label": "Deck"
      },
      {
       "to": "page/SheetLabelView",
@@ -9556,12 +9637,64 @@
      "screen/exams",
      "screen/study",
      "screen/studyPage",
-     "screen/studyTheme",
      "screen/subject",
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/StudyPage.swift"
+     "Sources/Study/StudyUnitPage.swift"
+    ]
+   },
+   {
+    "id": "screen/studyUnit",
+    "label": "Study › A unit",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "forecast-move"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/SheetsBrowser",
+      "label": "Sheets Browser"
+     },
+     {
+      "to": "page/UploadSheetView",
+      "label": "Upload Sheet"
+     },
+     {
+      "to": "page/RecordingPage",
+      "label": "Recording"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     }
+    ],
+    "from": [
+     "screen/exams",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/StudyUnitPage.swift"
     ]
    },
    {
@@ -9820,7 +9953,7 @@
       "label": "All Papers"
      },
      {
-      "to": "screen/studyUnit",
+      "to": "screen/studyTheme",
       "label": "Unit Detail"
      },
      {
@@ -10557,10 +10690,13 @@
      "screen/home",
      "screen/learn",
      "screen/second",
+     "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
      "screen/studyUnit",
-     "screen/today"
+     "screen/subject",
+     "screen/today",
+     "screen/workstream"
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
@@ -10580,6 +10716,7 @@
     "from": [
      "page/EveningShutdownSheet",
      "page/FileAsSheetView",
+     "page/ReviewView",
      "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -10647,6 +10784,7 @@
     ],
     "from": [
      "page/FileAsSheetView",
+     "page/ReviewView",
      "page/SettingsPage",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -10685,6 +10823,7 @@
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
+     "page/ReviewView",
      "screen/claude",
      "screen/learn",
      "screen/school",
@@ -10709,6 +10848,7 @@
     "from": [
      "page/ChemLabView",
      "page/EveningShutdownSheet",
+     "page/ReviewView",
      "screen/claude",
      "screen/learn",
      "screen/school",
@@ -10919,39 +11059,8 @@
       "label": "Practice"
      },
      {
-      "to": "page/SpanishAddCardSheet",
-      "label": "Spanish Add Card"
-     },
-     {
       "to": "page/ReviewView",
       "label": "Review"
-     }
-    ],
-    "from": [
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/StudyViews.swift"
-    ]
-   },
-   {
-    "id": "page/SheetsBrowser",
-    "label": "A workstream › Sheets Browser",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Sheets Browser"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/SheetLabelView",
-      "label": "Sheet Label"
      }
     ],
     "from": [
@@ -10963,38 +11072,7 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/SheetsBrowser.swift"
-    ]
-   },
-   {
-    "id": "page/UploadSheetView",
-    "label": "Upload Sheet (over A workstream)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Upload Sheet"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
-     },
-     {
-      "to": "page/ClaudeMemoryView",
-      "label": "Claude Memory"
-     }
-    ],
-    "from": [
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/UploadSheet.swift"
+     "Sources/Study/DeckView.swift"
     ]
    },
    {
@@ -11617,40 +11695,23 @@
     ]
    },
    {
-    "id": "page/PracticeView",
-    "label": "A workstream › Practice",
+    "id": "page/SheetsBrowser",
+    "label": "A workstream › Sheets Browser",
     "group": "Opened from a page",
     "how": [
      "Tab bar",
      "Study",
-     "Practice"
+     "Sheets Browser"
     ],
     "presses": 2,
     "viaLink": true,
-    "from": [
-     "page/DeckView",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
+    "links": [
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     }
     ],
-    "files": [
-     "Sources/Study/PracticeView.swift"
-    ]
-   },
-   {
-    "id": "page/SheetLabelView",
-    "label": "Sheet Label (over A workstream)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Sheet Label"
-    ],
-    "presses": 2,
-    "viaLink": true,
     "from": [
-     "page/SheetsBrowser",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -11659,7 +11720,121 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/SheetLabelView.swift"
+     "Sources/Study/SheetsBrowser.swift"
+    ]
+   },
+   {
+    "id": "page/UploadSheetView",
+    "label": "Upload Sheet (over A workstream)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Upload Sheet"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     }
+    ],
+    "from": [
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/UploadSheet.swift"
+    ]
+   },
+   {
+    "id": "page/StudyCoursePage",
+    "label": "A workstream › Study Course",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study Course"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/CourseBenchView",
+      "label": "Course Bench"
+     },
+     {
+      "to": "screen/browser",
+      "label": ""
+     },
+     {
+      "to": "screen/youtube",
+      "label": ""
+     }
+    ],
+    "from": [
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/StudyWeekCards.swift"
+    ]
+   },
+   {
+    "id": "page/RecordingPage",
+    "label": "A workstream › Recording",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Recording"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     }
+    ],
+    "from": [
+     "page/BrainItemPage",
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/recordings",
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Recordings/RecordingsView.swift"
     ]
    },
    {
@@ -11710,6 +11885,52 @@
     ],
     "files": [
      "Sources/Study/StartStudy.swift"
+    ]
+   },
+   {
+    "id": "page/PracticeView",
+    "label": "A workstream › Practice",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Practice"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/DeckView",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/PracticeView.swift"
+    ]
+   },
+   {
+    "id": "page/SheetLabelView",
+    "label": "Sheet Label (over A workstream)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Sheet Label"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SheetsBrowser",
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/SheetLabelView.swift"
     ]
    },
    {
@@ -12639,50 +12860,6 @@
     ]
    },
    {
-    "id": "page/RecordingPage",
-    "label": "Recordings › Recording",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Recordings",
-     "Recording"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
-     },
-     {
-      "to": "screen/bank",
-      "label": "Bank"
-     },
-     {
-      "to": "page/SessionSheet",
-      "label": "Session"
-     }
-    ],
-    "from": [
-     "page/BrainItemPage",
-     "page/BrainTopicPage",
-     "page/KeptThing",
-     "screen/brainTopic",
-     "screen/recordings",
-     "screen/studyTheme",
-     "screen/studyUnit",
-     "screen/subject"
-    ],
-    "files": [
-     "Sources/Recordings/RecordingsView.swift"
-    ]
-   },
-   {
     "id": "page/MailComposer",
     "label": "Mail Composer (over Mail)",
     "group": "Opened over a page",
@@ -13161,6 +13338,7 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "page/StudyCoursePage",
      "screen/subject"
     ],
     "files": [
@@ -13466,7 +13644,6 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "page/DeckView",
      "page/ListenPaperPage",
      "page/SpanishChatView",
      "page/SpanishGuideView",
@@ -13751,6 +13928,24 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     }
+    ],
     "from": [
      "page/CramView",
      "page/DeckView",

@@ -104,6 +104,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBooks") { books(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSnip") { snip(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestCards") { cardBoards(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDecks") { CardDemo.write(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaps") { mapBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBoardOnBoard") { boardOnBoard(store); return }
         if SourceTest.on { sourceBoard(store); return }
