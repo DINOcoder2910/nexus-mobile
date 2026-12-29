@@ -49,6 +49,7 @@ struct ModelPage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Kit.page)
+            .swipeBack { dismiss() }
             .navigationTitle(name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

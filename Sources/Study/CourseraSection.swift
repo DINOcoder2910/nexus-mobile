@@ -317,7 +317,7 @@ struct CourseraSection: View {
 
     private func web(_ address: String) {
         guard let u = URL(string: address) else { return }
-        BrowserModel.page(browserTab).open(u)
+        BrowserModel.bring(u, in: browserTab)
         go(.browser)
     }
 
