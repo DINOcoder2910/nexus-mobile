@@ -21,9 +21,9 @@ public enum WalletSample {
             Item(kind: "key", fields: ["title": title, "service": service, "user": "someone", "key": "SAMPLE-key-0000-0000"], photo: nil)
         }
         let bank: [String: String] = ["title": "Sample Bank", "bank": "Sample Bank", "network": "Visa", "number": "0000 0000 0000 0000", "expiry": "2031-03",
-                                      "cvv": "000", "pin": "0000", "name": "Someone Sample"]
+                                      "cvv": "000", "pin": "0000", "name": "Someone Sample", "type": "debit", "lost": "0000 000 000"]
         return [
-            pass(["type": "flight", "title": "DEL to HND", "carrier": "NX", "line": "412", "from": "DEL", "to": "HND", "place": "Tokyo", "seat": "24A", "gate": "11",
+            pass(["type": "flight", "title": "DEL to HND", "carrier": "NX", "line": "412", "from": "DEL", "to": "HND", "place": "Tokyo", "seat": "24A", "gate": "11", "boards": on(0, "20:55"), "boarding_group": "2",
                   "terminal": "3", "cabin": "Y", "start": on(0, "21:40"), "end": on(1, "08:55"), "booking": "SAMPLE", "name": "Someone Sample", "trip": "Tokyo",
                   "barcode": barcode(day: today), "barcode_format": "aztec"]),
             pass(["type": "hotel", "title": "Hotel Sample", "place": "Tokyo", "address": "1 Sample Street, Tokyo", "start": on(1), "end": on(5), "checkin": "15:00",

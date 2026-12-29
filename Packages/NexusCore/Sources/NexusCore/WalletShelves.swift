@@ -106,7 +106,7 @@ public enum WalletWords {
             return day(s, today)
         }
         if r.kind == "card" {
-            if let four = WalletCard.parts(r["network"]).ends { return "Ends \(four)" }
+            if !r["last4"].isEmpty { return "Ends \(r["last4"])" }
         }
         return runsOut(r, now: now, zone: zone) ?? ""
     }
@@ -126,7 +126,7 @@ public enum WalletWords {
                 if let from, s.day >= today { parts.append(from) }
             } else { parts.append(lower(corner(r, now: now, zone: zone))) }
         case "card":
-            parts.append(contentsOf: [WalletCard.parts(r["network"]).name, runsOut(r, now: now, zone: zone).map(lower) ?? ""])
+            parts.append(contentsOf: [r["network"], runsOut(r, now: now, zone: zone).map(lower) ?? ""])
         case "login":
             parts.append(r["user"].isEmpty ? r["site"] : r["user"])
         case "key":
@@ -227,7 +227,7 @@ public enum WalletWords {
 
 /// One box of Add and Edit.
 public struct WalletField: Identifiable, Equatable, Sendable {
-    public enum Input: Equatable, Sendable { case line, long, number, day, moment, month, time, choice }
+    public enum Input: Equatable, Sendable { case line, long, number, day, moment, month, time, choice, zone }
     public var id: String
     public var label: String
     public var secret: Bool
@@ -263,27 +263,28 @@ public enum WalletKinds {
 
     private static let names: [(String, String)] = [("card", "Card"), ("id", "ID"), ("pass", "Travel pass"), ("login", "Password"), ("key", "Key"), ("note", "Note"), ("document", "Document")]
     private static let order: [String: [String]] = [
-        "card": ["title", "number", "expiry", "cvv", "pin", "name", "bank", "network", "note"],
+        "card": ["title", "number", "expiry", "cvv", "pin", "name", "bank", "network", "type", "lost", "note"],
         "id": ["title", "type", "number", "name", "born", "country", "issuer", "issued", "expires", "note"],
         "login": ["title", "site", "user", "password", "otp", "note"],
         "key": ["title", "service", "user", "key", "secret", "expires", "note"],
         "note": ["title", "text", "hidden"],
         "document": ["title", "type", "number", "name", "issuer", "issued", "expires", "note"],
-        "pass": ["type", "title", "carrier", "line", "from", "to", "place", "address", "start", "end", "checkin", "seat", "cabin", "gate", "terminal", "name", "booking", "ticket", "trip", "note"],
+        "pass": ["type", "title", "carrier", "line", "from", "to", "place", "address", "start", "boards", "end", "checkin", "seat", "cabin", "gate", "terminal", "boarding_group", "name", "booking", "ticket", "trip", "zone", "zone_end", "note"],
     ]
-    private static let journey = ["type", "title", "carrier", "line", "from", "to", "start", "end", "seat", "cabin", "gate", "terminal", "name", "booking", "ticket", "trip", "note"]
+    private static let journey = ["type", "title", "carrier", "line", "from", "to", "start", "boards", "end", "seat", "cabin", "gate", "terminal", "boarding_group", "name", "booking", "ticket", "trip", "zone", "zone_end", "note"]
     private static let passFields: [String: [String]] = [
         "flight": journey, "train": journey, "bus": journey,
-        "hotel": ["type", "title", "place", "address", "start", "end", "checkin", "name", "booking", "trip", "note"],
-        "event": ["type", "title", "place", "address", "start", "end", "seat", "gate", "name", "booking", "ticket", "trip", "note"],
-        "other": ["type", "title", "place", "start", "end", "name", "booking", "ticket", "trip", "note"],
+        "hotel": ["type", "title", "place", "address", "start", "end", "checkin", "name", "booking", "trip", "zone", "note"],
+        "event": ["type", "title", "place", "address", "start", "end", "seat", "gate", "name", "booking", "ticket", "trip", "zone", "note"],
+        "other": ["type", "title", "place", "start", "end", "name", "booking", "ticket", "trip", "zone", "note"],
     ]
     /// kept with a pass and never typed
-    private static let unasked: Set<String> = ["zone", "zone_end", "sequence", "barcode", "barcode_format", "group", "trip"]
+    private static let unasked: Set<String> = ["sequence", "barcode", "barcode_format", "group", "trip", "last4"]
 
     private static let labels: [String: String] = [
         "title": "Name", "name": "Name on it", "note": "Note", "trip": "Trip", "group": "Group", "type": "What it is",
-        "bank": "Bank", "network": "Visa, Mastercard, RuPay…", "expiry": "Runs out", "number": "Number", "cvv": "Security code (CVV)", "pin": "PIN",
+        "bank": "Bank", "network": "Visa, Mastercard, RuPay…", "last4": "Last four digits", "lost": "Number to ring if it's lost",
+        "boards": "Boarding from", "boarding_group": "Boarding group", "expiry": "Runs out", "number": "Number", "cvv": "Security code (CVV)", "pin": "PIN",
         "country": "Country", "issuer": "Given by", "issued": "Given on", "expires": "Runs out", "born": "Date of birth",
         "site": "Website", "user": "Email or user name", "password": "Password", "otp": "Sign-in code key",
         "service": "What it opens", "key": "Key", "secret": "Its secret", "text": "Words", "hidden": "Hidden words",
@@ -294,14 +295,17 @@ public enum WalletKinds {
     ]
     private static func input(_ kind: String, _ f: String) -> WalletField.Input {
         switch f {
-        case "type": return kind == "pass" ? .choice : .line
+        case "type": return kind == "document" ? .line : .choice
         case "note", "text", "hidden", "secret": return .long
         case "number": return kind == "card" ? .number : .line
         case "cvv", "pin": return .number
         case "expiry": return .month
         case "issued", "expires", "born": return .day
         case "start", "end": return .moment
-        case "checkin": return .time
+        case "checkin", "boards": return .time
+        case "zone", "zone_end": return .zone
+        // (a key file has lines, and a one-line box would run them together)
+        case "key": return .long
         default: return .line
         }
     }

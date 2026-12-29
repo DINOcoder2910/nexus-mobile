@@ -229,7 +229,7 @@ public final class WalletStore: @unchecked Sendable {
     }
     public func edit(_ id: String, _ changes: [String: String?], now: Date = Date()) throws {
         var c = changes
-        if c.keys.contains("number") || c.keys.contains("network") { c = WalletCard.edited(try item(id, now: now), c) }
+        if c.keys.contains("number") { c = WalletCard.edited(try item(id, now: now), c) }
         let f = WalletFields.json(c)
         try walletCall { try core.edit(item: id, changes: f, now: Self.ms(now)) }
     }
@@ -285,45 +285,6 @@ public enum WalletFields {
         return JSONValue.object(out).text
     }
     static func json(_ f: [String: String], adding: Bool) -> String { json(f.mapValues { Optional($0) }, adding: adding) }
-}
-
-/// A card's number is secret, and "Ends 0000" has to show without it. The last four digits go in the open field `network`, after the
-/// network's own name ("Visa, ends 0000"), which every device shows as it is.
-public enum WalletCard {
-    private static let mark = "ends "
-
-    /// The last four of a card's number; nil for one too short to say four of it.
-    static func lastFour(_ number: String) -> String? {
-        let d = number.filter { $0.isASCII && $0.isNumber }
-        return d.count >= 12 ? String(d.suffix(4)) : nil
-    }
-    /// "Visa, ends 0000" -> "Visa" and "0000"
-    public static func parts(_ network: String) -> (name: String, ends: String?) {
-        let t = network.trimmingCharacters(in: .whitespacesAndNewlines)
-        let four = String(t.suffix(4))
-        guard t.count >= 9, four.allSatisfy({ $0.isASCII && $0.isNumber }), t.dropLast(4).lowercased().hasSuffix(mark) else { return (t, nil) }
-        let name = t.dropLast(4 + mark.count).trimmingCharacters(in: CharacterSet(charactersIn: ", "))
-        return (name, four)
-    }
-    static func joined(_ name: String, _ ends: String?) -> String {
-        guard let ends else { return name }
-        return name.isEmpty ? "Ends \(ends)" : "\(name), \(mark)\(ends)"
-    }
-    static func added(_ kind: String, _ f: [String: String]) -> [String: String] {
-        guard kind == "card", let four = lastFour(f["number"] ?? "") else { return f }
-        var out = f
-        out["network"] = joined(parts(f["network"] ?? "").name, four)
-        return out
-    }
-    static func edited(_ row: WalletRow, _ c: [String: String?]) -> [String: String?] {
-        guard row.kind == "card" else { return c }
-        var out = c
-        let was = parts(row["network"])
-        let name: String = c.keys.contains("network") ? parts((c["network"] ?? nil) ?? "").name : was.name
-        let ends: String? = c.keys.contains("number") ? lastFour((c["number"] ?? nil) ?? "") : was.ends
-        out["network"] = .some(joined(name, ends))
-        return out
-    }
 }
 
 /// An airline's barcode, read on the device.

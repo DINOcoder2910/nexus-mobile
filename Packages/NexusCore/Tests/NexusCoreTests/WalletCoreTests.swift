@@ -105,14 +105,15 @@ final class WalletCoreTests: XCTestCase {
     func testACardsLastFour() throws {
         let (w, _) = try made()
         let id = try w.add("card", ["title": "Sample Bank", "number": "0000 0000 0000 1234"], now: now)
-        XCTAssertEqual(try w.item(id)["network"], "Ends 1234")
+        XCTAssertEqual(try w.item(id)["last4"], "1234")
         try w.edit(id, ["network": "Visa"], now: now)
-        XCTAssertEqual(try w.item(id)["network"], "Visa, ends 1234")
+        XCTAssertEqual(try w.item(id)["last4"], "1234")
         try w.edit(id, ["number": "0000000000005678"], now: now)
-        XCTAssertEqual(try w.item(id)["network"], "Visa, ends 5678")
+        XCTAssertEqual(try w.item(id)["last4"], "5678")
         XCTAssertEqual(WalletWords.corner(try w.item(id)), "Ends 5678")
         try w.edit(id, ["number": nil], now: now)
         XCTAssertEqual(try w.item(id)["network"], "Visa")
+        XCTAssertEqual(try w.item(id)["last4"], "")
         // too short a number to give four of it away
         XCTAssertNil(WalletCard.lastFour("00001234"))
         // the last four of an ID stay secret
@@ -206,7 +207,7 @@ final class WalletCoreTests: XCTestCase {
     func testKinds() throws {
         XCTAssertEqual(WalletKinds.all.map(\.id), ["card", "id", "pass", "login", "key", "note", "document"])
         let card = WalletKinds.asks("card")
-        XCTAssertEqual(card.map(\.id), ["title", "number", "expiry", "cvv", "pin", "name", "bank", "network", "note"])
+        XCTAssertEqual(card.map(\.id), ["title", "number", "expiry", "cvv", "pin", "name", "bank", "network", "type", "lost", "note"])
         XCTAssertEqual(card.filter(\.secret).map(\.id), ["number", "cvv", "pin"])
         XCTAssertEqual(WalletKinds.asks("login").filter(\.secret).map(\.id), ["password", "otp"])
         XCTAssertFalse(WalletKinds.asks("pass", type: "hotel").contains { $0.id == "gate" })
