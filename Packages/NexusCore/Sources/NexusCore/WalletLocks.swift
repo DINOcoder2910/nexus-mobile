@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // Change the locks (nexus docs/wallet.md "If something is lost"): a new recovery key, everything sealed again under it, and what
@@ -72,6 +73,8 @@ public struct WalletLocks: Sendable {
         public var slot: WalletSlotKeys
         /// for `settle`
         public var olds: [WalletOldKey]
+        /// opens What Claude looked at, and nothing else (WalletLooked)
+        public var looked: SymmetricKey
     }
 
     let at: WalletWhere
@@ -156,7 +159,7 @@ public struct WalletLocks: Sendable {
         try await swap(new, &next)
         let s = try WalletStore.open(at, next.place, recovery: new, device: device)
         do { try await carry() } catch { s.lock(); throw error }
-        return Opened(store: s, slot: next, olds: [was])
+        return Opened(store: s, slot: next, olds: [was], looked: WalletLooked.key(recovery: new, next.place))
     }
 
     /// The new key takes the old one's place.
@@ -199,15 +202,17 @@ public struct WalletLocks: Sendable {
         let keys = try await kept.read(ask, reason: reason)
         try await carry()
         let list = WalletOldKey.list(keys[.old])
-        let s: WalletStore
+        let s: WalletStore, used: String
         if slot.step == .swapping {
             guard let key = keys[.new] ?? keys[.recovery] else { throw KeyGone() }
+            used = key
             s = try WalletStore.open(at, slot.place, recovery: key, device: device)
             do { try await carry(); try await swap(key, &slot) } catch let e as Stopped { s.lock(); throw e } catch {
                 // (it is open and nothing is lost: the next opening tries again)
             }
         } else {
             guard let key = keys[.recovery] else { throw KeyGone() }
+            used = key
             if slot.step == nil, had.contains(slot.place.epoch) {
                 (s, slot) = try joined(key, slot, list)
             } else {
@@ -227,7 +232,7 @@ public struct WalletLocks: Sendable {
             slot.olds = real.isEmpty ? nil : real
             try? kept.setSlot(slot)
         }
-        return Opened(store: s, slot: slot, olds: olds)
+        return Opened(store: s, slot: slot, olds: olds, looked: WalletLooked.key(recovery: used, slot.place))
     }
 
     /// A join that stopped halfway: the kept key is the new one already, or still the one from before.
@@ -256,7 +261,7 @@ public struct WalletLocks: Sendable {
         if let had, had.step == .sealing, let s = try? WalletStore.open(at, had.place, recovery: key, device: device) {
             // the key from before: the change goes on from where it was
             do { try await carry(); try kept.keep(.recovery, key) } catch { s.lock(); throw error }
-            return Opened(store: s, slot: had, olds: [])
+            return Opened(store: s, slot: had, olds: [], looked: WalletLooked.key(recovery: key, had.place))
         }
         var last: Error = WalletFailure("There is no Wallet in the data folder yet. Sync first.")
         // (more than one: two devices made theirs at the same time; the key says which)
@@ -266,7 +271,7 @@ public struct WalletLocks: Sendable {
             do {
                 let (slot, olds) = try await takeIn(key, p, had?.place.wallet == p.wallet ? had : nil, reason)
                 try await carry()
-                return Opened(store: s, slot: slot, olds: olds)
+                return Opened(store: s, slot: slot, olds: olds, looked: WalletLooked.key(recovery: key, slot.place))
             } catch {
                 s.lock()
                 throw error
