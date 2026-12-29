@@ -216,8 +216,13 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(beside.waitForExistence(timeout: 5), "no Show beside this tab")
         beside.tap()
         XCTAssertTrue(el("tabs-beside-close").waitForExistence(timeout: 5), "the subject didn't show beside")
-        let learn = el("subject-page-learn")
+        // (a class's Learn is in its ⋯ since Dec 28 2026)
+        XCTAssertTrue(el("ws-menu").waitForExistence(timeout: 10), "no ⋯ on the subject's page beside")
+        sleep(1)
+        el("ws-menu").tap()
+        let learn = app.buttons["Learn"].firstMatch
         XCTAssertTrue(learn.waitForExistence(timeout: 10), "no Learn on the subject's page beside")
+        sleep(1)
         learn.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "Learn didn't open in the tab beside")
         // (train 18 run 6) the page is beside, not over the whole window: the web view starts right of the middle, and its picture is kept
@@ -240,7 +245,7 @@ final class NexusTabsTests: XCTestCase {
         shot("tabs-beside-link")
         // Back in the pane: the subject's page again
         el("tabs-beside-back").tap()
-        XCTAssertTrue(el("subject-page-learn").waitForExistence(timeout: 10), "Back beside didn't go back to the subject's page")
+        XCTAssertTrue(el("ws-menu").waitForExistence(timeout: 10), "Back beside didn't go back to the subject's page")
     }
 
     /// (Dec 18 2026, his "dragging tabs to split and dock and overlay doesnt work") hold a tab and drag it onto the page: the right

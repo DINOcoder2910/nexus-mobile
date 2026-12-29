@@ -10,6 +10,24 @@ extension XCUIApplication {
         from.press(forDuration: 0.05, thenDragTo: to)
     }
 
+    /// Time's tabs in its bar (over the page on the iPhone): "Timer", "Sessions", "Goals".
+    func timeTab(_ name: String) {
+        let tab = segmentedControls.buttons[name].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 8), "Time has no \(name) tab")
+        tab.tap()
+    }
+
+    /// Hours into one of Goals' boxes in place of what it says ("" for none), kept with Return.
+    func typeHours(_ hours: String, in box: XCUIElement) {
+        for _ in 0..<4 where !((box.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) {
+            // (at its right end, so the caret lands after what stands there)
+            box.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            _ = keyboards.firstMatch.waitForExistence(timeout: 8)
+        }
+        box.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + hours + "\n")
+        _ = keyboards.firstMatch.waitForNonExistence(timeout: 5)
+    }
+
     /// A focus another test ended with no note asks what got done where the dial stands: Skip.
     func skipFocusQuestion() {
         let skip = buttons["focus-skip"].firstMatch
@@ -78,6 +96,12 @@ class TimeDialTests: XCTestCase {
         return XCTWaiter().wait(for: [expectation(for: p, evaluatedWith: dial)], timeout: 5) == .completed
     }
 
+    /// What stands under the running clock.
+    private func under(_ words: String) -> Bool {
+        let p = NSPredicate(format: "identifier == 'time-dial-under' AND label BEGINSWITH %@", words)
+        return app.staticTexts.matching(p).firstMatch.waitForExistence(timeout: 5)
+    }
+
     func testTheDialStartsAFocus() {
         openResting()
         app.buttons["time-dial-25"].firstMatch.tap()
@@ -102,7 +126,7 @@ class TimeDialTests: XCTestCase {
 
         app.buttons["time-dial-start"].firstMatch.tap()
         XCTAssertTrue(app.buttons["time-stop"].firstMatch.waitForExistence(timeout: 5), "Start started nothing")
-        XCTAssertTrue(app.staticTexts["Focus · 50 min"].firstMatch.waitForExistence(timeout: 5), "a length on the dial isn't a focus")
+        XCTAssertTrue(under("left of 50 minutes"), "a length on the dial isn't a focus")
         sleep(1)
         shot("time-dial-3-running")
 
@@ -113,36 +137,32 @@ class TimeDialTests: XCTestCase {
         shot("time-dial-4-break")
         back.tap()
         XCTAssertTrue(app.buttons["time-stop"].firstMatch.waitForExistence(timeout: 5), "Back to it started nothing")
-        XCTAssertTrue(app.staticTexts["Running"].firstMatch.waitForExistence(timeout: 5), "back from a break is a plain timer")
+        XCTAssertTrue(under("since "), "back from a break is a plain timer")
 
-        // the week's outlines and the day's figures, under it
-        if phone {
-            app.swipeUpBesideTheDial()
-            sleep(1)
-        }
+        // the day's band and the week, under the stage
+        for _ in 0..<(phone ? 3 : 1) { app.swipeUpBesideTheDial(); sleep(1) }
         shot("time-dial-5-week")
         app.buttons["Stop the timer"].firstMatch.tap()
     }
 
-    /// The day along its hours and the last five weeks, with five weeks of sessions; a square shows its day.
-    func testFiveWeeks() {
+    /// The school year in squares, with five weeks of sessions; a square puts its day in the band.
+    func testTheYear() {
         for dark in [false, true] {
             openTime(["-NexusTestFresh", UUID().uuidString, "-NexusTestTimeWeeks"] + (dark ? ["-NexusTestDark"] : []))
-            let weeks = app.descendants(matching: .any)["time-five-weeks"].firstMatch
+            // the month's line stands under the squares: clear of the foot, they are too
+            let month = app.staticTexts["time-month"].firstMatch
+            XCTAssertTrue(month.waitForExistence(timeout: 10), "no squares")
             var swipes = 0
-            while !(weeks.waitForExistence(timeout: 2) && weeks.isHittable) && swipes < 6 { scroll(); swipes += 1 }
-            XCTAssertTrue(weeks.exists, "no five weeks of squares")
-            XCTAssertTrue(app.descendants(matching: .any)["time-day-line"].firstMatch.exists, "no line of the day's hours")
+            while month.frame.maxY > app.frame.height * 0.86 && swipes < 9 { scroll(); swipes += 1 }
             let squares = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time-square-'"))
             XCTAssertGreaterThan(squares.count, 28, "four whole weeks and this one's days so far")
             let yesterday = squares.element(boundBy: squares.count - 2)
-            // the iPhone's squares stand under the line: clear of the bar at the foot, and no further (scrolled past, they are gone)
-            if phone && yesterday.frame.maxY > app.frame.height * 0.8 { scroll() }
             XCTAssertFalse(yesterday.label.hasSuffix("nothing tracked"), "yesterday's sessions aren't on its square: \(yesterday.label)")
             yesterday.tap()
             XCTAssertTrue(yesterday.isSelected, "the tapped day isn't the one shown")
+            XCTAssertTrue(app.buttons["time-band-today"].firstMatch.waitForExistence(timeout: 5), "the band doesn't show the tapped day")
             sleep(1)
-            shot("time-five-weeks-" + (dark ? "dark" : "light"))
+            shot("time-year-" + (dark ? "dark" : "light"))
         }
     }
 

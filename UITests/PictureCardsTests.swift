@@ -1,4 +1,4 @@
-// covers: Sources/Study/PictureCardViews.swift, Sources/Boards/BoardController+PictureCards.swift, Sources/Study/ReviewView.swift, NC/{PictureCards,StudyDeck,StudySession,SpanishCards}.swift
+// covers: Sources/Study/PictureCardViews.swift, Sources/Boards/BoardController+PictureCards.swift, Sources/Study/{ReviewView,CardAsked,DeckView}.swift, NC/{PictureCards,StudyDeck,StudySession,SpanishCards}.swift
 import XCTest
 
 /// Picture cards on the iPad (Dec 3 2026), as on the laptop: Insert › Picture cards, a box drawn on the board, its parts covered in the
@@ -93,7 +93,7 @@ final class PictureCardsTests: XCTestCase {
         XCTAssertTrue(row.exists, "no Pictures deck on the Study page")
         row.tap()
         sleep(2)
-        let start = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start: 2'")).firstMatch
+        let start = app.buttons.matching(NSPredicate(format: "identifier == 'deck-review' AND label == 'Review 2'")).firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 8), "the deck doesn't offer its 2 new cards")
         start.tap()
         XCTAssertTrue(el("review-picture").waitForExistence(timeout: 10), "the review doesn't show the picture")

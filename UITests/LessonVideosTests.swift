@@ -29,6 +29,7 @@ class LessonVideosTests: XCTestCase {
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
     func tap(_ id: String, _ why: String) {
+        if app.studyTap(id) { return }
         let e = el(id)
         XCTAssertTrue(e.waitForExistence(timeout: 15), why)
         e.tap()
@@ -42,6 +43,7 @@ class LessonVideosTests: XCTestCase {
 
     /// Swipes the page (from the middle of the screen, never its edges) until the element is on screen.
     func reachOnPage(_ e: XCUIElement) -> Bool {
+        if app.studyShow(e) { return true }
         var n = 0
         while !(e.exists && e.isHittable) && n < 8 {
             let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6))
@@ -52,37 +54,8 @@ class LessonVideosTests: XCTestCase {
         return e.exists && e.isHittable
     }
 
-    /// A row of the Study page, which opens with the subject's tools: swipe its list (down the page first, then back up) until
-    /// the row is on screen (a list only builds the rows near the screen)
-    func reachRow(_ id: String) -> Bool {
-        let row = el(id)
-        let shelf = el("shelf-learn")
-        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
-        let top = el("start-studying")
-        _ = shelf.waitForExistence(timeout: 15)
-        var index: Int?
-        var n = 0
-        while !(row.exists && row.isHittable) && n < 14 {
-            if index == nil {
-                let probe = shelf.exists ? shelf : row.exists ? row : top
-                if probe.exists {
-                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
-                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
-                }
-            }
-            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
-            if row.exists {
-                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
-            } else if n < 6 {
-                list.swipeUp()
-            } else {
-                list.swipeDown()
-            }
-            sleep(1)
-            n += 1
-        }
-        return row.exists && row.isHittable
-    }
+    /// A row of the Study page, scrolled onto the screen
+    func reachRow(_ id: String) -> Bool { app.studyReach(id, timeout: 15) }
 
     /// The player is up with the clip (not the "isn't on this device yet" note), then closed with Done.
     func playerOpens(_ shotName: String) {
@@ -130,13 +103,11 @@ class LessonVideosTests: XCTestCase {
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
-        XCTAssertTrue(reachRow("study-theme-R3"), "Chemistry's Study has no R3 theme row")
-        el("study-theme-R3").tap()
+        XCTAssertTrue(reachRow("study-unit-R3.2"), "Chemistry's Study has no R3.2")
         let unit = el("study-unit-R3.2")
-        XCTAssertTrue(unit.waitForExistence(timeout: 10), "R3's units didn't open")
         unit.tap()
-        XCTAssertTrue(app.navigationBars["R3.2"].firstMatch.waitForExistence(timeout: 10), "R3.2 didn't open")
-        let learn = el("learn-unit")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'R3.2, '")).firstMatch.waitForExistence(timeout: 10), "R3.2 didn't open")
+        let learn = el("learn-unit-all")
         XCTAssertTrue(learn.waitForExistence(timeout: 20), "R3.2's page has no Learn this unit")
         XCTAssertTrue(reachOnPage(learn), "Learn this unit is off the screen")
         XCTAssertTrue(learn.label.contains("lessons done") || app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'lessons done'")).firstMatch.exists,
@@ -170,10 +141,8 @@ class LessonVideosTests: XCTestCase {
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
-        XCTAssertTrue(reachRow("study-theme-R3"), "Chemistry's Study has no R3 theme row")
-        el("study-theme-R3").tap()
+        XCTAssertTrue(reachRow("study-unit-R3.2"), "Chemistry's Study has no R3.2")
         let unit = el("study-unit-R3.2")
-        XCTAssertTrue(unit.waitForExistence(timeout: 10), "R3's units didn't open")
         // the row reads as one element ("R3.2, …, Has a lesson video") once the theme has found the clips
         var marked = false
         for _ in 0..<10 where !marked {
@@ -183,7 +152,7 @@ class LessonVideosTests: XCTestCase {
         XCTAssertTrue(marked, "R3.2's row has no play mark: \(unit.label)")
         shot("lesson-video-theme")
         unit.tap()
-        XCTAssertTrue(app.navigationBars["R3.2"].firstMatch.waitForExistence(timeout: 10), "R3.2 didn't open")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'R3.2, '")).firstMatch.waitForExistence(timeout: 10), "R3.2 didn't open")
         let watch = el("unit-watch")
         XCTAssertTrue(watch.waitForExistence(timeout: 15), "R3.2's page has no lesson video")
         XCTAssertTrue(reachOnPage(watch), "the lesson video row is off the screen")

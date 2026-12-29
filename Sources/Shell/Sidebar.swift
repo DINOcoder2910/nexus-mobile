@@ -828,8 +828,12 @@ struct Sidebar: View {
     private func step(into path: String) -> String {
         guard path.hasPrefix(BoardFormat.notebooks + "/") else { return path }
         let to = notebookTree.stepping(into: path, store.folder)
-        if !find.isEmpty { find = ""; findFocused = false }
-        if to != inNotebook { withAnimation(Kit.spring) { inNotebook = to } }
+        // (a moment later, never while the list is still picking the row: UIKit moves its focus to the row right then, and a list that
+        // changed under it closed the app, "_focusEnvironmentWillDisappear", Dec 29 2026)
+        DispatchQueue.main.async {
+            if !find.isEmpty { find = ""; findFocused = false }
+            if to != inNotebook { withAnimation(Kit.spring) { inNotebook = to } }
+        }
         return to
     }
 

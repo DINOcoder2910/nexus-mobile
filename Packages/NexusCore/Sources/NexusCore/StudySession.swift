@@ -23,12 +23,18 @@ public struct StudySession: Sendable {
 
     public let deck: StudyDeck
     public let dir: StudyDeck.Direction
-    public let mode: Mode
+    public private(set) var mode: Mode
+    /// How the cards after this one are asked, when he changed it with the answer already showing.
+    private var nextMode: Mode?
+    /// What he last asked for: the mode, or the one waiting for the next card.
+    public var chosenMode: Mode { nextMode ?? mode }
     /// A flip deck: which side is shown first.
     public let show: StudyDeck.Show?
     public let tag: String
     /// Every card once, unscheduled: nothing is written.
     public let practise: Bool
+    /// The weakest cards before a paper (unscheduled too).
+    public let cram: Bool
     public let seed: String
     public let total: Int
 
@@ -58,6 +64,7 @@ public struct StudySession: Sendable {
         self.show = deck.flip ? show : nil
         self.tag = deck.flip ? tag : ""
         self.practise = practise
+        self.cram = false
         ids = Self.cardIds(deck, tag: self.tag, dir: self.dir)
         let q = FSRS.sessionQueue(ids, states, now, newLimit: newLimit, all: practise)
         if q.isEmpty { return nil }
@@ -77,6 +84,7 @@ public struct StudySession: Sendable {
         self.show = deck.flip ? .es : nil
         self.tag = ""
         self.practise = true
+        self.cram = true
         ids = Self.cardIds(deck, tag: "", dir: .forward)
         let have = Set(ids)
         let q = cram.filter { have.contains($0) }
@@ -119,6 +127,20 @@ public struct StudySession: Sendable {
 
     // MARK: answering
 
+    /// Answer by turning over, typing or choosing from here on: this card at once while its answer is hidden, else from the next one.
+    /// A flip deck is only turned over.
+    public mutating func answer(by m: Mode) {
+        guard !deck.flip else { return }
+        nextMode = m
+        guard phase == .ask else { return }
+        takeMode()
+        choices = cardMode == .mcq ? card.map { deck.choices($0, dir, seed: seed + String(done)) } : nil
+    }
+
+    private mutating func takeMode() {
+        if let m = nextMode { mode = m; nextMode = nil }
+    }
+
     /// Flip: show the answer.
     public mutating func reveal() { if phase == .ask, current != nil { phase = .shown } }
 
@@ -160,6 +182,7 @@ public struct StudySession: Sendable {
     public mutating func undo() -> (card: String, state: SRSCard?)? {
         guard let last = history.popLast() else { return nil }
         states[last.card] = last.prev
+        takeMode()
         queue = last.queue; done = last.done; right = last.right; reviewed = last.reviewed
         current = last.card; phase = .ask; typed = ""; result = nil; picked = nil
         choices = cardMode == .mcq ? card.map { deck.choices($0, dir, seed: seed + String(done)) } : nil
@@ -171,6 +194,7 @@ public struct StudySession: Sendable {
             // learning cards that come back soon are asked again now
             if let back = FSRS.comingBack(ids, states, now + Self.soon, []).first { queue.append(back) }
         }
+        takeMode()
         current = queue.isEmpty ? nil : queue.removeFirst()
         phase = current == nil ? .end : .ask
         typed = ""; result = nil; picked = nil

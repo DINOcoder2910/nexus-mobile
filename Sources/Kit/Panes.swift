@@ -45,8 +45,12 @@ struct Panes<Item: Hashable, Main: View, Side: View, Rest: View, Left: View>: Vi
     /// nil until the width is known (before anything is drawn)
     private var plan: PanesPlan? { slim ? .pushed : width.map { PanesPlan.at($0, slim: false, shape: shape) } }
 
+    /// a list with nothing beside it, only the left column
+    private var alone: Bool { hasLeft && !hasRest && Side.self == EmptyView.self }
+
     /// the left column's width, while it stands
     private var leftWidth: CGFloat? {
+        if alone { return width.flatMap { PanesPlan.leftAlone($0, slim: slim) } }
         if hasLeft, case .columns(let left, _) = plan { return left }
         return nil
     }
@@ -114,6 +118,7 @@ struct Panes<Item: Hashable, Main: View, Side: View, Rest: View, Left: View>: Vi
         guard let plan else { return nil }
         var left = true, rest = true
         if case .columns(let l, _) = plan { left = l == nil; rest = false }
+        if alone { left = leftWidth == nil }
         return Facts(leftFolded: hasLeft && left, restHidden: hasRest && rest)
     }
 

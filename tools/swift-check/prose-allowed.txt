@@ -23,7 +23,7 @@ ClaudePlace.swift:claude-rules-text | a raw markdown file of rules, edited as te
 ClaudeJobPages.swift:job-note | added word for word to a job's prompt
 ClaudeJobPages.swift:cloud-prompt | a cloud job's raw prompt, compared with claude.ai's word for word
 # ---- answers that are marked or matched
-ReviewView.swift:Type the answer | matched to the card's answer
+CardAsked.swift:review-type | matched to the card's answer
 MathsCheck.swift:maths-input | lines of maths
 EconPaper1.swift:text:text) | an exam answer, written and counted as in the exam
 EconPaper1.swift:econ-drill-text | an exam answer, written and counted as in the exam
@@ -44,7 +44,6 @@ ClientPersonView.swift:client-reply | a message a client reads as it was typed
 ClientSends.swift:client-send-note | words a client reads as they were typed
 ClientSends.swift:client-post-text | words a client reads as they were typed
 ClientSends.swift:client-post-note | words a client reads as they were typed
-HabitForm.swift:habit-form-unit | a unit (pages, minutes)
 MoneyIn.swift:income-what | what a sum was for, one line in the money log
 MoneyStreamRow.swift:What is its next step? No next step | one plain line in money.yaml, in the row's own box
 FocusModesView.swift:focus-brief-\(m.modeId) | read by the small model as typed

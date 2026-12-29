@@ -40,6 +40,11 @@ final class MailLayoutTests: XCTestCase {
         for kind in ["reply", "due", "draft"] { XCTAssertTrue(app.el("mail-needs-\(kind)").exists, "Needs you has no \(kind)") }
         checkMailRows(app)
         XCTAssertTrue(app.el("mail-band").exists, "no day over the conversations")
+        // the draft from the spring and the empty one are only counted
+        let old = app.el("mail-needs-old")
+        XCTAssertTrue(old.waitForExistence(timeout: 5), "the older drafts aren't counted")
+        XCTAssertEqual(old.label, "2 older or empty drafts")
+        XCTAssertFalse(app.el("mail-needs-row-draft-draft:old1").exists, "a draft from the spring still asks to be finished")
         tableShot("mail-pad-normal-dark-needs")
 
         openMrLopez()
@@ -54,6 +59,20 @@ final class MailLayoutTests: XCTestCase {
         tableShot("mail-pad-normal-dark-reading")
         app.buttons["detail-close"].firstMatch.tap()
         XCTAssertTrue(app.el("mail-needs-says").waitForExistence(timeout: 8), "Close didn't bring back Needs you")
+    }
+
+    /// Gmail asks for a wait: a quiet line over what was kept, and the rest comes by itself.
+    func testGmailNeedsAMinute() {
+        app.launchForTables(["-NexusTestMail", "-NexusTestMailBusy", "-nexus-mail-tab-2", "all", "-NexusTestDark", "-NexusTestMailSlow"])
+        tapSidebarRow("sidebar-mail", in: app)
+        let slow = app.el("mail-slow")
+        XCTAssertTrue(slow.waitForExistence(timeout: 20), "nothing says Gmail needs a minute")
+        XCTAssertFalse(app.el("mail-error").exists, "a wait is shown as an error")
+        tableShot("mail-pad-normal-dark-slow")
+        XCTAssertTrue(slow.waitForNonExistence(timeout: 25), "the list wasn't read again by itself")
+        XCTAssertTrue(app.el("mail-row-t1").waitForExistence(timeout: 10), "the Inbox didn't come")
+        sleep(1)
+        checkMailRows(app)
     }
 
     func testAWaitingDraft() {

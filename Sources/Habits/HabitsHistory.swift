@@ -1,13 +1,17 @@
 import NexusCore
 import SwiftUI
 
-/// Twelve weeks: a line a habit on one calendar, the same day in the same place on every line, then Streak, Best and Strength. Where
+/// Twelve weeks: a line a habit on one calendar, the same day in the same place on every line, then how many in a row and the best
+/// (its strength is with the open habit). A name opens the habit, and the open one's line is marked. Where
 /// there is room the name and the numbers stand beside the strip; else over it, and in a phone's width six weeks fill the line and
 /// the six before are a swipe (or ‹) away, all habits together, so a day stays wide enough to read. A tap on a day says it.
 struct HabitsHistory: View {
     let board: HabitBoard.Board
     let width: CGFloat
+    /// the open habit
+    let open: String?
     let acts: HabitActs
+    @Environment(\.space) private var space
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var still
     /// the six weeks shown (the later ones first); nil until it was swiped
@@ -29,6 +33,7 @@ struct HabitsHistory: View {
             } else {
                 paged(s)
             }
+            FlowRow(spacing: 14) { HabitKey.items }
         }
         .frame(width: width, alignment: .leading)
         .accessibilityElement(children: .contain)
@@ -37,24 +42,32 @@ struct HabitsHistory: View {
 
     // MARK: the head
 
-    @ViewBuilder
     private func head(_ s: HabitWeeks.Shape) -> some View {
-        if s.table {
-            HStack(spacing: 16) {
-                title
-                Spacer(minLength: 0)
-                HabitKey()
+        HStack(spacing: 0) {
+            title
+            Spacer(minLength: 0)
+            if s.pages > 1 {
+                turn("chevron.left", "The six weeks before", "habit-weeks-earlier", to: at - 1)
+                turn("chevron.right", "The latest six weeks", "habit-weeks-later", to: at + 1)
             }
-        } else {
-            HStack(spacing: 0) {
-                title
-                Spacer(minLength: 0)
-                if s.pages > 1 {
-                    turn("chevron.left", "The six weeks before", "habit-weeks-earlier", to: at - 1)
-                    turn("chevron.right", "The latest six weeks", "habit-weeks-later", to: at + 1)
-                }
-            }
-            FlowRow(spacing: 14) { HabitKey.items }
+        }
+    }
+
+    /// A habit's name, which opens it.
+    private func name(_ h: HabitBoard.Habit, _ font: Font, id: String) -> some View {
+        Button { acts.change(h) } label: {
+            Text(h.name).font(font).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
+                .contentShape(Rectangle().inset(by: -6))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(h.id == open ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
+    /// The open habit's line, a little wider than its words.
+    @ViewBuilder private func mark(_ h: HabitBoard.Habit) -> some View {
+        if h.id == open {
+            RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous).fill(Kit.accentWash).padding(.horizontal, -8)
         }
     }
 
@@ -77,11 +90,11 @@ struct HabitsHistory: View {
     // MARK: names and numbers beside the strip
 
     private static let nameWidth: CGFloat = 148
-    private static let numberWidths: [CGFloat] = [78, 74, 66]
+    private static let numberWidths: [CGFloat] = [78, 74]
     private static let between: CGFloat = 14
 
     private var tableStrip: CGFloat {
-        width - Self.nameWidth - Self.numberWidths.reduce(0, +) - Self.between * 4
+        width - Self.nameWidth - Self.numberWidths.reduce(0, +) - Self.between * 3
     }
 
     private var table: some View {
@@ -90,17 +103,13 @@ struct HabitsHistory: View {
             HStack(spacing: Self.between) {
                 Color.clear.frame(width: Self.nameWidth, height: 1)
                 HabitMonths(weeks: weeks, width: tableStrip)
-                number("Streak", 0)
+                number("In a row", 0)
                 number("Best", 1)
-                number("Strength", 2)
             }
             .font(.nx(.caption)).foregroundStyle(Kit.faint)
             .frame(minHeight: 26)
             .accessibilityHidden(true)
-            ForEach(board.habits) { h in
-                Rectangle().fill(Kit.line).frame(height: 1)
-                tableRow(h, weeks)
-            }
+            ForEach(board.habits) { h in tableRow(h, weeks) }
         }
     }
 
@@ -108,21 +117,20 @@ struct HabitsHistory: View {
         let cells = HabitWeeks.cells(h, weeks: weeks, today: board.today)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Self.between) {
-                Text(h.name).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink).lineLimit(2)
+                name(h, .nx(.subheadline, .medium), id: "habit-weeks-name-\(h.id)")
                     .frame(width: Self.nameWidth, alignment: .leading)
                 strip(h, cells, tableStrip, id: "habit-grid-\(h.id)")
                 number(HabitBoard.streakWords(h), 0).font(.nx(.subheadline, h.streak > 0 ? .semibold : .regular)).foregroundStyle(h.streak > 0 ? Kit.ink : Kit.muted)
-                    .accessibilityLabel("Streak \(HabitBoard.streakWords(h))")
+                    .accessibilityLabel("In a row \(HabitBoard.streakWords(h))")
                     .accessibilityIdentifier("habit-streak-\(h.id)")
                 number(HabitBoard.bestWords(h), 1).foregroundStyle(Kit.muted)
                     .accessibilityLabel("Best \(HabitBoard.bestWords(h))")
-                number("\(h.strength)%", 2).foregroundStyle(Kit.muted)
-                    .accessibilityLabel("Strength \(h.strength) percent")
             }
             .font(.nx(.subheadline))
-            .frame(minHeight: 34)
+            .frame(minHeight: space.row - 8)
             said(h, cells).padding(.leading, Self.nameWidth + Self.between)
         }
+        .background { mark(h) }
         .contentShape(Rectangle())
         .contextMenu { HabitMenu(h: h, acts: acts) }
     }
@@ -166,7 +174,7 @@ struct HabitsHistory: View {
     private func stackedRow(_ h: HabitBoard.Habit, _ cells: [HabitWeeks.Cell], latest: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(h.name).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
+                name(h, .nx(.callout, .semibold), id: latest ? "habit-weeks-name-\(h.id)" : "habit-weeks-name-earlier-\(h.id)")
                 numbers(h).font(.nx(.caption)).foregroundStyle(Kit.muted).monospacedDigit()
                     .accessibilityIdentifier(latest ? "habit-streak-\(h.id)" : "habit-streak-earlier-\(h.id)")
             }
@@ -177,13 +185,14 @@ struct HabitsHistory: View {
             said(h, cells)
         }
         .padding(.vertical, 10)
+        .background { mark(h) }
         .contentShape(Rectangle())
         .contextMenu { HabitMenu(h: h, acts: acts) }
     }
 
     private func numbers(_ h: HabitBoard.Habit) -> Text {
         let streak: Text = Text(HabitBoard.streakWords(h)).font(.nx(.caption, h.streak > 0 ? .semibold : .regular)).foregroundStyle(h.streak > 0 ? Kit.ink : Kit.muted)
-        return Text("Streak ") + streak + Text("  ·  Best \(HabitBoard.bestWords(h))  ·  Strength \(h.strength)%")
+        return Text("In a row ") + streak + Text("  ·  Best \(HabitBoard.bestWords(h))")
     }
 
     // MARK: the strip
@@ -265,15 +274,14 @@ struct HabitStrip: View {
 }
 
 /// What the marks mean.
-struct HabitKey: View {
-    var body: some View { HStack(spacing: 14) { Self.items } }
-
+enum HabitKey {
     @ViewBuilder
     static var items: some View {
         item(.kept, "Kept")
         item(.missed, "Missed")
         item(.rest, "Rest day")
         item(.nothing, "Nothing due")
+        item(.open, "Today, still open")
     }
 
     private static func item(_ mark: HabitWeeks.Mark, _ words: String) -> some View {

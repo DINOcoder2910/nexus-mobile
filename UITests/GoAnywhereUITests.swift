@@ -409,24 +409,17 @@ extension GoAnywherePadTests {
         shot("linked-opened")
     }
 
-    /// A weekly goal set on the iPad: Time › Weekly goals › Chemistry HL › 5 h shows that subject as 0m / 5h this week.
+    /// A weekly goal set on the iPad: Time › Goals › 5 in Chemistry HL's box shows that subject as 0m / 5h this week.
     func testWeeklyGoalFromTime() {
         open("time")
         pick("go-p-time", "Time")
-        let menu = app.buttons["time-goal-set"].firstMatch
-        for _ in 0..<4 where !(menu.exists && menu.isHittable) { app.swipeUp() }
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), "Time has no Weekly goals")
-        menu.tap()
-        let chem = app.buttons["goal-chemistry-hl"].firstMatch
-        XCTAssertTrue(chem.waitForExistence(timeout: 5), "Weekly goals doesn't list Chemistry HL")
+        app.timeTab("Goals")
+        let chem = app.textFields["goal-chemistry-hl"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 5), "Goals doesn't list Chemistry HL")
         shot("time-goals")
-        chem.tap()
-        let five = app.buttons["5 h"].firstMatch
-        XCTAssertTrue(five.waitForExistence(timeout: 5), "no 5 h goal")
-        five.tap()
-        let picked = expectation(for: NSPredicate(format: "label CONTAINS '5h'"), evaluatedWith: chem)
-        wait(for: [picked], timeout: 5)
-        app.buttons["Done"].firstMatch.tap()
+        app.typeHours("5", in: chem)
+        XCTAssertEqual(chem.value as? String, "5", "the goal didn't stay in its box")
+        app.timeTab("Timer")
         XCTAssertTrue(app.descendants(matching: .any)["time-ws-goal"].firstMatch.waitForExistence(timeout: 5), "the goal didn't show")
         shot("time-goal")
     }

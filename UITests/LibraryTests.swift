@@ -59,8 +59,8 @@ class LibraryPadTests: XCTestCase {
         let read = app.buttons["page-source-read"].firstMatch
         XCTAssertTrue(read.exists, "no reading status on the source")
         read.tap()
-        XCTAssertTrue(app.buttons["page-source-read"].firstMatch.label == "Reading" || app.staticTexts["Reading"].waitForExistence(timeout: 6),
-                      "a tap didn't move it to Reading")
+        let reading = app.buttons.matching(NSPredicate(format: "identifier == 'page-source-read' AND value == 'reading'")).firstMatch
+        XCTAssertTrue(reading.waitForExistence(timeout: 8), "a tap didn't move it to Reading")
         // and back to To read for the next run (the folder is shared): reading → read → to read
         app.buttons["page-source-read"].firstMatch.tap()
         sleep(1)

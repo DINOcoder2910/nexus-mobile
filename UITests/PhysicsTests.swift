@@ -26,6 +26,7 @@ final class PhysicsTests: XCTestCase {
 
     /// Taps a row of a list by its identifier, scrolling the list until it can be tapped (BankTests' way).
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
+        if app.studyTap(id) { return }
         let e = el(id)
         _ = e.waitForExistence(timeout: 8)
         let l = list ?? app.collectionViews.firstMatch

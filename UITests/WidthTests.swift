@@ -26,6 +26,9 @@ class WidthTests: XCTestCase {
         return out
     }
 
+    // (the iPhone stayed on its side for the class that ran next)
+    override func tearDown() { if phone { XCUIDevice.shared.orientation = .portrait } }
+
     override func setUpWithError() throws {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
