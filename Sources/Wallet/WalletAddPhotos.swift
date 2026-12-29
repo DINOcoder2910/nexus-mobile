@@ -17,10 +17,10 @@ struct WalletAddPhotos: View {
     var body: some View {
         Section {
             if sides.isEmpty { ways } else { ForEach(sides) { sideRow($0) } }
-            ForEach(draft.shots.filter { s in !sides.contains { $0.id == s.field } }) { shotRow($0, others) }
-            if draft.reading { LoadingNote(what: "Looking for its barcode") }
+            ForEach(draft.here.filter { s in !sides.contains { $0.id == s.field } }) { shotRow($0, others) }
+            if draft.reading { LoadingNote(what: "Reading it") }
         } header: {
-            Text(draft.kind == "pass" ? "A photo fills it in" : "Photos of it")
+            Text(draft.kind == "pass" ? "Fill it in from a pass, a PDF or a screenshot" : "Photos of it")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if let n = draft.note { Text(n).accessibilityIdentifier("wallet-add-note") }
@@ -41,12 +41,12 @@ struct WalletAddPhotos: View {
             }
         }
         .fullScreenCover(isPresented: $snapping) {
-            SnapCamera { image in
+            WalletPassCamera(looks: draft.kind == "pass") { shot, seen in
                 snapping = false
-                guard let image else { return }
-                add([image])
+                guard let shot else { return }
+                let to = side
+                Task { await draft.take([shot], side: to, seen: seen) }
             }
-            .ignoresSafeArea()
             // (this sheet counts as gone while the camera stands over it, and the app switcher's picture must stay covered)
             .onAppear { WalletCover.shared.appeared() }
             .onDisappear { WalletCover.shared.disappeared() }
@@ -93,7 +93,7 @@ struct WalletAddPhotos: View {
     private func shotRow(_ s: WalletShot, _ name: String) -> some View {
         HStack(spacing: 12) {
             thumb(s)
-            Text(s.type == "application/pdf" ? "PDF" : name).foregroundStyle(Kit.ink)
+            Text(s.type == WalletShot.pkpass ? "Its Apple Wallet file" : s.isFile ? "PDF" : name).foregroundStyle(Kit.ink)
             Spacer(minLength: 0)
             away(s)
         }
@@ -136,10 +136,10 @@ struct WalletAddPhotos: View {
     }
     private func photos(_ to: String?) { side = to; picking = true }
     private func files(_ to: String?) {
-        WalletCamera.files { shots, unread in
+        WalletCamera.files(draft.kind) { shots, unread in
             Task {
                 await draft.take(shots, side: to)
-                if unread > 0 { draft.problem = "A file couldn’t be read as a picture or a PDF." }
+                if unread > 0 { draft.problem = "A file couldn’t be read as a picture, a PDF or a pass." }
             }
         }
     }

@@ -11,13 +11,15 @@ struct WalletShot: Identifiable, Sendable {
     var field = ""
     /// the form it goes with, where a file held several passes
     var form = 0
-    /// "image/jpeg", "application/pdf" or "application/vnd.apple.pkpass"
+    /// "image/jpeg", "application/pdf" or `pkpass`
     var type = "image/jpeg"
     var bytes: Data
     /// small, for the form; nil for a PDF
     var small: UIImage?
 
-    var picture: WalletPicture { WalletPicture(field: field, type: type, bytes: bytes) }
+    static let pkpass = "application/vnd.apple.pkpass"
+    /// kept as it is, not a photo
+    var isFile: Bool { type != "image/jpeg" }
 
     /// A photo made anew as JPEG, at most 2400 pixels long: where and with what it was taken stays behind.
     nonisolated static func of(_ image: UIImage) -> WalletShot? {
@@ -26,9 +28,10 @@ struct WalletShot: Identifiable, Sendable {
         let k = min(1, longest / max(w, h))
         return jpeg(drawn(image, CGSize(width: (w * k).rounded(), height: (h * k).rounded())))
     }
-    /// A picture's file, whatever kind the device reads; a PDF as it is.
+    /// A picture's file, whatever kind the device reads; a PDF and a .pkpass as they are.
     nonisolated static func of(_ data: Data) -> WalletShot? {
         if data.prefix(5) == Data("%PDF-".utf8) { return WalletShot(type: "application/pdf", bytes: data, small: nil) }
+        if WalletPassFile.isPass(data) { return WalletShot(type: pkpass, bytes: data, small: nil) }
         let how: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: Int(longest)]
         guard let s = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let cg = CGImageSourceCreateThumbnailAtIndex(s, 0, how as CFDictionary) else { return nil }
@@ -81,8 +84,11 @@ enum WalletCamera {
     }
 
     /// From Files: the copy the picker made is deleted once it is read.
-    static func files(done: @escaping ([WalletShot], _ unread: Int) -> Void) {
-        FilePicker.pick([.image, .pdf]) { urls in
+    static func files(_ kind: String, done: @escaping ([WalletShot], _ unread: Int) -> Void) {
+        #if targetEnvironment(simulator)
+        if let made = WalletTest.files() { done(made, 0); return }
+        #endif
+        FilePicker.pick([.image, .pdf] + (kind == "pass" ? ["pkpass", "pkpasses"].compactMap { UTType(filenameExtension: $0) } : [])) { urls in
             guard !urls.isEmpty else { return }
             Task {
                 let shots = await Task.detached(priority: .userInitiated) { urls.map { take($0) } }.value

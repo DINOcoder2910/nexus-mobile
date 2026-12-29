@@ -78,7 +78,8 @@ enum WalletTest {
 
 #if targetEnvironment(simulator)
 extension WalletTest {
-    /// `-NexusTestWalletPhoto`: a paper pass as a camera would have it, made up, with a real Aztec code of a flight today in it.
+    /// `-NexusTestWalletPhoto`: a paper pass as a camera would have it, made up, with a real Aztec code of a flight today in it: the one
+    /// the test Wallet has already, now at another gate.
     static func pass() -> UIImage {
         let size = CGSize(width: 1500, height: 1000)
         let format = UIGraphicsImageRendererFormat()
@@ -86,15 +87,76 @@ extension WalletTest {
         return UIGraphicsImageRenderer(size: size, format: format).image { c in
             UIColor(white: 0.93, alpha: 1).setFill()
             c.fill(CGRect(origin: .zero, size: size))
-            let big: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 64), .foregroundColor: UIColor.darkGray]
-            ("SAMPLE PASS" as NSString).draw(at: CGPoint(x: 80, y: 80), withAttributes: big)
-            ("DEL  HND  NX 412" as NSString).draw(at: CGPoint(x: 80, y: 220), withAttributes: big)
-            guard let code = WalletCode(WalletSample.barcode(day: Days.today()), format: "aztec") else { return }
-            let each: CGFloat = 12, at = CGPoint(x: 900, y: 420), white = CGFloat(WalletCode.quiet) * each
-            UIColor.white.setFill()
-            c.fill(CGRect(x: at.x - white, y: at.y - white, width: CGFloat(code.columns) * each + 2 * white, height: CGFloat(code.rows) * each + 2 * white))
-            UIColor.black.setFill()
-            for r in code.runs { c.fill(CGRect(x: at.x + CGFloat(r.x) * each, y: at.y + CGFloat(r.y) * each, width: CGFloat(r.width) * each, height: CGFloat(r.height) * each)) }
+            boardingPass(c.cgContext, ["NX 412", "24A", "14", "20:55", "21:40"], from: "DEL", to: "HND", name: "SAMPLE/SOMEONE", code: WalletSample.barcode(day: Days.today()), size: size)
+        }
+    }
+
+    /// `-NexusTestWalletFile pdf|two|pkpass`: what comes back from Files. nil: the real picker.
+    static func files() -> [WalletShot]? {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: "-NexusTestWalletFile"), a.indices.contains(i + 1) else { return nil }
+        let bytes: Data
+        switch a[i + 1] {
+        case "pkpass": bytes = WalletSample.pkpass
+        case "two": bytes = twoPeople()
+        default: bytes = hotelMail()
+        }
+        return WalletShot.of(bytes).map { [$0] } ?? []
+    }
+
+    /// Two people on one flight home, a page each
+    private static func twoPeople() -> Data {
+        let page = CGRect(x: 0, y: 0, width: 842, height: 595), day = Days.add(Days.today(), 8)
+        return UIGraphicsPDFRenderer(bounds: page).pdfData { c in
+            for (name, seat) in [("SAMPLE/SOMEONE", "31A"), ("SAMPLE/OTHER", "31B")] {
+                c.beginPage()
+                let code = WalletSample.barcode(day: day, name: name, from: "HND", to: "DEL", line: "0413", seat: "0" + seat)
+                boardingPass(c.cgContext, ["NX 413", seat, "22", "10:15", "11:00"], from: "HND", to: "DEL", name: name, code: code, size: page.size)
+            }
+        }
+    }
+    private static func boardingPass(_ c: CGContext, _ values: [String], from: String, to: String, name: String, code: String, size: CGSize) {
+        let k = size.width / 1500
+        func say(_ t: String, _ x: CGFloat, _ y: CGFloat, _ tall: CGFloat) {
+            (t as NSString).draw(at: CGPoint(x: x * k, y: y * k), withAttributes: [.font: UIFont.boldSystemFont(ofSize: tall * k), .foregroundColor: UIColor.darkGray])
+        }
+        say("BOARDING PASS", 80, 60, 44)
+        say(name, 80, 140, 40)
+        say(from, 80, 230, 84)
+        say(to, 420, 230, 84)
+        for (i, label) in ["FLIGHT", "SEAT", "GATE", "BOARDING", "DEPARTURE"].enumerated() {
+            let x = 80 + CGFloat(i % 3) * 260, y = 420 + CGFloat(i / 3) * 170
+            say(label, x, y, 28)
+            say(values[i], x, y + 44, 52)
+        }
+        guard let art = WalletCode(code, format: "aztec") else { return }
+        let each = 12 * k, at = CGPoint(x: 980 * k, y: 380 * k), white = CGFloat(WalletCode.quiet) * each
+        c.setFillColor(UIColor.white.cgColor)
+        c.fill(CGRect(x: at.x - white, y: at.y - white, width: CGFloat(art.columns) * each + 2 * white, height: CGFloat(art.rows) * each + 2 * white))
+        c.setFillColor(UIColor.black.cgColor)
+        for r in art.runs { c.fill(CGRect(x: at.x + CGFloat(r.x) * each, y: at.y + CGFloat(r.y) * each, width: CGFloat(r.width) * each, height: CGFloat(r.height) * each)) }
+    }
+
+    /// A hotel's mail as a PDF: words only, no code
+    private static func hotelMail() -> Data {
+        let page = CGRect(x: 0, y: 0, width: 595, height: 842)
+        func on(_ days: Int) -> String {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_GB")
+            f.timeZone = WalletTimes.utc
+            f.dateFormat = "EEE, d MMM yyyy"
+            return WalletTimes.date(Days.add(Days.today(), days)).map { f.string(from: $0) } ?? ""
+        }
+        let lines = [("Hotel name", "Sample Garden Hotel"), ("Address", "2 Sample Street, Kyoto"), ("Check-in", on(5) + " from 15:00"), ("Check-out", on(8) + " until 11:00"),
+                     ("Guest", "Someone Sample"), ("Confirmation number", "SAMPLE77")]
+        return UIGraphicsPDFRenderer(bounds: page).pdfData { c in
+            c.beginPage()
+            ("Your booking is confirmed" as NSString).draw(at: CGPoint(x: 50, y: 60), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 22)])
+            for (i, l) in lines.enumerated() {
+                let y = 130 + CGFloat(i) * 34
+                (l.0 as NSString).draw(at: CGPoint(x: 50, y: y), withAttributes: [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor.gray])
+                (l.1 as NSString).draw(at: CGPoint(x: 230, y: y), withAttributes: [.font: UIFont.systemFont(ofSize: 13)])
+            }
         }
     }
 }
