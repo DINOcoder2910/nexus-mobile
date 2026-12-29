@@ -8,12 +8,15 @@ public enum TaskLenses {
     /// Days since it was added before an open task with nothing planned counts as untouched (tasks.rs `QUIET_DAYS`).
     public static let quietDays = 21
 
-    public static func rows(_ p: Planning, _ lens: Planning.Lens) -> [NexusTask] {
+    /// `place`: one subject's own list (a class's Tasks), what shows there (`shows(in:)`); its own page lists its tasks parked or not.
+    /// `everyDone`: Done without its two weeks, all that was ever ticked there.
+    public static func rows(_ p: Planning, _ lens: Planning.Lens, in place: String? = nil, everyDone: Bool = false) -> [NexusTask] {
         // the one list Today and Home have, least late first
-        if lens == .slipped { return p.slipped }
+        if lens == .slipped { return place == nil ? p.slipped : p.slipped.filter { $0.shows(in: place) } }
         let s = p.s, today = p.today
-        let every = s.order.compactMap { s.tasks[$0] }
-        func parkedWs(_ t: NexusTask) -> Bool { s.workstream(of: t).map { $0.status != "active" } ?? false }
+        let all = s.order.compactMap { s.tasks[$0] }
+        let every = place == nil ? all : all.filter { $0.shows(in: place) }
+        func parkedWs(_ t: NexusTask) -> Bool { place == nil && s.workstream(of: t).map { $0.status != "active" } ?? false }
         func open(_ t: NexusTask) -> Bool { !t.done && !parkedWs(t) && !t.someday && !t.isQuestion }
         func top(_ t: NexusTask) -> Bool { t.parent == nil }
         func hard(_ t: NexusTask) -> String? { t.due.flatMap { Days.isIso($0) ? $0 : nil } }
@@ -31,6 +34,7 @@ public enum TaskLenses {
             case .sometime: return open(t) && t.sometime != nil
             case .slipped: return false // answered above
             case .done:
+                if everyDone { return t.done && !parkedWs(t) && !t.isQuestion }
                 guard t.done, !parkedWs(t), !t.someday, let d = t.doneOn.map({ String($0.prefix(10)) }), Days.isIso(d) else { return false }
                 let n = Days.between(d, today)
                 return n >= 0 && n < doneDays
@@ -86,8 +90,8 @@ public enum TaskLenses {
     }
 
     /// How many each lens holds (Someday counts only what was itself sent there).
-    public static func count(_ p: Planning, _ lens: Planning.Lens) -> Int {
-        let r = rows(p, lens)
+    public static func count(_ p: Planning, _ lens: Planning.Lens, in place: String? = nil) -> Int {
+        let r = rows(p, lens, in: place)
         return lens == .someday ? r.filter(\.ownSomeday).count : r.count
     }
 
