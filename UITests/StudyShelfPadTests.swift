@@ -64,6 +64,7 @@ final class StudyShelfPadTests: XCTestCase {
     /// Practise, Write and Exam start below the screen, where a List makes no rows (train 8 run 2). Drags held, from the lowest
     /// (or highest, going up) group header or launcher control on screen, never from `app`'s own points.
     func reveal(_ id: String, _ why: String, up: Bool = false) {
+        if app.studyReach(id, timeout: 5) { return }
         let e = el(id)
         let marks: [String] = ["start-studying", "shelf-find", "shelf-all", "shelf-learn", "shelf-practise", "shelf-write", "shelf-exam"]
         for _ in 0..<8 {
@@ -87,11 +88,7 @@ final class StudyShelfPadTests: XCTestCase {
         openStudy("study-page-economics-hl")
         XCTAssertTrue(el("start-studying").waitForExistence(timeout: 10), "no Start studying at the top of Study")
         XCTAssertTrue(el("pin-learn").exists, "the first tool of Learn is pinned when none is set")
-        XCTAssertTrue(el("shelf-find").exists, "no Find a tool")
-        // All tools folds the shelf away (open in the tests; folded is how it starts for him)
-        el("shelf-all").tap()
-        XCTAssertTrue(el("shelf-learn").waitForNonExistence(timeout: 5), "All tools didn't fold the shelf")
-        shot("pad-study-launcher")
+        XCTAssertTrue(el("study-find-tool").exists, "no Find a tool")
         tap("start-studying", "no Start studying", until: el("block-lede"))
         XCTAssertTrue(el("block-lede").waitForExistence(timeout: 15), "the block didn't open")
         XCTAssertTrue(el("block-clock").waitForExistence(timeout: 10), "Start studying didn't start the timer")
@@ -100,8 +97,14 @@ final class StudyShelfPadTests: XCTestCase {
         let bar = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Studying' OR identifier BEGINSWITH 'Start studying'")).firstMatch
         let backButton = bar.exists ? bar.buttons.firstMatch : app.navigationBars.buttons.element(boundBy: 0)
         backButton.tap()
+        XCTAssertTrue(el("shelf-learn").waitForExistence(timeout: 10), "back from the block isn't Study")
+        // All tools folds the shelf away (open in the tests; folded is how it starts for him)
+        el("shelf-all").tap()
+        XCTAssertTrue(el("shelf-learn").waitForNonExistence(timeout: 5), "All tools didn't fold the shelf")
+        shot("pad-study-launcher")
+        el("study-find-tool").tap()
         let find = el("shelf-find")
-        XCTAssertTrue(find.waitForExistence(timeout: 10), "no Find a tool after the block")
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "Find a tool has no box")
         find.tap()
         find.typeText("diagr")
         XCTAssertTrue(el("found-econ-diagrams").waitForExistence(timeout: 5), "Find a tool didn't find Diagrams")
@@ -113,12 +116,15 @@ final class StudyShelfPadTests: XCTestCase {
         openStudy("study-page-spanish-ab")
         reveal("study-es-types", "Text types is under Learn")
         shot("pad-shelf-spanish")
-        // the groups in order, going down the page: each below the one before while both are on screen
+        // the groups in order, along a line and then down the page (two stand side by side): checked while both are on screen
         var prev = "shelf-learn"
         for g in ["shelf-practise", "shelf-write", "shelf-exam"] {
             reveal(g, "no \(g)")
             let a = el(prev)
-            if a.exists && a.isHittable { XCTAssertLessThan(a.frame.minY, el(g).frame.minY, "\(prev) comes before \(g)") }
+            if a.exists && a.isHittable {
+                let f = a.frame, n = el(g).frame
+                XCTAssertTrue(f.minY < n.minY - 1 || (abs(f.minY - n.minY) <= 1 && f.minX < n.minX), "\(prev) comes before \(g): \(f), \(n)")
+            }
             prev = g
         }
         // every subject has the question bank (Dec 12 2026), Spanish too, under Practise
@@ -171,7 +177,9 @@ final class StudyShelfPadTests: XCTestCase {
         XCTAssertTrue((el("shelf-examweek").label).contains("Paper in 3 days"), "the exam week line: \(el("shelf-examweek").label)")
         shot("pad-study-exam-week")
         // the lab pinned (found by its name, held, Pin): its four pages under it
+        el("study-find-tool").tap()
         let find = el("shelf-find")
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "Find a tool has no box")
         find.tap()
         find.typeText("lab")
         let lab = el("found-lab")

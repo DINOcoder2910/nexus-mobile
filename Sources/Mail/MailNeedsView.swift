@@ -62,6 +62,7 @@ struct MailNeedsView: View {
                     let rows = needs.filter { $0.kind == k }
                     if !rows.isEmpty { section(k, rows, today: today, now: now) }
                 }
+                olderDrafts
             } else if let p = look.problem {
                 Text(p).font(.nx(.subheadline)).foregroundStyle(Theme.soon)
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading).kitSurface(Kit.warnWash)
@@ -71,6 +72,7 @@ struct MailNeedsView: View {
                     .padding(.top, 60)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("mail-needs-none")
+                olderDrafts.frame(maxWidth: .infinity)
             }
         }
         .padding(.horizontal, space.colPad)
@@ -93,6 +95,18 @@ struct MailNeedsView: View {
             if onLine.count > 1 {
                 MailNeedsLine(needs: onLine, today: today, now: now, open: open).padding(.top, space.partGap / 2)
             }
+        }
+    }
+
+    /// the drafts left too long, or empty: one quiet line that opens Drafts
+    @ViewBuilder private var olderDrafts: some View {
+        if look.older > 0 {
+            Button { more("drafts") } label: {
+                Text(MailNeeds.olderWords(look.older)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    .frame(minHeight: space.tap).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("mail-needs-old")
         }
     }
 
@@ -144,19 +158,25 @@ struct MailNeedsView: View {
     private func words(_ n: MailNeeds.Need, today: String, now: Double) -> some View {
         let line = reads[n.row.id]?.summary ?? ""
         let late = n.kind == .due && (n.due.map { $0 < today } ?? false)
+        // a draft with no one to read it yet goes by its subject
+        let nobody: Bool = n.kind == .draft && MailNeeds.nobody(n.row)
+        let subject: String = n.row.subject.isEmpty ? "(no subject)" : n.row.subject
         return Button { open(n) } label: {
             HStack(alignment: .top, spacing: 12) {
-                MailAvatar(name: n.row.from)
+                if nobody {
+                    Image(systemName: "pencil").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        .frame(width: 34, height: 34).background(Kit.muted.opacity(0.14), in: Circle()).accessibilityHidden(true)
+                } else { MailAvatar(name: n.row.from) }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(n.row.from).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
+                        Text(nobody ? subject : n.row.from).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
                         Spacer(minLength: 4)
                         Text(MailNeeds.side(n, today: today, now: now)).font(.nx(.caption, late ? .semibold : .regular))
                             .foregroundStyle(late ? Theme.late : Kit.muted).lineLimit(1).layoutPriority(1)
                     }
-                    Text(n.row.subject.isEmpty ? "(no subject)" : n.row.subject).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
+                    Text(nobody ? (n.row.snippet.isEmpty ? "To no one yet" : n.row.snippet) : subject).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
                     let first = line.isEmpty ? n.row.snippet : MailNeeds.friendly(line)
-                    if !first.isEmpty && !space.compact { Text(first).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
+                    if !nobody && !first.isEmpty && !space.compact { Text(first).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
                 }
                 .multilineTextAlignment(.leading)
             }

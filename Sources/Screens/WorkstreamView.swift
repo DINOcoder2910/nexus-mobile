@@ -56,16 +56,7 @@ struct WorkstreamView: View {
         .titleOnScroll(name, on: !inPage)
         .refreshable { store.reload() }
         .task(id: "\(workstreamId)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
-        .sheet(isPresented: Binding(get: { editingNotes != nil }, set: { if !$0 { editingNotes = nil } })) {
-            if let w = ws {
-                let base = editingNotes ?? ""
-                NotesEditor(title: "\(w.name) notes", text: base) { new in
-                    let note = store.writeText(w.folder + "/notes.md", new, base: base, message: "Notes saved: \(w.name)")
-                    load()
-                    return note
-                }
-            }
-        }
+        .workstreamNotes(ws, editing: $editingNotes, saved: load)
         .spanishAutoSetup(workstreamId)
         .toolbar {
             if !inPage {
@@ -306,6 +297,34 @@ struct WorkstreamView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A workstream's notes.md open to write in (here, and at the end of a class's Tasks: ClassTasks).
+private struct WorkstreamNotesSheet: ViewModifier {
+    @Environment(NexusStore.self) private var store
+    let workstream: Workstream?
+    @Binding var editing: String?
+    let saved: () -> Void
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
+            if let w = workstream {
+                let base = editing ?? ""
+                NotesEditor(title: "\(w.name) notes", text: base) { new in
+                    let note = store.writeText(w.folder + "/notes.md", new, base: base, message: "Notes saved: \(w.name)")
+                    saved()
+                    return note
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    /// `editing`: the notes as they were when he pressed Edit; nil closes it
+    func workstreamNotes(_ w: Workstream?, editing: Binding<String?>, saved: @escaping () -> Void) -> some View {
+        modifier(WorkstreamNotesSheet(workstream: w, editing: editing, saved: saved))
     }
 }
 

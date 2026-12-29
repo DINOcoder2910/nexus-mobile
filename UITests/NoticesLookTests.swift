@@ -134,7 +134,9 @@ class NoticesLookTests: XCTestCase {
         XCTAssertTrue(el("notices-focus-on").label.contains("Do not disturb is on"), el("notices-focus-on").label)
         shot("mode-on")
         off.tap()
-        XCTAssertTrue(dnd.waitForExistence(timeout: 10), "Turn off didn't")
+        // (at night Sleep is on by its own times again, and says so in its place)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in dnd.exists || !self.el("notices-focus-on").label.contains("Do not disturb") }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed, "Turn off didn't")
     }
 
     func testNothingCame() {

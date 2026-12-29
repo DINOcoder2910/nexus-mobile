@@ -33,6 +33,7 @@ final class EnglishPhoneTests: XCTestCase {
     }
     /// A list row below the fold: swipe up until it is made, a bounded number of times.
     func reveal(_ e: XCUIElement) {
+        if app.studyShow(e) { return }
         var swipes = 0
         while !e.waitForExistence(timeout: 2) && swipes < 8 { app.swipeUp(); swipes += 1 }
     }

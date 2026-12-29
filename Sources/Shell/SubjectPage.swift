@@ -34,6 +34,20 @@ struct SubjectPage: View {
     @State private var trials: Int?
     @State private var hasBuild = false
     @State private var projectModel = ProjectPageModel()
+    @State private var noteActions = ClassNoteActions()
+    /// what decides a class's layout, read off its files; nil until it is (then nothing is drawn: no other layout first)
+    @State private var course: CourseKind?
+
+    private struct CourseKind: Equatable {
+        let id: String
+        /// it keeps a stage or a goal in workstream.yaml
+        let log: Bool
+        /// it has a Coursera outline
+        let outline: Bool
+        /// each class's as last read, so coming back to one draws at once
+        @MainActor static var kept: [String: CourseKind] = [:]
+    }
+    private func kind(_ w: Workstream) -> CourseKind? { course?.id == w.id ? course : CourseKind.kept[w.id] }
 
     /// (Tests and Queries are a side project's, each once it has something)
     enum Tab: String, Hashable { case overview, tasks, tests, queries, notebooks, study, grades, files }
@@ -56,11 +70,11 @@ struct SubjectPage: View {
     private func tabs(_ w: Workstream) -> [(Tab, String)] {
         // a class's first part is its Home (Study first, then what its teachers sent and its Drive), as on the laptop (Dec 9 2026)
         var t: [(Tab, String)] = [(.overview, w.kind == "class" ? "Home" : "Overview")]
-        if isProject(w) {
+        if isProject(w) || isClass(w) {
             let n = store.planning.openCount(w.id)
             t.append((.tasks, n > 0 ? "Tasks \(n)" : "Tasks"))
-            if (trials ?? 0) > 0 || tab.wrappedValue == .tests { t.append((.tests, "Tests")) }
-            if QueriesModel.shared.shows(w.id) || tab.wrappedValue == .queries { t.append((.queries, "Queries")) }
+            if isProject(w), (trials ?? 0) > 0 || tab.wrappedValue == .tests { t.append((.tests, "Tests")) }
+            if isProject(w), QueriesModel.shared.shows(w.id) || tab.wrappedValue == .queries { t.append((.queries, "Queries")) }
         } else {
             t.append((.tasks, "Tasks"))
         }
@@ -75,28 +89,25 @@ struct SubjectPage: View {
     /// a side project: its own head and its own overview (ProjectPage), as on the laptop (Dec 28 2026)
     private func isProject(_ w: Workstream) -> Bool { w.kind == "project" && IA.kind(w) == nil }
 
+    /// a class in its new layout (Dec 28 2026); a course that keeps a log or an outline, and an IA, keep their own pages
+    private func isClass(_ w: Workstream) -> Bool { w.kind == "class" && IA.kind(w) == nil && kind(w).map { !$0.log && !$0.outline } == true }
+
+    /// a class whose files aren't read yet
+    private func undecided(_ w: Workstream) -> Bool { w.kind == "class" && IA.kind(w) == nil && kind(w) == nil }
+
     @ViewBuilder
     private func page(_ w: Workstream) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if isProject(w) {
+            if undecided(w) {
+                Color.clear.frame(height: 1)
+            } else if isProject(w) || isClass(w) {
                 projectHead(w)
             } else {
                 header(w)
                     .padding(.horizontal, size == .regular ? 28 : 16)
                     .padding(.top, 4)
             }
-            Group {
-                switch tab.wrappedValue {
-                case .overview: if IA.kind(w) != nil { iaOverview(w) } else if isProject(w) { projectPage(w) } else { overview(w) }
-                case .tasks: WorkstreamView(workstreamId: w.id, inPage: true)
-                case .tests: projectTab("project-tests") { TestLogSection(workstream: w) }
-                case .queries: projectTab("project-queries") { QueriesCard(project: w.id) }
-                case .notebooks: notebooksTab(w)
-                case .study: StudyPage(workstreamId: w.id)
-                case .grades: GradesView(workstreamId: w.id)
-                case .files: FilesView(path: w.folder, go: go)
-                }
-            }
+            Group { if undecided(w) { Color.clear } else { part(w) } }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .transition(.opacity)
         }
@@ -106,25 +117,10 @@ struct SubjectPage: View {
         .titleOnPage()
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                if isProject(w) { projectBar(w) }
-                Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: { Label("Task", systemImage: "plus") }
-                    .disabled(store.snapshot.readOnlyReason != nil)
-                // the subject's Learn course, all its lessons, from any part of its page (it was Study › its shelf › Learn the course)
-                if LearnMap.learnable(w) && !SubjectPage.isOff(w.id, .study) {
-                    Button { go(.learn(w.id, "")) } label: {
-                        // its word too on the iPad; the iPhone's bar has room for the mark only
-                        if Device.isPhone { Label("Learn", systemImage: "graduationcap") } else { Label("Learn", systemImage: "graduationcap").labelStyle(.titleAndIcon) }
-                    }
-                    .accessibilityIdentifier("subject-page-learn")
-                }
-                let due = lib.due(w.id)
-                if due > 0 {
-                    Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Text("Review \(due)") }
-                        .buttonStyle(.kitPrimary)
-                }
-                if IA.kind(w) != nil { IAAddButton { iaSheet = IASheetStart(workstream: w.id) } }
+                if isClass(w) { classBar(w) } else if !undecided(w) { otherBar(w) }
                 // the workstream's menu (the laptop's ⋯ on a subject page)
                 Menu {
+                    if isClass(w) { classMenu(w) }
                     WorkstreamMenu(workstream: w, actions: wsActions)
                     if isProject(w) && trials == 0 && store.snapshot.readOnlyReason == nil {
                         Button { withAnimation(Kit.spring) { tab.wrappedValue = .tests } } label: { Label("Start a test log", systemImage: "chart.bar") }
@@ -141,15 +137,129 @@ struct SubjectPage: View {
         }
         .spanishAutoSetup(w.id)
         .notebookPrompts(actions, store: store)
+        .classNotePrompts(noteActions, in: w, store: store)
         .task(id: "\(w.id)|\(store.notebooksVersion)|\(store.snapshot.loadedAt)") { readNotebooks(w) }
         // (on the page, which is always there, never on the section it decides)
         .task(id: "\(w.id)|\(store.snapshot.loadedAt)") {
-            let o = await CourseraCalls.outline(w.id, folder: store.folder)
-            if !Task.isCancelled, coursera != o { coursera = o }
+            await readKind(w)
         }
         .task(id: "\(w.id)|\(store.snapshot.loadedAt)|\(tab.wrappedValue.rawValue)") { if isProject(w) { await readProject(w) } }
         // (Queries is a tab once there is something in it: asked here, on the page that is always there)
         .task(id: w.id) { if isProject(w) { await QueriesModel.shared.watch(w.id) } }
+    }
+
+    /// the bar's buttons on every page but a class's
+    @ViewBuilder
+    private func otherBar(_ w: Workstream) -> some View {
+        if isProject(w) { projectBar(w) }
+        Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: { Label("Task", systemImage: "plus") }
+            .disabled(store.snapshot.readOnlyReason != nil)
+        // the subject's Learn course, all its lessons, from any part of its page (it was Study › its shelf › Learn the course)
+        if LearnMap.learnable(w) && !SubjectPage.isOff(w.id, .study) {
+            Button { go(.learn(w.id, "")) } label: {
+                // its word too on the iPad; the iPhone's bar has room for the mark only
+                if Device.isPhone { Label("Learn", systemImage: "graduationcap") } else { Label("Learn", systemImage: "graduationcap").labelStyle(.titleAndIcon) }
+            }
+            .accessibilityIdentifier("subject-page-learn")
+        }
+        let due = lib.due(w.id)
+        if due > 0 {
+            Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Text("Review \(due)") }
+                .buttonStyle(.kitPrimary)
+        }
+        if IA.kind(w) != nil { IAAddButton { iaSheet = IASheetStart(workstream: w.id) } }
+    }
+
+    @ViewBuilder
+    private func part(_ w: Workstream) -> some View {
+        switch tab.wrappedValue {
+        case .overview: home(w)
+        case .tasks: if isClass(w) { ClassTasks(workstream: w) } else { WorkstreamView(workstreamId: w.id, inPage: true) }
+        case .tests: projectTab("project-tests") { TestLogSection(workstream: w) }
+        case .queries: projectTab("project-queries") { QueriesCard(project: w.id) }
+        case .notebooks: if isClass(w) { ClassNotebooks(workstream: w, notebooks: notebooks, actions: actions) } else { notebooksTab(w) }
+        case .study: StudyPage(workstreamId: w.id)
+        case .grades: GradesView(workstreamId: w.id)
+        case .files: if isClass(w) { ClassFiles(workstream: w, go: go) } else { FilesView(path: w.folder, go: go) }
+        }
+    }
+
+    @ViewBuilder
+    private func home(_ w: Workstream) -> some View {
+        if isClass(w) { classHome(w) } else if IA.kind(w) != nil { iaOverview(w) } else if isProject(w) { projectPage(w) } else { overview(w) }
+    }
+
+    // MARK: a class
+
+    private func classHome(_ w: Workstream) -> some View {
+        ClassHome(workstream: w, notebooks: notebooks, actions: actions, wsActions: wsActions, noteActions: noteActions, go: go,
+                  open: { t in withAnimation(Kit.spring) { tab.wrappedValue = t } }) {
+            PageSources(name: w.name, go: go)
+            sitesCard(w)
+            spanishCard(w)
+        }
+        .id(w.id)
+    }
+
+    private func readKind(_ w: Workstream) async {
+        let root = store.folder, file = w.folder + "/workstream.yaml"
+        var log = false
+        if w.kind == "class" {
+            log = await Task.detached(priority: .userInitiated) {
+                let s = Projects.standing(DataFolder.text(root, file) ?? "")
+                return s.stage != nil || s.goal != nil
+            }.value
+        }
+        // (enough to know its page: the outline can take a moment)
+        if log, kind(w) == nil { course = CourseKind(id: w.id, log: true, outline: false) }
+        // a busy core never holds the page back for long: without a log it is a class's
+        let late = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled, w.kind == "class", kind(w) == nil { course = CourseKind(id: w.id, log: log, outline: false) }
+        }
+        defer { late.cancel() }
+        let o = await CourseraCalls.outline(w.id, folder: root)
+        guard !Task.isCancelled else { return }
+        if coursera != o { coursera = o }
+        guard w.kind == "class" else { return }
+        let now = CourseKind(id: w.id, log: log, outline: o != nil)
+        CourseKind.kept[w.id] = now
+        if course != now { course = now }
+    }
+
+    /// A class's bar: Start studying on Home and Study, New task on Tasks (Notebooks and Files bring their own), the rest in ⋯.
+    @ViewBuilder
+    private func classBar(_ w: Workstream) -> some View {
+        if lib.study(w.id) != nil && !Self.isOff(w.id, .study) && (tab.wrappedValue == .overview || tab.wrappedValue == .study) {
+            ClassStartButton(workstreamId: w.id)
+        }
+        if tab.wrappedValue == .tasks && store.snapshot.readOnlyReason == nil {
+            Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: {
+                if Device.isPhone { Label("New task", systemImage: "plus") } else { Label("New task", systemImage: "plus").labelStyle(.titleAndIcon) }
+            }
+            .buttonStyle(.kitPrimary)
+            .accessibilityIdentifier("class-new-task")
+        }
+    }
+
+    @ViewBuilder
+    private func classMenu(_ w: Workstream) -> some View {
+        Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: { Label("Add a task", systemImage: "plus") }
+            .disabled(store.snapshot.readOnlyReason != nil)
+            .accessibilityIdentifier("class-add-task")
+        Button { noteActions.ask() } label: { Label("New note", systemImage: "square.and.pencil") }
+            .disabled(store.snapshot.readOnlyReason != nil)
+            .accessibilityIdentifier("class-new-note")
+        if LearnMap.learnable(w) && !Self.isOff(w.id, .study) {
+            Button { go(.learn(w.id, "")) } label: { Label("Learn", systemImage: "graduationcap") }
+                .accessibilityIdentifier("subject-page-learn")
+        }
+        let due = lib.due(w.id)
+        if due > 0 {
+            Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Label("Review \(due)", systemImage: "rectangle.on.rectangle") }
+        }
+        if Device.isPhone && lib.study(w.id) != nil { ClassStartLength() }
+        Divider()
     }
 
     // MARK: a side project
@@ -168,7 +278,7 @@ struct SubjectPage: View {
         projectModel.canLog = can
     }
 
-    /// One row: its dot, its name and the parts; under the name where they don't fit beside it.
+    /// (a side project's and a class's) One row: its dot, its name and the parts; under the name where they don't fit beside it.
     private func projectHead(_ w: Workstream) -> some View {
         let name = HStack(spacing: 10) {
             Circle().fill(store.color(workstream: w.id)).frame(width: 10, height: 10)
@@ -390,9 +500,7 @@ struct SubjectPage: View {
     }
 
     private func keepsLog(_ w: Workstream) -> Bool {
-        guard w.kind == "class" else { return false }
-        let s = Projects.standing(DataFolder.text(store.folder, w.folder + "/workstream.yaml") ?? "")
-        return s.stage != nil || s.goal != nil
+        w.kind == "class" && kind(w)?.log == true
     }
 
     /// A person: where things stand first, then one timeline of all that happened, with the page's other parts beside it (the iPad)
@@ -638,15 +746,6 @@ struct SubjectPage: View {
         notebooks = SubjectNotebooks.match(name: w.name, aliases: w.aliases, candidates: candidates)
         boards = Array(notebooks.flatMap { Notebook.level(root, $0).boards }.prefix(8))
     }
-}
-
-/// Which part of each subject's page shows (Overview, Tasks, Notebooks, Study, Files), shared by the page and the sidebar's parts
-/// inside the subject, so the two are one set of buttons (Dec 1 2026: the sidebar's Study replaced the page with another Study screen).
-@Observable
-final class SubjectNav {
-    static let shared = SubjectNav()
-    var tabs: [String: SubjectPage.Tab] = [:]
-    func tab(_ id: String) -> SubjectPage.Tab { tabs[id] ?? .overview }
 }
 
 /// For the UI tests (-NexusTestNavTrace): what moved the iPad's pages, in order, read from an element "nav-trace". Off otherwise.

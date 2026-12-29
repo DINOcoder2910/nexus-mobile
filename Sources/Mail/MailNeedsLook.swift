@@ -8,6 +8,8 @@ import SwiftUI
 final class MailNeedsLook {
     /// nil until the first look
     private(set) var needs: [MailNeeds.Need]?
+    /// drafts too old or empty to wait for him: a count that opens Drafts
+    private(set) var older = 0
     /// why nothing could be asked, while there is nothing to show
     private(set) var problem: String?
 
@@ -61,13 +63,16 @@ final class MailNeedsLook {
 
     private func rows(_ cmd: String, _ view: String) async -> [MailBox.Row]? {
         do { return MailBox.rows(try await mail.call(cmd, [("view", .string(view))])) } catch {
-            lost = (error as? MailError)?.words ?? error.localizedDescription
+            let said: String = (error as? MailError)?.words ?? error.localizedDescription
+            lost = MailBox.isSlow(said) ? MailBox.slowWords : said
             return nil
         }
     }
 
     private func show(_ lists: MailNeeds.Lists, _ reads: [String: MailBox.Read]) async {
-        let found = MailNeeds.gather(lists, reads: reads, today: Days.today())
+        let now: Double = Date().timeIntervalSince1970 * 1000
+        let found = MailNeeds.gather(lists, reads: reads, today: Days.today(), now: now)
+        older = MailNeeds.older(lists, now: now)
         if needs == nil && !Task.isCancelled { needs = found }
         var exact: [MailNeeds.Need] = []
         for n in found { exact.append(await turn(n)) }

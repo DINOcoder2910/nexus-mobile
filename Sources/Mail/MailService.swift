@@ -250,6 +250,16 @@ final class MailFake {
     private func labelList(_ t: Thread) -> JSONValue { .array(t.labels.sorted().map { JSONValue.string($0) }) }
     private func latest(_ t: Thread) -> Double { t.msgs.map(\.at).max() ?? 0 }
 
+    private var slowOnce = ProcessInfo.processInfo.arguments.contains("-NexusTestMailSlow")
+    /// two drafts nobody waits for: one left since the spring, one with nothing in it (Needs you only counts them)
+    private var leftDrafts: [JSONValue] {
+        let now: Double = Date().timeIntervalSince1970 * 1000
+        return [("draft:old1", "Asking about the summer course", "To Harbour College", "Dear Sir or Madam", 212.0), ("draft:old2", "(no subject)", "(no one yet)", "", 3.0)].map { d in
+            let o: Fields = [("id", .string(d.0)), ("subject", .string(d.1)), ("from", .string(d.2)), ("snippet", .string(d.3)), ("at", .number(now - d.4 * 86_400_000)),
+                             ("count", .number(1)), ("draft", .string(String(d.0.dropFirst(6))))]
+            return .object(o)
+        }
+    }
     private func row(_ t: Thread, draft: String? = nil) -> JSONValue {
         let last = t.msgs.last { !$0.draft } ?? t.msgs[0]
         let who = draft != nil ? "Me" : last.from
@@ -412,7 +422,7 @@ final class MailFake {
             let q = arg("q").lowercased()
             let sorted = threads.sorted { latest($0) > latest($1) }
             if view == "drafts" && q.isEmpty {
-                return .object([("items", .array(sorted.filter { $0.msgs.contains { $0.draft } }.map { row($0, draft: "r1") })), ("next", .null)])
+                return .object([("items", .array(sorted.filter { $0.msgs.contains { $0.draft } }.map { row($0, draft: "r1") } + leftDrafts)), ("next", .null)])
             }
             let named: [String: String] = ["inbox": "INBOX", "flagged": "Label_1", "starred": "STARRED", "sent": "SENT"]
             var want: String? = named[view]
@@ -433,6 +443,11 @@ final class MailFake {
                     }
                 }
                 return true
+            }
+            // `-NexusTestMailSlow`: Gmail asks for a wait the first time the Inbox is read, as the G14 passes it on
+            if cmd == "mailList" && view == "inbox" && q.isEmpty && slowOnce {
+                slowOnce = false
+                return .object([("items", .array(items.prefix(2).map { row($0) })), ("next", .null), ("error", .string("Gmail asked to wait")), ("slow", .number(9000))])
             }
             return .object([("items", .array(items.map { row($0) })), ("next", .null)])
         case "mailThread":

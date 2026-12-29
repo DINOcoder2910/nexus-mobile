@@ -90,7 +90,7 @@ class MoneyPadTests: XCTestCase {
         if !app.keyboards.firstMatch.waitForExistence(timeout: 4) { amount.tap() }
         amount.typeText("24.50")
         let what = app.textFields["income-what"].firstMatch
-        what.tap()
+        app.tapBesidePad(what)
         what.typeText("Second pack sale")
         shot("in-1-typed")
         let entries = app.descendants(matching: .any).matching(identifier: "income-entry")

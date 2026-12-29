@@ -31,6 +31,17 @@ extension XCUIApplication {
         return sign.exists
     }
 
+    /// Taps it with the iPad's number pad up: that is a bubble since iPadOS 26, and what stands beside it takes no tap (`tap()` fails on it)
+    /// until the bubble is gone, which a first press anywhere beside it does.
+    func tapBesidePad(_ e: XCUIElement) {
+        if !e.isHittable {
+            e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let end = Date().addingTimeInterval(4)
+            while !e.isHittable && Date() < end { usleep(200_000) }
+        }
+        e.tap()
+    }
+
     /// A new task from Tasks: the bar's + on the iPad, the floating one on the iPhone (its bar has none).
     func tapNewTask() {
         let add = buttons[UIDevice.current.userInterfaceIdiom == .phone ? "phone-add" : "new-task"].firstMatch

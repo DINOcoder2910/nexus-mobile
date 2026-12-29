@@ -572,7 +572,8 @@ struct RootView: View {
         case .subject(let id)?:
             guard let w = store.workstream(id) else { return }
             let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
-            if kind == "school" { screen = .school(id) } else { screen = .workstream(id) }
+            // a class opens the page the sidebar and Subjects open (its old page has no Study, Notebooks or Files)
+            if kind == "school" { screen = .school(id) } else if w.kind == "class" { screen = .subject(id) } else { screen = .workstream(id) }
             return
         case .project(let id)?:
             // someone wrote to a side project's mailbox (Queries): its page, on the overview that shows them
@@ -1556,7 +1557,7 @@ struct RootView: View {
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
             case .oralPage(let id): OralPage(workstreamId: id)
-            case .studyTheme(let id, let code): ThemeUnitsView(workstreamId: id, theme: code)
+            case .studyTheme(let id, let code): UnitDetailView(workstreamId: id, code: code)
             case .studyUnit(let id, let code): UnitDetailView(workstreamId: id, code: code)
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
             case .bankSet(let id, let set): BankSetView(workstreamId: id, set: set)
