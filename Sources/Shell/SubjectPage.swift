@@ -689,12 +689,12 @@ struct SubjectPage: View {
         let sites = WebLists.parseBookmarks(DataFolder.text(store.folder, WebLists.bookmarksFile)).filter { $0.subject == w.id }
         if !sites.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                cardHead("Sites", link: "Browser") { BrowserModel.page(browserTab).space = w.id; BrowserModel.page(browserTab).showStart = true; go(.browser) }
+                cardHead("Sites", link: "Browser") { BrowserModel.bringStart(w.id, in: browserTab); go(.browser) }
                 VStack(spacing: 0) {
                     ForEach(Array(sites.prefix(6).enumerated()), id: \.element.id) { i, b in
                         if i > 0 { Divider().padding(.leading, 56) }
                         Button {
-                            if let u = URL(string: b.url) { BrowserModel.page(browserTab).open(u); go(.browser) }
+                            if let u = URL(string: b.url) { BrowserModel.bring(u, in: browserTab); go(.browser) }
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "globe").font(.system(size: 16)).foregroundStyle(Kit.muted)

@@ -39,6 +39,7 @@ struct PdfAppView: View {
             }
         }
         .background(Kit.page)
+        .swipeBack { pdf.shown = false }
         .onAppear {
             PdfMark.me = author
             PdfMark.measure = { s, size, bold in

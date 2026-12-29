@@ -27,6 +27,8 @@ struct BoardPanes: View {
             return host
         })
         .id(main.id)
+        // a swipe in from the left edge closes the board: back to the page it was opened from
+        .swipeBack { store.openBoard = nil }
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
         // solving a question: the whole screen is the board (no status bar, the home bar fades)

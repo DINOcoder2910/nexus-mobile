@@ -10,8 +10,9 @@ import NexusCore
 /// `-NexusTestBrowser` opens a small page for any address instead of the web (TestHooks.browserFiles).
 @MainActor @Observable
 final class BrowserModel {
-    /// the page of a window without tabs (the iPhone)
-    static let shared = BrowserModel()
+    /// the page of a window without tabs; on the iPhone the tab in front (PhoneWebTabs, Dec 29 2026)
+    static var shared: BrowserModel { Device.isPhone ? PhoneWebTabs.shared.page : lone }
+    private static let lone = BrowserModel()
     static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser")
 
     // MARK: one page per tab (the iPad's tabs, NexusTabs.swift, Dec 15 2026)
@@ -45,7 +46,18 @@ final class BrowserModel {
     }
     /// every tab's page, for the laptop's "On your iPad" (pages, not start pages)
     static func openPages() -> [DeviceTab] {
-        ([shared] + byTab.values).filter { !$0.showStart && !$0.address.isEmpty }.map { DeviceTab(url: $0.address, title: $0.title) }
+        let all = Device.isPhone ? PhoneWebTabs.shared.ids.compactMap { byTab[$0] } : [lone] + byTab.values
+        return all.filter { !$0.showStart && !$0.address.isEmpty }.map { DeviceTab(url: $0.address, title: $0.title) }
+    }
+    /// A page asked for from elsewhere in Nexus: in the tab he is in, and on the iPhone never over the page he is on.
+    static func bring(_ url: URL, in tab: UUID?) {
+        if Device.isPhone { PhoneWebTabs.shared.open(url) } else { page(tab).open(url) }
+    }
+    /// The start page on a subject's sites, asked for from its page
+    static func bringStart(_ space: String, in tab: UUID?) {
+        if Device.isPhone { PhoneWebTabs.shared.start(space: space); return }
+        page(tab).space = space
+        page(tab).showStart = true
     }
     /// this page was used: it is the newest awake one, and the oldest past awakeMax sleeps
     private func touch() {
@@ -64,6 +76,7 @@ final class BrowserModel {
         guard let w = webView else { return }
         watching?.slept()
         resumeURL = w.url ?? URL(string: address)
+        if Device.isPhone && !Self.test && !address.isEmpty { resumeState = w.interactionState }
         letGo(w)
     }
     private func letGo(_ w: WKWebView) {
@@ -75,6 +88,8 @@ final class BrowserModel {
     }
     @ObservationIgnored var tab: UUID?
     @ObservationIgnored private var resumeURL: URL?
+    /// the iPhone: a sleeping page with the pages before it (Back on a tab's first page leaves the Browser there)
+    @ObservationIgnored private var resumeState: Any?
     @ObservationIgnored private var ui: WebTabsDelegate?
 
     var showStart = true
@@ -83,6 +98,8 @@ final class BrowserModel {
     var canBack = false
     var canForward = false
     var progress = 1.0
+    /// the page's own colour, for the strip behind the iPhone's clock
+    private(set) var tone: UIColor?
     /// the space the start page shows (a workstream id; "" = Everything else)
     var space: String?
     /// a YouTube video open in the Browser: it shows with its transcript and description beside it (YouTubeView, Dec 12 2026)
@@ -94,6 +111,11 @@ final class BrowserModel {
     @ObservationIgnored var stay = CourseraStay()
     @ObservationIgnored private var obs: [NSKeyValueObservation] = []
     @ObservationIgnored private var webView: WKWebView?
+
+    /// the page if it is loaded; asking doesn't wake it
+    var awakeWeb: WKWebView? { webView }
+    /// the pages before this one in the tab, the nearest first
+    var earlier: [WKBackForwardListItem] { (webView?.backForwardList.backList.suffix(12)).map { $0.reversed() } ?? [] }
 
     var web: WKWebView {
         if let webView { touch(); return webView }
@@ -122,15 +144,28 @@ final class BrowserModel {
             w.observe(\.canGoForward, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).canForward = w.canGoForward } },
             w.observe(\.estimatedProgress, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).progress = w.estimatedProgress } },
         ]
+        if Device.isPhone {
+            obs.append(w.observe(\.themeColor, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).toned(w) } })
+            obs.append(w.observe(\.underPageBackgroundColor, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).toned(w) } })
+        }
         webView = w
         touch()
         // a page that slept loads again where it was
-        if let u = resumeURL {
+        if let been = resumeState {
+            resumeState = nil
+            resumeURL = nil
+            DispatchQueue.main.async { [weak w] in w?.interactionState = been }
+        } else if let u = resumeURL {
             resumeURL = nil
             // (after this view update: loading changes what the bar shows)
             if !showStart { DispatchQueue.main.async { [weak self] in self?.open(u) } }
         }
         return w
+    }
+
+    private func toned(_ w: WKWebView) {
+        let c: UIColor? = w.themeColor ?? w.underPageBackgroundColor
+        if c != tone { tone = c }
     }
 
     /// a tab's page brought back after the app was closed (NavTabs.Kept): it loads when the tab is shown
@@ -188,6 +223,7 @@ final class BrowserModel {
         watching?.stop()
         if let w = webView { letGo(w) }
         resumeURL = nil
+        resumeState = nil
         canBack = false
         canForward = false
         progress = 1
@@ -198,6 +234,7 @@ final class BrowserModel {
     func load(_ url: URL, adopt: Bool = false, his: Bool = true) {
         // (made first: a page that slept would load its old address over this one)
         resumeURL = nil
+        resumeState = nil
         if his || Self.test { watching?.starting(adopt: adopt) }
         showStart = false
         address = url.absoluteString
@@ -211,7 +248,7 @@ final class BrowserModel {
             web.loadHTMLString(WebVoiceDemo.html, baseURL: url)
         } else if Self.test {
             let name = url.host ?? "page"
-            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p><p><a href='nexustestapp://signin?code=1'>Back to the app</a></p>\(Self.testArticle)<p style='position:absolute;top:0;right:24px'><a href='https://example.org/next'>Another page</a></p></body></html>", baseURL: url)
+            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p><p><a href='nexustestapp://signin?code=1'>Back to the app</a></p>\(Self.testWords(name))<p style='position:absolute;top:0;right:24px'><a href='https://example.org/next'>Another page</a></p></body></html>", baseURL: url)
         } else {
             web.load(URLRequest(url: url))
         }
@@ -242,6 +279,11 @@ final class BrowserModel {
             + "<script id='__NEXT_DATA__' type='application/json'>{\"props\":{\"pageProps\":{\"studiableItems\":[\(data)]}}}</script></body></html>"
     }()
 
+    /// a test page's words; on long.… several screens of them, with a link that asks for a window of its own
+    private static func testWords(_ host: String) -> String {
+        guard host.hasPrefix("long") else { return testArticle }
+        return "<p><a target='_blank' href='https://window.example/'>In a new window</a></p>" + String(repeating: testArticle, count: 6)
+    }
     /// the test page's sections (Reader's Contents, where he stopped, Listen)
     static let testArticle = "<h2>Statement</h2>" + (1...4).map { "<p>When a system at equilibrium is disturbed (part \($0)), the position of equilibrium shifts to counteract the change, so that a new equilibrium is reached.</p>" }.joined()
         + "<ul><li>Concentration</li><li>Pressure</li></ul><blockquote>If a system at equilibrium is disturbed, it adjusts.</blockquote><h2>Effect of pressure</h2>"
@@ -282,10 +324,20 @@ struct BrowserLists {
     }
 }
 
-private struct BrowserWeb: UIViewRepresentable {
+struct BrowserWeb: UIViewRepresentable {
     let web: WKWebView
-    func makeUIView(context: Context) -> WebBox { WebBox(web) }
-    func updateUIView(_ box: WebBox, context: Context) { box.show(web) }
+    /// the iPhone: how much of the page's foot the bar covers (nil: nothing stands over it)
+    var foot: CGFloat? = nil
+    func makeUIView(context: Context) -> WebBox {
+        let box = WebBox(web)
+        box.foot = foot
+        return box
+    }
+    func updateUIView(_ box: WebBox, context: Context) {
+        box.foot = foot
+        box.show(web)
+        if foot != nil { PhoneWebTabs.shared.bar.follow(web) }
+    }
 }
 
 /// Where a page's web view stands. The page is one view, but two of these can live for a moment: the Browser's column starts again and
@@ -296,6 +348,7 @@ final class WebBox: UIView {
     private static let all = NSHashTable<WebBox>.weakObjects()
     /// (weak: a page that sleeps goes from memory)
     private weak var web: WKWebView?
+    var foot: CGFloat? { didSet { if foot != oldValue { clearFoot() } } }
 
     init(_ web: WKWebView) {
         self.web = web
@@ -309,6 +362,29 @@ final class WebBox: UIView {
     func show(_ web: WKWebView) {
         self.web = web
         if web.superview !== self, web.superview?.window == nil { take() }
+        clearFoot()
+    }
+
+    /// The page runs on under the iPhone's bar: its last lines scroll clear of it, and what a site fixes to its own foot stands above it.
+    private func clearFoot() {
+        guard let foot, let web, web.superview === self, let window else { return }
+        let below = max(0, window.convert(bounds, from: self).maxY - (window.bounds.height - window.safeAreaInsets.bottom))
+        let s = web.scrollView
+        // (the scroll view adds the home bar's strip itself)
+        let own = s.adjustedContentInset.bottom - s.contentInset.bottom
+        let more = max(0, foot + below - own)
+        if abs(s.contentInset.bottom - more) > 0.5 {
+            s.contentInset.bottom = more
+            s.verticalScrollIndicatorInsets.bottom = more
+        }
+        if #available(iOS 26.0, *) {
+            let all = UIEdgeInsets(top: 0, left: 0, bottom: foot + below, right: 0)
+            if web.obscuredContentInsets != all { web.obscuredContentInsets = all }
+        }
+    }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        clearFoot()
     }
 
     private func take() {
@@ -317,6 +393,7 @@ final class WebBox: UIView {
         web.frame = bounds
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(web)
+        clearFoot()
     }
 
     override func didMoveToWindow() {
@@ -334,8 +411,12 @@ struct BrowserView: View {
     var model: BrowserModel? = nil
     @Environment(\.browserTab) private var tab
     var body: some View {
-        let m = model ?? BrowserModel.page(tab)
-        BrowserPage(model: m).id(ObjectIdentifier(m))
+        if Device.isPhone && model == nil {
+            PhoneBrowser()
+        } else {
+            let m = model ?? BrowserModel.page(tab)
+            BrowserPage(model: m).id(ObjectIdentifier(m))
+        }
     }
 }
 
@@ -363,6 +444,11 @@ struct BrowserPage: View {
     /// (Dec 15 2026) laptop tabs closed from here: gone from the lists at once, until the laptop's own list comes back without them
     @State var closing: Set<String> = []
     @State private var laptopList = false
+    /// the iPhone: the address is being typed (PhoneAddress)
+    @State var editing = false
+    /// the iPhone: how tall the voice strip stands over its bar
+    @State var stripHeight: CGFloat = 0
+    @Environment(\.dismiss) var dismiss
     /// (Dec 21 2026) a Quizlet set being copied into flashcards
     @State private var copying = false
     /// what the last close said, in the list itself (the toast sits behind the popover)
@@ -385,7 +471,7 @@ struct BrowserPage: View {
     @State private var makingPassword = false
     @FocusState private var barFocused: Bool
 
-    var body: some View {
+    private var padPage: some View {
         VStack(spacing: 0) {
             if let w = model.watching, !model.showStart { WatchBar(watch: w, model: model).background { keys } } else { bar }
             if model.progress < 1 && !model.showStart {
@@ -407,6 +493,10 @@ struct BrowserPage: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { WebVoiceStrip(model: model) }
         }
+    }
+
+    var body: some View {
+        Group { if Device.isPhone { phonePage } else { padPage } }
         .modifier(RecordsVisits(model: model))
         .onChange(of: model.showStart) { _, start in if !start { library = nil } }
         .onAppear { WebVoice.shared.shown(model) }
@@ -477,7 +567,7 @@ struct BrowserPage: View {
         away = next
         // a page sent here in the last ten minutes opens once, saying where it came from
         if let s = link.takeFreshSend() {
-            open(s.send.url)
+            if Device.isPhone, let u = URL(string: s.send.url) { PhoneWebTabs.shared.open(u) } else { open(s.send.url) }
             store.toast = .init(message: "A tab from your \(s.from.device)")
         }
     }
@@ -507,7 +597,7 @@ struct BrowserPage: View {
 
     // MARK: the bar
 
-    private var bookmarked: Bool { lists.bookmarks.contains { $0.url == model.address } }
+    var bookmarked: Bool { lists.bookmarks.contains { $0.url == model.address } }
 
     private var bar: some View {
         HStack(spacing: 10) {
@@ -560,9 +650,9 @@ struct BrowserPage: View {
     }
 
     /// (Dec 15 2026) the keys a browser has: ⌘L the address, ⌘R reload, ⌘[ and ⌘] back and forward (⌘F is the find bar's own)
-    private var keys: some View {
+    var keys: some View {
         ZStack {
-            Button("Address") { barFocused = true }.keyboardShortcut("l")
+            Button("Address") { if Device.isPhone { editing = true } else { barFocused = true } }.keyboardShortcut("l")
             Button("Reload") { if !model.showStart { model.web.reload() } }.keyboardShortcut("r")
             Button("Back") { if model.canBack { model.web.goBack(); model.showStart = false } }.keyboardShortcut("[")
             Button("Forward") { if model.canForward { model.web.goForward(); model.showStart = false } }.keyboardShortcut("]")
@@ -618,36 +708,7 @@ struct BrowserPage: View {
 
     /// one page open on the laptop or sent from it: tap opens it here; ✕ closes the laptop's tab there
     func awayRow(_ r: AwayTabs.Row, id: String, opened: @escaping () -> Void = {}) -> some View {
-        HStack(spacing: 0) {
-            Button { opened(); open(r.url) } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: r.from == nil ? "laptopcomputer" : "paperplane").foregroundStyle(r.from == nil ? Kit.muted : Theme.accent).frame(width: 22)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(r.title.isEmpty ? WebLists.site(r.url) : r.title).font(.subheadline).lineLimit(1)
-                        Text(r.from.map { "Sent from your \($0) · \(WebLists.site(r.url))" } ?? WebLists.site(r.url))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(10)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(id)
-            if r.from == nil {
-                Button { closeOnLaptop(r.url) } label: {
-                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                        .frame(width: 40, height: 40).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close on your laptop")
-                .accessibilityIdentifier(id + "-close")
-            }
-        }
-        .contextMenu {
-            Button { opened(); open(r.url) } label: { Label("Open here", systemImage: "arrow.up.forward.square") }
-            if r.from == nil { Button(role: .destructive) { closeOnLaptop(r.url) } label: { Label("Close on your laptop", systemImage: "xmark") } }
-        }
+        AwayRow(row: r, id: id, open: { opened(); open(r.url) }, close: { closeOnLaptop(r.url) })
     }
 
     /// (Dec 23 2026) voice that acts while he is still speaking (WebVoice)
@@ -659,66 +720,94 @@ struct BrowserPage: View {
     }
 
     private var pageMenu: some View {
-        Menu {
-            if size != .regular {
-                Button { WebVoice.shared.toggle(model) } label: {
-                    Label(WebVoice.shared.on ? "Stop listening" : "Use by voice", systemImage: WebVoice.shared.on ? "mic.slash" : "mic")
-                }
-                .accessibilityIdentifier("browser-voice-menu")
-            }
-            Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
-            Button { model.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: { Label("Find on page", systemImage: "text.magnifyingglass") }
-                .accessibilityIdentifier("browser-find")
-            Button { makingPassword = true } label: { Label("Strong password…", systemImage: "key") }
-                .accessibilityIdentifier("browser-strong-password")
-            if Watching.isWeb(model.address) {
-                Button { model.startWatching(store) } label: { Label("Watching mode", systemImage: "play.tv") }
-                    .accessibilityIdentifier("browser-watch-menu")
-            }
-            Menu {
-                ForEach(spaces, id: \.self) { id in
-                    Button(name(id)) { pin(id) }
-                }
-                if lists.bookmarks.first(where: { $0.url == model.address })?.subject.isEmpty == false {
-                    Button("Unpin", role: .destructive) { pin("") }
-                }
-            } label: { Label("Pin to a class", systemImage: "pin") }
-            // translate in place, as the laptop's ⋯ does (Google's copy of the page at its own address; links stay translated)
-            if WebLists.isTranslated(model.address) {
-                Button { open(WebLists.originalURL(model.address)) } label: { Label("Show original", systemImage: "character.bubble") }
-                    .accessibilityIdentifier("browser-original")
-            }
-            Menu {
-                ForEach(WebLists.translateTo.indices, id: \.self) { i in
-                    let lang: (String, String) = WebLists.translateTo[i]
-                    Button(lang.1) { open(WebLists.translateURL(model.address, to: lang.0)) }
-                }
-            } label: { Label("Translate", systemImage: "character.bubble") }
-                .accessibilityIdentifier("browser-translate")
-            Button {
-                let url = model.address, title = model.title
-                Task { store.toast = .init(message: await DeviceLinkService.shared.sendTab(url: url, title: title)) }
-            } label: { Label("Send to your laptop", systemImage: "laptopcomputer.and.arrow.down") }
-                .accessibilityIdentifier("browser-send-laptop")
-            // (Dec 16 2026, the laptop's Copy link and Copy as Markdown link) trackers taken off
-            if !model.address.isEmpty {
-                Button {
-                    UIPasteboard.general.string = WebLists.cleanURL(model.address)
-                    store.toast = .init(message: "Link copied, trackers taken off")
-                } label: { Label("Copy link", systemImage: "link") }
-                    .accessibilityIdentifier("browser-copy-link")
-                Button {
-                    UIPasteboard.general.string = WebLists.markdownLink(title: model.title, url: model.address)
-                    store.toast = .init(message: "Markdown link copied")
-                } label: { Label("Copy as Markdown link", systemImage: "text.badge.checkmark") }
-                    .accessibilityIdentifier("browser-copy-md")
-            }
-            if let u = URL(string: WebLists.cleanURL(model.address)) {
-                Button { PdfShare.present(u) } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
-            }
-        } label: { Image(systemName: "ellipsis.circle") }
+        Menu { pageItems } label: { Image(systemName: "ellipsis.circle") }
             .accessibilityLabel("Page actions").accessibilityIdentifier("browser-menu")
+    }
+
+    /// what ⋯ holds for a page; the iPhone's ⋯ has the same in an order of its own (PhoneBrowserBar)
+    @ViewBuilder var pageItems: some View {
+        voiceItem
+        keepItems
+        passwordItem
+        watchItem
+        pinItem
+        translateItems
+        sendItem
+        linkItems
+    }
+    @ViewBuilder var voiceItem: some View {
+        if size != .regular || Device.isPhone {
+            Button { WebVoice.shared.toggle(model) } label: {
+                Label(WebVoice.shared.on ? "Stop listening" : "Use by voice", systemImage: WebVoice.shared.on ? "mic.slash" : "mic")
+            }
+            .accessibilityIdentifier("browser-voice-menu")
+        }
+    }
+    @ViewBuilder var keepItems: some View {
+        Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
+        Button { model.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: { Label("Find on page", systemImage: "text.magnifyingglass") }
+            .accessibilityIdentifier("browser-find")
+    }
+    @ViewBuilder var passwordItem: some View {
+        Button { makingPassword = true } label: { Label("Strong password…", systemImage: "key") }
+            .accessibilityIdentifier("browser-strong-password")
+    }
+    @ViewBuilder var watchItem: some View {
+        if Watching.isWeb(model.address) {
+            Button { model.startWatching(store) } label: { Label("Watching mode", systemImage: "play.tv") }
+                .accessibilityIdentifier("browser-watch-menu")
+        }
+    }
+    @ViewBuilder var pinItem: some View {
+        Menu {
+            ForEach(spaces, id: \.self) { id in
+                Button(name(id)) { pin(id) }
+            }
+            if lists.bookmarks.first(where: { $0.url == model.address })?.subject.isEmpty == false {
+                Button("Unpin", role: .destructive) { pin("") }
+            }
+        } label: { Label("Pin to a class", systemImage: "pin") }
+    }
+    @ViewBuilder var translateItems: some View {
+        // translate in place, as the laptop's ⋯ does (Google's copy of the page at its own address; links stay translated)
+        if WebLists.isTranslated(model.address) {
+            Button { open(WebLists.originalURL(model.address)) } label: { Label("Show original", systemImage: "character.bubble") }
+                .accessibilityIdentifier("browser-original")
+        }
+        Menu {
+            ForEach(WebLists.translateTo.indices, id: \.self) { i in
+                let lang: (String, String) = WebLists.translateTo[i]
+                Button(lang.1) { open(WebLists.translateURL(model.address, to: lang.0)) }
+            }
+        } label: { Label("Translate", systemImage: "character.bubble") }
+            .accessibilityIdentifier("browser-translate")
+    }
+    @ViewBuilder var sendItem: some View {
+        Button {
+            let url = model.address, title = model.title
+            Task { store.toast = .init(message: await DeviceLinkService.shared.sendTab(url: url, title: title)) }
+        } label: { Label("Send to your laptop", systemImage: "laptopcomputer.and.arrow.down") }
+            .accessibilityIdentifier("browser-send-laptop")
+    }
+    @ViewBuilder var linkItems: some View {
+        // (Dec 16 2026, the laptop's Copy link and Copy as Markdown link) trackers taken off
+        if !model.address.isEmpty {
+            Button {
+                UIPasteboard.general.string = WebLists.cleanURL(model.address)
+                store.toast = .init(message: "Link copied, trackers taken off")
+            } label: { Label("Copy link", systemImage: "link") }
+                .accessibilityIdentifier("browser-copy-link")
+            Button {
+                UIPasteboard.general.string = WebLists.markdownLink(title: model.title, url: model.address)
+                store.toast = .init(message: "Markdown link copied")
+            } label: { Label("Copy as Markdown link", systemImage: "text.badge.checkmark") }
+                .accessibilityIdentifier("browser-copy-md")
+        }
+        if let u = URL(string: WebLists.cleanURL(model.address)) {
+            // (on the iPhone Share is in the menu's top row)
+            if !Device.isPhone { Button { PdfShare.present(u) } label: { Label("Share", systemImage: "square.and.arrow.up") } }
+            Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
+        }
     }
 
     // MARK: a Quizlet set into flashcards (Dec 21 2026, the laptop's Copy to flashcards, nexus Web.tsx + webstudy.rs webQuizlet)
@@ -735,7 +824,7 @@ struct BrowserPage: View {
     }
 
     /// Copy to flashcards, on a Quizlet set's page: which subject's deck the set goes into (no Claude, no tokens)
-    private var quizletMenu: some View {
+    var quizletMenu: some View {
         Menu {
             Section("Copy this set, word for word, into") {
                 ForEach(quizletOrder, id: \.id) { w in
@@ -744,7 +833,7 @@ struct BrowserPage: View {
                 }
             }
         } label: {
-            if size == .regular {
+            if size == .regular || Device.isPhone {
                 Label("Copy to flashcards", systemImage: "rectangle.on.rectangle.angled")
             } else {
                 Image(systemName: "rectangle.on.rectangle.angled")
@@ -817,7 +906,7 @@ struct BrowserPage: View {
         } catch { store.toast = .init(message: "Couldn't save the bookmark: \(error.localizedDescription)") }
     }
 
-    private func setBookmark(_ on: Bool) {
+    func setBookmark(_ on: Bool) {
         let items = WebLists.toggled(lists.bookmarks, url: model.address, title: model.title, on: on, now: nowMs)
         saveBookmarks(items, on ? "Bookmarked" : "Bookmark removed")
     }
@@ -843,7 +932,7 @@ struct BrowserPage: View {
         } catch { store.toast = .init(message: "Couldn't keep it: \(error.localizedDescription)") }
     }
 
-    private func openReader() async {
+    func openReader() async {
         guard CourseraAddress.mayReadPage(model.address) else { store.toast = .init(message: CourseraAddress.wholeWords); return }
         let words = await model.pageWords()
         reading = ReaderDoc(title: model.title, url: model.address, text: words)
@@ -873,7 +962,7 @@ struct BrowserPage: View {
         YouTubeModel.shared.go(address)
     }
 
-    private var videoPane: some View {
+    var videoPane: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Label("Video with its transcript", systemImage: "play.rectangle").font(.nx(.footnote, .semibold)).foregroundStyle(.secondary)
@@ -887,6 +976,48 @@ struct BrowserPage: View {
             YouTubeView(embedded: true)
         }
         .background(Kit.page)
+    }
+}
+
+/// One page open on the laptop or sent from it (the start page, the laptop's list, the iPhone's tabs page): tap opens it here; ✕
+/// closes the laptop's tab there.
+struct AwayRow: View {
+    let row: AwayTabs.Row
+    let id: String
+    let open: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: open) {
+                HStack(spacing: 10) {
+                    Image(systemName: row.from == nil ? "laptopcomputer" : "paperplane").foregroundStyle(row.from == nil ? Kit.muted : Theme.accent).frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.title.isEmpty ? WebLists.site(row.url) : row.title).font(.subheadline).lineLimit(1)
+                        Text(row.from.map { "Sent from your \($0) · \(WebLists.site(row.url))" } ?? WebLists.site(row.url))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(id)
+            if row.from == nil {
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(width: 40, height: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close on your laptop")
+                .accessibilityIdentifier(id + "-close")
+            }
+        }
+        .contextMenu {
+            Button(action: open) { Label("Open here", systemImage: "arrow.up.forward.square") }
+            if row.from == nil { Button(role: .destructive, action: close) { Label("Close on your laptop", systemImage: "xmark") } }
+        }
     }
 }
 
