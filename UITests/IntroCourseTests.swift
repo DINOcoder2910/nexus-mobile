@@ -72,6 +72,17 @@ class IntroCoursePadTests: XCTestCase {
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the course's page didn't open")
     }
 
+    /// how light the page is, 0 to 1: the whole of it drawn into one point
+    func light() -> CGFloat {
+        guard let cg = app.webViews.firstMatch.screenshot().image.cgImage else { return -1 }
+        var px: [UInt8] = [0, 0, 0, 0]
+        guard let c = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return -1 }
+        c.interpolationQuality = .high
+        c.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return (CGFloat(px[0]) + CGFloat(px[1]) + CGFloat(px[2])) / 765
+    }
+
     /// Continue, or Skip for now on a question
     func onward() {
         let next = app.webViews.buttons["Continue"].firstMatch
@@ -91,6 +102,8 @@ class IntroCoursePadTests: XCTestCase {
         XCTAssertTrue(el("tool-more").waitForExistence(timeout: 10), "no menu in the app's bar")
         sleep(1)
         shot("top")
+        // (on the iPhone the page stood white in a dark app: it was told of the dark before it could listen)
+        XCTAssertLessThan(light(), 0.4, "the course is light in a dark app")
         start.tap()
 
         // a step at a time; the way back is the app's

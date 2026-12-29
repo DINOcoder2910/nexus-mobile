@@ -290,7 +290,7 @@ struct LearnWebView: UIViewRepresentable {
         context.coordinator.onHost = onHost
         if context.coordinator.dark != dark {
             context.coordinator.dark = dark
-            web.evaluateJavaScript("window.__learnTheme && __learnTheme('\(dark ? "dark" : "light")')", completionHandler: nil)
+            context.coordinator.tellTheme()
         }
     }
 }
@@ -318,7 +318,12 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
 
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "nexusLearn" {
-            if let m = message.body as? [String: Any] { onHost?(m) }
+            if let m = message.body as? [String: Any] {
+                // where the page is: it can be told the theme from here on. A change before that (a page opened as the light is
+                // still settling) was lost, and the course stood white in a dark app (PR 319, on the iPhone)
+                if m["at"] != nil { tellTheme() }
+                onHost?(m)
+            }
             return
         }
         guard let (id, cmd, a) = WebPageHost.ask(message) else { return }
@@ -338,6 +343,10 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
                 if answer.1 == nil, IntroCourse.writes(cmd) { self.onWrite?() }
             }
         }
+    }
+
+    func tellTheme() {
+        web?.evaluateJavaScript("window.__learnTheme && __learnTheme('\(dark ? "dark" : "light")')", completionHandler: nil)
     }
 
     private func reply(_ id: Int, _ json: String, _ err: String?) {
