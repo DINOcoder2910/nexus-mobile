@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{SettingsView,SettingsHead,SyncSettings}.swift, Sources/Calendar/CalendarSettings.swift, NC/{SettingsNeeds,SettingsFind}.swift
+// covers: Sources/Screens/{SettingsView,SettingsHead,SyncSettings}.swift, Sources/Calendar/CalendarSettings.swift, Sources/Sync/SyncService.swift, NC/{SettingsNeeds,SettingsFind,StandbyHub}.swift
 import XCTest
 
 /// Settings as the laptop's page of Dec 28 2026: Needs you first in the list, only while something does, and what is open beside the
@@ -31,9 +31,10 @@ class SettingsLookTests: XCTestCase {
 
     var needsRow: XCUIElement { app.buttons["settings-section-needs"].firstMatch }
 
-    func open(_ facts: String, dark: Bool = false, compact: Bool = false) {
+    func open(_ facts: String, dark: Bool = false, compact: Bool = false, standby: String? = nil) {
         app = XCUIApplication()
         app.launchArguments = ["-NexusTestSettings", facts] + (dark ? ["-NexusTestDark"] : []) + (compact ? ["-NexusTestLayoutCompact"] : [])
+            + (standby.map { ["-NexusTestStandby", $0] } ?? [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 15) { sample.tap() }
@@ -111,6 +112,44 @@ class SettingsLookTests: XCTestCase {
         title("Sync", "Sync didn't open")
         XCTAssertTrue(app.buttons["settings-fix-sync"].firstMatch.waitForExistence(timeout: 8), "Sync doesn't say what it needs")
         shot("sync-stopped-dark")
+    }
+
+    /// If the G14 is away (`-NexusTestStandby`: who answers, no network): one press to the laptop and one back, each only once the
+    /// other end answers; back anyway when the G14 doesn't.
+    func testSyncThroughTheLaptop() {
+        func start(_ who: String) {
+            open("well", dark: true, standby: who)
+            app.openSettingsSection("sync")
+            title("Sync", "Sync didn't open")
+            app.slide(to: el("standby-laptop"))
+            XCTAssertTrue(app.buttons["standby-laptop"].firstMatch.waitForExistence(timeout: 8), "no Sync through the laptop")
+        }
+        // the laptop's hub is off: said, and nothing changed
+        start("g14")
+        app.buttons["standby-laptop"].firstMatch.tap()
+        sleep(1)
+        app.slide(to: el("standby-said"))
+        XCTAssertTrue(el("standby-said").waitForExistence(timeout: 8), "nothing said when the laptop doesn't answer")
+        XCTAssertFalse(el("standby-on").exists, "moved to a laptop that doesn't answer")
+        shot("standby-laptop-silent-dark")
+        app.terminate()
+        // the G14 is gone: over to the laptop, and back anyway
+        start("laptop")
+        shot("standby-offer-dark")
+        app.buttons["standby-laptop"].firstMatch.tap()
+        XCTAssertTrue(el("standby-on").waitForExistence(timeout: 8), "didn't move to the laptop")
+        shot("standby-on-dark")
+        app.slide(to: el("standby-back"))
+        app.buttons["standby-back"].firstMatch.tap()
+        sleep(1)
+        XCTAssertTrue(el("standby-on").exists, "left the laptop before being told to")
+        let anyway = app.buttons["standby-anyway"].firstMatch
+        app.slide(to: anyway)
+        XCTAssertTrue(anyway.exists, "no way back while the G14 doesn't answer")
+        shot("standby-g14-silent-dark")
+        anyway.tap()
+        XCTAssertTrue(app.buttons["standby-laptop"].firstMatch.waitForExistence(timeout: 8), "didn't go back to the G14")
+        XCTAssertFalse(el("standby-on").exists, "still says it syncs through the laptop")
     }
 
     func testNeedsLight() { needs(dark: false) }

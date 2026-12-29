@@ -8,6 +8,8 @@ struct SyncSettings: View {
     @Environment(NexusStore.self) private var store
     /// With the Duo shut's rows, loaded here on a row that is always there (a .task on its own empty section would never run)
     @State private var duoJobs: [DuoShutSection.Job] = []
+    /// where the laptop's hub would answer (its device file), for StandbySection
+    @State private var laptopHub: String?
     @State private var fixes: [SyncFixesSection.Fix] = []
     /// What runs on the G14 (G14Section), looked at once a minute while Settings is open
     @State private var g14 = G14Section.Look()
@@ -57,6 +59,7 @@ struct SyncSettings: View {
                     .autocorrectionDisabled()
                     .multilineTextAlignment(.trailing)
             }
+            .task { laptopHub = await StandbySection.load(folder: store.folder, me: sync.thisDevice) }
             .task { duoJobs = await DuoShutSection.load(folder: store.folder); fixes = await SyncFixesSection.load(folder: store.folder) }
             LabeledContent("Hub token") {
                 SecureField("Hub token", text: Binding(get: { sync.token }, set: { sync.setToken($0) }), prompt: Text("Paste it here"))
@@ -101,6 +104,8 @@ struct SyncSettings: View {
         } footer: {
             Text("Keeps this \(Device.name)'s data folder the same as the laptop's, through the hub on the G14. The address and token come from the hub's first start (Tailscale's address works anywhere, the home network's at home). The device name goes into the name of a conflict copy made from this \(Device.name).")
         }
+
+        StandbySection(laptop: laptopHub)
 
         if let moved = sync.movedAside {
             Section {
@@ -184,6 +189,80 @@ struct SyncSettings: View {
         if s.onlyHere > 0 { parts.append(s.onlyHere == 1 ? "1 file is only on this \(Device.name)." : "\(s.onlyHere) files are only on this \(Device.name).") }
         if !s.localIsDataFolder { parts.append("This folder has no nexus.yaml, so it isn't a Nexus data folder.") }
         return parts.joined(separator: " ")
+    }
+}
+
+/// If the G14 is away: one press to sync through the laptop's own hub, one press back (NexusCore StandbyHub, the Nexus repo's docs/sync.md
+/// "The laptop as standby hub"). Shown only when a laptop has said where its hub would answer. Nothing switches by itself.
+struct StandbySection: View {
+    let laptop: String?
+    @Environment(SyncService.self) private var sync
+
+    var body: some View {
+        switch sync.standbyOffer(laptop) {
+        case .none: EmptyView()
+        case .useLaptop(let address): toLaptop(address)
+        case .backToG14(let address): back(address)
+        }
+    }
+
+    private var asking: Bool { sync.standbyStep == .asking }
+
+    private func toLaptop(_ address: String) -> some View {
+        Section {
+            press(asking ? "Asking the laptop…" : "Sync through the laptop", id: "standby-laptop") { await sync.syncThroughLaptop(address) }
+            if sync.standbyStep == .laptopSilent {
+                said("The laptop’s hub didn’t answer, so nothing changed. Check that the laptop is awake and “This laptop is the hub” is on, then try again.")
+            } else if sync.standbyStep == .laptopRefused {
+                said("The laptop’s hub answered but didn’t take this \(Device.name)’s token, so nothing changed.")
+            }
+        } header: {
+            Text("If the G14 is away")
+        } footer: {
+            Text("First turn on “This laptop is the hub” on the laptop, in Settings › Sync. The laptop has to be awake.")
+        }
+    }
+
+    private func back(_ address: String) -> some View {
+        Section {
+            Label("Syncing through the laptop", systemImage: "laptopcomputer")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("standby-on")
+            press(asking ? "Asking the G14…" : "Back to the G14", id: "standby-back") { await sync.backToG14(address) }
+            if sync.standbyStep == .g14Silent || sync.standbyStep == .g14Refused {
+                said(sync.standbyStep == .g14Silent ? "The G14 didn’t answer, so nothing changed."
+                     : "The G14 answered but didn’t take this \(Device.name)’s token, so nothing changed.")
+                press("Go back anyway", id: "standby-anyway") { await sync.backToG14(address, anyway: true) }
+            }
+        } header: {
+            Text("If the G14 is away")
+        } footer: {
+            Text("This \(Device.name) syncs only while the laptop is awake. If it asks how to start syncing, choose “Merge with this \(Device.name)’s files”: nothing is lost.")
+        }
+    }
+
+    private func press(_ title: String, id: String, _ act: @escaping () async -> Void) -> some View {
+        Button { Task { await act() } } label: {
+            HStack {
+                Text(title)
+                Spacer(minLength: 8)
+                if asking { ProgressView() }
+            }
+        }
+        .disabled(asking)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
+    }
+
+    private func said(_ words: String) -> some View {
+        Text(words).font(.nx(.callout)).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("standby-said")
+    }
+
+    static func load(folder: URL, me: String) async -> String? {
+        if SyncService.testStandby != nil { return SyncService.StandbyTest.laptop }
+        return await Task.detached(priority: .utility) { StandbyHub.known(DeviceLink.all(folder), me: me) }.value
     }
 }
 
