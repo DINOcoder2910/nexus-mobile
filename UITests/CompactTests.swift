@@ -73,12 +73,9 @@ class CompactTests: XCTestCase {
     }
 
     func testExamsAndTime() {
-        open("exams", ["-NexusTestExams"], until: "road-calendar")
+        open("exams", ["-NexusTestExams"], until: "exam-row")
         shot("exams")
-        // (the panel's own frame counts the sky behind it, which is far bigger: its months stand for it)
-        low("road-calendar", phone ? 365 : 340)
-        finger("road-paper")
-        finger("road-next")
+        finger("exam-row")
         XCTAssertTrue(app.goStraight(to: "time", until: el("time-hero")), "Time didn't open")
         // sample data may have a timer going: the dial to set is there once it is stopped
         sleep(2)

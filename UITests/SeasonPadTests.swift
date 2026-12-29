@@ -1,8 +1,8 @@
-// covers: Sources/Common/TestHooks+Season.swift, Sources/Applications/{SeasonView,SeasonResults,CompareOffers,ApplicationsView}.swift, NC/{Season,Apps,AppsModel,AppsResults,OfferTable}.swift
+// covers: Sources/Common/TestHooks+Season.swift, Sources/Applications/{SeasonView,SeasonDayDetail,SeasonResults,CompareOffers,ApplicationsView}.swift, NC/{Season,SeasonFit,Apps,AppsModel,AppsResults,OfferTable}.swift
 import XCTest
 
-/// The Tracker's season (Dec 23 2026) on the iPad, on a full one with invented schools (`-NexusTestSeason`): the line across the page
-/// with each deadline's work under it, a date tapped, a piece of work opened, a result recorded, upright and in dark. The
+/// The season over Applications (Dec 23 2026) on the iPad, on a full one with invented schools (`-NexusTestSeason`): the line across the page
+/// a date and a school picked, a result recorded, upright and in dark. The
 /// screenshots are "season-…". Skips itself on the iPhone.
 final class SeasonPadTests: XCTestCase {
     let app = XCUIApplication()
@@ -30,7 +30,7 @@ final class SeasonPadTests: XCTestCase {
         let row = app.buttons["Applications"].firstMatch.exists ? app.buttons["Applications"].firstMatch : app.staticTexts["Applications"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the sidebar has no Applications")
         row.tap()
-        XCTAssertTrue(el("apps-season").waitForExistence(timeout: 15), "the Tracker has no season")
+        XCTAssertTrue(el("apps-season").waitForExistence(timeout: 15), "Applications has no season")
         sleep(2)
     }
 
@@ -38,11 +38,9 @@ final class SeasonPadTests: XCTestCase {
         tracker()
         shot("season-pad")
         XCTAssertTrue(el("season-reply").exists, "1 May isn't on the line")
-        XCTAssertTrue(el("apps-school-aldermoor").exists, "a sent school isn't on the line")
         XCTAssertTrue(el("season-answer-carrow").exists, "the answer day isn't on the line")
-        XCTAssertTrue(el("apps-sum").label.contains("next:"), "the sentence doesn't name the next deadline: \(el("apps-sum").label)")
 
-        // the last deadline's date brings its work in
+        // the last deadline's date shows its work
         let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'season-day-'"))
         XCTAssertGreaterThan(days.count, 2, "the deadlines aren't on the line")
         let last = days.element(boundBy: days.count - 1)
@@ -50,27 +48,29 @@ final class SeasonPadTests: XCTestCase {
         sleep(1)
         shot("season-pad-picked")
 
-        // the heading opens the whole list, where work is ticked
-        let head = app.buttons.matching(identifier: "season-gate").firstMatch
-        XCTAssertTrue(head.waitForExistence(timeout: 5), "no deadline is open under the line")
-        head.tap()
-        let done = app.navigationBars.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 8), "the deadline's list didn't open")
-        sleep(1)
-        shot("season-pad-list")
-        done.tap()
-        sleep(1)
+        XCTAssertTrue(el("season-gate").waitForExistence(timeout: 5), "the day's work isn't beside the schools")
 
-        // a school's mark opens its page
+        // a school's mark picks it
         el("apps-school-brindle").tap()
-        XCTAssertTrue(el("school-more").waitForExistence(timeout: 10), "Brindle's page didn't open")
+        XCTAssertTrue(el("side-stands").waitForExistence(timeout: 10), "Brindle wasn't picked")
+    }
+
+    /// the results and offers, from the three dots
+    func results() {
+        app.buttons["apps-more"].firstMatch.tap()
+        let row = app.buttons["Results and offers"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the menu has no Results and offers")
+        row.tap()
+        XCTAssertTrue(el("apps-results").waitForExistence(timeout: 10), "the results didn't open")
+        sleep(1)
     }
 
     func testAResult() {
         tracker()
+        results()
         let result = app.buttons["results-record-aldermoor"].firstMatch
         var n = 0
-        // (a drag on the Tracker itself: a swipe on the whole app moved the sidebar)
+        // (a drag on the page itself: a swipe on the whole app moved the sidebar)
         let page = app.windows.firstMatch
         while !(result.exists && result.isHittable) && n < 6 {
             page.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.75)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.3)))
@@ -92,11 +92,9 @@ final class SeasonPadTests: XCTestCase {
     /// Compare offers: two schools said yes, side by side with the cheapest marked, and "I'm going here" with its Undo
     func testCompareOffers() {
         tracker()
-        let open = app.buttons["results-compare"].firstMatch
+        // two said yes: Answered opens them side by side
+        results()
         var n = 0
-        while !(open.exists && open.isHittable) && n < 6 { app.swipeUp(); sleep(1); n += 1 }
-        XCTAssertTrue(open.waitForExistence(timeout: 5), "two offers and no Compare offers")
-        open.tap()
         XCTAssertTrue(el("compare-net").waitForExistence(timeout: 10), "the comparison didn't open")
         XCTAssertTrue(el("compare-reply").exists, "no reply day")
         // its top near the top of the page, for the picture

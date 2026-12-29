@@ -45,7 +45,7 @@ const RULES = [
     owners: ['Sources/Common/TaskRow.swift'],
     allowed: {
       'Sources/Common/PanelChecklist.swift': 'the Subtasks part: a line that is typed into, with the same ring',
-      'Sources/Applications/ApplicationsView.swift': 'an application\'s essay, written or not: no task',
+      'Sources/Applications/EssayLine.swift': 'an application\'s essay, written or not: no task',
       'Sources/Common/TaskDetailView.swift': 'the opened task itself, its title typed into beside the ring',
       'Sources/Calendar/CalendarGrids.swift': 'a task as a block of the calendar\'s day, 13 points high beside the events',
       'Sources/Screens/EveningParts.swift': 'the evening\'s task with where it goes when the day closes, the laptop\'s SlipRow with DayChoice',

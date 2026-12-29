@@ -29,16 +29,13 @@ final class SchoolPadTests: XCTestCase {
         let row = app.buttons["Applications"].firstMatch.exists ? app.buttons["Applications"].firstMatch : app.staticTexts["Applications"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the sidebar has no Applications")
         row.tap()
-        XCTAssertTrue(el("apps-season").waitForExistence(timeout: 15), "the Tracker has no season")
+        XCTAssertTrue(el("apps-season").waitForExistence(timeout: 15), "Applications has no season")
         sleep(1)
         page(id)
     }
 
     func page(_ id: String) {
-        let mark = el("apps-school-\(id)")
-        XCTAssertTrue(mark.waitForExistence(timeout: 10), "\(id) isn't on the line")
-        mark.tap()
-        XCTAssertTrue(el("school-hero").waitForExistence(timeout: 10), "\(id)'s page has no hero")
+        app.openSchoolPage(id)
         sleep(2)
     }
 
