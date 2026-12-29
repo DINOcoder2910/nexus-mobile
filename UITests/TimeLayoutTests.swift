@@ -161,9 +161,9 @@ class TimeLayoutTests: XCTestCase {
         openSessions([dark])
         shot("sessions-normal-dark")
         // the latest first within a day too (yesterday's evening session, then its afternoon one)
-        let row = app.buttons.matching(identifier: "session-row")
-        XCTAssertTrue(row.element(boundBy: 0).label.contains("19:30") && row.element(boundBy: 1).label.contains("16:00"),
-                      "yesterday isn't latest first: \(row.element(boundBy: 0).label), \(row.element(boundBy: 1).label)")
+        let listed = app.buttons.matching(identifier: "session-row")
+        XCTAssertTrue(listed.element(boundBy: 0).label.contains("19:30") && listed.element(boundBy: 1).label.contains("16:00"),
+                      "yesterday isn't latest first: \(listed.element(boundBy: 0).label), \(listed.element(boundBy: 1).label)")
         let row = app.buttons["session-row"].firstMatch
         let name: String = row.label
         row.tap()
