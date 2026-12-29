@@ -21,8 +21,6 @@ struct WalletItemPage: View {
     @Environment(\.openURL) private var openURL
     /// with its long texts: note, words, barcode
     @State private var full: WalletRow?
-    /// "<field>" -> when it hides again
-    @State private var hides: [String: Date] = [:]
     private var model: WalletModel { .shared }
     private var row: WalletRow? { model.row(id) }
     /// as older locks have it: to read and copy from, not to change
@@ -67,7 +65,6 @@ struct WalletItemPage: View {
         }
         .onChange(of: model.state) { _, now in
             guard now != .open else { return }
-            hides = [:]
             if full?.kind != "pass" { full = nil }
         }
         .walletOnScreen()
@@ -171,13 +168,13 @@ struct WalletItemPage: View {
     @ViewBuilder private func value(_ r: WalletRow, _ l: WalletPages.Line) -> some View {
         if l.kind == .secret {
             let v = model.shownValue(r.id, l.id)
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(v ?? WalletPages.dots(r, l.id))
                     .font(v == nil ? .nx(.body) : .body.monospaced()).foregroundStyle(v == nil ? Kit.muted : Kit.ink)
                     .accessibilityLabel(l.label)
                     .accessibilityValue(v ?? "hidden")
                     .accessibilityIdentifier("wallet-value-\(l.id)")
-                if v != nil, let until = hides[l.id] { WalletHides(until: until) }
+                if v != nil, let until = model.hidesAt(r.id, l.id) { WalletHides(until: until) }
             }
         } else {
             Text(l.value).font(.nx(.body)).foregroundStyle(Kit.ink)
@@ -192,12 +189,7 @@ struct WalletItemPage: View {
             if l.kind == .secret {
                 let on = model.shownValue(r.id, l.id) != nil
                 sign(on ? "eye.slash" : "eye", on ? "Hide \(l.label)" : "Show \(l.label)", "wallet-eye-\(l.id)") {
-                    if on { model.hide(r.id, l.id); hides[l.id] = nil } else {
-                        Task {
-                            await model.show(r.id, l.id)
-                            hides[l.id] = Date().addingTimeInterval(WalletClock.shown)
-                        }
-                    }
+                    if on { model.hide(r.id, l.id) } else { Task { await model.show(r.id, l.id) } }
                 }
             }
             if l.copies {

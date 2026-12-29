@@ -1677,9 +1677,10 @@ struct RootView: View {
     private func phoneAdd(_ which: PhoneTab, _ path: [Screen]) -> some View {
         // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
         // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
+        // the Wallet has its own + in its bar, and this one sat on "Open with Face ID"
         // Go's own first screen has Capture and Photo as big buttons, so no + there either
         let goRoot = which == .go && path.isEmpty
-        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .settings && path.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
+        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .settings && path.last != .messages && path.last != .wallet && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
             // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
             // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
             Button { addFrom(which, path.last) } label: {

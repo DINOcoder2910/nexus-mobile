@@ -128,7 +128,7 @@ class WalletTests: XCTestCase {
         value(pin, is: "hidden", "the PIN isn't hidden")
         eye.tap()
         value(pin, is: "0000", "the PIN didn't show")
-        XCTAssertTrue(app.el("wallet-hides").exists, "it doesn't say when it hides")
+        XCTAssertTrue(app.el("wallet-hides").waitForExistence(timeout: 5), "it doesn't say when it hides")
         shot("card-dark")
         eye.tap()
         value(pin, is: "hidden", "the PIN didn't hide")

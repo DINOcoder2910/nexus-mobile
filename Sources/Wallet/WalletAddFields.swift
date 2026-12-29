@@ -268,7 +268,7 @@ private extension View {
 
 /// The box for numbers and secrets, from UIKit: it puts the spaces in as he types with the cursor where it was, and the keyboard neither
 /// learns nor suggests anything, nor offers to save it.
-private struct WalletTypeBox: UIViewRepresentable {
+struct WalletTypeBox: UIViewRepresentable {
     @Binding var text: String
     let draft: WalletDraft
     let field: String
@@ -320,12 +320,29 @@ private struct WalletTypeBox: UIViewRepresentable {
         f.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         f.setContentHuggingPriority(.defaultLow, for: .horizontal)
         f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        Self.live.add(f)
         return f
     }
     private static let unkept = UITextContentType.oneTimeCode
 
+    /// The boxes on the screen, for `empty`
+    private static let live = NSHashTable<UITextField>.weakObjects()
+    /// Before the form goes: the system asks "Save Password?" when a box that was dots leaves with words in it, and would keep a copy
+    /// in its own keychain. An empty box asks nothing.
+    static func empty() {
+        for f in live.allObjects {
+            f.delegate = nil
+            f.removeTarget(nil, action: nil, for: .allEvents)
+            f.text = ""
+            f.isSecureTextEntry = false
+        }
+        live.removeAllObjects()
+    }
+
     func updateUIView(_ f: UITextField, context: Context) {
         context.coordinator.parent = self
+        // (emptied on its way out: it stays empty)
+        guard f.delegate != nil else { return }
         if f.isSecureTextEntry != dots { f.isSecureTextEntry = dots }
         let board: UIKeyboardType = digits ? .numberPad : .asciiCapable
         if f.keyboardType != board {

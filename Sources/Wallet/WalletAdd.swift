@@ -23,22 +23,9 @@ struct WalletAddSheet: View {
     private var editing: Bool { if case .edit = start { return true } else { return false } }
 
     var body: some View {
-        NavigationStack {
-            page
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if sealed.isEmpty {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Close") { leave(another: false) }.disabled(saving).accessibilityIdentifier("wallet-add-close")
-                        }
-                    }
-                    if sealed.isEmpty, let draft {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Save") { save(draft) }.disabled(saving || !draft.canSave).accessibilityIdentifier("wallet-add-save")
-                        }
-                    }
-                }
+        ZStack {
+            // apart from the form, not inside its stack: taking the form, its keyboard and both its buttons away at once froze the app
+            if sealed.isEmpty { filling } else { WalletSealed(added: sealed) { dismiss() } another: { sealed = [] } }
         }
         .interactiveDismissDisabled(saving || draft?.isTouched == true)
         .alert(editing ? "Close without saving?" : "Close without adding it?", isPresented: $asking) {
@@ -50,16 +37,33 @@ struct WalletAddSheet: View {
         .task { await begin() }
         .onChange(of: model.state) { was, now in
             // (what is new may stay: it goes in sealed)
-            if editing, was == .open, now != .open { draft = nil; dismiss() }
+            if editing, was == .open, now != .open { WalletTypeBox.empty(); draft = nil; dismiss() }
         }
         .onAppear { WalletCover.shared.appeared() }
         .onDisappear { WalletCover.shared.disappeared() }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
     }
 
+    private var filling: some View {
+        NavigationStack {
+            page
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { leave(another: false) }.disabled(saving).accessibilityIdentifier("wallet-add-close")
+                    }
+                    if let draft {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") { save(draft) }.disabled(saving || !draft.canSave).accessibilityIdentifier("wallet-add-save")
+                        }
+                    }
+                }
+        }
+    }
+
     private var title: String {
         guard let draft else { return editing ? "Edit" : "Add to the Wallet" }
-        if !sealed.isEmpty { return "Added" }
         return (editing ? "Edit " : "Add ") + Self.named(draft.kind)
     }
     static func named(_ kind: String) -> String {
@@ -71,8 +75,7 @@ struct WalletAddSheet: View {
     }
 
     @ViewBuilder private var page: some View {
-        if !sealed.isEmpty { WalletSealed(added: sealed) { dismiss() } another: { sealed = []; draft = nil } }
-        else if let draft {
+        if let draft {
             WalletAddForm(draft: draft, another: editing ? nil : { leave(another: true) }).disabled(saving)
         }
         else if editing {
@@ -132,19 +135,21 @@ struct WalletAddSheet: View {
         if draft?.isTouched == true { asking = true } else { away() }
     }
     private func away() {
+        WalletTypeBox.empty()
         draft = nil
         if !another { dismiss() }
     }
     private func save(_ d: WalletDraft) {
         saving = true
+        // the keyboard goes first, not together with the form it types into
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         Task {
             let r = await d.save()
             saving = false
-            switch r {
-            case .failed: break
-            case .done: draft = nil; dismiss()
-            case .sealed(let a): sealed = a
-            }
+            guard r != .failed else { return }
+            WalletTypeBox.empty()
+            draft = nil
+            if case .sealed(let a) = r { sealed = a } else { dismiss() }
         }
     }
 }

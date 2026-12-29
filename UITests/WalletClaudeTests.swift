@@ -30,6 +30,11 @@ class WalletClaudeTests: XCTestCase {
         app.launchForTables(["-NexusTestFresh", UUID().uuidString, "-NexusTestWallet", "-NexusClaudeDemo", "-NexusTestClaudeKept"] + arguments)
     }
     private func toWallet() {
+        // (the iPhone's keyboard lies over the tabs at the foot: a tap meant for Go hit its dictation key. Another of Claude's tabs puts it away)
+        if phone, app.keyboards.firstMatch.exists {
+            app.buttons["claude-tab-today"].firstMatch.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 8), "the keyboard stays up")
+        }
         app.openPlace("wallet", "go-p-wallet")
         XCTAssertTrue(app.buttons["wallet-open"].firstMatch.waitForExistence(timeout: 20) || app.buttons["wallet-more"].firstMatch.exists, "the Wallet isn't there")
     }

@@ -78,7 +78,7 @@ class WalletAddTests: XCTestCase {
         XCTAssertTrue(app.buttons["wallet-add-save"].firstMatch.waitForNonExistence(timeout: 15), "the form didn't close after Save")
     }
     /// by the Wallet's own search, which is the same on both devices, and its page
-    private func find(_ words: String, opens title: String) {
+    private func find(_ words: String, opens title: String, locked: Bool = false) {
         let search = app.buttons["wallet-search"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "no Search")
         search.tap()
@@ -89,7 +89,8 @@ class WalletAddTests: XCTestCase {
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'wallet-row-' AND label CONTAINS %@", title)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "\(title) isn't in the Wallet")
         row.tap()
-        XCTAssertTrue(app.buttons["wallet-edit"].firstMatch.waitForExistence(timeout: 10), "its page didn't open")
+        // (a pass can be looked at with the Wallet locked, not changed)
+        XCTAssertTrue((locked ? el("wallet-item") : app.buttons["wallet-edit"].firstMatch).waitForExistence(timeout: 10), "its page didn't open")
     }
     private func onPage(_ words: String, _ why: String) {
         let p = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)
@@ -134,7 +135,9 @@ class WalletAddTests: XCTestCase {
         shot("pass-light")
         saved()
         // (a pass shows with the Wallet locked)
-        find("concert", opens: "Sample concert")
+        find("concert", opens: "Sample concert", locked: true)
+        XCTAssertFalse(app.buttons["wallet-edit"].firstMatch.exists, "a pass can be changed without his face")
+        onPage("Sample Hall", "the page hasn't where it is")
     }
 
     /// what a box of the form holds
@@ -205,6 +208,17 @@ class WalletAddTests: XCTestCase {
         shot("pass-two-dark")
         holds("seat", "31A")
         saved()
+        // both are in (saving the first took it out of the form, and the picker still asking for it ended the app)
+        let search = app.buttons["wallet-search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "no Search after two were saved")
+        search.tap()
+        let box = el("wallet-find")
+        XCTAssertTrue(box.waitForExistence(timeout: 8), "no search box")
+        box.tap()
+        box.typeText("Delhi")
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'wallet-row-' AND label CONTAINS 'HND to DEL'"))
+        let two = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: rows)
+        XCTAssertEqual(XCTWaiter().wait(for: [two], timeout: 10), .completed, "not both of them: \(rows.count)")
     }
 
     func testAPassword() {

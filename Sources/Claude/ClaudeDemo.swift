@@ -73,7 +73,8 @@ enum ClaudeDemo {
             guard let v = try? JSONValue.parse(found.components(separatedBy: "\n")[0]), let id = v["id"]?.string else { return "I can’t find it. \(found)" }
             return rename ? "<do action=\"wallet_change\">{\"id\": \"\(id)\", \"name\": \"Main card\"}</do>" : "<do action=\"wallet_read\">{\"id\": \"\(id)\", \"secret\": \"hidden\"}</do>"
         }
-        if asked.contains("Inbox"), !last.contains("<result of=") { return "<read path=\"inbox.yaml\"/>" }
+        // (not "Inbox" alone: the first message carries how many are in the Inbox)
+        if asked.contains("Look at my Inbox"), !last.contains("<result of=") { return "<read path=\"inbox.yaml\"/>" }
         return "<do action=\"wallet_find\">{\"words\": \"\(rename ? "Sample Bank" : "insurance")\"}</do>"
     }
 

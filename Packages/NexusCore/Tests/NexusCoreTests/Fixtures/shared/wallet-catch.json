@@ -129,7 +129,7 @@
 {"said": "github recovery codes\nab12-cd34\nef56-gh78", "kind": "key", "fields": {"title": "Github recovery codes", "service": "github", "key": "ab12-cd34\nef56-gh78"}, "secret": ["ab12", "cd34", "ef56", "gh78"]},
 {"said": "windows licence key AAAAA-11111-BBBBB-22222", "kind": "key", "fields": {"title": "Windows licence key", "service": "windows", "key": "AAAAA-11111-BBBBB-22222"}, "secret": ["AAAAA", "11111", "BBBBB"]},
 {"said": "flight NX 412 from Delhi to Tokyo on 2 jan at 21:40 seat 24A booking code ABC123", "kind": "pass", "fields": {"title": "Delhi to Tokyo", "type": "flight", "carrier": "NX", "line": "412", "from": "Delhi", "to": "Tokyo", "start": "2027-01-02T21:40", "seat": "24A", "booking": "ABC123"}, "secret": []},
-{"said": "NX88 DEL-BOM 2027-01-05 9:15am", "kind": "pass", "fields": {"title": "DEL to BOM", "type": "flight", "carrier": "NX", "line": "88", "from": "DEL", "to": "BOM", "start": "2027-01-05T09:15", "zone": "330", "zone_end": "330"}, "secret": []},
+{"said": "NX88 DEL-BOM 2027-01-05 9:15am", "kind": "pass", "fields": {"title": "DEL to BOM", "type": "flight", "carrier": "NX", "line": "88", "from": "DEL", "to": "BOM", "place": "Mumbai", "start": "2027-01-05T09:15", "zone": "330", "zone_end": "330"}, "secret": []},
 {"said": "flight to Tokyo, code 77120", "kind": "note", "fields": {"title": "Flight code", "hidden": "flight to Tokyo, code 77120"}, "secret": ["77120"]},
 {"said": "door code 4821", "kind": "note", "fields": {"title": "Door code", "hidden": "door code 4821"}, "secret": ["4821"]},
 {"said": "the code for the gym is 48 21", "kind": "note", "fields": {"title": "Gym code", "hidden": "the code for the gym is 48 21"}, "secret": ["48", "21"]},

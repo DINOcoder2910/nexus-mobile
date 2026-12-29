@@ -392,11 +392,15 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
     }
     private var mine: [String] {
         let asked = WalletKinds.asks(kind, type: type).map(\.id)
-        return asked + Self.carried.filter { values[$0] != nil && !asked.contains($0) }.sorted()
+        // (a flight's city is never asked for, but he searches by it and its trip is named after it)
+        let extra = type == "flight" ? Self.carried.union(["place"]) : Self.carried
+        return asked + extra.filter { values[$0] != nil && !asked.contains($0) }.sorted()
     }
     /// With the clocks at a flight's airports where he picked none: by the ones here it would be over at the wrong hour.
     private var clocked: WalletForm {
         var f = self
+        // the city goes with the airport: another airport, another city
+        if kind == "pass", type == "flight", let old = was["to"], !old.isEmpty, old != self["to"], let to = WalletAirports.airport(self["to"]) { f.values["place"] = to.city }
         WalletAirports.fill(&f)
         return f
     }
@@ -404,7 +408,7 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
     public var fields: [String: String] {
         var out: [String: String] = [:]
         let f = clocked
-        for n in mine { let t = f.stored(n); if !t.isEmpty { out[n] = t } }
+        for n in f.mine { let t = f.stored(n); if !t.isEmpty { out[n] = t } }
         return out
     }
     /// What an edit changes. An emptied field is nil; a secret he only looked at with Change stays as it was.
@@ -414,7 +418,7 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
         before.secrets = [:]
         var out: [String: String?] = [:]
         let now = ["from", "to", "start", "end"].contains { self[$0].trimmed != before[$0].trimmed } ? clocked : self
-        for n in mine {
+        for n in now.mine {
             if let s = secrets[n] {
                 let t = stored(n)
                 if s == .emptied { out[n] = .some(nil) } else if s == .changed, !t.isEmpty { out[n] = t }

@@ -178,6 +178,19 @@ final class WalletFormTests: XCTestCase {
         f["type"] = "train"; f["zone"] = ""
         XCTAssertNil(f.fields["zone"])
     }
+    /// Search and a trip's name go by the city, which the form never asks for (Dec 29: it was worked out and then left out)
+    func testAFlightKeepsTheCityItGoesTo() throws {
+        XCTAssertEqual(form("pass", ["type": "flight", "from": "BOM", "to": "DEL"]).fields["place"], "Delhi")
+        XCTAssertNil(form("pass", ["type": "train", "from": "BOM", "to": "DEL"]).fields["place"])
+        let read = try XCTUnwrap(WalletPassFile.forms(WalletSample.pkpass, today: "2026-12-29").first)
+        XCTAssertEqual(read.fields["place"], "Delhi")
+        var e = WalletForm(try row("pass", #"{"type":"flight","from":"BOM","to":"DEL","place":"Delhi","start":"2027-03-14T09:25"}"#))
+        e["seat"] = "1A"
+        XCTAssertEqual(Set(e.changes.keys), ["seat"])
+        e["to"] = "HND"
+        XCTAssertEqual(e.changes["place"], "Tokyo")
+    }
+
     func testTextOutsideASCII() {
         XCTAssertEqual(WalletBarcode.bytes("Zoë", format: "qr"), Data([0x5A, 0x6F, 0xEB]))
         XCTAssertNil(WalletBarcode.bytes("Zoë", format: "code128"))
@@ -221,8 +234,8 @@ final class WalletFormTests: XCTestCase {
         XCTAssertEqual([f["title"], f["boards"], f["zone"]], ["Off to see the sea", "20:55", "330"])
         // the day moves, and boarding with it
         f["start"] = "2026-12-30T21:40"
-        // (and where it lands gets its clock, which nobody had picked)
-        XCTAssertEqual(f.changes, ["start": "2026-12-30T21:40", "boards": "2026-12-30T20:55", "zone_end": "540"])
+        // (and where it lands gets its city and its clock, which nobody had picked)
+        XCTAssertEqual(f.changes, ["start": "2026-12-30T21:40", "boards": "2026-12-30T20:55", "zone_end": "540", "place": "Tokyo"])
     }
 
     func testABlankFormMayClose() {

@@ -278,7 +278,10 @@ struct WalletStack: View {
         VStack(spacing: 0) {
             ForEach(rows) { r in
                 let last = r.id == rows.last?.id
-                Button { open(r) } label: { top(r).frame(height: last ? full : peek, alignment: .top) }
+                Button { open(r) } label: {
+                    // (the whole card, not its words alone: a press on the last one's empty half did nothing)
+                    top(r).frame(height: last ? full : peek, alignment: .top).contentShape(Rectangle())
+                }
                     .buttonStyle(.plain)
                     .background(alignment: .top) {
                         RoundedRectangle(cornerRadius: 20, style: .continuous).fill(WalletLook.fill(r))

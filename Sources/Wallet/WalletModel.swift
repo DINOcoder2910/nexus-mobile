@@ -63,6 +63,8 @@ final class WalletModel {
     private(set) var report: WalletReport?
     /// "<item>/<field>" -> the value, for 30 seconds
     private(set) var shown: [String: String] = [:]
+    /// "<item>/<field>" -> when it hides again
+    private(set) var shownUntil: [String: Date] = [:]
     private(set) var pictures: [String: UIImage] = [:]
     /// the recovery key of the open Wallet, after `showRecoveryKey`
     private(set) var recoveryShown: String?
@@ -445,6 +447,7 @@ final class WalletModel {
         do {
             let v = try await Self.off { try s.secret(i, field) }
             guard g == generation, !WalletCover.shared.watched else { return }
+            shownUntil[k] = Date().addingTimeInterval(WalletClock.shown)
             shown[k] = v
             hiding[k]?.cancel()
             hiding[k] = Task { [weak self] in
@@ -456,13 +459,16 @@ final class WalletModel {
         }
     }
     func shownValue(_ item: String, _ field: String) -> String? { shown[Self.key(item, field)] }
+    func hidesAt(_ item: String, _ field: String) -> Date? { shownUntil[Self.key(item, field)] }
     func hide(_ item: String, _ field: String) {
         let k = Self.key(item, field)
         shown[k] = nil
+        shownUntil[k] = nil
         hiding.removeValue(forKey: k)?.cancel()
     }
     func hideAll() {
         shown = [:]
+        shownUntil = [:]
         hiding.values.forEach { $0.cancel() }
         hiding = [:]
     }

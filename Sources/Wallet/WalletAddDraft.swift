@@ -167,6 +167,8 @@ final class WalletDraft {
     /// The names of the passes side by side: who it is for where two have the same.
     func name(_ i: Int) -> String {
         func title(_ f: WalletForm) -> String { f["title"].isEmpty ? f.autoTitle : f["title"] }
+        // (the picker can ask for one that has just been saved and gone: that ended the app)
+        guard forms.indices.contains(i) else { return "" }
         let t = title(forms[i])
         let who = forms[i]["name"].isEmpty ? forms[i]["seat"] : forms[i]["name"]
         return forms.filter { title($0) == t }.count > 1 && !who.isEmpty ? who : t
@@ -188,7 +190,7 @@ final class WalletDraft {
 
     // MARK: saving
 
-    enum Saved { case done, sealed([WalletModel.Added]), failed }
+    enum Saved: Equatable { case done, sealed([WalletModel.Added]), failed }
 
     /// All that `save` made new, for an Undo; a pass it brought up to date isn't in it.
     private(set) var added: [WalletModel.Added] = []
