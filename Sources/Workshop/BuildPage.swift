@@ -2,15 +2,18 @@ import SwiftUI
 import SceneKit
 import NexusCore
 
-/// One build in the Workshop (the laptop's workshop/Build.tsx): its 3D model, always there, and beside it (under it on the iPhone) its
-/// parts, print files, steps and log. The two follow each other: a part picked in either is lit in both, a step shows only its own
-/// parts, and Where it stands colours the model by what is ready and what is missing. Nothing here talks to the printer: a part goes
-/// into the print queue and he starts the print himself.
+/// One build in the Workshop (the laptop's workshop/Build.tsx): its 3D model, always there with its tools on it (BuildStage), and
+/// beside it (under it on the iPhone) its parts, print files, steps and log, with the picked part at their foot. The two follow each
+/// other: a part picked in either is lit in both and named on the model, a step shows only its own parts, and Where it stands colours
+/// the model by what is ready and what is missing. Nothing here talks to the printer: a part goes into the print queue and he starts
+/// the print himself.
 struct BuildPage: View {
     enum Tab: Hashable { case parts, prints, steps, log }
 
     @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
+    @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var width
     let id: String
     let go: (Screen) -> Void
 
@@ -26,13 +29,15 @@ struct BuildPage: View {
     /// picked from the list: the rest fades, so a part deep inside is seen where it sits
     @State private var solo = false
     @State private var step: String?
-    @State private var stands = false
-    @State private var apart = 0.0
-    @State private var cut: Double?
-    @State private var moving = false
-    @State private var values: [String: Double] = [:]
     @State private var hidden: Set<String> = []
-    @State private var recentre = 0
+    /// the model has the whole page
+    @State private var full = false
+    /// counts the models read: a new one starts with its sliders at rest
+    @State private var read = 0
+    /// what the parts list is looked at with, kept while the page is open
+    @State private var look = PartsLook()
+    @State private var printing: Workshop.Printing?
+    @State private var printer: Printer.Now?
     @State private var form: PartForm.Subject?
     @State private var opened: ModelOpen?
     /// a change open over the page, or a part he is saying one for
@@ -55,6 +60,8 @@ struct BuildPage: View {
         .toolbar { bar }
         .task(id: store.snapshot.loadedAt) { await load() }
         .task(id: modelKey) { await loadModel() }
+        .task { await watchPrinter() }
+        .onAppear { takeAsk() }
         .sheet(item: $form) { f in PartForm(subject: f, build: build) { args in send("workshopPart", args) } }
         .sheet(item: $change) { s in ChangeSheet(subject: s, build: build) { args in await answer(args) } }
         .modelPage($opened)
@@ -65,7 +72,14 @@ struct BuildPage: View {
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if let build {
-                Button { form = .new } label: { Label("Add a part", systemImage: "plus") }.accessibilityIdentifier("build-add-part")
+                let words = !Device.isPhone && width != .compact
+                if let p = build.part(picked), p.how == .print || p.how == .make {
+                    Button { change = .ask(p) } label: { Label("Change this part", systemImage: "sparkles") }
+                        .labelStyle(BarLabel(words: words)).tint(Theme.claude)
+                        .accessibilityLabel("Change this part with Claude").accessibilityIdentifier("part-ask")
+                }
+                Button { form = .new } label: { Label("Add a part", systemImage: "plus") }
+                    .labelStyle(BarLabel(words: words)).accessibilityIdentifier("build-add-part")
                 Menu {
                     Button { go(.subject(id)) } label: { Label("Open the project", systemImage: "folder") }
                     Button { go(.files(build.folder + "/build")) } label: { Label("Show its files", systemImage: "doc.on.doc") }
@@ -92,62 +106,80 @@ struct BuildPage: View {
 
     private func page(_ b: Workshop.Build) -> some View {
         GeometryReader { g in
-            if g.size.width >= 700 {
-                let list = min(420, g.size.width * 0.42)
-                // the card lies over the model only where the model still shows beside it
-                let over = g.size.width - list >= 720
-                HStack(spacing: 0) {
-                    stage(b)
-                        .overlay(alignment: .topLeading) {
-                            if over, hasPick(b) {
-                                partCard(b).frame(width: 300).padding(4).background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
-                                    .shadow(color: .black.opacity(0.12), radius: 12, y: 3).padding(14)
-                            }
-                        }
-                    Kit.line.frame(width: 1)
-                    sideOrCard(b, card: !over).frame(width: list)
-                }
-            } else {
-                VStack(spacing: 0) {
-                    stage(b).frame(height: max(220, g.size.height * 0.4))
-                    Kit.line.frame(height: 1)
-                    sideOrCard(b, card: true)
-                }
+            let all = g.size
+            let beside = all.width >= 700
+            let list = beside ? min(400, (all.width * 0.42).rounded()) : all.width
+            let high = beside ? all.height : max(200, (all.height * 0.45).rounded())
+            // the lists stay where they are under the model when it takes the whole page, so nothing half typed is lost
+            ZStack(alignment: .topLeading) {
+                side(b, under: !beside, height: beside ? all.height : max(0, all.height - high))
+                    .frame(width: list, height: beside ? all.height : max(0, all.height - high))
+                    .offset(x: beside ? all.width - list : 0, y: beside ? 0 : high)
+                    .opacity(full ? 0 : 1)
+                    .allowsHitTesting(!full)
+                    .accessibilityHidden(full)
+                stage(b)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .modelGround()
+                    .clipped()
+                    .overlay(alignment: beside ? .trailing : .bottom) {
+                        if !full { Kit.line.frame(width: beside ? 1 : nil, height: beside ? nil : 1) }
+                    }
+                    .frame(width: beside && !full ? all.width - list : all.width, height: full ? all.height : high)
             }
-        }
-    }
-
-    /// the lists; with `card` the picked part takes their place until it is closed, and they wait under it where they were
-    private func sideOrCard(_ b: Workshop.Build, card: Bool) -> some View {
-        let away = card && hasPick(b)
-        return ZStack(alignment: .top) {
-            side(b).opacity(away ? 0 : 1).accessibilityHidden(away)
-            if away { ScrollView { partCard(b).padding(8) }.background(Kit.page) }
         }
     }
 
     private func hasPick(_ b: Workshop.Build) -> Bool { b.part(picked) != nil || piece != nil }
 
-    private func side(_ b: Workshop.Build) -> some View {
-        VStack(spacing: 0) {
-            KitSwitch(items: [(Tab.parts, "Parts"), (.prints, "Print files"), (.steps, "Steps"), (.log, "Log")], selection: $tab)
+    /// another tab lets go of the part picked
+    private var tabs: Binding<Tab> {
+        Binding(get: { tab }, set: { t in
+            guard t != tab else { return }
+            tab = t
+            clearPick()
+        })
+    }
+
+    private func named(_ words: String, _ n: Int) -> String { n > 0 ? "\(words) \(n)" : words }
+
+    private static let tabsHeight: CGFloat = 56
+
+    /// the lists, and the picked part at their foot; `under` the model there may be too little room for both: then the part takes the
+    /// lists' place until it is closed, and they wait under it where they were
+    private func side(_ b: Workshop.Build, under: Bool, height: CGFloat) -> some View {
+        let most = Workshop.foot(column: Double(height), tabs: Double(Self.tabsHeight), under: under)
+        let away = hasPick(b) && most == nil
+        let toPrint = b.parts.filter { $0.how == .print && $0.status != .ready }.count
+        return VStack(spacing: 0) {
+            KitSwitch(items: [(Tab.parts, named("Parts", b.parts.count)), (.prints, named("Print", toPrint)), (.steps, "Steps"), (.log, "Log")], selection: tabs)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("build-tabs")
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-            switch tab {
-            case .parts:
-                BuildParts(build: b, picked: picked, unlisted: unlisted(b).count, pick: pickRow, have: toggleHave, edit: { form = .part($0) }, queue: queue, addFromModel: { addFromModel(b) }, openChange: { change = .look($0) })
-            case .prints:
-                BuildPrints(build: b, picked: picked, pick: pickRow, queue: queue, open: { f in show(file: f) }, addFiles: { addFiles(b) })
-            case .steps:
-                BuildSteps(build: b, open: $step, today: store.today) { args in send("workshopStep", args) }
-            case .log:
-                BuildLog(build: b)
+                .padding(.horizontal, max(10, space.colPad - 4))
+                .frame(height: Self.tabsHeight)
+            ZStack(alignment: .top) {
+                lists(b).opacity(away ? 0 : 1).allowsHitTesting(!away).accessibilityHidden(away)
+                if away { ScrollView { partCard(b) }.background(Kit.rests) }
             }
+            .frame(maxHeight: .infinity)
+            if hasPick(b), let most { PartFoot(most: CGFloat(most)) { partCard(b) } }
         }
-        .onChange(of: tab) { _, _ in clearPick() }
+        .background(Kit.page)
+    }
+
+    @ViewBuilder private func lists(_ b: Workshop.Build) -> some View {
+        switch tab {
+        case .parts:
+            BuildParts(build: b, look: look, printing: printing, picked: picked, unlisted: unlisted(b).count, pick: pickRow, have: toggleHave, edit: { form = .part($0) }, queue: queue, addFromModel: { addFromModel(b) }, openChange: { change = .look($0) })
+        case .prints:
+            BuildPrints(build: b, picked: picked, pick: pickRow, queue: queue, open: { f in show(file: f) }, addFiles: { addFiles(b) })
+        case .steps:
+            BuildSteps(build: b, open: $step, today: store.today) { args in send("workshopStep", args) }
+        case .log:
+            BuildLog(build: b)
+        }
     }
 
     private func broken(_ words: String) -> some View {
@@ -167,12 +199,8 @@ struct BuildPage: View {
 
     @ViewBuilder private func stage(_ b: Workshop.Build) -> some View {
         if let model {
-            VStack(spacing: 0) {
-                ModelView(model: model, selected: lit(b), onSelect: { pickPiece($0, b) }, explode: apart, hidden: hidden, focus: focus(b),
-                          tints: stands ? tints(b, model) : [:], joints: joints, values: values, cut: cut, recentre: recentre)
-                    .overlay(alignment: .bottomLeading) { if stands { legend.padding(14) } }
-                tools(model)
-            }
+            BuildStage(build: b, model: model, joints: joints, lit: lit(b), focus: focus(b), tag: tag(b, model), hidden: $hidden, full: $full) { pickPiece($0, b) }
+                .id(read)
         } else if let modelProblem {
             ProblemNote(what: "The 3D model did not open.", safe: "Its file is unchanged.", details: modelProblem) { Task { await loadModel() } }
                 .padding(16).frame(maxHeight: .infinity, alignment: .top)
@@ -184,74 +212,12 @@ struct BuildPage: View {
         }
     }
 
-    private func tools(_ m: Model3D) -> some View {
-        let movable = joints.filter(\.movable)
-        return VStack(spacing: 8) {
-            if moving {
-                ForEach(movable) { j in
-                    let low = j.min ?? 0, high = max(low + 1, j.max ?? 360), now = values[j.name] ?? 0
-                    HStack(spacing: 10) {
-                        Text(j.name).font(.nx(.footnote)).foregroundStyle(Kit.ink).lineLimit(1).frame(width: 90, alignment: .leading)
-                        Slider(value: Binding(get: { now }, set: { values[j.name] = $0 }), in: low...high).accessibilityIdentifier("build-joint-\(j.name)")
-                        Text("\(Int(now.rounded()))\(j.kind == "turn" ? "°" : " mm")").font(.nx(.footnote)).monospacedDigit().foregroundStyle(Kit.muted).frame(width: 52, alignment: .trailing)
-                    }
-                }
-            }
-            if let at = cut {
-                HStack(spacing: 10) {
-                    Text("Cut through").font(.nx(.footnote)).foregroundStyle(Kit.ink).frame(width: 90, alignment: .leading)
-                    Slider(value: Binding(get: { at }, set: { cut = $0 }), in: 0...1).accessibilityIdentifier("build-cut-at")
-                }
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    if m.parts.count > 1 {
-                        tool("Where it stands", on: stands, id: "build-stands") { stands.toggle() }
-                        HStack(spacing: 8) {
-                            Text("Take apart").font(.nx(.footnote, .medium)).foregroundStyle(Kit.ink)
-                            Slider(value: $apart, in: 0...1).frame(width: 110).accessibilityIdentifier("build-apart")
-                        }
-                        .padding(.horizontal, 12).frame(height: 34).background(Kit.hover, in: Capsule())
-                    }
-                    tool("Cut through", on: cut != nil, id: "build-cut") { cut = cut == nil ? 0.5 : nil }
-                    if !movable.isEmpty { tool("Move it", on: moving, id: "build-move") { moving.toggle() } }
-                    if !hidden.isEmpty { tool("Show \(Workshop.plural(hidden.count, "hidden part"))", on: false, id: "build-show-all") { hidden = [] } }
-                    tool("Whole", on: false, id: "build-whole") { recentre += 1 }
-                }
-                .padding(.horizontal, 14)
-            }
-            .padding(.horizontal, -14)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .animation(Kit.snap, value: moving)
-        .animation(Kit.snap, value: cut == nil)
-    }
-
-    private func tool(_ words: String, on: Bool, id: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Text(words).font(.nx(.footnote, .medium)).foregroundStyle(on ? Kit.onAccent : Kit.ink)
-                .padding(.horizontal, 12).frame(height: 34).background(on ? Theme.accent : Kit.hover, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier(id)
-    }
-
-    private var legend: some View {
-        HStack(spacing: 12) {
-            ForEach([Workshop.Status.ready, .ordered, .missing], id: \.self) { s in
-                HStack(spacing: 5) {
-                    Circle().fill(Color(uiColor: PartDot.tint(s))).frame(width: 9, height: 9)
-                    Text(s == .ordered ? "On its way" : s.words).font(.nx(.caption)).foregroundStyle(Kit.muted)
-                }
-            }
-        }
-        .padding(.horizontal, 12).padding(.vertical, 7)
-        .background(Kit.rests, in: Capsule())
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("build-legend")
+    /// the picked part's name, said on the model
+    private func tag(_ b: Workshop.Build, _ m: Model3D) -> ModelView.Tag? {
+        let on = lit(b)
+        guard let mesh = m.parts.first(where: { on.contains($0.name) })?.name else { return nil }
+        if let p = b.part(picked) { return ModelView.Tag(part: mesh, name: p.name, words: Workshop.state(p, printing)) }
+        return ModelView.Tag(part: mesh, name: b.name(node: mesh), words: "not on the list")
     }
 
     private func lit(_ b: Workshop.Build) -> Set<String> {
@@ -267,12 +233,6 @@ struct BuildPage: View {
         guard tab == .steps, let s = b.steps.first(where: { $0.id == step }) else { return nil }
         let uses = b.nodes(of: s).intersection(names)
         return uses.isEmpty ? nil : uses
-    }
-
-    private func tints(_ b: Workshop.Build, _ m: Model3D) -> [String: UIColor] {
-        var out: [String: UIColor] = [:]
-        for p in m.parts { out[p.name] = PartDot.tint(b.part(node: p.name)?.status ?? .missing) }
-        return out
     }
 
     /// the pieces of the model the parts list doesn't have
@@ -299,7 +259,7 @@ struct BuildPage: View {
             openFile: { f in show(file: f) },
             add: { if let piece { addPiece(piece, b) } },
             addToStep: { if let p, let using { use(p, in: using) } },
-            ask: { if let p, p.how != .buy { change = .ask(p) } else { ask(b, p) } },
+            ask: { ask(b, p) },
             changed: p.flatMap { b.change(of: $0.id) },
             openChange: { change = .look($0) })
     }
@@ -412,9 +372,37 @@ struct BuildPage: View {
             guard let b = Workshop.build(try await store.workshop("workshopGet", [("id", .string(id))])) else { problem = "The page's answer could not be read."; return }
             build = b
             problem = nil
+            say(printer)
+            takeAsk()
         } catch {
             problem = NexusStore.words(error)
         }
+    }
+
+    /// the front's find sent him here for a part
+    private func takeAsk() {
+        guard let build, let p = WorkshopAsk.take(id), build.part(p) != nil else { return }
+        tab = .parts
+        full = false
+        piece = nil
+        picked = p
+        solo = true
+    }
+
+    /// what the printer is on, as the laptop last wrote it: looked at again each minute while the page is open
+    private func watchPrinter() async {
+        while !Task.isCancelled {
+            let root = store.folder
+            let now = await Task.detached(priority: .utility) { Printer.now(root: root) }.value
+            printer = now
+            say(now)
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+
+    private func say(_ now: Printer.Now?) {
+        let on = build.flatMap { Workshop.printing($0, now, at: Date()) }
+        if on != printing { printing = on }
     }
 
     private func makePage() async {
@@ -445,9 +433,9 @@ struct BuildPage: View {
                 let beside = url.deletingPathExtension().appendingPathExtension("joints.json")
                 return (m, (try? Data(contentsOf: beside)).map { ModelJoint.read($0) } ?? [])
             }.value
-            values = [:]
             joints = r.1
             model = r.0
+            read += 1
             await takeCover(r.0)
         } catch {
             model = nil
@@ -455,34 +443,89 @@ struct BuildPage: View {
         }
     }
 
-    /// the picture on the Workshop's front, when the build has none yet (the laptop's page takes a new one when the model changes)
+    /// the picture on the Workshop's front, when the build has none yet (the laptop's page takes a new one when the model changes): on
+    /// the dark ground the model stands on, drawn off the main thread
     private func takeCover(_ m: Model3D) async {
         guard let b = build, !FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(b.folder + "/build/cover.jpg").path) else { return }
-        let v = SCNView(frame: CGRect(x: 0, y: 0, width: 960, height: 600))
-        v.contentScaleFactor = 1
-        v.overrideUserInterfaceStyle = .light
-        v.backgroundColor = Kit.ui.rests.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
-        v.antialiasingMode = .multisampling4X
-        let stage = ModelView.Stage()
-        stage.build(m, in: v)
-        stage.paint(selected: [], hidden: [], focus: nil, tints: [:])
-        guard let jpg = v.snapshot().jpegData(compressionQuality: 0.85) else { return }
+        guard let jpg = await BuildCoverMaker.jpg(m) else { return }
         guard (try? await store.workshop("workshopCover", [("id", .string(id)), ("jpg", .string(jpg.base64EncodedString()))])) != nil else { return }
         store.didWrite(touched: [b.folder + "/build/cover.jpg"])
     }
 }
 
-/// a part's status as a dot, the same colours the model takes in Where it stands
+/// Draws a model's cover picture. The scene is set up on the main thread, where ModelView makes it; the drawing, which took seconds in
+/// the simulator, isn't.
+@MainActor private enum BuildCoverMaker {
+    /// a scene handed over whole: nothing else draws or changes it by then
+    private struct Shot: @unchecked Sendable { let scene: SCNScene; let eye: SCNNode? }
+
+    static func jpg(_ m: Model3D) async -> Data? {
+        let size = CGSize(width: 960, height: 600)
+        let v = SCNView(frame: CGRect(origin: .zero, size: size))
+        let stage = ModelView.Stage()
+        stage.build(m, in: v)
+        stage.paint(selected: [], hidden: [], focus: nil, tints: [:])
+        guard let scene = v.scene else { return nil }
+        scene.background.contents = Kit.ui.rests.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        let shot = Shot(scene: scene, eye: v.pointOfView)
+        v.scene = nil
+        SCNTransaction.flush()
+        return await Task.detached(priority: .utility) {
+            let r = SCNRenderer(device: nil, options: nil)
+            r.scene = shot.scene
+            r.pointOfView = shot.eye
+            return r.snapshot(atTime: 0, with: size, antialiasingMode: .multisampling4X).jpegData(compressionQuality: 0.85)
+        }.value
+    }
+}
+
+/// a button of the bar: with its words where there is room, else its picture
+private struct BarLabel: LabelStyle {
+    let words: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon
+            if words { configuration.title }
+        }
+    }
+}
+
+/// The picked part at the foot of the lists: as high as it needs, to `most`, then it scrolls.
+private struct PartFoot<Card: View>: View {
+    let most: CGFloat
+    @ViewBuilder let card: () -> Card
+    @State private var needs: CGFloat?
+
+    var body: some View {
+        ScrollView {
+            card().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { needs = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(needs ?? most, most))
+        .background(Kit.rests)
+        .overlay(alignment: .top) { Kit.line.frame(height: 1) }
+    }
+}
+
+/// a part's status as a ring, with a tick in it once it is ready
 struct PartDot: View {
     let status: Workshop.Status
 
     var body: some View {
-        Circle().strokeBorder(status == .missing ? Kit.faint : .clear, lineWidth: 1.5)
-            .background(Circle().fill(status == .missing ? .clear : Color(uiColor: Self.tint(status))))
-            .frame(width: 12, height: 12)
-            .accessibilityHidden(true)
+        ZStack {
+            if status == .ready {
+                Circle().fill(Theme.accent)
+                Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Kit.onAccent)
+            } else {
+                Circle().strokeBorder(status == .missing ? Theme.soon : Color(uiColor: Self.tint(status)), lineWidth: 2)
+            }
+        }
+        .frame(width: 18, height: 18)
+        .accessibilityHidden(true)
     }
 
+    /// its colour on the model in Where it stands
     static func tint(_ s: Workshop.Status) -> UIColor {
         switch s {
         case .ready: return Kit.ui.accent

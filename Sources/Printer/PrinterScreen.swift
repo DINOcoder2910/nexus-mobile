@@ -9,11 +9,13 @@ import UIKit
 /// itself, with the address and access code typed once here; the code stays in the Keychain), and the Print archive the laptop
 /// files from the printer's microSD card (each print's picture, its project, its timelapses played here as their pictures).
 /// Nexus only reads the printer: nothing here starts, pauses or stops a print.
-/// Dec 16 (his "add the printer on Smart home"): it is a section of Smart home (`embedded`, SmartHomeView), and the printer's
-/// place (Go anywhere, the iPhone's launcher) opens Smart home at it, as on the laptop.
+/// Its short part (PrinterPart: what prints now and the queue) stands on the Workshop's front and on Smart home and opens this page.
 struct PrinterScreen: View {
-    var embedded = false
+    /// to a queued print's project
+    var go: ((Screen) -> Void)?
     @Environment(NexusStore.self) private var store
+    @State private var queue = PrintQueueModel()
+    @State private var adding = false
     @State private var now: Printer.Now?
     @State private var archive: [Printer.Archived] = []
     @State private var playing: PlayItem?
@@ -27,28 +29,39 @@ struct PrinterScreen: View {
         VStack(alignment: .leading, spacing: 22) {
             Text(lede).font(.nx(.callout)).foregroundStyle(Kit.muted)
             PrinterLive(now: now, spot: spot, setSpot: setSpot)
+            queueSection
             if !archive.isEmpty { archiveSection }
         }
     }
 
-    var body: some View {
-        Group {
-            if embedded {
-                content
-                    .padding(.top, 6)
-                    .padding(.bottom, 56) // the archive's last Timelapse button scrolls clear of the screen's foot (a button in the bottom 30 pt isn't hittable)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("printer-page")
-            } else {
-                ScrollView {
-                    content
-                        .padding(20)
-                        .frame(maxWidth: 1100, alignment: .leading)
-                }
-                .accessibilityIdentifier("printer-page")
-                .navigationTitle("3D printer")
+    /// the app's one print queue, as on the Workshop's front (PrintQueueList.swift)
+    private var queueSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Print queue").font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-queue")
+                Spacer(minLength: 8)
+                Button { adding = true } label: { Label("Queue a print", systemImage: "plus") }
+                    .softButton().accessibilityIdentifier("printer-queue-add")
+            }
+            PrintQueueList(model: queue, go: go)
+            if queue.queue != nil && queue.waiting.isEmpty {
+                Text("Nothing queued.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
             }
         }
+        .task(id: store.snapshot.loadedAt) { await queue.read(store, always: true) }
+        .task { await queue.watch(store) }
+        .sheet(isPresented: $adding) { QueuePrintSheet(model: queue) }
+    }
+
+    var body: some View {
+        ScrollView {
+            content
+                .padding(20)
+                .padding(.bottom, 36) // the archive's last Timelapse button scrolls clear of the screen's foot (a button in the bottom 30 pt isn't hittable)
+                .frame(maxWidth: 1100, alignment: .leading)
+        }
+        .accessibilityIdentifier("printer-page")
+        .navigationTitle("3D printer")
         .task(id: store.snapshot.loadedAt) { read() }
         .task {
             // the laptop writes now.json about once a minute while it prints: look again every few seconds

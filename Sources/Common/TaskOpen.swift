@@ -2,8 +2,8 @@ import SwiftUI
 import NexusCore
 
 /// Where an opened task shows (his pick, Dec 20 2026; the laptop's nexus `desktop/src/parts/TaskLine/open.ts`): beside the screen
-/// (the side panel, the default), in the list under its own row, over the page (a sheet), or full screen. One switch, "Open as", at
-/// the top of the opened task changes it, and this device remembers it (UserDefaults `taskOpen`, as the laptop keeps `taskOpen` in
+/// (the side panel, the default), in the list under its own row, over the page (a sheet), or full screen. "Open as" in
+/// the opened task's ⋯ changes it, and this device remembers it (UserDefaults `taskOpen`, as the laptop keeps `taskOpen` in
 /// its own prefs.json). The iPhone and a narrow iPad window have no room beside the screen: there the side panel opens over the page.
 enum TaskOpenAs: String, CaseIterable, Identifiable {
     case inline, side, overlay, page
@@ -56,7 +56,7 @@ extension NexusStore {
         }
     }
 
-    /// The opened task's Open as switch: kept, and the task moves there now (a sheet closes first, then the new place opens).
+    /// Open as, picked: kept, and the task moves there now (a sheet closes first, then the new place opens).
     func setTaskOpen(_ m: TaskOpenAs, keeping id: String) {
         guard m != taskOpenAs else { return }
         TaskOpenAs.save(m)
@@ -73,32 +73,60 @@ extension NexusStore {
     }
 }
 
-/// The Open as switch: four small buttons (three on the iPhone) at the top of the opened task.
-struct OpenAsSwitch: View {
+/// A redrawn screen (Panes) shows the opened task in its own side column, not beside the whole page (the laptop's `useTaskColumn`). Of
+/// two such screens side by side it is the one he used last.
+extension NexusStore {
+    /// there is a place at the side for the opened task: beside the page, or a screen's own column
+    var sideRoom: Bool { roomBeside || !taskColumns.isEmpty }
+
+    /// the screen takes the opened task (it came up, or he opens a row in it)
+    func takeTaskColumn(_ me: UUID) {
+        if taskColumns.last != me { taskColumns = taskColumns.filter { $0 != me } + [me] }
+    }
+
+    /// It went away: the task shows beside the page again. Where there is no room it closes, or a sheet would come up over the next place.
+    func leaveTaskColumn(_ me: UUID) {
+        guard taskColumns.contains(me) else { return }
+        taskColumns.removeAll { $0 == me }
+        if openTaskId != nil, !sideRoom, taskOpenAs.shown(roomBeside: true) == .side { openTaskId = nil }
+    }
+
+    /// what this screen's column shows now
+    func taskInColumn(_ me: UUID) -> String? {
+        taskColumns.last == me && taskOpenAs.shown(roomBeside: true) == .side ? openTaskId : nil
+    }
+}
+
+/// The screen's part of it: on the iPad, wide enough for more than one column, while it is up.
+struct TakesTaskColumn: ViewModifier {
+    let me: UUID
+    @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var size
+    @State private var up = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { up = true }
+            .onDisappear { up = false; store.leaveTaskColumn(me) }
+            .onChange(of: up && !Device.isPhone && size != .compact, initial: true) { _, on in
+                if on { store.takeTaskColumn(me) } else { store.taskColumns.removeAll { $0 == me } }
+            }
+    }
+}
+
+/// Open as in the opened task's ⋯: the four places (three on the iPhone), the one it is in ticked.
+struct OpenAsItems: View {
     @Environment(NexusStore.self) private var store
     let taskId: String
 
     var body: some View {
-        HStack(spacing: 2) {
+        Section("Open as") {
             ForEach(TaskOpenAs.offered) { m in
                 let on = store.taskOpenAs == m || (Device.isPhone && m == .overlay && store.taskOpenAs == .side)
-                Button { store.setTaskOpen(m, keeping: taskId) } label: {
-                    Image(systemName: m.icon).font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(on ? Kit.ink : Kit.faint)
-                        .frame(width: 30, height: 26)
-                        .background(on ? Kit.page : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .shadow(color: on ? .black.opacity(0.08) : .clear, radius: 1, y: 0.5)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open as: \(m.label)")
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("open-as-\(m.rawValue)")
+                Button { store.setTaskOpen(m, keeping: taskId) } label: { Label(m.label, systemImage: on ? "checkmark" : m.icon) }
+                    .accessibilityIdentifier("open-as-\(m.rawValue)")
             }
         }
-        .padding(2)
-        .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("open-as")
     }
 }
 
@@ -119,8 +147,8 @@ struct TaskOverPage: ViewModifier {
 
     /// the opened task shows as `m` here (beside the screen when there is room, else over the page)
     private func shown(_ m: TaskOpenAs) -> Binding<Bool> {
-        Binding(get: { store.openTaskId != nil && store.taskOpenAs.shown(roomBeside: store.roomBeside) == m },
-                set: { if !$0, store.taskOpenAs.shown(roomBeside: store.roomBeside) == m { store.openTaskId = nil } })
+        Binding(get: { store.openTaskId != nil && store.taskOpenAs.shown(roomBeside: store.sideRoom) == m },
+                set: { if !$0, store.taskOpenAs.shown(roomBeside: store.sideRoom) == m { store.openTaskId = nil } })
     }
 }
 
@@ -135,9 +163,9 @@ struct TaskBeside: View {
     var body: some View {
         let room = size != .compact && width >= 760
         HStack(spacing: 0) {
-            if let id = store.openTaskId, store.taskOpenAs.shown(roomBeside: room) == .side { panel(id) }
+            if let id = store.openTaskId, store.taskColumns.isEmpty, store.taskOpenAs.shown(roomBeside: room) == .side { panel(id) }
         }
-        .animation(Kit.spring, value: store.openTaskId == nil)
+        .animation(Kit.spring, value: store.openTaskId == nil || !store.taskColumns.isEmpty)
         // the window's sheet opens a task over the page instead when there is no room here (App.swift)
         .onChange(of: room, initial: true) { _, now in if store.roomBeside != now { store.roomBeside = now } }
     }

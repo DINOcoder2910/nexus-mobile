@@ -5,12 +5,17 @@ import NexusCore
 /// a few questions about the day, each answered by talking (on-device dictation) or typing, any of them skipped. Then one Claude
 /// call turns the answers into a short note of the day (journal/<day>.md, the backend's `checkinSave`, the same file the laptop
 /// writes), ticks the habits you said you kept (`habitLog`), and adds only the things you said you'd do (as Say it files them), all
-/// with one Undo. Nothing asks for it: it waits on the sheet until pressed.
+/// with one Undo. Nothing asks for it: it shows once Talk it through on the sheet's sky is pressed (Dec 28 2026).
 struct EveningCheckIn: View {
     @Environment(NexusStore.self) private var store
     let day: String
     /// what is still open from today's plan (the second question names it)
     let left: [String]
+    /// goes up with each press of Talk it through
+    var begun = 0
+    /// whether he checked in today already, for that button's words
+    var onHad: (Bool) -> Void = { _ in }
+    @Environment(\.space) private var space
 
     @State private var step = -1
     @State private var answers: [String] = []
@@ -30,37 +35,40 @@ struct EveningCheckIn: View {
 
     var body: some View {
         let qs = CheckInWords.questions(left)
+        let shows: Bool = done != nil || step >= 0 || problem != nil
         VStack(alignment: .leading, spacing: 10) {
-            SectionHead(title: "Check in", note: step >= 0 ? "\(step + 1) of \(qs.count)" : "optional, out loud or typed")
-            VStack(alignment: .leading, spacing: 10) {
-                if let done { doneCard(done) } else if step < 0 { startCard } else { question(qs) }
-                if let problem {
-                    Text(problem).font(.nx(.footnote)).foregroundStyle(Theme.late).accessibilityIdentifier("checkin-problem")
-                }
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .kitSurface(Kit.rests, radius: 14)
+            if shows { card(qs) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, shows ? space.partGap : 0)
         .accessibilityElement(children: .contain)
+        .onChange(of: begun) { withAnimation(Kit.spring) { start() } }
+        .onChange(of: had) { onHad(had) }
         .task(id: day) { await readHad() }
         .onDisappear { dictation.leave() }
     }
 
-    private var startCard: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Text(had ? "You checked in today. Talk again to add to it." : "Talk about your day for a minute. Claude writes it down, ticks the habits you kept and adds what you said you'd do.")
-                .font(.nx(.callout)).foregroundStyle(Kit.muted)
-                .accessibilityIdentifier("checkin-intro")
-            Spacer(minLength: 6)
-            Button {
-                answers = CheckInWords.questions(left).map { _ in "" }
-                step = 0
-                problem = nil
-            } label: { Label(had ? "Check in again" : "Check in", systemImage: "mic") }
-                .buttonStyle(KitButtonStyle(kind: .tone, small: true))
-                .accessibilityIdentifier("checkin-start")
+    @ViewBuilder
+    private func card(_ qs: [String]) -> some View {
+        SectionHead(title: "Check in", note: step >= 0 && done == nil ? "\(step + 1) of \(qs.count)" : nil)
+        VStack(alignment: .leading, spacing: 10) {
+            if let done { doneCard(done) } else if step >= 0 { question(qs) }
+            if let problem {
+                Text(problem).font(.nx(.footnote)).foregroundStyle(Theme.late).accessibilityIdentifier("checkin-problem")
+            }
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kitSurface(Kit.rests, radius: 14)
+    }
+
+    /// Talk it through, pressed on the sky. (What is being answered stays.)
+    private func start() {
+        guard step < 0, busy == nil else { return }
+        answers = CheckInWords.questions(left).map { _ in "" }
+        done = nil
+        problem = nil
+        step = 0
     }
 
     private func question(_ qs: [String]) -> some View {

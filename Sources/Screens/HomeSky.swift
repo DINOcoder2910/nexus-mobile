@@ -42,6 +42,32 @@ struct SkyColours {
 
     static func at(_ hour: HomeSky.Hour, dark: Bool) -> SkyColours { dark ? inDark(hour) : inLight(hour) }
 
+    /// Home's own, edge to edge and dark in both themes (nexus `desktop/src/parts/Sky/Sky.css`, Dec 28 2026): four stops down to the
+    /// horizon, and the ground from its warm light into the page's night.
+    static func page(_ hour: HomeSky.Hour) -> SkyColours {
+        let words = "#F3F6FB", sun = "#FFF6DA"
+        switch hour {
+        case .night:
+            return SkyColours(["#050A1C", "#0B1636", "#1B2550", "#3A3560"], words: words, sun: "#ECEAE0", glow: "#BCD0FF", ground: "#171A38", share: 1, floor: "#0B1023")
+        case .dawn:
+            return SkyColours(["#1D2450", "#43356A", "#8A5674", "#C97F5C"], words: words, sun: sun, glow: "#FFBE82", ground: "#4A2F3C", share: 1, floor: "#1A1836")
+        case .morning:
+            return SkyColours(["#11263F", "#1C4263", "#33617C", "#A08672"], words: words, sun: sun, glow: "#FFD98A", ground: "#4A3A3B", share: 1, floor: "#0D1A2C")
+        case .noon:
+            return SkyColours(["#0C2C4A", "#18496C", "#2F6C8C", "#7FA6AC"], words: words, sun: sun, glow: "#FFE8AA", ground: "#2B4450", share: 1, floor: "#0A2036")
+        case .late:
+            return SkyColours(["#1B2B4C", "#3E4065", "#8A5A62", "#C87C4A"], words: words, sun: sun, glow: "#FFC474", ground: "#4C3036", share: 1, floor: "#1A1D33")
+        case .dusk:
+            return SkyColours(["#15183F", "#3B2553", "#7C3C58", "#C25E43"], words: words, sun: "#FFD9A0", glow: "#FF965A", ground: "#452436", share: 1, floor: "#14132F")
+        }
+    }
+
+    /// the air's stops, from the top to the horizon
+    var stops: [Gradient.Stop] {
+        let at: [CGFloat] = air.count == 4 ? [0, 0.45, 0.74, 1] : [0, 0.6, 1]
+        return zip(air, at).map { Gradient.Stop(color: $0, location: $1) }
+    }
+
     private static func inLight(_ hour: HomeSky.Hour) -> SkyColours {
         switch hour {
         case .night:
@@ -78,45 +104,54 @@ struct SkyColours {
     }
 }
 
-/// Home's sky (Dec 22 2026, the laptop's `HomeSky.tsx`; its rules are NexusCore's HomeSky.swift): the day as one picture. The sky is
+/// Home's sky (Dec 22 2026, the laptop's `HomeSky.tsx`; its rules are NexusCore's HomeSky.swift): the day as one picture, edge to edge
+/// across the page and dark in both themes (Dec 28 2026). The two lines under the greeting open the day brief there. The sky is
 /// the hour's own, the sun or the moon stands where he is between the day's first and last hour, and what the day holds stands along
 /// the ground at its time. A task with no time is a card under Any time today, in his order; dragged onto the line it gets that time
 /// (Undo on the bar), dragged off it has none again. Nothing loops: it is drawn once a minute, and the sun glides to its place once.
 struct HomeSkyView: View {
-    /// the room the sky has
+    /// the page's width: the sky takes all of it
     let width: CGFloat
+    /// the air at its sides, the page's own
+    let inset: CGFloat
     var go: (Screen) -> Void = { _ in }
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var cal
     @Environment(\.colorScheme) private var scheme
     @State private var eventSheet: EventSheet?
+    /// the evening shutdown. Its sheet hangs on the sky, not on Close the day, which goes once the day is closed
+    @State private var closing = false
 
     var body: some View {
         TimelineView(.everyMinute) { tl in
             sky(HomeClock.minute(tl.date))
         }
         .eventSheet($eventSheet, store: cal)
+        .sheet(isPresented: $closing) { EveningShutdownSheet() }
     }
 
     private func sky(_ now: Int) -> some View {
         let hour = HomeSky.hour(now)
         let look = SkyDay(store: store, cal: cal, now: now)
-        return SkyPicture(look: look, hour: hour, colours: SkyColours.at(hour, dark: scheme == .dark), width: width, go: go, open: open, show: { eventSheet = $0 })
-            // a dark sky takes the dark theme's colours for what stands on it, whichever theme Nexus is in
-            .environment(\.colorScheme, hour.dark ? .dark : scheme)
+        return SkyPicture(look: look, hour: hour, colours: SkyColours.page(hour), width: width, inset: inset, page: scheme, go: go, open: open, show: { eventSheet = $0 }) { closing = true }
+            // the sky is dark whichever theme Nexus is in, and so is what stands on it
+            .environment(\.colorScheme, .dark)
     }
 
     /// A thing on the ground pressed: the task, the event's sheet, a lesson's class, else the Calendar.
     private func open(_ item: HomeSky.Item, _ event: CalEvent?) {
         if let id = item.task {
             if let t = store.task(id) { store.open(t) }
-        } else if let sheet = event?.sheet {
-            eventSheet = sheet
-        } else if let w = CaptureParse.eventWorkstream(item.title, in: store.snapshot) {
-            go(.subject(w.id))
         } else {
-            go(.calendar)
+            eventSheet = Self.follow(item.title, event, store, go)
         }
+    }
+
+    /// An event pressed, here or under Coming up: its sheet, a lesson's class, else the Calendar.
+    static func follow(_ title: String, _ event: CalEvent?, _ store: NexusStore, _ go: (Screen) -> Void) -> EventSheet? {
+        if let sheet = event?.sheet { return sheet }
+        if let w = CaptureParse.eventWorkstream(title, in: store.snapshot) { go(.subject(w.id)) } else { go(.calendar) }
+        return nil
     }
 }
 
@@ -131,6 +166,8 @@ struct SkyDay {
     let freeWords: String
     let sentence: [HomeSky.Bit]
     let line: HomeSky.Line?
+    /// the shutdown's time has come and the day isn't closed: Home is about ending it
+    let night: Bool
 
     @MainActor init(store: NexusStore, cal: CalendarStore, now: Int) {
         let p = store.planning, day = store.today
@@ -149,8 +186,17 @@ struct SkyDay {
         self.span = HomeSky.span(items)
         self.free = free
         self.freeWords = HomeSky.anyWords(count: free.count, minutes: work, free: plan.freeLeft)
-        self.sentence = HomeSky.sentence(planned: plan.list.count, minutes: plan.estLeft, due: due, keys: DayLibrary.shared.keyDates(p).compactMap { t in t.due.map { Days.between(day, $0) } })
-        self.line = HomeSky.line(items, first: free.first?.text, now: now)
+        self.night = DayLibrary.shared.shutdownDue
+        if DayLibrary.shared.shutdown?["evening"]?.bool == true {
+            let tomorrow: String = Days.add(day, 1)
+            let first = TodayEvents.spans(cal, tomorrow).min { $0.start < $1.start }
+            self.sentence = HomeSky.evening(left: plan.list.map(\.text), minutes: plan.estLeft, done: plan.done.count)
+            self.line = HomeSky.tomorrow(first: first.map { HomeSky.Event(id: $0.event.id, title: $0.event.title, start: $0.start, end: $0.end) },
+                                         due: p.due(on: tomorrow).first?.text)
+        } else {
+            self.sentence = HomeSky.sentence(planned: plan.list.count, minutes: plan.estLeft, due: due)
+            self.line = HomeSky.line(items, first: free.first?.text, now: now)
+        }
     }
 }
 
@@ -160,13 +206,17 @@ private struct SkyPicture: View {
     let hour: HomeSky.Hour
     let colours: SkyColours
     let width: CGFloat
+    let inset: CGFloat
+    /// Nexus's own theme, which the day brief over the sky keeps
+    let page: ColorScheme
     let go: (Screen) -> Void
     let open: (HomeSky.Item, CalEvent?) -> Void
     let show: (EventSheet) -> Void
+    let close: () -> Void
     @Environment(NexusStore.self) private var store
 
     private var phone: Bool { width < 500 }
-    private var inset: CGFloat { phone ? 18 : 30 }
+    private var room: CGFloat { width - 2 * inset }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -174,8 +224,8 @@ private struct SkyPicture: View {
             ground
         }
         .coordinateSpace(.named(SkyAir.card))
-        .background(colours.air[2])
-        .clipShape(RoundedRectangle(cornerRadius: phone ? 20 : 24, style: .continuous))
+        .background(colours.floor)
+        .clipped()
         // off the line: a task with a time has none again
         .dropDestination(for: String.self) { ids, _ in takeOff(ids) }
         .accessibilityElement(children: .contain)
@@ -184,23 +234,24 @@ private struct SkyPicture: View {
 
     private var up: some View {
         // where the buttons stand under the words, the sun keeps clear of them
-        VStack(alignment: .leading, spacing: phone ? 24 : width >= 820 ? 12 : 26) {
-            SkyTop(look: look, colours: colours, width: width, go: go)
+        VStack(alignment: .leading, spacing: phone ? 24 : room >= 760 ? 12 : 26) {
+            SkyTop(look: look, colours: colours, width: room, page: page, go: go, close: close)
             SkyAir(at: HomeSky.place(look.now, in: look.span), night: hour == .night, colours: colours, reach: phone ? 230 : 400)
                 .frame(height: phone ? 90 : 96)
                 .zIndex(-1)
         }
         .padding(.horizontal, inset)
-        .padding(.top, phone ? 18 : 26)
+        .padding(.top, phone ? 14 : 22)
         .background { SkyBack(colours: colours, stars: hour == .night) }
     }
 
     private var ground: some View {
         VStack(alignment: .leading, spacing: 0) {
             SkyLine(look: look, colours: colours, narrow: phone, open: open, show: show, drop: give)
-            if !look.free.isEmpty {
-                Rectangle().fill(colours.words.opacity(0.14)).frame(height: 1)
-                SkyAnyTime(look: look, colours: colours, phone: phone, go: go)
+            if look.free.isEmpty {
+                Color.clear.frame(height: 14)
+            } else {
+                SkyAnyTime(look: look, colours: colours, phone: phone, width: room, go: go)
             }
         }
         .padding(.horizontal, inset)
@@ -234,8 +285,7 @@ struct SkyBack: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(stops: [.init(color: colours.air[0], location: 0), .init(color: colours.air[1], location: 0.6), .init(color: colours.air[2], location: 1)],
-                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: colours.stops, startPoint: .top, endPoint: .bottom)
             if stars { SkyStars() }
         }
         .allowsHitTesting(false)
@@ -367,18 +417,22 @@ struct SkyAir: View {
 
 // MARK: the words
 
-/// The date, the greeting, the sentence and what is next at the left; where things stand and the buttons at the right, or under
-/// them where the sky is narrow.
+/// The date, the greeting and the day in two lines at the left, which open the day brief; where things stand and the buttons at the
+/// right, or under them where the sky is narrow.
 private struct SkyTop: View {
     let look: SkyDay
     let colours: SkyColours
     let width: CGFloat
+    let page: ColorScheme
     let go: (Screen) -> Void
+    let close: () -> Void
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var cal
+    @Environment(\.space) private var space
+    @State private var brief = false
 
     private var phone: Bool { width < 500 }
-    private var beside: Bool { width >= 820 }
+    private var beside: Bool { width >= 760 }
 
     private struct Figure: Identifiable {
         let id: String
@@ -388,18 +442,20 @@ private struct SkyTop: View {
     }
 
     var body: some View {
-        if beside {
-            HStack(alignment: .top, spacing: 28) {
-                words.frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 14) {
-                    figureRow.padding(.trailing, -10)
-                    buttons
+        VStack(alignment: .leading, spacing: 12) {
+            if beside {
+                HStack(alignment: .top, spacing: 28) {
+                    words.frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: 14) {
+                        figureRow.padding(.trailing, -10)
+                        buttons
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
-                .fixedSize(horizontal: true, vertical: false)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
+                if brief { card }
+            } else {
                 words
+                if brief { card }
                 figureRow.padding(.leading, -10)
                 buttons
             }
@@ -410,15 +466,47 @@ private struct SkyTop: View {
         VStack(alignment: .leading, spacing: phone ? 3 : 4) {
             Text(HomeView.kicker(look.today)).font(.nx(.subheadline, .medium)).foregroundStyle(colours.words.opacity(0.78))
             Text(HomeSky.greeting(look.now))
-                .font(.nx(size: phone ? 30 : beside ? 42 : 36, .bold, display: true, relativeTo: .largeTitle))
+                .font(.nx(size: phone ? 30 : beside ? 40 : 36, .bold, display: true, relativeTo: .largeTitle))
                 .foregroundStyle(colours.words)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("home-greeting")
-            sentence
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("home-sum")
-            if let l = look.line { next(l) }
+            HStack(alignment: .bottom, spacing: 6) {
+                VStack(alignment: .leading, spacing: 3) {
+                    sentence
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityHint(brief ? "Closes the day brief" : "Opens the day brief")
+                        .accessibilityAction { toggle() }
+                        .accessibilityIdentifier("home-sum")
+                    if let l = look.line { next(l) }
+                }
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(colours.words.opacity(0.7))
+                    .rotationEffect(.degrees(brief ? 180 : 0))
+                    .padding(.bottom, 4)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: space.tap)
+            .contentShape(Rectangle())
+            // (not a Button: it would read the two lines as one)
+            .onTapGesture { toggle() }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("home-brief-open")
         }
+    }
+
+    private func toggle() { withAnimation(Kit.spring) { brief.toggle() } }
+
+    /// The whole day brief, in Nexus's own theme (DayBriefCard.swift).
+    private var card: some View {
+        DayBriefCard(plain: true, openClaude: { go(.claude) })
+            .padding(.horizontal, 18).padding(.vertical, 14)
+            .background(Kit.page, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(maxWidth: 600, alignment: .leading)
+            .environment(\.colorScheme, page)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("home-brief")
+            .transition(.opacity)
     }
 
     private var sentence: Text {
@@ -433,32 +521,31 @@ private struct SkyTop: View {
 
     private func next(_ l: HomeSky.Line) -> some View {
         let quiet: Color = colours.words.opacity(0.84)
-        let name: Text = Text(l.name).font(.nx(.subheadline, .semibold)).foregroundColor(colours.words)
+        let size: Font.TextStyle = phone ? .subheadline : .body
+        let name: Text = Text(l.name).font(.nx(size, .semibold)).foregroundColor(colours.words)
         let before: Text = Text(l.before).foregroundColor(quiet)
         let after: Text = Text(l.after).foregroundColor(quiet)
         return (before + name + after)
-            .font(.nx(.subheadline))
-            .lineLimit(phone ? 2 : 1)
+            .font(.nx(size))
+            .lineLimit(2)
             .accessibilityIdentifier("home-sky-next")
     }
 
     // MARK: where things stand
 
-    /// A figure at 0 says nothing: only the ones with something in them, as on the laptop. The iPhone has room for three.
+    /// A figure at 0 says nothing: only the ones with something in them, as on the laptop.
     private var figures: [Figure] {
         let p = store.planning
-        let apps: Int = DayLibrary.shared.home?["apps"]?["count"]?.int ?? 0
-        var all = [
+        let all = [
             Figure(id: "slipped", n: p.slipped.count, label: "slipped", to: .today),
             Figure(id: "waiting", n: p.tasks(.waiting).count, label: "waiting on", to: .tasks),
+            Figure(id: "open", n: p.open.count, label: p.open.count == 1 ? "open task" : "open tasks", to: .tasks),
         ]
-        if !phone { all.append(Figure(id: "applications", n: apps, label: "applications", to: .applications)) }
-        all.append(Figure(id: "open", n: p.open.count, label: p.open.count == 1 ? "open task" : "open tasks", to: .tasks))
         return all.filter { $0.n > 0 }
     }
 
     private var figureRow: some View {
-        HStack(alignment: .top, spacing: 2) {
+        HStack(alignment: .top, spacing: 8) {
             ForEach(figures) { f in
                 Button { go(f.to) } label: {
                     VStack(alignment: beside ? .trailing : .leading, spacing: 0) {
@@ -476,35 +563,76 @@ private struct SkyTop: View {
         }
     }
 
+    // MARK: the buttons
+
+    /// By day: Open Today, Plan with Claude, Plan the week (the iPhone has the last one under More). From the shutdown's time until the
+    /// day is closed: Close the day, Open Today, the others under More.
     private var buttons: some View {
         HStack(spacing: 8) {
-            Button("Open Today") { go(.today) }
-                .buttonStyle(KitButtonStyle(kind: .primary))
-                .accessibilityIdentifier("home-open-today")
-            planButton
-            if !phone {
-                Button("Plan the week") { go(.planner) }
-                    .buttonStyle(KitButtonStyle(kind: .plain))
-                    .background(colours.ground.opacity(0.55), in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
-                    .accessibilityIdentifier("home-plan-week")
+            if look.night {
+                Button { close() } label: { label("Close the day") }
+                    .buttonStyle(KitButtonStyle(kind: .primary))
+                    .accessibilityIdentifier("home-close-day")
+                quiet("Open Today", id: "home-open-today") { go(.today) }
+            } else {
+                Button { go(.today) } label: { label("Open Today") }
+                    .buttonStyle(KitButtonStyle(kind: .primary))
+                    .accessibilityIdentifier("home-open-today")
+                planButton
+            }
+            if look.night || phone {
+                more
+            } else {
+                quiet("Plan the week", id: "home-plan-week") { go(.planner) }
             }
         }
         .lineLimit(1)
     }
 
+    private func label(_ words: String) -> some View { Text(words).frame(minHeight: space.tap) }
+
+    private func quiet(_ words: String, id: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) { label(words) }
+            .buttonStyle(KitButtonStyle(kind: .plain))
+            .background(behind)
+            .accessibilityIdentifier(id)
+    }
+
+    private var behind: some View {
+        RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous).fill(colours.air[0].opacity(0.62))
+    }
+
+    private var more: some View {
+        Menu {
+            if look.night { Button { plan() } label: { Label("Plan with Claude", systemImage: "sparkles") }.disabled(cantPlan) }
+            Button { go(.planner) } label: { Label("Plan the week", systemImage: "calendar") }
+        } label: {
+            Image(systemName: "ellipsis").font(.nx(.callout, .medium)).foregroundStyle(colours.words)
+                .frame(minWidth: max(36, space.tap), minHeight: max(36, space.tap))
+                .background(behind)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("home-more")
+    }
+
     /// Plan with Claude (PlanWithClaude.swift): what it did shows under the sky.
     private var planButton: some View {
-        let plan = PlanWithClaude.shared
-        return Button { plan.start(store, calendar: cal) } label: {
+        Button { plan() } label: {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
-                Text(plan.running ? "Planning…" : "Plan with Claude")
+                Text(PlanWithClaude.shared.running ? "Planning…" : "Plan with Claude")
             }
+            .frame(minHeight: space.tap)
         }
-        .buttonStyle(KitButtonStyle(kind: .claude))
-        .disabled(plan.running || !store.snapshot.isDataFolder || store.snapshot.readOnlyReason != nil)
+        .buttonStyle(KitButtonStyle(kind: .plain))
+        .background(behind)
+        .disabled(cantPlan)
         .accessibilityIdentifier("plan-with-claude")
     }
+
+    private var cantPlan: Bool { PlanWithClaude.shared.running || !store.snapshot.isDataFolder || store.snapshot.readOnlyReason != nil }
+    private func plan() { PlanWithClaude.shared.start(store, calendar: cal) }
 }
 
 // MARK: the ground
@@ -725,31 +853,26 @@ private struct SkyDrop: DropDelegate {
 
 // MARK: any time today
 
-/// The day's tasks with no time, in his order: the one task row (TaskRow.swift), as cards on the iPad and rows on the iPhone.
+/// The day's tasks with no time, in his order: the one task row (TaskRow.swift), as one line of cards on the iPad and a few rows on the
+/// iPhone. The rest are in Today. One dragged onto the line above gets that time.
 private struct SkyAnyTime: View {
     let look: SkyDay
     let colours: SkyColours
     let phone: Bool
+    let width: CGFloat
     let go: (Screen) -> Void
+    @Environment(\.space) private var space
 
-    private var most: Int { phone ? 5 : 8 }
+    private var across: Int { max(1, Int((width + 10) / 260)) }
+    private var most: Int { phone ? 3 : across }
 
     var body: some View {
         VStack(alignment: .leading, spacing: phone ? 6 : 10) {
             head
             if phone { rows } else { cards }
-            if look.free.count > most {
-                Button("\(look.free.count - most) more in Today") { go(.today) }
-                    .font(.nx(.footnote, .medium))
-                    .foregroundStyle(colours.words.opacity(0.84))
-                    .buttonStyle(.plain)
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-                    .accessibilityIdentifier("home-any-more")
-            }
         }
-        .padding(.top, 14)
-        .padding(.bottom, phone ? 14 : 20)
+        .padding(.top, 6)
+        .padding(.bottom, phone ? 12 : 20)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-sky-any")
     }
@@ -759,18 +882,25 @@ private struct SkyAnyTime: View {
             Text("Any time today").font(.nx(.subheadline, .semibold)).foregroundStyle(colours.words).fixedSize()
             Text(look.freeWords).font(.nx(.footnote)).foregroundStyle(colours.words.opacity(0.78)).lineLimit(1).minimumScaleFactor(0.85)
                 .layoutPriority(1)
-            if !phone {
-                ViewThatFits(in: .horizontal) {
-                    Text("Drag one onto the line to give it a time").font(.nx(.footnote)).foregroundStyle(colours.words.opacity(0.6)).fixedSize()
-                    Color.clear.frame(width: 0, height: 0)
+            Spacer(minLength: 0)
+            if look.free.count > most {
+                Button { go(.today) } label: {
+                    Text(phone ? "\(look.free.count - most) more" : "\(look.free.count - most) more in Today").font(.nx(.footnote, .medium))
+                        .foregroundStyle(colours.words.opacity(0.84))
+                        .fixedSize()
+                        .frame(minHeight: space.tap)
+                        .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(look.free.count - most) more in Today")
+                .accessibilityIdentifier("home-any-more")
             }
         }
+        .frame(minHeight: space.tap)
     }
 
     private var cards: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 8, alignment: .top)], alignment: .leading, spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: across), alignment: .leading, spacing: 10) {
             ForEach(look.free.prefix(most)) { t in row(t, .card) }
         }
     }

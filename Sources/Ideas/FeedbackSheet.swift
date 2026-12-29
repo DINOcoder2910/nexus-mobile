@@ -227,6 +227,7 @@ extension Screen {
         case .habits: return "Habits"
         case .stickyNotes: return "Sticky notes"
         case .printer: return "3D printer"
+        case .smartHome: return "Smart home"
         case .workshop(let w): return w.isEmpty ? "Workshop" : "Workshop › " + ws(w)
         case .notices: return "Notifications"
         case .history: return "History"
@@ -234,6 +235,7 @@ extension Screen {
         case .voice: return "My writing voice"
         case .reports: return "Reports"
         case .clients: return "Clients"
+        case .client(let id): return "Clients › " + (ClientsLibrary.shared.list?[id]?.name ?? id)
         case .studio: return "Studio"
         case .library: return "Research library"
         case .mytools(let id): return MyTools.shared.list.first { $0.id == id }?.name ?? "Your tools"
@@ -245,7 +247,7 @@ extension Screen {
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"
         case .studyTheme(let w, _), .studyUnit(let w, _): return ws(w) + " › Study"
-        case .bankQuestion(let w, _, _), .bank(let w, _), .bankSet(let w, _): return ws(w) + " › Question bank"
+        case .bankQuestion(let w, _, _), .bank(let w, _), .bankSet(let w, _), .bankPaper(let w, _), .bankTest(let w, _): return ws(w) + " › Question bank"
         case .learn(IntroCourse.id, _): return IntroCourse.name
         case .learn(let w, _): return ws(w) + " › Learn"
         case .launcher: return "Go"

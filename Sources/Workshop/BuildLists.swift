@@ -33,7 +33,7 @@ private struct PartWords: View {
                 Text(part.name).font(.nx(.callout)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
                 if !line.isEmpty { Text(line).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1).truncationMode(.middle) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -42,8 +42,49 @@ private struct PartWords: View {
     }
 }
 
+/// what the parts list is looked at with: the page keeps it, so another tab or the whole page for the model loses none of it
+@MainActor @Observable final class PartsLook {
+    var find = ""
+    var filter = Workshop.Filter.all
+    /// Ready open or folded, once that is settled
+    var ready: Bool?
+}
+
+/// brings the picked row into view, once the part at the foot has taken its room
+private struct FollowsPick: ViewModifier {
+    let picked: String?
+    var before: (String) -> Void = { _ in }
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { to in
+            content.task(id: picked) {
+                guard let picked else { return }
+                before(picked)
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                withAnimation(Kit.spring) { to.scrollTo(picked) }
+            }
+        }
+    }
+}
+
+/// a row's ground: lit when it is the one picked
+private struct RowGround: View {
+    let on: Bool
+
+    var body: some View {
+        ZStack {
+            Kit.page
+            if on { RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous).fill(Kit.accentWash).padding(.horizontal, 6) }
+        }
+    }
+}
+
 struct BuildParts: View {
+    @Environment(\.space) private var space
     let build: Workshop.Build
+    @Bindable var look: PartsLook
+    let printing: Workshop.Printing?
     let picked: String?
     /// pieces of the model the list doesn't have
     let unlisted: Int
@@ -53,8 +94,6 @@ struct BuildParts: View {
     let queue: (Workshop.Part) -> Void
     let addFromModel: () -> Void
     let openChange: (Workshop.Change) -> Void
-    @State private var find = ""
-    @State private var filter = Workshop.Filter.all
 
     var body: some View {
         if build.parts.isEmpty {
@@ -73,37 +112,94 @@ struct BuildParts: View {
     }
 
     private var list: some View {
-        let groups = Workshop.partGroups(build, filter, find: find)
-        return ScrollViewReader { to in
-            List(plain: true) {
-                VStack(alignment: .leading, spacing: 12) {
-                    sums
-                    TextField("Find a part", text: $find).textFieldStyle(.kit).autocorrectionDisabled().accessibilityIdentifier("parts-find")
-                    KitSwitch(items: Workshop.Filter.allCases.map { ($0, $0.words) }, selection: $filter)
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
-                .bareRow()
-                if !build.open.isEmpty {
-                    Section { ForEach(build.open) { c in changeRow(c) } } header: { GroupHead(title: "Changes", note: "") }
-                }
-                if groups.isEmpty { Text("No part matches.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
-                ForEach(groups) { g in
-                    Section { ForEach(g.rows) { p in row(p) } } header: { GroupHead(title: g.title, note: g.note) }
-                }
-                if unlisted > 0 || (build.sum.unpriced > 0 && build.sum.cost > 0) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if build.sum.unpriced > 0 && build.sum.cost > 0 {
-                            Text("\(Workshop.plural(build.sum.unpriced, "part")) without a price yet, so the total is low.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                        }
-                        if unlisted > 0 { fromModel("Add \(unlisted) more from the model") }
-                    }
-                    .listRowSeparator(.hidden)
+        let shown = Workshop.partLists(build, look.filter, find: look.find)
+        let open = look.ready ?? !Workshop.partLists(build).startsFolded
+        // what he looks for is never hidden in a fold
+        let looking = !look.find.trimmingCharacters(in: .whitespaces).isEmpty
+        return List(plain: true) {
+            VStack(alignment: .leading, spacing: space.partGap - 4) {
+                head
+                HStack(spacing: 10) {
+                    TextField("Find a part", text: $look.find).textFieldStyle(.kit).autocorrectionDisabled().accessibilityIdentifier("parts-find")
+                    KitSwitch(items: Workshop.Filter.allCases.map { ($0, $0.words) }, selection: $look.filter).fixedSize()
                 }
             }
-            .listStyle(.plain)
-            // a part tapped in the model comes into view in the list
-            .onChange(of: picked) { _, id in if let id { withAnimation(Kit.spring) { to.scrollTo(id, anchor: .center) } } }
+            .padding(.horizontal, space.colPad)
+            .padding(.top, 4)
+            .bareRow()
+            if !build.open.isEmpty {
+                heading("Changes", build.open.count).lone(space)
+                ForEach(build.open) { c in changeRow(c) }
+            }
+            if !shown.needed.isEmpty {
+                heading("Still needed", shown.neededCount).accessibilityIdentifier("parts-needed").lone(space)
+                groups(shown.needed)
+            }
+            if !shown.ready.isEmpty {
+                Button { if !looking { withAnimation(Kit.snap) { look.ready = !open } } } label: {
+                    HStack(spacing: 8) {
+                        heading("Ready", shown.readyCount)
+                        if !looking { Image(systemName: open ? "chevron.down" : "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted) }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 44, alignment: .bottom)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(open || looking ? "Open" : "Folded")
+                .accessibilityIdentifier("parts-ready-fold")
+                .lone(space)
+                if open || looking { groups(shown.ready) }
+            }
+            if shown.needed.isEmpty && shown.ready.isEmpty { Text("No part matches.").font(.nx(.callout)).foregroundStyle(Kit.muted).lone(space) }
+            if unlisted > 0 || (build.sum.unpriced > 0 && build.sum.cost > 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if build.sum.unpriced > 0 && build.sum.cost > 0 {
+                        Text("\(Workshop.plural(build.sum.unpriced, "part")) without a price yet, so the total is low.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    }
+                    if unlisted > 0 { fromModel("Add \(unlisted) more from the model") }
+                }
+                .lone(space)
+            }
+        }
+        .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 10)
+        .onAppear { if look.ready == nil { look.ready = open } }
+        .modifier(FollowsPick(picked: picked, before: show))
+    }
+
+    /// a part picked in the model may be folded away or not among those looked for
+    private func show(_ id: String) {
+        guard let p = build.part(id) else { return }
+        if !Workshop.partLists(build, look.filter, find: look.find).has(id) { look.find = ""; look.filter = .all }
+        if p.status == .ready && look.ready != true { look.ready = true }
+    }
+
+    private func heading(_ title: String, _ n: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
+            Text("\(n)").font(.nx(.callout)).monospacedDigit().foregroundStyle(Kit.muted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func groups(_ of: [Workshop.Group<Workshop.Part>]) -> some View {
+        ForEach(of) { g in
+            if !g.title.isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(g.title)
+                    Spacer(minLength: 8)
+                    Text(g.note).monospacedDigit()
+                }
+                .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                .accessibilityElement(children: .combine)
+                .listRowInsets(EdgeInsets(top: 8, leading: space.colPad, bottom: 2, trailing: space.colPad))
+                .listRowSeparator(.hidden)
+            }
+            ForEach(g.rows) { p in
+                row(p).listRowSeparator(.hidden, edges: p.id == g.rows.last?.id ? .all : .top)
+            }
         }
     }
 
@@ -117,60 +213,60 @@ struct BuildParts: View {
                 Spacer(minLength: 8)
                 Text(c.state == .made ? "Ready to look at" : "Asked").font(.nx(.footnote, .medium)).foregroundStyle(c.state == .made ? Theme.accent : Kit.muted)
             }
+            .frame(minHeight: space.tap)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 6, leading: space.colPad, bottom: 6, trailing: space.colPad))
         .accessibilityIdentifier("change-row-\(c.id)")
     }
 
-    private var sums: some View {
+    private var head: some View {
         let s = build.sum
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 18) { numbers(s); if s.cost > 0 { money(s) } }
-            VStack(alignment: .leading, spacing: 10) { HStack(alignment: .top, spacing: 18) { numbers(s) }; if s.cost > 0 { money(s) } }
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(s.stand).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+            GeometryReader { g in
+                Capsule().fill(Kit.hover).overlay(alignment: .leading) { Capsule().fill(Theme.accent).frame(width: g.size.width * s.share) }
+            }
+            .frame(height: 4)
+            if s.left > 0 {
+                Text("\(Workshop.money(s.left, s.currency)) of \(Workshop.money(s.cost, s.currency)) left to buy")
+                    .font(.nx(.footnote)).monospacedDigit().foregroundStyle(Kit.muted)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("build-sum")
     }
-    @ViewBuilder private func numbers(_ s: Workshop.Sum) -> some View {
-        number("\(s.missing)", "still needed")
-        number("\(s.queued + s.ordered)", "on the way")
-        number("\(s.ready)", "ready")
-    }
-    private func money(_ s: Workshop.Sum) -> some View {
-        number(Workshop.money(s.left, s.currency), "to buy, of \(Workshop.money(s.cost, s.currency))")
-    }
-    private func number(_ n: String, _ words: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(n).font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Kit.ink)
-            Text(words).font(.nx(.caption)).foregroundStyle(Kit.muted)
-        }
-        .fixedSize()
-    }
 
     private func row(_ p: Workshop.Part) -> some View {
         let on = picked == p.id
-        return HStack(spacing: 4) {
-            Button { have(p) } label: { PartDot(status: p.status).frame(width: 36, height: 40).contentShape(Rectangle()) }
+        return HStack(spacing: 2) {
+            Button { have(p) } label: { PartDot(status: p.status).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .disabled(p.how == .kit)
                 .accessibilityLabel(p.status == .ready ? "\(p.name) is ready" : "I have \(p.name)")
                 .accessibilityAddTraits(p.status == .ready ? .isSelected : [])
                 .accessibilityIdentifier("part-have-\(p.id)")
-            PartWords(part: p, line: p.line, id: "part-row-\(p.id)", on: on) { pick(p) }
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(p.count).font(.nx(.callout)).foregroundStyle(p.status == .ready ? Kit.muted : Kit.ink)
-                if let c = p.cost { Text(Workshop.money(c * p.qty, build.sum.currency)).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-            }
-            .monospacedDigit()
+            PartWords(part: p, line: Workshop.line(p, printing, currency: build.sum.currency), id: "part-row-\(p.id)", on: on) { pick(p) }
+            Text(p.count).font(.nx(.subheadline)).monospacedDigit().foregroundStyle(Kit.muted)
         }
-        .listRowInsets(EdgeInsets(top: 4, leading: 6, bottom: 4, trailing: 16))
-        .listRowBackground(on ? Kit.accentWash : Kit.page)
+        .frame(minHeight: space.row2)
+        // (the ring's room to press is wider than the ring: it still stands under the headings' first letter)
+        .listRowInsets(EdgeInsets(top: 0, leading: space.colPad - 13, bottom: 0, trailing: space.colPad))
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 46 }
+        .listRowBackground(RowGround(on: on))
         .id(p.id)
         .contextMenu {
             Button { edit(p) } label: { Label("Change this part", systemImage: "pencil") }
             if p.how == .print && p.status == .missing { Button { queue(p) } label: { Label("Queue the print", systemImage: "printer") } }
         }
+    }
+}
+
+private extension View {
+    /// a row of the parts list that is no part: a heading, a note
+    func lone(_ space: LayoutSpace) -> some View {
+        listRowInsets(EdgeInsets(top: space.partGap - 6, leading: space.colPad, bottom: 2, trailing: space.colPad)).listRowSeparator(.hidden)
     }
 }
 
@@ -203,6 +299,7 @@ struct BuildPrints: View {
                 .buttonStyle(KitButtonStyle(small: true)).listRowSeparator(.hidden).accessibilityIdentifier("prints-add-files")
         }
         .listStyle(.plain)
+        .modifier(FollowsPick(picked: picked))
     }
 
     private func line(_ p: Workshop.Part) -> String {
@@ -225,7 +322,9 @@ struct BuildPrints: View {
             }
             Text(p.count).font(.nx(.callout)).monospacedDigit().foregroundStyle(Kit.muted)
         }
-        .listRowBackground(on ? Kit.accentWash : Kit.page)
+        .frame(minHeight: 44)
+        .listRowBackground(RowGround(on: on))
+        .id(p.id)
         .contextMenu {
             if let f = p.printFile { Button { open(f) } label: { Label("Open the print file", systemImage: "doc") } }
         }

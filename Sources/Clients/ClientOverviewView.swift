@@ -1,61 +1,46 @@
 import NexusCore
 import SwiftUI
 
-/// A client's overview, opened by its name in the list as on the laptop: its people with the ones who need him first and what each has,
-/// then where its requests, board, builds, invitations, updates and the map of its app stand, each opening its own page. What is left to set up, making codes and sending stay on the laptop.
+/// An app's page, opened by its name in the list as on the laptop (Overview.tsx, redrawn Dec 28 2026): a version that is ready, what its
+/// people asked for, and its people with the ones who need him first. Beside it (ClientAppSide), or under it on the iPhone: its updates,
+/// how it runs, the next tasks of its project and its other pages. What is left to set up stays on the laptop.
 struct ClientOverviewView: View {
     let client: String
     let pushed: Bool
-    /// opens a page in the overview's place (the iPad)
+    /// opens a page in its place (the iPad)
     let go: (ClientPage) -> Void
 
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
+    @Environment(\.pageSide) private var side
     @State private var lib = ClientsLibrary.shared
-    /// where its map stands ("6 screens, 2 shared parts"), when the laptop has made one
-    @State private var map: String?
     @State private var all = false
-    /// on the iPhone a page comes over the overview, so Back is the overview again
+    /// a page over this one, where this one was pushed itself (the iPhone): Back is this page again
     @State private var over: ClientPage?
     private static let first = 8
 
     var body: some View {
-        List {
+        ScrollView {
             if let c = lib.list?[client] {
-                head(c).bareRow()
-                people(c)
-                Section {
-                    line("tray", "Requests", "client-overview-requests", { show(.requests(client: c.id, open: nil)) }) {
-                        Text(c.requestWords).foregroundStyle(c.requests.ready + c.requests.stuck > 0 ? Kit.ink : Kit.muted)
-                    }
-                    if c.hasBuilds {
-                        line("terminal", "Builds", "client-overview-builds", { show(.builds(client: c.id, person: nil, open: nil)) }) {
-                            Text(c.newBuilds > 0 ? "\(c.newBuilds) new" : "Nothing new").foregroundStyle(c.newBuilds > 0 ? Kit.ink : Kit.muted)
-                        }
-                    }
-                    if let b = c.board {
-                        line("list.bullet", "Board", "client-overview-board", { show(.board(client: c.id, news: b.draft != nil)) }) {
-                            Text(b.words).foregroundStyle(b.draft == nil ? Kit.muted : Kit.ink)
-                        }
-                    }
-                    line(c.access.byCode ? "lock" : "link", c.access.title, "client-overview-access", { show(.access(client: c.id)) }) {
-                        Text(c.access.line).foregroundStyle(c.access.asks.isEmpty ? Kit.muted : Kit.ink)
-                    }
-                    line("arrow.down.to.line", "Updates", "client-overview-updates", { show(.updates(client: c.id)) }) { updates(c) }
-                    if let map {
-                        line("map", "Map", "client-overview-map", { show(.map(client: c.id)) }) { Text(map).foregroundStyle(Kit.muted) }
-                    }
+                let facts = lib.apps[client]
+                VStack(alignment: .leading, spacing: space.partGap) {
+                    head(c, ClientProject.of(c, in: store.snapshot), facts?.goal)
+                    if let ready = c.ready { ClientReadyCard(client: c, ready: ready) }
+                    requests(c, facts?.asks ?? [])
+                    people(c)
+                    if side.place == .under { ClientAppSide(client: client, show: show) }
                 }
+                .frame(maxWidth: 860, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, space.colPad)
+                .padding(.top, pushed ? 8 : space.colPad)
+                .padding(.bottom, 80)
             } else {
-                LoadingNote(what: "Reading this client", rows: 3).bareRow()
+                LoadingNote(what: "Reading this client", rows: 3).padding(space.colPad)
             }
         }
-        .contentMargins(.bottom, 80, for: .scrollContent)
-        .task(id: lib.version) {
-            let data = store.folder
-            let c = client
-            let got = await Task.detached(priority: .userInitiated) { Clients.map(of: c, in: data)?.words }.value
-            if !Task.isCancelled { map = got }
-        }
+        .background(Kit.page)
+        .task(id: lib.version) { await lib.loadApp(client, store) }
         .modifier(ClientBar(pushed: pushed, title: lib.list?[client]?.name ?? ""))
         .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { over = $0 }).id(p) }
     }
@@ -64,102 +49,171 @@ struct ClientOverviewView: View {
         if pushed { over = p } else { go(p) }
     }
 
-    private func head(_ c: Client) -> some View {
-        HStack(spacing: 12) {
-            ClientTile(client: c)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(c.name).font(.nx(.title2, .bold)).foregroundStyle(Kit.ink)
-                Text(c.appName).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+    // MARK: its name
+
+    private func head(_ c: Client, _ project: Workstream?, _ goal: String?) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                name(c, goal).frame(minWidth: 240, alignment: .leading)
+                Spacer(minLength: 8)
+                HStack(spacing: 8) { buttons(project) }.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                name(c, goal)
+                if project != nil || side.place == .button { HStack(spacing: 8) { buttons(project) } }
             }
         }
-        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
+    }
+
+    private func name(_ c: Client, _ goal: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(c.name).font(.nx(.title2, .bold)).foregroundStyle(Kit.ink)
+            Text(goal ?? c.appName).font(.nx(.subheadline)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("client-overview")
     }
 
+    @ViewBuilder private func buttons(_ project: Workstream?) -> some View {
+        if let project {
+            Button { WindowRouter.shared.live = .tab(project.id, .overview) } label: { Label("Its project page", systemImage: "folder").frame(minHeight: 30) }
+                .softButton()
+                .accessibilityIdentifier("client-project-page")
+        }
+        PageSideButton(name: "Updates and more", icon: "sidebar.right")
+    }
+
+    // MARK: what they asked for
+
+    private func requests(_ c: Client, _ asks: [ClientRequest]) -> some View {
+        ClientPart {
+            ClientPartHead(name: "Requests", words: c.requestWords, id: "client-overview-requests") { show(.requests(client: c.id, open: nil)) }
+            ForEach(asks) { r in
+                if r.id != asks.first?.id { Kit.line.frame(height: 1) }
+                Button { show(.requests(client: c.id, open: r.id)) } label: { ask(r) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("client-overview-ask-\(r.id)")
+            }
+        }
+    }
+
+    private func ask(_ r: ClientRequest) -> some View {
+        let day: String = Clients.date(r.at).map { Clients.seenWords($0, now: Date()) } ?? ""
+        let who: String = r.people.map(\.name).joined(separator: ", ")
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.title).font(.nx(.body)).foregroundStyle(Kit.ink)
+                Text([who, day].filter { !$0.isEmpty }.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 8)
+            Text(r.state.word).font(.nx(.subheadline)).foregroundStyle(r.state == .stuck ? Theme.soon : Kit.muted)
+                .multilineTextAlignment(.trailing)
+        }
+        .frame(minHeight: space.row2)
+        .contentShape(Rectangle())
+    }
+
     // MARK: its people
 
-    @ViewBuilder private func people(_ c: Client) -> some View {
+    private func people(_ c: Client) -> some View {
         let order = c.inOrder
         let shown = all ? order : Array(order.prefix(Self.first))
-        let title: String = order.count > 1 ? "People, \(order.count)" : "People"
-        Section(title) {
+        return ClientPart {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("People").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                if order.count > 1 { Text("\(order.count)").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+            }
+            .frame(minHeight: 32)
             if order.isEmpty {
-                Text("Nobody here yet. Add people on your laptop.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                Text(c.access.byCode ? "Nobody here yet. Add people on your laptop." : "Nobody here yet. People show here once they sign in.")
+                    .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
             }
             ForEach(shown) { p in
+                if p.id != shown.first?.id { Kit.line.frame(height: 1) }
                 Button { show(.person(client: c.id, person: p.id)) } label: { person(p, of: c) }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("client-overview-person-\(p.id)")
             }
             if order.count > shown.count {
-                Button("Show all \(order.count)") { all = true }
-                    .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("client-overview-all")
+                Button { all = true } label: {
+                    Text("Show all \(order.count)").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+                        .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("client-overview-all")
             }
         }
     }
 
     private func person(_ p: ClientPerson, of c: Client) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        let on = p.on(now: Date()), stands = c.standing(of: p)
+        return HStack(spacing: 12) {
             ClientFace(name: p.name, look: c.look)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(p.name).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
                     CoDeveloperMark(person: p)
-                    if let at = p.last?.date { Text(ClientWords.short(at)).font(.nx(.caption)).foregroundStyle(Kit.muted) }
-                    Spacer(minLength: 4)
+                    if !p.off, let waits = p.draftWords { Text(waits).font(.nx(.footnote)).foregroundStyle(p.claudeDraft ? Theme.claude : Kit.muted) }
                     if p.toLook > 0 { ClientCount(n: p.toLook, words: p.toLookWords) }
                 }
-                ClientSaid(person: p).lineLimit(1)
-                versions(p)
+                if !on.isEmpty { Text(on).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
             }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 8)
+            Text(stands.words).font(.nx(.subheadline)).foregroundStyle(stands.warn ? Theme.soon : Kit.muted).multilineTextAlignment(.trailing)
+            Image(systemName: "chevron.right").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint).accessibilityHidden(true)
         }
-        .padding(.vertical, 4)
+        .frame(minHeight: space.row2)
         .opacity(p.off ? 0.55 : 1)
         .contentShape(Rectangle())
     }
+}
 
-    /// "Mac 1.2.0 · behind, Windows 1.3.0": what each of their computers runs
-    private func versions(_ p: ClientPerson) -> some View {
-        var words = Text(p.computers.isEmpty ? "No computer yet" : "").foregroundStyle(Kit.muted)
-        for (i, d) in p.computers.enumerated() {
-            let name: String = [d.os?.word, d.version].compactMap { $0 }.joined(separator: " ")
-            words = words + Text(i == 0 ? name : ", \(name)").foregroundStyle(Kit.muted)
-            if d.behind { words = words + Text(" · behind").foregroundStyle(Theme.soon) }
-        }
-        return words.font(.nx(.footnote)).multilineTextAlignment(.leading)
-    }
+/// A part of an app's page: its rows close together, the parts apart.
+struct ClientPart<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View { VStack(alignment: .leading, spacing: 0) { content }.frame(maxWidth: .infinity, alignment: .leading) }
+}
 
-    // MARK: its requests and updates
-
-    @ViewBuilder private func updates(_ c: Client) -> some View {
-        if c.offers.isEmpty {
-            Text(c.updates.isEmpty ? "Nothing sent yet" : "None on offer now").foregroundStyle(Kit.muted)
-        }
-        ForEach(c.offers) { o in
-            let day: String = o.date.map { ", " + ClientWords.short($0) } ?? ""
-            Text("\(o.os.word) \(o.version)").foregroundStyle(Kit.ink) + Text("\(day). \(o.words)").foregroundStyle(Kit.muted)
-        }
-    }
-
-    private func line<Words: View>(_ icon: String, _ title: String, _ id: String, _ open: @escaping () -> Void, @ViewBuilder words: () -> Words) -> some View {
+/// A part's name with where it stands, the whole of it a way to its page.
+struct ClientPartHead: View {
+    let name: String
+    var words: String?
+    let id: String
+    let open: () -> Void
+    var body: some View {
         Button(action: open) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).foregroundStyle(Kit.muted).frame(width: 40)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
-                    words().font(.nx(.subheadline)).multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                if let words { Text(words).font(.nx(.subheadline)).foregroundStyle(Kit.muted).multilineTextAlignment(.leading) }
+                Spacer(minLength: 8)
+                Text("All").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
             }
-            .padding(.vertical, 4)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
+    }
+}
+
+/// The page on the stack's own path (`Screen.client`, the iPhone), so that its project can open on top of it.
+struct ClientOverviewPage: View {
+    let client: String
+    @Environment(NexusStore.self) private var store
+    @State private var lib = ClientsLibrary.shared
+
+    var body: some View {
+        Group {
+            if let all = lib.list, all[client] == nil {
+                EmptyNote(title: "This client isn't in the folder", detail: "It may have been taken out on the laptop.", icon: "questionmark.folder")
+            } else {
+                ClientOverviewView(client: client, pushed: true, go: { _ in })
+            }
+        }
+        .task(id: store.snapshot.loadedAt) { await lib.load(store.folder) }
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
     }
 }

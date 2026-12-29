@@ -46,12 +46,29 @@ public enum PanesPlan: Equatable, Sendable {
     /// the list is never squeezed under this by the left column: that one folds away first
     static let leastList: CGFloat = 320
 
+    /// Which of the two gets the most room: the list, or what is picked where that is a page to read (Mail).
+    public enum Shape: Sendable { case list, reading }
+
+    // reading (the laptop's mail/mailplace.css: 206px, clamp(320px, 31%, 420px), the rest)
+    static let readingLeft: CGFloat = 206
+    /// a page to read is never squeezed under this
+    static let leastReading: CGFloat = 420
+
     /// `slim`: an iPhone, or a compact horizontal size class.
-    public static func at(_ width: CGFloat, slim: Bool) -> PanesPlan {
+    public static func at(_ width: CGFloat, slim: Bool, shape: Shape = .list) -> PanesPlan {
         if slim { return .pushed }
+        if shape == .reading { return reading(width) }
         // (a sliver of list beside it would say nothing: then it takes the page)
         guard width >= wide else { return .over(width < 420 + 200 ? width : 420) }
         let side = min(440, max(360, (width * 0.31).rounded()))
         return .columns(left: width - side - leftWidth >= leastList ? leftWidth : nil, side: side)
+    }
+
+    /// The list stays narrow and what he reads takes the rest; under the two together it takes the whole page over the list.
+    private static func reading(_ width: CGFloat) -> PanesPlan {
+        guard width >= leastList + leastReading else { return .over(width) }
+        let list = min(420, max(leastList, (width * 0.31).rounded()))
+        let left = width - list - readingLeft >= leastReading ? readingLeft : nil
+        return .columns(left: left, side: width - list - (left ?? 0))
     }
 }

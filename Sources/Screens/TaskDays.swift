@@ -19,7 +19,7 @@ struct TaskDays: View {
     /// the columns and the rows of words grow with the text
     @ScaledMetric(relativeTo: .footnote) private var unit: CGFloat = 1
 
-    private static let edge: CGFloat = 8
+    private static var edge: CGFloat { Device.isPhone ? 8 : 14 }
 
     /// each kind of column's width
     private struct Widths {
@@ -41,7 +41,9 @@ struct TaskDays: View {
         return Widths(late: late, today: now, day: day, stretch: 58 * unit, none: 76 * unit, whole: false)
     }
 
-    private var high: CGFloat { widths.whole ? 46 : 38 }
+    private var high: CGFloat { widths.whole ? 36 : 34 }
+    /// a day and its date on one line
+    private var level: Bool { widths.whole && width >= 860 * unit }
     private var days: [TaskSpot] { (1...7).map { TaskSpot.day(Days.add(today, $0)) } }
     private var stretches: [TaskSpot] { TaskSpot.stretches.indices.map { TaskSpot.stretch($0) } }
 
@@ -62,7 +64,7 @@ struct TaskDays: View {
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .background(Kit.rests)
-        .clipShape(RoundedRectangle(cornerRadius: Device.isPhone ? 0 : Kit.surfaceRadius, style: .continuous))
+        .clipped()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
@@ -142,10 +144,9 @@ struct TaskDays: View {
         return Button { press(s) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 figure(s, l.count)
-                load(widths.whole ? full(l) : short(l), leading: true).frame(maxWidth: .infinity, alignment: .leading)
                 blocks(s, l, size, width).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6)
                 ground(s)
-                foot(partFoot(s), leading: true)
+                foot(partFoot(s, l), leading: true)
             }
             .frame(width: width)
             .background { lifted(spot == s) }
@@ -162,8 +163,8 @@ struct TaskDays: View {
         return VStack(alignment: .leading, spacing: 0) {
             Button { press(s) } label: {
                 figure(s, l.count).frame(maxWidth: .infinity, alignment: .leading)
-                    // a whole finger tall: it reaches down over its days' hours, which are above the days' own middles
-                    .padding(.bottom, 14 * unit).contentShape(Rectangle()).padding(.bottom, -14 * unit)
+                    // easier to press: it reaches down over the air above its days' blocks
+                    .padding(.bottom, 10 * unit).contentShape(Rectangle()).padding(.bottom, -10 * unit)
             }
             .buttonStyle(.plain)
             .modifier(Said(name: s.name(today: today), count: said(l), on: spot == s, id: "days-\(Self.id(s))"))
@@ -180,7 +181,6 @@ struct TaskDays: View {
     private func day(_ s: TaskSpot, _ l: [NexusTask], _ width: CGFloat, _ size: TaskBlocks) -> some View {
         Button { press(s) } label: {
             VStack(spacing: 0) {
-                load(short(l), leading: false)
                 blocks(s, l, size, width).frame(maxWidth: .infinity)
                 ground(s)
                 foot(dayFoot(s), leading: false)
@@ -213,14 +213,7 @@ struct TaskDays: View {
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .padding(.leading, 6).padding(.bottom, 2)
-        .frame(height: 30 * unit, alignment: .bottomLeading)
-    }
-
-    private func load(_ words: String, leading: Bool) -> some View {
-        Text(words.isEmpty ? " " : words).font(.nx(size: 11.5)).monospacedDigit().foregroundStyle(Kit.muted)
-            .lineLimit(1).minimumScaleFactor(0.75)
-            .padding(.leading, leading ? 6 : 0)
-            .frame(height: 16 * unit)
+        .frame(height: 28 * unit, alignment: .bottomLeading)
     }
 
     /// the ground the blocks stand on; dashed where there is no day
@@ -239,20 +232,24 @@ struct TaskDays: View {
     }
 
     private func foot(_ words: (String, String), leading: Bool) -> some View {
-        VStack(alignment: leading ? .leading : .center, spacing: 0) {
+        let across = level ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(alignment: leading ? .leading : .center, spacing: 0))
+        return across {
             Text(words.0).font(.nx(size: 11.5, .medium)).foregroundStyle(leading ? Kit.muted : Kit.ink)
-            Text(words.1).font(.nx(size: 11.5)).monospacedDigit().foregroundStyle(Kit.muted)
+            if !words.1.isEmpty { Text(words.1).font(.nx(size: 11.5)).monospacedDigit().foregroundStyle(Kit.muted) }
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .padding(.leading, leading ? 6 : 0)
         .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
-        .frame(height: 31 * unit)
+        .frame(height: (level ? 20 : 31) * unit)
     }
 
-    private func partFoot(_ s: TaskSpot) -> (String, String) {
+    private func partFoot(_ s: TaskSpot, _ l: [NexusTask]) -> (String, String) {
         switch s {
         case .late: return ("before", "today")
-        case .today: return (Days.shortDay(today), TaskSpot.dayMonth(today))
+        // (today's hours too, where they fit; every day's are said by its label)
+        case .today:
+            let hours = level ? full(l) : ""
+            return (Days.shortDay(today), TaskSpot.dayMonth(today) + (hours.isEmpty ? "" : ", " + hours))
         default: return ("nothing", "set")
         }
     }
@@ -263,7 +260,7 @@ struct TaskDays: View {
         case .stretch(let i):
             let k = TaskSpot.stretches[i]
             guard let to = k.to else { return ("After", TaskSpot.dayMonth(Days.add(today, k.from - 1))) }
-            return (TaskSpot.dayMonth(Days.add(today, k.from)), "to \(TaskSpot.dayMonth(Days.add(today, to)))")
+            return (TaskSpot.dayMonth(Days.add(today, k.from)), level ? "" : "to \(TaskSpot.dayMonth(Days.add(today, to)))")
         default: return ("", "")
         }
     }
@@ -272,15 +269,6 @@ struct TaskDays: View {
 
     private func total(_ l: [NexusTask]) -> Int { l.reduce(0) { $0 + (minutes($1) ?? 0) } }
     private func full(_ l: [NexusTask]) -> String { let m = total(l); return m > 0 ? TimeWords.about(m) : "" }
-
-    /// "2¾h": a day's column is too thin for "2h 45m"
-    private func short(_ l: [NexusTask]) -> String {
-        let m = total(l)
-        guard m > 0 else { return "" }
-        let quarters = max(1, (m + 7) / 15)
-        if quarters < 4 { return "\(quarters * 15)m" }
-        return "\(quarters / 4)" + ["", "¼", "½", "¾"][quarters % 4] + "h"
-    }
 
     private func said(_ l: [NexusTask]) -> String {
         let time = full(l)

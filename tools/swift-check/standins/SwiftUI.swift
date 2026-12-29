@@ -92,7 +92,7 @@ public struct Font: Hashable, Sendable { public enum TextStyle: CaseIterable, Se
 public struct Path: Shape, Equatable { nonisolated public var isEmpty: Bool { true }; nonisolated public init() {}; nonisolated public init(_ r: CGRect) {}; nonisolated public init(roundedRect: CGRect, cornerRadius: CGFloat) {}; nonisolated public init(ellipseIn: CGRect) {}; nonisolated public init(_ f: (inout Path) -> Void) {}
   nonisolated public func path(in r: CGRect) -> Path { self }
   nonisolated public mutating func move(to: CGPoint) {}; nonisolated public mutating func addLine(to: CGPoint) {}; nonisolated public mutating func addLines(_ p: [CGPoint]) {}; nonisolated public mutating func addCurve(to: CGPoint, control1: CGPoint, control2: CGPoint) {}; nonisolated public mutating func addQuadCurve(to: CGPoint, control: CGPoint) {}; nonisolated public mutating func addRect(_ r: CGRect) {}; nonisolated public mutating func addEllipse(in: CGRect) {}; nonisolated public mutating func addArc(center: CGPoint, radius: CGFloat, startAngle: Angle, endAngle: Angle, clockwise: Bool) {}; nonisolated public mutating func closeSubpath() {}; nonisolated public mutating func addPath(_ p: Path) {}; nonisolated public mutating func addRoundedRect(in: CGRect, cornerSize: CGSize) {}
-  nonisolated public var boundingRect: CGRect { .zero }; nonisolated public func trimmedPath(from: CGFloat, to: CGFloat) -> Path { self } }
+  nonisolated public func applying(_ t: CGAffineTransform) -> Path { self }; nonisolated public var boundingRect: CGRect { .zero }; nonisolated public func trimmedPath(from: CGFloat, to: CGFloat) -> Path { self } }
 public protocol Shape: View, Sendable, Animatable { nonisolated func path(in rect: CGRect) -> Path }
 public protocol Animatable { associatedtype AnimatableData; nonisolated var animatableData: AnimatableData { get set } }
 public struct EmptyAnimatableData { public init() {} }
@@ -332,8 +332,10 @@ public enum DropOperation { case cancel, copy, move, forbidden }
 public struct DropProposal { public init(operation: DropOperation) {} }
 @MainActor @preconcurrency public protocol DropDelegate { func performDrop(info: DropInfo) -> Bool; func dropEntered(info: DropInfo); func dropExited(info: DropInfo); func dropUpdated(info: DropInfo) -> DropProposal?; func validateDrop(info: DropInfo) -> Bool }
 extension DropDelegate { public func dropEntered(info: DropInfo) {}; public func dropExited(info: DropInfo) {}; public func dropUpdated(info: DropInfo) -> DropProposal? { nil }; public func validateDrop(info: DropInfo) -> Bool { true } }
-public protocol PresentationSizing {}
-public struct PagePS: PresentationSizing {}
+public struct PresentationSizingRoot {}
+public struct PresentationSizingContext {}
+public protocol PresentationSizing { func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize }
+public struct PagePS: PresentationSizing { public func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize { fatalError() } }
 extension PresentationSizing where Self == PagePS { public static var page: Self { Self() }; public static var form: Self { Self() }; public static var fitted: Self { Self() } }
 public struct HoverEffect { public static let automatic = Self(), highlight = Self(), lift = Self() }
 public struct ScrollBounceBehavior { public static let automatic = Self(), always = Self(), basedOnSize = Self() }
@@ -536,6 +538,7 @@ extension View {
   nonisolated public func accessibilityLabel(_ s: Text) -> AX<Self> { fatalError() }
   nonisolated public func accessibilityValue(_ k: LocalizedStringKey) -> AX<Self> { fatalError() }
   @_disfavoredOverload nonisolated public func accessibilityValue<S: StringProtocol>(_ s: S) -> AX<Self> { fatalError() }
+  nonisolated public func accessibilityValue(_ s: Text) -> AX<Self> { fatalError() }
   nonisolated public func accessibilityHint(_ k: LocalizedStringKey) -> AX<Self> { fatalError() }
   @_disfavoredOverload nonisolated public func accessibilityHint<S: StringProtocol>(_ s: S) -> AX<Self> { fatalError() }
   nonisolated public func accessibilityIdentifier(_ s: String) -> AX<Self> { fatalError() }
@@ -555,6 +558,7 @@ public enum ContentMode { case fit, fill }
 public struct PresentationAdaptation { public static let popover = Self(), sheet = Self(), none = Self() }
 public struct TextSelectabilityX { public static let enabled = Self(), disabled = Self() }
 public struct TextInputAutocapitalization { public static let never = Self(), sentences = Self(), words = Self(), characters = Self() }
+@MainActor @preconcurrency @propertyWrapper public struct UIApplicationDelegateAdaptor<D: NSObject & UIApplicationDelegate>: DynamicProperty { public init(_ t: D.Type = D.self) {}; public var wrappedValue: D { fatalError() } }
 @MainActor @preconcurrency public protocol App { associatedtype Body: Scene; @SceneBuilder var body: Body { get }; init() }
 extension App { public static func main() {} }
 @MainActor @preconcurrency public protocol Scene { associatedtype Body: Scene; @SceneBuilder var body: Body { get } }

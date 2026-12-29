@@ -13,6 +13,11 @@ extension LayoutMode {
     var space: LayoutSpace { space(phone: Device.isPhone) }
 }
 
+extension LayoutSpace {
+    /// Compact: for the few words a row leaves out there
+    var compact: Bool { self == LayoutMode.compact.space }
+}
+
 private struct LayoutSpaceKey: EnvironmentKey {
     // (a view hosted from UIKit has no root above it to say)
     static var defaultValue: LayoutSpace { LayoutMode.kept.space }

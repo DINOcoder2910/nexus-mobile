@@ -54,10 +54,10 @@ class CompactTests: XCTestCase {
         open("tasks", until: "task-days")
         shot("tasks")
         low("task-days", 145)
-        let title = app.staticTexts.matching(identifier: "Tasks").allElementsBoundByIndex.map(\.frame).filter { $0.height > 26 }.map(\.minY).min() ?? 0
-        XCTAssertLessThan(title, el("tasks-sum").frame.minY, "something stands over the title")
+        let title = app.staticTexts.matching(identifier: "Tasks").allElementsBoundByIndex.map(\.frame).filter { $0.height > 20 }.map(\.minY).min() ?? 0
+        XCTAssertLessThan(title, el("task-days").frame.minY, "something stands over the title")
         if !phone {
-            el("view-list").tap()
+            app.tasksView("view-list")
             let row = el("task-row")
             var tries = 0
             while !(row.exists && row.isHittable) && tries < 6 { app.swipeUp(velocity: .slow); tries += 1 }
@@ -113,7 +113,7 @@ class CompactTests: XCTestCase {
         shot("shutdown")
         XCTAssertTrue(el("shutdown-title").exists, "no title on the sky")
         app.buttons["shutdown-review"].firstMatch.tap()
-        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "the Weekly review didn't open")
+        XCTAssertTrue(el("review-tab-week").waitForExistence(timeout: 20), "the Weekly review didn't open")
         sleep(1)
         shot("weekly-review")
     }
@@ -143,7 +143,7 @@ final class CompactPhoneTests: CompactTests {
 
     /// The pages whose title stands in the bar start right under it.
     func testPagesStartUnderTheBar() {
-        open("guide", until: "guide-features")
+        open("guide", until: "guide-tabs")
         shot("guide")
         for place in ["courses", "inbox", "studyPage"] {
             app.navigationBars.firstMatch.buttons.firstMatch.tap()

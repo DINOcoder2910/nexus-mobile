@@ -275,7 +275,9 @@ struct IdeasView: View {
         if words.isEmpty { return items }
         var hit = Set<String>()
         for x in items {
-            let hay = [x.title ?? "", x.text, x.note ?? "", x.reply ?? "", Roadmap.get(x, "waits") ?? "", Roadmap.get(x, "next") ?? "", Roadmap.get(x, "owner") ?? ""].joined(separator: " ").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            // (typed and in steps: as one line it took the compiler seconds)
+            let said: [String?] = [x.title, x.text, x.note, x.reply, Roadmap.get(x, "waits"), Roadmap.get(x, "next"), Roadmap.get(x, "owner")]
+            let hay: String = said.compactMap { $0 }.joined(separator: " ").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             if words.allSatisfy({ hay.contains($0) }) { hit.insert(x.id) }
         }
         var keep = hit

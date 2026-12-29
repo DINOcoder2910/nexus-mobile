@@ -1,4 +1,4 @@
-// covers: Sources/TestLog/*.swift, Sources/Screens/ProjectPart.swift, NC/TestLog.swift
+// covers: Sources/TestLog/*.swift, Sources/Screens/{ProjectPart,ProjectPage}.swift, NC/TestLog.swift
 import XCTest
 import UIKit
 
@@ -29,8 +29,8 @@ class TestLogTests: XCTestCase {
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
 
-    /// The project's page: the one scroll view that holds where the project stands.
-    var page: XCUIElement { app.scrollViews.containing(NSPredicate(format: "identifier == %@", "project-standing")).firstMatch }
+    /// The project's Tests tab.
+    var page: XCUIElement { app.scrollViews.containing(NSPredicate(format: "identifier == %@", "project-tests")).firstMatch }
 
     /// Drags the page, through the middle of what shows of it, until `e` is well inside the screen.
     func bring(_ e: XCUIElement) {
@@ -85,6 +85,9 @@ class TestLogTests: XCTestCase {
             row.tap()
         }
         XCTAssertTrue(el("project-standing").waitForExistence(timeout: 15), "the project's page")
+        // (a core without the test log has no Tests tab)
+        let tests = app.buttons["Tests"].firstMatch
+        if tests.waitForExistence(timeout: 12) { tests.tap() }
     }
 
     func waitLabel(_ e: XCUIElement, _ words: String, _ why: String) {

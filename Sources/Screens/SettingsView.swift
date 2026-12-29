@@ -2,38 +2,34 @@ import SwiftUI
 import UniformTypeIdentifiers
 import NexusCore
 
-/// Settings (Dec 23 2026, the laptop's "calmest screen"): it opens on what needs him, each with the one press that fixes it, or one
-/// line when all is well. Under it the sections in a few named groups: on a wide iPad a list with the chosen section beside it, on the
-/// iPhone and in a narrow window rows that each open a page. The rules are NexusCore's SettingsNeeds and SettingsGroups.
+/// Settings (Dec 28 2026, the laptop's layout): on a wide iPad a list with what is open beside it, on the iPhone and in a narrow window
+/// rows that each open a page. The list's first row is Needs you, only while something does, and Settings opens on it then; it has each
+/// thing with the one press that fixes it. The rules are NexusCore's SettingsNeeds and SettingsGroups.
+/// (Not Panes: its side is the narrow column and a page on a narrow iPad pushed by state; here the open section is the wide one.)
 struct SettingsView: View {
     @Environment(NexusStore.self) private var store
-    @Environment(SyncService.self) private var sync
-    @Environment(CalendarStore.self) private var cal
-    @Environment(ReminderCenter.self) private var reminders
     @Environment(\.horizontalSizeClass) private var size
+    @Environment(\.space) private var space
     @State private var find = ""
-    /// the section beside the list (wide only; nil: the first that needs him)
+    /// what is open beside the list (wide only; nil: not settled yet, see `start`)
     @State private var chosen: String?
     @State private var width: CGFloat?
     /// counted once the screen is up: comparing every key with every other takes a moment
     @State private var clashes: Int?
-
-    /// the sections that open a screen of their own
-    static let apart: Set<String> = ["smarthome", "shortcuts", "voice", "duet"]
+    private let look = SettingsLook()
 
     /// room for the list and a section side by side; never on the iPhone, nor in a narrow window or beside the sidebar held upright
     private var wide: Bool { !Device.isPhone && size == .regular && (width ?? 1000) >= 680 }
 
     var body: some View {
-        let facts = SettingsFacts.now(store: store, sync: sync, calendar: cal, reminders: reminders, clashes: clashes)
+        let facts = look.facts(clashes: clashes)
         let needs = SettingsNeeds.needs(facts, now: Date())
         let marks = SettingsNeeds.marks(facts, needs: needs)
-        let line = SettingsNeeds.line(facts, needs: needs)
         Group {
             if wide {
-                beside(needs, marks, line)
+                beside(needs, marks, SettingsNeeds.line(facts, needs: needs))
             } else if find.isEmpty {
-                pages(needs, marks, line)
+                pages(needs, marks)
             } else {
                 SettingsForm(keys: foundKeys)
             }
@@ -50,7 +46,10 @@ struct SettingsView: View {
         .task {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
-            clashes = ShortcutConflicts.errorCount(ShortcutConflicts.compute(ShortcutCenter.shared.ipad))
+            let n = ShortcutConflicts.errorCount(ShortcutConflicts.compute(ShortcutCenter.shared.ipad))
+            clashes = n
+            // what is open stays put from here on, also when its need is met or another comes
+            if chosen == nil { chosen = SettingsGroups.start(SettingsNeeds.needs(look.facts(clashes: n), now: Date())) }
         }
     }
 
@@ -63,41 +62,39 @@ struct SettingsView: View {
     /// every section the words find, together
     private var foundKeys: Set<String> { Set(SettingsFind.found(find).map(\.key)) }
 
-    /// the iPad: what needs him across the top, the list, and the section beside it
+    /// the iPad: the list, and what is open beside it
     private func beside(_ needs: [SettingsNeeds.Need], _ marks: [String: SettingsNeeds.Mark], _ line: String) -> some View {
-        let open: String = chosen ?? SettingsGroups.start(needs, apart: Self.apart)
-        return VStack(spacing: 0) {
-            if find.isEmpty {
-                SettingsHead(needs: needs, line: line, most: 3, wide: true) { chosen = $0 }
-                    .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 8)
-            }
-            HStack(spacing: 0) {
-                ScrollView {
-                    SettingsList(groups: SettingsGroups.found(find), marks: marks, open: find.isEmpty ? open : nil) { key in
-                        // (a section picked while finding: that one alone)
-                        find = ""
-                        chosen = key
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+        let open: String = chosen ?? SettingsGroups.start(needs)
+        return HStack(spacing: 0) {
+            ScrollView {
+                SettingsList(groups: SettingsGroups.found(find), marks: marks, needs: find.isEmpty ? needs.count : 0, open: find.isEmpty ? open : nil) { key in
+                    // (a section picked while finding: that one alone)
+                    find = ""
+                    chosen = key
                 }
-                .accessibilityIdentifier("settings-parts")
-                .frame(width: 272)
-                SettingsForm(keys: find.isEmpty ? [open] : foundKeys)
-                    .id(find.isEmpty ? open : "found")
+                .padding(.horizontal, 12).padding(.vertical, space.partGap / 2)
             }
+            .accessibilityIdentifier("settings-parts")
+            .frame(width: 272)
+            PanesLine()
+            Group {
+                if !find.isEmpty {
+                    SettingsForm(keys: foundKeys)
+                } else if open == SettingsGroups.needsYou {
+                    SettingsNeedsList(needs: needs, line: line, wide: true) { chosen = $0 }
+                } else {
+                    SettingsForm(section: open).id(open)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // (the section stays put when its need is met)
-        .onAppear { if chosen == nil { chosen = open } }
     }
 
-    /// the iPhone and a narrow window: what needs him, then the groups' rows
-    private func pages(_ needs: [SettingsNeeds.Need], _ marks: [String: SettingsNeeds.Mark], _ line: String) -> some View {
+    /// the iPhone and a narrow window: Needs you, then the groups' rows
+    private func pages(_ needs: [SettingsNeeds.Need], _ marks: [String: SettingsNeeds.Mark]) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                SettingsHead(needs: needs, line: line, most: 4, wide: false) { _ in }
-                SettingsList(groups: SettingsGroups.all, marks: marks, open: nil, pick: nil)
-            }
-            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 24)
+            SettingsList(groups: SettingsGroups.all, marks: marks, needs: needs.count, clashes: clashes, open: nil, pick: nil)
+                .padding(.horizontal, space.colPad).padding(.top, 12).padding(.bottom, 24)
         }
         .accessibilityIdentifier("settings-parts")
     }
@@ -108,22 +105,33 @@ struct SettingsPage: View {
     let key: String
 
     var body: some View {
-        SettingsForm(keys: [key])
+        SettingsForm(section: key)
             .navigationTitle(SettingsFind.name(of: key))
             .navigationBarTitleDisplayMode(.inline)
-            .titleOnScroll(SettingsFind.name(of: key), on: !Self.otherHead.contains(key))
+            .titleOnScroll(SettingsFind.name(of: key))
     }
-
-    /// pages whose first heading isn't the page's own name, so the bar says it from the start
-    private static let otherHead: Set<String> = ["live", "share", "folder"]
 }
 
-/// Sections' settings on the page itself: words left, control right, a line between.
+/// Settings on the page itself (a kit Form, so 860 points wide at most): one section under its name (`section:`), or several together, each with its own heading (`keys:`).
 struct SettingsForm: View {
-    let keys: Set<String>
+    private let keys: Set<String>
+    private let titled: String?
+
+    init(keys: Set<String>) { self.keys = keys; titled = nil }
+    init(section: String) { keys = [section]; titled = section }
 
     var body: some View {
-        Form { SettingsSections(keys: keys).listRowBackground(Kit.page) }
+        Form {
+            if let titled {
+                Section {
+                    SettingsTitle(name: SettingsFind.name(of: titled), about: SettingsGroups.about(titled, device: Device.name))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            }
+            SettingsSections(keys: keys).listRowBackground(Kit.page)
+        }
+        .environment(\.settingsTitled, titled)
     }
 }
 
@@ -235,7 +243,7 @@ struct FolderSettings: View {
             }
             if let why = s.readOnlyReason { Label(why, systemImage: "lock").foregroundStyle(.secondary) }
             Button("Read the folder again") { store.reload() }
-        } header: { Text("Data folder") } footer: {
+        } header: { SettingsHeading("Data folder", key: "folder") } footer: {
             Text("Nexus on the \(Device.name) works on the same plain files as on the laptop. Every change is a small edit to one tasks.yaml, so the laptop sees exactly what changed.")
         }
         Section {
@@ -262,7 +270,7 @@ struct AboutSettings: View {
     @AppStorage(Days.dayStartKey) private var dayStart = 4
 
     var body: some View {
-        Section("About") {
+        Section {
             LabeledContent("Version", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?")
             // the sideloaded install's last day (Sources/Common/ThisInstall.swift)
             InstallUntilRow()
@@ -277,7 +285,7 @@ struct AboutSettings: View {
             .accessibilityIdentifier("settings-day-start")
             NavigationLink { PartsGallery() } label: { Label("Parts", systemImage: "square.on.circle") }
                 .accessibilityIdentifier("settings-parts")
-        }
+        } header: { SettingsHeading("About", key: "about") }
     }
 }
 
@@ -317,7 +325,7 @@ struct NotesSettings: View {
     var body: some View {
         Section {
             Toggle("Rich-text editor", isOn: $rich)
-        } header: { Text("Notes") } footer: {
+        } header: { SettingsHeading("Notes", key: "notes") } footer: {
             Text(rich ? "Blocks open in the laptop's editor: formatting shows as you type, and each block keeps the same file as on the laptop and in Google Docs."
                  : "Blocks open in the \(Device.name)'s earlier editor. The files stay the same either way.")
         }

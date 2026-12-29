@@ -56,14 +56,47 @@ private struct WordsThenChips: Layout {
 ///   - with a pointer, on hover: the timer, add a step, ⋯
 ///   - on the iPad the chips stand right after the words where both fit; else, and on the iPhone, under them
 ///   - sizes: row (Today, Tasks' list, a subject), card (Tasks' cards), lane (a Planner day)
+///   - `calm` (the redrawn screens, Dec 28 2026): the words, the one fact (NexusCore TaskFact), and where and how long quietly, each
+///     in its own column in a wide list, else on one line under the words; the rest is in its menu and in the opened task
 struct TaskRow: View {
     enum Size { case row, card, lane }
     enum Swipes { case drag, none }
     /// a chip of the place's own before the rest (a slipped task's "was due thu")
     struct Note { var text: String; var tone: Color = Kit.faint }
 
+    /// The calm row (the laptop's `cols`).
+    struct Calm {
+        /// the list says the day already; the wait is what the list is about
+        var byDay = false
+        var waits = false
+        /// the list has room for columns (`Calm.columns`); else, and on the iPhone, the fact stands under the words
+        var wide = false
+        /// a wide list has a column of times before the rings (Today)
+        var timed = false
+        /// it is the one open beside the list
+        var picked = false
+        /// the air at its sides, where not the column's own (`space.colPad`)
+        var inset: CGFloat? = nil
+        /// before it opens: its list takes the opened task (NexusStore.takeTaskColumn)
+        var opening: (() -> Void)? = nil
+
+        /// from this width of list on
+        static let columns: CGFloat = 700
+        /// how wide the column of times is
+        static let times: CGFloat = 88
+    }
+    /// When a calm row is on today: before its ring in a wide list, else the first of the words under it. `take`: Claude suggests it,
+    /// and this gives it that time.
+    struct When { var text: String; var take: (() -> Void)? = nil }
+
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
+    @Environment(\.dynamicTypeSize) private var type
+    /// the calm columns grow with the text
+    @ScaledMetric(relativeTo: .footnote) private var unit: CGFloat = 1
     let task: NexusTask
+    var calm: Calm? = nil
+    var when: When? = nil
     /// The day the row is shown on (Today, a Planner day): its time shows, a repeat is ticked for it, the menu can take it off it.
     var day: String? = nil
     var showWorkstream = true
@@ -88,6 +121,10 @@ struct TaskRow: View {
     var acts: AnyView? = nil
     /// what always shows at the right (Today's time)
     var after: AnyView? = nil
+    /// in place of its chips (the Inbox's quiet line)
+    var under: AnyView? = nil
+    /// the place's own lines at the end of the held row's menu
+    var menuMore: AnyView? = nil
     /// under the row (its steps, opened in place)
     var below: AnyView? = nil
     /// "3/5": opens its steps under the row (Tasks); else it opens the task
@@ -132,6 +169,7 @@ struct TaskRow: View {
             if inline {
                 TaskDetailView(taskId: task.id, onClose: { withAnimation(Kit.spring) { store.inlineTaskId = nil } }, place: .inline)
                     .padding(.top, 2)
+                    .padding(.horizontal, calm != nil && size == .row ? sides : 0)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -150,7 +188,7 @@ struct TaskRow: View {
     private var line: some View {
         let color = store.color(task)
         Group {
-            switch size {
+            if let calm { calmLine(calm) } else { switch size {
             case .card:
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .top, spacing: 10) {
@@ -197,14 +235,18 @@ struct TaskRow: View {
             case .row:
                 HStack(alignment: .top, spacing: 10) {
                     ring
-                    if Device.isPhone {
+                    if Device.isPhone || under != nil {
                         VStack(alignment: .leading, spacing: 4) {
                             words(size: compact ? 14 : 15.5, weight: .regular, lines: compact ? 2 : 3)
-                            chipRow
+                            if let under { under } else { chipRow }
                             // (beside the words they left the iPhone's title half the row)
-                            if let acts { acts.padding(.top, 2) }
+                            if let acts, Device.isPhone { acts.padding(.top, 2) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        if !Device.isPhone {
+                            if let acts { acts.padding(.top, 1) }
+                            hoverActs
+                        }
                     } else {
                         WordsThenChips(gap: 4) {
                             words(size: compact ? 14 : 15.5, weight: .regular, lines: compact ? 2 : 3)
@@ -219,13 +261,17 @@ struct TaskRow: View {
                 .padding(.vertical, compact ? 2 : 4)
                 // one line is still a whole finger tall (a step's words alone stay as close as they were)
                 .frame(minHeight: Device.isPhone || (compact && !hasChips) ? nil : 44)
-            }
+            } }
         }
         .opacity(task.isDone(on: day ?? store.today) && size != .row ? 0.55 : 1)
         .contentShape(Rectangle())
         .onTapGesture { tap() }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
-        .modifier(HoldMenu(on: menu) { TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }, hours: hours) })
+        .modifier(HoldMenu(on: menu) {
+            TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }, hours: hours,
+                     says: calm == nil ? nil : unsaid, stepsOpen: stepsOpen, steps: calm == nil ? nil : onSteps, addStep: calm == nil ? nil : onAddStep)
+            if let menuMore { menuMore }
+        })
         .draggable(task.id) {
             HStack(spacing: 7) { SubjectDot(color: color); Text(task.text).font(.nx(.subheadline, .medium)) }
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -233,6 +279,177 @@ struct TaskRow: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(testId ?? "")
+    }
+
+    // MARK: the calm row
+
+    private var sides: CGFloat { calm?.inset ?? space.colPad }
+
+    @ViewBuilder
+    private func calmLine(_ c: Calm) -> some View {
+        let fact = calmFact(c)
+        if size == .card {
+            calmCard(c, fact)
+        } else if c.wide && !type.isAccessibilitySize {
+            HStack(spacing: 0) {
+                if c.timed { calmTime.frame(width: Calm.times * unit, alignment: .leading) }
+                calmRing.padding(.trailing, FramedLine.gap)
+                HStack(spacing: 10) { words(size: 15.5, weight: .regular, lines: 2); running }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .trailing) { hoverActs }
+                if let acts { acts.padding(.leading, 10) }
+                HStack(spacing: 0) { if let note { calmNote(note) } else if let fact { calmChip(fact, presses: true) } }
+                    .frame(width: 148 * unit, alignment: .trailing)
+                calmPlace(presses: true)
+                    .frame(width: 196 * unit, alignment: .trailing)
+                if let after { after.padding(.leading, 14) }
+            }
+            .frame(minHeight: space.row)
+            .modifier(CalmSides(sides: sides, picked: c.picked))
+        } else {
+            let under = note != nil || fact != nil || when != nil
+            HStack(spacing: 0) {
+                calmRing.padding(.trailing, FramedLine.gap)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 10) { words(size: 15.5, weight: .regular, lines: type.isAccessibilitySize ? 4 : 2); running }
+                        .accessibilityHint(under ? "" : store.workstreamName(task))
+                    if under { calmFacts(fact) }
+                    if let acts { acts.padding(.top, 2) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .trailing) { hoverActs }
+                if let after { after.padding(.leading, 10) }
+            }
+            .padding(.vertical, 7)
+            .frame(minHeight: under ? space.row2 : space.row)
+            .modifier(CalmSides(sides: sides, picked: c.picked))
+        }
+    }
+
+    private func calmCard(_ c: Calm, _ fact: Fact?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: FramedLine.gap) {
+                calmRing
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) { words(size: 16, weight: .medium, lines: 3); running }
+                    calmFacts(fact)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .topTrailing) { hoverActs }
+            }
+            if let below { below }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: space.row2, alignment: .topLeading)
+        .background(c.picked ? Kit.selected : Kit.page, in: RoundedRectangle(cornerRadius: Kit.menuRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Kit.menuRadius, style: .continuous).strokeBorder(Kit.line))
+    }
+
+    /// a suggested one takes its time with a press
+    @ViewBuilder
+    private var calmTime: some View {
+        if let when {
+            if let take = when.take {
+                Button(action: take) { calmWhen(when).frame(minHeight: space.tap).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Suggested: \(when.text)")
+                    .accessibilityHint("Gives it this time")
+                    .accessibilityIdentifier("row-suggested")
+            } else {
+                calmWhen(when)
+            }
+        }
+    }
+
+    private func calmWhen(_ w: When) -> some View {
+        HStack(spacing: 4) {
+            if w.take != nil { Image(systemName: "sparkles").font(.nx(.caption2)) }
+            Text(w.text).font(.nx(.footnote, .medium)).monospacedDigit().lineLimit(1)
+        }
+        .fixedSize()
+        .foregroundStyle(w.take == nil ? Kit.ink : Theme.claude)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("row-time")
+    }
+
+    private var calmRing: some View {
+        TickRing(task: task, day: day, size: 21, onTick: onTick, testId: tickId, reach: max(tickReach, (space.tap - 21) / 2))
+            .frame(width: FramedLine.mark)
+    }
+
+    private func calmFact(_ c: Calm) -> Fact? {
+        guard let f = TaskFact.of(task, today: store.today, byDay: c.byDay || day != nil, waits: c.waits, doneLens: doneLens) else { return nil }
+        // (they answered: that is what there is to know about the wait, and it says more than a deadline that is still far off)
+        if f.kind == .wait || f.tone == .quiet, let r = WaitReplies.shared.byTask[task.id] { return Fact(kind: .replied, text: "\(r.from) replied", fg: Theme.accent) }
+        let tone: Color = switch f.tone { case .late: Theme.late; case .near: Theme.soon; case .wait: Theme.claude; case .quiet: Kit.muted }
+        return Fact(kind: Fact.Kind(rawValue: f.kind.rawValue) ?? .done, text: f.text, fg: tone)
+    }
+
+    /// a running timer, and open steps (which fold here)
+    @ViewBuilder
+    private var running: some View {
+        ForEach(facts().filter { $0.kind == .timer || ($0.kind == .steps && stepsOpen && onSteps != nil) }) { chip($0) }
+    }
+
+    /// what the row leaves out, for its menu
+    private var unsaid: String {
+        let said = calmFact(calm ?? Calm())
+        let tracked = TimeTracker.shared.entries.isEmpty ? 0 : TimeTracker.shared.seconds(task.id, in: store.snapshot)
+        return facts().compactMap { f -> String? in
+            switch f.kind {
+            case .steps: return "\(f.text) steps"
+            case .est: return tracked >= 60 ? "\(f.text) tracked" : nil
+            case .plan: return said?.kind == .plan ? nil : "planned \(f.text)"
+            case .due, .wait: return said?.kind == f.kind ? nil : f.text
+            case .every, .tag, .by: return f.text
+            default: return nil
+            }
+        }.joined(separator: " · ")
+    }
+
+    private func calmNote(_ n: Note) -> some View {
+        Text(n.text).font(.nx(.footnote)).foregroundStyle(n.tone).lineLimit(1).accessibilityIdentifier("tl-note")
+    }
+
+    /// under the words: the fact, then where and how long
+    private func calmFacts(_ fact: Fact?) -> some View {
+        let said = note != nil || fact != nil
+        return HStack(spacing: 5) {
+            if let when { calmWhen(when).layoutPriority(1) }
+            if when != nil && said { calmDot }
+            if let note { calmNote(note).layoutPriority(1) } else if let fact { calmChip(fact, presses: false).layoutPriority(1) }
+            if said || when != nil, showWorkstream || TodayPlan.minutes(task) > 0 { calmDot }
+            // (a time and a deadline are enough on one line: how long is in The day and in the task)
+            calmPlace(presses: false, long: !(said && when != nil && showWorkstream))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tl-chips")
+    }
+
+    private var calmDot: some View { Text("·").font(.nx(.footnote)).foregroundStyle(Kit.faint).accessibilityHidden(true) }
+
+    /// "Chemistry HL · 45m"
+    private func calmPlace(presses: Bool, long shown: Bool = true) -> some View {
+        let long = shown ? TodayPlan.minutes(task) : 0
+        return HStack(spacing: 5) {
+            if showWorkstream { calmChip(Fact(kind: .ws, text: store.workstreamName(task)), presses: presses) }
+            if showWorkstream && long > 0 { calmDot }
+            if long > 0 { calmChip(Fact(kind: .est, text: TimeWords.dur(long)), presses: presses).fixedSize() }
+        }
+    }
+
+    /// a fact's words; in a column a press changes it (under the words it would be too low to press, and the row opens)
+    @ViewBuilder
+    private func calmChip(_ f: Fact, presses: Bool) -> some View {
+        let label = Text(f.text).font(.nx(.footnote)).monospacedDigit().foregroundStyle(f.fg).lineLimit(1)
+        if presses, live, [.ws, .plan, .est, .due, .wait].contains(f.kind) {
+            Menu { picker(f.kind) } label: { label.frame(minHeight: space.tap).contentShape(Rectangle()) }
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("tl-chip-\(f.kind.rawValue)")
+        } else {
+            label.accessibilityIdentifier("tl-chip-\(f.kind.rawValue)")
+        }
     }
 
     private var ring: some View {
@@ -267,6 +484,7 @@ struct TaskRow: View {
 
     private func tap() {
         if let onTap { onTap(); return }
+        calm?.opening?()
         store.openFromRow(task)
     }
 
@@ -549,6 +767,7 @@ struct TaskRow: View {
                 if !task.done && !TimeTracker.shared.isRunning(task.id) {
                     iconButton("play.fill", "Start a timer", "tl-start") { TimeTracker.shared.toggle(task, store: store) }
                 }
+                if calm != nil, !stepsOpen, onSteps != nil, let steps = facts().first(where: { $0.kind == .steps }) { chip(steps) }
                 if !task.done && size == .card && !stepButtonShows { stepButton }
                 iconButton("ellipsis", "More", "tl-more") { more = true }
             }
@@ -558,7 +777,7 @@ struct TaskRow: View {
     }
 
     /// touch has no hover: a card keeps its add-a-step button
-    private var stepButtonShows: Bool { size == .card && live && !task.done && onAddStep != nil }
+    private var stepButtonShows: Bool { calm == nil && size == .card && live && !task.done && onAddStep != nil }
 
     private var stepButton: some View {
         iconButton("checklist", "Add a subtask", "card-addsub") { if let onAddStep { withAnimation(Kit.snap) { onAddStep() } } else { tap() } }
@@ -626,6 +845,35 @@ struct TaskRow: View {
     }
 }
 
+/// A calm row's sides, and its light while it is open beside the list.
+private struct CalmSides: ViewModifier {
+    let sides: CGFloat
+    let picked: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, sides)
+            .background {
+                RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous).fill(picked ? Kit.selected : .clear)
+                    .padding(.horizontal, max(0, sides - 10))
+            }
+            .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+}
+
+/// The hairline between two calm rows: it starts at their words.
+struct CalmHairline: View {
+    @Environment(\.space) private var space
+    @ScaledMetric(relativeTo: .footnote) private var unit: CGFloat = 1
+    /// after a column of times
+    var timed = false
+
+    var body: some View {
+        Rectangle().fill(Kit.line).frame(height: 1)
+            .padding(.leading, space.colPad + (timed ? TaskRow.Calm.times * unit : 0) + FramedLine.mark + FramedLine.gap).padding(.trailing, space.colPad)
+    }
+}
+
 /// A held row's menu, or none.
 struct HoldMenu<M: View>: ViewModifier {
     let on: Bool
@@ -689,6 +937,11 @@ struct TaskMenu: View {
     var hours: [Int] = []
     /// The menu stands in a sheet (the one box): closes it, then does what opens a page or a sheet of its own.
     var leaving: ((@escaping @MainActor () -> Void) -> Void)? = nil
+    /// what a calm row leaves out: said over the menu; and its steps opened under it, one added there
+    var says: String? = nil
+    var stepsOpen = false
+    var steps: (() -> Void)? = nil
+    var addStep: (() -> Void)? = nil
 
     private func out(_ f: @escaping @MainActor () -> Void) { if let leaving { leaving(f) } else { f() } }
 
@@ -700,7 +953,13 @@ struct TaskMenu: View {
 
     var body: some View {
         let today = store.today
-        Button { out { store.open(task) } } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        Section {
+            Button { out { store.open(task) } } label: { Label("Open", systemImage: "arrow.up.right.square") }
+            if let steps, store.planning.progress(task) != nil {
+                Button { withAnimation(Kit.spring) { steps() } } label: { Label(stepsOpen ? "Hide the steps" : "Show the steps", systemImage: "checklist") }
+                    .accessibilityIdentifier("tl-menu-steps")
+            }
+        } header: { if let says, !says.isEmpty { Text(says) } }
         if store.canEdit(task) {
             let doneThen = task.isDone(on: day ?? today)
             Button { store.toggleDone(task, on: day) } label: { Label(doneThen ? "Not done" : "Done", systemImage: doneThen ? "circle" : "checkmark.circle") }
@@ -722,7 +981,7 @@ struct TaskMenu: View {
             }
             Button { store.setKey(task, !task.key) } label: { Label(task.key ? "Not a key date" : "Key date ★", systemImage: task.key ? "star.slash" : "star") }
             if let waiting { Button(action: waiting) { Label("Waiting on…", systemImage: "hourglass") } }
-            Button { out { store.capture = .init(workstream: task.workstream, parent: task.id) } } label: { Label("Add a subtask", systemImage: "plus") }
+            Button { if let addStep { withAnimation(Kit.snap) { addStep() } } else { out { store.capture = .init(workstream: task.workstream, parent: task.id) } } } label: { Label("Add a subtask", systemImage: "plus") }
             Button { store.setSomeday(task, !task.ownSomeday) } label: { Label(task.ownSomeday ? "Back from Someday" : "Someday", systemImage: "moon.zzz") }
             Menu {
                 Button { store.moveTask(task, to: nil) } label: { Text("Inbox") }

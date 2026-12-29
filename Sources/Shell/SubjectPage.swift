@@ -10,6 +10,7 @@ struct SubjectPage: View {
     let go: (Screen) -> Void
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
+    @Environment(\.space) private var space
     @Environment(\.selectScreen) private var selectScreen
     /// the tab this page is in, whose Browser page Sites opens (the iPad's tabs; nil on the iPhone)
     @Environment(\.browserTab) private var browserTab
@@ -29,7 +30,13 @@ struct SubjectPage: View {
     /// an IA's Add feedback, open
     @State private var iaSheet: IASheetStart?
 
-    enum Tab: String, Hashable { case overview, tasks, notebooks, study, grades, files }
+    /// a side project's page: how many tests it has (nil: not read, or a core without them), and whether it has a page in the Workshop
+    @State private var trials: Int?
+    @State private var hasBuild = false
+    @State private var projectModel = ProjectPageModel()
+
+    /// (Tests and Queries are a side project's, each once it has something)
+    enum Tab: String, Hashable { case overview, tasks, tests, queries, notebooks, study, grades, files }
 
     /// A tab he turned off for this subject (nexus.yaml `sidebar: tabs:`, the laptop's right-click on a tab); Overview never is.
     static func isOff(_ subject: String, _ t: Tab) -> Bool {
@@ -48,7 +55,16 @@ struct SubjectPage: View {
 
     private func tabs(_ w: Workstream) -> [(Tab, String)] {
         // a class's first part is its Home (Study first, then what its teachers sent and its Drive), as on the laptop (Dec 9 2026)
-        var t: [(Tab, String)] = [(.overview, w.kind == "class" ? "Home" : "Overview"), (.tasks, "Tasks"), (.notebooks, "Notebooks")]
+        var t: [(Tab, String)] = [(.overview, w.kind == "class" ? "Home" : "Overview")]
+        if isProject(w) {
+            let n = store.planning.openCount(w.id)
+            t.append((.tasks, n > 0 ? "Tasks \(n)" : "Tasks"))
+            if (trials ?? 0) > 0 || tab.wrappedValue == .tests { t.append((.tests, "Tests")) }
+            if QueriesModel.shared.shows(w.id) || tab.wrappedValue == .queries { t.append((.queries, "Queries")) }
+        } else {
+            t.append((.tasks, "Tasks"))
+        }
+        t.append((.notebooks, "Notebooks"))
         if lib.study(w.id) != nil { t.append((.study, "Study")) }
         if Grades.has(store, w) { t.append((.grades, "Grades")) }
         t.append((.files, "Files"))
@@ -56,16 +72,25 @@ struct SubjectPage: View {
         return t.filter { $0.0 == now || !Self.isOff(w.id, $0.0) }
     }
 
+    /// a side project: its own head and its own overview (ProjectPage), as on the laptop (Dec 28 2026)
+    private func isProject(_ w: Workstream) -> Bool { w.kind == "project" && IA.kind(w) == nil }
+
     @ViewBuilder
     private func page(_ w: Workstream) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            header(w)
-                .padding(.horizontal, size == .regular ? 28 : 16)
-                .padding(.top, 4)
+            if isProject(w) {
+                projectHead(w)
+            } else {
+                header(w)
+                    .padding(.horizontal, size == .regular ? 28 : 16)
+                    .padding(.top, 4)
+            }
             Group {
                 switch tab.wrappedValue {
-                case .overview: if IA.kind(w) != nil { iaOverview(w) } else { overview(w) }
+                case .overview: if IA.kind(w) != nil { iaOverview(w) } else if isProject(w) { projectPage(w) } else { overview(w) }
                 case .tasks: WorkstreamView(workstreamId: w.id, inPage: true)
+                case .tests: projectTab("project-tests") { TestLogSection(workstream: w) }
+                case .queries: projectTab("project-queries") { QueriesCard(project: w.id) }
                 case .notebooks: notebooksTab(w)
                 case .study: StudyPage(workstreamId: w.id)
                 case .grades: GradesView(workstreamId: w.id)
@@ -81,6 +106,7 @@ struct SubjectPage: View {
         .titleOnPage()
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                if isProject(w) { projectBar(w) }
                 Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: { Label("Task", systemImage: "plus") }
                     .disabled(store.snapshot.readOnlyReason != nil)
                 // the subject's Learn course, all its lessons, from any part of its page (it was Study › its shelf › Learn the course)
@@ -98,7 +124,12 @@ struct SubjectPage: View {
                 }
                 if IA.kind(w) != nil { IAAddButton { iaSheet = IASheetStart(workstream: w.id) } }
                 // the workstream's menu (the laptop's ⋯ on a subject page)
-                Menu { WorkstreamMenu(workstream: w, actions: wsActions) } label: { Label("Workstream", systemImage: "ellipsis.circle") }
+                Menu {
+                    WorkstreamMenu(workstream: w, actions: wsActions)
+                    if isProject(w) && trials == 0 && store.snapshot.readOnlyReason == nil {
+                        Button { withAnimation(Kit.spring) { tab.wrappedValue = .tests } } label: { Label("Start a test log", systemImage: "chart.bar") }
+                    }
+                } label: { Label("Workstream", systemImage: "ellipsis.circle") }
                     .accessibilityIdentifier("ws-menu")
             }
         }
@@ -115,6 +146,99 @@ struct SubjectPage: View {
         .task(id: "\(w.id)|\(store.snapshot.loadedAt)") {
             let o = await CourseraCalls.outline(w.id, folder: store.folder)
             if !Task.isCancelled, coursera != o { coursera = o }
+        }
+        .task(id: "\(w.id)|\(store.snapshot.loadedAt)|\(tab.wrappedValue.rawValue)") { if isProject(w) { await readProject(w) } }
+        // (Queries is a tab once there is something in it: asked here, on the page that is always there)
+        .task(id: w.id) { if isProject(w) { await QueriesModel.shared.watch(w.id) } }
+    }
+
+    // MARK: a side project
+
+    private func readProject(_ w: Workstream) async {
+        let folder = store.folder, id = w.id
+        hasBuild = FileManager.default.fileExists(atPath: folder.appendingPathComponent(w.folder + "/build/build.yaml").path)
+        let n = await Task.detached(priority: .utility) { () -> Int? in
+            guard let v = try? SharedBackend.shared.call("trials", [("id", .string(id))], folder: folder) else { return nil }
+            return TestLog.summaries(v)?.count
+        }.value
+        // projLog with no project refuses without writing; a core older than the laptop's doesn't know it
+        let can = await Task.detached(priority: .utility) { SharedBackend.shared.knows("projLog", folder: folder) }.value
+        guard !Task.isCancelled else { return }
+        trials = n
+        projectModel.canLog = can
+    }
+
+    /// One row: its dot, its name and the parts; under the name where they don't fit beside it.
+    private func projectHead(_ w: Workstream) -> some View {
+        let name = HStack(spacing: 10) {
+            Circle().fill(store.color(workstream: w.id)).frame(width: 10, height: 10)
+            Text(w.name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            if w.parked { Chip(text: "Parked", icon: "pause.circle", strong: true) }
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 18) {
+                name.fixedSize()
+                KitSwitch(items: tabs(w), selection: tab, tall: true).fixedSize()
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                name
+                ScrollViewReader { reader in
+                    ScrollView(.horizontal, showsIndicators: false) { KitSwitch(items: tabs(w), selection: tab, tall: true) }
+                        .onAppear { reader.scrollTo(tab.wrappedValue) }
+                        .onChange(of: tab.wrappedValue) { _, now in withAnimation(Kit.spring) { reader.scrollTo(now) } }
+                }
+            }
+        }
+        .padding(.horizontal, space.colPad)
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+    }
+
+    @ViewBuilder
+    private func projectBar(_ w: Workstream) -> some View {
+        if hasBuild {
+            Button { go(.workshop(w.id)) } label: {
+                if Device.isPhone { Label("Workshop", systemImage: "cube") } else { Label("Workshop", systemImage: "cube").labelStyle(.titleAndIcon) }
+            }
+            .accessibilityIdentifier("project-workshop")
+        }
+        if projectModel.canLog && store.snapshot.readOnlyReason == nil {
+            Button {
+                withAnimation(Kit.spring) { tab.wrappedValue = .overview }
+                projectModel.writeStep = true
+            } label: {
+                if Device.isPhone { Label("Log a step", systemImage: "square.and.pencil") } else { Text("Log a step") }
+            }
+            .buttonStyle(.kitPrimary)
+            .accessibilityIdentifier("project-log-step")
+        }
+    }
+
+    private func projectTab(_ id: String, @ViewBuilder _ content: () -> some View) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: space.partGap) { content() }
+                .frame(maxWidth: 900, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, space.colPad)
+                .padding(.top, 8)
+                .padding(.bottom, Device.isPhone ? 90 : 64)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(id)
+        }
+    }
+
+    private func projectPage(_ w: Workstream) -> some View {
+        ProjectPage(workstream: w, model: projectModel, actions: wsActions, open: { t in withAnimation(Kit.spring) { tab.wrappedValue = t } }, lead: { clientRow(w) }) {
+            // what the overview of every subject shows, each only when there is something
+            courseraPart(w)
+            studyCard(w)
+            spanishCard(w)
+            PageSources(name: w.name, go: go)
+            if !notebooks.isEmpty { notebooksCard(w) }
+            filesCard(w)
+            sitesCard(w)
         }
     }
 
@@ -162,6 +286,30 @@ struct SubjectPage: View {
 
     // MARK: Overview
 
+    /// a client's project: the row back to the client, in Clients' own columns on the iPad, on top of this page on the iPhone
+    @ViewBuilder private func clientRow(_ w: Workstream) -> some View {
+        if let c = ClientProject.client(of: w, among: ClientsLibrary.shared.clients, in: store.snapshot) {
+            Button {
+                if size == .regular { ClientsLibrary.shared.ask = .overview(client: c.id); go(.clients) } else { go(.client(c.id)) }
+            } label: {
+                HStack(spacing: 12) {
+                    ClientTile(client: c)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.name).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
+                        Text("Its people, requests and updates").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("subject-client")
+        }
+    }
+
     private func overview(_ w: Workstream) -> some View {
         ScrollView {
             if w.kind == "person" {
@@ -171,6 +319,7 @@ struct SubjectPage: View {
                 // questions and messages on the right, above the notebooks and decisions (the laptop's project page does the same)
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) {
+                        clientRow(w)
                         courseraPart(w)
                         project(w, .main)
                         if w.kind == "class" { asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { asks(w); nextUp(w); studyCard(w); spanishCard(w) }
@@ -187,6 +336,7 @@ struct SubjectPage: View {
                 .padding(.bottom, 28)
             } else {
                 VStack(alignment: .leading, spacing: 22) {
+                    clientRow(w)
                     courseraPart(w)
                     project(w)
                     if w.kind == "class" {

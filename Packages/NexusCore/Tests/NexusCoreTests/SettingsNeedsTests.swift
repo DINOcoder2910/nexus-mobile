@@ -115,8 +115,31 @@ final class SettingsNeedsTests: XCTestCase {
 
     func testWhatIsOpenToStart() {
         var f = well()
-        XCTAssertEqual(SettingsGroups.start(needs(f), apart: ["shortcuts"]), "calendar")
-        f.shortcutClashes = 1; f.conflicts = 1
-        XCTAssertEqual(SettingsGroups.start(needs(f), apart: ["shortcuts"]), "sync")
+        XCTAssertEqual(SettingsGroups.start(needs(f)), "calendar")
+        f.shortcutClashes = 1
+        XCTAssertEqual(SettingsGroups.start(needs(f)), SettingsGroups.needsYou)
+        XCTAssertFalse(SettingsGroups.all.flatMap(\.keys).contains(SettingsGroups.needsYou), "a section has Needs you's key")
+    }
+
+    func testWhatAPageSaysFirst() {
+        func first(_ section: String, _ f: SettingsNeeds.Facts) -> [String] { SettingsNeeds.first(on: section, f, needs: needs(f)).map(\.id) }
+        var f = well()
+        XCTAssertEqual(first("calendar", f), [])
+        f.calendars = .refused
+        XCTAssertEqual(first("calendar", f), ["calendar"])
+        XCTAssertEqual(first("sync", f), [])
+        f.calendars = .notAsked
+        XCTAssertEqual(first("calendar", f), ["calendar"])
+        f.sync = .problem("No room"); f.conflicts = 2
+        XCTAssertEqual(first("sync", f), ["sync"], "the page lists the conflict copies itself")
+        f.sync = .held(3)
+        XCTAssertEqual(first("sync", f), [], "the page asks about held deletions itself")
+        f.hasKey = false
+        XCTAssertEqual(first("claude", f), [], "only Calendars and Sync say theirs again")
+    }
+
+    func testTheLineUnderAName() {
+        XCTAssertEqual(SettingsGroups.about("sync", device: "iPhone"), "Keeps this iPhone the same as the laptop")
+        XCTAssertNil(SettingsGroups.about("about", device: "iPad"))
     }
 }

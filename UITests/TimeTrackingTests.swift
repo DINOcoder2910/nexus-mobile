@@ -1,4 +1,4 @@
-// covers: Sources/Time/**, NC/{TimeLog,SessionTable}.swift, Sources/Calendar/PlaceTasks.swift, Sources/Common/TaskRow.swift, Sources/LiveActivity/{LiveActivities,LiveActivityViews}.swift
+// covers: Sources/Time/**, NC/{TimeLog,SessionTable}.swift, Sources/Calendar/PlaceTasks.swift, Sources/Common/{TaskRow,TaskDetailView,TaskFactLines}.swift, Sources/LiveActivity/{LiveActivities,LiveActivityViews}.swift
 import XCTest
 import UIKit
 
@@ -15,7 +15,8 @@ class TimeTrackingTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestTime"]
+        // (a folder of its own: Go anywhere's tests had ticked Q1–5 on the same Mac)
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestTime"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 5) { sample.tap() }
@@ -82,28 +83,17 @@ class TimeTrackingTests: XCTestCase {
             }
         }
 
-        // the task panel's Time section (open the running task from the timer)
+        // the opened task's clock, and its sessions under Takes (open the running task from the timer)
         _ = app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 5)
         let title = app.buttons["Q1–5"].firstMatch
         if title.exists && title.isHittable { title.tap() } else { app.staticTexts["Q1–5"].firstMatch.tap() }
         let timer = app.buttons["task-timer"].firstMatch
-        var tries = 0
-        while !(timer.exists && timer.isHittable) && tries < 12 { app.swipeUp(velocity: .slow); tries += 1 }
-        XCTAssertTrue(timer.exists, "no Time section in the task panel")
-        // bring the section up near the top of the panel so its sessions show under it; the drag starts mid-screen, since one
-        // from the section itself can start at the iPhone's bottom edge, which is the home gesture (the app went to the background)
-        if timer.isHittable {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -220)))
-        }
+        XCTAssertTrue(timer.waitForExistence(timeout: 8), "no clock on the opened task")
+        openFact("est", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["panel-est"].firstMatch.exists, "Takes has no lengths")
         sleep(1)
         shot("time-3-panel")
-        // close the panel
-        app.swipeDown(velocity: .fast)
-        sleep(1)
-        if app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap() }
-        if app.buttons["Close"].firstMatch.exists { app.buttons["Close"].firstMatch.tap() }
-        sleep(1)
+        closePanel(in: app)
 
         // the Time screen: the week, the day's sessions, by workstream
         openTimeScreen()
@@ -130,7 +120,7 @@ class TimeTrackingTests: XCTestCase {
             if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
             // the first "Q1–5" can be the running timer's card, which opens the task over the page instead: close it
             let panel = app.descendants(matching: .any)["panel-title"].firstMatch
-            if panel.exists, app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap(); sleep(1) }
+            if panel.exists { closePanel(in: app) }
         }
 
         // Resume on a session of the day: the Redox worksheet (stopped when Q1–5 started) is timed again, a new session on it;
@@ -199,6 +189,8 @@ class TimeTrackingTests: XCTestCase {
         let studyToggle = app.buttons["time-study-toggle"].firstMatch
         XCTAssertTrue(waitLabel(studyToggle, "Turn Study off"), "Study isn't on with the timer: \(studyState.label)")
         XCTAssertTrue(studyState.label.contains("Study is on"), "the row: \(studyState.label)")
+        // (on the iPhone it stood under the running timer's pill, whose name opens the task: clear of the foot first)
+        if phone { app.bringIntoPage(studyToggle, "Time", "Turn Study off can't come clear of the timer's pill") }
         studyToggle.tap()
         XCTAssertTrue(waitLabel(studyToggle, "Turn Study on"), "Study didn't turn off: \(studyState.label)")
         shot("time-7b-study-off")

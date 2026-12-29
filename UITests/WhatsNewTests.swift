@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{WhatsNewView,G14PartsRows}.swift
+// covers: Sources/Screens/{WhatsNewView,G14PartsRows}.swift, Sources/Screens/GuideView.swift
 import XCTest
 
 /// What's new on the iPad and iPhone (Dec 9 2026): after an update the sidebar (More on the iPhone) has a What's new row with what
@@ -80,6 +80,10 @@ class WhatsNewTests: XCTestCase {
         button.tap()
         XCTAssertTrue(el("whatsnew-lede").waitForExistence(timeout: 10), "What's new didn't open from Roadmap")
         shot("whatsnew-pad-roadmap")
-        el("whatsnew-done").tap()
+        // its foot goes to How Nexus works › Features
+        let all = el("whatsnew-all")
+        for _ in 0..<40 where !(all.exists && all.isHittable) { app.collectionViews.allElementsBoundByIndex.last?.swipeUp(velocity: .fast) }
+        all.tap()
+        XCTAssertTrue(app.buttons["feat-card"].firstMatch.waitForExistence(timeout: 15), "Everything Nexus can do didn't open Features")
     }
 }

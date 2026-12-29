@@ -2,11 +2,11 @@ import Foundation
 
 /// What a client's overview says (the page its name opens), in the laptop's order and words (nexus `desktop/src/clients/Overview.tsx`).
 extension Client {
-    /// The ones who need him first (unread words or a draft), then the latest to talk, then the ones switched off.
+    /// The ones who need him first (unread words, a draft, or an install that failed), then the latest to talk, then the ones switched off.
     public var inOrder: [ClientPerson] {
         var all: [(person: ClientPerson, group: Int, at: Double, place: Int)] = []
         for (i, p) in people.enumerated() {
-            let needs: Bool = p.unread > 0 || p.drafts > 0
+            let needs: Bool = p.needsHim || p.failedInstalls > 0
             let group: Int = p.off ? 2 : needs ? 0 : 1
             let at: Double = p.last?.date?.timeIntervalSince1970 ?? 0
             all.append((person: p, group: group, at: at, place: i))

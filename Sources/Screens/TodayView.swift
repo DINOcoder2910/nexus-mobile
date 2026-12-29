@@ -1,20 +1,26 @@
 import SwiftUI
 import NexusCore
 
-/// Today, as the laptop has it (nexus `desktop/src/screens/Today.tsx`, its Dec 23 2026 design): the date and one sentence, the key
-/// dates on one line, now and next as one band (NowBandView), then at once your list beside the day's hours. What the other places
-/// want is rows under the shorter column; the finals and a look at tomorrow follow. The list is in the one day order
-/// (NexusCore DayOrder, synced in `nexus-day-order.yaml`): drag a row onto another to put it there, onto the day to give it a time,
-/// and a timed block back onto the list to take the time off. The sums are NexusCore TodayPlan's, the same as the laptop's.
-/// Wide (the iPad) the parts sit side by side; narrow (the iPhone, the iPad in a third) they stack.
+/// Today, drawn with Panes (Dec 28 2026, the laptop's Today.tsx): the bar with the date and its key dates; now and next as one band
+/// (NowBandView), the only large thing; To do today, Slipped and Also today (TodayAlso.swift) under it, then what is done, tomorrow and
+/// the finals. The day (TodayDay.swift) stands beside them, and a task he opens takes its place there; where there is no room it comes
+/// up from "The day" in the bar. The list reads by time, then in his own order (NexusCore DayOrder, synced in `nexus-day-order.yaml`):
+/// drag a row onto another to put it there, onto the day to give it a time, and a timed one back onto the list to take the time off.
+/// The sums are NexusCore TodayPlan's, the same as the laptop's.
 struct TodayView: View {
     var go: (Screen) -> Void = { _ in }
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var cal
+    @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var size
+    @ScaledMetric(relativeTo: .footnote) private var unit: CGFloat = 1
+    @State private var me = UUID()
+    @State private var panes = PanesState()
+    @State private var barWidth: CGFloat = 0
+    @State private var listWidth: CGFloat = 0
     @State private var eventSheet: EventSheet?
+    @State private var showEvents = true
     @State private var adding = ""
-    /// Today's This week fold, closed until opened
-    @State private var sometimeOpen = false
     @FocusState private var addFocused: Bool
     /// the iPhone's other Today: the day as an arc, then what's next and the list, the dates after them (DayArc.swift; off until he picks it)
     @AppStorage("todayArc") private var arc = false
@@ -23,43 +29,40 @@ struct TodayView: View {
     /// what he is working on over some days (Sources/Calendar/Stretches.swift)
     @State private var stretches = StretchBoard()
 
+    private var slim: Bool { Device.isPhone || size == .compact }
+    private var wide: Bool { !slim && listWidth >= TaskRow.Calm.columns }
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { tl in
-            GeometryReader { geo in
-                let wide = geo.size.width > 820
-                let v = day(at: tl.date)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 30) {
-                        if arc && Device.isPhone {
-                            arcPage(v)
-                        } else {
-                            head(v, wide: wide, width: min(geo.size.width, 1240) - (wide ? 64 : 32))
-                            middle(v, width: geo.size.width)
-                            bottom(v)
-                        }
-                        problems
-                    }
-                    .padding(.horizontal, wide ? 32 : 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 90)
-                    .frame(maxWidth: 1240)
-                    .frame(maxWidth: .infinity)
+            let v = day(at: tl.date)
+            VStack(spacing: 0) {
+                if !showsArc { bar(v) }
+                Panes(picked: picked, state: $panes) {
+                    page(v)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+                } side: { id in
+                    TaskDetailView(taskId: id, onClose: { store.openTaskId = nil }, place: .side)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("task-side")
+                } rest: {
+                    TodayDayColumn(v: v, eventSheet: $eventSheet, showEvents: $showEvents, sheet: panes.restHidden)
                 }
-                .refreshable { store.reload(); await AlsoUpNextLibrary.shared.load(store); await WhatChangedModel.shared.load(store) }
-                .task(id: store.today) { await DayLibrary.shared.load(store) }
-                // today's habits: read again when the folder changes (a tick on the iPhone, a timer, a new day)
-                .task(id: "habits-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await TodayHabitsLibrary.shared.load(store) }
-                // Also up next: once a day (and on pull to refresh), never on every folder change: the whole-day
-                // `today` read held the core while a write waited on it (YourDayTests.testPaperDay, train 8 run 2)
-                .task(id: "alsonext-\(store.today)") { await AlsoUpNextLibrary.shared.load(store) }
-                // Since yesterday: once a day too (Home reads it again as the folder changes; both show the one answer)
-                .task(id: "since-\(store.today)") { await WhatChangedModel.shared.load(store) }
-                // the class card's minute (ClassCard.swift): Next class turns into In class now by itself
-                .task(id: Int(tl.date.timeIntervalSince1970 / 60)) { await DayLibrary.shared.refreshSchool(store) }
             }
+            .task(id: store.today) { await DayLibrary.shared.load(store) }
+            // today's habits: read again when the folder changes (a tick on the iPhone, a timer, a new day)
+            .task(id: "habits-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await TodayHabitsLibrary.shared.load(store) }
+            // Also up next: once a day (and on pull to refresh), never on every folder change: the whole-day
+            // `today` read held the core while a write waited on it (YourDayTests.testPaperDay, train 8 run 2)
+            .task(id: "alsonext-\(store.today)") { await AlsoUpNextLibrary.shared.load(store); await QuickWinsLibrary.shared.load(store) }
+            // Since yesterday: once a day too (Home reads it again as the folder changes; both show the one answer)
+            .task(id: "since-\(store.today)") { await WhatChangedModel.shared.load(store) }
+            // the class card's minute (ClassCard.swift): Next class turns into In class now by itself
+            .task(id: Int(tl.date.timeIntervalSince1970 / 60)) { await DayLibrary.shared.refreshSchool(store) }
         }
         .background(Kit.page)
+        .modifier(TakesTaskColumn(me: me))
         .navigationTitle("Today")
+        .titleOnPage()
         .navigationBarTitleDisplayMode(.inline)
         .eventSheet($eventSheet, store: cal)
         .stretchHost(stretches, from: Days.add(store.today, -3), to: store.today)
@@ -84,6 +87,11 @@ struct TodayView: View {
         }
     }
 
+    /// the task open in this screen's own column
+    private var picked: Binding<String?> {
+        Binding(get: { store.taskInColumn(me) }, set: { if store.taskInColumn(me) != nil { store.openTaskId = $0 } })
+    }
+
     /// The day's sums at `date`: the device's calendars give the events (when Today shows them).
     private func day(at date: Date) -> TodayPlan.Day {
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)
@@ -92,7 +100,118 @@ struct TodayView: View {
         return TodayPlan.day(store.planning, now: now, events: spans)
     }
 
+    private func page(_ v: TodayPlan.Day) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: space.partGap + 4) {
+                if showsArc { arcPage(v) } else { parts(v) }
+            }
+            .padding(.top, space.colPad - 4)
+            .padding(.bottom, 90)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("today-page")
+        .refreshable {
+            store.reload()
+            await AlsoUpNextLibrary.shared.load(store)
+            await QuickWinsLibrary.shared.load(store)
+            await WhatChangedModel.shared.load(store)
+        }
+    }
+
+    @ViewBuilder
+    private func parts(_ v: TodayPlan.Day) -> some View {
+        // what waits on him, then the band: a file that can't be read, an install that stops in 2 days or less, Claude planning the day,
+        // the morning plan and the evening shutdown (Sources/Screens/YourDay.swift)
+        VStack(alignment: .leading, spacing: 12) {
+            problems
+            InstallExpiryCard()
+            if PlanWithClaude.shared.run != nil { PlanWithClaudeButton(buttonShown: false) }
+            MorningPlanCard(quiet: true)
+            ShutdownStrip()
+            NowBandView(v: v, width: listWidth - 2 * space.colPad)
+        }
+        .padding(.horizontal, space.colPad)
+        list(v)
+        SlippedCard(v: v, calm: calm, width: listWidth)
+        TodayAlsoPart(v: v, study: studyItems(), stretches: stretches, go: go)
+        if !v.done.isEmpty { done(v) }
+        Group {
+            TomorrowCard(v: v)
+            if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
+        }
+        .padding(.horizontal, space.colPad)
+    }
+
+    // MARK: the bar
+
+    /// The date, its key dates, The day where that has no column, Plan with Claude, Add (not on the iPhone, whose floating + does it) and ⋯. On the iPhone and in a slim window the
+    /// key dates are a line of their own under it.
+    private func bar(_ v: TodayPlan.Day) -> some View {
+        let named = barWidth >= 760
+        return VStack(spacing: 0) {
+            HStack(spacing: slim ? 4 : 10) {
+                Text(slim ? "\(Self.weekday(v.today, short: true)) \(Self.dayMonth(v.today, short: true))" : "\(Self.weekday(v.today)) \(Self.dayMonth(v.today))")
+                    .font(.nx(size: slim ? 26 : 20, .bold, display: true)).foregroundStyle(Kit.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .layoutPriority(1)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("today-date")
+                if slim { Spacer(minLength: 8) } else { KeyDatesBar(keys: v.keyDates, today: v.today, go: go).padding(.leading, 10) }
+                if panes.restHidden {
+                    Button { panes.showRest = true } label: { Label("The day", systemImage: "clock").lineLimit(1).fixedSize().frame(minHeight: space.tap) }
+                        .buttonStyle(KitButtonStyle(kind: .plain))
+                        .accessibilityHint("The day's hours")
+                        .accessibilityIdentifier("today-day")
+                }
+                if !Device.isPhone && store.snapshot.isDataFolder {
+                    Button { PlanWithClaude.shared.start(store, calendar: cal) } label: {
+                        let words = PlanWithClaude.shared.running ? "Planning…" : "Plan with Claude"
+                        if named { Label(words, systemImage: "sparkles") } else { Image(systemName: "sparkles").accessibilityLabel(words) }
+                    }
+                    .buttonStyle(.kitClaude).fixedSize()
+                    .disabled(PlanWithClaude.shared.running || store.snapshot.readOnlyReason != nil)
+                    .accessibilityIdentifier("plan-with-claude")
+                }
+                // (the iPhone's floating + does the same: a task for today)
+                if !Device.isPhone && store.snapshot.isDataFolder {
+                    Button { store.capture = .init(workstream: nil, parent: nil, plan: store.today) } label: {
+                        if named { Label("Add", systemImage: "plus") } else { Image(systemName: "plus").accessibilityLabel("Add") }
+                    }
+                    .buttonStyle(.kitPrimary).fixedSize()
+                    .frame(minHeight: space.tap)
+                    .accessibilityIdentifier("today-add")
+                }
+                moreMenu
+            }
+            .padding(.leading, space.colPad).padding(.trailing, slim ? space.colPad - 8 : space.colPad - 4)
+            .frame(minHeight: slim ? 48 : 54)
+            if slim { KeyDatesBar(keys: v.keyDates, today: v.today, go: go).padding(.horizontal, space.colPad) }
+            Kit.line.frame(height: 1)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-bar")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button { withAnimation(Kit.snap) { showEvents.toggle() } } label: {
+                Label(showEvents ? "Hide events on the day" : "Show events on the day", systemImage: "calendar")
+            }
+            .accessibilityIdentifier("today-events")
+            Button { ClaudeChatSession.open(looking: "Today") } label: { Label("Ask Claude about today", systemImage: "bubble.left.and.text.bubble.right") }
+                .accessibilityIdentifier("today-ask")
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).foregroundStyle(Kit.ink)
+                .frame(width: max(36, space.tap), height: max(36, space.tap)).contentShape(Rectangle())
+        }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("today-more")
+    }
+
     // MARK: the day as an arc (the iPhone's other Today)
+
+    private var showsArc: Bool { arc && Device.isPhone }
 
     @ViewBuilder
     private func arcPage(_ v: TodayPlan.Day) -> some View {
@@ -104,119 +223,28 @@ struct TodayView: View {
             .lineLimit(1).minimumScaleFactor(0.7)
             DayArc(v: v)
             if PlanWithClaude.shared.run != nil { PlanWithClaudeButton(buttonShown: false) }
-        }
-        Group {
-            workingOn
             InstallExpiryCard()
             MorningPlanCard()
             ShutdownStrip()
             ClassCard()
             if let n = v.next { NextUpCard(task: n, v: v) }
-            list(v)
-            TodayHabitsStrip(go: go)
         }
-        Group {
+        .padding(.horizontal, space.colPad)
+        list(v)
+        if !v.done.isEmpty { done(v) }
+        TodayAlsoPart(v: v, study: studyItems(), stretches: stretches, go: go)
+        VStack(alignment: .leading, spacing: 30) {
             if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
             KeyDatesLine(keys: v.keyDates, today: v.today, go: go)
-            fromStudy
-            if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard() }
             DayCard(v: v, eventSheet: $eventSheet)
-            SlippedCard(v: v)
-            TomorrowCard(v: v)
         }
+        .padding(.horizontal, space.colPad)
+        SlippedCard(v: v, calm: calm, width: listWidth)
+        VStack(alignment: .leading, spacing: 30) { TomorrowCard(v: v); problems }.padding(.horizontal, space.colPad)
     }
 
-    // MARK: the header
+    // MARK: what Study has due (Also today)
 
-    /// All that stands above the list: the date and its sentence, the key dates' one line, then the band. A morning plan to keep and
-    /// the evening's shutdown come between while they wait on him.
-    private func head(_ v: TodayPlan.Day, wide: Bool, width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                header(v, wide: wide)
-                KeyDatesLine(keys: v.keyDates, today: v.today, go: go)
-            }
-            // this install stops in 2 days or less: reinstall it from the G14 (Sources/Common/ThisInstall.swift)
-            InstallExpiryCard()
-            // your day (Sources/Screens/YourDay.swift): the morning plan and the evening shutdown
-            MorningPlanCard(quiet: true)
-            ShutdownStrip()
-            NowBandView(v: v, width: width)
-        }
-    }
-
-    /// What is on over these days, and what ended in the last three and isn't marked done; nothing when there is none.
-    @ViewBuilder
-    private var workingOn: some View {
-        let rows: [Stretch] = Stretches.onToday(stretches.base, today: store.today)
-        if !rows.isEmpty { StretchLines(board: stretches, rows: rows, today: store.today, open: true) }
-    }
-
-    @ViewBuilder
-    private func header(_ v: TodayPlan.Day, wide: Bool) -> some View {
-        let timedEvents = TodayEvents.spans(cal, v.today).count
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(Self.dayMonth(v.today)).font(.nx(size: wide ? 40 : 30, .bold, display: true)).foregroundStyle(Kit.ink)
-                // the day beside the date, so the list starts a line higher
-                Text(Self.weekday(v.today)).font(.nx(.headline, .medium)).foregroundStyle(Kit.muted)
-                Spacer(minLength: 8)
-                if !Device.isPhone && store.snapshot.isDataFolder {
-                    HStack(spacing: 8) {
-                        Button { PlanWithClaude.shared.start(store, calendar: cal) } label: {
-                            Label(PlanWithClaude.shared.running ? "Planning…" : "Plan my day", systemImage: "sparkles")
-                        }
-                        .buttonStyle(.kitClaude)
-                        .disabled(PlanWithClaude.shared.running || store.snapshot.readOnlyReason != nil)
-                        .accessibilityIdentifier("plan-with-claude")
-                        Button { store.capture = .init(workstream: nil, parent: nil, plan: store.today) } label: { Label("Add", systemImage: "plus") }
-                            .buttonStyle(.kit)
-                            .accessibilityIdentifier("today-add")
-                    }
-                }
-            }
-            .lineLimit(1).minimumScaleFactor(0.7)
-            summary(v, events: timedEvents)
-                .font(.nx(.body)).foregroundStyle(Kit.ink)
-                .accessibilityIdentifier("today-sum")
-            if PlanWithClaude.shared.run != nil { PlanWithClaudeButton(buttonShown: false).padding(.top, 6) }
-        }
-    }
-
-    private func summary(_ v: TodayPlan.Day, events: Int) -> Text {
-        let left = v.list.count
-        let first = left > 0 ? Text("\(left) to do").bold() + Text(v.estLeft > 0 ? ", about \(TimeWords.about(v.estLeft)). " : ". ")
-                             : Text("Nothing left for today. ").bold()
-        // time tracked today on every device (TimeTracker), once there is a minute of it
-        let tracked = TimeLog.daySeconds(TimeTracker.shared.entries, store.today)
-        return first + Text(v.freeLeft > 0 ? "You have about \(TimeWords.about(v.freeLeft)) free\(events > 0 ? " between classes" : "")."
-                                           : "No free time left today.")
-            + Text(tracked >= 60 ? " \(TimeLog.spent(tracked)) tracked." : "").foregroundColor(Kit.muted)
-    }
-
-    // MARK: From Study
-
-    /// What Study wants today, as rows: up to two subjects' practice, and every oral reminder.
-    private var fromStudy: some View {
-        let items = studyItems()
-        let shown = Array(items.filter { !$0.oral }.prefix(2)) + items.filter(\.oral)
-        return VStack(alignment: .leading, spacing: 0) {
-            SectionHead(title: "From Study").padding(.bottom, 8)
-            Rectangle().fill(Kit.line).frame(height: 1)
-            if shown.isEmpty {
-                Text("Nothing due from Study today.").font(.nx(.callout)).foregroundStyle(Kit.faint).padding(.vertical, 12)
-            }
-            ForEach(shown) { s in
-                if s.id != shown.first?.id { Rectangle().fill(Kit.line).frame(height: 1) }
-                StudyDueCard(item: s) { go(s.oral ? .oralPage(s.workstream.id) : .studyPage(s.workstream.id)) }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("from-study")
-    }
-
-    /// Each subject's practice due, as the laptop's From Study: the one list (`practiceDue`: its mistakes to redo, questions to
-    /// review later, cards due) once read, with the decks named here; until then, the cards due counted here.
     private func studyItems() -> [StudyDue] {
         let lib = StudyLibrary.shared
         let now = StudyLibrary.now
@@ -261,81 +289,60 @@ struct TodayView: View {
         }
     }
 
-    // MARK: your list and the day
+    // MARK: the list
 
-    /// The list beside the day's hours, and under the shorter of the two what the other places want, as rows. Narrow, one under
-    /// the other: the list with what goes with it, the day, then the rest.
-    @ViewBuilder
-    private func middle(_ v: TodayPlan.Day, width: CGFloat) -> some View {
-        if width > 820 {
-            let under = NowBand.studyUnderDay(rows: v.list.count + v.done.count, slipped: v.slipped.count,
-                                              dayHeight: Double(DayCard.h1 - DayCard.h0) * Double(DayCard.px))
-            HStack(alignment: .top, spacing: 28) {
-                VStack(alignment: .leading, spacing: 30) {
-                    listPart(v)
-                    if !under { fromStudy }
-                    SlippedCard(v: v, open: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 30) {
-                    DayCard(v: v, eventSheet: $eventSheet, open: true)
-                    workingOn
-                    SinceYesterdayRows(go: go)
-                    if under { fromStudy }
-                }
-                .frame(width: min(380, width * 0.37))
-            }
-        } else {
-            listPart(v)
-            DayCard(v: v, eventSheet: $eventSheet)
-            Group {
-                workingOn
-                SinceYesterdayRows(go: go)
-                fromStudy
-                SlippedCard(v: v, open: true)
-            }
-        }
+    /// `picked` says a row can be the one open beside it: the row asks which
+    private var calm: TaskRow.Calm {
+        .init(byDay: true, wide: wide, timed: true, picked: store.taskInColumn(me) != nil, opening: { if store.taskColumns.contains(me) { store.takeTaskColumn(me) } })
     }
-
-    /// the list, today's habits as small rings with their names (Sources/Habits/TodayHabits.swift), and what Learn, WhatsApp and
-    /// Mail want today (AlsoUpNext.swift)
-    @ViewBuilder
-    private func listPart(_ v: TodayPlan.Day) -> some View {
-        list(v)
-        TodayHabitsStrip(go: go)
-        if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard(open: true) }
+    private func calm(_ t: NexusTask) -> TaskRow.Calm {
+        var c = calm
+        c.picked = store.taskInColumn(me) == t.id
+        return c
     }
 
     private func list(_ v: TodayPlan.Day) -> some View {
         let sugg = Dictionary(v.suggestions.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        // a repeat is on the list on its days (NexusCore Planning.dayPlan), with its rule as its note
+        let rows = v.byTime
+        // a repeat is on the list on its days (NexusCore Planning.dayPlan)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Today's list").font(.nx(size: 22, .bold, display: true)).foregroundStyle(Kit.ink)
-                Text(!v.list.isEmpty ? "\(v.list.count) left · your order" : v.done.isEmpty ? "" : "all done").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                Spacer(minLength: 0)
-                if !Device.isPhone { Text("drag onto the day").font(.nx(.footnote)).foregroundStyle(Kit.faint).lineLimit(1) }
+                SectionHead(title: "To do today")
+                Text(sum(v)).font(.nx(.subheadline)).foregroundStyle(Kit.faint).lineLimit(1).accessibilityIdentifier("today-sum")
             }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 10)
-            if v.list.isEmpty { clear(anyDone: !v.done.isEmpty) }
-            ForEach(v.list) { t in
-                Rectangle().fill(Kit.line).frame(height: 1)
-                TodayRow(task: t, v: v, suggestion: sugg[t.id], repeating: t.every != nil)
+            .padding(.horizontal, space.colPad)
+            .padding(.bottom, 4)
+            if rows.isEmpty { clear(anyDone: !v.done.isEmpty) }
+            ForEach(rows) { t in
+                if t.id != rows.first?.id { CalmHairline(timed: wide) }
+                TodayRow(task: t, v: v, suggestion: sugg[t.id], calm: calm(t))
                     .dropDestination(for: String.self) { ids, _ in drop(ids, before: t, v) }
             }
-            Rectangle().fill(Kit.line).frame(height: 1)
             addRow(v)
-            if !v.dueFromOthers.isEmpty { dueFromOthers(v.dueFromOthers) }
-            if !v.sometime.isEmpty { thisWeek(v) }
-            ForEach(v.done) { t in
-                Rectangle().fill(Kit.line).frame(height: 1)
-                TodayRow(task: t, v: v, suggestion: nil)
-            }
-            Rectangle().fill(Kit.line).frame(height: 1)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today-list")
+    }
+
+    /// "8, about 6h 55m", and the time tracked today on every device (TimeTracker) once there is a minute of it
+    private func sum(_ v: TodayPlan.Day) -> String {
+        let left = v.list.count, tracked = TimeLog.daySeconds(TimeTracker.shared.entries, store.today)
+        let said = left > 0 ? "\(left)" + (v.estLeft > 0 ? ", about \(TimeWords.dur(v.estLeft))" : "") : v.done.isEmpty ? "" : "all done"
+        return [said, tracked >= 60 ? "\(TimeLog.spent(tracked)) tracked" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func done(_ v: TodayPlan.Day) -> some View {
+        let est = v.done.reduce(0) { $0 + TodayPlan.minutes($1) }
+        return VStack(alignment: .leading, spacing: 0) {
+            SectionHead(title: "Done today", note: "\(v.done.count) of \(v.done.count + v.list.count)" + (est > 0 ? " · \(TimeWords.dur(est)) of planned work" : ""))
+                .padding(.horizontal, space.colPad).padding(.bottom, 4)
+            ForEach(v.done) { t in
+                if t.id != v.done.first?.id { CalmHairline(timed: wide) }
+                TodayRow(task: t, v: v, suggestion: nil, calm: calm(t))
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-done")
     }
 
     /// Nothing left on the list: said where the rows would be.
@@ -347,109 +354,26 @@ struct TodayView: View {
             Text(anyDone ? "Everything on today's list is done." : "Nothing planned for today. Plan something from the Planner, or add a task.")
                 .font(.nx(.callout)).foregroundStyle(Kit.muted)
         }
-        .padding(.horizontal, 12).padding(.vertical, 14)
+        .padding(.horizontal, space.colPad).padding(.vertical, 12)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("today-clear")
     }
 
-    /// Planned for this week or this month, no day yet (TodayPlan.Day.sometime; the laptop's Today.tsx ThisWeek): a quiet fold
-    /// under the list, closed until opened, each row with Today and Tomorrow; last week's or month's say so in amber.
-    private func thisWeek(_ v: TodayPlan.Day) -> some View {
-        let weeks = v.sometime.filter { $0.sometime.flatMap(Sometime.read)?.week == true }.count
-        let head = weeks == v.sometime.count ? "This week" : weeks > 0 ? "This week and month" : "This month"
-        return VStack(alignment: .leading, spacing: 0) {
-            Rectangle().fill(Kit.line).frame(height: 1)
-            Button {
-                withAnimation(.easeOut(duration: 0.15)) { sometimeOpen.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: sometimeOpen ? "chevron.down" : "chevron.right").font(.nx(.caption))
-                    Text("\(head): \(v.sometime.count) with no day yet").font(.nx(.footnote))
-                }
-                .foregroundStyle(Kit.muted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("sometime-toggle")
-            if sometimeOpen {
-                ForEach(v.sometime) { t in
-                    let st = t.sometime.flatMap { Sometime.info($0, today: v.today) }
-                    HStack(spacing: 8) {
-                        Button { store.open(t) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(t.title).font(.nx(.callout)).foregroundStyle(Kit.ink).lineLimit(1)
-                                spanLine(t, st).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .buttonStyle(.plain)
-                        Button("Today") { store.plan(t, on: v.today) }.buttonStyle(KitButtonStyle(kind: .plain, small: true)).accessibilityIdentifier("sometime-today")
-                        if !t.plannedDays.contains(Days.add(v.today, 1)) {
-                            Button("Tomorrow") { store.plan(t, on: Days.add(v.today, 1)) }.buttonStyle(KitButtonStyle(kind: .plain, small: true))
-                        }
-                    }
-                    .padding(.leading, 34).padding(.trailing, 12).padding(.vertical, 6)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("sometime-row")
-                }
-            }
-        }
-        .padding(.bottom, 6)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("sometime")
-    }
-
-    /// "Physics · this week", the span in amber once it has passed (kept out of the fold's builder for the type checker)
-    private func spanLine(_ t: NexusTask, _ st: Sometime.Info?) -> Text {
-        let passed: Bool = st?.state == "passed"
-        let span: String = (st?.label ?? "").lowercased()
-        let head: Text = Text(store.workstreamName(t) + " · ")
-        return head + Text(span).foregroundColor(passed ? Theme.soon : Kit.muted)
-    }
-
-    /// Promises due today that someone else owes him (NexusCore Planning.dueFromOthers, the laptop's Today.tsx DueFromOthers):
-    /// theirs, so one quiet line under the list, each opening its task, never a row of his own.
-    private func dueFromOthers(_ xs: [NexusTask]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Rectangle().fill(Kit.line).frame(height: 1)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "clock").font(.nx(.caption)).foregroundStyle(Kit.faint)
-                Text("Due from others today:").font(.nx(.footnote)).foregroundStyle(Kit.muted)
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 6)
-            ForEach(xs) { t in
-                Button {
-                    store.open(t)
-                } label: {
-                    Text(TodayPlan.otherWords(t)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, 34)
-                .accessibilityIdentifier("today-due-other")
-            }
-        }
-        .padding(.bottom, 6)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("today-due-others")
-    }
-
     private func addRow(_ v: TodayPlan.Day) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "plus").foregroundStyle(Kit.muted).frame(width: 22)
+        HStack(spacing: FramedLine.gap) {
+            Image(systemName: "plus").foregroundStyle(Kit.muted).frame(width: FramedLine.mark)
             TextField("Add a task", text: $adding)
-                .font(.nx(.body))
+                .font(.nx(size: 15.5))
                 .focused($addFocused)
                 .submitLabel(.done)
                 .onSubmit(add)
                 .accessibilityIdentifier("today-add-task")
             if !adding.isEmpty { Text("Return to add").font(.nx(.footnote)).foregroundStyle(Kit.faint) }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 13)
+        .padding(.leading, space.colPad + (wide ? TaskRow.Calm.times * unit : 0)).padding(.trailing, space.colPad)
+        .frame(minHeight: space.row)
         .contentShape(Rectangle())
+        .onTapGesture { addFocused = true }
         // a task dropped here goes to the end of your list
         .dropDestination(for: String.self) { ids, _ in drop(ids, before: nil, v) }
     }
@@ -472,19 +396,12 @@ struct TodayView: View {
         } else if t.time(on: today) != nil {
             store.setTime(t, on: today, nil)
         }
-        var keys = v.list.filter { v.time($0) == nil && $0.id != id }.map(\.id)
-        let at = target.flatMap { tg in keys.firstIndex(of: tg.id) } ?? keys.count
+        var keys = v.order(without: id)
+        // (on one with a time: before all that have none)
+        let at = target.map { tg in keys.firstIndex(of: tg.id) ?? 0 } ?? keys.count
         keys.insert(id, at: at)
         withAnimation(Kit.spring) { store.setDayOrder(today, keys) }
         return true
-    }
-
-    // MARK: the finals and tomorrow
-
-    @ViewBuilder
-    private func bottom(_ v: TodayPlan.Day) -> some View {
-        if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
-        TomorrowCard(v: v)
     }
 
     @ViewBuilder
@@ -506,9 +423,9 @@ struct TodayView: View {
         return f.string(from: d)
     }
 
-    static func dayMonth(_ iso: String) -> String {
+    static func dayMonth(_ iso: String, short: Bool = false) -> String {
         guard let d = Days.date(iso) else { return iso }
-        let f = DateFormatter(); f.dateFormat = "d MMMM"
+        let f = DateFormatter(); f.dateFormat = short ? "d MMM" : "d MMMM"
         return f.string(from: d)
     }
 }
@@ -542,14 +459,33 @@ enum TodayEvents {
     }
 }
 
+private struct BareCardKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// a Card opened under a row that already says its name (Home's Needs you): its content alone, with no head and no surface
+    var bareCard: Bool {
+        get { self[BareCardKey.self] }
+        set { self[BareCardKey.self] = newValue }
+    }
+}
+
 /// A rounded group of rows with a small header: the iPad's version of the laptop's panels.
 struct Card<Content: View>: View {
     var title: String
     var count: Int?
     var icon: String?
     @ViewBuilder var content: Content
+    @Environment(\.bareCard) private var bare
 
     var body: some View {
+        if bare {
+            VStack(alignment: .leading, spacing: 6) { content }.frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            whole
+        }
+    }
+
+    private var whole: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 if let icon { Image(systemName: icon).foregroundStyle(.secondary) }

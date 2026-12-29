@@ -293,13 +293,9 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         answer("Essay society", "Rename")
         XCTAssertTrue(app.staticTexts["Essay society"].firstMatch.waitForExistence(timeout: 8), "the rename didn't show")
 
-        // a decision, under Decisions on its page
-        let add = el("add-decision")
+        // a decision, from the ⋯; it stands in the project's log
+        menu("Add a decision…")
         var tries = 0
-        while !(add.exists && add.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
-        XCTAssertTrue(add.exists, "no Add a decision")
-        lift(add)
-        add.tap()
         answer("Meet on Fridays, not Mondays: the room is free", "Add")
         XCTAssertTrue(row("decision", "Meet on Fridays, not Mondays").waitForExistence(timeout: 8), "the decision isn't on the page")
         shot("ws-decision")
@@ -386,8 +382,10 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     func testWorkstreamNotes() {
         launch([])
         openSubject("Nexus", id: "nexus")
-        // the notes are on the page's Tasks tab (the iPad's sidebar has a Tasks row and sign of its own, left of 300)
-        let tasksTab = app.buttons.matching(NSPredicate(format: "label == 'Tasks'")).allElementsBoundByIndex.first { $0.frame.minX > (phone ? 0 : 300) && $0.frame.minY > 150 }
+        // the notes are on the page's Tasks tab, which says how many are open, "Tasks 2" (the iPad's sidebar has a Tasks row and sign of
+        // its own, left of 300)
+        let tasksTab = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Tasks([ ,]+[0-9]+)?")).allElementsBoundByIndex
+            .first { $0.frame.minX > (phone ? 0 : 300) && $0.frame.minY > 100 }
         XCTAssertNotNil(tasksTab, "the project's page has no Tasks tab")
         tasksTab?.tap()
         sleep(1)

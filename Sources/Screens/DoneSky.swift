@@ -135,9 +135,9 @@ struct DoneNames: View {
 struct TaskOver: Identifiable { let id: String }
 
 /// One task still open from today or from a day that has passed: its circle ticks it, its words open it, and the buttons move it
-/// (the laptop's `SlipRow.tsx`). On the iPhone the buttons go under the words.
+/// (the laptop's `SlipRow.tsx`). On the iPhone, and in a column (`under`), the buttons go under the words.
 struct SlipLine: View {
-    enum Act { case today, tomorrow, letGo }
+    enum Act { case today, tomorrow, pick, letGo }
 
     let task: NexusTask
     let today: String
@@ -145,12 +145,15 @@ struct SlipLine: View {
     var was: String?
     var late = false
     var acts: [Act]
-    /// the id of each part: "tomorrow", "letgo", "today", "due"
+    /// the buttons under the words, as in a column
+    var under = false
+    /// the id of each part: "tomorrow", "pick", "letgo", "today", "due"
     let id: (String) -> String
     let open: (String) -> Void
     /// after a move, so what is read once can be read again
     var moved: () -> Void = {}
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
 
     private var repeats: Bool { task.every != nil || task.everyRaw != nil }
     private var planned: Bool { task.plannedDays.contains(today) }
@@ -160,8 +163,8 @@ struct SlipLine: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             TickRing(task: task, day: was == nil ? today : nil)
-            if Device.isPhone {
-                VStack(alignment: .leading, spacing: 8) { words; buttons }
+            if Device.isPhone || under {
+                VStack(alignment: .leading, spacing: 6) { words; buttons }
             } else {
                 HStack(alignment: .center, spacing: 10) { words; buttons }
             }
@@ -221,6 +224,16 @@ struct SlipLine: View {
                 } else if acts.contains(.tomorrow) && !repeats {
                     button("Tomorrow", .tone, "tomorrow") { store.move(task, from: from, to: tomorrow) }
                 }
+                if acts.contains(.pick) && !repeats {
+                    DayPickMenu(today: today, from: 0, id: id("pick"), onDay: put) {
+                        // (a menu's label takes no button style: the same look by hand)
+                        Text("Pick").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink).padding(.horizontal, 10).frame(minHeight: 30)
+                            .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                            .frame(minWidth: space.tap, minHeight: space.tap)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Pick a day")
+                }
                 if acts.contains(.letGo), !repeats, let from {
                     // off today's plan, or off the day it missed; it stays in its list, unplanned
                     button(was == nil ? "Not today" : "Let go", .plain, "letgo") { store.unplan(task, from: from) }
@@ -230,20 +243,38 @@ struct SlipLine: View {
         }
     }
 
+    private func put(_ day: String) {
+        withAnimation(Kit.spring) { store.move(task, from: from, to: day) }
+        moved()
+    }
+
     private func button(_ words: String, _ kind: KitButtonStyle.Kind, _ part: String, _ run: @escaping () -> Void) -> some View {
         Button(words) {
             withAnimation(Kit.spring) { run() }
             moved()
         }
-        .buttonStyle(KitButtonStyle(kind: kind, small: true))
+        .buttonStyle(KitTapStyle(kind: kind))
         .accessibilityIdentifier(id(part))
     }
 }
 
 extension View {
-    /// A sheet with room for a sky: the page's size on the iPad (iOS 18 opens sheets small).
+    /// A sheet with room for a sky and columns under it: nearly the whole window on the iPad (iOS 18 opens sheets small).
     @ViewBuilder
     func skySheet() -> some View {
-        if #available(iOS 18.0, *), !Device.isPhone { presentationSizing(.page) } else { self }
+        if #available(iOS 18.0, *), !Device.isPhone { presentationSizing(SkySheetSizing()) } else { self }
+    }
+}
+
+/// (read from the window each time it is asked, so turning the iPad gives the sheet its new room)
+@available(iOS 18.0, *)
+private struct SkySheetSizing: PresentationSizing {
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        let room: CGSize = MainActor.assumeIsolated {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+            return scene?.windows.first { $0.isKeyWindow }?.bounds.size ?? scene?.windows.first?.bounds.size ?? CGSize(width: 1024, height: 768)
+        }
+        return ProposedViewSize(width: min(1320, max(320, room.width - 48)), height: max(320, room.height - 40))
     }
 }

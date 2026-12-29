@@ -52,7 +52,7 @@ final class NexusTabsTests: XCTestCase {
 
         // the new tab shows Tasks, and back on the first tab Today is there again
         el("tab-1").tap()
-        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the Tasks tab didn't show Tasks")
+        XCTAssertTrue(el("tasks-bar").waitForExistence(timeout: 10), "the Tasks tab didn't show Tasks")
         shot("tabs-two-tasks")
         el("tab-0").tap()
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "the first tab didn't show Today again")
@@ -83,7 +83,7 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(beside.waitForExistence(timeout: 5), "no Show beside this tab on a tab's hold menu")
         beside.tap()
         XCTAssertTrue(el("tabs-beside-close").waitForExistence(timeout: 5), "the tab didn't show beside")
-        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10) && el("browser-star").exists, "not both pages side by side")
+        XCTAssertTrue(el("tasks-bar").waitForExistence(timeout: 10) && el("browser-star").exists, "not both pages side by side")
         shot("tabs-beside")
         el("tabs-beside-close").tap()
         XCTAssertTrue(el("tabs-beside-close").waitForNonExistence(timeout: 5), "the tab beside didn't go")
@@ -171,12 +171,12 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(tasks.waitForExistence(timeout: 10), "no Tasks in the sidebar")
         XCUIElement.perform(withKeyModifiers: .command) { tasks.tap() }
         XCTAssertTrue(el("tab-1").waitForExistence(timeout: 8), "Cmd+click made no tab")
-        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the new tab isn't in front")
+        XCTAssertTrue(el("tasks-bar").waitForExistence(timeout: 10), "the new tab isn't in front")
         shot("tabs-cmd-click")
 
         // a plain click stays in this tab
         el("sidebar-Calendar").tap()
-        XCTAssertTrue(el("tasks-find").waitForNonExistence(timeout: 10), "a plain click didn't change the tab")
+        XCTAssertTrue(el("tasks-bar").waitForNonExistence(timeout: 10), "a plain click didn't change the tab")
         XCTAssertFalse(el("tab-2").exists, "a plain click made a tab")
         el("tab-0").tap()
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "the first tab lost Today")
@@ -276,7 +276,7 @@ final class NexusTabsTests: XCTestCase {
         // the right part: beside the tab you're on
         drag("tab-1", 0.8)
         XCTAssertTrue(el("tabs-beside-close").waitForExistence(timeout: 5), "a tab dragged to the page's right didn't show beside")
-        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10) && el("today-list").exists, "not Today and Tasks side by side")
+        XCTAssertTrue(el("tasks-bar").waitForExistence(timeout: 10) && el("today-list").exists, "not Today and Tasks side by side")
         XCTAssertFalse(el("tabs-drop-zones").exists, "the drop signs stayed after the drop")
         shot("tabs-drag-beside")
         el("tabs-beside-close").tap()
@@ -287,7 +287,7 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("tabs-float").waitForExistence(timeout: 5), "a tab dragged to the middle didn't float over the page")
         XCTAssertTrue(el("tabs-dock-0").exists, "no icon on the dock for the floating tab")
         XCTAssertFalse(el("tab-1").exists, "the floating tab is still in the row")
-        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the floating tab doesn't show Tasks")
+        XCTAssertTrue(el("tasks-bar").waitForExistence(timeout: 10), "the floating tab doesn't show Tasks")
         shot("tabs-drag-float")
         el("tabs-float-fold").tap()
         XCTAssertTrue(el("tabs-float").waitForNonExistence(timeout: 5), "fold didn't put the floating tab away")
@@ -302,7 +302,7 @@ final class NexusTabsTests: XCTestCase {
         // the left part: beside, on the left
         drag("tab-1", 0.15)
         XCTAssertTrue(el("tabs-beside-close").waitForExistence(timeout: 5), "a tab dragged to the page's left didn't show beside")
-        XCTAssertLessThan(el("tasks-find").frame.midX, el("today-list").frame.midX, "the tab beside isn't on the left")
+        XCTAssertLessThan(el("tasks-bar").frame.midX, el("today-list").frame.midX, "the tab beside isn't on the left")
         shot("tabs-drag-left")
         el("tabs-beside-close").tap()
         XCTAssertTrue(el("tabs-beside-close").waitForNonExistence(timeout: 5), "the tab beside didn't go")

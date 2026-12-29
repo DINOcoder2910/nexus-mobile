@@ -46,6 +46,22 @@ final class AppVolumesTests: XCTestCase {
         XCTAssertFalse(s.available)
     }
 
+    func testTheClosedRowsWords() {
+        var s = AppVolumes.State()
+        XCTAssertEqual(AppVolumes.line(s), "works with a Windows laptop")
+        s.available = true
+        XCTAssertEqual(AppVolumes.line(s), "a volume for each app")
+        for n in ["Google Chrome", "Spotify", "Discord"] {
+            var a = AppVolumes.App(id: n, name: n, level: AppVolumes.Level(volume: 50, muted: false))
+            a.playing = true
+            s.apps.append(a)
+        }
+        XCTAssertEqual(AppVolumes.line(s), "Google Chrome, Spotify and 1 more playing")
+        s.apps[0].playing = false
+        s.apps[2].system = true
+        XCTAssertEqual(AppVolumes.line(s), "Spotify playing")
+    }
+
     func testWhatWentWrongInWords() {
         let away = "Nexus on the laptop isn't connected: it is closed, asleep or offline."
         XCTAssertEqual(words(503, "{\"error\":\"\(away)\"}"), away, "the hub's own words")

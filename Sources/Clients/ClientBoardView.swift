@@ -1,8 +1,8 @@
 import NexusCore
 import SwiftUI
 
-/// The board of a client that has one, as on the laptop: what people ask for with its votes, and his news to everyone. What goes up and
-/// what is sent goes from the laptop; here he reads it, and writes or changes the news that waits there for his press.
+/// The board of a client that has one, as on the laptop: what people ask for with its votes, and his news to everyone. On a paired
+/// device he puts requests up, changes them, takes them off and sends the news; on any he writes or changes the news that waits for his press.
 struct ClientBoardView: View {
     let client: String
     let pushed: Bool
@@ -13,6 +13,8 @@ struct ClientBoardView: View {
     @State private var news: Bool
     @State private var open: String?
     @State private var writing = false
+    @State private var presses = ClientPresses.shared
+    @State private var editing: ClientAsk?
 
     init(client: String, news: Bool, pushed: Bool, go: @escaping (ClientPage) -> Void) {
         self.client = client
@@ -35,9 +37,17 @@ struct ClientBoardView: View {
                     .pickerStyle(.segmented)
                     .bareRow()
                     .accessibilityIdentifier("client-board-tabs")
+                    let failed = presses.failed(client, [.post, .drop, .news])
+                    if !failed.isEmpty {
+                        Section("Didn't go through") {
+                            ForEach(failed) { p in
+                                if p.kind == .news { PressFailedRow(press: p) { again(p, b) } } else { PressFailedRow(press: p) }
+                            }
+                        }
+                    }
                     if news { newsPart(b, c) } else { asksPart(b, c) }
                 } else {
-                    EmptyNote(title: "Nothing on the board yet", detail: "Put a request up on your laptop.", icon: "list.bullet").bareRow()
+                    EmptyNote(title: "Nothing on the board yet", detail: presses.paired ? "Open a request and put it up." : "Put a request up on your laptop.", icon: "list.bullet").bareRow()
                 }
             } else {
                 LoadingNote(what: "Reading the board", rows: 3).bareRow()
@@ -48,32 +58,33 @@ struct ClientBoardView: View {
         .sheet(isPresented: $writing) {
             if let c = lib.list?[client] { ClientNewsSheet(client: c) }
         }
+        .sheet(item: $editing) { a in if let c = lib.list?[client] { ClientPostSheet(client: c, ask: a) } }
     }
 
     // MARK: the asks
 
     @ViewBuilder private func asksPart(_ b: ClientBoard, _ c: Client) -> some View {
         if b.asks.isEmpty {
-            EmptyNote(title: "Nothing on the board yet", detail: "Put a request up on your laptop and everyone on \(c.name) can vote for it, so you see what they want most.", icon: "list.bullet").bareRow()
+            EmptyNote(title: "Nothing on the board yet", detail: "\(presses.paired ? "Open a request and put it up" : "Put a request up on your laptop") and everyone on \(c.name) can vote for it, so you see what they want most.", icon: "list.bullet").bareRow()
         } else {
             Section {
-                ForEach(b.asks) { a in ask(a) }
+                ForEach(b.asks) { a in ask(a, c) }
             } header: {
                 Text("On the board")
             } footer: {
-                Text("Put requests up, change them or take them off on your laptop.")
+                if presses.paired { Text("To put one up, open it in Requests.") } else { PressPairHere(client: client, words: "Put requests up, change them or take them off on your laptop.") }
             }
         }
     }
 
-    private func ask(_ a: ClientAsk) -> some View {
+    private func ask(_ a: ClientAsk, _ c: Client) -> some View {
         let on = open == a.id
         return VStack(alignment: .leading, spacing: 12) {
             Button { withAnimation(.snappy(duration: 0.2)) { open = on ? nil : a.id } } label: { head(a, on) }
                 .buttonStyle(.plain)
                 .accessibilityValue(on ? "Open" : "Closed")
                 .accessibilityIdentifier("client-board-ask-\(a.id)")
-            if on { more(a) }
+            if on { more(a, c) }
         }
         .padding(.vertical, 6)
     }
@@ -112,7 +123,7 @@ struct ClientBoardView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    @ViewBuilder private func more(_ a: ClientAsk) -> some View {
+    @ViewBuilder private func more(_ a: ClientAsk, _ c: Client) -> some View {
         if !a.text.isEmpty { words(a.text) }
         if let note = a.note {
             VStack(alignment: .leading, spacing: 2) {
@@ -127,6 +138,17 @@ struct ClientBoardView: View {
             Button("See the request") { go(.requests(client: client, open: a.work)) }.buttonStyle(.kit)
                 .accessibilityIdentifier("client-board-work")
         }
+        if let held = presses.holding([.post, .drop], a.id, c) {
+            PressWaits(press: held)
+        } else if presses.paired {
+            FlowRow(spacing: 10) {
+                PressButton("Edit", id: "client-board-edit") { editing = a }
+                PressButton("Take off the board", .plain, icon: PressKey.icon, id: "client-board-drop") {
+                    Task { _ = await presses.ask(.drop(post: a.id), "Take “\(a.title)” off the board", seen: ClientPressed.seen(.drop, a.id, c), client: client, store) }
+                }
+            }
+            .disabled(presses.busy)
+        }
     }
 
     private func words(_ t: String) -> some View {
@@ -137,7 +159,16 @@ struct ClientBoardView: View {
 
     @ViewBuilder private func newsPart(_ b: ClientBoard, _ c: Client) -> some View {
         let unsaved: Bool = lib.newsTyped(client) != nil
-        if let d = b.draft {
+        if let held = presses.holding([.news], "", c) {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(held.title ?? "").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                    words(held.text ?? "")
+                    PressWaits(press: held)
+                }
+                .padding(.vertical, 6)
+            }
+        } else if let d = b.draft {
             Section { draft(d, unsaved) } footer: { goesOut }
         } else if canWrite {
             Section {
@@ -164,8 +195,26 @@ struct ClientBoardView: View {
         }
     }
 
-    private var goesOut: some View {
-        Text("It goes out when you press Send on your laptop.").accessibilityIdentifier("client-news-goes")
+    @ViewBuilder private var goesOut: some View {
+        if presses.paired {
+            Text("It goes out to everyone when you press Send.").accessibilityIdentifier("client-news-goes")
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("It goes out when you press Send on your laptop.").accessibilityIdentifier("client-news-goes")
+                PressPairHere(client: client)
+            }
+        }
+    }
+
+    /// News the laptop said no to, open to change: under what he is writing already, when there is something.
+    private func again(_ p: ClientPressed, _ b: ClientBoard) {
+        let there = lib.newsTyped(client)
+        let text: String = [there?.text, p.text].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let title: String = there.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? p.title ?? ""
+        lib.setNewsTyped(.init(title: title, text: text, was: b.draft?.raw), client)
+        presses.markRead(p.id)
+        news = true
+        writing = true
     }
 
     private var notSaved: some View { Text("Not saved").font(.nx(.footnote)).foregroundStyle(Theme.soon).fixedSize() }
@@ -185,6 +234,13 @@ struct ClientBoardView: View {
             if !d.why.isEmpty { Text(d.why).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
             if canWrite {
                 FlowRow(spacing: 10) {
+                    if presses.paired {
+                        // (with words he hasn't saved, he sends from where he sees them)
+                        PressButton("Send to everyone", .main, icon: "paperplane", id: "client-news-send") {
+                            if unsaved { writing = true } else { Task { await send(d) } }
+                        }
+                        .disabled(presses.busy || d.title.isEmpty || d.text.isEmpty)
+                    }
                     Button("Edit") { writing = true }.buttonStyle(.kit)
                         .accessibilityIdentifier("client-news-edit")
                     Button("Discard") { Task { await discard(d) } }.buttonStyle(KitButtonStyle(kind: .plain))
@@ -209,6 +265,11 @@ struct ClientBoardView: View {
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("client-news-item")
+    }
+
+    private func send(_ d: ClientNewsDraft) async {
+        guard let c = lib.list?[client] else { return }
+        _ = await presses.ask(.news(title: d.title, text: d.text, draft: true), "Send “\(d.title)” to \(c.everyone)", seen: ClientPressed.seen(.news, "", c), client: client, store)
     }
 
     /// Puts the draft away, unless another came in its place; Undo writes it back where there is none since.
@@ -255,6 +316,8 @@ private struct ClientNewsSheet: View {
     @State private var changed: Bool
     @State private var busy = false
     @State private var trouble: String?
+    /// why it couldn't be sent
+    @State private var problem: String?
 
     init(client: Client) {
         self.client = client
@@ -269,6 +332,7 @@ private struct ClientNewsSheet: View {
     /// the waiting draft as it is now
     private var draft: ClientNewsDraft? { lib.list?[client.id]?.board?.draft }
     private var moved: Bool { changed && !busy && draft?.raw != was }
+    private var whole: Bool { ![title, text].contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
     private var hasWords: Bool { !(title + text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -286,8 +350,14 @@ private struct ClientNewsSheet: View {
                 } header: {
                     Text("The news")
                 } footer: {
-                    Text("Everyone on \(client.name) reads this. Leave out names and anything private. It goes out when you press Send on your laptop.")
+                    Text("Everyone on \(client.name) reads this. Leave out names and anything private. \(ClientPresses.shared.paired ? "It goes out when you press Send." : "It goes out when you press Send on your laptop.")")
                 }
+                if ClientPresses.shared.paired && !moved {
+                    PressButton("Send to everyone", .main, icon: PressKey.icon, id: "client-news-send-now") { Task { await send() } }
+                        .disabled(busy || !whole)
+                        .bareRow()
+                }
+                if let problem { ProblemNote(what: problem, safe: "Your words are still here.").bareRow() }
                 if let trouble { ProblemNote(what: "The draft couldn't be kept.", safe: "Your words are still here.", details: trouble).bareRow() }
                 if changed && !moved {
                     Button(draft == nil ? "Clear" : "Undo my changes") { again() }
@@ -312,6 +382,22 @@ private struct ClientNewsSheet: View {
         .onChange(of: draft?.raw) {
             // nothing of his in it yet: the draft as it is now
             if !changed && !busy { again() }
+        }
+    }
+
+    private func send() async {
+        busy = true
+        defer { busy = false }
+        problem = nil
+        let (t, x) = (title.trimmingCharacters(in: .whitespacesAndNewlines), text.trimmingCharacters(in: .whitespacesAndNewlines))
+        let c = lib.list?[client.id] ?? client
+        do {
+            let act = ClientPress.Act.news(title: t, text: x, draft: draft != nil)
+            guard try await ClientPresses.shared.press(act, "Send “\(t)” to \(c.everyone)", seen: ClientPressed.seen(.news, "", c), client: client.id, store) else { return }
+            lib.setNewsTyped(nil, client.id)
+            dismiss()
+        } catch {
+            problem = error.localizedDescription
         }
     }
 

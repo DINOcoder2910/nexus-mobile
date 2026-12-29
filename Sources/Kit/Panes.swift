@@ -14,6 +14,7 @@ import NexusCore
 struct Panes<Item: Hashable, Main: View, Side: View, Rest: View, Left: View>: View {
     @Binding private var picked: Item?
     private let state: Binding<PanesState>?
+    private let shape: PanesPlan.Shape
     private let main: Main
     private let side: (Item) -> Side
     private let rest: Rest
@@ -26,10 +27,12 @@ struct Panes<Item: Hashable, Main: View, Side: View, Rest: View, Left: View>: Vi
     /// picked has to stay
     @State private var pushes = Device.isPhone
 
-    init(picked: Binding<Item?>, state: Binding<PanesState>? = nil, @ViewBuilder main: () -> Main, @ViewBuilder side: @escaping (Item) -> Side,
-         @ViewBuilder rest: () -> Rest, @ViewBuilder left: () -> Left) {
+    /// `shape: .reading` gives what he picked the most room (Mail), and the list the narrow column
+    init(picked: Binding<Item?>, state: Binding<PanesState>? = nil, shape: PanesPlan.Shape = .list, @ViewBuilder main: () -> Main,
+         @ViewBuilder side: @escaping (Item) -> Side, @ViewBuilder rest: () -> Rest, @ViewBuilder left: () -> Left) {
         _picked = picked
         self.state = state
+        self.shape = shape
         self.main = main()
         self.side = side
         self.rest = rest()
@@ -40,7 +43,7 @@ struct Panes<Item: Hashable, Main: View, Side: View, Rest: View, Left: View>: Vi
     private var hasLeft: Bool { Left.self != EmptyView.self }
     private var slim: Bool { Device.isPhone || size == .compact }
     /// nil until the width is known (before anything is drawn)
-    private var plan: PanesPlan? { slim ? .pushed : width.map { PanesPlan.at($0, slim: false) } }
+    private var plan: PanesPlan? { slim ? .pushed : width.map { PanesPlan.at($0, slim: false, shape: shape) } }
 
     /// the left column's width, while it stands
     private var leftWidth: CGFloat? {
@@ -162,7 +165,7 @@ struct PanesState: Equatable {
 }
 
 /// The hairline between two columns.
-private struct PanesLine: View {
+struct PanesLine: View {
     var body: some View { Kit.line.frame(width: 1).ignoresSafeArea(edges: .bottom).allowsHitTesting(false).accessibilityHidden(true) }
 }
 
@@ -187,19 +190,28 @@ private struct DetailPushedKey: EnvironmentKey { static let defaultValue = false
 
 extension EnvironmentValues {
     /// a Detail on a page of its own: Back closes it
-    fileprivate(set) var detailPushed: Bool {
+    var detailPushed: Bool {
         get { self[DetailPushedKey.self] }
         set { self[DetailPushedKey.self] = newValue }
     }
 }
 
+extension View {
+    /// A Detail that is a page of its own outside a Panes (pushed by a NavigationLink, or a Screen of the iPad's path): Back closes it.
+    func detailPage() -> some View { environment(\.detailPushed, true) }
+}
+
 /// What he picked, in a Panes' side: `head` is its state at the left and small controls at the right (put a Spacer between), then
 /// Close, which Esc presses too; its title and its parts, scrolling on their own; and `foot`, what to do about it, one main button at
-/// most. Another `id` starts at its top. On a page of its own there is no Close, and the bar says the title once it scrolled away.
+/// most. Another `id` starts at its top. A page to read says how wide its words go at most (`maxWidth`), and `boxFoot` is for a foot
+/// that is a box of its own (Mail's answer box): no hairline over it. On a page of its own there is no Close, and the bar says the title once it scrolled away.
 struct Detail<Head: View, Content: View, Foot: View>: View {
     private let title: String
     private let id: AnyHashable
     private let onClose: () -> Void
+    private let maxWidth: CGFloat?
+    private let titleID: String
+    private let boxFoot: Bool
     private let content: Content
     private let head: Head
     private let foot: Foot
@@ -207,9 +219,12 @@ struct Detail<Head: View, Content: View, Foot: View>: View {
     @Environment(\.space) private var space
     @Environment(\.detailPushed) private var pushed
 
-    init(_ title: String, id: some Hashable, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content,
-         @ViewBuilder head: () -> Head, @ViewBuilder foot: () -> Foot) {
+    init(_ title: String, id: some Hashable, onClose: @escaping () -> Void, maxWidth: CGFloat? = nil, titleID: String = "detail-title",
+         boxFoot: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder head: () -> Head, @ViewBuilder foot: () -> Foot) {
         self.title = title
+        self.maxWidth = maxWidth
+        self.titleID = titleID
+        self.boxFoot = boxFoot
         self.id = AnyHashable(id)
         self.onClose = onClose
         self.content = content()
@@ -229,10 +244,11 @@ struct Detail<Head: View, Content: View, Foot: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("detail-title")
+                        .accessibilityIdentifier(titleID)
                     content
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: maxWidth ?? .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, space.colPad)
                 .padding(.top, 8)
                 // (the feedback button floats over an iPad page's corner: its last line scrolls clear of it)
@@ -271,14 +287,15 @@ struct Detail<Head: View, Content: View, Foot: View>: View {
 
     @ViewBuilder private var footLine: some View {
         let line = VStack(spacing: 0) {
-            Kit.line.frame(height: 1)
+            if !boxFoot { Kit.line.frame(height: 1) }
             HStack(spacing: 8) { foot }
-                .frame(maxWidth: .infinity, minHeight: space.tap, alignment: .leading)
+                .frame(maxWidth: maxWidth ?? .infinity, minHeight: space.tap, alignment: .leading)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, space.colPad)
                 .padding(.vertical, 10)
         }
-        // (the iPhone's floating + would lie on it)
-        if pushed { line.ownFoot() } else { line }
+        // (the iPhone's floating + would lie on it, and the iPad's feedback button on a box)
+        if pushed || boxFoot { line.ownFoot() } else { line }
     }
 }
 

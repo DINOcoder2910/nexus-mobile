@@ -5,8 +5,31 @@ import NexusCore
 /// A 3D model made of parts, turned with a finger: the iPad and iPhone half of the laptop's ModelView (nexus
 /// desktop/src/parts/ModelView): a part picked by a tap, taken apart, hidden, its joints moved. It only shows: what a part is, costs
 /// or needs is the screen's beside it. Files opens one with ModelPage; the Workshop's page can use it as it is. It draws only when
-/// something changes, so a model at rest costs nothing.
+/// something changes, so a model at rest costs nothing (`turning` is the one that isn't at rest).
 struct ModelView: UIViewRepresentable {
+    /// where it is looked at from
+    enum Side: String, CaseIterable, Hashable {
+        case whole = "Whole", front = "Front", side = "Side", top = "Top"
+
+        /// the way from the middle to the eye, one long
+        var eye: SIMD3<Float> {
+            switch self {
+            case .whole: SIMD3(0.5698, 0.4103, 0.7122) // (1, 0.72, 1.25)
+            case .front: SIMD3(0, 0, 1)
+            case .side: SIMD3(1, 0, 0)
+            case .top: SIMD3(0, 1, 0)
+            }
+        }
+    }
+
+    /// a word that stays beside a part however the model is turned, with a line to it
+    struct Tag: Equatable {
+        var part: String
+        var name: String
+        /// what it waits for, quieter after the name
+        var words = ""
+    }
+
     let model: Model3D
     /// the parts lit up
     var selected: Set<String> = []
@@ -24,8 +47,12 @@ struct ModelView: UIViewRepresentable {
     var values: [String: Double] = [:]
     /// how far a cut goes in from the right, 0 to 1; nil: not cut
     var cut: Double?
-    /// a new number looks at the whole of it again
+    /// looked at from this side; a new `recentre` looks from it again
+    var side = Side.whole
     var recentre = 0
+    var tag: Tag?
+    /// turns slowly by itself and takes no finger (a picture on a front page). Give it only while it is in sight.
+    var turning = false
 
     func makeCoordinator() -> Stage { Stage() }
 
@@ -41,17 +68,24 @@ struct ModelView: UIViewRepresentable {
         v.accessibilityLabel = "3D model"
         v.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Stage.tapped(_:))))
         context.coordinator.build(model, in: v)
-        v.changed = { [weak s = context.coordinator] in s?.aim() }
+        v.delegate = context.coordinator
+        v.changed = { [weak s = context.coordinator] in s?.aim(); s?.placeTag() }
         return v
     }
 
     func updateUIView(_ v: SCNView, context: Context) {
         let s = context.coordinator
         s.onSelect = onSelect
+        // what it stands on may be dark in the light theme (`modelGround`): its word and its green go by that, not by the window
+        let look: UIUserInterfaceStyle = context.environment.colorScheme == .dark ? .dark : .light
+        if v.overrideUserInterfaceStyle != look { v.overrideUserInterfaceStyle = look }
+        s.look = look
         s.pose(explode: explode, joints: joints, values: values)
         s.paint(selected: selected, hidden: hidden, focus: focus, tints: tints, faint: faint)
         s.slice(cut)
-        if s.centred != recentre { s.centred = recentre; s.aim() }
+        if s.centred != recentre || s.side != side { s.centred = recentre; s.side = side; s.aim() }
+        s.turn(turning)
+        s.say(tag)
     }
 
     /// says when it got its size (it has none while it is made) or was turned, so the whole model is fitted into the shape it really has
@@ -66,9 +100,14 @@ struct ModelView: UIViewRepresentable {
         }
     }
 
-    @MainActor final class Stage: NSObject {
+    @MainActor final class Stage: NSObject, SCNSceneRendererDelegate {
         var onSelect: (String?) -> Void = { _ in }
         var centred = 0
+        var side = Side.whole
+        var look = UIUserInterfaceStyle.unspecified
+        private var tag: Tag?
+        private var flag: TagView?
+        private let table = SCNNode()
         private weak var view: SCNView?
         private var nodes: [String: SCNNode] = [:]
         private var model: Model3D?
@@ -83,7 +122,6 @@ struct ModelView: UIViewRepresentable {
             // CAD's Z is up; SceneKit's is Y
             let world = SCNNode()
             world.eulerAngles.x = -.pi / 2
-            scene.rootNode.addChildNode(world)
             for p in m.parts {
                 let n = SCNNode(geometry: Stage.shape(p))
                 n.name = p.name
@@ -93,6 +131,11 @@ struct ModelView: UIViewRepresentable {
             let lo = m.low, hi = m.high
             let low = SIMD3<Float>(lo[0], lo[1], lo[2]), high = SIMD3<Float>(hi[0], hi[1], hi[2])
             middle = (low + high) / 2
+            // what it turns on when it turns by itself: round its own middle
+            table.position = SCNVector3(middle.x, 0, -middle.y)
+            world.position = SCNVector3(-middle.x, 0, middle.y)
+            table.addChildNode(world)
+            scene.rootNode.addChildNode(table)
             radius = max(0.001, simd_length(high - low) / 2)
             let c = SCNCamera()
             c.fieldOfView = 32
@@ -117,7 +160,7 @@ struct ModelView: UIViewRepresentable {
             aim()
         }
 
-        /// the whole of it, from the front corner a little above
+        /// the whole of it, from the side asked for
         func aim() {
             guard let v = view else { return }
             let at = SCNVector3(middle.x, middle.z, -middle.y)
@@ -126,15 +169,54 @@ struct ModelView: UIViewRepresentable {
             if v.bounds.height > 0 { wide = Float(v.bounds.width / v.bounds.height) }
             wide = min(1, max(0.4, wide))
             let far: Float = radius * 1.12 / sinf(half) / wide
-            // (1, 0.72, 1.25) made one long: the way the eye looks from
-            let x: Float = at.x + far * 0.5698
-            let y: Float = at.y + far * 0.4103
-            let z: Float = at.z + far * 0.7122
-            camera.position = SCNVector3(x, y, z)
-            camera.look(at: at, up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
+            let eye = side.eye * far
+            camera.position = SCNVector3(at.x + eye.x, at.y + eye.y, at.z + eye.z)
+            // straight down, the front is at the foot of the picture
+            let up = side == .top ? SCNVector3(0, 0, -1) : SCNVector3(0, 1, 0)
+            camera.look(at: at, up: up, localFront: SCNVector3(0, 0, -1))
             v.pointOfView = camera
             v.defaultCameraController.pointOfView = camera
             v.defaultCameraController.target = at
+        }
+
+        func turn(_ on: Bool) {
+            guard let v = view, on != (table.action(forKey: "turn") != nil) else { return }
+            v.allowsCameraControl = !on
+            v.isUserInteractionEnabled = !on
+            v.preferredFramesPerSecond = on ? 30 : 0
+            if on {
+                table.runAction(.repeatForever(.rotateBy(x: 0, y: 2 * .pi, z: 0, duration: 36)), forKey: "turn")
+            } else {
+                table.removeAction(forKey: "turn")
+            }
+        }
+
+        // MARK: the word beside a part
+
+        func say(_ t: Tag?) {
+            guard t != tag, let v = view else { placeTag(); return }
+            tag = t
+            v.accessibilityValue = t.map { $0.words.isEmpty ? $0.name : "\($0.name), \($0.words)" }
+            guard let t else { flag?.removeFromSuperview(); flag = nil; return }
+            let f = flag ?? TagView(frame: v.bounds)
+            if flag == nil { v.addSubview(f); flag = f }
+            f.say(t)
+            placeTag()
+        }
+
+        func placeTag() {
+            guard let v = view, let f = flag, let tag, let n = nodes[tag.part], let p = model?.parts.first(where: { $0.name == tag.part }) else { flag?.isHidden = true; return }
+            let mid = p.middle
+            let at = v.projectPoint(n.convertPosition(SCNVector3(mid[0], mid[1], mid[2]), to: nil))
+            let spot = CGPoint(x: CGFloat(at.x), y: CGFloat(at.y))
+            f.isHidden = !(at.z > 0 && at.z < 1 && v.bounds.contains(spot))
+            f.frame = v.bounds
+            f.point(at: spot)
+        }
+
+        /// each picture drawn: he may be turning it, so the word follows
+        nonisolated func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+            DispatchQueue.main.async { [weak self] in self?.placeTag() }
         }
 
         func pose(explode k: Double, joints: [ModelJoint], values: [String: Double]) {
@@ -161,6 +243,7 @@ struct ModelView: UIViewRepresentable {
 
         func paint(selected: Set<String>, hidden: Set<String>, focus: Set<String>?, tints: [String: UIColor], faint: Double = 0.2) {
             guard let model else { return }
+            let green = Kit.ui.accent.resolvedColor(with: UITraitCollection(userInterfaceStyle: look))
             for p in model.parts {
                 guard let n = nodes[p.name], let mat = n.geometry?.firstMaterial else { continue }
                 let on = selected.contains(p.name)
@@ -168,8 +251,8 @@ struct ModelView: UIViewRepresentable {
                 let own = p.color.map { UIColor(red: CGFloat($0[0]), green: CGFloat($0[1]), blue: CGFloat($0[2]), alpha: 1) }
                 let plain = UIColor(red: 0.73, green: 0.75, blue: 0.79, alpha: 1)
                 let fill: UIColor = tints[p.name] ?? own ?? plain
-                mat.diffuse.contents = on ? Kit.ui.accent : fill
-                mat.emission.contents = on ? Kit.ui.accent.withAlphaComponent(0.25) : UIColor.black
+                mat.diffuse.contents = on ? green : fill
+                mat.emission.contents = on ? green.withAlphaComponent(0.25) : UIColor.black
                 let faded = focus.map { !$0.contains(p.name) } ?? false
                 let ghost = faded && !on
                 n.opacity = ghost ? CGFloat(faint) : 1
@@ -225,5 +308,61 @@ struct ModelView: UIViewRepresentable {
             g.materials = [m]
             return g
         }
+    }
+}
+
+/// The word and its line, over the model. It takes no touches, and says nothing to VoiceOver: the part's card is on the page.
+private final class TagView: UIView {
+    private let pill = UIView()
+    private let words = UILabel()
+    private let line = CAShapeLayer()
+    private let dot = CAShapeLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        line.fillColor = nil
+        line.lineWidth = 1.5
+        layer.addSublayer(line)
+        layer.addSublayer(dot)
+        pill.layer.cornerRadius = 8
+        pill.layer.cornerCurve = .continuous
+        addSubview(pill)
+        pill.addSubview(words)
+    }
+
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    func say(_ t: ModelView.Tag) {
+        let s = NSMutableAttributedString(string: t.name, attributes: [.font: UIFont.preferredFont(forTextStyle: .subheadline), .foregroundColor: Kit.ui.ink])
+        if !t.words.isEmpty {
+            s.append(NSAttributedString(string: "  " + t.words, attributes: [.font: UIFont.preferredFont(forTextStyle: .footnote), .foregroundColor: Kit.ui.muted]))
+        }
+        words.attributedText = s
+    }
+
+    /// to the part's left where there is room, else to its right, a little above it
+    func point(at p: CGPoint) {
+        pill.backgroundColor = Kit.ui.hover
+        let most = max(80, bounds.width * 0.6)
+        let fit = words.sizeThatFits(CGSize(width: most, height: 40))
+        let size = CGSize(width: min(most, ceil(fit.width)) + 20, height: ceil(fit.height) + 14)
+        let away = min(90, bounds.width * 0.14)
+        let left = p.x - away - size.width >= 8
+        let x = left ? p.x - away - size.width : max(8, min(p.x + away, bounds.width - size.width - 8))
+        let y = max(8, min(p.y - 46 - size.height / 2, bounds.height - size.height - 8))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        pill.frame = CGRect(x: x, y: y, width: size.width, height: size.height)
+        words.frame = pill.bounds.insetBy(dx: 10, dy: 7)
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: left ? pill.frame.maxX : pill.frame.minX, y: pill.frame.midY))
+        path.addLine(to: p)
+        line.path = path.cgPath
+        dot.path = UIBezierPath(ovalIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)).cgPath
+        let ink = Kit.ui.ink.resolvedColor(with: traitCollection).cgColor
+        line.strokeColor = ink
+        dot.fillColor = ink
+        CATransaction.commit()
     }
 }

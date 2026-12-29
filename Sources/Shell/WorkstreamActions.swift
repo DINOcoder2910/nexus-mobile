@@ -205,9 +205,9 @@ struct DecisionsCard: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("decision")
                             Spacer(minLength: 0)
-                            if store.snapshot.readOnlyReason == nil { more(d) }
+                            if store.snapshot.readOnlyReason == nil { DecisionMore(workstream: workstream, actions: actions, decision: d) }
                         }
-                        .contextMenu { if store.snapshot.readOnlyReason == nil { items(d) } }
+                        .contextMenu { if store.snapshot.readOnlyReason == nil { DecisionItems(workstream: workstream, actions: actions, decision: d) } }
                     }
                 }
             }
@@ -224,10 +224,16 @@ struct DecisionsCard: View {
     }
 }
 
-extension DecisionsCard {
-    /// Change… (the words, its date kept) and Remove, as the laptop's decision ⋯; Undo on the bar.
-    @ViewBuilder
-    func items(_ d: WorkstreamText.Decision) -> some View {
+/// Change… (the words, its date kept) and Remove, as the laptop's decision ⋯; Undo on the bar. A view of its own: the project's log
+/// shows it too, and a function called on a DecisionsCard that isn't on the screen has no store (Remove closed the app, Dec 28 2026).
+struct DecisionItems: View {
+    @Environment(NexusStore.self) private var store
+    let workstream: Workstream
+    let actions: WorkstreamActions
+    let decision: WorkstreamText.Decision
+
+    var body: some View {
+        let d = decision
         Button { actions.ask(.changeDecision(workstream.id, date: d.date, text: d.text), text: d.text) } label: {
             Label("Change…", systemImage: "pencil")
         }
@@ -237,11 +243,18 @@ extension DecisionsCard {
         }
         .accessibilityIdentifier("decision-remove")
     }
+}
 
-    func more(_ d: WorkstreamText.Decision) -> some View {
-        Menu { items(d) } label: {
+struct DecisionMore: View {
+    let workstream: Workstream
+    let actions: WorkstreamActions
+    let decision: WorkstreamText.Decision
+    var side: CGFloat?
+
+    var body: some View {
+        Menu { DecisionItems(workstream: workstream, actions: actions, decision: decision) } label: {
             Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.faint)
-                .frame(width: 32, height: 28).contentShape(Rectangle())
+                .frame(width: side ?? 32, height: side ?? 28).contentShape(Rectangle())
         }
         .accessibilityLabel("More for this decision")
         .accessibilityIdentifier("decision-more")

@@ -1,4 +1,4 @@
-// covers: @tasks, @today, Sources/Common/TaskDetailView.swift, Sources/Screens/{TodayView,TasksView,TaskViewsMenu}.swift, Packages/NexusCore/Sources/NexusCore/{Sometime,TodayPlan,TaskLenses,TaskViews}.swift
+// covers: @tasks, @today, Sources/Common/{TaskDetailView,TaskFactLines}.swift, Sources/Screens/{TodayView,TasksView,TaskViewsMenu}.swift, Packages/NexusCore/Sources/NexusCore/{Sometime,TodayPlan,TaskLenses,TaskViews}.swift
 import XCTest
 import UIKit
 
@@ -71,12 +71,12 @@ class SometimeTests: XCTestCase {
         openTasks()
         // a new task (the sample folder is shared by the tests on one simulator, so the title carries the run's time)
         let title = "Sort the desk drawer \(Int(Date().timeIntervalSince1970) % 100000)"
-        el("new-task").tap()
+        app.tapNewTask()
         let field = el("capture-field")
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open")
         // (train 19: there, then gone by the tap on a Mac that ran two tests at once: opened again)
         sleep(1)
-        if !field.exists { el("new-task").tap(); _ = field.waitForExistence(timeout: 8) }
+        if !field.exists { app.tapNewTask(); _ = field.waitForExistence(timeout: 8) }
         field.tap()
         field.typeText("task: " + title)
         sleep(1)
@@ -93,6 +93,7 @@ class SometimeTests: XCTestCase {
         XCTAssertTrue(card.exists, "the new task's card isn't on Tasks")
         card.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
+        openFact("sometime", in: app)
         let row = el("panel-sometime")
         XCTAssertTrue(slideTask(to: row, in: app), "no Sometime row in the panel")
         let week = row.buttons["This week"].firstMatch
@@ -100,48 +101,28 @@ class SometimeTests: XCTestCase {
         week.tap()
         sleep(1)
         shot("sometime-panel")
-        app.buttons["Done"].firstMatch.tap()
+        closePanel(in: app)
         sleep(1)
 
         // Tasks' Sometime lens lists it
-        let lens = el("lens-Sometime")
-        XCTAssertTrue(lens.waitForExistence(timeout: 5), "no Sometime lens")
-        var drags = 0
-        // swipe the strip by a lens that is on screen: lens-All can already be scrolled out of it (train 18 run 1: "visible frame is empty")
-        while !lens.isHittable && drags < 6 {
-            var grip: XCUIElement?
-            for name in ["All", "Deadlines", "Waiting on", "No date", "Slipped", "Untouched", "Done"] where grip == nil {
-                let b = el("lens-" + name)
-                if b.exists && b.isHittable { grip = b }
-            }
-            grip?.swipeLeft(velocity: .slow)
-            drags += 1
-        }
-        lens.tap()
-        sleep(1)
+        app.tasksMore("Sometime")
         XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 5), "the Sometime lens doesn't list it")
         shot("sometime-lens")
 
-        // Today's This week fold holds it; Today plans it today and it leaves the fold
+        // Also today's This week lists it; Today plans it today and it leaves that list (which goes when it was the only one)
         openToday()
-        let toggle = el("sometime-toggle")
-        var ups = 0
-        while !(toggle.exists && toggle.isHittable) && ups < 8 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); ups += 1 }
-        XCTAssertTrue(toggle.exists, "no This week fold on Today")
-        toggle.tap()
-        sleep(1)
-        // a row's title is its button's label (with the list's name and "this week" after it)
-        let mine = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        XCTAssertTrue(mine.waitForExistence(timeout: 5), "the fold doesn't list it")
+        openAlso("sometime", in: app)
+        // a row's title is its button's label (with the list's name and "this week" after it). A lone row's own id is lost under also-open
+        let mine = el("also-open").buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "This week doesn't list it")
+        XCTAssertTrue(slideToday(to: mine, in: app), "can't reach it in This week")
         shot("sometime-today")
-        let plan = app.descendants(matching: .any).matching(identifier: "sometime-row")
-            .containing(NSPredicate(format: "label CONTAINS %@", title)).descendants(matching: .any)["sometime-today"].firstMatch
-        let anyPlan = el("sometime-today")
-        (plan.exists ? plan : anyPlan).tap()
-        sleep(2)
-        let still = app.descendants(matching: .any).matching(identifier: "sometime-row")
-            .containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        XCTAssertFalse(still.exists, "planned today, it is still in the This week fold")
+        let at = mine.frame.midY
+        let plan = el("also-open").buttons.matching(identifier: "sometime-today").allElementsBoundByIndex.min { abs($0.frame.midY - at) < abs($1.frame.midY - at) }
+        XCTAssertNotNil(plan, "no Today button on it")
+        plan?.tap()
+        XCTAssertTrue(mine.waitForNonExistence(timeout: 8), "planned today, it is still in This week")
+        XCTAssertTrue(el("today-list").staticTexts[title].firstMatch.waitForExistence(timeout: 5), "planned today, it isn't on today's list")
         shot("sometime-today-planned")
     }
 
@@ -154,7 +135,8 @@ class SometimeTests: XCTestCase {
         slipped.tap()
         sleep(1)
         shot("slipped-lens") // the missed plans too, as Today's Slipped and Home's count have them
-        let menu = el("tasks-views")
+        let menu = el("tasks-views"), look = el("tasks-filter"), done = el("filter-done")
+        look.tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 8), "no Views menu (the core needs taskViews: nexus taskviews.rs)")
         menu.tap()
         let save = app.buttons["Save this view…"].firstMatch
@@ -165,16 +147,23 @@ class SometimeTests: XCTestCase {
         field.typeText(name)
         app.alerts["Name this view"].buttons["Save"].tap()
         sleep(1)
+        done.tap()
         el("lens-All").tap()
         sleep(1)
+        look.tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "View has no saved views")
         menu.tap()
         let saved = app.buttons[name].firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 4), "the saved view isn't in Views")
         shot("views-menu")
         saved.tap()
         sleep(1)
+        done.tap()
+        sleep(1)
         XCTAssertTrue(el("lens-Slipped").isSelected, "the view didn't bring Slipped back")
         shot("views-applied")
+        look.tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "View has no saved views")
         menu.tap()
         let forget = app.buttons["Forget"].firstMatch
         XCTAssertTrue(forget.waitForExistence(timeout: 4), "no Forget")
@@ -190,8 +179,8 @@ class SometimeTests: XCTestCase {
             sleep(2)
             menu.tap()
             left = app.buttons[name].firstMatch.waitForExistence(timeout: 2)
-            // (close the menu: a tap beside it)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+            // (close the menu: a tap beside it, on the panel's own name)
+            app.staticTexts["Show as"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         XCTAssertFalse(left, "Forget left it in Views")
     }

@@ -1,60 +1,31 @@
 import NexusCore
 import SwiftUI
 
-/// The one small row over Mail's list (Dec 23 2026, the laptop's MailTabs.tsx): which list this is and the way to the others (Needs you,
-/// Needs reply, Waiting on them, Starred, his labels, the saved searches), the Inbox's tabs as far as they fit with the rest under More,
-/// and Filter. It never wraps and never pushes the mail down.
-struct MailHead: View {
+/// Mail's lists as a menu, where the left column has no room (the iPhone, a narrow window): the button says which list shows. The same
+/// lists as MailLists, with Needs you before them.
+struct MailListsMenu: View {
     let views: [MailBox.ViewItem]
     /// the list that shows ("" in a search)
     let view: String
     let saved: [MailSearches.Saved]
     let searched: String
-    /// the tabs show (the Inbox, once the G14 sorts)
-    let tabbed: Bool
-    @Binding var tab: String
-    let unread: (String) -> Int
+    /// the tabs stand beside it and say where he is: its mark is enough
+    let short: Bool
     let needsYou: () -> Void
     let go: (String) -> Void
-    /// runs a search (a saved one, a filter's words)
+    /// runs a saved search
     let run: (String) -> Void
-    let from: () -> Void
 
-    private var filtering: Bool { MailSearches.filters.contains { MailSearches.has(searched, $0.word) } }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            lists
-            if tabbed {
-                ViewThatFits(in: .horizontal) {
-                    tabs(5)
-                    tabs(4)
-                    tabs(3)
-                    tabs(2)
-                    tabs(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else { Spacer(minLength: 0) }
-            filter
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    }
-
-    // MARK: the lists
-
+    @Environment(\.space) private var space
     private var here: MailBox.ViewItem? { views.first { $0.id == view } }
 
-    private var lists: some View {
+    var body: some View {
         Menu {
             Button(action: needsYou) { Label("Needs you", systemImage: "person.crop.circle.badge.exclamationmark") }
                 .accessibilityIdentifier("mail-view-needs")
-            Section {
-                ForEach(views) { v in
-                    Button { go(v.id) } label: {
-                        Label(v.count > 0 ? "\(v.label)  \(v.count)" : v.label, systemImage: v.id == view ? "checkmark" : v.icon)
-                    }
-                    .accessibilityIdentifier("mail-view-\(v.id.replacingOccurrences(of: ":", with: "-"))")
-                }
+            let groups = MailBox.groups(views)
+            ForEach(groups.indices, id: \.self) { i in
+                Section { ForEach(groups[i]) { v in item(v) } }
             }
             if !saved.isEmpty {
                 Section("Saved searches") {
@@ -64,30 +35,55 @@ struct MailHead: View {
                     }
                 }
             }
-        } label: { listsFace }
+        } label: { face }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel("Lists: \(here?.label ?? "Search")")
         .accessibilityIdentifier("mail-views")
     }
 
-    /// in the Inbox the tabs say where he is, so its mark is enough; any other list says its name
-    private var listsFace: some View {
+    private func item(_ v: MailBox.ViewItem) -> some View {
+        Button { go(v.id) } label: {
+            Label(v.count > 0 ? "\(v.label)  \(v.count)" : v.label, systemImage: v.id == view ? "checkmark" : v.icon)
+        }
+        .accessibilityIdentifier("mail-view-\(v.id.replacingOccurrences(of: ":", with: "-"))")
+    }
+
+    private var face: some View {
         HStack(spacing: 5) {
-            Image(systemName: here?.icon ?? "magnifyingglass").font(.system(size: 14, weight: .medium))
+            Image(systemName: here?.icon ?? "magnifyingglass").font(.nx(.footnote, .medium))
                 .foregroundStyle(here?.duet == true ? Theme.claude : Kit.ink)
-            if !tabbed {
+            if !short {
                 Text(here?.label ?? "Search").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
                 if let n = here?.count, n > 0 { Text("\(n)").font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted) }
             }
-            Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Kit.muted)
+            Image(systemName: "chevron.down").font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted)
         }
         .padding(.horizontal, 10)
-        .frame(minHeight: 36)
-        .background(Kit.rests, in: Capsule())
-        .contentShape(Capsule())
+        .frame(maxWidth: short ? nil : .infinity, minHeight: space.tap, alignment: .leading)
+        .contentShape(Rectangle())
     }
+}
 
-    // MARK: the tabs
+/// The Inbox's tabs with their unread counts (the laptop's MailTabs.tsx): as many as fit where they stand, the rest under More. In the
+/// bar on the iPad, over the mail on the iPhone.
+struct MailTabs: View {
+    @Binding var tab: String
+    let unread: (String) -> Int
+
+    @Environment(\.space) private var space
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            tabs(5)
+            tabs(4)
+            tabs(3)
+            tabs(2)
+            tabs(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
 
     private func tabs(_ count: Int) -> some View {
         let ids = MailNeeds.headTabs(MailBox.tabs.map(\.id), on: tab, unread: unread, count: count)
@@ -127,33 +123,28 @@ struct MailHead: View {
         .lineLimit(1)
         .fixedSize()
         .padding(.horizontal, 9)
-        .frame(minHeight: 36)
+        .frame(minHeight: space.tap)
         .background(on ? Kit.selected : Color.clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
         .contentShape(Rectangle())
     }
+}
 
-    // MARK: Filter
+/// The filters in the bar's ⋯ menu: Gmail's search words, a tap each. One that is on is a chip over the mail (MailSearchLine).
+struct MailFilterItems: View {
+    let searched: String
+    let run: (String) -> Void
+    let from: () -> Void
 
-    private var filter: some View {
-        Menu {
+    var body: some View {
+        Section("Show only") {
             ForEach(MailSearches.filters) { f in
                 Button { run(MailSearches.toggle(searched, f.word)) } label: {
                     Label(f.label, systemImage: MailSearches.has(searched, f.word) ? "checkmark" : f.icon)
                 }
                 .accessibilityIdentifier("mail-chip-\(f.id)")
             }
-            Divider()
             Button(action: from) { Label("From…", systemImage: "person") }.accessibilityIdentifier("mail-chip-from")
-        } label: {
-            Image(systemName: "line.3.horizontal.decrease").font(.system(size: 15, weight: .medium))
-                .foregroundStyle(filtering ? Theme.accent : Kit.muted)
-                .frame(width: 36, height: 36)
-                .background(filtering ? Theme.accent.opacity(0.12) : Color.clear, in: Circle())
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(filtering ? "Filter, on" : "Filter")
-        .accessibilityIdentifier("mail-filter")
     }
 }
 
@@ -163,6 +154,7 @@ struct MailSearchLine: View {
     let isSaved: Bool
     let run: (String) -> Void
     let save: () -> Void
+    @Environment(\.space) private var space
 
     var body: some View {
         let on = MailSearches.filters.filter { MailSearches.has(searched, $0.word) }
@@ -177,7 +169,7 @@ struct MailSearchLine: View {
             Button(action: save) {
                 Label(isSaved ? "Saved" : "Save search", systemImage: isSaved ? "bookmark.fill" : "bookmark")
                     .font(.nx(.subheadline, .medium)).lineLimit(1).fixedSize()
-                    .frame(minHeight: 32).contentShape(Rectangle())
+                    .frame(minHeight: space.tap).contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(isSaved ? Theme.accent : Kit.muted)
             .accessibilityIdentifier(isSaved ? "mail-unsave" : "mail-save-search")
@@ -193,7 +185,7 @@ struct MailSearchLine: View {
             }
             .foregroundStyle(Kit.ink)
             .padding(.horizontal, 10)
-            .frame(minHeight: 32)
+            .frame(minHeight: space.tap)
             .background(Kit.selected, in: Capsule())
             .contentShape(Capsule())
         }

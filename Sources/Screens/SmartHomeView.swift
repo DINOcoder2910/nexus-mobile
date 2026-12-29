@@ -1,291 +1,183 @@
 import SwiftUI
 import NexusCore
 
-/// Smart home on the iPad and iPhone (Settings › Smart home; NC/SmartHome.swift; the laptop's Smart home page): his lights straight
-/// on the home network through the G14 hub, the wake-up light that comes up before the bed alarm's wake time, schedules with Undo,
-/// the Echo through Alexa when the laptop connected it, and the lights' keys once (Access ID and Secret of his Tuya project).
-/// The hub is asked straight, with this device's hub token. `-NexusTestSmartHome` answers from SmartHomeDemo, without a hub.
-/// Dec 16: the 3D printer is a section at the end (PrinterScreen `embedded`); the printer's place opens it here (`printer: true`).
+/// Smart home on the iPad and iPhone (Go anywhere, the iPhone's Go, Settings › Smart home; NC/SmartHome.swift; the laptop's Smart home
+/// page): his lights straight on the home network through the G14 hub, as a room with a lamp for each (SmartHomeRoom), and under it the
+/// speakers, what happens by itself (SmartHomeByItself: the wake-up light, schedules) and the printer's part. Adding lights and saying
+/// something through the Echo open as sheets (SmartHomeSheets). The hub is asked straight, with this device's hub token.
+/// `-NexusTestSmartHome` and `-NexusTestSmartHomeFull` answer from SmartHomeDemo, without a hub.
 @MainActor
 struct SmartHomeView: View {
-    static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestSmartHome")
-    /// opened as "3D printer": straight to its section
-    let printer: Bool
-    init(printer: Bool = false) { self.printer = printer }
+    static let full = ProcessInfo.processInfo.arguments.contains("-NexusTestSmartHomeFull")
+    static let test = full || ProcessInfo.processInfo.arguments.contains("-NexusTestSmartHome")
+    /// to another page; nil inside Settings, where this page is pushed and opens its next page itself
+    let go: ((Screen) -> Void)?
+    init(go: ((Screen) -> Void)? = nil) { self.go = go }
 
+    @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
     @State private var status: SmartHome.Status?
     @State private var problem: String?
     @State private var note: String?
     @State private var undo: JSONValue?
-    @State private var busy = false
-    @State private var showAdd = false
-    @State private var keyID = ""
-    @State private var keySecret = ""
-    @State private var center = "in"
-    @State private var say = ""
-    @State private var adding = false
-    @State private var jump = 0
-    /// pulled down to look again: the laptop's volumes too
+    @State private var sheet: Side?
+    /// pulled down to look again: the speakers and the laptop's volumes too
     @State private var pulls = 0
-    @State private var addAt = SmartHomeView.defaultAt()
-    @State private var addLight = ""
-    @State private var addKind = "off"
+    @State private var width: CGFloat = 0
+    @State private var printer = false
+    /// goes up with every press: an answer asked for before it is old news
+    @State private var acts = 0
+
+    private enum Side: String, Identifiable {
+        case lights, hand, say
+        var id: String { rawValue }
+    }
+
+    private var lights: [SmartHome.Light] { status?.lights ?? [] }
+    private var echos: [SmartHome.Echo] { status?.echos ?? [] }
+    /// no room in the bar for words: All on and All off come first in the menu
+    private var slim: Bool { Device.isPhone || across == .compact }
 
     var body: some View {
-        ScrollViewReader { proxy in
-        List {
-            if let p = problem {
-                Section { Text(p).foregroundStyle(.secondary).accessibilityIdentifier("smarthome-error") }
-            }
-            if let s = status {
-                Section {
-                    Text(SmartHome.lede(s)).accessibilityIdentifier("smarthome-lede").id("smarthome-top")
-                    ForEach(s.problems, id: \.self) { p in Text(p).foregroundStyle(.orange) }
-                }
-                if s.empty || showAdd {
-                    addLightsSection
-                }
-                if !s.empty {
-                    lightsSection(s)
-                    wakeSection(s)
-                    if !s.echos.isEmpty { echoSection(s) }
-                    schedulesSection(s)
-                    footSection(s)
-                }
-            } else if problem == nil {
-                Section { LoadingNote(what: "Asking your home") }
-            }
-            SpeakersSection()
-            AppVolumesSection(pulls: pulls)
-            Section {
-                PrinterScreen(embedded: true).id("smarthome-printer")
-            } header: {
-                Text("3D printer")
-            }
-        }
-        // what just happened (and its Undo) in a bar at the foot, so it is in sight wherever the list is scrolled (train 12 run 3:
-        // a note in the list's first section was off screen below the key fields, so the UI test never found it)
-        .safeAreaInset(edge: .bottom) {
-            if let n = note {
-                HStack {
-                    Text(n).accessibilityIdentifier("smarthome-note")
-                    Spacer()
-                    if undo != nil {
-                        Button("Undo") { Task { await runUndo() } }
-                            .softButton()
-                            .accessibilityIdentifier("smarthome-undo")
+        ScrollView {
+            VStack(spacing: 0) {
+                SmartHomeRoom(lights: lights, said: SmartHome.said(status, failed: problem != nil), width: width, act: press) { notes } empty: { empty }
+                HomeColumns(columns: SmartHome.homeColumns(min(width, 1400)), gap: space.partGap) {
+                    speakers
+                    if let s = status, !s.lights.isEmpty || !s.echos.isEmpty {
+                        SmartHomeByItself(status: s, change: change)
                     }
+                    PrinterPart(go: open)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.bar)
-                .ownFoot() // (the feedback button covered its Undo)
+                .padding(.horizontal, space.colPad)
+                .padding(.top, space.partGap)
+                // (the last row scrolls clear of what floats at the foot, as on every page of columns)
+                .padding(.bottom, space.partGap + 56)
+                .frame(maxWidth: 1400)
+                .frame(maxWidth: .infinity)
             }
         }
+        .scrollDismissesKeyboard(.immediately)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .background(Kit.page)
+        // what just happened (and its Undo) in a bar at the foot, so it is in sight wherever the page is scrolled
+        .safeAreaInset(edge: .bottom) { foot }
         .navigationTitle("Smart home")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { bar } }
+        .navigationDestination(isPresented: $printer) { PrinterScreen(go: { PagePushes.ask($0) }) }
+        .sheet(item: $sheet) { side($0) }
         .task { await load() }
+        // while the hub sweeps the network for a light, look again every few seconds
+        .task(id: status?.finding == true) {
+            while status?.finding == true, !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if !Task.isCancelled { await load() }
+            }
+        }
         .refreshable { await pulled() }
-        // the lights just added: back to the top, where they are (the key fields were at the foot)
-        .onChange(of: jump) { _, _ in proxy.scrollTo("smarthome-top", anchor: .top) }
-        .task {
-            guard printer else { return }
-            try? await Task.sleep(nanoseconds: 600_000_000)
-            withAnimation { proxy.scrollTo("smarthome-printer", anchor: .top) }
-        }
-        }
     }
 
     // ---- the parts
 
-    private func lightsSection(_ s: SmartHome.Status) -> some View {
-        Section {
-            ForEach(s.lights) { l in
-                SmartHomeLightRow(light: l) { b in Task { await act(b) } }
-            }
-            if s.lights.count > 1 {
-                HStack {
-                    Button("All on") { Task { await act(SmartHome.doBody(light: "all", "on")) } }
-                        .softButton()
-                        .accessibilityIdentifier("smarthome-all-on")
-                    Button("All off") { Task { await act(SmartHome.doBody(light: "all", "off")) } }
-                        .softButton()
-                        .accessibilityIdentifier("smarthome-all-off")
-                }
-            }
-        } header: {
-            Text("Lights")
-        } footer: {
-            if s.finding { Text("Looking for your lights on the network…") }
+    @ViewBuilder private var notes: some View {
+        if let p = problem { Text(p).accessibilityIdentifier("smarthome-error") }
+        ForEach(status?.problems ?? [], id: \.self) { p in Text(p).foregroundStyle(Theme.soon).accessibilityIdentifier("smarthome-problem") }
+        if status?.finding == true { Text("Looking for your lights on the network…").accessibilityIdentifier("smarthome-finding") }
+    }
+
+    @ViewBuilder private var empty: some View {
+        if problem != nil {
+            Button("Try again") { Task { await load() } }.softButton().accessibilityIdentifier("smarthome-again")
+        } else if status != nil {
+            Button { sheet = .lights } label: { Label("Add lights", systemImage: "plus") }.softButton().accessibilityIdentifier("smarthome-add-first")
         }
     }
 
-    private func wakeWords(_ s: SmartHome.Status) -> String {
-        guard let w = s.wakeTime else { return "No wake time from the bed alarm yet." }
-        let why = s.wakeWhy.map { " (\($0))" } ?? ""
-        if s.wakeOn { return "From \(SmartHome.minus(w, s.wakeMinutes)), full at \(w)\(why)" }
-        return "You wake at \(w)\(why)"
-    }
-
-    private func wakeSection(_ s: SmartHome.Status) -> some View {
-        Section {
-            Toggle("Wake-up light", isOn: Binding(get: { s.wakeOn }, set: { on in
-                let first: [String]? = on && s.wakeLights.isEmpty ? s.lights.prefix(1).map(\.id) : nil
-                Task { await change(SmartHome.wakeBody(on: on, lights: first), on ? "Wake-up light on" : "Wake-up light off") }
-            }))
-            .accessibilityIdentifier("smarthome-wake-on")
-            Text(wakeWords(s)).font(.callout).foregroundStyle(.secondary).accessibilityIdentifier("smarthome-wake-when")
-            Picker("Starts", selection: Binding(get: { s.wakeMinutes }, set: { m in
-                Task { await change(SmartHome.wakeBody(minutes: m), "Starts \(m) minutes before") }
-            })) {
-                ForEach(SmartHome.rampMinutes, id: \.self) { m in Text("\(m) min before").tag(m) }
-            }
-            ForEach(s.lights) { l in
-                Button {
-                    var picked = s.wakeLights
-                    if let i = picked.firstIndex(of: l.id) { picked.remove(at: i) } else { picked.append(l.id) }
-                    Task { await change(SmartHome.wakeBody(lights: picked), "Wake-up lights changed") }
-                } label: {
-                    HStack {
-                        Text(l.name).foregroundStyle(.primary)
-                        Spacer()
-                        if s.wakeLights.contains(l.id) { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                    }
-                    .contentShape(Rectangle())
-                }
-            }
-        } header: {
-            Text("Wake-up light")
-        } footer: {
-            Text("The lights come up slowly, warm first, and are full at the bed alarm's wake time. Change the time on the laptop's Smart home page.")
+    /// the speakers, and the laptop's app volumes as their last row
+    private var speakers: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SpeakersSection(pulls: pulls)
+            AppVolumesSection(pulls: pulls)
         }
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kitSurface()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("smarthome-speakers")
     }
 
-    private func echoSection(_ s: SmartHome.Status) -> some View {
-        Section {
-            TextField("Ask Alexa anything, or type what to announce", text: $say)
-                .accessibilityIdentifier("smarthome-say")
+    @ViewBuilder private var foot: some View {
+        if let n = note {
             HStack {
-                Button("Ask Alexa") { echo(s, "command") }
-                    .mainButton()
-                    .disabled(say.isEmpty)
-                Button("Announce") { echo(s, "announce") }
-                    .softButton()
-                    .disabled(say.isEmpty)
-            }
-            ForEach(s.routines, id: \.self) { r in
-                Button("Run “\(r)”") {
-                    if let e = s.echos.first { Task { await act(SmartHome.echoBody(e.serial, "routine", r)) } }
+                Text(n).accessibilityIdentifier("smarthome-note")
+                Spacer()
+                if undo != nil {
+                    Button("Undo") { Task { await runUndo() } }
+                        .softButton()
+                        .accessibilityIdentifier("smarthome-undo")
                 }
             }
-        } header: {
-            Text("Alexa")
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.bar)
+            .ownFoot() // (the feedback button covered its Undo)
         }
     }
 
-    private func echo(_ s: SmartHome.Status, _ kind: String) {
-        guard let e = s.echos.first, !say.isEmpty else { return }
-        let text = say
-        say = ""
-        Task { await act(SmartHome.echoBody(e.serial, kind, text)) }
-    }
-
-    private func schedulesSection(_ s: SmartHome.Status) -> some View {
-        Section {
-            ForEach(s.schedules) { sc in
-                HStack {
-                    Text(sc.at).monospacedDigit().bold()
-                    Text(SmartHome.daysWords(sc.days)).foregroundStyle(.secondary)
-                    Text(SmartHome.doWords(sc, s)).accessibilityIdentifier("smarthome-sched-" + sc.id)
-                    Spacer()
-                    Button(role: .destructive) {
-                        Task { await change(SmartHome.removeBody(sc.id), "Schedule removed") }
-                    } label: {
-                        Image(systemName: "trash")
+    @ViewBuilder private var bar: some View {
+        if !slim {
+            if !echos.isEmpty { Button("Announce") { sheet = .say }.accessibilityIdentifier("smarthome-announce-open") }
+            all
+        }
+        Menu {
+            if slim { all }
+            if !echos.isEmpty {
+                Button { sheet = .say } label: { Label("Say or ask Alexa…", systemImage: "speaker.wave.2") }.accessibilityIdentifier("smarthome-say-open")
+            }
+            SwiftUI.Section {
+                Button { sheet = .lights } label: { Label("Add lights…", systemImage: "plus") }.accessibilityIdentifier("smarthome-add-lights-open")
+                Button { sheet = .hand } label: { Label("Add one light by hand…", systemImage: "lightbulb") }.accessibilityIdentifier("smarthome-hand-open")
+            }
+            if let s = status, s.localLights > 0 {
+                SwiftUI.Section {
+                    Button { Task { await find() } } label: {
+                        Label("Find the lights again", systemImage: "magnifyingglass")
+                        Text("\(s.localFound) of \(s.localLights) found on your network")
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("smarthome-sched-remove-" + sc.id)
+                    .disabled(s.finding)
+                    .accessibilityIdentifier("smarthome-find")
                 }
             }
-            if adding {
-                DatePicker("At", selection: $addAt, displayedComponents: .hourAndMinute)
-                Picker("Light", selection: $addLight) {
-                    ForEach(s.lights) { l in Text(l.name).tag(l.id) }
-                }
-                .accessibilityIdentifier("smarthome-add-light")
-                Picker("Does", selection: $addKind) {
-                    Text("Off").tag("off")
-                    Text("On").tag("on")
-                }
-                .pickerStyle(.segmented)
-                Button("Add the schedule") { Task { await addSchedule(s) } }
-                    .accessibilityIdentifier("smarthome-add-save")
-            } else {
-                Button("Add a schedule") {
-                    if addLight.isEmpty { addLight = s.lights.last?.id ?? "" }
-                    adding = true
-                }
-                .disabled(s.lights.isEmpty)
-                .accessibilityIdentifier("smarthome-add")
+            if let s = status {
+                SwiftUI.Section { Text(s.alexaSignedIn ? "Alexa: signed in, for your Echo" : "Alexa is connected on the laptop’s Smart home page") }
             }
-        } header: {
-            Text("Schedules")
+        } label: { Label("More", systemImage: "ellipsis.circle") }
+            .accessibilityIdentifier("smarthome-more")
+    }
+
+    @ViewBuilder private var all: some View {
+        if lights.count > 1 {
+            Button("All on") { press("all", "on", .bool(true)) }.accessibilityIdentifier("smarthome-all-on")
+            Button("All off") { press("all", "off", .bool(true)) }.accessibilityIdentifier("smarthome-all-off")
         }
     }
 
-    private func footSection(_ s: SmartHome.Status) -> some View {
-        Section {
-            if s.localLights > 0 {
-                Text("\(s.localFound) of \(s.localLights) lights on your network").accessibilityIdentifier("smarthome-found")
-                Button("Find them again") { Task { await local(.object([("call", .string("find"))])) } }
-                    .disabled(s.finding || busy)
-            }
-            Button(showAdd ? "Close Add lights" : "Add lights") { showAdd.toggle() }
-            Text(s.alexaSignedIn ? "Alexa: signed in, for your Echo." : "Alexa (for an Echo) is connected on the laptop's Smart home page.")
-                .font(.callout).foregroundStyle(.secondary)
-        } footer: {
-            Text("Everything here runs on the G14, so it works with your other devices off.")
+    @ViewBuilder private func side(_ s: Side) -> some View {
+        switch s {
+        case .lights: AddLightsSheet(hand: false, send: addLights)
+        case .hand: AddLightsSheet(hand: true, send: addLights)
+        case .say: if let st = status { SayAlexaSheet(status: st, send: act) }
         }
     }
 
-    private var addLightsSection: some View {
-        Section {
-            Text("Once this is done Nexus talks to each light on your home Wi-Fi itself: no cloud, no Wipro app, no Alexa needed. About 10 minutes, once.")
-            Text("1. Move the lights to the free **Smart Life** app: remove each in Wipro Next, then add it in Smart Life (switch it off and on 3 times until it blinks).")
-            Text("2. Make a free account at iot.tuya.com, then **Cloud › Create Cloud Project**: industry Smart Home, data center **India**.")
-            Link("Open iot.tuya.com", destination: URL(string: "https://iot.tuya.com/")!)
-            Text("3. In the project: **Devices › Link App Account**, and scan its code with Smart Life (Me › the scan icon).")
-            Text("4. Copy the **Access ID** and **Access Secret** from the project's Overview here. The secret isn't kept.")
-            Picker("Data center", selection: $center) {
-                ForEach(SmartHome.centers) { c in Text(c.label).tag(c.id) }
-            }
-            TextField("Access ID", text: $keyID)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("smarthome-key-id")
-            SecureField("Access Secret", text: $keySecret)
-                .accessibilityIdentifier("smarthome-key-secret")
-            Button(busy ? "Getting your lights…" : "Get my lights") {
-                Task { await local(SmartHome.keysBody(id: keyID, secret: keySecret, center: center)) }
-            }
-            .disabled(busy || keyID.isEmpty || keySecret.isEmpty)
-            .accessibilityIdentifier("smarthome-keys")
-        } header: {
-            Text("Add your lights")
-        }
+    /// (Settings pushed this page: `go` from there is dropped on the iPad, docs/ci-lessons.md, so the printer is pushed on top here)
+    private func open(_ s: Screen) {
+        if let go { go(s) } else if s == .printer { printer = true } else { PagePushes.ask(s) }
     }
 
     // ---- talking to the hub
-
-    static func defaultAt() -> Date {
-        Calendar.current.date(bySettingHour: 22, minute: 30, second: 0, of: Date()) ?? Date()
-    }
-
-    private func hm(_ d: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "HH:mm"
-        return f.string(from: d)
-    }
 
     private func ask(_ route: String, _ body: JSONValue?) async throws -> String {
         if Self.test {
@@ -325,33 +217,54 @@ struct SmartHomeView: View {
     }
 
     private func load() async {
+        let asked = acts
         do {
             let text = try await ask("v1/home", nil)
+            // (a lamp was pressed since: that press asks again itself, and this answer would put the lamp back for a moment)
+            guard asked == acts else { return }
             guard let s = SmartHome.status(text) else { problem = "The G14's answer didn't read."; return }
             status = s
             problem = nil
-            if s.finding {
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                await load()
-            }
         } catch {
-            problem = words(error)
+            if !Task.isCancelled { problem = words(error) }
         }
     }
 
-    private func act(_ body: JSONValue) async {
-        do { _ = try await ask("v1/home/do", body); await load() } catch { note = words(error); undo = nil }
+    /// a lamp, its slider, a colour, All on: the room answers at once, the hub has the last word
+    private func press(_ light: String, _ kind: String, _ value: JSONValue) {
+        acts += 1
+        if var s = status {
+            let what: JSONValue = .object([(kind, value)])
+            for i in s.lights.indices where light == "all" || s.lights[i].id == light { s.lights[i] = SmartHome.lit(s.lights[i], what) }
+            status = s
+        }
+        Task {
+            if let wrong = await act(SmartHome.doBody(light: light, kind, value)) {
+                note = wrong
+                undo = nil
+            }
+        }
     }
 
-    private func change(_ body: JSONValue, _ said: String) async {
+    /// one thing now; what went wrong, in words
+    private func act(_ body: JSONValue) async -> String? {
+        var wrong: String?
+        do { _ = try await ask("v1/home/do", body) } catch { wrong = words(error) }
+        await load()
+        return wrong
+    }
+
+    private func change(_ body: JSONValue, _ said: String) async -> Bool {
         do {
             let text = try await ask("v1/home/set", body)
             undo = SmartHome.undoBody(text)
             note = said
             await load()
+            return true
         } catch {
             note = words(error)
             undo = nil
+            return false
         }
     }
 
@@ -359,159 +272,35 @@ struct SmartHomeView: View {
         guard let u = undo else { return }
         undo = nil
         note = nil
-        _ = try? await ask("v1/home/set", u)
+        do { _ = try await ask("v1/home/set", u) } catch { note = words(error) }
         await load()
     }
 
-    private func local(_ body: JSONValue) async {
-        busy = true
-        keySecret = ""
-        defer { busy = false }
+    /// his lights' keys, or one by hand: what went wrong, for the sheet; nil when they came, and the sheet goes
+    private func addLights(_ body: JSONValue) async -> String? {
         do {
             let text = try await ask("v1/home/local", body)
             if let s = SmartHome.status(text) { status = s }
             let added = Int((try? JSONValue.parse(text))?["added"]?.number ?? 0)
-            let found = status?.localFound ?? 0
-            note = "\(added) lights added · \(found) found on your network"
+            note = "\(added) light\(added == 1 ? "" : "s") added · \(status?.localFound ?? 0) found on your network"
             undo = nil
-            showAdd = false
-            jump += 1
+            sheet = nil
+            return nil
         } catch {
-            note = words(error)
-            undo = nil
+            return words(error)
         }
     }
 
-    private func addSchedule(_ s: SmartHome.Status) async {
-        let light = addLight.isEmpty ? (s.lights.last?.id ?? "") : addLight
-        guard !light.isEmpty else { return }
-        adding = false
-        await change(SmartHome.addBody(at: hm(addAt), light: light, kind: addKind), "Scheduled for \(hm(addAt))")
+    private func find() async {
+        undo = nil
+        do {
+            let text = try await ask("v1/home/local", .object([("call", .string("find"))]))
+            if let s = SmartHome.status(text) { status = s }
+            note = "\(status?.localFound ?? 0) of \(status?.localLights ?? 0) found"
+        } catch {
+            note = words(error)
+        }
     }
 }
 
 struct SmartHomeError: Error { let words: String }
-
-/// one light: tap the bulb for on or off, drag for brightness, a shade
-struct SmartHomeLightRow: View {
-    let light: SmartHome.Light
-    let act: (JSONValue) -> Void
-    @State private var level: Double = 100
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Button {
-                    act(SmartHome.doBody(light: light.id, light.on ? "off" : "on"))
-                } label: {
-                    Image(systemName: light.on ? "lightbulb.fill" : "lightbulb")
-                        .font(.title2)
-                        .foregroundStyle(light.on ? Color.yellow : Color.secondary)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(light.on ? "Turn \(light.name) off" : "Turn \(light.name) on")
-                .accessibilityIdentifier("smarthome-toggle-" + light.id)
-                VStack(alignment: .leading) {
-                    Text(light.name)
-                    Text(SmartHome.lightWords(light))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("smarthome-state-" + light.id)
-                }
-                Spacer()
-            }
-            Slider(value: $level, in: 1...100, step: 1, onEditingChanged: { editing in
-                if !editing { act(SmartHome.doBody(light: light.id, "brightness", .number(level.rounded()))) }
-            })
-            .accessibilityLabel("\(light.name) brightness")
-            HStack {
-                ForEach(SmartHome.shades) { sh in
-                    Button(sh.label) { act(SmartHome.doBody(light: light.id, "color", .string(sh.id))) }
-                        .softButton()
-                        .controlSize(.small)
-                }
-            }
-        }
-        .padding(.vertical, 4)
-        .onAppear { level = Double(light.brightness ?? 100) }
-        .onChange(of: light.brightness) { _, b in level = Double(b ?? 100) }
-    }
-}
-
-/// The hub's Smart home as the UI tests see it (-NexusTestSmartHome): no lights until the Access Secret "test-secret", then two;
-/// the wake time 06:30 from the bed alarm; schedules kept here, with `was` for Undo.
-@MainActor
-final class SmartHomeDemo {
-    static let shared = SmartHomeDemo()
-
-    struct Bulb { var id: String; var name: String; var on: Bool; var brightness: Int }
-    var bulbs: [Bulb] = []
-    var wakeOn = false
-    var wakeLights: [String] = []
-    var wakeMinutes = 20
-    var schedules: [JSONValue] = []
-
-    private func config() -> JSONValue {
-        let wake: JSONValue = .object([
-            ("on", .bool(wakeOn)), ("lights", .array(wakeLights.map { .string($0) })),
-            ("minutes", .number(Double(wakeMinutes))), ("days", .array(SmartHome.days.map { .string($0) })),
-        ])
-        return .object([("wake", wake), ("schedules", .array(schedules))])
-    }
-
-    private func status(added: Int? = nil) -> String {
-        var lights: [JSONValue] = []
-        for b in bulbs {
-            lights.append(.object([("id", .string(b.id)), ("name", .string(b.name)), ("on", .bool(b.on)), ("brightness", .number(Double(b.brightness))), ("via", .string("local")), ("reachable", .bool(true))]))
-        }
-        var o: [(String, JSONValue)] = [
-            ("alexa", .object([("signedIn", .bool(false))])),
-            ("local", .object([("lights", .number(Double(bulbs.count))), ("found", .number(Double(bulbs.count))), ("finding", .bool(false))])),
-            ("lights", .array(lights)), ("echos", .array([])), ("routines", .array([])),
-            ("config", config()),
-            ("wake", .object([("day", .string("2026-12-11")), ("wake", .string("06:30")), ("why", .string("your usual time"))])),
-        ]
-        if let a = added { o.append(("added", .number(Double(a)))) }
-        return JSONValue.object(o).text
-    }
-
-    private func error(_ words: String) -> String { JSONValue.object([("error", .string(words))]).text }
-
-    func answer(_ route: String, _ body: JSONValue?) -> String {
-        switch route {
-        case "v1/home":
-            return status()
-        case "v1/home/local":
-            guard body?["call"]?.string == "keys" || body?["call"]?.string == "find" else { return status() }
-            if body?["call"]?.string == "find" { return status(added: 0) }
-            if body?["secret"]?.string != "test-secret" { return error("Tuya refused the Access ID or Secret: copy both again from the project's Overview.") }
-            bulbs = [Bulb(id: "tuya:bfaaaaaaaaaaaa", name: "Bedroom light", on: true, brightness: 40), Bulb(id: "tuya:bfbbbbbbbbbbbb", name: "Desk lamp", on: false, brightness: 100)]
-            return status(added: 2)
-        case "v1/home/do":
-            let which = body?["light"]?.string ?? ""
-            let d = body?["do"]
-            for i in bulbs.indices where which == "all" || bulbs[i].id == which {
-                if d?["on"] != nil { bulbs[i].on = true }
-                if d?["off"] != nil { bulbs[i].on = false }
-                if let b = d?["brightness"]?.number { bulbs[i].brightness = Int(b) }
-            }
-            return JSONValue.object([("did", .string("ok"))]).text
-        case "v1/home/set":
-            let was = config()
-            if let w = body?["wake"] {
-                if let on = w["on"]?.bool { wakeOn = on }
-                if let l = w["lights"]?.array { wakeLights = l.compactMap(\.string) }
-                if let m = w["minutes"]?.number { wakeMinutes = Int(m) }
-            }
-            if let all = body?["schedules"]?.array { schedules = all }
-            if let add = body?["add"], var o = add.object {
-                o.insert(("id", .string("s\(schedules.count + 1)x")), at: 0)
-                schedules.append(.object(o))
-            }
-            if let gone = body?["remove"]?.string { schedules.removeAll { $0["id"]?.string == gone } }
-            return JSONValue.object([("config", config()), ("was", was)]).text
-        default:
-            return error("no such route")
-        }
-    }
-}

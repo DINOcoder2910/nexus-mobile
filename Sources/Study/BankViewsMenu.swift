@@ -1,42 +1,64 @@
 import SwiftUI
 import NexusCore
 
-/// The question bank's Views (Dec 26 2026, the laptop's Views menu): its filters, order and look saved under a name. They are the data
-/// folder's `views/question-bank.json` (NexusCore BankViews), so a view saved on the laptop is here and one saved here is on the laptop.
-/// In the Table look its strip of views stands in this one's place: the same views.
-struct BankViewsMenu: View {
-    @Environment(NexusStore.self) private var store
+/// His saved views, and what is on now for a new one to keep.
+struct BankSavedViews {
     let subject: String
-    /// the table is on (with no rows it has no strip)
-    let table: Bool
-    /// what is on now, for a view to keep
     let filters: [String: String]
     let apply: (TableSavedView) -> Void
+}
+
+/// The question bank's View menu (Dec 28 2026): how the questions are shown (`first`), then its views: the filters, order and look
+/// saved under a name (Dec 26 2026, the laptop's Views menu). They are the data folder's `views/question-bank.json` (NexusCore
+/// BankViews), so a view saved on the laptop is here and one saved here is on the laptop. In the Table look its own View has them. One
+/// paper's page has them inside its ⋯ (`inside`; nil: not there).
+struct BankViewsMenu<First: View, Sign: View>: View {
+    @Environment(NexusStore.self) private var store
+    let saved: BankSavedViews
+    let id: String
+    let says: String
+    /// his views as a menu of their own inside this one (true), left out (false), or its rows (nil)
+    let inside: Bool?
+    @ViewBuilder let first: () -> First
+    @ViewBuilder let sign: () -> Sign
     @State private var views: [TableSavedView] = []
     @State private var naming = false
     @State private var name = ""
     @State private var problem: String?
 
+    private var subject: String { saved.subject }
+
+    init(views: BankSavedViews, id: String, says: String, inside: Bool? = nil, @ViewBuilder first: @escaping () -> First, @ViewBuilder label: @escaping () -> Sign) {
+        saved = views
+        self.id = id
+        self.says = says
+        self.inside = inside
+        self.first = first
+        sign = label
+    }
+
+    @ViewBuilder private var his: some View {
+        ForEach(views) { v in
+            Button(v.name) { saved.apply(v) }.accessibilityIdentifier("bank-view")
+        }
+        Button { name = ""; naming = true } label: { Label("Save this view…", systemImage: "plus") }
+            .accessibilityIdentifier("bank-view-save")
+        if !views.isEmpty {
+            Menu {
+                ForEach(views) { v in Button(v.name, role: .destructive) { forget(v) } }
+            } label: { Label("Forget", systemImage: "trash") }
+            .accessibilityIdentifier("bank-view-forget")
+        }
+    }
+
     var body: some View {
         Menu {
-            if views.isEmpty { Text("Save the filters and the order you have on now. Your other devices get them too.") }
-            ForEach(views) { v in
-                Button(v.name) { apply(v) }.accessibilityIdentifier("bank-view")
-            }
-            Divider()
-            Button { name = ""; naming = true } label: { Label("Save this view…", systemImage: "plus") }
-                .accessibilityIdentifier("bank-view-save")
-            if !views.isEmpty {
-                Menu {
-                    ForEach(views) { v in Button(v.name, role: .destructive) { forget(v) } }
-                } label: { Label("Forget", systemImage: "trash") }
-                .accessibilityIdentifier("bank-view-forget")
-            }
-        } label: {
-            Label(views.isEmpty ? "Views" : "Views \(views.count)", systemImage: "bookmark").font(.nx(.subheadline))
-        }
-        .softButton().tint(Theme.accent).fixedSize()
-        .accessibilityIdentifier("bank-views")
+            first()
+            if inside == nil { SwiftUI.Section("Your views") { his } }
+            if inside == true { Menu { his } label: { Label("Your views", systemImage: "bookmark") }.accessibilityIdentifier("bank-views") }
+        } label: { sign() }
+        .accessibilityLabel(says)
+        .accessibilityIdentifier(id)
         .alert("Name this view", isPresented: $naming) {
             TextField("Name", text: $name).accessibilityIdentifier("bank-view-name")
             Button("Save") { save() }
@@ -57,8 +79,7 @@ struct BankViewsMenu: View {
     private func save() {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty else { return }
-        let look: TableLook? = table ? TableLook() : nil
-        write("Saved the view “\(n)”") { try BankViews.save($0, name: n, filters: filters, subject: subject, look: look).text }
+        write("Saved the view “\(n)”") { try BankViews.save($0, name: n, filters: saved.filters, subject: subject, look: nil).text }
     }
     private func forget(_ v: TableSavedView) {
         write("Deleted the view “\(v.name)”") { try TableViews.drop($0, id: v.id) }
