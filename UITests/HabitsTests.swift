@@ -284,8 +284,9 @@ extension HabitsPadTests {
         app.skipFocusQuestion()
         let words = el("time-study-words")
         XCTAssertTrue(words.waitForExistence(timeout: 10), "nowhere to say what you are working on, on the Time screen")
+        app.buttons["time-study-class"].firstMatch.tap()
         let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "time-study-chip-")).firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: 5), "no class chips under Start studying")
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "no classes in the field's menu")
         chip.tap()
         words.tap()
         words.typeText("Redox past paper\n")
