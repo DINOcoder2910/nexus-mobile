@@ -288,6 +288,8 @@ enum Screen: Hashable, Codable {
     case history
     /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
     case money
+    /// Money › What I pay for: every subscription and free trial (Sources/Money/PayingView.swift; backend paying.rs)
+    case paying
     /// My writing voice: how he writes, a part per tone, and writing in it (Sources/Writing/MyVoiceView.swift; backend writingvoice.rs)
     case voice
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
@@ -669,6 +671,8 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        // the notice before a trial or a yearly plan charges
+        case "paying": screen = .paying
         case "books": screen = .books
         case "voice": screen = .voice
         // Your tools, or one of them (the toast when Claude has made one)
@@ -1324,6 +1328,7 @@ struct RootView: View {
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .paying: return "Money › What I pay for (subscriptions and free trials, their next charges and what a year costs: income/subscriptions.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
         case .client(let id): return "Clients, the page of \(id) (clients/\(id)/)"
         case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
@@ -1552,6 +1557,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
+            case .paying: MoneyView(part: .inOut, side: .paying)
             case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .clients: ClientsView()

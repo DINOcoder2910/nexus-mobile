@@ -29,7 +29,7 @@ final class ReminderCenter {
     @ObservationIgnored private var lastKey = ""
     @ObservationIgnored private let delegate = NoticeDelegate()
     /// the notices this center schedules (their ids start so): the only ones it removes
-    nonisolated static let prefixes = ["dl:", "pl:", "ev:", "rm:"]
+    nonisolated static let prefixes = ["dl:", "pl:", "ev:", "rm:", "pay:"]
     nonisolated private static let tellLock = NSLock()
     static let category = "nexus.task"
     /// a linked event that began: Start timer
@@ -51,6 +51,7 @@ final class ReminderCenter {
         delegate.onTap = { id in WindowRouter.shared.openTask = id }
         delegate.onCalendar = { WindowRouter.shared.link = URL(string: "nexus://calendar") }
         delegate.onNotices = { WindowRouter.shared.link = URL(string: "nexus://notices") }
+        delegate.onPaying = { WindowRouter.shared.link = URL(string: "nexus://paying") }
         delegate.onDone = { [weak self] id in
             guard let store = self?.store, let t = store.task(id), !t.isDone(on: store.today) else { return }
             store.toggleDone(t)
@@ -126,7 +127,9 @@ final class ReminderCenter {
         for (k, at) in pending where at <= t0 { shown[k] = today }
         pending = pending.filter { $0.value > t0 }
         let cutoff = Days.add(today, -21)
-        shown = shown.filter { $0.value >= cutoff }
+        // (a charge can be told weeks before it: its key is kept until it is past)
+        let charges = Days.add(today, -Paying.toldDays)
+        shown = shown.filter { $0.value >= ($0.key.hasPrefix("pay:") ? charges : cutoff) }
         UserDefaults.standard.set(shown, forKey: "reminders.shown")
         let snapshot = store.snapshot, folder = store.folder, rules = settings, told = Set(shown.keys), dayStart = Days.dayStartHour
         let timing = Set(TimeTracker.shared.running.map(\.task))
@@ -139,6 +142,11 @@ final class ReminderCenter {
             let (list, held): ([Reminder], [String]) = await Task.detached(priority: .utility) { () -> ([Reminder], [String]) in
                 var made: [Reminder] = Reminders.plan(snapshot, today: today, nowMinute: nowMinute, events: evs, settings: rules,
                                                       told: told, timing: timing, dayStartHour: dayStart)
+                // what a trial or a plan charges next, at the daily notice's time (the shared backend's own words; an older core has none)
+                if let pay = try? SharedBackend.shared.call("paying", [], folder: folder) {
+                    let charges = Paying.notices(pay, today: today, nowMinute: nowMinute, minute: DayLayout.minutes(rules.deadlineAt) ?? 510, told: told)
+                    made = Array(made.prefix(Reminders.most - charges.count)) + charges
+                }
                 if let expiry { made += InstallExpiry.notices(expiry: expiry, now: now, device: device, calendar: c) }
                 // a focus mode that will be on then and doesn't let it through: it still comes, quietly (no sound, no banner)
                 let quiet = ReminderCenter.holds(made, folder: folder, calendar: c)
@@ -178,6 +186,7 @@ final class ReminderCenter {
             content.threadIdentifier = r.kind.rawValue
             if let first = r.taskIds.first { content.userInfo = ["task": first] }
             if r.kind == .event { content.userInfo = ["event": true] }
+            if r.kind == .paying { content.userInfo = ["paying": true] }
             if r.kind == .event, let first = r.taskIds.first {
                 content.userInfo = ["event": true, "timer": first]
                 content.categoryIdentifier = Self.startCategory
@@ -188,7 +197,7 @@ final class ReminderCenter {
                 content.sound = nil
                 content.subtitle = "Waited: \(held[i]) is on"
             }
-            if r.kind == .deadline, let fire = c.date(from: when) { for k in r.keys { pending[k] = fire.timeIntervalSince1970 } }
+            if r.kind == .deadline || r.kind == .paying, let fire = c.date(from: when) { for k in r.keys { pending[k] = fire.timeIntervalSince1970 } }
             let request = UNNotificationRequest(identifier: r.id, content: content,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
             center.add(request)
@@ -349,6 +358,7 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
     var onTimer: (@MainActor (String) -> Void)?
     var onCalendar: (@MainActor () -> Void)?
     var onNotices: (@MainActor () -> Void)?
+    var onPaying: (@MainActor () -> Void)?
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
@@ -368,6 +378,7 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
         }
         if response.actionIdentifier == Self.timer, let id = info["timer"] as? String { await MainActor.run { onTimer?(id) }; return }
         if info["event"] as? Bool == true { await MainActor.run { onCalendar?() }; return }
+        if info["paying"] as? Bool == true { await MainActor.run { onPaying?() }; return }
         if info["notices"] as? Bool == true { await MainActor.run { onNotices?() }; return }
         guard let id = info["task"] as? String else { return }
         if response.actionIdentifier == Self.done {

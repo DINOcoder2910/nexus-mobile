@@ -1154,7 +1154,10 @@
      }
     ],
     "from": [
+     "page/MoneyIdeaPage",
      "screen/books",
+     "screen/money",
+     "screen/paying",
      "screen/subject"
     ],
     "files": [
@@ -3210,12 +3213,61 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
       "to": "page/BrandPage",
       "label": "Brand"
      }
     ],
     "from": [
      "screen/subject"
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/paying",
+    "label": "Paying",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
@@ -7348,6 +7400,69 @@
     ]
    },
    {
+    "id": "page/MoneyIdeaPage",
+    "label": "Money › Money Idea",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Money Idea"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/files",
+      "label": "Files"
+     }
+    ],
+    "from": [
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/MoneyIdeaPage.swift"
+    ]
+   },
+   {
+    "id": "page/MoneyGoThrough",
+    "label": "Money Go Through (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Money Go Through"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/MoneyGoThrough.swift"
+    ]
+   },
+   {
+    "id": "page/PayingSheet",
+    "label": "Paying (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Paying"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/PayingSheet.swift"
+    ]
+   },
+   {
     "id": "page/BrandPage",
     "label": "Money › Brand",
     "group": "Opened from a page",
@@ -7359,7 +7474,8 @@
     "presses": 2,
     "viaLink": true,
     "from": [
-     "screen/money"
+     "screen/money",
+     "screen/paying"
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
@@ -9137,7 +9253,10 @@
      }
     ],
     "from": [
+     "page/MoneyIdeaPage",
      "screen/books",
+     "screen/money",
+     "screen/paying",
      "screen/subject"
     ],
     "files": [
@@ -11213,12 +11332,61 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
       "to": "page/BrandPage",
       "label": "Brand"
      }
     ],
     "from": [
      "screen/subject"
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/paying",
+    "label": "Paying",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
@@ -15415,6 +15583,72 @@
     ]
    },
    {
+    "id": "page/MoneyIdeaPage",
+    "label": "Money › Money Idea",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Money Idea"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/files",
+      "label": "Files"
+     }
+    ],
+    "from": [
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/MoneyIdeaPage.swift"
+    ]
+   },
+   {
+    "id": "page/MoneyGoThrough",
+    "label": "Money Go Through (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Money Go Through"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/MoneyGoThrough.swift"
+    ]
+   },
+   {
+    "id": "page/PayingSheet",
+    "label": "Paying (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Paying"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/PayingSheet.swift"
+    ]
+   },
+   {
     "id": "page/BrandPage",
     "label": "Money › Brand",
     "group": "Opened from a page",
@@ -15427,7 +15661,8 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "screen/money"
+     "screen/money",
+     "screen/paying"
     ],
     "files": [
      "Sources/Money/BrandsView.swift"

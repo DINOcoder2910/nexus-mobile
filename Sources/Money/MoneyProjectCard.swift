@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 
 /// The Money ideas project's page shows the money system (Dec 11, as the laptop's MoneyGlance in nexus desktop/src/income/Money.tsx):
-/// how many streams are open, need a look or wait to be weighed, the top 3 next steps with Done, and Open What to do now (Money),
+/// how many streams move, are for later, need a look or wait to be weighed, the top 3 next steps with Done, and Open What to do now (Money),
 /// or Set up while the streams don't exist yet. Everything comes from the shared backend's `money`.
 struct MoneyProjectCard: View {
     @Environment(NexusStore.self) private var store
@@ -36,8 +36,10 @@ struct MoneyProjectCard: View {
     private var facts: String {
         guard isSet else { return "Every money idea becomes a stream with its next step, so none is forgotten." }
         var parts: [String] = []
-        let open = v?["open"]?.number.map { Int($0) } ?? 0
-        parts.append("\(open) streams open")
+        let stands = MoneyMap.stands(v, lines("streams").map { MoneyMap.Stream($0) })
+        let later = stands.later.count
+        parts.append("\(stands.moving) moving")
+        if later > 0 { parts.append("\(later) for later") }
         let quiet = lines("quiet").count
         if quiet > 0 { parts.append("\(quiet) need a look") }
         let weigh = lines("weigh").count

@@ -381,6 +381,7 @@ final class MailFake {
         return .object([("id", .string(msg.id)), ("threadId", .string(into))])
     }
 
+    private var payingReads = 0
     private var admitGone: Set<String> = []
     private var admitAdded: [String: String] = [:]
     func admissions(_ cmd: String, _ a: JSONValue) -> JSONValue {
@@ -675,6 +676,10 @@ final class MailFake {
                 [("unit", .number(9)), ("name", .string("Unit 9 Guide- Employment and Inflation")), ("title", .string("Employment and Inflation")), ("link", .string("https://docs.google.com/document/d/g9"))],
             ]
             return .object([("connected", .bool(true)), ("guides", .array(rows.map { .object($0) }))])
+        // What I pay for (the G14's paying.rs through the hub): two batches, nothing new in them
+        case "payingRead":
+            payingReads += 1
+            return .object([("ok", .bool(true)), ("read", .number(2)), ("changed", .number(0)), ("waiting", .bool(payingReads % 2 == 1))])
         default: throw MailError(words: "Not here: \(cmd)")
         }
     }

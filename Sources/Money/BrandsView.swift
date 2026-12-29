@@ -7,29 +7,27 @@ import NexusCore
 /// who decide, the research by section with the page each line was published on (what the last refresh found marked New, a moved
 /// count Changed), the money streams it is part of (link one), the files made for it, what they said (type a line) and its updates.
 /// Refresh searches the web, so it runs on the laptop (Money › Brands there); this page shows what it found.
-struct BrandsSection: View {
+struct BrandRows: View {
     let brands: [JSONValue]
 
     private func s(_ x: JSONValue, _ k: String) -> String { x[k]?.string ?? "" }
 
     var body: some View {
-        Section {
-            ForEach(Array(brands.enumerated()), id: \.offset) { _, b in
-                NavigationLink {
-                    BrandPage(slug: s(b, "slug"))
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(s(b, "name")).font(.nx(.body, .semibold))
-                            Text(BrandPage.statusWord(s(b, "status"))).font(.nx(.caption)).foregroundStyle(Kit.muted)
-                            if let n = b["new"]?.number, n > 0 { Text("\(Int(n)) new").font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent) }
-                        }
-                        Text(Self.sub(b)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
+        ForEach(Array(brands.enumerated()), id: \.offset) { _, b in
+            NavigationLink {
+                BrandPage(slug: s(b, "slug"))
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(s(b, "name")).font(.nx(.body, .semibold))
+                        Text(BrandPage.statusWord(s(b, "status"))).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                        if let n = b["new"]?.number, n > 0 { Text("\(Int(n)) new").font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent) }
                     }
+                    Text(Self.sub(b)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
                 }
-                .accessibilityIdentifier("brand-row-\(s(b, "slug"))")
             }
-        } header: { SectionTitle(title: "Brands") } footer: { Text("Each one's research, contacts, the work for it and what they said. Add a brand on the laptop.").font(.nx(.caption)) }
+            .accessibilityIdentifier("brand-row-\(s(b, "slug"))")
+        }
     }
 
     static func sub(_ b: JSONValue) -> String {

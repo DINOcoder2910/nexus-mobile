@@ -1,10 +1,10 @@
 import Foundation
 
-/// Money's picture and table (nexus `desktop/src/income/Money.tsx`, from the backend's `money`): every stream placed by its verdict and
-/// sized by what it could bring a month. The same streams as rows are MoneyTable's. What a stream could bring is
-/// never earned money: `sums` words what came in, from the backend's `income`, apart from it.
+/// Money's streams by where each one stands, and its words (nexus `desktop/src/income/Money.tsx`, from the backend's `money`). The same
+/// streams as rows of a table are MoneyTable's. What a stream could bring is never earned money: `sums` words what came in, from the
+/// backend's `income`, apart from it.
 public enum MoneyMap {
-    /// what was decided about a stream, in the order the picture climbs to Go
+    /// what was decided about a stream, from the least sure to Go
     public enum Verdict: String, CaseIterable, Sendable {
         case watch, bet, check, go
 
@@ -41,9 +41,24 @@ public enum MoneyMap {
         public var quiet: Int
         public var late: Bool
         public var open: Bool
+        /// `state: moving` is written: somebody started it, whatever its verdict
+        public var started: Bool
+        /// what it is in a sentence, what we make, who buys it, where it is sold, the price
+        public var what = ""
+        public var make = ""
+        public var buyer = ""
+        public var place = ""
+        public var price = ""
+        /// when the next step has to be done (a day, or a local day and time), and what doing it lets go ahead
+        public var due = ""
+        public var unlocks = ""
+        /// the day Claude wrote what it thinks
+        public var thought = ""
+        /// its folder in the data folder
+        public var folder = ""
 
         public init(id: String, title: String, verdict: Verdict = .bet, rank: Int? = nil, state: String = "moving", who: String = "you", next: String = "",
-                    mins: Int? = nil, worth: Int? = nil, waits: String = "", kill: String = "", note: String = "", think: String = "", touched: String = "", quiet: Int = 0, late: Bool = false, open: Bool = true) {
+                    mins: Int? = nil, worth: Int? = nil, waits: String = "", kill: String = "", note: String = "", think: String = "", touched: String = "", quiet: Int = 0, late: Bool = false, open: Bool = true, started: Bool = false) {
             self.id = id
             self.title = title
             self.verdict = verdict
@@ -61,73 +76,100 @@ public enum MoneyMap {
             self.quiet = quiet
             self.late = late
             self.open = open
+            self.started = started
         }
 
         /// it waits on his own move (a parent's step is his to ask)
         public var whose: Whose { who == "claude" ? .claude : who == "other" ? .other : .you }
-        /// quiet for two weeks (one nobody has moved yet isn't quiet, it hasn't started)
-        public var isQuiet: Bool { quiet >= 14 && quiet < 999 }
         public var needsStep: Bool { open && next.isEmpty }
-        /// drawn faded: paused, or quiet for two weeks
-        public var faded: Bool { !open || isQuiet }
         public var stateWord: String { MoneyMap.stateWord(state) }
     }
 
-    // MARK: the picture
+    // MARK: where each idea stands
 
-    /// one verdict's streams: the biggest few with their names, the rest of a crowded one as marks alone
-    public struct Lane: Equatable, Sendable {
-        public var verdict: Verdict
-        public var named: [Stream]
-        public var pile: [Stream]
-        public var count: Int { named.count + pile.count }
+    /// Every stream that isn't done or cut, in exactly one list: the moving ones by whose step it is, the rest by why they wait.
+    /// Worked out each time, never stored.
+    public struct Stands: Equatable, Sendable {
+        public var you: [Stream] = []
+        public var claude: [Stream] = []
+        public var other: [Stream] = []
+        /// worth it or started, and nobody has moved it for a while
+        public var quiet: [Stream] = []
+        /// not started yet
+        public var ideas: [Stream] = []
+        public var paused: [Stream] = []
 
-        public init(verdict: Verdict, named: [Stream], pile: [Stream]) {
-            self.verdict = verdict
-            self.named = named
-            self.pile = pile
+        public init() {}
+
+        public var moving: Int { you.count + claude.count + other.count }
+        public var later: [Stream] { quiet + ideas + paused }
+
+        /// "5 went quiet, 21 ideas to pick up, 4 paused", without the parts that are zero
+        public var laterWords: String {
+            var parts: [String] = []
+            if !quiet.isEmpty { parts.append("\(quiet.count) went quiet") }
+            if !ideas.isEmpty { parts.append("\(ideas.count) \(ideas.count == 1 ? "idea" : "ideas") to pick up") }
+            if !paused.isEmpty { parts.append("\(paused.count) paused") }
+            return parts.joined(separator: ", ")
         }
     }
 
-    private static let named = 3
-
-    /// Watch, Bet, Check first, Go: open streams before paused ones, then by what they could bring. Done and cut ones aren't drawn.
-    public static func lanes(_ streams: [Stream]) -> [Lane] {
-        let shown = streams.filter { $0.open || $0.state == "paused" }
-        return Verdict.allCases.map { v in
-            let list = sorted(shown.filter { $0.verdict == v }) { a, b in
-                if a.open != b.open { return a.open ? -1 : 1 }
-                return (b.worth ?? 0) - (a.worth ?? 0)
+    /// The backend's `stands`; from a core built before it had them, worked out by the same rule (nexus `core/src/money.rs`).
+    public static func stands(_ view: JSONValue?, _ streams: [Stream]) -> Stands {
+        var out = Stands()
+        if let given = view?["stands"] {
+            let byId = Dictionary(streams.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            func of(_ k: String) -> [Stream] { (given[k]?.array ?? []).compactMap { $0.string.flatMap { byId[$0] } } }
+            out.you = of("you")
+            out.claude = of("claude")
+            out.other = of("other")
+            out.quiet = of("quiet")
+            out.ideas = of("ideas")
+            out.paused = of("paused")
+            return out
+        }
+        for s in ranked(streams) where !isGone(s) && !s.title.isEmpty {
+            // `late` is also true of one nobody has touched yet, which hasn't gone quiet
+            let wentQuiet = s.late && !s.touched.isEmpty
+            if !s.open {
+                out.paused.append(s)
+            } else if wentQuiet {
+                out.quiet.append(s)
+            } else if s.verdict == .go || s.verdict == .check || s.started {
+                switch s.whose {
+                case .you: out.you.append(s)
+                case .claude: out.claude.append(s)
+                case .other: out.other.append(s)
+                }
+            } else {
+                out.ideas.append(s)
             }
-            let full = list.count > named + 1
-            return Lane(verdict: v, named: full ? Array(list.prefix(named)) : list, pile: full ? Array(list.dropFirst(named)) : [])
         }
+        return out
     }
 
-    /// the most any drawn stream could bring, which the marks are sized against
-    public static func most(_ streams: [Stream]) -> Int {
-        max(1, streams.filter { $0.open || $0.state == "paused" }.compactMap(\.worth).max() ?? 0)
-    }
+    public static func isGone(_ s: Stream) -> Bool { s.state == "done" || s.state == "cut" }
 
-    /// a mark's width: its area grows with what the stream could bring (18 to 48 points); 14 where no amount is known
-    public static func size(_ worth: Int?, most: Int) -> Double {
-        guard let worth, worth > 0 else { return 14 }
-        return (18 + 30 * (Double(worth) / Double(max(1, most))).squareRoot()).rounded()
-    }
+    /// the ones without a next step first, as they came otherwise
+    public static func needFirst(_ list: [Stream]) -> [Stream] { list.filter(\.needsStep) + list.filter { !$0.needsStep } }
 
-    private static let hues = ["green", "amber", "violet", "coral", "teal", "rose", "olive", "pink"]
-
-    /// each stream's own colour, the same in the picture and the table, so neighbours differ; never blue, which is Claude's
-    public static func colours(_ streams: [Stream]) -> [String: String] {
+    /// Go first, then by rank and title; ties as they came
+    private static func ranked(_ streams: [Stream]) -> [Stream] {
         let order: [Verdict] = [.go, .check, .bet, .watch]
-        let list = sorted(streams) { a, b in
+        return sorted(streams) { a, b in
             let x = order.firstIndex(of: a.verdict) ?? 0, y = order.firstIndex(of: b.verdict) ?? 0
             if x != y { return x - y }
             if a.rank ?? 999 != b.rank ?? 999 { return (a.rank ?? 999) - (b.rank ?? 999) }
             return a.title.localizedCompare(b.title).rawValue
         }
+    }
+
+    private static let hues = ["green", "amber", "violet", "coral", "teal", "rose", "olive", "pink"]
+
+    /// each stream's own colour, the same wherever it shows, so neighbours differ; never blue, which is Claude's
+    public static func colours(_ streams: [Stream]) -> [String: String] {
         var out: [String: String] = [:]
-        for (i, s) in list.enumerated() { out[s.id] = hues[i % hues.count] }
+        for (i, s) in ranked(streams).enumerated() { out[s.id] = hues[i % hues.count] }
         return out
     }
 
@@ -154,12 +196,6 @@ public enum MoneyMap {
     /// ₹1,50,000: an amount as India writes it
     public static func rupees(_ n: Int) -> String { "₹" + grouped(n, indian: true) }
 
-    /// what a mark says aloud
-    public static func says(_ s: Stream) -> String {
-        [s.title, s.worth.map { $0 > 0 ? "\(rupees($0)) a month if it works" : "no amount yet" } ?? "no amount yet", whoWord(s.who), s.next.isEmpty ? "no next step" : "",
-         s.open ? "" : "paused", s.isQuiet ? "quiet \(s.quiet) days" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
-    }
-
     /// what came in, every currency's sum: "$14.50 + ₹200"; nil when nothing has
     public static func sums(_ total: [(String, Double)]) -> String? {
         let parts = total.filter { $0.1 != 0 }.map { cur, n -> String in
@@ -185,7 +221,15 @@ public enum MoneyMap {
     /// An entry's amount, a number or one written by hand ("$4.50").
     public static func number(_ v: JSONValue?) -> Double? { v?.number ?? v?.string.flatMap(typedAmount) }
 
-    private static func grouped(_ n: Int, indian: Bool) -> String {
+    /// in order, ties as they came (JavaScript's sort keeps them)
+    private static func sorted(_ list: [Stream], _ by: (Stream, Stream) -> Int) -> [Stream] {
+        list.enumerated().sorted { a, b in
+            let r = by(a.element, b.element)
+            return r == 0 ? a.offset < b.offset : r < 0
+        }.map(\.element)
+    }
+
+    static func grouped(_ n: Int, indian: Bool) -> String {
         var rest = String(abs(n)), out = ""
         var take = 3
         while rest.count > take {
@@ -194,14 +238,6 @@ public enum MoneyMap {
             if indian { take = 2 }
         }
         return (n < 0 ? "-" : "") + rest + out
-    }
-
-    /// in order, ties as they came (JavaScript's sort keeps them)
-    private static func sorted(_ list: [Stream], _ by: (Stream, Stream) -> Int) -> [Stream] {
-        list.enumerated().sorted { a, b in
-            let r = by(a.element, b.element)
-            return r == 0 ? a.offset < b.offset : r < 0
-        }.map(\.element)
     }
 }
 
@@ -212,6 +248,15 @@ extension MoneyMap.Stream {
         func whole(_ k: String) -> Int? { v[k]?.number.map { Int($0) } }
         self.init(id: text("id"), title: text("title"), verdict: MoneyMap.Verdict(rawValue: text("tier")) ?? .bet, rank: whole("rank"),
                   state: v["state"]?.string ?? "moving", who: v["who"]?.string ?? "you", next: text("next"), mins: whole("mins"), worth: whole("worth"),
-                  waits: text("waits"), kill: text("kill"), note: text("note"), think: text("think"), touched: text("touched"), quiet: whole("quiet") ?? 999, late: v["late"]?.bool == true, open: v["open"]?.bool != false)
+                  waits: text("waits"), kill: text("kill"), note: text("note"), think: text("think"), touched: text("touched"), quiet: whole("quiet") ?? 999, late: v["late"]?.bool == true, open: v["open"]?.bool != false, started: v["state"]?.string == "moving")
+        what = text("what")
+        make = text("make")
+        buyer = text("buyer")
+        place = text("where")
+        price = text("price")
+        due = text("due")
+        unlocks = text("unlocks")
+        thought = text("thought")
+        folder = text("folder")
     }
 }
