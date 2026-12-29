@@ -9,7 +9,9 @@ struct WalletShot: Identifiable, Sendable {
     let id = UUID()
     /// "photo", "photo2", …, "file"
     var field = ""
-    /// "image/jpeg" or "application/pdf"
+    /// the form it goes with, where a file held several passes
+    var form = 0
+    /// "image/jpeg", "application/pdf" or "application/vnd.apple.pkpass"
     var type = "image/jpeg"
     var bytes: Data
     /// small, for the form; nil for a PDF
