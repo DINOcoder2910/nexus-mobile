@@ -1,21 +1,28 @@
 import SwiftUI
 import NexusCore
 
-/// The Planner, as the new laptop app has it (nexus `desktop/src/screens/Planner.tsx`): 2 days, 3 days, a Week or a Month (five weeks),
-/// rolling from today; ‹ › step a whole view (the Month a week). The week's shape leads (Dec 23 2026): every day's load bar is on one
-/// scale (NexusCore DayShape), then one band of what is fixed on each day (at most five lines, PlannerParts.swift), then a lane per
-/// subject, where a repeat is one line of ticks across the days. Working on takes a line only when there is some. The Month is a grid
-/// of days with their cards. Show (a button; its row stays while something is hidden) hides planned work, deadlines, events, what he
-/// is working on, a subject or a calendar (each device keeps its own, as the laptop does). The task bank is full width below, shown or hidden
-/// with its button. The week's goals (WeekGoalsRow.swift) stand over the days, and Even out by the sum when a day is over. Drag a card to another day, a bank card onto a day to plan it, a card back to the bank to take its day off. The
+/// The Planner, as the new laptop app has it (nexus `desktop/src/screens/Planner.tsx`; its new layout Dec 28 2026): 2 days, 3 days, a
+/// Week or a Month (five weeks), rolling from today; ‹ › step a whole view (the Month a week); All is every open task (PlannerAll.swift).
+/// On the iPad the days fill the page: one bar, each day's head (its load bar on one scale, NexusCore DayShape, and what is fixed on it),
+/// which stays while a lane per subject scrolls under it, what he is working on in its subject's lane, a repeat as one line of ticks, and
+/// the sum with Even out at the foot. The task bank is a column at the right (Calendar/PlanColumns.swift): open by itself on a wide page,
+/// closed on a narrower one, where it comes over the days. Drag a card to another day, a bank card onto a day to plan it, a card back to
+/// the bank to take its day off. Show (a button; its row stays while something is hidden) hides planned work, deadlines, events, what he
+/// is working on, a subject or a calendar (each device keeps its own, as the laptop does). The week's goals are WeekGoalsRow.swift. The
 /// sums are NexusCore WeekPlan's and the Show row NexusCore PlannerShow, the same as the laptop's. Narrow (the iPhone) the days stack
-/// under a strip of them (tap a day to go to it), and the Month is a small grid: tap a day for its cards under it.
+/// under a strip of them (tap a day to go to it) with the bank under them, and the Month is a small grid: tap a day for its cards.
 struct PlannerView: View {
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var cal
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var eventSheet: EventSheet?
-    @AppStorage("plannerBankOpen") private var bankOpen = true
+    @Environment(\.space) private var space
+    /// The bank, on the iPhone and on a page wide enough for it beside a whole week (PlanColumnsPlan.roomy).
+    @AppStorage("plannerBankOpen") private var bankRoomy = true
+    /// The bank on a narrower page, where it takes the days' room or comes over them: he opens it when he needs it.
+    @AppStorage("plannerBankNarrow") private var bankNarrow = false
+    /// The iPad page's width (0 until it is known).
+    @State private var width: CGFloat = 0
     @AppStorage("plannerBankFilter") private var filter = Filter.all.rawValue
     @AppStorage("plannerBankGroup") private var group = BankGroup.soonest.rawValue
     /// How many days: 2, 3, 7 or 35 (the Month); 0 is All, every open task under a week of days (PlannerAll.swift).
@@ -24,7 +31,7 @@ struct PlannerView: View {
     @AppStorage("plannerShow") private var showText = ""
     /// The Show row is open (it also stands while something is hidden).
     @State private var showing = false
-    /// The week's goals; with none they take no line until the flag is pressed (the work starts high).
+    /// The week's goals; with none they take no line until "Set goals" is pressed (the work starts high).
     @State private var goals: [WeekGoals.Goal] = []
     @State private var goalsOpen = false
     /// The bands opened past their five lines: a day's (the iPhone), or "all" (side by side they open together).
@@ -53,6 +60,11 @@ struct PlannerView: View {
     private var all: Bool { span == 0 }
     private var days: Int { !all && Self.spans.contains { $0.0 == span } ? span : 7 }
     private var show: PlannerShow { PlannerShow(text: showText) }
+    private var roomy: Bool { stacked || width >= PlanColumnsPlan.roomy }
+    private var bankOpen: Bool { !all && (roomy ? bankRoomy : bankNarrow) }
+    private func toggleBank() {
+        withAnimation(Kit.spring) { if roomy { bankRoomy.toggle() } else { bankNarrow.toggle() } }
+    }
 
     var body: some View {
         let first = start ?? store.today
@@ -60,59 +72,15 @@ struct PlannerView: View {
         let w = PlanNumbers.week(store, start: first, days: days, events: evs)
         let shown = show.apply(w)
         let monday: String? = all ? nil : WeekGoals.monday(of: w.days.map(\.date))
-        GeometryReader { geo in
-            ScrollViewReader { page in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    header(shown)
-                    if let monday, !goals.isEmpty || goalsOpen { WeekGoalsRow(monday: monday, stacked: stacked, goals: $goals, open: $goalsOpen) }
-                    if all {
-                        PlannerAll(week: w, hot: $hot)
-                    } else if showing || show.any {
-                        showRow(w, evs)
-                    }
-                    if all {
-                        // every task is in the list already: no days and no bank under it
-                        EmptyView()
-                    } else if days == 35 {
-                        month(shown, evs, width: geo.size.width - (stacked ? 32 : 48))
-                    } else if stacked {
-                        stackedDays(shown, evs, width: geo.size.width - 56) { day in
-                            withAnimation(Kit.spring) { page.scrollTo(Self.dayId(day), anchor: .top) }
-                        }
-                    } else {
-                        grid(shown, evs, width: geo.size.width - 48)
-                    }
-                    if bankOpen && !all { bank(w, width: geo.size.width - (stacked ? 32 : 48)) }
-                }
-                .padding(.horizontal, stacked ? 16 : 24)
-                .padding(.top, 8).padding(.bottom, 80)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("planner")
-            }
-            .coordinateSpace(.named(PageOfHeads.space))
-            .refreshable { store.reload() }
-            }
+        Group {
+            if stacked { phonePage(w, shown, evs, monday) } else { padPage(w, shown, evs, monday) }
         }
         .background(Kit.page)
         .task(id: "\(monday ?? "")|\(store.snapshot.loadedAt.timeIntervalSince1970)") { goals = monday.map { WeekGoalsRow.read(store, $0) } ?? [] }
         .navigationTitle("Planner")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button { finding = true } label: { Label("Find time", systemImage: "magnifyingglass") }
-                        .accessibilityIdentifier("find-time")
-                    Button { reviewing = true } label: { Label("Weekly review", systemImage: "calendar.badge.checkmark") }
-                        .accessibilityIdentifier("weekly-review")
-                    StretchAddItem(board: stretches, today: store.today)
-                    if store.snapshot.isDataFolder {
-                        Button { WeekFilmPage.open(store) } label: { Label("Your week as a film", systemImage: "film") }
-                            .accessibilityIdentifier("week-film")
-                    }
-                } label: { Label("Plan tools", systemImage: "wand.and.stars") }
-                .accessibilityIdentifier("plan-tools")
-            }
+            if stacked { ToolbarItem(placement: .topBarTrailing) { toolsMenu } }
             // on the iPhone it takes the title's place (the tab says Planner's name would be cut to "Pla…" beside it)
             PlanSwitchBar(on: .lanes)
         }
@@ -120,6 +88,117 @@ struct PlannerView: View {
         .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
         .stretchHost(stretches, from: first, to: Days.add(first, days - 1))
         .eventSheet($eventSheet, store: cal)
+    }
+
+    // MARK: the page
+
+    /// The bar, the days with the bank beside them, and the foot.
+    private func padPage(_ w: WeekPlan.Week, _ shown: WeekPlan.Week, _ evs: [String: [CalEvent]], _ monday: String?) -> some View {
+        VStack(spacing: 0) {
+            bar(w)
+            PlanColumns(left: false, side: bankOpen, width: $width) {
+                VStack(spacing: 0) {
+                    if let monday, !goals.isEmpty || goalsOpen {
+                        WeekGoalsRow(monday: monday, stacked: false, goals: $goals, open: $goalsOpen)
+                            .padding(.horizontal, space.colPad).padding(.vertical, 4)
+                        PlanLine()
+                    }
+                    if !all && (showing || show.any) {
+                        showRow(w, evs).padding(.horizontal, space.colPad).padding(.vertical, 6)
+                        PlanLine()
+                    }
+                    padDays(w, shown, evs)
+                }
+            } leftColumn: { EmptyView() } sideColumn: { bankColumn(w) }
+            if !all {
+                PlanFoot {
+                    sum(shown)
+                    EvenOutButton(days: shown.overDays.map(\.date))
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("planner")
+    }
+
+    @ViewBuilder
+    private func padDays(_ w: WeekPlan.Week, _ shown: WeekPlan.Week, _ evs: [String: [CalEvent]]) -> some View {
+        if all {
+            ScrollView {
+                PlannerAll(week: w, hot: $hot)
+                    .padding(.horizontal, space.colPad).padding(.top, 12).padding(.bottom, 80)
+            }
+            .coordinateSpace(.named(PageOfHeads.space))
+            .refreshable { store.reload() }
+        } else if days == 35 {
+            GeometryReader { g in
+                VStack(spacing: 0) {
+                    monthNames(shown, col: g.size.width / 7)
+                    PlanLine()
+                    ScrollView { month(shown, evs, width: g.size.width) }.refreshable { store.reload() }
+                }
+            }
+        } else {
+            grid(shown, evs)
+        }
+    }
+
+    /// The iPhone's: the head, the days under each other edge to edge, then the bank.
+    private func phonePage(_ w: WeekPlan.Week, _ shown: WeekPlan.Week, _ evs: [String: [CalEvent]], _ monday: String?) -> some View {
+        GeometryReader { geo in
+            ScrollViewReader { page in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        header(shown)
+                        if let monday, !goals.isEmpty || goalsOpen { WeekGoalsRow(monday: monday, stacked: true, goals: $goals, open: $goalsOpen) }
+                        if all { PlannerAll(week: w, hot: $hot) } else if showing || show.any { showRow(w, evs) }
+                    }
+                    .padding(.horizontal, space.colPad)
+                    if all {
+                        // every task is in the list already: no days and no bank under it
+                        EmptyView()
+                    } else if days == 35 {
+                        month(shown, evs, width: geo.size.width - 2 * space.colPad)
+                    } else {
+                        stackedDays(shown, evs) { day in
+                            withAnimation(Kit.spring) { page.scrollTo(Self.dayId(day), anchor: .top) }
+                        }
+                    }
+                    if bankOpen { phoneBank(w) }
+                }
+                .padding(.top, 6).padding(.bottom, 80)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("planner")
+            }
+            .coordinateSpace(.named(PageOfHeads.space))
+            .refreshable { store.reload() }
+            }
+        }
+    }
+
+    /// What is used now and then: ⋯ at the bar's end.
+    private var toolsMenu: some View {
+        Menu {
+            Button { finding = true } label: { Label("Find time", systemImage: "magnifyingglass") }
+                .accessibilityIdentifier("find-time")
+            Button { reviewing = true } label: { Label("Weekly review", systemImage: "calendar.badge.checkmark") }
+                .accessibilityIdentifier("weekly-review")
+            if !all && goals.isEmpty && !goalsOpen && store.snapshot.readOnlyReason == nil {
+                Button { withAnimation(Kit.snap) { goalsOpen = true } } label: { Label("Set goals for the week", systemImage: "flag") }
+                    .accessibilityIdentifier("week-goals-button")
+            }
+            StretchAddItem(board: stretches, today: store.today)
+            if store.snapshot.isDataFolder {
+                Button { WeekFilmPage.open(store) } label: { Label("Your week as a film", systemImage: "film") }
+                    .accessibilityIdentifier("week-film")
+            }
+        } label: {
+            Image(systemName: "ellipsis").foregroundStyle(Kit.muted)
+                .frame(width: space.tap, height: space.tap).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Plan tools")
+        .accessibilityIdentifier("plan-tools")
     }
 
     /// A day's events as the Show row leaves them.
@@ -131,84 +210,83 @@ struct PlannerView: View {
 
     // MARK: the header
 
-    private func header(_ w: WeekPlan.Week) -> some View {
-        let first = w.days.first?.date ?? w.today, last = w.days.last?.date ?? w.today
-        let over = w.overDays
-        let spanWord = days == 7 ? "this week" : days == 35 ? "in these five weeks" : "in these \(days) days"
-        return VStack(alignment: .leading, spacing: 4) {
-            if stacked {
-                HStack(spacing: 10) { title(first, last); steps; Spacer(minLength: 4); if !all { bankButton(w, words: false) } }
-                spanSwitch.padding(.vertical, 2)
-            } else {
-                // one row where it fits, the two buttons without their words next, the switch on a row of its own last
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { title(first, last); steps; Spacer(minLength: 8); spanSwitch; headButtons(w, words: true) }
-                    HStack(spacing: 8) { title(first, last); steps; Spacer(minLength: 4); spanSwitch; headButtons(w, words: false) }
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 10) { title(first, last); steps; Spacer(minLength: 4); headButtons(w, words: true) }
-                        spanSwitch
-                    }
-                }
+    /// What the iPad's bar has room for.
+    private struct Fit {
+        var week = false
+        var views = false
+        var words = false
+    }
+
+    private func bar(_ w: WeekPlan.Week) -> some View {
+        PlanBar {
+            ViewThatFits(in: .horizontal) {
+                barRow(w, Fit(week: true, views: true, words: true))
+                barRow(w, Fit(views: true, words: true))
+                barRow(w, Fit(views: true))
+                barRow(w, Fit(words: true))
+                barRow(w, Fit())
             }
+        }
+    }
+
+    private func barRow(_ w: WeekPlan.Week, _ fit: Fit) -> some View {
+        let first: String = w.days.first?.date ?? w.today, last: String = w.days.last?.date ?? w.today
+        return HStack(spacing: 8) {
+            title(first, last)
+            if fit.week && days == 7 && !all {
+                Text("Week \(CalendarDays.weekNumber(first))").font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1).fixedSize()
+            }
+            steps
+            Spacer(minLength: 8)
+            if fit.views { spanSwitch } else { spanMenu }
+            if !all { showButton(words: fit.words); bankButton(w, words: fit.words) }
+            toolsMenu
+        }
+    }
+
+    /// The iPhone's head: the days and ‹ Today ›, how many, and what they come to.
+    private func header(_ w: WeekPlan.Week) -> some View {
+        let first: String = w.days.first?.date ?? w.today, last: String = w.days.last?.date ?? w.today
+        let over: [String] = w.overDays.map(\.date)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) { title(first, last); steps; Spacer(minLength: 4); if !all { bankButton(w, words: false) } }
+            spanSwitch
             if !all {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    sum(w, over, spanWord)
-                    if !stacked { EvenOutButton(days: over.map(\.date)) }
-                    Spacer(minLength: 0)
-                    if stacked {
-                        if over.isEmpty { goalsButton(words: false); showButton(words: false) }
-                    } else if show.shows(.st) { workingOn(w.today) }
-                }
-                if stacked && !over.isEmpty {
-                    HStack(spacing: 8) { EvenOutButton(days: over.map(\.date)); goalsButton(words: true); Spacer(minLength: 0); showButton(words: false) }
-                }
+                HStack(spacing: 8) { sum(w).font(.nx(.callout)); Spacer(minLength: 0); showButton(words: false) }
+                EvenOutButton(days: over)
             }
         }
     }
 
     private func title(_ first: String, _ last: String) -> some View {
-        Text(all ? "All tasks" : Self.range(first, last)).font(.nx(size: stacked ? 26 : 30, .bold, display: true)).foregroundStyle(Kit.ink)
+        Text(all ? "All tasks" : Self.range(first, last)).font(.nx(size: stacked ? 22 : 20, .semibold, display: true)).foregroundStyle(Kit.ink)
             .lineLimit(1).minimumScaleFactor(0.8)
             .accessibilityIdentifier("week-range")
     }
 
+    /// ‹ Today ›
     private var steps: some View {
-        HStack(spacing: 2) {
-            Button { withAnimation(Kit.spring) { step(-1) } } label: { Image(systemName: "chevron.left").frame(width: 30, height: 30).contentShape(Rectangle().inset(by: -7)) }
-                .accessibilityLabel("Earlier")
-                .accessibilityIdentifier("week-prev")
-            Button("Today") { withAnimation(Kit.spring) { start = nil } }
-                .font(.nx(.subheadline, .medium)).lineLimit(1).fixedSize().padding(.horizontal, 6)
-                .accessibilityIdentifier("week-today")
-            Button { withAnimation(Kit.spring) { step(1) } } label: { Image(systemName: "chevron.right").frame(width: 30, height: 30).contentShape(Rectangle().inset(by: -7)) }
-                .accessibilityLabel("Later")
-                .accessibilityIdentifier("week-next")
-        }
-        .buttonStyle(.plain).foregroundStyle(Kit.muted)
-    }
-
-    @ViewBuilder
-    private func headButtons(_ w: WeekPlan.Week, words: Bool) -> some View {
-        if !all {
-            HStack(spacing: 6) { goalsButton(words: words); showButton(words: words); bankButton(w, words: words) }
-        }
-    }
-
-    /// A week without goals: opens the box to type one.
-    @ViewBuilder
-    private func goalsButton(words: Bool) -> some View {
-        if goals.isEmpty && !goalsOpen && store.snapshot.readOnlyReason == nil {
-            Button { withAnimation(Kit.snap) { goalsOpen = true } } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "flag")
-                    if words { Text("Goals") }
-                }
-                .lineLimit(1).fixedSize()
+        HStack(spacing: 0) {
+            stepButton("chevron.left", "Earlier", "week-prev", -1)
+            Button { withAnimation(Kit.spring) { start = nil } } label: {
+                Text("Today").font(.nx(.subheadline, .medium)).lineLimit(1).fixedSize()
+                    .foregroundStyle(start == nil ? Kit.muted : Theme.accent)
+                    .frame(minWidth: space.tap, minHeight: space.tap).contentShape(Rectangle())
             }
-            .buttonStyle(KitButtonStyle(kind: .plain, small: true))
-            .accessibilityLabel("Goals for the week")
-            .accessibilityIdentifier("week-goals-button")
+            .accessibilityIdentifier("week-today")
+            stepButton("chevron.right", "Later", "week-next", 1)
         }
+        .buttonStyle(.plain)
+        .layoutPriority(1)
+    }
+
+    private func stepButton(_ icon: String, _ words: String, _ id: String, _ n: Int) -> some View {
+        Button { withAnimation(Kit.spring) { step(n) } } label: {
+            Image(systemName: icon).font(.system(size: 14, weight: .medium)).foregroundStyle(Kit.muted)
+                .frame(width: space.tap, height: space.tap).contentShape(Rectangle())
+        }
+        .accessibilityLabel(words)
+        .accessibilityIdentifier(id)
     }
 
     /// What is shown on the days: opens the row of pills.
@@ -227,7 +305,7 @@ struct PlannerView: View {
     }
 
     private func bankButton(_ w: WeekPlan.Week, words: Bool) -> some View {
-        Button { withAnimation(Kit.spring) { bankOpen.toggle() } } label: {
+        Button { toggleBank() } label: {
             HStack(spacing: 6) {
                 Image(systemName: "tray")
                 // the iPhone keeps it to the tray and the count, so the header stays on one line
@@ -238,24 +316,20 @@ struct PlannerView: View {
         }
         .buttonStyle(KitButtonStyle(kind: bankOpen ? .tone : .plain, small: true))
         .accessibilityLabel("Task bank")
+        .accessibilityValue("\(w.bank.count) to plan")
         .accessibilityIdentifier("bank-toggle")
     }
 
-    /// A small button instead of a row that stands empty (on the iPhone it is in Plan tools).
-    private func workingOn(_ today: String) -> some View {
-        Button { stretches.start(from: today) } label: { Label("Working on", systemImage: "plus").labelStyle(.titleAndIcon).lineLimit(1).fixedSize() }
-            .buttonStyle(KitButtonStyle(kind: .plain, small: true))
-            .accessibilityLabel("Work on something over some days")
-            .accessibilityIdentifier("stretch-add")
-    }
-
-    /// "36h planned this week. Wednesday and Friday are over the free time."
-    private func sum(_ w: WeekPlan.Week, _ over: [WeekPlan.Day], _ spanWord: String) -> some View {
-        let names: String = Self.join(over.map { TodayView.weekday($0.date) })
-        let rest: Text = over.isEmpty ? Text("Every day fits its free time.")
-            : Text(names + (over.count == 1 ? " is" : " are") + " over the free time.").foregroundColor(Theme.soon).fontWeight(.medium)
-        return (Text("\(TimeWords.about(w.load)) planned \(spanWord). ") + rest)
-            .font(.nx(.callout)).foregroundStyle(Kit.muted)
+    /// "36h planned, Wednesday and Friday are over" (and over how many days, where that isn't the week)
+    private func sum(_ w: WeekPlan.Week) -> some View {
+        let over: [String] = w.overDays.map { $0.date == w.today ? "today" : TodayView.weekday($0.date) }
+        let span: String = days == 7 ? "" : days == 35 ? " in these five weeks" : " in these \(days) days"
+        let lead: Text = Text(TimeWords.about(w.load)).fontWeight(.medium).foregroundColor(Kit.ink) + Text(" planned" + span)
+        let rest: Text = over.isEmpty ? Text(". Every day fits its free time.")
+            : Text(", ") + Text(Self.join(over) + (over.count == 1 ? " is over" : " are over")).foregroundColor(Theme.soon).fontWeight(.medium)
+        return (lead + rest)
+            .foregroundStyle(Kit.muted)
+            .lineLimit(stacked ? 3 : 1)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("week-sum")
     }
@@ -266,6 +340,23 @@ struct PlannerView: View {
             .fixedSize()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("plan-span")
+    }
+
+    /// The same as a menu, where the bar has no room for the switch.
+    private var spanMenu: some View {
+        Menu {
+            Picker("Days", selection: Binding(get: { all ? 0 : days }, set: { n in span = n; picked = nil })) {
+                ForEach(Self.spans, id: \.0) { s in Text(s.1).tag(s.0) }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text(Self.spans.first { $0.0 == (all ? 0 : days) }?.1 ?? "Week")
+                Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(Kit.muted)
+            }
+            .lineLimit(1).fixedSize()
+        }
+        .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+        .accessibilityIdentifier("plan-span")
     }
 
     /// ‹ › move a whole view; the Month a week.
@@ -368,73 +459,117 @@ struct PlannerView: View {
 
     // MARK: the days side by side (2 days, 3 days, Week)
 
-    private func grid(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]], width: CGFloat) -> some View {
-        let n = CGFloat(max(1, w.days.count))
-        let inner = width - 16
-        let col = max(118, inner / n)
-        let s = show
-        let dates: [String] = w.days.map(\.date)
-        let scale: Int = w.scale
-        // the days' heads stay in sight while the lanes go by (a card three subjects down had lost its day)
-        let content = HeadInSight(back: AnyView(Kit.rests), reach: 6) {
-            row(w, col) { d in DayHead(day: d, today: w.today, scale: scale) }
-                .overlay(alignment: .bottom) { Rectangle().fill(Kit.ink.opacity(0.08)).frame(height: 1) }
-        } rest: {
-            if stretches.shown(dates, s) {
-                StretchStrip(board: stretches, days: dates, today: w.today, show: s).frame(width: col * n)
+    /// The heads, then the lanes scrolling under them, on the days' lines and today's wash, which run down to the foot. Days too narrow
+    /// for a card's name keep their width and scroll sideways, heads and all.
+    private func grid(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]]) -> some View {
+        GeometryReader { g in
+            let n = CGFloat(max(1, w.days.count))
+            let col: CGFloat = max(118, g.size.width / n)
+            let table = VStack(spacing: 0) {
+                heads(w, evs, col)
+                PlanLine()
+                GeometryReader { v in
+                    ScrollView {
+                        lanes(w, col).frame(width: col * n, alignment: .topLeading).frame(minHeight: v.size.height, alignment: .top)
+                    }
+                    .refreshable { store.reload() }
+                }
             }
-            bands(w, evs, col)
-            ForEach(Array(w.lanes.enumerated()), id: \.offset) { _, l in lane(l, w, col) }
-            laneLabel(s.shows(.plan) ? "Drop a task on any day to plan it" : "Planned work is hidden (Show) · drop a task on a day to plan it")
-            row(w, col, drop: true) { _ in Color.clear.frame(height: 34) }
-        }
-        .padding(8)
-        .frame(width: col * n + 16, alignment: .leading)
-        .kitSurface(Kit.rests, radius: 18)
-        return Group {
-            if col * n > inner + 1 {
-                ScrollView(.horizontal, showsIndicators: true) { content }.scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .frame(width: col * n, height: g.size.height)
+            .background(alignment: .topLeading) { dayLines(w, col) }
+            if col * n > g.size.width + 1 {
+                ScrollView(.horizontal, showsIndicators: true) { table }.scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             } else {
-                content
+                table
             }
         }
     }
 
-    /// What is fixed on each day (a deadline whose task is planned that same day is left out: its card in the lane says "due" already).
-    @ViewBuilder
-    private func bands(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]], _ col: CGFloat) -> some View {
-        let items: [String: [BandItem]] = Dictionary(uniqueKeysWithValues: w.days.map { ($0.date, BandItem.of($0, shownEvents(evs, $0.date))) })
-        if items.values.contains(where: { !$0.isEmpty }) {
-            row(w, col, drop: true) { d in band(items[d.date] ?? [], d.date, key: "all", width: col - 10) }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("plan-band")
+    private func dayLines(_ w: WeekPlan.Week, _ col: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(w.days, id: \.date) { d in
+                Rectangle().fill(d.date == w.today ? Kit.accentWash.opacity(0.7) : Color.clear)
+                    .frame(width: col)
+                    .overlay(alignment: .top) { if d.date == w.today { Rectangle().fill(Theme.accent).frame(height: 3) } }
+                    .overlay(alignment: .leading) { if d.date != w.days.first?.date { PlanLine(upright: true) } }
+            }
         }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
-    private func band(_ items: [BandItem], _ day: String, key: String, width: CGFloat) -> some View {
-        DayBandView(items: items, day: day, width: width, open: bandsOpen.contains(key)) {
+    /// Each day's name and load, then what is fixed on it (a deadline whose task is planned that same day is left out: its card in the
+    /// lane says "due" already).
+    private func heads(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]], _ col: CGFloat) -> some View {
+        let scale: Int = w.scale
+        return row(w, col, drop: true) { d in
+            VStack(alignment: .leading, spacing: 4) {
+                DayHead(day: d, today: w.today, scale: scale, evens: col >= 168 ? .words : .icon)
+                band(BandItem.of(d, shownEvents(evs, d.date)), d.date, key: "all")
+            }
+            .padding(.horizontal, 6).padding(.top, 5).padding(.bottom, 6)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("plan-band")
+    }
+
+    private func band(_ items: [BandItem], _ day: String, key: String) -> some View {
+        DayBandView(items: items, day: day, open: bandsOpen.contains(key)) {
             if bandsOpen.contains(key) { bandsOpen.remove(key) } else { bandsOpen.insert(key) }
         } openEvent: { eventSheet = $0 }
     }
 
-    /// A subject's days: its cards, then a line of ticks for each task that comes back.
-    private func lane(_ l: WeekPlan.Lane, _ w: WeekPlan.Week, _ col: CGFloat) -> some View {
+    /// A lane per subject with work on these days, then one for what he is working on where nothing of it is planned.
+    private func lanes(_ w: WeekPlan.Week, _ col: CGFloat) -> some View {
+        let dates: [String] = w.days.map(\.date)
+        let s = show
+        let bars: [String] = StretchRoom.places(stretches, dates, s)
+        let had: Set<String> = Set(w.lanes.map { PlannerShow.key($0.workstream) })
+        let bare: [WeekPlan.Lane] = bars.filter { !had.contains($0) }
+            .map { k in WeekPlan.Lane(workstream: k == PlannerShow.inbox ? nil : k, days: dates.map { _ in [] }) }
+        let shown: [WeekPlan.Lane] = w.lanes + bare
+        return VStack(alignment: .leading, spacing: 0) {
+            if shown.isEmpty {
+                Text(s.shows(.plan) ? "Nothing planned on these days. Drag a task from the task bank onto one." : "Planned work is hidden (Show).")
+                    .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    .padding(.horizontal, 12).padding(.top, space.partGap)
+            }
+            ForEach(Array(shown.enumerated()), id: \.offset) { _, l in
+                lane(l, w, col, bars: bars.contains(PlannerShow.key(l.workstream)))
+            }
+            // the rest of the days, down to the foot, takes a task too
+            row(w, col, drop: true, fills: true) { _ in Color.clear.frame(minHeight: 64, maxHeight: .infinity) }
+        }
+    }
+
+    /// A subject's days: its name, what he is working on of it, its cards, then a line of ticks for each task that comes back.
+    private func lane(_ l: WeekPlan.Lane, _ w: WeekPlan.Week, _ col: CGFloat, bars: Bool) -> some View {
         let cards: [[NexusTask]] = l.days.map { $0.filter { !$0.isRepeat } }
-        let repeats: [RepeatDays] = RepeatDays.of(l.days, days: w.days.map(\.date))
+        let dates: [String] = w.days.map(\.date)
+        let repeats: [RepeatDays] = RepeatDays.of(l.days, days: dates)
+        var mine = show
+        mine.only = PlannerShow.key(l.workstream)
         return VStack(alignment: .leading, spacing: 0) {
             laneHead(l)
-            if cards.contains(where: { !$0.isEmpty }) || repeats.isEmpty {
+            if bars {
+                StretchStrip(board: stretches, days: dates, today: w.today, show: mine, ruled: false, laned: true).frame(width: col * CGFloat(dates.count))
+            }
+            if cards.contains(where: { !$0.isEmpty }) {
                 row(w, col, drop: true) { d in
                     let i: Int = w.days.firstIndex { $0.date == d.date } ?? 0
-                    VStack(spacing: 6) { ForEach(cards[i]) { t in PlanCard(task: t, day: d.date, today: w.today, width: col - 10) } }
+                    VStack(spacing: 6) { ForEach(cards[i]) { t in PlanCard(task: t, day: d.date, today: w.today, width: col - 12) } }
+                        .padding(.horizontal, 6).padding(.vertical, 3)
                 }
             }
             ForEach(repeats) { r in
-                row(w, col, drop: true) { d in repeatCell(r, w.days.firstIndex { $0.date == d.date } ?? 0, d.date, today: w.today) }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("plan-repeat")
+                row(w, col, drop: true) { d in
+                    repeatCell(r, w.days.firstIndex { $0.date == d.date } ?? 0, d.date, today: w.today).padding(.leading, 6)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("plan-repeat")
             }
         }
+        .padding(.top, space.partGap / 2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lane")
     }
@@ -447,7 +582,7 @@ struct PlannerView: View {
         } else {
             HStack(spacing: 8) {
                 if r.line.days[i] { RepeatTick(task: r.task, day: day) }
-                if r.line.runs(after: i) { RepeatRule() }
+                if r.line.runs(after: i) { RepeatRule(color: store.color(r.task)) }
             }
             .padding(.leading, r.line.days[i] ? 6 : 0).padding(.vertical, 2)
             .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
@@ -456,41 +591,35 @@ struct PlannerView: View {
         }
     }
 
-    /// One row of the days: a cell per day, today's on the accent wash; `drop`: a task dropped on a cell is planned that day.
-    private func row<C: View>(_ w: WeekPlan.Week, _ col: CGFloat, drop: Bool = false, @ViewBuilder _ cell: @escaping (WeekPlan.Day) -> C) -> some View {
+    /// One row of the days: a cell per day; `drop`: a task dropped on a cell is planned that day; `fills`: it takes the height that is left.
+    private func row<C: View>(_ w: WeekPlan.Week, _ col: CGFloat, drop: Bool = false, fills: Bool = false,
+                              @ViewBuilder _ cell: @escaping (WeekPlan.Day) -> C) -> some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(w.days, id: \.date) { d in
                 cell(d)
-                    .padding(.horizontal, 5).padding(.vertical, 4)
                     .frame(width: col, alignment: .topLeading)
                     .frame(maxHeight: .infinity, alignment: .top)
-                    .background(hot == d.date && drop ? Theme.accent.opacity(0.12) : d.date == w.today ? Kit.accentWash.opacity(0.7) : Color.clear)
-                    .overlay(alignment: .leading) { if d.date != w.days.first?.date { Rectangle().fill(Kit.ink.opacity(0.05)).frame(width: 1) } }
+                    .background(hot == d.date && drop ? Theme.accent.opacity(0.12) : Color.clear)
+                    .contentShape(Rectangle())
                     .modifier(DayDrop(enabled: drop, day: d.date, hot: $hot) { ids in self.drop(ids, on: d.date, w) })
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .fixedSize(horizontal: false, vertical: !fills)
     }
 
-    private func laneLabel(_ title: String) -> some View {
-        Text(title).font(.nx(size: 12.5)).foregroundStyle(Kit.faint)
-            .padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 5)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
+    /// A subject's name (how many tasks and how long is said to VoiceOver alone: less to read).
     private func laneHead(_ l: WeekPlan.Lane) -> some View {
         let color = store.color(workstream: l.workstream)
         let name = store.workstream(l.workstream)?.name ?? "Inbox"
-        return HStack(spacing: 7) {
+        let much: String = "\(l.count) \(l.count == 1 ? "task" : "tasks")" + (l.minutes > 0 ? ", " + TimeWords.dur(l.minutes) : "")
+        return HStack(spacing: 8) {
             SubjectDot(color: color)
-            Text(name).font(.nx(size: 12.5, .semibold)).foregroundStyle(Kit.ink)
-            Text("\(l.count) \(l.count == 1 ? "task" : "tasks")" + (l.minutes > 0 ? " · " + TimeWords.dur(l.minutes) : "")).font(.nx(size: 12.5)).foregroundStyle(Kit.faint)
+            Text(name).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
         }
-        .padding(.horizontal, 10).padding(.top, 7).padding(.bottom, 3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Rectangle().fill(Kit.ink.opacity(0.08)).frame(height: 1) }
-        .padding(.top, 5)
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name + (l.count > 0 ? ", " + much : ""))
         .accessibilityIdentifier("lane-head")
     }
 
@@ -502,10 +631,10 @@ struct PlannerView: View {
 
     // MARK: the days stacked (the iPhone)
 
-    private func stackedDays(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]], width: CGFloat, jump: @escaping (String) -> Void) -> some View {
-        VStack(spacing: 10) {
+    private func stackedDays(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]], jump: @escaping (String) -> Void) -> some View {
+        VStack(spacing: 0) {
             PlannerStrip(week: w, show: show, stretches: stretches, hot: $hot, jump: jump) { ids, day in drop(ids, on: day, w) }
-            ForEach(w.days, id: \.date) { d in stackedDay(d, w, evs, width: width).id(Self.dayId(d.date)) }
+            ForEach(w.days, id: \.date) { d in stackedDay(d, w, evs).id(Self.dayId(d.date)) }
         }
     }
 
@@ -513,44 +642,57 @@ struct PlannerView: View {
     static func dayId(_ day: String) -> String { "plan-day-" + day }
 
     /// A day of the iPhone. `repeats`: what comes back as rows of its own (the Month's picked day, which has no strip above it).
-    private func stackedDay(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ evs: [String: [CalEvent]], width: CGFloat, repeats: Bool = false) -> some View {
-        let wash: Color = hot == d.date ? Theme.accent.opacity(0.12) : d.date == w.today ? Kit.accentWash.opacity(0.7) : Kit.rests
+    private func stackedDay(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ evs: [String: [CalEvent]], repeats: Bool = false) -> some View {
+        let wash: Color = hot == d.date ? Theme.accent.opacity(0.12) : d.date == w.today ? Kit.accentWash.opacity(0.7) : Color.clear
         // a Rectangle, not `.overlay(wash)`: iOS rounds a plain colour laid over inside a rounded card, and the page showed at the corners
-        return HeadInSight(spacing: 8, back: AnyView(ZStack { Kit.page; Rectangle().fill(wash) }), reach: 8) {
+        return HeadInSight(spacing: 8, back: AnyView(ZStack { Kit.page; Rectangle().fill(wash) }), reach: space.colPad) {
             DayHead(day: d, today: w.today, scale: w.scale, line: true).frame(maxWidth: .infinity, alignment: .leading)
         } rest: {
             let items: [BandItem] = BandItem.of(d, shownEvents(evs, d.date))
             let cards: [NexusTask] = d.planned.filter { repeats || !$0.isRepeat }
-            if !items.isEmpty { band(items, d.date, key: d.date, width: width) }
+            if !items.isEmpty { band(items, d.date, key: d.date) }
             ForEach(cards) { t in PlanCard(task: t, day: d.date, today: w.today, small: t.isRepeat) }
             if cards.isEmpty && !d.past {
                 Text(!show.shows(.plan) ? "Planned work is hidden" : d.planned.isEmpty ? "Nothing planned" : "Only what comes back")
                     .font(.nx(.caption)).foregroundStyle(Kit.faint)
             }
         }
-        .padding(12)
+        .padding(.horizontal, space.colPad).padding(.vertical, space.partGap / 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(wash, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(wash)
+        .overlay(alignment: .top) { if d.date == w.today { Rectangle().fill(Theme.accent).frame(height: 3) } else { PlanLine() } }
         .modifier(DayDrop(enabled: true, day: d.date, hot: $hot) { ids in self.drop(ids, on: d.date, w) })
     }
 
     // MARK: the Month
 
+    /// The weekdays over the iPad's month.
+    private func monthNames(_ w: WeekPlan.Week, col: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(w.days.prefix(7), id: \.date) { d in
+                Text(TodayView.weekday(d.date, short: col < 110)).font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted).lineLimit(1)
+                    .padding(.leading, 9).frame(width: col, height: 32, alignment: .leading)
+            }
+        }
+    }
+
     /// Five weeks of days from the first shown, seven across, each with its load bar, its deadlines and its planned cards (every
-    /// subject together), up to four and "+n more"; drop a card on a day to plan it there. On the iPhone a day shows its number, its
-    /// load bar and a dot per card; tap it for its cards under the grid.
+    /// subject together), up to four and "+n more"; drop a card on a day to plan it there. On the iPad hairlines part the days, edge to
+    /// edge. On the iPhone a day shows its number, its load bar and a dot per card; tap it for its cards under the grid.
     private func month(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]], width: CGFloat) -> some View {
         let scale: Int = w.scale
-        let spacing: CGFloat = stacked ? 3 : 6
+        let spacing: CGFloat = stacked ? 3 : 0
         let col = max(30, (width - 6 * spacing) / 7)
         let rows = stride(from: 0, to: w.days.count, by: 7).map { Array(w.days[$0..<min($0 + 7, w.days.count)]) }
         let sel = picked.flatMap { p in w.days.first { $0.date == p } }
         return VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: spacing) {
-                HStack(spacing: spacing) {
-                    ForEach(w.days.prefix(7), id: \.date) { d in
-                        Text(TodayView.weekday(d.date, short: true)).font(.nx(size: 12, .semibold)).foregroundStyle(Kit.faint)
-                            .frame(width: col)
+                if stacked {
+                    HStack(spacing: spacing) {
+                        ForEach(w.days.prefix(7), id: \.date) { d in
+                            Text(TodayView.weekday(d.date, short: true)).font(.nx(size: 12, .semibold)).foregroundStyle(Kit.faint)
+                                .frame(width: col)
+                        }
                     }
                 }
                 ForEach(rows.indices, id: \.self) { r in
@@ -560,11 +702,15 @@ struct PlannerView: View {
                         }
                     }
                     .modifier(StretchWeek(board: stretches, week: rows[r].map(\.date), today: w.today, show: show, look: stacked ? .thin : .month, gap: spacing))
+                    // (the days of a week are as tall as its fullest)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .overlay(alignment: .bottom) { if !stacked { PlanLine() } }
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("month")
-            if stacked, let sel { stackedDay(sel, w, evs, width: width - 24, repeats: true).accessibilityIdentifier("month-picked") }
+            .padding(.horizontal, stacked ? space.colPad : 0)
+            if stacked, let sel { stackedDay(sel, w, evs, repeats: true).accessibilityIdentifier("month-picked") }
         }
     }
 
@@ -577,6 +723,7 @@ struct PlannerView: View {
         let cards = own + back
         let nEv = shownEvents(evs, d.date).count
         let selected = picked == d.date
+        let cell = RoundedRectangle(cornerRadius: stacked ? 9 : 0, style: .continuous)
         return VStack(alignment: .leading, spacing: stacked ? 3 : 4) {
             HStack(spacing: 4) {
                 Text(stacked && n != 1 && !first ? "\(n)" : label)
@@ -609,11 +756,12 @@ struct PlannerView: View {
         }
         .padding(stacked ? 5 : 7)
         .frame(width: col, alignment: .topLeading)
-        .frame(minHeight: stacked ? 58 : 118, alignment: .topLeading)
-        .background { StretchMark(board: stretches, day: d.date).clipShape(RoundedRectangle(cornerRadius: stacked ? 9 : 12, style: .continuous)) }
-        .background(hot == d.date ? Theme.accent.opacity(0.14) : selected ? Theme.accent.opacity(0.10) : isToday ? Kit.accentWash.opacity(0.8) : Kit.rests,
-                    in: RoundedRectangle(cornerRadius: stacked ? 9 : 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: stacked ? 9 : 12, style: .continuous).strokeBorder(selected ? Theme.accent.opacity(0.6) : .clear, lineWidth: 1.5))
+        .frame(minHeight: stacked ? 58 : 118, maxHeight: stacked ? nil : .infinity, alignment: .topLeading)
+        .background { StretchMark(board: stretches, day: d.date).clipShape(cell) }
+        .background(hot == d.date ? Theme.accent.opacity(0.14) : selected ? Theme.accent.opacity(0.10) : isToday ? Kit.accentWash.opacity(0.8)
+            : stacked ? Kit.rests : Color.clear, in: cell)
+        .overlay(cell.strokeBorder(selected ? Theme.accent.opacity(0.6) : .clear, lineWidth: 1.5))
+        .overlay(alignment: .leading) { if !stacked && d.date != week.first { PlanLine(upright: true) } }
         .opacity(d.past ? 0.6 : 1)
         .contentShape(Rectangle())
         .onTapGesture { if stacked { withAnimation(Kit.snap) { picked = picked == d.date ? nil : d.date } } }
@@ -656,52 +804,69 @@ struct PlannerView: View {
 
     // MARK: the task bank
 
+    /// The iPad's: a column of its own with its name and cross.
+    private func bankColumn(_ w: WeekPlan.Week) -> some View {
+        let side: CGFloat = space.colPad - 4
+        return VStack(spacing: 0) {
+            PlanColumnHead(title: "Task bank", hint: "drag onto a day", closeName: "Close the task bank", closeId: "bank-close") { toggleBank() }
+            VStack(alignment: .leading, spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) { filters(w) }
+                tools
+            }
+            .padding(.horizontal, side).padding(.bottom, 10)
+            ScrollView { bankCards(w).padding(.horizontal, side).padding(.bottom, 80) }
+                .coordinateSpace(.named(PageOfHeads.space))
+        }
+        .modifier(BankDrop(w: w, hot: $hot))
+    }
+
+    /// The iPhone's: under the days, on the page.
+    private func phoneBank(_ w: WeekPlan.Week) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Task bank").font(.nx(size: 17, .semibold, display: true)).foregroundStyle(Kit.ink)
+                Text("drag onto a day").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+            ScrollView(.horizontal, showsIndicators: false) { filters(w) }
+            tools
+            bankCards(w)
+        }
+        .padding(.horizontal, space.colPad).padding(.top, space.partGap)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { PlanLine() }
+        .modifier(BankDrop(w: w, hot: $hot))
+    }
+
+    private static func matches(_ t: NexusTask, _ f: Filter, _ w: WeekPlan.Week) -> Bool {
+        switch f {
+        case .all: return true
+        case .soon: return t.due.map { Days.between(w.today, $0) <= 3 } ?? false
+        case .key: return t.key
+        case .slipped: return w.slipped.contains(t.id)
+        case .noDate: return t.due == nil
+        }
+    }
+
     /// Its cards are plain rows, more of them as the page is scrolled down to them. Not a LazyVGrid: under the Month it measured its cards,
     /// let them go and measured them again without end, and the app hung (Dec 23 2026, docs/ci-lessons.md "PR 168 run 7").
-    private func bank(_ w: WeekPlan.Week, width: CGFloat) -> some View {
+    private func bankCards(_ w: WeekPlan.Week) -> some View {
         let f = Filter(rawValue: filter) ?? .all
         let g = BankGroup(rawValue: group) ?? .soonest
         let q = find.trimmingCharacters(in: .whitespaces).lowercased()
-        let match = { (t: NexusTask, f: Filter) -> Bool in
-            switch f {
-            case .all: return true
-            case .soon: return t.due.map { Days.between(w.today, $0) <= 3 } ?? false
-            case .key: return t.key
-            case .slipped: return w.slipped.contains(t.id)
-            case .noDate: return t.due == nil
-            }
+        let rows: [NexusTask] = w.bank.filter { t in
+            (q.isEmpty || (t.text + " " + store.workstreamName(t)).lowercased().contains(q)) && Self.matches(t, f, w)
         }
-        let rows = w.bank.filter { t in
-            (q.isEmpty || (t.text + " " + store.workstreamName(t)).lowercased().contains(q)) && match(t, f)
-        }
-        return VStack(alignment: .leading, spacing: 12) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 14) { bankTitle(w); filters(w, f, match); Spacer(minLength: 8); tools(g) }
-                VStack(alignment: .leading, spacing: 10) { bankTitle(w); ScrollView(.horizontal, showsIndicators: false) { filters(w, f, match) }; tools(g) }
-            }
-            let least: CGFloat = stacked ? 260 : 220
-            let across = max(1, Int((width - 32 + 10) / (least + 10)))
+        return VStack(alignment: .leading, spacing: 8) {
             ForEach(BankSection.first(bankShown, of: groups(rows, g, w.today))) { grp in
-                VStack(alignment: .leading, spacing: 8) {
-                    if !grp.label.isEmpty {
-                        HStack(spacing: 6) {
-                            if let ws = grp.workstream { SubjectDot(color: store.color(workstream: ws)) }
-                            Text(grp.label).font(.nx(size: 12.5, .semibold)).foregroundStyle(Kit.ink)
-                            Text("\(grp.total ?? grp.tasks.count)").font(.nx(size: 12.5)).foregroundStyle(Kit.faint)
-                        }
-                        .padding(.top, 4)
+                if !grp.label.isEmpty {
+                    HStack(spacing: 6) {
+                        if let ws = grp.workstream { SubjectDot(color: store.color(workstream: ws)) }
+                        Text(grp.label).font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
+                        Text("\(grp.total ?? grp.tasks.count)").font(.nx(.footnote)).foregroundStyle(Kit.muted)
                     }
-                    ForEach(Array(stride(from: 0, to: grp.tasks.count, by: across)), id: \.self) { i in
-                        HStack(alignment: .top, spacing: 10) {
-                            ForEach(grp.tasks[i..<min(i + across, grp.tasks.count)]) { t in
-                                BankCard(task: t, today: w.today, slipped: w.slipped.contains(t.id))
-                            }
-                            // the last row's cards are as wide as the others
-                            ForEach(0..<max(0, i + across - grp.tasks.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                        }
-                        .padding(.top, i == 0 ? 0 : 2)
-                    }
+                    .padding(.top, 6)
                 }
+                ForEach(grp.tasks) { t in BankCard(task: t, today: w.today, slipped: w.slipped.contains(t.id)) }
             }
             if rows.count > bankShown {
                 // two screens before its end the bank grows; a new sign each time, so it asks again
@@ -712,71 +877,58 @@ struct PlannerView: View {
                     .id(bankShown)
             }
             if rows.isEmpty {
-                Text(w.bank.isEmpty ? "Everything open is planned." : "Nothing matches.").font(.nx(.callout)).foregroundStyle(Kit.faint).padding(.vertical, 6)
+                Text(w.bank.isEmpty ? "Everything open is planned." : "Nothing matches.").font(.nx(.callout)).foregroundStyle(Kit.muted).padding(.vertical, 6)
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(hot == "bank" ? Theme.accent.opacity(0.10) : Kit.rests, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("bank")
-        // a planned card dropped on the bank loses the day of this week it was on
-        .dropDestination(for: String.self) { ids, _ in
-            hot = nil
-            var done = false
-            for id in ids {
-                guard let t = store.task(id), store.canEdit(t), let day = w.days.map(\.date).first(where: { t.plannedDays.contains($0) }) else { continue }
-                withAnimation(Kit.spring) { store.unplan(t, from: day) }
-                done = true
-            }
-            return done
-        } isTargeted: { on in if on { hot = "bank" } else if hot == "bank" { hot = nil } }
     }
 
-    private func bankTitle(_ w: WeekPlan.Week) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("Task bank").font(.nx(size: 17, .semibold, display: true)).foregroundStyle(Kit.ink)
-            Text("\(w.bank.count) not planned · drag onto a day").font(.nx(.footnote)).foregroundStyle(Kit.faint).lineLimit(1)
-        }
-        .fixedSize()
-    }
-
-    private func filters(_ w: WeekPlan.Week, _ on: Filter, _ match: @escaping (NexusTask, Filter) -> Bool) -> some View {
-        HStack(spacing: 14) {
+    private func filters(_ w: WeekPlan.Week) -> some View {
+        let now = Filter(rawValue: filter) ?? .all
+        return HStack(spacing: 4) {
             ForEach(Filter.allCases, id: \.self) { f in
-                let n = w.bank.filter { match($0, f) }.count
+                let n: Int = w.bank.filter { Self.matches($0, f, w) }.count
+                let on: Bool = f == now
                 Button { withAnimation(Kit.snap) { filter = f.rawValue } } label: {
-                    HStack(spacing: 4) {
-                        Text(f.rawValue).foregroundStyle(f == on ? Kit.ink : Kit.muted)
-                        Text("\(n)").foregroundStyle(Kit.faint)
+                    HStack(spacing: 5) {
+                        Text(f == .all ? "To plan" : f.rawValue).foregroundStyle(on ? Kit.ink : Kit.muted)
+                        Text("\(n)").foregroundStyle(on ? Kit.muted : Kit.faint)
                     }
-                    .font(.nx(.subheadline, f == on ? .medium : .regular))
-                    .padding(.vertical, 4)
-                    .overlay(alignment: .bottom) { if f == on { Rectangle().fill(Theme.accent).frame(height: 2).offset(y: 3) } }
+                    .font(.nx(.subheadline, on ? .medium : .regular))
+                    .padding(.horizontal, 10).frame(minHeight: space.tap)
+                    .background(on ? Kit.hover : Color.clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(f == on ? .isSelected : [])
+                .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("bank-filter-\(f.rawValue)")
             }
         }
         .fixedSize()
     }
 
-    private func tools(_ g: BankGroup) -> some View {
-        // on the iPhone the find box has a line of its own, or the switch leaves it no room
-        let row = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
-        return row {
-            Picker("Group", selection: $group) {
-                ForEach(BankGroup.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: stacked ? .infinity : 270)
+    /// Find, and how the bank is grouped.
+    private var tools: some View {
+        HStack(spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Kit.faint)
-                TextField("Find", text: $find).font(.nx(.subheadline)).accessibilityIdentifier("bank-find")
+                Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Kit.muted)
+                TextField("Find a task", text: $find).font(.nx(.subheadline)).accessibilityIdentifier("bank-find")
             }
-            .padding(.horizontal, 10).frame(width: stacked ? nil : 170, height: 32)
-            .background(Kit.page, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.horizontal, 10).frame(minHeight: max(36, space.tap))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+            Menu {
+                Picker("Group", selection: $group) {
+                    ForEach(BankGroup.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(BankGroup(rawValue: group)?.rawValue ?? BankGroup.soonest.rawValue)
+                    Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(Kit.muted)
+                }
+                .lineLimit(1).fixedSize()
+            }
+            .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+            .accessibilityIdentifier("bank-group")
         }
     }
 
@@ -825,6 +977,35 @@ struct PlannerView: View {
     }
 }
 
+/// The task bank takes a planned card back: it loses the day of these days it was on.
+private struct BankDrop: ViewModifier {
+    @Environment(NexusStore.self) private var store
+    let w: WeekPlan.Week
+    @Binding var hot: String?
+
+    func body(content: Content) -> some View {
+        content
+            .background(hot == "bank" ? Theme.accent.opacity(0.10) : Color.clear)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("bank")
+            .dropDestination(for: String.self) { ids, _ in take(ids) } isTargeted: { on in
+                if on { hot = "bank" } else if hot == "bank" { hot = nil }
+            }
+    }
+
+    private func take(_ ids: [String]) -> Bool {
+        hot = nil
+        var done = false
+        for id in ids {
+            guard let t = store.task(id), store.canEdit(t), let day = w.days.map(\.date).first(where: { t.plannedDays.contains($0) }) else { continue }
+            withAnimation(Kit.spring) { store.unplan(t, from: day) }
+            done = true
+        }
+        return done
+    }
+}
+
 /// A drop target for a day of the week, lit while a card is over it.
 struct DayDrop: ViewModifier {
     var enabled: Bool
@@ -844,13 +1025,15 @@ struct DayDrop: ViewModifier {
     }
 }
 
-/// A day's head: its number and weekday, "6h 15m of 5h 45m" and its bar on the scale all the days share, amber past the free time.
-/// `line`: the name and the words on one line, no bar (the iPhone's strip has it).
+/// A day's head: its number and weekday, "6h 15m of 5h 45m" and its bar on the scale all the days share, amber past the free time; a day
+/// that is over has Even out at its end. `line`: the name and the words on one line, no bar (the iPhone's strip has it).
 private struct DayHead: View {
+    enum Evens { case none, icon, words }
     let day: WeekPlan.Day
     let today: String
     let scale: Int
     var line = false
+    var evens = Evens.none
 
     var body: some View {
         Group {
@@ -865,20 +1048,24 @@ private struct DayHead: View {
             } else {
                 VStack(alignment: .leading, spacing: 3) {
                     DayName(day: day.date, today: today)
-                    DayLoad(day: day, scale: scale)
+                    DayLoad(day: day, size: 12.5, scale: scale)
                 }
             }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("day-head")
+        .overlay(alignment: .topTrailing) {
+            if evens != .none && day.over && !day.past { EvenOutButton(days: [day.date], head: evens == .words ? .words : .icon) }
+        }
     }
 }
 
-/// A task on a day of the week: tick, title, then its time, estimate and deadline, on its subject's edge. Drag it to another day or
-/// back to the bank.
+/// A task on a day of the week: tick, title, then its time, estimate and deadline, tinted in its subject's colour. Drag it to another
+/// day or back to the bank.
 private struct PlanCard: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     let task: NexusTask
     let day: String
     let today: String
@@ -896,12 +1083,10 @@ private struct PlanCard: View {
         let quiet = task.isRepeat
         let tight: CGFloat? = width.flatMap { $0 < 150 ? $0 - 11 : nil }
         TaskRow(task: task, day: day, size: .lane, small: small, quiet: quiet, leads: leads, column: tight, swipes: .none)
-            .padding(.leading, small ? 6 : tight == nil ? 9 : 8).padding(.trailing, small ? 4 : tight == nil ? 6 : 3).padding(.vertical, small ? (quiet ? 2 : 4) : 7)
+            .padding(.leading, small ? (quiet ? 6 : 2) : tight == nil ? 10 : 8).padding(.trailing, small ? 2 : tight == nil ? 8 : 3)
+            .padding(.vertical, small ? (quiet ? 2 : 4) : space.row / 6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(quiet ? Color.clear : Kit.page)
-            .overlay(alignment: .leading) { if !quiet { Rectangle().fill(color).frame(width: 3) } }
-            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .shadow(color: .black.opacity(quiet ? 0 : 0.06), radius: 2, y: 1)
+            .background(quiet || small ? Color.clear : color.opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("plan-card")
     }
@@ -909,7 +1094,7 @@ private struct PlanCard: View {
 
 /// A task in the bank: tick, title, its subject, estimate, deadline and "slipped".
 private struct BankCard: View {
-    @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     let task: NexusTask
     let today: String
     let slipped: Bool
@@ -917,10 +1102,9 @@ private struct BankCard: View {
     /// the one task row (TaskRow), "slipped" as its own chip
     var body: some View {
         TaskRow(task: task, compact: true, note: slipped ? .init(text: "slipped", tone: Theme.late) : nil, swipes: .none)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-            .background(Kit.page, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
+            .padding(.horizontal, 12).padding(.vertical, space.row / 6)
+            .frame(maxWidth: .infinity, minHeight: space.row2, alignment: .topLeading)
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("bank-card")
     }

@@ -53,6 +53,14 @@ final class CalendarStore {
     var showTasks: Bool {
         didSet { UserDefaults.standard.set(showTasks, forKey: "calShowTasks") }
     }
+    /// Whether the Calendar's hours light the open time.
+    var showOpen: Bool {
+        didSet { UserDefaults.standard.set(showOpen, forKey: "calShowOpen") }
+    }
+    /// Whether the Calendar's Week has its Saturday and Sunday.
+    var weekends: Bool {
+        didSet { UserDefaults.standard.set(weekends, forKey: "calWeekends") }
+    }
     /// Whether Today and the Planner show events.
     var eventsOnPlan: Bool {
         didSet { UserDefaults.standard.set(eventsOnPlan, forKey: "calEventsOnPlan") }
@@ -80,6 +88,8 @@ final class CalendarStore {
         let d = UserDefaults.standard
         hidden = Set(d.stringArray(forKey: "calHidden") ?? [])
         showTasks = d.object(forKey: "calShowTasks") as? Bool ?? true
+        showOpen = d.object(forKey: "calShowOpen") as? Bool ?? true
+        weekends = d.object(forKey: "calWeekends") as? Bool ?? true
         eventsOnPlan = d.object(forKey: "calEventsOnPlan") as? Bool ?? true
         newEventsPick = d.string(forKey: "calNewEventsTo")
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: ek, queue: .main) { [weak self] _ in

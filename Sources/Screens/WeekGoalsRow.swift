@@ -123,8 +123,35 @@ struct EvenOutButton: View {
     let days: [String]
     /// the least side it takes a press on (a redrawn screen gives `space.tap`)
     var tap: CGFloat = 0
+    /// On a day's own head: quiet, "Even out" or its icon alone.
+    enum Head { case words, icon }
+    var head: Head?
 
     var body: some View {
+        if let head { onHead(head) } else { button }
+    }
+
+    @ViewBuilder
+    private func onHead(_ h: Head) -> some View {
+        if let day = days.first, store.snapshot.readOnlyReason == nil {
+            Button(action: go) {
+                HStack(spacing: 4) {
+                    Image(systemName: "rectangle.split.2x1").font(.system(size: 11))
+                    if h == .words { Text("Even out").font(.nx(.footnote)) }
+                }
+                .foregroundStyle(Theme.soon).lineLimit(1).fixedSize()
+                .frame(minWidth: 30, minHeight: 32)
+                .contentShape(Rectangle().inset(by: -6))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Even out \(TodayView.weekday(day))")
+            .accessibilityHint("Moves what doesn't fit to days with room, before each deadline")
+            .accessibilityIdentifier("even-day")
+        }
+    }
+
+    @ViewBuilder
+    private var button: some View {
         if !days.isEmpty && store.snapshot.readOnlyReason == nil {
             Button(action: go) {
                 Text(days.count == 1 ? "Even out \(TodayView.weekday(days[0]))" : "Even out the week").lineLimit(1).fixedSize()
