@@ -188,6 +188,8 @@ class TimeLayoutTests: XCTestCase {
         XCTAssertTrue(noted.waitForNonExistence(timeout: 8), "Remove left it in the list")
         shot("session-removed-normal-dark")
         undo("Remove")
+        // (the iPhone goes back to the page it was removed from)
+        if phone && app.el("session-class").waitForExistence(timeout: 3) { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(noted.waitForExistence(timeout: 8), "Undo didn't bring it back (\(name))")
     }
 

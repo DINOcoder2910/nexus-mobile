@@ -43,6 +43,8 @@ struct HabitsView: View {
                 .padding(.bottom, 40)
             }
             .refreshable { await model.load(store) }
+            // (a ScrollView is as wide as what it holds, and this one holds nothing until its width is known)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
         } side: { p in
             side(p)

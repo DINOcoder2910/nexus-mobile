@@ -587,7 +587,8 @@ struct RootView: View {
         case .subject(let id)?:
             guard let w = store.workstream(id) else { return }
             let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
-            if kind == "school" { screen = .school(id) } else { screen = .workstream(id) }
+            // a class opens the page the sidebar and Subjects open (its old page has no Study, Notebooks or Files)
+            if kind == "school" { screen = .school(id) } else if w.kind == "class" { screen = .subject(id) } else { screen = .workstream(id) }
             return
         case .project(let id)?:
             // someone wrote to a side project's mailbox (Queries): its page, on the overview that shows them

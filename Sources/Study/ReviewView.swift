@@ -237,8 +237,9 @@ private struct ReviewFoot: View {
             Button(action: reveal) { whole("Show answer") }
                 .mainButton()
                 .keyboardShortcut(.space, modifiers: [])
-                .background { key(.return, reveal) }
                 .accessibilityIdentifier("review-show")
+                // (after the name, or the unseen button for Return goes by it too)
+                .background { key(.return, reveal) }
         case .type:
             HStack(spacing: 8) {
                 Button(action: giveUp) { whole("I don't know") }.softButton()

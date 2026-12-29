@@ -62,6 +62,8 @@ struct TimeGoals: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        // (a ScrollView is as wide as what it holds, and this one holds nothing until its width is known)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .refreshable { store.reload() }
         .task(id: store.snapshot.loadedAt) { await readExams() }
