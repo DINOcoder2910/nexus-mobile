@@ -58,10 +58,9 @@ class WebVoiceTests: XCTestCase {
         XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.answerIfAsked()
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "sample data didn't open on Today")
         openBrowser()
-        let address = app.textFields["browser-address"].firstMatch
+        let address = app.descendants(matching: .any)["browser-address"].firstMatch
         XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
-        address.tap()
-        address.typeText("https://lab.example.org/\n")
+        app.typeAddress("https://lab.example.org/\n")
         XCTAssertTrue(app.webViews.staticTexts["Chemistry lab"].firstMatch.waitForExistence(timeout: 15), "the page didn't open")
         if phone {
             app.buttons["browser-menu"].firstMatch.tap()

@@ -248,7 +248,7 @@ final class BrowserModel {
             web.loadHTMLString(WebVoiceDemo.html, baseURL: url)
         } else if Self.test {
             let name = url.host ?? "page"
-            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p><p><a href='nexustestapp://signin?code=1'>Back to the app</a></p>\(Self.testArticle)<p style='position:absolute;top:0;right:24px'><a href='https://example.org/next'>Another page</a></p></body></html>", baseURL: url)
+            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p><p><a href='nexustestapp://signin?code=1'>Back to the app</a></p>\(Self.testWords(name))<p style='position:absolute;top:0;right:24px'><a href='https://example.org/next'>Another page</a></p></body></html>", baseURL: url)
         } else {
             web.load(URLRequest(url: url))
         }
@@ -279,6 +279,11 @@ final class BrowserModel {
             + "<script id='__NEXT_DATA__' type='application/json'>{\"props\":{\"pageProps\":{\"studiableItems\":[\(data)]}}}</script></body></html>"
     }()
 
+    /// a test page's words; on long.… several screens of them, with a link that asks for a window of its own
+    private static func testWords(_ host: String) -> String {
+        guard host.hasPrefix("long") else { return testArticle }
+        return "<p><a target='_blank' href='https://window.example/'>In a new window</a></p>" + String(repeating: testArticle, count: 6)
+    }
     /// the test page's sections (Reader's Contents, where he stopped, Listen)
     static let testArticle = "<h2>Statement</h2>" + (1...4).map { "<p>When a system at equilibrium is disturbed (part \($0)), the position of equilibrium shifts to counteract the change, so that a new equilibrium is reached.</p>" }.joined()
         + "<ul><li>Concentration</li><li>Pressure</li></ul><blockquote>If a system at equilibrium is disturbed, it adjusts.</blockquote><h2>Effect of pressure</h2>"
