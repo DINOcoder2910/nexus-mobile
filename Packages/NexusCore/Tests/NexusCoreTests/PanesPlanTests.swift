@@ -68,4 +68,12 @@ final class PanesPlanTests: XCTestCase {
             XCTAssertTrue(SettingsFind.found(word).contains { $0.key == "look" }, "\(word) doesn't find it")
         }
     }
+
+    /// Notebooks and Files have no side: with the sidebar out a landscape 11-inch iPad (about 940) keeps their choices at the left.
+    func testTheLeftAloneStandsWhereTwoColumnsDo() {
+        XCTAssertEqual(PanesPlan.leftAlone(940, slim: false), 260)
+        XCTAssertNil(PanesPlan.leftAlone(839, slim: false))
+        XCTAssertNil(PanesPlan.leftAlone(956, slim: true))
+        XCTAssertEqual(PanesPlan.at(910, slim: false), .columns(left: nil, side: 360), "with a side there is no room for it")
+    }
 }

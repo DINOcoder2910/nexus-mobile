@@ -15,7 +15,8 @@ final class ClassPagesTests: XCTestCase {
 
     private func open(_ part: String, _ more: [String] = []) {
         app.launchForTables(["-NexusTestClassPages"] + more)
-        let tab = app.buttons[part].firstMatch
+        // (the sidebar has a Files too)
+        let tab = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT identifier BEGINSWITH 'sidebar-'", part)).firstMatch
         XCTAssertTrue(app.goStraight(to: "subject", until: tab), "the class didn't open")
         tab.tap()
         let sign = app.el(part == "Files" ? "class-file-Mock paper.pdf" : "page-Titration notes")

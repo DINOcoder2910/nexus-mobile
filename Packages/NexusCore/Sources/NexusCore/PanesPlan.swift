@@ -64,6 +64,10 @@ public enum PanesPlan: Equatable, Sendable {
         return .columns(left: width - side - leftWidth >= leastList ? leftWidth : nil, side: side)
     }
 
+    /// The left column's width on a screen with nothing beside its list (a class's Notebooks and Files): no side to leave room for, so it
+    /// stands wherever two columns do. Nil when it is folded away.
+    public static func leftAlone(_ width: CGFloat, slim: Bool) -> CGFloat? { !slim && width >= wide ? leftWidth : nil }
+
     /// The list stays narrow and what he reads takes the rest; under the two together it takes the whole page over the list.
     private static func reading(_ width: CGFloat) -> PanesPlan {
         guard width >= leastList + leastReading else { return .over(width) }

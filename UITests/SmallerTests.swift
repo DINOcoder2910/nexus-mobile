@@ -139,7 +139,7 @@ class SmallerTests: XCTestCase {
         shot("size")
         // (the keyboard covers the button: picking the way again puts it away. A swipe instead started on the keyboard's edge
         // and left the sheet moving under the tap, which then did nothing)
-        el("smaller-size").tap()
+        app.tapBesidePad(el("smaller-size"))
         _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
         let go = el("smaller-go")
         if !go.isHittable { app.swipeUp() }
