@@ -60,6 +60,8 @@ final class ClaudeNow {
 
     /// today's brief's needs (an older brief counts none): the sidebar's number beside Claude, Home's card
     func needsToday(_ today: String) -> [Need] { sweep?.day == today ? sweep?.needs ?? [] : [] }
+    /// today's replies that wait for him to send
+    func draftsToday(_ today: String) -> [Did] { did.filter { $0.what == "reply" && !$0.undone && $0.day == today } }
     func doneToday(_ today: String) -> Int { did.filter { $0.day == today && !$0.undone }.count }
 
     @ObservationIgnored private var loadedFor: Date?

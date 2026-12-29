@@ -4,6 +4,8 @@ import NexusCore
 /// Settings › Claude on the iPad: the one switch (plan or API key) for every Claude feature, the key, and what the key spent this month.
 /// The Plan / API chip beside each feature flips the same setting. The section sits inside SettingsView's Form.
 struct ClaudeSettings: View {
+    /// in the Claude place's Setup: what Claude remembers and What runs where have their own places there
+    var place = false
     private var account: ClaudeAccount { .shared }
     @State private var addingKey = false
     @State private var wantsAPI = false
@@ -25,8 +27,10 @@ struct ClaudeSettings: View {
             }
             LabeledContent("Spent with the key", value: account.spendText)
             // what every Claude remembers about you (claude/memory/): see, change, forget, add (ClaudeMemoryView)
-            NavigationLink { ClaudeMemoryView() } label: { Label("What Claude remembers", systemImage: "sparkles") }
-                .accessibilityIdentifier("set-claude-memory-row")
+            if !place {
+                NavigationLink { ClaudeMemoryView() } label: { Label("What Claude remembers", systemImage: "sparkles") }
+                    .accessibilityIdentifier("set-claude-memory-row")
+            }
             if let note = account.notice { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
         } header: {
             SettingsHeading("Claude", key: "claude")
@@ -38,7 +42,7 @@ struct ClaudeSettings: View {
                 .padding(24)
                 .presentationDetents([.height(280)])
         }
-        EnginesSection()
+        if !place { EnginesSection() }
     }
 }
 

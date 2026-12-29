@@ -74,6 +74,10 @@ public struct MsgSession: Equatable {
         let m: Double = Swift.min(600, Swift.max(5, raw))
         return Int(m)
     }
+    /// the focus of a timer already running since `since` (ms) that joins at `now`: a focus counts from the timer's own start
+    public func focusMinutes(now: Double, since: Double) -> Int {
+        joinMinutes(now: now) + Int((max(0, now - since) / 60_000).rounded())
+    }
     /// "42:10 left · 2 in", or "50 min · over" once it has ended (the laptop's SessionBody)
     public func line(now: Double) -> String {
         let s: Double = left(now: now)

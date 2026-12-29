@@ -23,6 +23,22 @@ final class MsgRelayFake {
         let pub = (try? MsgCrypto.publicOf(kyra)) ?? ""
         people = [.object([("id", .string("kyra")), ("name", .string("Kyra")), ("admin", .bool(false)),
                            ("devices", .array([.object([("id", .string("kdev")), ("name", .string("Laptop")), ("pub", .string(pub))])]))])]
+        for f in MsgStudyFake.friends where f.id != "kyra" {
+            people.append(.object([("id", .string(f.id)), ("name", .string(f.name)), ("admin", .bool(false)),
+                                   ("devices", .array([.object([("id", .string(f.id + "-dev")), ("name", .string("Laptop")), ("pub", .string(pub))])]))]))
+        }
+    }
+
+    /// The study groups the pictures ask for (MsgStudyFake), made as the friends' own Nexus would have: sealed messages from each.
+    private func studyGroups(for me: String) {
+        for g in MsgStudyFake.groups {
+            let conv = "c\(convs.count + 1)"
+            let members: [String] = [me] + g.friends.map(\.id)
+            convs.append(.object([("id", .string(conv)), ("kind", .string("group")), ("members", msgStrings(members)), ("admins", .array([.string("kyra")])),
+                                  ("at", .number(Date().timeIntervalSince1970 * 1000))]))
+            add([("kind", .string("conv")), ("conv", .string(conv))])
+            for m in g.messages { kyraSend(conv, m.body, eph: m.eph, as: m.from) }
+        }
     }
 
     private func add(_ fields: [(String, JSONValue)]) {
@@ -60,6 +76,7 @@ final class MsgRelayFake {
             let token = MsgCrypto.randomB64(12)
             tokens[token] = Who(account: id, device: dev)
             add([("kind", .string("people"))])
+            studyGroups(for: id)
             return json(.object([("account", .string(id)), ("device", .string(dev)), ("token", .string(token)), ("admin", .bool(true))]))
         }
         if route == "room_open" && token == nil { throw MessagesService.Failure(words: "Sign in first.", status: 401, body: Data(#"{"error":"Sign in first.","need":"account"}"#.utf8)) }
@@ -117,12 +134,14 @@ final class MsgRelayFake {
         }
     }
 
-    private func kyraSend(_ conv: String, _ body: JSONValue, eph: Bool = false) {
+    /// a message from her, or from another of the study groups' friends (they all seal with her key)
+    private func kyraSend(_ conv: String, _ body: JSONValue, eph: Bool = false, as who: String = "kyra") {
+        let own: String = who == "kyra" ? "kdev" : who + "-dev"
         guard let c = convs.first(where: { $0["id"]?.string == conv }) else { return }
         let id = "k\(seq + 1)"
-        let readers = devices(of: c).filter { $0.0 != "kdev" }
-        guard let s = try? MsgCrypto.seal(secret: kyra, fromDev: "kdev", conv: conv, msgId: id, readers: readers, plain: Data(body.text.utf8)) else { return }
-        add([("kind", .string(eph ? "eph" : "msg")), ("conv", .string(conv)), ("from", .string("kyra")), ("dev", .string("kdev")), ("id", .string(id)),
+        let readers = devices(of: c).filter { $0.0 != own }
+        guard let s = try? MsgCrypto.seal(secret: kyra, fromDev: own, conv: conv, msgId: id, readers: readers, plain: Data(body.text.utf8)) else { return }
+        add([("kind", .string(eph ? "eph" : "msg")), ("conv", .string(conv)), ("from", .string(who)), ("dev", .string(own)), ("id", .string(id)),
              ("body", .string(s.body)), ("keys", msgObject(s.keys))])
     }
 

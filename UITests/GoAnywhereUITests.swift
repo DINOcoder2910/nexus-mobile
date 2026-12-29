@@ -445,8 +445,6 @@ extension GoAnywherePadTests {
         let read = app.descendants(matching: .any)["laptop-chat-text"].firstMatch
         XCTAssertTrue(read.waitForExistence(timeout: 8), "the chat didn't open to read")
         shot("claude-chat-opened")
-        let done = app.buttons["Done"].firstMatch
-        if done.exists { done.tap() }
     }
 
     /// Exams, from the box: the road over each class subject with its day or none (ExamRoadTests places one).

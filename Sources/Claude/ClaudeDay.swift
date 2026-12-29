@@ -1,63 +1,64 @@
 import SwiftUI
 import NexusCore
 
-/// Claude › Today (Dec 23 2026, the laptop's desktop/src/claude/Day.tsx): Claude's day as one thread he can read, beside the brief, on
-/// one soft blue stage. The thread runs from what comes next (dotted, the soonest just above now), through now, down to what Claude did
-/// (solid), each with Open and Undo, with the brief as a knot at the time it ran; NexusCore's ClaudeDay works the order and the days
-/// out. Side by side where the iPad has the room; else one column, the brief first, and on the narrowest each time stands above its
-/// words, so the words have the whole width.
+/// Claude › Today (Dec 23 2026; its new layout Dec 28 2026, the laptop's desktop/src/claude/Day.tsx): the brief in one blue band with
+/// what is worth knowing and the box to ask in, what needs him under it with its first drafted reply open (ClaudeDraft.swift), and
+/// Claude's day down the side: what comes next (dotted, the soonest just above now), now, and what Claude did (solid), each with Open
+/// and Undo; NexusCore's ClaudeDay works its order and days out. From 840 pt the two stand side by side, each scrolling on its own;
+/// narrower, and on the iPhone, his day follows under everything.
 struct ClaudeDayView: View {
     /// the room the Claude place has (0: not measured yet)
     let width: CGFloat
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.space) private var space
     private var now: ClaudeNow { .shared }
 
     private var roomy: Bool { !Device.isPhone && size == .regular && !type.isAccessibilitySize }
-    private var twoSides: Bool { roomy && (width == 0 || width >= 740) }
-    private var headAsks: Bool { roomy && (width == 0 || width >= 680) }
+    private var twoSides: Bool { roomy && (width == 0 || width >= PanesPlan.wide) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if !headAsks { ClaudeAskBox() }
-                TimelineView(.everyMinute) { t in stage(t.date) }
-                if !headAsks { ClaudeTokensLink().padding(.horizontal, 4) }
+        if twoSides {
+            HStack(spacing: 0) {
+                ScrollView { ClaudeBriefSide(large: true).padding(.bottom, space.partGap) }
+                    .refreshable { await now.load(store) }
+                    .frame(maxWidth: .infinity)
+                Kit.line.frame(width: 1).ignoresSafeArea(edges: .bottom).accessibilityHidden(true)
+                ScrollView { day(beside: true).padding(.vertical, space.partGap) }
+                    .refreshable { await now.load(store) }
+                    .frame(width: min(440, max(340, (width * 0.31).rounded())))
             }
-            .padding(.horizontal, twoSides ? 24 : 12)
-            .padding(.vertical, twoSides ? 18 : 12)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: space.partGap) {
+                    ClaudeBriefSide(large: false)
+                    Kit.line.frame(height: 1).accessibilityHidden(true)
+                    day(beside: roomy && width >= 480)
+                    VStack(alignment: .leading, spacing: 6) {
+                        ClaudeStatus(now: now)
+                        ClaudeCost(now: now)
+                        ClaudeTokensLink()
+                    }
+                    .padding(.horizontal, space.colPad)
+                }
+                .padding(.bottom, space.partGap)
+            }
+            .refreshable { await now.load(store) }
         }
-        .refreshable { await now.load(store) }
     }
 
-    @ViewBuilder
-    private func stage(_ at: Date) -> some View {
-        Group {
-            if twoSides {
-                HStack(alignment: .top, spacing: 0) {
-                    ClaudeBriefSide(large: true).padding(26).frame(maxWidth: .infinity, alignment: .topLeading)
-                    ClaudeThread(at: at, beside: true).padding(.vertical, 26).padding(.trailing, 22).frame(maxWidth: .infinity, alignment: .topLeading)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 26) {
-                    ClaudeBriefSide(large: false)
-                    ClaudeThread(at: at, beside: roomy && width >= 480)
-                }
-                .padding(roomy ? 22 : 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .background { ClaudeStage() }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    private func day(beside: Bool) -> some View {
+        TimelineView(.everyMinute) { t in ClaudeThread(at: t.date, beside: beside) }
+            .padding(.horizontal, space.colPad)
     }
 }
 
-/// The one blue surface under the brief and the thread, a little deeper towards what comes next.
+/// The band's blue, a little deeper towards one corner.
 private struct ClaudeStage: View {
     var body: some View {
         Theme.claudeTint.overlay {
-            LinearGradient(colors: [Theme.claude.opacity(0.14), Theme.claude.opacity(0)], startPoint: .topTrailing, endPoint: .center)
+            LinearGradient(colors: [Theme.claude.opacity(0.16), Theme.claude.opacity(0)], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
     }
 }
@@ -67,42 +68,92 @@ private struct ClaudeStage: View {
 private struct ClaudeBriefSide: View {
     let large: Bool
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     private var now: ClaudeNow { .shared }
+    private var route: ClaudePlaceRoute { .shared }
+
+    /// the draft he opened, or none after Not now; until he picks, the first one that waits stands open
+    private enum Pick: Equatable { case first, folded, one(String) }
+    @State private var pick = Pick.first
 
     private var needs: [ClaudeNow.Need] {
         let today = now.needsToday(store.today)
         return today.isEmpty ? now.sweep?.needs ?? [] : today
     }
 
-    /// today's drafts that wait for him to send
-    private var drafts: [ClaudeNow.Did] { now.did.filter { $0.what == "reply" && !$0.undone && $0.day == store.today } }
-
-    private func drafted(_ n: ClaudeNow.Need) -> Bool { !n.link.isEmpty && drafts.contains { $0.link == n.link } }
-
-    /// the drafts that answer none of what needs him: they get a list of their own
-    private var loose: [ClaudeNow.Did] {
+    var body: some View {
+        let needs = self.needs
+        let drafts = now.draftsToday(store.today)
+        // the drafts that answer none of what needs him: they get a list of their own
         let links = Set(needs.map(\.link)).subtracting([""])
-        return Array(drafts.filter { !links.contains($0.link) }.prefix(3))
+        let loose = Array(drafts.filter { !links.contains($0.link) }.prefix(3))
+        let open: String? = opened(needs.compactMap { n in n.link.isEmpty ? nil : drafts.first { $0.link == n.link } } + loose)
+        VStack(alignment: .leading, spacing: space.partGap) {
+            band
+            VStack(alignment: .leading, spacing: space.partGap) {
+                if !needs.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ClaudeStageHead(title: "Needs you", count: needs.count)
+                        ForEach(needs) { n in
+                            let d = n.link.isEmpty ? nil : drafts.first { $0.link == n.link }
+                            ClaudeNeedRow(id: "sweep-need", icon: ClaudeSigns.need(n.kind), title: n.title, why: n.why, link: n.link, draft: d,
+                                          open: d != nil && d?.id == open, pick: choose)
+                        }
+                    }
+                }
+                if !loose.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ClaudeStageHead(title: "Drafts for you to send", count: nil)
+                        ForEach(loose) { d in
+                            ClaudeNeedRow(id: "claude-draft", icon: ClaudeSigns.did("reply"), title: d.from, why: d.why, link: d.link, draft: d,
+                                          open: d.id == open, pick: choose)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, space.colPad)
+        }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            top
-            if !needs.isEmpty { needList }
-            if !loose.isEmpty { draftList }
-            if let fyi = now.sweep?.fyi, !fyi.isEmpty { knowing(fyi) }
+    private func choose(_ id: String?) {
+        if let id { pick = Pick.one(id) } else { pick = Pick.folded }
+    }
+
+    private func opened(_ drafts: [ClaudeNow.Did]) -> String? {
+        switch pick {
+        case .folded: return nil
+        case .one(let id): return id
+        case .first: return drafts.first { !route.answered.contains($0.link) }?.id
         }
+    }
+
+    private var band: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            top
+            ClaudeAskBox()
+        }
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, space.partGap)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { ClaudeStage() }
     }
 
     @ViewBuilder
     private var top: some View {
         if let s = now.sweep {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(ClaudeJobs.briefName(day: s.day, slot: s.slot, today: store.today)).font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.claude)
-                    Text(ClaudeNow.hm(s.at)).font(.nx(.subheadline)).monospacedDigit().foregroundStyle(Kit.muted)
-                }
+                Text("\(ClaudeJobs.briefName(day: s.day, slot: s.slot, today: store.today)), \(ClaudeNow.hm(s.at))")
+                    .font(.nx(.subheadline, .medium)).monospacedDigit().foregroundStyle(Theme.claude)
                 headline(s.error.isEmpty ? s.headline : "\(s.headline) (\(s.error))").accessibilityIdentifier("sweep-headline")
+                if !s.fyi.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(s.fyi.enumerated()), id: \.offset) { _, f in
+                            Text(f).font(.nx(.callout)).foregroundStyle(Kit.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("sweep-fyi")
+                        }
+                    }
+                }
             }
         } else if !now.read {
             LoadingNote(what: "Opening the brief", rows: 3, claude: true)
@@ -122,37 +173,6 @@ private struct ClaudeBriefSide: View {
             .foregroundStyle(Kit.ink)
             .fixedSize(horizontal: false, vertical: true)
     }
-
-    private var needList: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ClaudeStageHead(title: "Needs you", count: needs.count)
-            ForEach(needs) { n in
-                if n.id != needs.first?.id { ClaudeStageLine() }
-                ClaudeAskRow(icon: ClaudeSigns.need(n.kind), title: n.title, why: n.why, ready: drafted(n), link: n.link)
-                    .accessibilityIdentifier("sweep-need")
-            }
-        }
-    }
-
-    private var draftList: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ClaudeStageHead(title: "Drafts for you to send", count: nil)
-            ForEach(loose) { d in
-                if d.id != loose.first?.id { ClaudeStageLine() }
-                ClaudeAskRow(icon: ClaudeSigns.did("reply"), title: d.from, why: d.why, ready: false, link: d.link)
-                    .accessibilityIdentifier("claude-draft")
-            }
-        }
-    }
-
-    private func knowing(_ fyi: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ClaudeStageHead(title: "Worth knowing", count: nil)
-            ForEach(Array(fyi.enumerated()), id: \.offset) { _, f in
-                Text(f).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("sweep-fyi")
-            }
-        }
-    }
 }
 
 private struct ClaudeStageHead: View {
@@ -169,41 +189,102 @@ private struct ClaudeStageHead: View {
     }
 }
 
-private struct ClaudeStageLine: View {
-    var body: some View { Rectangle().fill(Theme.claude.opacity(0.18)).frame(height: 1) }
-}
-
-/// One thing that waits for him: the whole row opens it.
-private struct ClaudeAskRow: View {
+/// One thing that waits for him. The row opens it, or the reply Claude drafted for it, which then lies open under it.
+private struct ClaudeNeedRow: View {
+    let id: String
     let icon: String
     let title: String
     let why: String
-    let ready: Bool
     let link: String
+    let draft: ClaudeNow.Did?
+    let open: Bool
+    /// a draft to open by its id; nil: Not now
+    let pick: (String?) -> Void
     @Environment(\.openURL) private var openURL
+    @Environment(\.space) private var space
+    @Environment(\.dynamicTypeSize) private var type
+    private var route: ClaudePlaceRoute { .shared }
 
     private var url: URL? { link.isEmpty ? nil : URL(string: link) }
+    /// the Gmail conversation it answers: only that can be sent from here
+    private var thread: String? { GmailLink.thread(link) }
+    private var answered: Bool { draft != nil && route.answered.contains(link) }
+    private var openWords: String { thread != nil ? "Open the mail" : link.hasPrefix("nexus://whatsapp") ? "Open the chat" : "Open" }
+    /// little room beside the words: the button stands under them
+    private var under: Bool { Device.isPhone || type.isAccessibilitySize }
+
+    private var says: String {
+        guard draft != nil, !answered else { return why }
+        let stop = why.isEmpty ? "" : ".!?".contains(why.last ?? " ") ? " " : ". "
+        return why + stop + "Claude wrote a reply" + (thread != nil ? ", and it goes when you send it." : ".")
+    }
 
     var body: some View {
-        Button { if let url { openURL(url) } } label: {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 12) {
+                words
+                if !under { button }
+            }
+            if under, draft != nil { button.padding(.leading, 32) }
+            if let draft, open, !answered { opened(draft).padding(.leading, under ? 0 : 32) }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var words: some View {
+        Button {
+            if let draft, !answered { withAnimation(Kit.snap) { pick(open ? nil : draft.id) } } else { go() }
+        } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.claude).frame(width: 20)
+                Image(systemName: answered ? "checkmark" : icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.claude).frame(width: 20)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
-                    if !why.isEmpty { Text(why).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-                    if ready { Text("A reply is drafted. It goes when you send it.").font(.nx(.footnote, .medium)).foregroundStyle(Theme.claude) }
+                    if !says.isEmpty { Text(says).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+                    if answered { Text("Answered.").font(.nx(.footnote)).foregroundStyle(Theme.claude) }
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                if url != nil { Text("Open").font(.nx(.callout, .medium)).foregroundStyle(Theme.claude) }
+                if url != nil && draft == nil { Text("Open").font(.nx(.callout, .medium)).foregroundStyle(Theme.claude) }
             }
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: space.row, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
+
+    @ViewBuilder
+    private var button: some View {
+        if let draft {
+            if open || answered {
+                if url != nil {
+                    Button(action: go) {
+                        Text(openWords).font(.nx(.callout)).foregroundStyle(Kit.muted).frame(minHeight: space.tap).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sweep-need-open")
+                }
+            } else {
+                Button("See the draft") { withAnimation(Kit.snap) { pick(draft.id) } }.softButton().accessibilityIdentifier("need-see")
+            }
+        }
+    }
+
+    private func fold() { withAnimation(Kit.snap) { pick(nil) } }
+
+    @ViewBuilder
+    private func opened(_ d: ClaudeNow.Did) -> some View {
+        if let thread {
+            ClaudeMailDraft(d: d, thread: thread, openMail: go, fold: fold, sending: { pick(d.id) }, answered: { route.answered.insert(link) })
+                .id(d.id)
+        } else {
+            ClaudeOtherDraft(words: d.text, openWords: openWords, canOpen: url != nil, open: go, fold: fold)
+        }
+    }
+
+    private func go() { if let url { openURL(url) } }
 }
 
 enum ClaudeSigns {
@@ -270,8 +351,6 @@ private struct ClaudeThread: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("claude-next-all")
         }
-        // (level with the brief's own first line, which has no button beside it)
-        .padding(.top, beside ? -12 : 0)
     }
 
     private var nextRows: some View {
@@ -372,7 +451,8 @@ private struct ClaudeDidRow: View {
                 .foregroundStyle(d.undone ? Kit.muted : Kit.ink)
             let from = [d.from, d.why].filter { !$0.isEmpty }.joined(separator: " · ")
             if !from.isEmpty { Text(from).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-            if !d.text.isEmpty { draft }
+            // (today's drafts are read under what needs him)
+            if !d.text.isEmpty, !now.draftsToday(store.today).contains(where: { $0.id == d.id }) { draft }
             if url != nil || !d.change.isEmpty { ways }
         }
         .accessibilityElement(children: .contain)
@@ -386,7 +466,7 @@ private struct ClaudeDidRow: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
             .padding(.top, 5)
     }
 
@@ -515,6 +595,7 @@ private struct ClaudeKnotDot: View {
         case .done(let icon):
             Image(systemName: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.claude)
                 .frame(width: 24, height: 24)
+                .background(Theme.claudeTint, in: Circle())
                 .background(Kit.page, in: Circle())
         }
     }

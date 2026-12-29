@@ -85,6 +85,8 @@ final class ClaudeConversation {
     }
 
     var isEmpty: Bool { items.isEmpty }
+    /// when it last moved: he asked, or Claude answered
+    private(set) var updated = Date()
     var pendingCount: Int { items.filter(\.waits).count }
     /// A short name for the conversation (its first message).
     var title: String { items.first { $0.kind == .user }.map { String($0.text.prefix(60)) } ?? "New conversation" }
@@ -128,6 +130,7 @@ final class ClaudeConversation {
         unread = ""
         history.append(ClaudeMessage(role: "user", content: blocks))
         busy = true
+        updated = Date()
         status = plan == nil ? "Thinking" : "Working on your day"
         bump()
         save()
@@ -164,7 +167,7 @@ final class ClaudeConversation {
     // MARK: the turn
 
     private func loop(plan: PlanRun?) async {
-        defer { busy = false; status = nil; streaming = ""; bump(); save(); plan?.finished(self) }
+        defer { busy = false; updated = Date(); status = nil; streaming = ""; bump(); save(); plan?.finished(self) }
         let store = AppServices.store
         let ws = ClaudeChat.Workspace(root: store.folder, read: FolderAccess.read)
         let rules = (try? FolderAccess.read(store.folder.appendingPathComponent(ClaudeRules.file))).flatMap { $0.isEmpty ? nil : $0 }
@@ -431,7 +434,7 @@ final class ClaudeConversation {
     }
 
     func file() -> File {
-        File(items: items.map(Self.slim), history: history.map { Message(role: $0.role, text: $0.text) }, sessionId: sessionId, model: model, updated: Date())
+        File(items: items.map(Self.slim), history: history.map { Message(role: $0.role, text: $0.text) }, sessionId: sessionId, model: model, updated: updated)
     }
 
     /// A decided change keeps only what Undo needs; an undecided one only its words once the app restarts.
@@ -446,6 +449,7 @@ final class ClaudeConversation {
         history = f.history.map { ClaudeMessage(role: $0.role, content: [.text($0.text)]) }
         sessionId = f.sessionId
         model = f.model
+        updated = f.updated
     }
 
     private var url: URL { ClaudeArchive.folder.appendingPathComponent("\(key).json") }
@@ -513,7 +517,7 @@ final class ClaudeChatSession {
     @ObservationIgnored private var conversations: [String: ClaudeConversation] = [:]
     /// The conversation shown in the side column (iPad) or the sheet (iPhone), when one is open.
     var presented: String?
-    /// A laptop Claude chat to read (its id), found in the one box: the Claude screen shows it over itself.
+    /// A laptop Claude chat to read (its id), picked in Claude › Chats or found in the one box: Chats shows it in place of the conversation.
     var laptopOpen: String?
 
     func conversation(_ key: String) -> ClaudeConversation {

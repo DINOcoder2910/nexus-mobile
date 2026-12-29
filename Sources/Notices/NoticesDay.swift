@@ -1,50 +1,64 @@
 import SwiftUI
 import NexusCore
 
-/// Today on one line, ending now: each notice over the time it came, a focus mode's time shaded behind what it held. A place on the
-/// line is a finger wide: what came closer together than that stacks in it, and a press on several asks which.
+/// The day as one band across the top, dark in both themes (the laptop's notices/Notices.tsx `DayBand`): each notice on its hour, what
+/// needs him lit, a focus mode's time as a lighter stretch. A press on one goes to it in the lists. A place on the line is as wide as a
+/// finger needs: what came closer together than that stacks in it, and a press on several asks which.
 struct NoticesDay: View {
     let model: NoticesModel
+    let tab: NoticeGroups.Tab
     let width: CGFloat
     let show: (String) -> Void
+    @Environment(\.space) private var space
 
-    private var inner: CGFloat { max(1, width - 32) }
-
-    var body: some View {
-        // a few that came at once say nothing about the day: the list alone does
-        if let d = line, d.cols.count > 2 { card(d) }
-    }
+    private var inner: CGFloat { max(1, width - 2 * space.colPad) }
+    private var columns: Int { max(5, Int(inner / max(space.tap, 34))) }
+    private var day: String { tab == .today ? NoticeGroups.dayOf(model.now) : NoticeGroups.dayBefore(model.now) }
 
     private var line: NoticeGroups.DayLine? {
-        NoticeGroups.dayLine(model.list, now: model.now, columns: max(5, Int(inner / 44)), groups: model.groups,
-                             hours: max(3, min(9, Int(inner / 62))), clear: Double(min(0.4, 72 / inner)))
+        guard tab != .earlier else { return nil }
+        return NoticeGroups.dayLine(model.list, now: model.now, columns: columns, groups: model.groups, day: day,
+                                    hours: max(3, min(9, Int(inner / 62))), clear: Double(min(0.2, 52 / inner)))
     }
 
-    private func card(_ d: NoticeGroups.DayLine) -> some View {
-        let total: Int = d.cols.reduce(0) { $0 + $1.list.count }
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Today").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
-                Text("\(total) came in").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("notices-day")
-            VStack(alignment: .leading, spacing: 6) {
-                NoticesLine(line: d, width: inner, over: overIds, needs: Set(model.needs.map(\.id)), show: show)
-                Rectangle().fill(Kit.ink.opacity(0.22)).frame(height: 2)
+    var body: some View {
+        if let d = line { band(d).environment(\.colorScheme, .dark) }
+    }
+
+    private func band(_ d: NoticeGroups.DayLine) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sum(d)
+            VStack(alignment: .leading, spacing: 5) {
+                NoticesLine(line: d, width: inner, place: inner / CGFloat(columns), over: overIds, needs: Set(model.needs.map(\.id)), show: show)
+                Rectangle().fill(Kit.ink.opacity(0.3)).frame(height: 1)
                 hours(d)
             }
             // a drawing to scale: the words on it grow only as far as they fit
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
-        .padding(16)
-        .background(wash, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, space.partGap / 2)
+        .frame(width: width, alignment: .leading)
+        .background { wash }
+    }
+
+    private func sum(_ d: NoticeGroups.DayLine) -> some View {
+        let needs: Int = tab == .today ? model.needs.count : 0
+        return FlowRow(spacing: 8) {
+            if needs > 0 { Text("\(needs) need\(needs == 1 ? "s" : "") you").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink) }
+            Text(d.said).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("notices-day")
     }
 
     private var overIds: Set<String> { Set(model.groups.flatMap { $0.over.map(\.id) }) }
 
-    private var wash: LinearGradient {
-        LinearGradient(colors: [Theme.workstream("blue", key: "").opacity(0.09), Theme.accent.opacity(0.11)], startPoint: .leading, endPoint: .trailing)
+    private var wash: some View {
+        ZStack {
+            Kit.page
+            LinearGradient(colors: [Theme.workstream("blue", key: "").opacity(0.22), Theme.accent.opacity(0.22)], startPoint: .leading, endPoint: .trailing)
+        }
     }
 
     private func hours(_ d: NoticeGroups.DayLine) -> some View {
@@ -52,7 +66,11 @@ struct NoticesDay: View {
             ForEach(d.hours.indices, id: \.self) { i in
                 Text(d.hours[i].label).foregroundStyle(Kit.muted).fixedSize().offset(x: CGFloat(d.hours[i].x) * inner)
             }
-            Text("now").fontWeight(.semibold).foregroundStyle(Kit.ink).frame(maxWidth: .infinity, alignment: .trailing)
+            if let at = d.nowAt {
+                let word = Text("now").fontWeight(.semibold).foregroundStyle(Kit.ink)
+                // (just after midnight the line runs on past now)
+                if at > 0.9 { word.frame(maxWidth: .infinity, alignment: .trailing) } else { word.fixedSize().offset(x: CGFloat(at) * inner) }
+            }
         }
         .font(.nx(.caption2))
         .monospacedDigit()
@@ -64,14 +82,17 @@ struct NoticesDay: View {
 private struct NoticesLine: View {
     let line: NoticeGroups.DayLine
     let width: CGFloat
+    /// one place on the line
+    let place: CGFloat
     let over: Set<String>
     let needs: Set<String>
     let show: (String) -> Void
+    @Environment(\.space) private var space
 
-    private var tall: Int { min(5, line.cols.map(\.list.count).max() ?? 1) }
-    private var height: CGFloat { max(44, CGFloat(tall) * 34 + 6) + (line.spans.isEmpty ? 0 : 20) }
-    /// one place on the line
-    private var place: CGFloat { width / CGFloat(max(5, Int(width / 44))) }
+    /// this many stand on each other; more are a number over them
+    private static let most = 3
+    private var tall: Int { min(Self.most, line.cols.map(\.list.count).max() ?? 1) }
+    private var height: CGFloat { max(space.tap, CGFloat(tall) * 32 + 4) + (line.spans.isEmpty ? 0 : 20) }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -86,16 +107,18 @@ private struct NoticesLine: View {
     private func span(_ s: NoticeGroups.DayLine.Span) -> some View {
         let w: CGFloat = CGFloat(s.w) * width
         return UnevenRoundedRectangle(topLeadingRadius: Kit.chipRadius, topTrailingRadius: Kit.chipRadius)
-            .fill(Theme.workstream("slate", key: "").opacity(0.16))
+            .fill(Color.white.opacity(0.09))
             .overlay(alignment: .topLeading) {
-                if w > 60 {
-                    Text(s.name).font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted).lineLimit(1).padding(.horizontal, 7).padding(.top, 4)
+                if w > 50 {
+                    Text(w > 170 ? "\(s.name), \(s.n) came quietly" : s.name).font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted).lineLimit(1)
+                        .padding(.horizontal, 7).padding(.top, 4)
                 }
             }
             .frame(width: w, height: height)
             .offset(x: CGFloat(s.x) * width)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(s.name): \(s.n) came in")
+            .accessibilityIdentifier("notices-span")
     }
 
     @ViewBuilder
@@ -119,21 +142,24 @@ private struct NoticesLine: View {
 
     private func say(_ n: NoticeEntry) -> String { "\(NoticeGroups.timeOf(n.at)) \(NoticeLook.name(n.kind)): \(n.title)" }
 
-    /// the oldest at the foot, as on the laptop
+    /// what needs him first, so a high stack never hides it behind its number; else the oldest at the foot
     private func stack(_ c: NoticeGroups.DayLine.Column) -> some View {
-        let shown: [NoticeEntry] = c.list.count > 5 ? Array(c.list.prefix(4)) : c.list
+        let sorted: [NoticeEntry] = c.list.filter { needs.contains($0.id) } + c.list.filter { !needs.contains($0.id) }
+        let many: Bool = c.list.count > Self.most
+        let shown: [NoticeEntry] = many ? Array(sorted.prefix(Self.most - 1)) : c.list
         // room between two for their rings
-        return VStack(spacing: 10) {
-            if c.list.count > 5 { Text("+\(c.list.count - 4)").font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted).frame(height: 24) }
+        return VStack(spacing: 8) {
+            if many { Text("+\(c.list.count - shown.count)").font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted).frame(height: 24) }
             ForEach(shown.reversed()) { n in NoticeMark(kind: n.kind, over: over.contains(n.id), needs: needs.contains(n.id)) }
         }
         .padding(.bottom, 6)
         .frame(width: place)
-        .frame(minHeight: 44, alignment: .bottom)
+        .frame(minHeight: space.tap, alignment: .bottom)
         .contentShape(Rectangle())
     }
 }
 
+/// Lit with a ring while it needs him, else its colour on a quiet disc, fainter once it is over.
 private struct NoticeMark: View {
     let kind: String
     let over: Bool
@@ -141,10 +167,10 @@ private struct NoticeMark: View {
 
     var body: some View {
         let c: Color = NoticeLook.colour(kind)
-        Image(systemName: NoticeLook.icon(kind)).font(.system(size: 11, weight: .semibold)).foregroundStyle(over ? c : Kit.page)
+        Image(systemName: NoticeLook.icon(kind)).font(.system(size: 11, weight: .semibold)).foregroundStyle(needs ? Kit.page : c)
             .frame(width: 24, height: 24)
-            .background(over ? c.opacity(0.22) : c, in: Circle())
-            // what still needs him has a ring
-            .overlay { if needs { Circle().strokeBorder(c, lineWidth: 2).padding(-4) } }
+            .background(needs ? c : c.opacity(0.2), in: Circle())
+            .overlay { if needs { Circle().strokeBorder(c.opacity(0.45), lineWidth: 3).padding(-3) } }
+            .opacity(over ? 0.5 : 1)
     }
 }
