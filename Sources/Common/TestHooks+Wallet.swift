@@ -6,6 +6,7 @@ import UIKit
 /// - with `-NexusTestWalletNoKey`: this device has no key to it yet;
 /// - with `-NexusTestWalletNo`: the face says no (WalletVault's stand-in);
 /// - `-NexusTestWalletNone`: a data folder with no Wallet, and a hub that is ready for one; `-NexusTestWalletOldHub`: a hub that isn't.
+/// - `-NexusTestWalletPhoto`: Add's camera hands over a drawn pass (WalletTest.pass).
 /// Days are relative to the one it was made on: `-NexusTestFresh <id>` makes it anew.
 extension TestHooks {
     static func wallet(_ store: NexusStore) {
@@ -68,6 +69,30 @@ enum WalletTest {
             let font: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 48), .foregroundColor: UIColor.darkGray]
             (words as NSString).draw(at: CGPoint(x: 60, y: 50), withAttributes: font)
             ("0000 0000 0000" as NSString).draw(at: CGPoint(x: 330, y: 260), withAttributes: font)
+        }
+    }
+}
+#endif
+
+#if targetEnvironment(simulator)
+extension WalletTest {
+    /// `-NexusTestWalletPhoto`: a paper pass as a camera would have it, made up, with a real Aztec code of a flight today in it.
+    static func pass() -> UIImage {
+        let size = CGSize(width: 1500, height: 1000)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { c in
+            UIColor(white: 0.93, alpha: 1).setFill()
+            c.fill(CGRect(origin: .zero, size: size))
+            let big: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 64), .foregroundColor: UIColor.darkGray]
+            ("SAMPLE PASS" as NSString).draw(at: CGPoint(x: 80, y: 80), withAttributes: big)
+            ("DEL  HND  NX 412" as NSString).draw(at: CGPoint(x: 80, y: 220), withAttributes: big)
+            guard let code = WalletCode(WalletSample.barcode(day: Days.today()), format: "aztec") else { return }
+            let each: CGFloat = 12, at = CGPoint(x: 900, y: 420), white = CGFloat(WalletCode.quiet) * each
+            UIColor.white.setFill()
+            c.fill(CGRect(x: at.x - white, y: at.y - white, width: CGFloat(code.columns) * each + 2 * white, height: CGFloat(code.rows) * each + 2 * white))
+            UIColor.black.setFill()
+            for r in code.runs { c.fill(CGRect(x: at.x + CGFloat(r.x) * each, y: at.y + CGFloat(r.y) * each, width: CGFloat(r.width) * each, height: CGFloat(r.height) * each)) }
         }
     }
 }

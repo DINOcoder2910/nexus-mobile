@@ -9,8 +9,6 @@ public enum WalletCard {
         let d = digits(number)
         return d.count >= 12 ? String(d.suffix(4)) : nil
     }
-    /// The network's name. (`ends` is never here: the last four are `last4`. It goes once WalletPage stops asking for it.)
-    public static func parts(_ network: String) -> (name: String, ends: String?) { (network, nil) }
     static func added(_ kind: String, _ f: [String: String]) -> [String: String] {
         guard kind == "card", let four = lastFour(f["number"] ?? "") else { return f }
         return f.merging(["last4": four]) { $1 }
@@ -256,7 +254,11 @@ public struct WalletForm: Equatable, Sendable, CustomStringConvertible, CustomDe
         }
     }
 
-    public struct Choice: Identifiable, Equatable, Sendable { public var id: String; public var label: String }
+    public struct Choice: Identifiable, Equatable, Sendable {
+        public var id: String
+        public var label: String
+        public init(id: String, label: String) { self.id = id; self.label = label }
+    }
     public static func choices(_ kind: String, _ field: String) -> [Choice] {
         switch (kind, field) {
         case ("pass", "type"): return WalletKinds.passTypes.map { Choice(id: $0.id, label: $0.label) }
