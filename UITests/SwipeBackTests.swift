@@ -61,25 +61,30 @@ class SwipeBackTests: XCTestCase {
         sleep(1)
     }
 
+    /// The iPad: places picked in the sidebar. (Not by links: `app.open` starts the app again, with nothing before the screen.)
     func testBackToTheScreenBefore() throws {
-        XCTAssertTrue(app.goStraight(to: "today", until: el("today-bar")), "Today didn't open")
-        XCTAssertTrue(app.goStraight(to: "tasks", until: el("tasks-bar")), "Tasks didn't open")
-        XCTAssertTrue(app.goStraight(to: "time", until: el("time-hero")), "Time didn't open")
+        waitFor(el("today-bar"), "Today isn't up")
+        app.buttons["sidebar-Tasks"].firstMatch.tap()
+        waitFor(el("tasks-bar"), "Tasks didn't open")
+        app.buttons["sidebar-Today"].firstMatch.tap()
+        waitFor(el("today-bar"), "Today didn't open")
         sleep(1)
         swipeIn("place")
-        waitFor(el("tasks-bar"), "the swipe didn't go from Time to Tasks")
+        waitFor(el("tasks-bar"), "the swipe didn't go from Today to Tasks")
         keep(XCUIScreen.main.screenshot(), "place-after")
         swipeIn(up: 0.15)
         waitFor(el("today-bar"), "the second swipe didn't go from Tasks to Today")
     }
 
     func testABoardCloses() throws {
-        XCTAssertTrue(app.goStraight(to: "tasks", until: el("tasks-bar")), "Tasks didn't open")
         openBoard()
         swipeIn("board")
-        waitFor(el("tasks-bar"), "the swipe didn't go from the board to Tasks")
+        waitFor(el("today-bar"), "the swipe didn't go from the board to Today")
         XCTAssertFalse(el("board-title").exists, "the board is still open")
         keep(XCUIScreen.main.screenshot(), "board-after")
+        // and the swipe left no line on it
+        openBoard()
+        keep(XCUIScreen.main.screenshot(), "board-again")
     }
 }
 
@@ -89,6 +94,13 @@ final class SwipeBackPhoneTests: SwipeBackTests {
 
     func tab(_ name: String) -> XCUIElement { app.tabBars.buttons[name].firstMatch }
 
+    func open(_ name: String) {
+        waitFor(tab(name), "no \(name) tab")
+        tab(name).tap()
+        waitTab(name, "\(name) didn't show")
+        sleep(1)
+    }
+
     func waitTab(_ name: String, _ why: String) {
         let e = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: tab(name))
         if XCTWaiter().wait(for: [e], timeout: 12) == .completed { return }
@@ -96,29 +108,41 @@ final class SwipeBackPhoneTests: SwipeBackTests {
         XCTFail(why)
     }
 
-    func testAcrossTheTabs() throws {
-        waitFor(tab("Calendar"), "no tab bar")
-        tab("Calendar").tap()
-        waitTab("Calendar", "the Calendar didn't show")
-        // a class's page opens on Subjects: back is the Calendar, not the list of subjects
-        XCTAssertTrue(app.goStraight(to: "subject", until: tab("Subjects")), "no Subjects tab")
-        waitTab("Subjects", "the class didn't open on Subjects")
-        sleep(1)
-        swipeIn("tab")
-        waitTab("Calendar", "the swipe didn't go from the class to the Calendar")
+    /// A tab with a page open on it: back is the tab before, not the page under it. Three times, since the system's own swipe, which
+    /// goes to that page, used to win one time in two.
+    override func testBackToTheScreenBefore() throws {
+        open("Subjects")
+        let row = el("subject-chemistry-hl")
+        var tries = 0
+        while !(row.exists && row.isHittable) && tries < 8 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        XCTAssertTrue(row.exists, "no Chemistry HL in Subjects")
+        row.tap()
+        let page = app.buttons["Notebooks"].firstMatch
+        waitFor(page, "Chemistry's page didn't open")
+        for n in 1...3 {
+            open("Calendar")
+            open("Subjects")
+            XCTAssertTrue(page.exists, "Chemistry's page isn't open any more")
+            swipeIn(n == 1 ? "place" : nil)
+            waitTab("Calendar", "swipe \(n) didn't go from Chemistry to the Calendar")
+        }
+        keep(XCUIScreen.main.screenshot(), "place-after")
+    }
 
+    func testAcrossTheTabs() throws {
+        open("Calendar")
         // a tile on Go is a page over Go: the system's own swipe, one page
-        tab("Go").tap()
+        open("Go")
         let tasks = el("sidebar-Tasks")
         waitFor(tasks, "Go has no Tasks tile")
         tasks.tap()
         waitFor(el("tasks-bar"), "the tile didn't open Tasks")
         sleep(1)
-        swipeIn()
+        swipeIn("page")
         waitFor(tasks, "the swipe didn't go from Tasks to Go")
         XCTAssertTrue(tab("Go").isSelected)
         // and from Go's first screen, the tab before it
-        swipeIn()
+        swipeIn("tab")
         waitTab("Calendar", "the swipe didn't go from Go to the Calendar")
     }
 }
