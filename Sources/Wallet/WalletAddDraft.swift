@@ -164,12 +164,12 @@ final class WalletDraft {
         }
     }
 
-    /// The names of the passes side by side: the person too where two have the same.
+    /// The names of the passes side by side: who it is for where two have the same.
     func name(_ i: Int) -> String {
         func title(_ f: WalletForm) -> String { f["title"].isEmpty ? f.autoTitle : f["title"] }
         let t = title(forms[i])
         let who = forms[i]["name"].isEmpty ? forms[i]["seat"] : forms[i]["name"]
-        return forms.filter { title($0) == t }.count > 1 && !who.isEmpty ? "\(t), \(who)" : t
+        return forms.filter { title($0) == t }.count > 1 && !who.isEmpty ? who : t
     }
     /// One of several isn't wanted.
     func leaveOut() {

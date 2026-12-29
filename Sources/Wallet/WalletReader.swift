@@ -142,11 +142,22 @@ enum WalletReader {
         return WalletSheet.runs(out, aspect: Double(box.width / box.height))
     }
 
-    /// Big enough for the bars of a small code on a whole A4.
+    /// Big enough for the bars of a small code on a whole A4. Drawn here, since a thumbnail comes at the screen's own scale on top.
     private nonisolated static func drawn(_ page: PDFPage) -> CGImage? {
-        let box = page.bounds(for: .cropBox)
-        let k = 3000 / max(box.width, box.height, 1)
-        return page.thumbnail(of: CGSize(width: box.width * k, height: box.height * k), for: .cropBox).cgImage
+        let box = page.bounds(for: .cropBox), turned = page.rotation % 180 != 0
+        guard box.width > 0, box.height > 0 else { return nil }
+        let k = 3000 / max(box.width, box.height)
+        let size = CGSize(width: ((turned ? box.height : box.width) * k).rounded(), height: ((turned ? box.width : box.height) * k).rounded())
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        f.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: f).image { c in
+            UIColor.white.setFill()
+            c.fill(CGRect(origin: .zero, size: size))
+            c.cgContext.translateBy(x: 0, y: size.height)
+            c.cgContext.scaleBy(x: k, y: -k)
+            page.draw(with: .cropBox, to: c.cgContext)
+        }.cgImage
     }
 
     /// The words in a picture. Japanese only where the first look finds no pass: it reads Latin letters a little worse.
