@@ -120,6 +120,7 @@ struct BookView: View {
             }
         }
         .navigationBarBackButtonHidden(toBoard != nil)
+        .swipeBack(toBoard)
         .onAppear { if board == nil { board = BookFrom.take(path) } }
         // reading in peace: a tap on the words hides the bars, another brings them back (the status bar: RootView)
         .toolbar(quiet ? .hidden : .automatic, for: .navigationBar)

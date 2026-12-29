@@ -49,6 +49,7 @@ struct LearnView: View {
             .task { try? await Task.sleep(for: .seconds(5)); ready = true }
             .studyTool(bar?.title ?? (intro ? workstream.name : bench ? "Workbench" : "Learn"), id: workstream.id, here: here)
             .navigationBarBackButtonHidden(!(bar?.back ?? "").isEmpty)
+            .swipeBack((bar?.back ?? "").isEmpty ? nil : { press.run?("back") })
             .toolbar {
                 // opened from a lesson: back is to that lesson, not out of Learn
                 if let to = bar?.back, !to.isEmpty {
