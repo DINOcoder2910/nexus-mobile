@@ -260,6 +260,8 @@ enum Screen: Hashable, Codable {
     case printer
     /// Smart home: his lights as a room, the speakers, what happens by itself, the printer's part (Sources/Screens/SmartHomeView.swift)
     case smartHome
+    /// Travel: money, a two-way translator with a camera, phrases to say or show (Sources/Travel/TravelView.swift)
+    case travel
     /// Workshop: a page for each physical thing he builds; "" is its front, else a build's page by its project's id
     /// (Sources/Workshop; nexus workshop.rs)
     case workshop(String)
@@ -644,6 +646,7 @@ struct RootView: View {
         case "sticky", "stickies": screen = .stickyNotes
         case "printer": screen = .printer
         case "smarthome": screen = .smartHome
+        case "travel": screen = .travel
         case "workshop": screen = .workshop(url.pathComponents.dropFirst().joined(separator: "/"))
         case "notices": screen = .notices
         case "history", "actions": screen = .history
@@ -1353,6 +1356,7 @@ struct RootView: View {
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
         case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
+        case .travel: return "Travel (currencies, a two-way translator with a camera, Japanese phrases)"
         case .smartHome: return "Smart home (the lights, speakers, wake-up light and schedules, the printer)"
         case .workshop(let id):
             if id.isEmpty { return "the Workshop (the things you build: each project's build/build.yaml)" }
@@ -1570,6 +1574,7 @@ struct RootView: View {
             case .stickyNotes: StickyNotesView()
             case .printer: PrinterScreen(go: go)
             case .smartHome: SmartHomeView(go: go)
+            case .travel: TravelView()
             case .workshop(let id): if id.isEmpty { WorkshopView(go: go) } else { BuildPage(id: id, go: go) }
             case .notices: NoticesScreen()
             case .history: ActionsView()

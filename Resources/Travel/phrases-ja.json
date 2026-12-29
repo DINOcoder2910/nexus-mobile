@@ -1,0 +1,198 @@
+{
+ "groups": [
+  {
+   "title": "Basics",
+   "phrases": [
+    {
+     "en": "Excuse me / sorry",
+     "romaji": "sumimasen",
+     "ja": "すみません"
+    },
+    {
+     "en": "Thank you",
+     "romaji": "arigatō gozaimasu",
+     "ja": "ありがとうございます"
+    },
+    {
+     "en": "Yes",
+     "romaji": "hai",
+     "ja": "はい"
+    },
+    {
+     "en": "No",
+     "romaji": "iie",
+     "ja": "いいえ"
+    },
+    {
+     "en": "I don't speak Japanese",
+     "romaji": "nihongo ga hanasemasen",
+     "ja": "日本語が話せません"
+    },
+    {
+     "en": "Do you speak English?",
+     "romaji": "eigo o hanasemasu ka?",
+     "ja": "英語を話せますか？"
+    }
+   ]
+  },
+  {
+   "title": "Shops and money",
+   "phrases": [
+    {
+     "en": "How much is this?",
+     "romaji": "kore wa ikura desu ka?",
+     "ja": "これはいくらですか？"
+    },
+    {
+     "en": "This one, please",
+     "romaji": "kore o kudasai",
+     "ja": "これをください"
+    },
+    {
+     "en": "Can I pay by card?",
+     "romaji": "kādo de haraemasu ka?",
+     "ja": "カードで払えますか？"
+    },
+    {
+     "en": "Is it tax-free?",
+     "romaji": "menzei ni narimasu ka?",
+     "ja": "免税になりますか？"
+    },
+    {
+     "en": "No bag needed",
+     "romaji": "fukuro wa irimasen",
+     "ja": "袋はいりません"
+    }
+   ]
+  },
+  {
+   "title": "Food",
+   "phrases": [
+    {
+     "en": "A table for two, please",
+     "romaji": "futari desu",
+     "ja": "二人です"
+    },
+    {
+     "en": "An English menu, please",
+     "romaji": "eigo no menyū o onegaishimasu",
+     "ja": "英語のメニューをお願いします"
+    },
+    {
+     "en": "Does this have meat in it?",
+     "romaji": "kore ni niku wa haitte imasu ka?",
+     "ja": "これに肉は入っていますか？"
+    },
+    {
+     "en": "Does this have pork in it?",
+     "romaji": "kore ni butaniku wa haitte imasu ka?",
+     "ja": "これに豚肉は入っていますか？"
+    },
+    {
+     "en": "I have an allergy",
+     "romaji": "arerugī ga arimasu",
+     "ja": "アレルギーがあります"
+    },
+    {
+     "en": "Water, please",
+     "romaji": "omizu o kudasai",
+     "ja": "お水をください"
+    },
+    {
+     "en": "The bill, please",
+     "romaji": "okaikei o onegaishimasu",
+     "ja": "お会計をお願いします"
+    }
+   ]
+  },
+  {
+   "title": "Getting around",
+   "phrases": [
+    {
+     "en": "Where is the station?",
+     "romaji": "eki wa doko desu ka?",
+     "ja": "駅はどこですか？"
+    },
+    {
+     "en": "Where is the toilet?",
+     "romaji": "toire wa doko desu ka?",
+     "ja": "トイレはどこですか？"
+    },
+    {
+     "en": "Please take me here",
+     "romaji": "koko made onegaishimasu",
+     "ja": "ここまでお願いします"
+    },
+    {
+     "en": "Does this train go to Shinjuku?",
+     "romaji": "kono densha wa Shinjuku ni ikimasu ka?",
+     "ja": "この電車は新宿に行きますか？"
+    },
+    {
+     "en": "I'm lost",
+     "romaji": "michi ni mayoimashita",
+     "ja": "道に迷いました"
+    }
+   ]
+  },
+  {
+   "title": "Trouble",
+   "phrases": [
+    {
+     "en": "Help!",
+     "romaji": "tasukete!",
+     "ja": "助けて！"
+    },
+    {
+     "en": "Please call an ambulance",
+     "romaji": "kyūkyūsha o yonde kudasai",
+     "ja": "救急車を呼んでください"
+    },
+    {
+     "en": "I lost my passport",
+     "romaji": "pasupōto o nakushimashita",
+     "ja": "パスポートをなくしました"
+    },
+    {
+     "en": "I need a hospital",
+     "romaji": "byōin ni ikitai desu",
+     "ja": "病院に行きたいです"
+    }
+   ]
+  }
+ ],
+ "emergency": [
+  {
+   "name": "Police",
+   "number": "110"
+  },
+  {
+   "name": "Ambulance and fire",
+   "number": "119"
+  },
+  {
+   "name": "Japan Visitor Hotline",
+   "note": "24 hours, in English",
+   "number": "050-3816-2787"
+  },
+  {
+   "name": "Japan Visitor Hotline",
+   "note": "From a phone that isn't Japanese",
+   "number": "+81-50-3816-2787"
+  },
+  {
+   "name": "Embassy of India, Tokyo",
+   "note": "Emergency",
+   "number": "+81-80-3301-5242"
+  },
+  {
+   "name": "Embassy of India, Tokyo",
+   "note": "Office",
+   "number": "+81-3-3262-2397"
+  },
+  {
+   "name": "Consulate of India, Osaka-Kobe",
+   "number": "+81-6-6261-7299"
+  }
+ ]
+}
