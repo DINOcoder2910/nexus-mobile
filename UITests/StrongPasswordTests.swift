@@ -72,8 +72,8 @@ class StrongPasswordPadTests: XCTestCase {
     func fromTheMenu() {
         let menu = el("browser-menu")
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "no ⋯ beside the address")
-        menu.tap()
-        let item = el("browser-strong-password")
+        if UIDevice.current.userInterfaceIdiom != .phone { menu.tap() }
+        let item = app.browserTool("browser-strong-password")
         XCTAssertTrue(item.waitForExistence(timeout: 5), "no Strong password in ⋯")
         item.tap()
         XCTAssertTrue(el("strong-password").waitForExistence(timeout: 10), "the sheet didn't open")

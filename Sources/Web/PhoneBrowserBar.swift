@@ -125,7 +125,18 @@ extension BrowserPage {
             if Quizlet.isSet(model.address) { quizletMenu }
             Button { model.showStart = true } label: { Label("Start page", systemImage: "square.grid.2x2") }
                 .accessibilityIdentifier("browser-start")
-            pageItems
+            keepItems
+            pinItem
+            sendItem
+            watchItem
+            // (the rest a step in, so the way out shows without sliding the menu)
+            Menu {
+                voiceItem
+                translateItems
+                passwordItem
+                linkItems
+            } label: { Label("More", systemImage: "ellipsis") }
+                .accessibilityIdentifier("browser-more")
         }
         Divider()
         Button { dismiss() } label: { Label("Leave the Browser", systemImage: "rectangle.portrait.and.arrow.right") }

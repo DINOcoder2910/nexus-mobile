@@ -63,10 +63,7 @@ class WebVoiceTests: XCTestCase {
         app.typeAddress("https://lab.example.org/\n")
         XCTAssertTrue(app.webViews.staticTexts["Chemistry lab"].firstMatch.waitForExistence(timeout: 15), "the page didn't open")
         if phone {
-            app.buttons["browser-menu"].firstMatch.tap()
-            let item = app.buttons["browser-voice-menu"].firstMatch
-            XCTAssertTrue(item.waitForExistence(timeout: 5), "no Use by voice in the page's menu")
-            item.tap()
+            app.browserTool("browser-voice-menu").tap()
         } else {
             app.buttons["browser-voice"].firstMatch.tap()
         }

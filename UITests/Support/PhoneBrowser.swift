@@ -8,11 +8,21 @@ extension XCUIApplication {
     /// A control of the Browser, ready to tap: on the iPhone its ⋯ is opened first (a tap on the item closes it again).
     func browserTool(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let e = part(id)
-        guard onPhone, !e.exists else { return e }
+        guard onPhone else { return e }
+        // (a menu whose item was just tapped is still on its way out, and takes the next tap on ⋯)
+        let way = part("browser-leave")
+        if way.exists { _ = way.waitForNonExistence(timeout: 2) }
+        if e.exists { return e }
         let more = part("browser-menu"), small = part("browser-mini")
         if !more.waitForExistence(timeout: 10), small.exists { small.tap() }
         XCTAssertTrue(more.waitForExistence(timeout: 5), "no ⋯ in the Browser's bar", file: file, line: line)
-        more.tap()
+        if !way.exists { more.tap() }
+        if !way.waitForExistence(timeout: 5) {
+            more.tap()
+            XCTAssertTrue(way.waitForExistence(timeout: 5), "⋯ didn't open", file: file, line: line)
+        }
+        // (the less used ones are under More)
+        if !e.waitForExistence(timeout: 2), part("browser-more").exists { part("browser-more").tap() }
         XCTAssertTrue(e.waitForExistence(timeout: 5), "no \(id) in ⋯", file: file, line: line)
         return e
     }

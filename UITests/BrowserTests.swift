@@ -237,7 +237,7 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 5), "the page went away with the question")
         reader()
         // ⋯ › Translate › Spanish: Google's copy at the page's own address; Show original goes back
-        el("browser-menu").tap()
+        if Self.forPhone { _ = app.browserTool("browser-voice-menu") /* under More */ } else { el("browser-menu").tap() }
         let translate = app.buttons["Translate"].firstMatch
         XCTAssertTrue(translate.waitForExistence(timeout: 5), "no Translate in ⋯")
         translate.tap()
@@ -247,7 +247,7 @@ class BrowserTests: XCTestCase {
         let address = el("browser-address")
         XCTAssertTrue(waitValue(address, "translate.goog"), "the page didn't go to its translation: \(address.value as? String ?? "")")
         shot("browser-translated")
-        el("browser-menu").tap()
+        if Self.forPhone { _ = app.browserTool("browser-voice-menu") /* under More */ } else { el("browser-menu").tap() }
         let original = app.buttons["Show original"].firstMatch
         XCTAssertTrue(original.waitForExistence(timeout: 5), "no Show original on a translated page")
         original.tap()

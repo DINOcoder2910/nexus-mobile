@@ -724,66 +724,90 @@ struct BrowserPage: View {
             .accessibilityLabel("Page actions").accessibilityIdentifier("browser-menu")
     }
 
-    /// what ⋯ holds for a page (the iPhone's ⋯ too, PhoneBrowserBar)
+    /// what ⋯ holds for a page; the iPhone's ⋯ has the same in an order of its own (PhoneBrowserBar)
     @ViewBuilder var pageItems: some View {
-            if size != .regular || Device.isPhone {
-                Button { WebVoice.shared.toggle(model) } label: {
-                    Label(WebVoice.shared.on ? "Stop listening" : "Use by voice", systemImage: WebVoice.shared.on ? "mic.slash" : "mic")
-                }
-                .accessibilityIdentifier("browser-voice-menu")
+        voiceItem
+        keepItems
+        passwordItem
+        watchItem
+        pinItem
+        translateItems
+        sendItem
+        linkItems
+    }
+    @ViewBuilder var voiceItem: some View {
+        if size != .regular || Device.isPhone {
+            Button { WebVoice.shared.toggle(model) } label: {
+                Label(WebVoice.shared.on ? "Stop listening" : "Use by voice", systemImage: WebVoice.shared.on ? "mic.slash" : "mic")
             }
-            Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
-            Button { model.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: { Label("Find on page", systemImage: "text.magnifyingglass") }
-                .accessibilityIdentifier("browser-find")
-            Button { makingPassword = true } label: { Label("Strong password…", systemImage: "key") }
-                .accessibilityIdentifier("browser-strong-password")
-            if Watching.isWeb(model.address) {
-                Button { model.startWatching(store) } label: { Label("Watching mode", systemImage: "play.tv") }
-                    .accessibilityIdentifier("browser-watch-menu")
+            .accessibilityIdentifier("browser-voice-menu")
+        }
+    }
+    @ViewBuilder var keepItems: some View {
+        Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
+        Button { model.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: { Label("Find on page", systemImage: "text.magnifyingglass") }
+            .accessibilityIdentifier("browser-find")
+    }
+    @ViewBuilder var passwordItem: some View {
+        Button { makingPassword = true } label: { Label("Strong password…", systemImage: "key") }
+            .accessibilityIdentifier("browser-strong-password")
+    }
+    @ViewBuilder var watchItem: some View {
+        if Watching.isWeb(model.address) {
+            Button { model.startWatching(store) } label: { Label("Watching mode", systemImage: "play.tv") }
+                .accessibilityIdentifier("browser-watch-menu")
+        }
+    }
+    @ViewBuilder var pinItem: some View {
+        Menu {
+            ForEach(spaces, id: \.self) { id in
+                Button(name(id)) { pin(id) }
             }
-            Menu {
-                ForEach(spaces, id: \.self) { id in
-                    Button(name(id)) { pin(id) }
-                }
-                if lists.bookmarks.first(where: { $0.url == model.address })?.subject.isEmpty == false {
-                    Button("Unpin", role: .destructive) { pin("") }
-                }
-            } label: { Label("Pin to a class", systemImage: "pin") }
-            // translate in place, as the laptop's ⋯ does (Google's copy of the page at its own address; links stay translated)
-            if WebLists.isTranslated(model.address) {
-                Button { open(WebLists.originalURL(model.address)) } label: { Label("Show original", systemImage: "character.bubble") }
-                    .accessibilityIdentifier("browser-original")
+            if lists.bookmarks.first(where: { $0.url == model.address })?.subject.isEmpty == false {
+                Button("Unpin", role: .destructive) { pin("") }
             }
-            Menu {
-                ForEach(WebLists.translateTo.indices, id: \.self) { i in
-                    let lang: (String, String) = WebLists.translateTo[i]
-                    Button(lang.1) { open(WebLists.translateURL(model.address, to: lang.0)) }
-                }
-            } label: { Label("Translate", systemImage: "character.bubble") }
-                .accessibilityIdentifier("browser-translate")
+        } label: { Label("Pin to a class", systemImage: "pin") }
+    }
+    @ViewBuilder var translateItems: some View {
+        // translate in place, as the laptop's ⋯ does (Google's copy of the page at its own address; links stay translated)
+        if WebLists.isTranslated(model.address) {
+            Button { open(WebLists.originalURL(model.address)) } label: { Label("Show original", systemImage: "character.bubble") }
+                .accessibilityIdentifier("browser-original")
+        }
+        Menu {
+            ForEach(WebLists.translateTo.indices, id: \.self) { i in
+                let lang: (String, String) = WebLists.translateTo[i]
+                Button(lang.1) { open(WebLists.translateURL(model.address, to: lang.0)) }
+            }
+        } label: { Label("Translate", systemImage: "character.bubble") }
+            .accessibilityIdentifier("browser-translate")
+    }
+    @ViewBuilder var sendItem: some View {
+        Button {
+            let url = model.address, title = model.title
+            Task { store.toast = .init(message: await DeviceLinkService.shared.sendTab(url: url, title: title)) }
+        } label: { Label("Send to your laptop", systemImage: "laptopcomputer.and.arrow.down") }
+            .accessibilityIdentifier("browser-send-laptop")
+    }
+    @ViewBuilder var linkItems: some View {
+        // (Dec 16 2026, the laptop's Copy link and Copy as Markdown link) trackers taken off
+        if !model.address.isEmpty {
             Button {
-                let url = model.address, title = model.title
-                Task { store.toast = .init(message: await DeviceLinkService.shared.sendTab(url: url, title: title)) }
-            } label: { Label("Send to your laptop", systemImage: "laptopcomputer.and.arrow.down") }
-                .accessibilityIdentifier("browser-send-laptop")
-            // (Dec 16 2026, the laptop's Copy link and Copy as Markdown link) trackers taken off
-            if !model.address.isEmpty {
-                Button {
-                    UIPasteboard.general.string = WebLists.cleanURL(model.address)
-                    store.toast = .init(message: "Link copied, trackers taken off")
-                } label: { Label("Copy link", systemImage: "link") }
-                    .accessibilityIdentifier("browser-copy-link")
-                Button {
-                    UIPasteboard.general.string = WebLists.markdownLink(title: model.title, url: model.address)
-                    store.toast = .init(message: "Markdown link copied")
-                } label: { Label("Copy as Markdown link", systemImage: "text.badge.checkmark") }
-                    .accessibilityIdentifier("browser-copy-md")
-            }
-            if let u = URL(string: WebLists.cleanURL(model.address)) {
-                // (on the iPhone Share is in the menu's top row)
-                if !Device.isPhone { Button { PdfShare.present(u) } label: { Label("Share", systemImage: "square.and.arrow.up") } }
-                Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
-            }
+                UIPasteboard.general.string = WebLists.cleanURL(model.address)
+                store.toast = .init(message: "Link copied, trackers taken off")
+            } label: { Label("Copy link", systemImage: "link") }
+                .accessibilityIdentifier("browser-copy-link")
+            Button {
+                UIPasteboard.general.string = WebLists.markdownLink(title: model.title, url: model.address)
+                store.toast = .init(message: "Markdown link copied")
+            } label: { Label("Copy as Markdown link", systemImage: "text.badge.checkmark") }
+                .accessibilityIdentifier("browser-copy-md")
+        }
+        if let u = URL(string: WebLists.cleanURL(model.address)) {
+            // (on the iPhone Share is in the menu's top row)
+            if !Device.isPhone { Button { PdfShare.present(u) } label: { Label("Share", systemImage: "square.and.arrow.up") } }
+            Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
+        }
     }
 
     // MARK: a Quizlet set into flashcards (Dec 21 2026, the laptop's Copy to flashcards, nexus Web.tsx + webstudy.rs webQuizlet)

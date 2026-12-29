@@ -4,7 +4,7 @@ import XCTest
 /// The iPhone's Browser (Dec 29 2026): the page has the whole screen with one bar at the foot; tabs that are switched by a swipe on
 /// the address, from its box, or on the tabs page; the bar shrinking while he reads down; the ways out. Local pages
 /// (-NexusTestBrowser; long.… is several screens tall). The screenshots are "phone-web-…", dark unless they say light.
-final class PhoneBrowserTests: XCTestCase {
+final class BrowserBarPhoneTests: XCTestCase {
     private var app = XCUIApplication()
 
     override func setUpWithError() throws {
@@ -188,6 +188,7 @@ final class PhoneBrowserTests: XCTestCase {
         el("browser-menu").tap()
         XCTAssertTrue(el("browser-find").waitForExistence(timeout: 5), "the page's list isn't in ⋯")
         shot("menu")
+        XCTAssertTrue(el("browser-leave").isHittable, "the way out is under the menu's edge")
         el("browser-leave").tap()
         XCTAssertTrue(app.buttons["launch-search"].firstMatch.waitForExistence(timeout: 8), "Leave the Browser didn't go back to Go")
         XCTAssertTrue(app.tabBars.firstMatch.isHittable, "the app's tab bar didn't come back")
