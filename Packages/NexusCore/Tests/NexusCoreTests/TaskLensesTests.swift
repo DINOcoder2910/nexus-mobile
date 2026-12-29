@@ -40,6 +40,23 @@ final class TaskLensesTests: XCTestCase {
         XCTAssertEqual(TaskLenses.late(TaskLenses.rows(p, .slipped)[0], today: p.today), 2)
     }
 
+    /// A class's own Tasks: only what shows there (a task of another place that is also in it too), parked or not, and all it ever ticked.
+    func testOneSubject() throws {
+        func write(_ rel: String, _ text: String) throws { try text.write(to: dir.appendingPathComponent(rel), atomically: true, encoding: .utf8) }
+        try write("classes/physics/workstream.yaml", "id: phys\nname: Physics HL\ncolor: blue\nstatus: parked\n")
+        try write("classes/physics/tasks.yaml", "tasks:\n  - id: p1\n    title: Lens sheet\n  - id: p2\n    title: Old sheet\n    done: 2026-09-01\n  - id: p3\n    title: New sheet\n    done: 2026-11-19\n  - id: q1\n    title: Another round?\n    tags: [question]\n")
+        try write("inbox.yaml", "tasks:\n  - id: in1\n    title: Sign the form\n  - id: in2\n    title: Borrow a prism\n    also: [phys]\n")
+        let p = Planning(DataFolder.load(dir), today: "2026-11-20")
+        func ids(_ l: Planning.Lens, _ place: String, everyDone: Bool = false) -> Set<String> { Set(TaskLenses.rows(p, l, in: place, everyDone: everyDone).map(\.id)) }
+        XCTAssertEqual(ids(.all, "phys"), ["p1", "in2"])
+        XCTAssertEqual(TaskLenses.count(p, .all, in: "phys"), 2)
+        XCTAssertEqual(ids(.done, "phys"), ["p3"])
+        XCTAssertEqual(ids(.done, "phys", everyDone: true), ["p2", "p3"])
+        XCTAssertEqual(ids(.slipped, "chem"), ["c1"])
+        XCTAssertTrue(ids(.slipped, "phys").isEmpty)
+        XCTAssertFalse(TaskLenses.rows(p, .all).contains { $0.id == "p1" }, "a parked subject's task is on the big list")
+    }
+
     func testLookAlikes() {
         XCTAssertTrue(TaskLenses.alike("Email Ms Rivera about the letter", "Email Ms Rivera about letter"))
         XCTAssertTrue(TaskLenses.alike("Read chapter 9 on equilibrium", "Read chapter 9 equilibrium notes"))

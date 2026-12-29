@@ -257,7 +257,7 @@ struct ProjectLogRow: View {
         let l = entry
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(Days.relative(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                Text(TimeWords.dayName(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
                 if let k = l.kind { kindChip(k) }
                 Spacer(minLength: 0)
@@ -382,7 +382,7 @@ struct ProjectMessages: View {
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(day.isEmpty ? "" : Days.relative(day, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                Text(day.isEmpty ? "" : TimeWords.dayName(day, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 Text("\(m["from"]?.string ?? "") → \(to)").font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
                 Chip(text: chip, color: status == "waiting" ? Theme.claude : .secondary)
                 Spacer(minLength: 0)

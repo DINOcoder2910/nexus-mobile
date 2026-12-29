@@ -41,6 +41,7 @@ final class GapsPadTests: XCTestCase {
 
     /// Taps an element in a list, scrolling the list until it can be tapped.
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
+        if app.studyTap(id) { return }
         let e = el(id)
         _ = e.waitForExistence(timeout: 8)
         let l = list ?? app.collectionViews.firstMatch

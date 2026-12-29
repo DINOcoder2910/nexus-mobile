@@ -87,7 +87,7 @@ final class MailNeedsTests: XCTestCase {
     func testGatherAndSay() {
         let today = Days.iso(Date(timeIntervalSince1970: now / 1000))
         let (l, reads) = lists(today)
-        let needs = MailNeeds.gather(l, reads: reads, today: today)
+        let needs = MailNeeds.gather(l, reads: reads, today: today, now: now)
         // the longest wait first; a mail once; deadlines by day, a mail whose words Claude read among them; the draft of a mail beside it
         XCTAssertEqual(needs.map(\.id), ["reply:b", "reply:a", "due:d", "due:c", "due:e", "wait:g", "draft:a"])
         XCTAssertEqual(needs.map(\.due), [nil, Days.add(today, 3), Days.add(today, -2), Days.add(today, 1), Days.add(today, 2), nil, nil])
@@ -107,6 +107,26 @@ final class MailNeedsTests: XCTestCase {
         XCTAssertEqual(MailNeeds.brief([needs[2]], today: today), "1 deadline")
         XCTAssertEqual(MailNeeds.brief([needs[5]], today: today), "you wait on 1")
         XCTAssertEqual(MailNeeds.brief([], today: today), "")
+    }
+
+    func testOldAndEmptyDraftsAreOnlyCounted() {
+        let today = Days.iso(Date(timeIntervalSince1970: now / 1000))
+        var l = MailNeeds.Lists()
+        l.drafts = [row("new", "To Ana", days: 2), row("old", "To Ben", days: 31), row("old", "To Ben", days: 31), row("empty", "(no one yet)", days: 1, subject: "(no subject)", snippet: " "),
+                    row("begun", "(no one yet)", days: 1, subject: "(no subject)", snippet: "Dear")]
+        XCTAssertEqual(Set(MailNeeds.gather(l, reads: [:], today: today, now: now).map(\.id)), ["draft:new", "draft:begun"])
+        XCTAssertEqual(MailNeeds.older(l, now: now), 2)
+        XCTAssertEqual(MailNeeds.olderWords(1), "One older or empty draft")
+        XCTAssertEqual(MailNeeds.olderWords(2), "2 older or empty drafts")
+    }
+
+    func testGmailAskingToSlowDown() throws {
+        XCTAssertNil(MailBox.wait(try JSONValue.parse(#"{"items":[],"next":"p2"}"#)))
+        XCTAssertEqual(MailBox.wait(try JSONValue.parse(#"{"items":[],"next":"p3","rest":{"page":"p2","in":30000}}"#)), .init(ms: 30000, slow: false, page: "p2"))
+        XCTAssertEqual(MailBox.wait(try JSONValue.parse(#"{"items":[],"next":null,"error":"x","slow":1000}"#)), .init(ms: 1000, slow: true, page: ""))
+        XCTAssertTrue(MailBox.isSlow("Quota exceeded for quota metric 'Total Query Cost'"))
+        XCTAssertTrue(MailBox.isSlow("User-rate limit exceeded.  Retry after 2026-12-28T03:00:00Z"))
+        XCTAssertFalse(MailBox.isSlow("The hub answered with an error (500)."))
     }
 
     func testWhoseTurn() {

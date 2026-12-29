@@ -9,13 +9,15 @@ import NexusCore
 struct TeachersFeed: View {
     @Environment(NexusStore.self) private var store
     let workstream: Workstream
+    /// on a class's new Home: the rows on the page's own tone, the head as the parts beside it
+    var calm = false
     @State private var items: [SubjectFeed.Item]?
     @State private var problem: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if items != nil || problem != nil {
-                Text("From your teachers").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                Text("From your teachers").font(.nx(calm ? .headline : .title3, .semibold)).foregroundStyle(Kit.ink)
                 if let problem {
                     ProblemNote(what: problem)
                 } else if let items, items.isEmpty {
@@ -25,11 +27,11 @@ struct TeachersFeed: View {
                 } else if let items {
                     VStack(spacing: 0) {
                         ForEach(Array(items.prefix(6).enumerated()), id: \.element.id) { i, it in
-                            if i > 0 { Kit.line.frame(height: 1).padding(.leading, 14) }
+                            if i > 0 { Kit.line.frame(height: 1).padding(.leading, calm ? 30 : 14) }
                             row(it)
                         }
                     }
-                    .kitSurface()
+                    .modifier(FeedSurface(calm: calm))
                 }
             }
         }
@@ -55,7 +57,7 @@ struct TeachersFeed: View {
                     Text(it.text).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
                 }
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
+            .padding(.horizontal, calm ? 0 : 14).padding(.vertical, 10)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -89,6 +91,8 @@ struct InDrive: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
     let workstream: Workstream
+    /// on a class's new Home (TeachersFeed's)
+    var calm = false
     @State private var drive: SubjectFeed.Drive?
     @State private var problem: String?
 
@@ -96,7 +100,7 @@ struct InDrive: View {
         VStack(alignment: .leading, spacing: 10) {
             if let d = drive {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("In Drive").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                    Text("In Drive").font(.nx(calm ? .headline : .title3, .semibold)).foregroundStyle(Kit.ink)
                     if d.connected && d.total > d.files.count {
                         Text("\(d.files.count) of \(d.total)").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                     }
@@ -124,15 +128,15 @@ struct InDrive: View {
                     } else {
                         VStack(spacing: 0) {
                             ForEach(Array(d.files.prefix(8).enumerated()), id: \.element.id) { i, f in
-                                if i > 0 { Kit.line.frame(height: 1).padding(.leading, 44) }
+                                if i > 0 { Kit.line.frame(height: 1).padding(.leading, calm ? 30 : 44) }
                                 row(f)
                             }
                         }
-                        .kitSurface()
+                        .modifier(FeedSurface(calm: calm))
                     }
                 }
             } else if let problem {
-                Text("In Drive").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                Text("In Drive").font(.nx(calm ? .headline : .title3, .semibold)).foregroundStyle(Kit.ink)
                 ProblemNote(what: problem)
             }
         }
@@ -175,7 +179,7 @@ struct InDrive: View {
             .accessibilityLabel("More")
             .accessibilityIdentifier("drive-more")
         }
-        .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 8)
+        .padding(.leading, calm ? 0 : 14).padding(.trailing, calm ? 0 : 6).padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("drive-file")
     }
@@ -219,5 +223,14 @@ struct InDrive: View {
             drive = nil
             problem = (error as? MailError)?.words ?? error.localizedDescription
         }
+    }
+}
+
+/// The rows' surface on the older pages; a class's Home has none.
+private struct FeedSurface: ViewModifier {
+    let calm: Bool
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if calm { content } else { content.kitSurface() }
     }
 }

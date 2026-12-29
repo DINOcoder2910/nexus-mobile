@@ -105,123 +105,118 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(streak.label.contains("in a row"), "the streak line: \(streak.label)")
         shot("time-4-screen")
         if phone {
-            app.swipeUp()
+            app.swipeUpBesideTheDial()
             sleep(1)
             shot("time-5-screen-lower")
         }
 
-        // a session's sheet: change its times or remove it
-        // (by its row: on the iPhone the first "Q1–5" is the one under Against the plan, which opens the task, and that sheet stayed)
-        let session = app.buttons.matching(identifier: "session-row").matching(NSPredicate(format: "label CONTAINS %@", "Q1–5")).firstMatch
-        if session.exists && session.isHittable {
-            session.tap()
-            XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5), "the session's sheet didn't open")
-            shot("time-6-session")
-            if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
-            // the first "Q1–5" can be the running timer's card, which opens the task over the page instead: close it
-            let panel = app.descendants(matching: .any)["panel-title"].firstMatch
-            if panel.exists { closePanel(in: app) }
+        app.timeTab("Sessions")
+        // a session picked: at the side, or its own page on the iPhone
+        func row(_ words: String) -> XCUIElement {
+            app.buttons.matching(identifier: "session-row").matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
         }
-
-        // Resume on a session of the day: the Redox worksheet (stopped when Q1–5 started) is timed again, a new session on it;
-        // Resume leaves the sessions of what now runs and comes onto Q1–5's
-        let resume = app.buttons["Resume Redox worksheet"].firstMatch
-        var down = 0
-        while !(resume.exists && resume.isHittable) && down < 10 { app.swipeUp(velocity: .slow); sleep(1); down += 1 }
-        XCTAssertTrue(resume.isHittable, "no Resume on the stopped Redox session")
+        func pick(_ words: String) {
+            let r = row(words)
+            var down = 0
+            while !(r.waitForExistence(timeout: 2) && r.isHittable) && down < 10 { app.swipeUp(velocity: .slow); down += 1 }
+            XCTAssertTrue(r.isHittable, "no \(words) in the sessions")
+            r.tap()
+            XCTAssertTrue(app.el("session-class").waitForExistence(timeout: 8), "\(words) didn't open")
+        }
+        pick("Redox worksheet")
+        shot("time-6-session")
+        // Resume: the Redox worksheet (stopped when Q1–5 started) is timed again, a new session on it; Q1–5 is then the one to resume
+        let resume = app.buttons["session-resume"].firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 5), "no Resume on the stopped Redox session")
         shot("time-7-resume")
-        if resume.isHittable { resume.tap() }
-        sleep(2)
-        XCTAssertFalse(app.buttons["Resume Redox worksheet"].firstMatch.exists, "Resume still offered on what now runs")
-        // Q1–5 is the day's last session: on the iPhone its row can be below the edge, where the List has not made it yet
-        let again = app.buttons["Resume Q1–5"].firstMatch
-        down = 0
-        while !again.waitForExistence(timeout: 2) && down < 10 { app.swipeUp(velocity: .slow); down += 1 }
-        XCTAssertTrue(again.exists, "Q1–5 stopped, so it can be resumed")
+        resume.tap()
+        XCTAssertTrue(resume.waitForNonExistence(timeout: 5), "Resume still offered on what now runs")
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
+        pick("Q1–5")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5), "Q1–5 stopped, so it can be resumed")
         shot("time-8-resumed")
     }
 
     /// A focus: the running timer made a 25-minute focus (a countdown), the Focus setup page, then Stop and what was done.
-    /// Every session, from the Time screen's own row: this week's by day, then by task, with the hours added up; a tap still changes one.
+    /// The Sessions tab: this week's by day, then by task, with the hours added up; a tap still changes one.
     func testEverySession() {
         openTimeScreen()
-        let door = app.buttons["time-sessions"].firstMatch
-        var tries = 0
-        while !(door.exists && door.isHittable) && tries < 10 { app.swipeUp(); tries += 1 }
-        XCTAssertTrue(door.exists, "Time has no Every session")
-        door.tap()
+        app.timeTab("Sessions")
+        XCTAssertTrue(app.buttons["session-row"].firstMatch.waitForExistence(timeout: 10), "this week has no sessions")
+        shot("time-sessions")
+        app.buttons["table-open"].firstMatch.tap()
         let task = app.buttons["table-view-task"].firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 10), "Every session has no views")
         XCTAssertTrue(app.buttons["table-view-week"].firstMatch.isSelected, "it doesn't open on this week")
-        XCTAssertTrue(app.buttons["session-row"].firstMatch.waitForExistence(timeout: 5), "this week has no sessions")
-        shot("time-sessions")
         task.tap()
         XCTAssertTrue(task.isSelected, "By task wasn't picked")
-        if !phone {
+        if phone { app.buttons["table-sheet-done"].firstMatch.tap() } else {
             app.tableLook("Table")
+            app.closePopover()
             XCTAssertTrue(app.el("table-head-hours").waitForExistence(timeout: 8), "the table has no Hours column")
             shot("time-sessions-table")
+            app.buttons["table-open"].firstMatch.tap()
             app.tableLook("List")
+            app.closePopover()
         }
         let session = app.buttons["session-row"].firstMatch
         XCTAssertTrue(session.waitForExistence(timeout: 8), "By task has no sessions")
         session.tap()
-        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5), "a session didn't open to change it")
+        XCTAssertTrue(app.el("session-class").waitForExistence(timeout: 8), "a session didn't open to change it")
     }
 
     func testFocus() {
         openTimeScreen()
         sleep(1)
-        // a timer left running by another class (Start studying's block is a 45-minute focus: StudyShelfPadTests) shows
-        // "Focus · 45 min" instead of the lengths (train 9 run 1): make it a plain timer first
-        let plain = app.buttons["focus-off"].firstMatch
-        if plain.exists && plain.isHittable { plain.tap(); sleep(1) }
+        // a timer left running by another class (Start studying's block is a 45-minute focus: StudyShelfPadTests) offers ten more
+        // minutes instead of the lengths (train 9 run 1): make it a plain timer first
+        let quiet = app.buttons["time-quiet"].firstMatch
+        XCTAssertTrue(quiet.waitForExistence(timeout: 8), "the bar doesn't say whether Study is on")
+        if app.buttons["focus-more"].firstMatch.exists { quiet.tap(); app.pickInMenu("focus-off"); sleep(1) }
         let f25 = app.buttons["focus-25"].firstMatch
         XCTAssertTrue(f25.waitForExistence(timeout: 5), "no focus lengths on the running timer")
         f25.tap()
-        XCTAssertTrue(app.buttons["focus-off"].firstMatch.waitForExistence(timeout: 5), "the timer didn't become a focus")
-        XCTAssertTrue(app.staticTexts["Focus · 25 min"].firstMatch.exists, "no focus length shown")
+        let more = app.buttons["focus-more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "the timer didn't become a focus")
+        let under = app.staticTexts["time-dial-under"].firstMatch
+        XCTAssertTrue(waitLabel(under, "left of 25 minutes") || under.label == "over 25 minutes", "no focus length shown: \(under.label)")
         shot("time-7-focus")
-        // the timer turned the Study focus mode on (Dec 16 2026, his ask: the timer only turns Study on): the row under it says so;
-        // Turn Study off holds it off for this timer, Turn Study on brings it back
-        let studyState = app.descendants(matching: .any)["time-study-state"].firstMatch
-        XCTAssertTrue(studyState.waitForExistence(timeout: 5), "no Study row under the timer")
-        let studyToggle = app.buttons["time-study-toggle"].firstMatch
-        XCTAssertTrue(waitLabel(studyToggle, "Turn Study off"), "Study isn't on with the timer: \(studyState.label)")
-        XCTAssertTrue(studyState.label.contains("Study is on"), "the row: \(studyState.label)")
-        // (on the iPhone it stood under the running timer's pill, whose name opens the task: clear of the foot first)
-        if phone { app.bringIntoPage(studyToggle, "Time", "Turn Study off can't come clear of the timer's pill") }
-        studyToggle.tap()
-        XCTAssertTrue(waitLabel(studyToggle, "Turn Study on"), "Study didn't turn off: \(studyState.label)")
+        // ten more minutes: from the length it had, or from now once that is over (the sample's timer began 25 minutes ago)
+        more.tap()
+        XCTAssertTrue(waitForMatch(under, "label MATCHES 'left of (3[5-9]|4[0-9]) minutes'"), "10 more min: \(under.label)")
+        // the timer turned the Study focus mode on (Dec 16 2026, his ask: the timer only turns Study on): the bar says so; its menu
+        // turns it off for this timer, and brings it back
+        XCTAssertTrue(waitLabel(quiet, "Study is on"), "Study isn't on with the timer: \(quiet.label)")
+        quiet.tap()
+        sleep(1)
+        shot("time-7a-quiet")
+        app.pickInMenu("time-study-toggle")
+        XCTAssertTrue(waitLabel(quiet, "Study is off"), "Study didn't turn off: \(quiet.label)")
         shot("time-7b-study-off")
-        studyToggle.tap()
-        XCTAssertTrue(waitLabel(studyToggle, "Turn Study off"), "Study didn't come back on: \(studyState.label)")
-        let link = app.buttons["focus-setup-link"].firstMatch
-        var swipes = 0
-        while !(link.exists && link.isHittable) && swipes < 9 { app.swipeUp(); swipes += 1 }
-        if link.exists && link.isHittable {
-            link.tap()
-            XCTAssertTrue(app.switches["focus-shortcuts"].firstMatch.waitForExistence(timeout: 5), "the Focus setup page didn't open")
-            XCTAssertTrue(app.switches["focus-every-timer"].firstMatch.exists, "no Every timer switch")
-            shot("time-8-focus-setup")
-            app.navigationBars.buttons.firstMatch.tap()
-            sleep(1)
-        }
-        while !app.buttons["focus-off"].firstMatch.isHittable && swipes > 0 { app.swipeDown(); swipes -= 1 }
+        quiet.tap()
+        app.pickInMenu("time-study-toggle")
+        XCTAssertTrue(waitLabel(quiet, "Study is on"), "Study didn't come back on: \(quiet.label)")
+        app.buttons["time-more"].firstMatch.tap()
+        app.pickInMenu("focus-setup-link")
+        XCTAssertTrue(app.switches["focus-shortcuts"].firstMatch.waitForExistence(timeout: 8), "the timer's settings didn't open")
+        XCTAssertTrue(app.switches["focus-every-timer"].firstMatch.exists, "no Every timer switch")
+        shot("time-8-focus-setup")
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
         let stop = app.buttons["time-stop"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         stop.tap()
-        let ask = app.buttons["focus-ask"].firstMatch
+        let ask = app.staticTexts["focus-ask"].firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "no question once the focus ended")
         shot("time-9-focus-done")
-        ask.tap()
+        XCTAssertFalse(app.buttons["session-note-keep"].firstMatch.isEnabled, "Keep it with nothing written")
         writeWords("Q1-4 balanced", in: "session-note-words", app)
         app.buttons["session-note-keep"].firstMatch.tap()
-        // the day's sessions sit under the dial and the week: a List only builds the rows on screen, so scroll to them (beside the dial,
-        // which stands there again: a swipe on its ring turns it)
+        XCTAssertTrue(app.buttons["time-dial-start"].firstMatch.waitForExistence(timeout: 8), "kept, and the dial isn't back")
+        app.timeTab("Sessions")
         let note = app.staticTexts["Q1-4 balanced"].firstMatch
         var down = 0
-        while !note.waitForExistence(timeout: 2) && down < 8 { app.swipeUpBesideTheDial(); down += 1 }
+        while !note.waitForExistence(timeout: 2) && down < 8 { app.swipeUp(velocity: .slow); down += 1 }
         XCTAssertTrue(note.exists, "the note isn't on the session")
         shot("time-10-focus-noted")
     }
@@ -253,6 +248,10 @@ class TimeTrackingTests: XCTestCase {
         if open.waitForExistence(timeout: 3) { open.tap() }
         XCTAssertTrue(app.staticTexts["time-hero"].firstMatch.waitForExistence(timeout: 10), "nexus://time didn't open the Time screen")
         shot("time-12-from-ping")
+    }
+
+    func waitForMatch(_ e: XCUIElement, _ format: String) -> Bool {
+        XCTWaiter().wait(for: [expectation(for: NSPredicate(format: format), evaluatedWith: e)], timeout: 8) == .completed
     }
 
     /// whether the element's label becomes `label` within a few seconds (the Study row reads the backend off the main thread)

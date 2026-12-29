@@ -27,44 +27,12 @@ final class StudyPadTests: XCTestCase {
     /// Study's units, below the subject's tools (StudyShelf.swift)
     func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
 
-    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
-    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
-    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
-        let row = el(id)
-        let shelf = el("shelf-learn")
-        let start = Date()
-        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
-        let top = el("start-studying")
-        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout {
-            if top.exists && Date().timeIntervalSince(start) > 6 { break }
-            sleep(1)
-        }
-        var index: Int?
-        var n = 0
-        while !(row.exists && row.isHittable) && n < 14 {
-            if index == nil {
-                let probe = shelf.exists ? shelf : row.exists ? row : top
-                if probe.exists {
-                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
-                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
-                }
-            }
-            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
-            if row.exists {
-                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
-            } else if n < 6 {
-                list.swipeUp()
-            } else {
-                list.swipeDown()
-            }
-            sleep(1)
-            n += 1
-        }
-        return row.waitForExistence(timeout: 2)
-    }
+    /// A row of the Study page, scrolled onto the screen
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool { app.studyReach(id, timeout: timeout) }
 
     /// Taps what has this identifier (or label), scrolling the list it is in until it can be tapped.
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
+        if app.studyTap(id) { return }
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
@@ -81,27 +49,8 @@ final class StudyPadTests: XCTestCase {
         e.tap()
     }
 
-    /// Update what's covered sits in the units' header, above the units card, which a list doesn't build once the page is scrolled
-    /// down to R1 (train 2 run 3): drag the page a little at a time until it can be tapped
-    func reachUpdate() -> Bool {
-        let b = el("units-update-open")
-        var n = 0
-        // the Study page's own list: the one holding the units card (train 3 run 1: index 1 became Practice sheets' list)
-        var page = app.collectionViews.element(boundBy: 1)
-        let probe = el("study-theme-R1")
-        if probe.exists {
-            let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
-            if let i = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(p) }) { page = app.collectionViews.element(boundBy: i) }
-        }
-        while !(b.exists && b.isHittable) && n < 12 {
-            let down = !b.exists || b.frame.midY < page.frame.midY
-            let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.35 : 0.65))
-            from.press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.65 : 0.35)))
-            sleep(1)
-            n += 1
-        }
-        return b.exists && b.isHittable
-    }
+    /// Update what's covered, over the units
+    func reachUpdate() -> Bool { app.studyReach("units-update-open") }
 
     /// A row of the Update what's covered sheet: its list only builds the rows near the screen, and R1 is below the S themes
     /// (train 2 run 4): swipe the sheet's own list until the row can be tapped
@@ -179,7 +128,8 @@ final class StudyPadTests: XCTestCase {
         sleep(2)
         shot("pad-study-page")
 
-        // the sheets beside: search narrows them
+        // every sheet, on its own page: search narrows them
+        tap("study-sheets", "no way to every sheet")
         let search = el("study-sheets-search")
         if search.waitForExistence(timeout: 5) {
             search.tap(); search.typeText("hess"); sleep(1)
@@ -199,14 +149,15 @@ final class StudyPadTests: XCTestCase {
         shot("pad-study-sheets-table")
         app.tableLook("List")
         sleep(1)
+        back()
 
-        tap("study-theme-R1", "no R1 theme row", in: app.collectionViews.firstMatch)
+        tap("study-theme-R1", "no R1 theme row")
         sleep(1)
-        shot("pad-study-units")
+        shot("pad-study-theme")
+        back()
         tap("study-unit-R1.2", "no R1.2 unit row")
         sleep(1)
         shot("pad-study-unit")
-        back(); back()
 
         tap("study-practice-acids", "no Practice classifying row", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("practice-start").waitForExistence(timeout: 8), "Practice has no Start")

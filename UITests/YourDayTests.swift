@@ -202,6 +202,7 @@ final class YourDayPhoneTests: XCTestCase {
     override func setUpWithError() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "iPhone only")
         continueAfterFailure = true
+        XCUIDevice.shared.orientation = .portrait
     }
 
     func shot(_ name: String) {

@@ -211,8 +211,10 @@ final class LearnPadTests: XCTestCase {
         crumb.tap()
         XCTAssertTrue(studyLearn().waitForExistence(timeout: 15), "the crumb didn't go to the subject's Study")
 
-        // 2. the subject's page: Learn in its bar, on any part
-        let button = el("subject-page-learn")
+        // 2. the subject's page: Learn in its ⋯, on any part
+        XCTAssertTrue(el("ws-menu").waitForExistence(timeout: 10), "no ⋯ on Economics HL's page")
+        el("ws-menu").tap()
+        let button = app.buttons["Learn"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), "no Learn on Economics HL's page")
         sleep(1)
         shot("pad-learn-page-button")
@@ -221,7 +223,7 @@ final class LearnPadTests: XCTestCase {
         n = 0
         while !crumb.isHittable && n < 8 { app.webViews.firstMatch.swipeDown(); n += 1 }
         crumb.tap()
-        XCTAssertTrue(el("subject-page-learn").waitForExistence(timeout: 10), "the crumb didn't go back to the subject's page")
+        XCTAssertTrue(el("ws-menu").waitForExistence(timeout: 10), "the crumb didn't go back to the subject's page")
 
         // 3. ⌘K: "learn" lists each course
         let go = app.buttons["go-anywhere"].firstMatch
