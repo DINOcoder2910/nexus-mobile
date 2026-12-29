@@ -2857,6 +2857,10 @@
      {
       "to": "page/WalletPhotoPage",
       "label": "Wallet Photo"
+     },
+     {
+      "to": "page/WalletPassCamera",
+      "label": "Wallet Pass Camera"
      }
     ],
     "from": [
@@ -7317,6 +7321,25 @@
     ]
    },
    {
+    "id": "page/WalletPassCamera",
+    "label": "Wallet Pass Camera (over Wallet)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Wallet",
+     "Wallet Pass Camera"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/wallet"
+    ],
+    "files": [
+     "Sources/Wallet/WalletPassCamera.swift"
+    ]
+   },
+   {
     "id": "page/BrandPage",
     "label": "Money › Brand",
     "group": "Opened from a page",
@@ -10785,6 +10808,10 @@
      {
       "to": "page/WalletPhotoPage",
       "label": "Wallet Photo"
+     },
+     {
+      "to": "page/WalletPassCamera",
+      "label": "Wallet Pass Camera"
      }
     ],
     "from": [
@@ -15315,6 +15342,25 @@
     ],
     "files": [
      "Sources/Wallet/WalletPhotos.swift"
+    ]
+   },
+   {
+    "id": "page/WalletPassCamera",
+    "label": "Wallet Pass Camera (over Wallet)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Wallet",
+     "Wallet Pass Camera"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/wallet"
+    ],
+    "files": [
+     "Sources/Wallet/WalletPassCamera.swift"
     ]
    },
    {
