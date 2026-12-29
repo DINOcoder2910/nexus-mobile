@@ -144,8 +144,21 @@ public enum MailNeeds {
         return days.first { $0 >= today } ?? days.last
     }
 
+    /// A draft left this many days, or with nothing in it, isn't waiting to be finished: Drafts keeps it, Needs you only counts it (Dec 28
+    /// 2026, the laptop's NeedsMail.tsx `toFinish`: six drafts to no one, up to 124 weeks old, were all it had to say to him).
+    public static let draftDays = 30.0
+    /// what the laptop calls the reader of a draft that has none yet
+    public static func nobody(_ r: MailBox.Row) -> Bool { r.from.isEmpty || r.from == "(no one yet)" }
+    public static func toFinish(_ r: MailBox.Row, now: Double) -> Bool {
+        let blank = nobody(r) && (r.subject.isEmpty || r.subject == "(no subject)") && r.snippet.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return now - r.at < draftDays * day && !blank
+    }
+    /// how many drafts are only counted, and the words for it
+    public static func older(_ l: Lists, now: Double) -> Int { Set(l.drafts.filter { !toFinish($0, now: now) }.map(\.id)).count }
+    public static func olderWords(_ n: Int) -> String { n == 1 ? "One older or empty draft" : "\(n) older or empty drafts" }
+
     /// A mail shows once, under the first thing it needs; a deadline whose reply he owes keeps its date in that row.
-    public static func gather(_ l: Lists, reads: [String: MailBox.Read], today: String) -> [Need] {
+    public static func gather(_ l: Lists, reads: [String: MailBox.Read], today: String, now: Double) -> [Need] {
         var seen = Set<String>()
         var out: [Need] = []
         for r in l.flagged where seen.insert(r.id).inserted { out.append(Need(kind: .reply, row: r, due: dated(reads[r.id], today: today))) }
@@ -157,7 +170,7 @@ public enum MailNeeds {
         }
         for r in l.waiting where seen.insert(r.id).inserted { out.append(Need(kind: .wait, row: r)) }
         var kept = Set<String>()
-        for r in l.drafts where kept.insert(r.id).inserted { out.append(Need(kind: .draft, row: r)) }
+        for r in l.drafts where toFinish(r, now: now) && kept.insert(r.id).inserted { out.append(Need(kind: .draft, row: r)) }
         return sorted(out)
     }
 
