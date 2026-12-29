@@ -111,7 +111,7 @@ private struct SwipeBackSensor: UIViewRepresentable {
 }
 
 /// The pan itself. Nothing else keeps it from beginning: asking the others to wait for it wasn't enough (runs 52541261773 and
-/// 52558434642: the stack's own swipe won one time in two, to the wrong page, and a board's pen every time).
+/// 52558434642: the stack's own swipe won one time in two, to the wrong page).
 private final class EdgePan: UIPanGestureRecognizer {
     var over: () -> Void = {}
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
@@ -130,7 +130,7 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
     /// a plain pan that only takes a touch landing on the edge: with the system's edge recognizer nothing happened on the iPad in
     /// landscape (run 52541261773, why isn't known; this one works there), and it doesn't say how wide its edge is
     private let edge = EdgePan(target: nil, action: nil)
-    /// the stacks' own swipes, off while this touch is ours
+    /// the stacks' own swipes and the iPhone board's pen, off while this touch is ours
     private var resting: [UIGestureRecognizer] = []
     private static let width: CGFloat = 20
     private var start = CGPoint.zero
@@ -186,6 +186,11 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
                 resting.append(g)
             }
         }
+        guard Device.isPhone, case .mark? = way, let window else { return }
+        for g in Self.pens(in: window) where g.isEnabled {
+            g.isEnabled = false
+            resting.append(g)
+        }
     }
 
     /// A view and everything it is in, up to the app.
@@ -201,13 +206,11 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
         resting = []
     }
 
-    /// A line the finger began on a board (on the iPhone it draws) goes away: it was the swipe.
-    private func dropLine(in view: UIView) {
-        if let c = view as? PKCanvasView {
-            let pen = c.drawingGestureRecognizer
-            if pen.isEnabled { pen.isEnabled = false; pen.isEnabled = true }
-        }
-        for v in view.subviews { dropLine(in: v) }
+    /// The boards' pens on the iPhone, where the finger draws: a pen begins with the touch, and the swipe, a pan, then never does
+    /// (run 52576266270). So a line can't begin in the first 20 points there. Never on the iPad: a palm on the edge would stop the Pencil.
+    private static func pens(in view: UIView) -> [UIGestureRecognizer] {
+        let own = (view as? PKCanvasView).map { [$0.drawingGestureRecognizer as UIGestureRecognizer] } ?? []
+        return view.subviews.reduce(own) { $0 + pens(in: $1) }
     }
 
     /// Going in, not up or down the page.
@@ -261,7 +264,6 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
         switch g.state {
         case .began:
             ready = false
-            dropLine(in: window)
             tick.prepare()
             showArrow(in: window, y: g.location(in: window).y)
             moveArrow(x)
