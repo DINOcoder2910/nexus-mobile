@@ -90,12 +90,15 @@ struct WalletScan {
     }
     /// The date after `names`. `past`: two digits of a year are not in the future. `bare`: a day without a year or a label will do.
     mutating func date(_ names: String, past: Bool = false, bare: Bool = false) -> String? {
-        let head = "(?i)\(WalletGuess.edge)" + (bare ? "\(names)\\s*\(WalletGuess.edge)" : "\(names)\(WalletGuess.stop)(?:\\s+date)?\\s*(?:is|on|:|=|-)?\\s*")
+        // (each piece with its type: together they took the Mac's compiler 18 s)
+        let bareHead: String = "\(names)\\s*\(WalletGuess.edge)"
+        let namedHead: String = "\(names)\(WalletGuess.stop)(?:\\s+date)?\\s*(?:is|on|:|=|-)?\\s*"
+        let head: String = "(?i)\(WalletGuess.edge)" + (bare ? bareHead : namedHead)
         let end = WalletGuess.stop, today = self.today
         func year(_ t: String) -> Int {
-            let y = Int(t) ?? 0
+            let y: Int = Int(t) ?? 0, now: Int = Int(today.prefix(4)) ?? 0
             guard t.count == 2 else { return y }
-            return past && 2000 + y > Int(today.prefix(4)) ?? 0 ? 1900 + y : 2000 + y
+            return past && 2000 + y > now ? 1900 + y : 2000 + y
         }
         func next(_ m: Int, _ d: Int) -> String? {
             let y = Int(today.prefix(4)) ?? 0
@@ -104,21 +107,33 @@ struct WalletScan {
         }
         let named = Self.months.split(separator: "|").map(String.init)
         func number(_ t: String) -> Int { (named.firstIndex(of: String(t.lowercased().prefix(3))) ?? -1) + 1 }
-        let shapes: [(String, ([String]) -> String?)] = [
-            (#"(20\d\d|19\d\d)-(\d\d)-(\d\d)"#, { Self.iso(year($0[0]), Int($0[1]) ?? 0, Int($0[2]) ?? 0) }),
+        func n(_ t: String) -> Int { Int(t) ?? 0 }
+        typealias Read = ([String]) -> String?
+        let iso: Read = { g in Self.iso(year(g[0]), n(g[1]), n(g[2])) }
+        let dayFirst: Read = { g in Self.iso(year(g[2]), n(g[1]), n(g[0])) }
+        let dayMonth: Read = { g in Self.iso(year(g[2]), number(g[1]), n(g[0])) }
+        let monthDay: Read = { g in Self.iso(year(g[2]), number(g[0]), n(g[1])) }
+        let dayMonthNext: Read = { g in next(number(g[1]), n(g[0])) }
+        let monthDayNext: Read = { g in next(number(g[0]), n(g[1])) }
+        let word: Read = { g in Days.add(today, g[0].lowercased() == "tomorrow" ? 1 : 0) }
+        let shapes: [(String, Read)] = [
+            (#"(20\d\d|19\d\d)-(\d\d)-(\d\d)"#, iso),
             // (day first, as he writes it)
-            (#"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d\d)"#, { Self.iso(year($0[2]), Int($0[1]) ?? 0, Int($0[0]) ?? 0) }),
-            ("(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?\(Self.month),?\\s+(\\d{4})", { Self.iso(year($0[2]), number($0[1]), Int($0[0]) ?? 0) }),
-            ("\(Self.month)\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})", { Self.iso(year($0[2]), number($0[0]), Int($0[1]) ?? 0) }),
+            (#"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d\d)"#, dayFirst),
+            ("(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?\(Self.month),?\\s+(\\d{4})", dayMonth),
+            ("\(Self.month)\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})", monthDay),
         ]
-        let short: [(String, ([String]) -> String?)] = !bare ? [] : [
-            ("(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?\(Self.month)", { next(number($0[1]), Int($0[0]) ?? 0) }),
-            ("\(Self.month)\\s+(\\d{1,2})(?:st|nd|rd|th)?", { next(number($0[0]), Int($0[1]) ?? 0) }),
-            ("(today|tonight|tomorrow)", { Days.add(today, $0[0].lowercased() == "tomorrow" ? 1 : 0) }),
+        let short: [(String, Read)] = !bare ? [] : [
+            ("(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?\(Self.month)", dayMonthNext),
+            ("\(Self.month)\\s+(\\d{1,2})(?:st|nd|rd|th)?", monthDayNext),
+            ("(today|tonight|tomorrow)", word),
         ]
         // (with more digits after it, "2 jan" is not all there is)
         for (i, (p, read)) in (shapes + short).enumerated() {
-            guard let m = match(head + p + end + (i < shapes.count ? "" : "(?!,?\\s+\\d{3})")), let d = read((1..<m.numberOfRanges).map { text(m.range(at: $0)) }) else { continue }
+            let tail: String = i < shapes.count ? "" : "(?!,?\\s+\\d{3})"
+            guard let m = match(head + p + end + tail) else { continue }
+            let parts: [String] = (1..<m.numberOfRanges).map { text(m.range(at: $0)) }
+            guard let d = read(parts) else { continue }
             take(m.range)
             return d
         }
