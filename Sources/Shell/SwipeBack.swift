@@ -209,7 +209,9 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
     /// The boards' pens on the iPhone, where the finger draws: a pen begins with the touch, and the swipe, a pan, then never does
     /// (run 52576266270). So a line can't begin in the first 20 points there. Never on the iPad: a palm on the edge would stop the Pencil.
     private static func pens(in view: UIView) -> [UIGestureRecognizer] {
-        let own = (view as? PKCanvasView).map { [$0.drawingGestureRecognizer as UIGestureRecognizer] } ?? []
+        // (and what makes a shape of a line held still: it watches the finger by itself, and showed one while the swipe was held)
+        var own: [UIGestureRecognizer] = (view.gestureRecognizers ?? []).filter { $0 is HoldWatcher }
+        if let c = view as? PKCanvasView { own.append(c.drawingGestureRecognizer) }
         return view.subviews.reduce(own) { $0 + pens(in: $1) }
     }
 
