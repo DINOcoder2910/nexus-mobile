@@ -36,6 +36,7 @@ final class GoTools {
     /// The line changed: a new draw counts from one, and another tool forgets what was pasted and stops the test.
     func typed(_ line: String) {
         goes = 1
+        if TravelMoney.line(line, rates: TravelRates.shared.now.rates) != nil { Task { await TravelRates.shared.refresh() } }
         let now = SmallTools.toolOf(line)?.tool
         if now != using { using = now; pasted = nil; speed.stop() }
     }
@@ -85,6 +86,16 @@ final class GoTools {
             add("paste", "Use what you copied", "or type it after “\(tool.starts.trimmingCharacters(in: .whitespaces))”", .tool(.paste(tool)))
         }
         return out
+    }
+
+    /// "1000 yen", "5000 rupees in yen": the answer by the day's rates (Travel's; NC/TravelMoney), a press copies it.
+    func money(_ line: String) -> [Item] {
+        let r = TravelRates.shared.now
+        guard let a = TravelMoney.line(line, rates: r.rates) else { return [] }
+        let day = r.day.isEmpty ? "" : "Rate from \(TravelMoney.dayName(r.day)) · "
+        return [Item(id: "tool:currency:go", title: "\(TravelMoney.money(a.amount, a.from)) = \(TravelMoney.money(a.value, a.to))",
+                     sub: "\(day)\(Self.press) copies it", icon: "arrow.left.arrow.right", head: "Currency",
+                     act: .copyText(TravelMoney.written(a.value, a.to)))]
     }
 
     private func speedRow(_ add: (String, String, String?, GoAnywhereSheet.Act) -> Void) {

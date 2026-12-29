@@ -634,6 +634,7 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("stickies", "Sticky notes", "note.text", .stickyNotes, sub: "the notes on your laptop's desktop", also: "stickies post-it") }
         if s.isDataFolder { place("workshop", "Workshop", "cube", .workshop(""), sub: "the things you build: 3D model, parts and cost, print files, build steps") }
         if s.isDataFolder { place("smarthome", "Smart home", "lightbulb.2", .smartHome, sub: "the lights, speakers, wake-up light and schedules", also: "lamp lamps bulb alexa echo homepod") }
+        place("travel", "Travel", "airplane", .travel, sub: "currencies, a live translator, Japanese phrases", also: "currency converter translate translator camera japan trip yen exchange rate")
         if s.isDataFolder { place("printer", "3D printer", "printer", .printer, sub: "live, its camera, the print archive") }
         if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
@@ -733,6 +734,8 @@ struct GoAnywhereSheet: View {
         // a small tool's word in front: its answers before everything else, what is found by the same words under them (the laptop's)
         let tooled: [Item] = toolNow.map { tools.rows($0.tool, $0.rest) } ?? []
         out.append(contentsOf: tooled)
+        // an amount of money ("1000 yen"): what it is in the other currency
+        out.append(contentsOf: tools.money(q))
         // a feature's name: first, for Tab (or a tap) to go into it
         if let f = GoAnywhere.feature(q) {
             out.append(Item(id: "tab:" + f.rawValue, title: f.verb, sub: (Device.isPhone ? "tap, then type: " : "Tab, then type: ") + f.hint.lowercased(),

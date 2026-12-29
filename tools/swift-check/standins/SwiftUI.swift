@@ -709,3 +709,7 @@ extension View {
 }
 extension UIColor { public convenience init(_ color: Color) { self.init(white: 0, alpha: 1) } }
 public enum PopoverAttachmentAnchor { case rect(Anchor<CGRect>.Source), point(UnitPoint) }
+
+extension View {
+    nonisolated public func typesettingLanguage(_ language: Locale.Language, isEnabled: Bool = true) -> some View { self }
+}
