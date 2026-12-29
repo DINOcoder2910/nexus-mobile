@@ -424,7 +424,9 @@ final class WalletModel {
         do {
             let v = try await Self.off { () throws -> String in
                 let r = try s.item(item)
-                return try r.fields[field] ?? s.secret(item, field)
+                let words = try r.fields[field] ?? s.secret(item, field)
+                // (a card's or an Aadhaar's number is kept in groups; the box it is pasted into often takes digits only)
+                return field == "number" ? words.filter { !$0.isWhitespace } : words
             }
             guard g == generation else { return false }
             WalletClipboard.put(v)
