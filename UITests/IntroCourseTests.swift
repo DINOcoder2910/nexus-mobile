@@ -94,7 +94,8 @@ class IntroCoursePadTests: XCTestCase {
     func testCourse() {
         launch(["-NexusTestIntro", "-NexusClaudeDemo", "-NexusTestDark"])
         openCourse()
-        let start = webButton("Start")
+        // (a second try finds the course where the first left it: Carry on)
+        let start = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Start' OR label CONTAINS[c] 'Carry on'")).firstMatch
         // (the first web page on a cold simulator: XCTest took over 40 s to see what was on the screen, run 52398828081)
         XCTAssertTrue(start.waitForExistence(timeout: 90), "the course has nothing to start")
         XCTAssertTrue(webText("How things move").exists, "the topics are not there")
@@ -128,9 +129,11 @@ class IntroCoursePadTests: XCTestCase {
         while !play.exists && n < 30 { onward(); n += 1 }
         XCTAssertTrue(play.exists, "no simulation in the topic")
         // a finger on the picture itself scrolls the page
-        let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.62))
+        // (on the iPhone the picture is above Play and the slider beside it, which keeps a finger that starts on it)
         let was = play.frame.minY
-        from.press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.32)))
+        let from = phone ? play.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 180, dy: -150))
+            : page.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.62))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -200)))
         sleep(1)
         XCTAssertLessThan(play.frame.minY, was - 40, "a swipe on the simulation doesn't scroll")
         shot("simulation")
