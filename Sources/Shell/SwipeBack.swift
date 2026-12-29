@@ -28,7 +28,8 @@ struct SwipeBackWindow: ViewModifier {
     let spot: PlaceTrail<RootPlace, Screen>.Spot?
     /// the pages in the window's own path: more on the screen were pushed by a page itself, and go back the system's way
     let pages: Int
-    let can: () -> Bool
+    /// whether the swipe is the window's; told true where the system's own swipe is off (the page hides its bar)
+    let can: (Bool) -> Bool
     let back: () -> Void
 
     func body(content: Content) -> some View {
@@ -83,7 +84,8 @@ final class SwipeBackMark: UIView {
 
 private struct SwipeBackSensor: UIViewRepresentable {
     let pages: Int
-    let can: () -> Bool
+    /// whether the swipe is the window's; told true where the system's own swipe is off (the page hides its bar)
+    let can: (Bool) -> Bool
     let back: () -> Void
 
     func makeUIView(context: Context) -> SwipeBackAnchor { SwipeBackAnchor() }
@@ -97,7 +99,7 @@ private struct SwipeBackSensor: UIViewRepresentable {
 /// Puts the swipe on the window it is in (what stands over the window is in it too), and draws the arrow that follows the finger.
 final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
     var pages = 0
-    var can: () -> Bool = { false }
+    var can: (Bool) -> Bool = { _ in false }
     var back: () -> Void = {}
 
     private enum Way { case window, mark(SwipeBackMark) }
@@ -153,7 +155,8 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
         while let over = top.presentedViewController, !over.isBeingDismissed { top = over }
         let nav = responders.first { $0 is UINavigationController } as? UINavigationController
         if let mark = SwipeBackMark.live(in: top.view, nav: nav) { return .mark(mark) }
-        guard top === root, can(), Self.pushed(root) <= pages else { return nil }
+        // (a page without its bar, a book read in peace or the iPhone's Browser: the system's swipe goes with the bar)
+        guard top === root, can(nav?.isNavigationBarHidden == true), Self.pushed(root) <= pages else { return nil }
         if !Device.isPhone {
             // the drawer's own place on the edge, the middle third
             let y = touch.location(in: window).y / max(window.bounds.height, 1)

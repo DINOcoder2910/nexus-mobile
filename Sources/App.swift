@@ -708,12 +708,13 @@ struct RootView: View {
     }
 
     /// The swipe is Nexus's own: the screen before isn't the page under this one (that one is the system's swipe), or, on the iPad,
-    /// the sidebar is out, where the system's swipe doesn't reach the page.
-    private func canSwipeBack() -> Bool {
+    /// the sidebar is out, where the system's swipe doesn't reach the page. `barless`: the page hides its bar, and the system's
+    /// swipe is off with it, so one page back is Nexus's too.
+    private func canSwipeBack(_ barless: Bool) -> Bool {
         forgetClosedTabs()
-        if Device.isPhone { return way.trail.jumped }
+        if Device.isPhone { return way.trail.jumped || (barless && !phonePath(tab).isEmpty) }
         if store.openBoard != nil || (tabs.besideLeft && tabs.tab(tabs.beside) != nil) { return false }
-        return way.trail.jumped || (columns != .detailOnly && !detailPath.isEmpty)
+        return way.trail.jumped || ((barless || columns != .detailOnly) && !detailPath.isEmpty)
     }
 
     private func forgetClosedTabs() {
