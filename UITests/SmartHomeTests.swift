@@ -126,12 +126,13 @@ class SmartHomeTests: XCTestCase {
         XCTAssertTrue(sched.waitForExistence(timeout: 10), "Undo didn't put the schedule back")
     }
 
-    /// scrolls the sheet by a drag in the middle of the window until the thing is above the keyboard
+    /// scrolls the sheet by a drag in its upper half until the thing is above the keyboard
     private func inSheet(_ e: XCUIElement) {
         let w = app.windows.firstMatch
         for _ in 0..<8 where !(e.exists && e.isHittable) {
-            w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                .press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            // (from above the keyboard, which reaches to 0.48 on its side: a drag begun on it moves nothing)
+            w.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.41))
+                .press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.21)), withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         XCTAssertTrue(e.exists && e.isHittable, "not in the sheet: \(e)")
     }
