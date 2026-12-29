@@ -709,3 +709,7 @@ extension UIColor { public convenience init(_ color: Color) { self.init(white: 0
 public enum PopoverAttachmentAnchor { case rect(Anchor<CGRect>.Source), point(UnitPoint) }
 extension EnvironmentValues { public var timeZone: TimeZone { get { .current } set {} } }
 extension View { nonisolated public func privacySensitive(_ sensitive: Bool = true) -> some View { EmptyView() } }
+
+extension View {
+    nonisolated public func typesettingLanguage(_ language: Locale.Language, isEnabled: Bool = true) -> some View { self }
+}

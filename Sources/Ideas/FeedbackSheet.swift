@@ -231,6 +231,7 @@ extension Screen {
         case .printer: return "3D printer"
         case .smartHome: return "Smart home"
         case .wallet: return "Wallet"
+        case .travel: return "Travel"
         case .workshop(let w): return w.isEmpty ? "Workshop" : "Workshop › " + ws(w)
         case .notices: return "Notifications"
         case .history: return "History"

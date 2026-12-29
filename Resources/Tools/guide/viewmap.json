@@ -2872,6 +2872,31 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/travel",
+    "label": "Travel",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/TravelCurrencyPick",
+      "label": "Travel Currency Pick"
+     },
+     {
+      "to": "page/TravelShowPage",
+      "label": "Travel Show"
+     },
+     {
+      "to": "page/TravelCamera",
+      "label": "Travel Camera"
+     }
+    ],
+    "files": [
+     "Sources/Travel/TravelView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/workshop",
     "label": "Workshop",
     "group": "Opened from a page",
@@ -7340,6 +7365,51 @@
     ]
    },
    {
+    "id": "page/TravelCurrencyPick",
+    "label": "Travel Currency Pick (over Travel)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/travel"
+    ],
+    "files": [
+     "Sources/Travel/TravelMoneyPart.swift"
+    ]
+   },
+   {
+    "id": "page/TravelShowPage",
+    "label": "Travel Show (over Travel)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/travel"
+    ],
+    "files": [
+     "Sources/Travel/TravelView.swift"
+    ]
+   },
+   {
+    "id": "page/TravelCamera",
+    "label": "Travel Camera (over Travel)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/TranslateSheet",
+      "label": "Translate"
+     }
+    ],
+    "from": [
+     "screen/travel"
+    ],
+    "files": [
+     "Sources/Travel/TravelCamera.swift"
+    ]
+   },
+   {
     "id": "page/BrandPage",
     "label": "Money › Brand",
     "group": "Opened from a page",
@@ -7875,6 +7945,19 @@
     ],
     "files": [
      "Sources/Common/CaptureSheet.swift"
+    ]
+   },
+   {
+    "id": "page/TranslateSheet",
+    "label": "Translate (over Travel Camera (over Travel))",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "page/TravelCamera"
+    ],
+    "files": [
+     "Sources/Translate/TranslateSheet.swift"
     ]
    },
    {
@@ -10819,6 +10902,31 @@
     ],
     "files": [
      "Sources/Wallet/WalletView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/travel",
+    "label": "Travel",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/TravelCurrencyPick",
+      "label": "Travel Currency Pick"
+     },
+     {
+      "to": "page/TravelShowPage",
+      "label": "Travel Show"
+     },
+     {
+      "to": "page/TravelCamera",
+      "label": "Travel Camera"
+     }
+    ],
+    "files": [
+     "Sources/Travel/TravelView.swift"
     ],
     "goAnywhere": true
    },
@@ -15364,6 +15472,51 @@
     ]
    },
    {
+    "id": "page/TravelCurrencyPick",
+    "label": "Travel Currency Pick (over Travel)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/travel"
+    ],
+    "files": [
+     "Sources/Travel/TravelMoneyPart.swift"
+    ]
+   },
+   {
+    "id": "page/TravelShowPage",
+    "label": "Travel Show (over Travel)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/travel"
+    ],
+    "files": [
+     "Sources/Travel/TravelView.swift"
+    ]
+   },
+   {
+    "id": "page/TravelCamera",
+    "label": "Travel Camera (over Travel)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/TranslateSheet",
+      "label": "Translate"
+     }
+    ],
+    "from": [
+     "screen/travel"
+    ],
+    "files": [
+     "Sources/Travel/TravelCamera.swift"
+    ]
+   },
+   {
     "id": "page/BrandPage",
     "label": "Money › Brand",
     "group": "Opened from a page",
@@ -15907,6 +16060,19 @@
     ],
     "files": [
      "Sources/Common/CaptureSheet.swift"
+    ]
+   },
+   {
+    "id": "page/TranslateSheet",
+    "label": "Translate (over Travel Camera (over Travel))",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "page/TravelCamera"
+    ],
+    "files": [
+     "Sources/Translate/TranslateSheet.swift"
     ]
    },
    {

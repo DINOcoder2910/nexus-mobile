@@ -280,6 +280,8 @@ enum Screen: Hashable, Codable {
     case smartHome
     /// Wallet: passes, cards, IDs, passwords and keys, sealed (Sources/Wallet/WalletView.swift; nexus docs/wallet.md)
     case wallet
+    /// Travel: money, a two-way translator with a camera, phrases to say or show (Sources/Travel/TravelView.swift)
+    case travel
     /// Workshop: a page for each physical thing he builds; "" is its front, else a build's page by its project's id
     /// (Sources/Workshop; nexus workshop.rs)
     case workshop(String)
@@ -667,6 +669,7 @@ struct RootView: View {
         case "printer": screen = .printer
         case "smarthome": screen = .smartHome
         case "wallet": screen = .wallet
+        case "travel": screen = .travel
         case "workshop": screen = .workshop(url.pathComponents.dropFirst().joined(separator: "/"))
         case "notices": screen = .notices
         case "history", "actions": screen = .history
@@ -1319,6 +1322,7 @@ struct RootView: View {
         case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
         // (the place alone, never what is in it: Claude and the other devices read this)
         case .wallet: return "the Wallet"
+        case .travel: return "Travel (currencies, a two-way translator with a camera, Japanese phrases)"
         case .smartHome: return "Smart home (the lights, speakers, wake-up light and schedules, the printer)"
         case .workshop(let id):
             if id.isEmpty { return "the Workshop (the things you build: each project's build/build.yaml)" }
@@ -1548,6 +1552,7 @@ struct RootView: View {
             case .printer: PrinterScreen(go: go)
             case .smartHome: SmartHomeView(go: go)
             case .wallet: WalletView(go: go)
+            case .travel: TravelView()
             case .workshop(let id): if id.isEmpty { WorkshopView(go: go) } else { BuildPage(id: id, go: go) }
             case .notices: NoticesScreen()
             case .history: ActionsView()
