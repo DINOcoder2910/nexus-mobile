@@ -77,7 +77,7 @@ class WalletTests: XCTestCase {
         if phone {
             app.buttons["wallet-more"].firstMatch.tap()
             app.pickInMenu("wallet-do-lock")
-        } else { app.buttons["wallet-lock"].firstMatch.tap() }
+        } else { app.walletTop(); app.buttons["wallet-lock"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["wallet-open"].firstMatch.waitForExistence(timeout: 8), "it didn't lock")
     }
     private func search(_ words: String) {
@@ -118,7 +118,7 @@ class WalletTests: XCTestCase {
     func testAPinShownAndLockedAway() {
         open(["-NexusTestWallet", "-NexusTestDark"])
         unlock()
-        XCTAssertTrue(thing("Sample Bank").waitForExistence(timeout: 10), "no card after his face")
+        XCTAssertTrue(app.inWallet(thing("Sample Bank")), "no card after his face")
         shot("open-dark")
         reach(thing("Sample Bank"), "the card can't be reached")
         thing("Sample Bank").tap()
@@ -213,7 +213,7 @@ class WalletTests: XCTestCase {
             sleep(1)
             back()
         } else { app.buttons["wallet-list-back"].firstMatch.tap() }
-        XCTAssertTrue(thing("Passport").waitForExistence(timeout: 8), "it didn't come back")
+        XCTAssertTrue(app.inWallet(thing("Passport")), "it didn't come back")
 
         page("Aadhaar")
         app.buttons["wallet-item-more"].firstMatch.tap()
@@ -222,12 +222,13 @@ class WalletTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 8), "no Undo after Remove")
         gone(thing("Aadhaar"), "it wasn't removed")
         undo.tap()
-        XCTAssertTrue(thing("Aadhaar").waitForExistence(timeout: 8), "Undo didn't bring it back")
+        XCTAssertTrue(app.inWallet(thing("Aadhaar")), "Undo didn't bring it back")
 
         page("Aadhaar")
         app.buttons["wallet-item-more"].firstMatch.tap()
         app.pickInMenu("wallet-do-remove")
         gone(thing("Aadhaar"), "it wasn't removed again")
+        app.walletTop()
         app.buttons["wallet-more"].firstMatch.tap()
         app.pickInMenu("wallet-do-removed")
         let put = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'wallet-restore-'")).firstMatch
@@ -290,7 +291,7 @@ class WalletTests: XCTestCase {
         XCTAssertTrue(join.waitForExistence(timeout: 5) && join.isEnabled, "the key isn't taken as one")
         join.tap()
         XCTAssertTrue(app.buttons["wallet-more"].firstMatch.waitForExistence(timeout: 15), "the key didn't open it")
-        XCTAssertTrue(thing("Sample Bank").waitForExistence(timeout: 8), "nothing in it")
+        XCTAssertTrue(app.inWallet(thing("Sample Bank")), "nothing in it")
     }
 
     // ---- Compact, and an upright iPad
@@ -298,7 +299,7 @@ class WalletTests: XCTestCase {
     func testCompact() {
         open(["-NexusTestWallet", "-NexusTestDark", "-NexusTestLayoutCompact"])
         unlock()
-        XCTAssertTrue(thing("Sample Bank").waitForExistence(timeout: 10), "no card")
+        XCTAssertTrue(app.inWallet(thing("Sample Bank")), "no card")
         shot("compact-dark")
         guard !phone else { return }
         XCUIDevice.shared.orientation = .portrait
@@ -306,5 +307,20 @@ class WalletTests: XCTestCase {
         thing("Sample Bank").tap()
         XCTAssertTrue(app.el("wallet-card-face").waitForExistence(timeout: 10), "its page didn't open upright")
         shot("upright-dark")
+    }
+}
+
+extension XCUIApplication {
+    /// whether it is in the Wallet's list. The iPad's list makes a row only once it is near the screen, and the cards lie under two passes
+    func inWallet(_ e: XCUIElement) -> Bool {
+        if e.waitForExistence(timeout: 5) { return true }
+        let list = scrollViews["wallet-page"].firstMatch
+        for _ in 0..<6 where !e.exists { list.swipeUp(velocity: .slow) }
+        return e.waitForExistence(timeout: 3)
+    }
+    /// back up to the list's own head, with its lock and its ⋯
+    func walletTop() {
+        let more = buttons["wallet-more"].firstMatch, list = scrollViews["wallet-page"].firstMatch
+        for _ in 0..<6 where !(more.exists && more.isHittable) { list.swipeDown() }
     }
 }

@@ -69,14 +69,14 @@ class WalletLocksTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Sample Bank"].firstMatch.exists, "it doesn't say which card to block")
         shot("done-\(look)")
         press("wallet-locks-close", "Done")
-        XCTAssertTrue(thing("Sample Bank").waitForExistence(timeout: 10), "the card isn't there after the change")
+        XCTAssertTrue(app.inWallet(thing("Sample Bank")), "the card isn't there after the change")
         XCTAssertFalse(app.el("wallet-before").exists, "it says something changed here before")
     }
     private func lock() {
         if phone {
             app.buttons["wallet-more"].firstMatch.tap()
             app.pickInMenu("wallet-do-lock")
-        } else { app.buttons["wallet-lock"].firstMatch.tap() }
+        } else { app.walletTop(); app.buttons["wallet-lock"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["wallet-open"].firstMatch.waitForExistence(timeout: 8), "it didn't lock")
     }
 
@@ -88,7 +88,7 @@ class WalletLocksTests: XCTestCase {
         // the new key is the one kept now
         lock()
         unlock()
-        XCTAssertTrue(thing("Sample Bank").waitForExistence(timeout: 10), "it doesn't open after the change")
+        XCTAssertTrue(app.inWallet(thing("Sample Bank")), "it doesn't open after the change")
     }
 
     func testStoppedAndGoneOnWith() {
@@ -121,7 +121,7 @@ class WalletLocksTests: XCTestCase {
         lock()
         XCTAssertFalse(app.el("wallet-locks-wait").exists, "the locked Wallet still says so")
         unlock()
-        XCTAssertTrue(thing("Sample Bank").waitForExistence(timeout: 10), "the old key doesn't open it")
+        XCTAssertTrue(app.inWallet(thing("Sample Bank")), "the old key doesn't open it")
     }
 
     func testSomethingFromBefore() {
@@ -164,7 +164,7 @@ class WalletLocksTests: XCTestCase {
         XCTAssertTrue(second.waitForExistence(timeout: 6), "it doesn't ask twice")
         second.buttons["Yes, for good"].firstMatch.tap()
         XCTAssertTrue(app.buttons["wallet-before-done"].firstMatch.waitForNonExistence(timeout: 15), "the list stays")
-        XCTAssertTrue(thing("Sample Bank").waitForExistence(timeout: 10), "the Wallet's own card isn't there")
+        XCTAssertTrue(app.inWallet(thing("Sample Bank")), "the Wallet's own card isn't there")
         XCTAssertFalse(app.el("wallet-before").exists, "the line stays")
     }
 }

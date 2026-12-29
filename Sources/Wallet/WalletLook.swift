@@ -66,7 +66,9 @@ enum WalletLook {
     static func line(_ r: WalletRow) -> String {
         if let n = WalletPages.notice(r) { return n }
         if r.kind == "card", let four = WalletPages.ends(r) { return "Ends \(four)" }
-        return WalletWords.line(r)
+        // (a password with no site is named after what it says: not the same word twice)
+        let words = WalletWords.line(r)
+        return words == r.title ? "" : words
     }
 }
 
