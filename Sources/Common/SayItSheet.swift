@@ -15,6 +15,9 @@ struct SayItSheet: View {
     @State private var outcome: SortIt.Outcome?
     @State private var problem: String?
     @State private var undone: String?
+    /// went to the Wallet: what kind of thing, and what Undo takes back
+    @State private var kept: (line: String, added: [WalletModel.Added])?
+    @State private var walletAsk = false
 
     /// What a file was before and after (the evening check-in's one Undo, EveningCheckIn.swift).
     struct FileBefore {
@@ -55,6 +58,14 @@ struct SayItSheet: View {
                 if let problem {
                     Section { Text(problem).foregroundStyle(Theme.late) }
                 }
+                if let k = kept {
+                    Section {
+                        Label(k.line, systemImage: "lock").accessibilityIdentifier("sayit-wallet")
+                        if undone == nil {
+                            Button { takeOut(k.added) } label: { Label("Undo", systemImage: "arrow.uturn.backward") }.accessibilityIdentifier("sayit-wallet-undo")
+                        } else if let undone { Text(undone).font(.nx(.callout)).foregroundStyle(Kit.muted) }
+                    }
+                }
                 if let o = outcome {
                     Section {
                         if !o.say.isEmpty { Text(o.say).font(.nx(.callout)).foregroundStyle(Kit.muted) }
@@ -88,9 +99,13 @@ struct SayItSheet: View {
                 }
             }
             .navigationTitle("Say it")
+            .walletCovered(WalletCatch.read(said) != .no)
+            .walletAsk($walletAsk) { yes in
+                Task { if yes { await keepInWallet(said.trimmingCharacters(in: .whitespacesAndNewlines)) } else { await file(asked: true) } }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(outcome == nil ? "Cancel" : "Done") { dictation.leave(); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(outcome == nil && kept == nil ? "Cancel" : "Done") { dictation.leave(); dismiss() } }
             }
         }
         .onDisappear { dictation.leave() }
@@ -98,9 +113,36 @@ struct SayItSheet: View {
 
     // MARK: filing
 
-    private func file() async {
+    private func keepInWallet(_ words: String) async {
+        guard !working else { return }
+        typing = false
+        dictation.leave()
+        working = true
+        defer { working = false }
+        guard !words.isEmpty else { problem = "Say what to keep, then “add to wallet”."; return }
+        switch await WalletIn.keep(said: words) {
+        case .failed(let why): problem = why
+        case .kept(let added, let line):
+            said = ""
+            problem = nil
+            outcome = nil
+            undone = nil
+            kept = (line, added)
+        }
+    }
+    private func takeOut(_ added: [WalletModel.Added]) {
+        Task { undone = await WalletIn.takeBack(added) ?? "Taken back." }
+    }
+
+    /// `asked`: he said that a line with "wallet" in it isn't for the Wallet
+    private func file(asked: Bool = false) async {
         let words = said.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
+        switch WalletCatch.read(words) {
+        case .yes(let rest): await keepInWallet(rest); return
+        case .maybe where !asked: walletAsk = true; return
+        default: kept = nil
+        }
         // the keyboard goes, so what was filed shows under it
         typing = false
         dictation.leave()

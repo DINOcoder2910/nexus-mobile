@@ -119,6 +119,8 @@ final class Dictation {
         if !last.isEmpty { put(last) }
         let words = heard.trimmingCharacters(in: .whitespacesAndNewlines)
         guard CleanWords.kind == .clean, !words.isEmpty else { return }
+        // (words for the Wallet are never sent to be tidied)
+        guard WalletCatch.read(field?.wrappedValue ?? words) == .no, WalletCatch.read(words) == .no else { return }
         turn += 1
         let mine = turn
         tidying = true

@@ -10,7 +10,7 @@ struct WalletThing: Sendable {
 }
 
 /// What was read in it: a form for each pass, for him to check and save.
-struct WalletFound: Sendable {
+struct WalletPasses: Sendable {
     var kind = "pass"
     var forms: [WalletForm]
     /// the originals; `WalletShot.form` says which form each goes with
@@ -22,5 +22,5 @@ struct WalletFound: Sendable {
 /// Reads travel passes on this device, while the Wallet is locked too. It writes nothing and logs nothing.
 enum WalletReader {
     /// nil: it isn't a pass.
-    static func read(_ things: [WalletThing]) async -> WalletFound? { nil }
+    static func read(_ things: [WalletThing]) async -> WalletPasses? { nil }
 }

@@ -4,12 +4,15 @@ import NexusCore
 /// Adding to the Wallet and changing what is there: first what it is, then that kind's few fields, the rest under More, and its photos.
 /// It works while the Wallet is locked too: what isn't a pass is sealed until it is opened. An edit goes when the Wallet closes.
 struct WalletAddSheet: View {
-    enum Start: Equatable { case new, edit(String) }
+    /// `found`: what another app shared, filled in to check
+    enum Start { case new, edit(String), found(WalletPasses) }
     let start: Start
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: WalletDraft?
     @State private var gone = false
+    /// (what was found fills the first form only, not the one after "something else instead")
+    @State private var began = false
     @State private var asking = false
     /// after the question: another kind, not away
     @State private var another = false
@@ -17,7 +20,7 @@ struct WalletAddSheet: View {
     @State private var sealed: [WalletModel.Added] = []
 
     private var model: WalletModel { WalletModel.shared }
-    private var editing: Bool { start != .new }
+    private var editing: Bool { if case .edit = start { return true } else { return false } }
 
     var body: some View {
         NavigationStack {
@@ -119,6 +122,7 @@ struct WalletAddSheet: View {
     // MARK: doing
 
     private func begin() async {
+        if case .found(let f) = start, !began { began = true; draft = WalletDraft(found: f); return }
         guard case .edit(let id) = start, draft == nil else { return }
         guard let row = await model.item(id) else { gone = true; return }
         draft = WalletDraft(row)

@@ -7,6 +7,8 @@ import UIKit
 /// - with `-NexusTestWalletNo`: the face says no (WalletVault's stand-in);
 /// - `-NexusTestWalletNone`: a data folder with no Wallet, and a hub that is ready for one; `-NexusTestWalletOldHub`: a hub that isn't.
 /// - `-NexusTestWalletPhoto`: Add's camera hands over a drawn pass (WalletTest.pass).
+/// - `-NexusTestWalletShare`: another app shared a picture of a made-up card;
+/// - `-NexusTestWalletLeak <word>`: says whether the word stands in plain in any file of the app (UITests/WalletCaptureTests).
 /// Days are relative to the one it was made on: `-NexusTestFresh <id>` makes it anew.
 extension TestHooks {
     static func wallet(_ store: NexusStore) {
@@ -94,6 +96,41 @@ extension WalletTest {
             UIColor.black.setFill()
             for r in code.runs { c.fill(CGRect(x: at.x + CGFloat(r.x) * each, y: at.y + CGFloat(r.y) * each, width: CGFloat(r.width) * each, height: CGFloat(r.height) * each)) }
         }
+    }
+}
+#endif
+
+#if targetEnvironment(simulator)
+extension WalletTest {
+    static func shared() -> ShareIn {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: 1500, height: 940)
+        let card = UIGraphicsImageRenderer(size: size, format: format).pngData { c in
+            UIColor(red: 0.1, green: 0.16, blue: 0.3, alpha: 1).setFill()
+            c.fill(CGRect(origin: .zero, size: size))
+            func say(_ words: String, _ y: CGFloat, _ height: CGFloat) {
+                (words as NSString).draw(at: CGPoint(x: 100, y: y), withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: height, weight: .bold), .foregroundColor: UIColor.white])
+            }
+            say("SAMPLE BANK", 90, 80)
+            say("4111 1111 1111 1111", 420, 100)
+            say("VALID THRU 03/99", 610, 60)
+            say("SAMPLE PERSON", 760, 70)
+        }
+        return ShareIn.stash([("Screenshot.png", "public.png", card)])
+    }
+
+    /// Every file of the app looked through for a word, in the ways text is written.
+    static func leaks(_ word: String) -> String {
+        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        let forms = [Data(word.utf8), word.data(using: .utf16LittleEndian) ?? Data(), Data(Data(word.utf8).base64EncodedString().prefix(12).utf8)]
+        var found: [String] = [], looked = 0
+        for case let u as URL in FileManager.default.enumerator(at: home, includingPropertiesForKeys: [.isRegularFileKey]) ?? .init() {
+            guard (try? u.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true, let d = try? Data(contentsOf: u, options: .mappedIfSafe) else { continue }
+            looked += 1
+            if forms.contains(where: { d.range(of: $0) != nil }) { found.append(u.path.replacingOccurrences(of: home.path, with: "")) }
+        }
+        return found.isEmpty ? "Looked through \(looked > 20 ? "every file" : "too few files"): it is nowhere." : "In plain in: " + found.joined(separator: ", ")
     }
 }
 #endif
