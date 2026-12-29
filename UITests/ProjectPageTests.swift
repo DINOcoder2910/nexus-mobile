@@ -177,6 +177,7 @@ class ProjectPageTests: XCTestCase {
         let entry = el("project-log-entry")
         reveal(entry)
         XCTAssertTrue(entry.exists, "no log")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "days late")).firstMatch.exists, "a log entry's day is no deadline")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Widget slow", "problem, by its Claude")).firstMatch.exists, "the problem in the log")
         let notebookEntry = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Sync bench", "engineering notebook")).firstMatch
         reveal(notebookEntry)
