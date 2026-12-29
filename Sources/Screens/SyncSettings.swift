@@ -237,7 +237,7 @@ struct StandbySection: View {
         } header: {
             Text("If the G14 is away")
         } footer: {
-            Text("This \(Device.name) syncs only while the laptop is awake. If it asks how to start syncing, choose “Merge with this \(Device.name)’s files”: nothing is lost.")
+            Text("This \(Device.name) syncs only while the laptop is awake. What you changed here and what changed there are both kept.")
         }
     }
 

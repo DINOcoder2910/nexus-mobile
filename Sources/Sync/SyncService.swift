@@ -466,6 +466,11 @@ final class SyncService {
             case .hubEmpty:
                 status = .hubEmpty
                 return .after(60)
+            case .needsFirstSyncChoice where standbyG14 != nil:
+                // the laptop stands in for the G14 (StandbySection): always merged, never asked, so nothing written here while the
+                // G14 was gone is put aside
+                try await client.mergeWithHub()
+                return .after(0.2)
             case .needsFirstSyncChoice(let s):
                 status = .choose(s)
                 return .after(600)
