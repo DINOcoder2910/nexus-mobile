@@ -72,25 +72,26 @@ struct ClientPersonSide: View {
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("client-no-computer")
             }
-            ForEach(all) { c in computer(c) }
+            ForEach(all) { c in computer(c, page.client) }
         }
     }
 
-    private func computer(_ c: ClientComputerLine) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: c.os == .macos ? "laptopcomputer" : "desktopcomputer").foregroundStyle(Kit.muted).frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(c.name).font(.nx(.body)).foregroundStyle(Kit.ink)
-                Text(c.seen).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                // (amber only for an install that failed)
-                (Text(c.state).foregroundStyle(c.warn ? Theme.soon : Kit.ink) + Text(" " + c.runs).foregroundStyle(Kit.muted))
-                    .font(.nx(.subheadline)).padding(.top, 2)
+    private func computer(_ c: ClientComputerLine, _ client: Client) -> some View {
+        ClientVersionButton(client: client, versions: c.versions, id: "client-computer") {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: c.os == .macos ? "laptopcomputer" : "desktopcomputer").foregroundStyle(Kit.muted).frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(c.name).font(.nx(.body)).foregroundStyle(Kit.ink)
+                    Text(c.seen).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    // (amber only for an install that failed)
+                    (Text(c.state).foregroundStyle(c.warn ? Theme.soon : Kit.ink) + Text(" " + c.runs).foregroundStyle(Kit.muted))
+                        .font(.nx(.subheadline)).padding(.top, 2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
         }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("client-computer")
     }
 
     // MARK: what they asked for

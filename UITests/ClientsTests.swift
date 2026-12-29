@@ -2,7 +2,7 @@
 import XCTest
 import UIKit
 
-// covers: NC/ClientsActivityWords.swift, NC/ClientsSittings.swift, NC/ClientsLessons.swift, NC/ClientsKnown.swift, NC/ClientsPersonSide.swift
+// covers: NC/ClientsActivityWords.swift, NC/ClientsSittings.swift, NC/ClientsLessons.swift, NC/ClientsKnown.swift, NC/ClientsPersonSide.swift, NC/ClientsVersions.swift
 
 /// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a client's overview, a person's talk, several
 /// drafts (opened, edited, reverted, put away and put back), a new reply, what two co-developers built (looked at, a change's code, who is starting), a request opened in place and its chat, the updates. Unpaired, nothing here can go to a client: the page
@@ -739,7 +739,7 @@ class ClientsTests: XCTestCase {
         press("client-ready-send", "no Send on the ready version")
         let title = app.textFields["client-send-title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 8), "the sheet didn't open")
-        XCTAssertEqual(piece("client-send-summary").label, "1.4.0 for Mac and Windows goes to everyone with Northgate Orders.")
+        XCTAssertEqual(piece("client-send-summary").label, "1.4 for Mac and Windows goes to everyone with Northgate Orders.")
         shot("40-send-update")
         press("client-to-everyone", "no Everyone")
         XCTAssertFalse(button("client-send-go").isEnabled, "it can go to nobody")

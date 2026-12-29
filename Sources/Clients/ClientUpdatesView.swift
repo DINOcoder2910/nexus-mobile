@@ -43,18 +43,23 @@ struct ClientUpdatesView: View {
     // MARK: the ones that went
 
     private func row(_ v: ClientVersion, _ c: Client) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(v.version).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
-                    Spacer(minLength: 8)
-                    if let d = v.date { Text(ClientWords.when(d)).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+        let built = c.about.built(v.version)
+        return VStack(alignment: .leading, spacing: 10) {
+            ClientVersionButton(client: c, versions: [v.version], id: "client-version") {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("Version \(c.versionName(v.version))").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                        Spacer(minLength: 8)
+                        if let d = v.date { Text(ClientWords.when(d)).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+                    }
+                    if !v.title.isEmpty { Text(v.title).font(.nx(.body)).foregroundStyle(Kit.ink) }
                 }
-                if !v.title.isEmpty { Text(v.title).font(.nx(.body)).foregroundStyle(Kit.ink) }
-                if !v.note.isEmpty { Text(v.note).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+                .accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("client-version")
+            ClientNoteView(note: ClientNote(v.note))
+            if !built.isEmpty {
+                Fold(title: "Built into it", icon: "shippingbox", id: "client-version-built-\(v.version)") { ClientBuiltList(built: built).padding(.leading, 38) }
+            }
             ForEach(v.updates) { u in system(u, c) }
         }
         .padding(.vertical, 6)
@@ -88,7 +93,7 @@ struct ClientUpdatesView: View {
     }
 
     private func stop(_ u: ClientUpdate, _ os: ClientOS, _ c: Client) async {
-        _ = await presses.ask(.stop(version: u.version, os), "Stop offering \(u.version) for \(os.word)", seen: ClientPressed.seen(.stop, u.id, c), client: client, store)
+        _ = await presses.ask(.stop(version: u.version, os), "Stop offering \(c.versionName(u.version)) for \(os.word)", seen: ClientPressed.seen(.stop, u.id, c), client: client, store)
     }
 
     private func again(_ u: ClientUpdate, _ os: ClientOS, _ c: Client) async {
@@ -96,7 +101,7 @@ struct ClientUpdatesView: View {
         // (not to someone who is off the app since: the laptop takes none of it then)
         let who = u.people.filter { p in p == "*" || p == Client.beta || c.reachable.contains { $0.id == p } }
         let act = ClientPress.Act.offer(version: u.version, os, sha256: sha, who: who)
-        _ = await presses.ask(act, "Offer \(u.version) for \(os.word) again to \(c.to(who))", seen: ClientPressed.seen(.offer, u.id, c), client: client, store)
+        _ = await presses.ask(act, "Offer \(c.versionName(u.version)) for \(os.word) again to \(c.to(who))", seen: ClientPressed.seen(.offer, u.id, c), client: client, store)
     }
 
     private func stands(_ u: ClientUpdate) -> String {

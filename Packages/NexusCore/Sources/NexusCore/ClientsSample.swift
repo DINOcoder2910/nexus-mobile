@@ -126,6 +126,9 @@ public enum ClientsSample {
             o(("version", s(version)), ("os", s(os)), ("title", s(title)), ("note", s(note)), ("for", .array([s("*")])), ("at", s(at(minutes))), ("size", .number(48_234_496)),
               ("sha256", s(String(repeating: os == "macos" ? "1a" : "2b", count: 32))), ("how", s("link")), ("state", s("sent")), ("sentAt", s(at(minutes - 1))))
         }
+        let sentNote = "New\n• Your stores: the ones you look after are at the top.\n• Find: a customer shows by name or by town.\n\nChanged\n• The order page: the branch is asked first.\n\nFixed\n• Printing: a long order no longer loses its last line."
+        let built: [JSONValue] = ["Your stores at the top", "Find a customer by town", "The branch comes first on an order", "Long orders print whole", "Bigger buttons on a small screen",
+                                  "Orders are kept while there is no network", "The app opens faster", "A clearer word when a price is missing"].map { o(("title", s($0)), ("at", s(at(3 * day)))) }
         func computer(_ os: String, _ osVersion: String, _ version: String, _ seen: Double, _ startMs: Double, _ errors: Double, _ update: JSONValue) -> JSONValue {
             o(("version", s(version)), ("os", s(os)), ("osVersion", s(osVersion)), ("seen", s(at(seen))), ("startMs", .number(startMs)), ("errors", .number(errors)), ("updateState", update), ("statusAt", s(at(seen))))
         }
@@ -185,8 +188,9 @@ public enum ClientsSample {
             "\(base)/access.json": access.pretty + "\n",
             "\(base)/came.json": there.text + "\n",
             "\(base)/features.json": features.pretty + "\n",
-            "\(base)/updates.jsonl": lines([update("1.3.0", "macos", "Your stores first", "The stores you look after are at the top.", 3 * day),
-                                            update("1.3.0", "windows", "Your stores first", "The stores you look after are at the top.", 3 * day)]),
+            "\(base)/updates.jsonl": lines([update("1.3.0", "macos", "Your stores first", sentNote, 3 * day),
+                                            update("1.3.0", "windows", "Your stores first", sentNote, 3 * day)]),
+            "\(base)/versions.json": o(("format", num(1)), ("versions", o(("1.3.0", o(("name", s("1.3")), ("from", s("1.2.0")), ("built", .array(built))))))).text + "\n",
             "\(base)/work.jsonl": lines(requests),
             "\(base)/\(asha)/talk.jsonl": lines(ashaTalk),
             colours: "Colours tried on the light look. Nothing in the app was changed.\n\nMain buttons  --go  #0f6690  #1f8a4c\n+  --go-h  #0b5377  #19713e\nPage  --bg  #ffffff  #fbf7ef\n",
@@ -563,7 +567,7 @@ extension ClientsSample {
         let day = 1440.0
         let file: (String) -> JSONValue = { os in o(("os", s(os)), ("size", .number(49_102_848)), ("sha256", s(String(repeating: os == "macos" ? "3c" : "4d", count: 32)))) }
         let build = o(("version", s(readyVersion)), ("builtAt", at(20)), ("commit", s("1a2b3c4")), ("title", s("The branch total is right")),
-                      ("note", s("The total follows the branch, and statements open faster.")), ("files", .array([file("macos"), file("windows")])))
+                      ("note", s("Changed\n• Statements: they open faster.\n\nFixed\n• The branch total: it follows the branch you pick.")), ("files", .array([file("macos"), file("windows")])))
         var files: [String: String] = [
             "\(Clients.folder)/\(client)/ready.json": o(("format", .number(1)), ("at", at(20)), ("builds", .array([build])), ("making", .null), ("problem", .null)).text + "\n",
             "projects/\(client)/workstream.yaml": "id: \(client)\nname: Northgate\nstatus: active\nclient: \(client)\ngoal: Orders and customers for every branch in one app\n",

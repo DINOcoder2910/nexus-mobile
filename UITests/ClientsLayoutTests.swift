@@ -1,4 +1,4 @@
-// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary,ClientPersonView,ClientPersonSide}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsPersonSide,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
+// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary,ClientPersonView,ClientPersonSide,ClientVersionCard,ClientUpdatesView}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsPersonSide,ClientsReady,ClientsOverview,ClientsSample,ClientsVersions,PagePanesPlan}.swift
 import XCTest
 
 /// Clients as redrawn on the iPad (Dec 28 2026): the list, an app's page and its side, and how they fold. With a version that is ready,
@@ -38,7 +38,7 @@ final class ClientsLayoutTests: XCTestCase {
         open(["-NexusTestDark"])
         XCTAssertTrue(app.buttons["client-name-harbour"].firstMatch.label.contains("8 people"), "an app with many people doesn't say how many")
         openNorthgate()
-        XCTAssertTrue(app.staticTexts["Northgate Orders 1.4.0 is ready"].firstMatch.exists, "it doesn't say which version")
+        XCTAssertTrue(app.staticTexts["Northgate Orders 1.4 is ready"].firstMatch.exists, "it doesn't say which version")
         XCTAssertTrue(app.buttons["client-press-pair-here"].firstMatch.exists, "an unpaired iPad doesn't say how to pair")
         XCTAssertFalse(app.buttons["client-ready-send"].firstMatch.exists, "an unpaired iPad has a Send that can't work")
         XCTAssertTrue(app.buttons["client-overview-person-ravi"].firstMatch.label.contains("one install failed"), "Ravi's failed update isn't said")
@@ -47,6 +47,46 @@ final class ClientsLayoutTests: XCTestCase {
         XCTAssertTrue(app.el("client-runs").exists, "it doesn't say how the app runs")
         XCTAssertTrue(app.staticTexts["Add the Excel button"].firstMatch.exists, "the project's next task isn't there")
         tableShot("clients-pad-app-side-dark")
+    }
+
+    /// What a version brought: a tap on it beside the app's page, with the rest of what was built into it, and on a computer that waits.
+    func testWhatAVersionBrought() {
+        open(["-NexusTestDark"])
+        openNorthgate()
+        showSide()
+        let line = app.buttons["client-overview-version"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 8), "no version beside its page")
+        line.tap()
+        XCTAssertTrue(app.staticTexts["client-version-name"].firstMatch.waitForExistence(timeout: 8), "a tap doesn't show what is in it")
+        XCTAssertEqual(app.staticTexts["client-version-name"].firstMatch.label, "Version 1.3")
+        XCTAssertEqual(app.staticTexts["client-version-number"].firstMatch.label, "1.3.0")
+        XCTAssertTrue(app.staticTexts["Fixed"].firstMatch.exists, "its note isn't in groups")
+        tableShot("clients-pad-version-dark")
+        let more = app.buttons["client-version-more"].firstMatch
+        XCTAssertEqual(more.label, "and 2 more")
+        more.tap()
+        XCTAssertTrue(app.staticTexts["A clearer word when a price is missing"].firstMatch.waitForExistence(timeout: 5), "the rest doesn't show")
+        tableShot("clients-pad-version-all-dark")
+    }
+
+    /// Updates: each version's note as lists, and what was built into it folded.
+    func testUpdatesLight() {
+        open()
+        openNorthgate()
+        showSide()
+        app.buttons["client-overview-updates"].firstMatch.tap()
+        let version = app.buttons["client-version"].firstMatch
+        XCTAssertTrue(version.waitForExistence(timeout: 10), "the updates didn't open")
+        XCTAssertTrue(version.label.contains("Version 1.3"), version.label)
+        let built = app.buttons["client-version-built-1.3.0"].firstMatch
+        XCTAssertTrue(built.waitForExistence(timeout: 5), "nothing says what was built into it")
+        XCTAssertFalse(app.staticTexts["Long orders print whole"].firstMatch.exists, "what was built into it isn't folded")
+        built.tap()
+        XCTAssertTrue(app.staticTexts["Long orders print whole"].firstMatch.waitForExistence(timeout: 5), "it didn't unfold")
+        tableShot("clients-pad-updates-light")
+        version.tap()
+        XCTAssertTrue(app.staticTexts["client-version-name"].firstMatch.waitForExistence(timeout: 8), "a tap doesn't show what is in it")
+        tableShot("clients-pad-version-light")
     }
 
     /// Asha's chat: her drafts over the reply box with the talk in sight above them, and what stands beside it.
@@ -91,7 +131,7 @@ final class ClientsLayoutTests: XCTestCase {
         aPerson("ravi")
         showSide()
         XCTAssertTrue(app.el("client-computer").waitForExistence(timeout: 8), "his computer isn't there")
-        XCTAssertTrue(app.el("client-computer").label.contains("Couldn't install 1.3.0"), app.el("client-computer").label)
+        XCTAssertTrue(app.el("client-computer").label.contains("Couldn't install version 1.3"), app.el("client-computer").label)
         tableShot("clients-pad-person-failed-light")
         XCUIDevice.shared.orientation = .portrait
         sleep(2)

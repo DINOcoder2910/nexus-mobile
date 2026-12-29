@@ -267,7 +267,7 @@ struct ClientPersonView: View {
 
     @ViewBuilder private func row(_ r: TalkRow, _ page: ClientPersonPage) -> some View {
         switch r.what {
-        case .update(let v): went(v)
+        case .update(let v): went(v, page.client)
         case .item(let i) where i.tryout != nil: if let t = i.tryout { tryout(i, t, page.person.name) }
         case .item(let i) where i.build != nil: built(i, page.person.name)
         case .item(let i) where i.from == .me: mine(i, page.person.name)
@@ -276,14 +276,16 @@ struct ClientPersonView: View {
         }
     }
 
-    private func went(_ v: ClientVersion) -> some View {
-        VStack(spacing: 1) {
-            Label("\(v.version) went out for \(v.systems)", systemImage: "arrow.down.to.line").font(.nx(.footnote, .medium))
-            if !v.title.isEmpty { Text(v.title).font(.nx(.footnote)) }
+    private func went(_ v: ClientVersion, _ c: Client) -> some View {
+        ClientVersionButton(client: c, versions: [v.version], id: "client-went") {
+            VStack(spacing: 1) {
+                Label("Version \(c.versionName(v.version)) went out for \(v.systems)", systemImage: "arrow.down.to.line").font(.nx(.footnote, .medium))
+                if !v.title.isEmpty { Text(v.title).font(.nx(.footnote)) }
+            }
+            .foregroundStyle(Kit.muted).multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity).padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
         }
-        .foregroundStyle(Kit.muted).multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity).padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
     }
 
     /// A change that went out to try, or what they said of it: a quiet line that opens its request.
@@ -346,7 +348,7 @@ struct ClientPersonView: View {
             FlowRow(spacing: 8) {
                 Text("Feedback").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.planned)
                 if let p = i.place { Text(p).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
-                if let v = i.version { Text("version \(v)").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+                if let v = i.version { Text("version \(lib.list?[client]?.versionName(v) ?? ClientVersions.short(v))").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
             }
             if !i.text.isEmpty { words(i.text) }
             ClientFiles(files: i.files, preview: $preview)

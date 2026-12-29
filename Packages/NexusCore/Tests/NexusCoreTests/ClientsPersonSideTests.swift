@@ -28,7 +28,7 @@ final class ClientsPersonSideTests: XCTestCase {
         XCTAssertEqual(l.map(\.name), ["Mac"])
         XCTAssertEqual(l.first?.seen, "macOS 15.3, 12 min ago")
         XCTAssertEqual(l.first?.runs, "Opens in 1.1 seconds, no errors.")
-        XCTAssertTrue(l.first?.state.hasPrefix("Has 1.3.0") == true && l.first?.state.hasSuffix(".") == true, l.first?.state ?? "")
+        XCTAssertTrue(l.first?.state.hasPrefix("Has version 1.3") == true && l.first?.state.hasSuffix(".") == true, l.first?.state ?? "")
         XCTAssertEqual(l.first?.warn, false)
     }
 
@@ -39,7 +39,7 @@ final class ClientsPersonSideTests: XCTestCase {
         XCTAssertEqual(slow.seen, "not seen yet")
         XCTAssertEqual(slow.runs, "3 errors.")
         XCTAssertFalse(slow.warn, "errors are said, not amber")
-        XCTAssertEqual(failed.state, "Couldn't install 1.3.0. The disk is full.")
+        XCTAssertEqual(failed.state, "Couldn't install version 1.3. The disk is full.")
         XCTAssertEqual(failed.runs, "Opens in 5.4 seconds, 1 error.")
         XCTAssertTrue(failed.warn)
     }
@@ -53,7 +53,7 @@ final class ClientsPersonSideTests: XCTestCase {
         let r = try XCTUnwrap(Clients.requests(of: "northgate", in: data, now: now))
         let theirs = r.asked(by: "asha")
         XCTAssertEqual(theirs.map(\.id), ["w7", "w6", "w5", "w3", "w2"], "by when they asked, not by what changed last")
-        XCTAssertEqual(theirs.first { $0.id == "w3" }?.stands, "In 1.3.0")
+        XCTAssertEqual(theirs.first { $0.id == "w3" }?.stands, "In 1.3")
         XCTAssertEqual(theirs.first?.stands, "Noted")
         XCTAssertEqual(r.asked(by: "nobody"), [])
     }

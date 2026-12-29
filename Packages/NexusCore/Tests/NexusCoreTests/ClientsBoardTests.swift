@@ -35,7 +35,7 @@ final class ClientsBoardTests: XCTestCase {
         XCTAssertEqual(b.asks[0].note, "Planned for January")
         XCTAssertNil(b.asks[1].note)
         XCTAssertEqual(b.asks[0].about(put: "Sat"), "@mila, @tomas show their name, put up Sat.")
-        XCTAssertEqual(b.asks[2].about(put: nil), "In the beta since version 1.4.0, @ines shows their name.")
+        XCTAssertEqual(b.asks[2].about(put: nil), "In the beta since version 1.4, @ines shows their name.")
         XCTAssertEqual(b.asks[3].about(put: "today"), "Asked for, Nobody shows their name on it, put up today.")
         XCTAssertEqual(b.words, "5 asks, 34 votes, news ready to send")
         XCTAssertEqual(b.ask(of: "w-calendar")?.onBoard, "On the board, 12 votes")
