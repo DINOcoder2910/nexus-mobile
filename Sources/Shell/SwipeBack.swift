@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PencilKit
 import WebKit
 import NexusCore
 
@@ -34,8 +35,16 @@ struct SwipeBackWindow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { SwipeBackSensor(pages: pages, can: can, back: back) }
-            .onChange(of: spot, initial: true) { _, now in if let now { way.trail.moved(to: now) } }
+            // (the trail is kept from the sensor's update, which comes with every drawing of the window: kept in `onChange(of: spot)`
+            // it ran a screen behind and the swipe went one too far, run 52541261773; most likely SwiftUI skips an onChange whose
+            // value another onChange changed in the same frame, as a link does here)
+            .background { SwipeBackSensor(way: way, spot: spot, pages: pages, can: can, back: back) }
+            .overlay(alignment: .topLeading) {
+                if NavTrace.on && Device.isPhone {
+                    Text(NavTrace.shared.lines.joined(separator: " | ")).font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
+                        .accessibilityIdentifier("nav-trace").accessibilityLabel(NavTrace.shared.lines.joined(separator: " | "))
+                }
+            }
     }
 }
 
@@ -83,6 +92,8 @@ final class SwipeBackMark: UIView {
 }
 
 private struct SwipeBackSensor: UIViewRepresentable {
+    let way: SwipeWay
+    let spot: PlaceTrail<RootPlace, Screen>.Spot?
     let pages: Int
     /// whether the swipe is the window's; told true where the system's own swipe is off (the page hides its bar)
     let can: (Bool) -> Bool
@@ -90,6 +101,10 @@ private struct SwipeBackSensor: UIViewRepresentable {
 
     func makeUIView(context: Context) -> SwipeBackAnchor { SwipeBackAnchor() }
     func updateUIView(_ view: SwipeBackAnchor, context: Context) {
+        if let spot, spot != way.trail.now {
+            way.trail.moved(to: spot)
+            NavTrace.note("trail \(way.trail.past.count) before \(spot.base) \(spot.path.count)")
+        }
         view.pages = pages
         view.can = can
         view.back = back
@@ -104,7 +119,11 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
 
     private enum Way { case window, mark(SwipeBackMark) }
     private var way: Way?
-    private let edge = UIScreenEdgePanGestureRecognizer(target: nil, action: nil)
+    /// a plain pan that only takes a touch landing on the edge: with the system's edge recognizer nothing happened on the iPad in
+    /// landscape (run 52541261773, why isn't known), and it doesn't say how wide its edge is
+    private let edge = UIPanGestureRecognizer(target: nil, action: nil)
+    private static let width: CGFloat = 20
+    private var start = CGPoint.zero
     private let tick = UIImpactFeedbackGenerator(style: .light)
     private var arrow: UIView?
     private var ready = false
@@ -114,7 +133,7 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        edge.edges = .left
+        edge.maximumNumberOfTouches = 1
         edge.delegate = self
         // a finger: the Pencil writes right up to the edge
         edge.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
@@ -134,33 +153,56 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         // (a palm resting on the edge while he writes)
-        guard touch.majorRadius < 45 else { return false }
+        guard let window, g.numberOfTouches == 0 else { return false }
+        let at = touch.location(in: window)
+        guard at.x <= Self.width, touch.majorRadius < 45 else { return false }
+        start = at
         way = whose(touch)
+        NavTrace.note("edge touch at \(Int(at.x)),\(Int(at.y)): \(way == nil ? "not ours" : "ours")")
         return way != nil
+    }
+
+    /// Going in, not up or down the page.
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard g === edge, let window else { return true }
+        let at = g.location(in: window)
+        return at.x - start.x > abs(at.y - start.y)
     }
 
     /// The system's swipe, lists and boards wait for this one; it lets go at once when the finger isn't going in from the edge.
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        other is UIPanGestureRecognizer
+        if other is UIPanGestureRecognizer { return true }
+        if other is UITapGestureRecognizer || other is UILongPressGestureRecognizer { return false }
+        // a board's pen, which begins with the touch (on the iPhone the finger draws): without this the swipe was a line
+        let above = sequence(first: other.view as UIResponder?, next: { $0?.next }).compactMap { $0 }
+        if above.contains(where: { $0 is PKCanvasView }) { return true }
+        // iOS 26's swipe back from anywhere on the page
+        if #available(iOS 26.0, *), let nav = above.first(where: { $0 is UINavigationController }) as? UINavigationController {
+            return other === nav.interactiveContentPopGestureRecognizer
+        }
+        return false
     }
 
     private func whose(_ touch: UITouch) -> Way? {
         guard let window, let root = window.rootViewController else { return nil }
+        func no(_ why: String) -> Way? { NavTrace.note("no swipe: " + why); return nil }
         let responders = sequence(first: touch.view as UIResponder?, next: { $0?.next }).compactMap { $0 }
         // a slider or a board's own round button at the edge
-        if responders.contains(where: { $0 is UIControl }) { return nil }
+        if responders.contains(where: { $0 is UIControl }) { return no("a control") }
         // a web page with a page before it goes back to that, itself
-        if let web = responders.first(where: { $0 is WKWebView }) as? WKWebView, web.allowsBackForwardNavigationGestures, web.canGoBack { return nil }
+        if let web = responders.first(where: { $0 is WKWebView }) as? WKWebView, web.allowsBackForwardNavigationGestures, web.canGoBack { return no("the web page's") }
         var top = root
         while let over = top.presentedViewController, !over.isBeingDismissed { top = over }
         let nav = responders.first { $0 is UINavigationController } as? UINavigationController
         if let mark = SwipeBackMark.live(in: top.view, nav: nav) { return .mark(mark) }
         // (a page without its bar, a book read in peace or the iPhone's Browser: the system's swipe goes with the bar)
-        guard top === root, can(nav?.isNavigationBarHidden == true), Self.pushed(root) <= pages else { return nil }
+        guard top === root else { return no("\(type(of: top)) is over the window") }
+        guard can(nav?.isNavigationBarHidden == true) else { return no("the system's, or nothing before") }
+        guard Self.pushed(root) <= pages else { return no("\(Self.pushed(root)) pages on the screen, \(pages) in the path") }
         if !Device.isPhone {
             // the drawer's own place on the edge, the middle third
             let y = touch.location(in: window).y / max(window.bounds.height, 1)
-            if DrawerState.shared.open || (0.3...0.7).contains(y) { return nil }
+            if DrawerState.shared.open || (0.3...0.7).contains(y) { return no("the drawer's") }
         }
         return .window
     }
@@ -174,9 +216,9 @@ final class SwipeBackAnchor: UIView, UIGestureRecognizerDelegate {
 
     // MARK: the swipe
 
-    @objc private func swiped(_ g: UIScreenEdgePanGestureRecognizer) {
+    @objc private func swiped(_ g: UIPanGestureRecognizer) {
         guard let window else { return }
-        let x = max(0, g.translation(in: window).x)
+        let x = max(0, g.location(in: window).x - start.x)
         switch g.state {
         case .began:
             ready = false
