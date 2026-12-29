@@ -1,4 +1,4 @@
-// covers: Sources/Ideas/{BrainView,BrainRows,BrainMap,BrainLinked}.swift, Sources/Kit/Panes.swift, NC/{BrainLinks,BrainShelf,PanesPlan}.swift
+// covers: Sources/Ideas/{BrainView,BrainRows,BrainMap,BrainLinked}.swift, Sources/Kit/Panes.swift, NC/{BrainLinks,BrainShelf,PanesPlan,BrainBand}.swift
 import XCTest
 
 /// The Brain as redrawn on the iPad (Dec 28 2026): what was kept at the left, the live map or the list at the right, a topic's page in

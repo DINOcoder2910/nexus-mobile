@@ -14,6 +14,7 @@ class PayingPadTests: XCTestCase {
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
         app.launchArguments = ["-NexusTestPaying", "-NexusTestMail", "-NexusTestSlowToast"]
+        if !name.contains("AddByHand") { app.launchArguments.append("-NexusTestDark") } // (dark is what he looks at first)
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 30), "Today isn't up")
         XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.answerIfAsked()

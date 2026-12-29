@@ -1,4 +1,4 @@
-// covers: Sources/Claude/**, Sources/Calendar/CalendarClaude.swift, NC/{ClaudeChat,ClaudeDo,ClaudeParts,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
+// covers: Sources/Claude/**, Sources/Calendar/CalendarClaude.swift, NC/{ChatDays,ClaudeChat,ClaudeDo,ClaudeParts,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
 import XCTest
 
 /// Claude on the iPad (Nov 16 2026): Plan with Claude on Today, the conversation as the column beside a screen and as its own screen,
