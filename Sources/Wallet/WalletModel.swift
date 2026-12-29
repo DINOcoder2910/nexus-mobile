@@ -83,6 +83,7 @@ final class WalletModel {
     @ObservationIgnored private var newerLocks = false
     /// the change of the locks that is running: an opening waits for the call it is in
     @ObservationIgnored var changing: Task<Void, Never>?
+    @ObservationIgnored var newKeyShown = 0.0
     /// Goes up at each lock: what a call brings back from before it is thrown away, so a lock during an open wins.
     @ObservationIgnored private(set) var generation = 0
     @ObservationIgnored private var clock: WalletClock?
@@ -261,7 +262,7 @@ final class WalletModel {
 
     private static let clockStart = ContinuousClock.now
     /// seconds, going on while the device sleeps, and not moved by setting the time
-    private static var clockNow: TimeInterval { (ContinuousClock.now - clockStart) / .seconds(1) }
+    static var clockNow: TimeInterval { (ContinuousClock.now - clockStart) / .seconds(1) }
 
     func touched() { clock?.touched(at: Self.clockNow) }
 
@@ -272,6 +273,8 @@ final class WalletModel {
                 guard let self, let c = self.clock else { return }
                 // sealing everything again counts as a touch (away, it still closes)
                 if case .sealing = self.locks { self.touched() }
+                // and so does a new key he is writing down, for ten minutes
+                if case .show = self.locks, Self.clockNow - self.newKeyShown < 600 { self.touched() }
                 if c.isOver(at: Self.clockNow) { self.lock(self.away == .invalid ? .idle : .away); return }
                 WalletTouches.watch()
                 try? await Task.sleep(for: .seconds(1))

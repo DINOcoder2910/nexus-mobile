@@ -55,6 +55,7 @@ extension WalletModel {
             guard r.newerEpoch == nil else { throw WalletFailure("The locks were changed on another device already. Lock the Wallet, then type the new key.") }
             let key = try await Self.off { try WalletStore.newKey() }
             guard g == generation, locks == .checking else { return }
+            newKeyShown = Self.clockNow
             locks = .show(key: key, group: Int.random(in: 1...3))
         } catch {
             guard g == generation, locks == .checking else { return }
