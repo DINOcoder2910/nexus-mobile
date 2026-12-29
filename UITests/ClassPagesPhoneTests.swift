@@ -19,7 +19,9 @@ final class ClassPagesPhoneTests: XCTestCase {
         // (the Tasks tab says how many are left: "Tasks 5")
         if !tab.isHittable { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tasks'")).firstMatch.swipeLeft() }
         tab.tap()
-        let sign = app.el(part == "Files" ? "class-file-Mock paper.pdf" : "page-Titration notes")
+        // (any file: the sample's own are written as it opens, newer than Mock paper, which a lazy grid then hasn't built yet)
+        let sign = part == "Files" ? app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'class-file-'")).firstMatch
+            : app.el("page-Titration notes")
         XCTAssertTrue(sign.waitForExistence(timeout: 20), "\(part) has no tiles")
         sleep(1)
     }

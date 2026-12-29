@@ -6,12 +6,13 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
-- Run 52487442468 (Dec 29), what failed of the third batch, once more. GitHub gave one Mac of four at first (Mac 2: 15 of the iPad's 55 failed twice). In the app:
+- Run 52487442468 (Dec 29), what failed of the third batch, once more. GitHub gave one Mac of four at first, the other three two hours later. 20 of the iPad's 121 tests and 9 of the iPhone's 100 failed twice, each for one of these. In the app:
   (1) HabitsLayoutTests ×4, HabitsLookTests testTodaysRings, **a real fault**, seen: with a habit open Habits stayed as wide as before, half under the sidebar with the side off the right edge. Its first cure, `.frame(maxWidth: .infinity)` round a ScrollView, never makes it narrower than what it holds, and what it holds was as wide as last measured. A page that is measured and then drawn at that width says the least too: `.frame(minWidth: 0, maxWidth: .infinity, …)`.
-  (2) TimeLayoutTests testGoals and testTheStudyHabitsGoal, GoAnywherePadTests testWeeklyGoalFromTime "no keyboard focus", **a real fault**: the kit's edge round a field (12 points) takes no press, and in a box 64 wide that is a third of it. The hours boxes take a press anywhere.
+  (2) TimeLayoutTests testGoals and testTheStudyHabitsGoal, GoAnywherePadTests testWeeklyGoalFromTime and their iPhone twins "no keyboard focus", **a real fault**: the kit's edge round a field (12 points) takes no press, and in a box 64 wide that is a third of it. The hours boxes take a press anywhere.
   In the tests:
-  (3) ClassTasksTests ×6 "no Tasks part": the tab says how many are left, "Tasks 5". `label == 'Tasks'` finds only the sidebar's.
-  (4) StudyLayoutTests testAUnitTapped: the units' column goes on under the sidebar, so a drag in its middle moved the sidebar. It drags at the right.
+  (3) ClassTasksTests ×6 and its iPhone twin ×4 "no Tasks part": the tab says how many are left, "Tasks 5". `label == 'Tasks'` finds only the sidebar's.
+  (4) StudyLayoutTests testAUnitTapped, BankTests testQuestionBank1, LessonVideosTests ×2, SidebarBackTests ×2: the units' column goes on under the sidebar, so a drag in its middle moved the sidebar. It drags at the right.
+  (5) ClassPagesPhoneTests ×2 "Files has no tiles", seen full of them: with a folder of its own the sample's files are written as it opens and stand over the test's older one, which the lazy grid hadn't built. It waits for any file.
 - Run 52445281060 (Dec 29), the third batch joined (class pages, Study, Flashcards, Time, Habits), Mac 4, 27 of the iPhone's 74 classes (Mac 3 has the other 47): compiled the first time, 22 of 165 tests failed twice. In the app:
   (1) HabitsLayoutPhone, HabitsLookPhone, CompactPhone testDropAndHabits, TimeLayoutPhone (Goals) and GoAnywherePhone testWeeklyGoalFromTime, 14 tests, **a real fault**, seen: Habits and Time's Goals were empty on the iPhone. The page is drawn only once its width is known (`if width > 0`), and the width was read off a ScrollView that held nothing yet: a ScrollView is as wide as what it holds, so it said 0 for ever. Give it `.frame(maxWidth: .infinity, maxHeight: .infinity)` before `onGeometryChange`.
   (2) ClassTasksPhoneTests, all four, "Physics HL's page didn't open": **a real fault**, seen: `nexus://subject/<class>` still opened the class's old page (`.workstream`). It opens `.subject` now, as the sidebar does.
