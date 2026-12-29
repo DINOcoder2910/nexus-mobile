@@ -97,7 +97,8 @@ struct TravelTalkPart: View {
                     if raw == AVAudioSession.InterruptionType.began.rawValue { quiet() }
                 }
             }
-            .ownFoot()
+            // (the iPhone's + and timer stay off the microphones; the iPad's feedback button would be lifted onto the camera, so there the foot stands above it)
+            .background { if Device.isPhone { Color.clear.ownFoot() } }
     }
 
     private func quiet() {
@@ -331,7 +332,7 @@ struct TravelTalkPart: View {
         }
         .padding(.horizontal, space.colPad)
         .padding(.top, 10)
-        .padding(.bottom, 12)
+        .padding(.bottom, Device.isPhone || KeyboardWatch.shared.up ? 12 : 76)
         .background(Kit.page)
     }
 
