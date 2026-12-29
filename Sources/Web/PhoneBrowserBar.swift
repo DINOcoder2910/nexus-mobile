@@ -10,6 +10,8 @@ import NexusCore
 struct PhoneBrowser: View {
     /// what the bar takes of the page's foot, over the home bar's strip
     static let barRoom: CGFloat = 56
+    /// a recording is running (one that films has its own page)
+    static var recording: Bool { RecordingService.shared.active.map { !$0.filming } == true }
     @Environment(NexusStore.self) private var store
     private var tabs: PhoneWebTabs { .shared }
 
@@ -89,6 +91,12 @@ extension BrowserPage {
 
     /// ⋯: what he does most in a row at the top, the page's own list, and the way out
     @ViewBuilder private var phoneMore: some View {
+        // (the recording's own pill isn't over a page: its Stop is here, and ⋯ shows a red dot)
+        if PhoneBrowser.recording {
+            Button(role: .destructive) { Task { await RecordingService.shared.stop() } } label: { Label("Stop recording", systemImage: "stop.circle") }
+                .accessibilityIdentifier("browser-stop-recording")
+            Divider()
+        }
         if model.showStart {
             Button { WebVoice.shared.toggle(model) } label: {
                 Label(WebVoice.shared.on ? "Stop listening" : "Use by voice", systemImage: WebVoice.shared.on ? "mic.slash" : "mic")
@@ -187,9 +195,13 @@ struct PhoneBrowserBar<More: View>: View {
             backButton
             pill
             tabsButton
-            Menu { more() } label: { round("ellipsis") }
+            Menu { more() } label: {
+                round("ellipsis").overlay(alignment: .topTrailing) {
+                    if PhoneBrowser.recording { Circle().fill(Color.red).frame(width: 10, height: 10).padding(3) }
+                }
+            }
                 .menuOrder(.fixed)
-                .accessibilityLabel("Page actions").accessibilityIdentifier("browser-menu")
+                .accessibilityLabel(PhoneBrowser.recording ? "Page actions, recording" : "Page actions").accessibilityIdentifier("browser-menu")
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
