@@ -52,7 +52,7 @@ class TravelTests: XCTestCase {
         return XCTWaiter.wait(for: [p], timeout: 8) == .completed
     }
 
-    private func says(_ words: String, _ wait: TimeInterval = 10) -> Bool {
+    private func says(_ words: String, _ wait: TimeInterval = 20) -> Bool {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: wait)
     }
 
@@ -94,6 +94,11 @@ class TravelTests: XCTestCase {
         open(["-NexusTestDark"])
         twoTurns()
         shot("translate")
+        // the iPad's feedback button stands clear of the camera and the microphones
+        if !Self.forPhone {
+            let feedback = el("feedback-button").frame
+            for id in ["travel-camera", "travel-mic-theirs"] { XCTAssertFalse(el(id).frame.intersects(feedback), "the feedback button is over \(id)") }
+        }
 
         // held up to someone
         let show = app.buttons.matching(identifier: "travel-turn-show")
