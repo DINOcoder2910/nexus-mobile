@@ -228,7 +228,13 @@ private struct TravelScanner: UIViewControllerRepresentable {
 
     func updateUIViewController(_ vc: DataScannerViewController, context: Context) {
         if running, !vc.isScanning {
-            do { try vc.startScanning() } catch { let s = sight; Task { @MainActor in s.stopped = true } }
+            guard (try? vc.startScanning()) == nil else { return }
+            // (the camera can be a moment late, just after it was allowed or another part of the phone let go of it: once more)
+            let s = sight
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                if s.scanner === vc, !vc.isScanning, (try? vc.startScanning()) == nil { s.stopped = true }
+            }
         } else if !running, vc.isScanning {
             vc.stopScanning()
         }
