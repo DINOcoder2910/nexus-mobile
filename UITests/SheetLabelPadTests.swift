@@ -57,7 +57,7 @@ final class SheetLabelPadTests: XCTestCase {
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
         tap("study-sheets", "no way to every sheet")
-        let search = el("study-sheets-search")
+        let search = app.searchFields["Search sheets"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "no sheets beside the Study page")
         search.tap()
         search.typeText("acids\n")

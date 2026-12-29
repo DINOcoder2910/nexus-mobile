@@ -48,7 +48,7 @@ final class WriteOnItPadTests: XCTestCase {
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
         tap("study-sheets", "no way to every sheet")
-        let search = el("study-sheets-search")
+        let search = app.searchFields["Search sheets"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "no sheets beside the Study page")
         search.tap()
         // (the list keeps what was found last while the app runs)
@@ -142,7 +142,7 @@ final class WriteOnItPadTests: XCTestCase {
         var n = 0
         // back from the board the sheets may show unsearched (the Acids row far below): search for it again
         while !yours.exists && n < 4 {
-            let f = el("study-sheets-search")
+            let f = app.searchFields["Search sheets"].firstMatch
             if !f.exists && app.studyTap("study-sheets") { sleep(1) } else if !f.exists { openAcidsSheet() }
             else if !((f.value as? String) ?? "").lowercased().contains("acids") { f.tap(); f.typeText("acids\n") } // Return puts the keyboard away
             sleep(2); n += 1

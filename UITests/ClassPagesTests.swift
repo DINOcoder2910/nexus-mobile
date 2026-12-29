@@ -14,7 +14,7 @@ final class ClassPagesTests: XCTestCase {
     override func tearDown() { XCUIDevice.shared.orientation = .landscapeLeft }
 
     private func open(_ part: String, _ more: [String] = []) {
-        app.launchForTables(["-NexusTestClassPages"] + more)
+        app.launchForTables(["-NexusTestFresh", UUID().uuidString, "-NexusTestClassPages"] + more)
         // (the sidebar has a Files too)
         let tab = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT identifier BEGINSWITH 'sidebar-'", part)).firstMatch
         XCTAssertTrue(app.goStraight(to: "subject", until: tab), "the class didn't open")
