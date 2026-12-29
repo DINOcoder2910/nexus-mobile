@@ -53,6 +53,10 @@ public struct WalletSlotKeys: Codable, Equatable, Sendable {
     public var travel: Data
     /// only adds
     public var drop: Data
+    /// A change of the locks on the way (WalletLocks). nil: nothing is going on.
+    public var step: WalletLockStep?
+    /// Older epochs whose key is kept, because they may hold something he hasn't seen: known without asking his face.
+    public var olds: [Int]?
     public static func of(recovery: String, _ place: WalletPlace) throws -> WalletSlotKeys {
         try walletCall {
             WalletSlotKeys(place: place, travel: try walletPartKey(recovery: recovery, wallet: place.wallet, part: "travel"),
@@ -178,6 +182,11 @@ public final class WalletStore: @unchecked Sendable {
             return WalletPlace(wallet: id, epoch: Int(e))
         }
     }
+    /// Every epoch of one wallet that has files here, in the synced folder or in this device's own copy.
+    public static func epochs(_ w: WalletWhere, of wallet: String) throws -> [Int] {
+        guard let v = try? JSONValue.parse(try walletCall { try walletLook(folders: w.folders) }), let all = v.array else { throw WalletFailure("The Wallet's folders can't be read.") }
+        return all.first { $0["wallet"]?.string == wallet }?["epochs"]?.array?.compactMap(\.number).map { Int($0) }.sorted() ?? []
+    }
     public static func newKey() throws -> String { try walletCall { try walletNewKey() } }
 
     /// The first wallet, only where there is none. Keep `recovery` before calling this.
@@ -248,6 +257,25 @@ public final class WalletStore: @unchecked Sendable {
     /// He has looked at it: no longer under Just added.
     public func seen(_ id: String, now: Date = Date()) throws { try edit(id, ["new": "false"], now: now) }
     public func removeForGood(_ id: String, now: Date = Date()) throws { try walletCall { try core.removeForGood(item: id, now: Self.ms(now)) } }
+
+    // MARK: changing the locks (WalletLocks has the order)
+
+    /// Everything sealed again under `new`, at the next epoch; again: goes on. Nothing of this epoch is touched.
+    func changeLocks(_ new: String, now: Date = Date()) throws { _ = try walletCall { try core.changeLocks(recovery: new, now: Self.ms(now)) } }
+    /// Takes a started change back: the next epoch's files go.
+    func leaveLocks(_ new: String) throws { try walletCall { try core.leaveLocks(recovery: new) } }
+    /// On the new epoch: the old one's files go, each only once its content is here. `rest`: those that are only there too. How many stayed.
+    func finishLocks(_ w: WalletWhere, _ old: WalletOldKey, rest: Bool) throws -> Int {
+        let t = try walletCall { try core.finishLocks(folders: w.folders, oldRecovery: old.key, oldEpoch: UInt32(clamping: old.epoch), rest: rest) }
+        guard let n = (try? JSONValue.parse(t))?["left"]?.number else { throw WalletFailure("The old files can't be counted.") }
+        return Int(n)
+    }
+    /// What a device changed under the old key and this epoch hasn't got, as the old one has it.
+    func changedUnderOld(_ w: WalletWhere, _ old: WalletOldKey, now: Date = Date(), zone: TimeZone = .current) throws -> [WalletRow] {
+        try WalletRow.list(walletCall {
+            try core.changedUnderOld(folders: w.folders, oldRecovery: old.key, oldEpoch: UInt32(clamping: old.epoch), now: Self.ms(now), here: Self.here(zone, now))
+        })
+    }
 
     // MARK: adding while locked
 

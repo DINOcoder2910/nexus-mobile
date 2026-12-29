@@ -3,6 +3,9 @@ import Foundation
 /// A made-up Wallet, for the tests and the UI tests (Sources/Common/TestHooks+Wallet.swift). Nothing in it is anyone's: no real number,
 /// bank, site or airline. Days are relative to `now`.
 public enum WalletSample {
+    /// The UI checks' key after a change of the locks on another device.
+    public static let newKey = "11111-11111-11111-11111-11119"
+
     public struct Item: Sendable {
         public var kind: String
         public var fields: [String: String]
