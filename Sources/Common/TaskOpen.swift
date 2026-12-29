@@ -141,7 +141,7 @@ struct TaskOverPage: ViewModifier {
                 if let id = store.openTaskId { TaskDetailView(taskId: id, place: .overlay).id(id) }
             }
             .fullScreenCover(isPresented: shown(.page)) {
-                if let id = store.openTaskId { TaskDetailView(taskId: id, place: .page).id(id) }
+                if let id = store.openTaskId { TaskDetailView(taskId: id, place: .page).id(id).swipeBack { store.openTaskId = nil } }
             }
     }
 

@@ -176,22 +176,6 @@ final class WindowRouter {
     var lookUp: String?
     /// Nexus Live asks for something (LiveSession): a place he named, the page before, or what is on screen now.
     var live: LiveAsk?
-    /// the places shown before this one, for "go back" with nothing else to go back over
-    private(set) var trail: [Screen] = []
-    @ObservationIgnored private var goingBack = false
-
-    func moved(from was: Screen?, to now: Screen?) {
-        defer { goingBack = false }
-        guard let was, now != nil, !goingBack else { return }
-        trail.append(was)
-        if trail.count > 30 { trail.removeFirst() }
-    }
-    /// The place before this one, going there now.
-    func placeBefore() -> Screen? {
-        guard let s = trail.popLast() else { return nil }
-        goingBack = true
-        return s
-    }
 }
 
 /// One window: its own store (its task panel, add sheet, Undo and open board), on the shared data folder.
@@ -364,6 +348,8 @@ struct RootView: View {
     @State private var studyPath: [Screen] = []
     @State private var subjectsPath: [Screen] = []
     @State private var morePath: [Screen] = []
+    /// The screens before this one, for the swipe from the left edge and "go back" (SwipeBack.swift).
+    @State private var way = SwipeWay()
     @State private var quickOpen = false
     /// This window has put back what was open last time, and a link that came before that (.onOpenURL).
     @State private var started = false
@@ -439,8 +425,7 @@ struct RootView: View {
                 boardShown = false
             }
         }
-        .onChange(of: screen) { was, now in
-            router.moved(from: was, to: now)
+        .onChange(of: screen) { _, now in
             NavTrace.note("screen -> \(String(describing: now))")
             guard let now else { return }
             if !Device.isPhone && (ClaudeChatSession.shared.presented == "main" || LiveSession.shared.on) { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
@@ -721,9 +706,68 @@ struct RootView: View {
     }
 
     /// The iPad: the sidebar and the screen. The iPhone: a tab bar (Today, Calendar, Inbox, Notebooks, More).
-    @ViewBuilder
     private var shell: some View {
-        if Device.isPhone { phoneTabs } else { split }
+        Group { if Device.isPhone { phoneTabs } else { split } }
+            .modifier(SwipeBackWindow(way: way, spot: spot, pages: Device.isPhone ? phonePath(tab).count : detailPath.count, can: canSwipeBack, back: stepBack))
+    }
+
+    // MARK: back to the screen before (SwipeBack.swift)
+
+    /// The screen showing, for the trail: nil while a board stands over it or it is still on its way there.
+    private var spot: PlaceTrail<RootPlace, Screen>.Spot? {
+        guard started else { return nil }
+        if Device.isPhone { return .init(base: .phone(tab), path: phonePath(tab)) }
+        guard let screen, store.openBoard == nil, !boardShown, pathUnderBoard.isEmpty, pendingTab == nil else { return nil }
+        return .init(base: .pad(tabs.active, screen), path: detailPath)
+    }
+
+    /// The swipe is Nexus's own: the screen before isn't the page under this one (that one is the system's swipe), or, on the iPad,
+    /// the sidebar is out, where the system's swipe doesn't reach the page. `barless`: the page hides its bar, and the system's
+    /// swipe is off with it, so one page back is Nexus's too.
+    private func canSwipeBack(_ barless: Bool) -> Bool {
+        forgetClosedTabs()
+        if Device.isPhone { return way.trail.jumped || (barless && !phonePath(tab).isEmpty) }
+        if store.openBoard != nil || (tabs.besideLeft && tabs.tab(tabs.beside) != nil) { return false }
+        return way.trail.jumped || ((barless || columns != .detailOnly) && !detailPath.isEmpty)
+    }
+
+    private func forgetClosedTabs() {
+        way.trail.keep { base in
+            if case .pad(let id, _) = base { return tabs.index(id) != nil }
+            return true
+        }
+    }
+
+    /// To the screen before this one, with the pages it had open; with none before it, one page back.
+    private func stepBack() {
+        forgetClosedTabs()
+        guard way.trail.jumped, let to = way.trail.back() else {
+            if Device.isPhone { setPhonePath(tab, Array(phonePath(tab).dropLast())) } else if !detailPath.isEmpty { detailPath.removeLast() }
+            return
+        }
+        switch to.base {
+        case .phone(let t):
+            tab = t
+            setPhonePath(t, to.path)
+        case .pad(let id, let s):
+            if id != tabs.active { showTab(id); return }
+            var t = tabs.tab(id) ?? NavTab(screen: s)
+            t.screen = s
+            t.path = to.path
+            t.board = nil
+            if s != screen { pendingTab = t; screen = s } else { applyTab(t) }
+        }
+    }
+
+    private func setPhonePath(_ which: PhoneTab, _ path: [Screen]) {
+        guard phonePath(which) != path else { return }
+        switch which {
+        case .today: todayPath = path
+        case .calendar: calendarPath = path
+        case .study: studyPath = path
+        case .subjects: subjectsPath = path
+        case .go: morePath = path
+        }
     }
 
     private var split: some View {
@@ -1425,22 +1469,11 @@ struct RootView: View {
         else if s == screen { toFirstPage() } else { screen = s }
     }
 
-    /// One step back: an open task, the board, the page on top, then the place before this one.
+    /// One step back: an open task, the board, then the screen before this one, as the swipe from the left edge.
     private func goBack() {
         if store.openTaskId != nil { store.openTaskId = nil; return }
         if store.openBoard != nil { store.openBoard = nil; return }
-        if Device.isPhone {
-            switch tab {
-            case .today: if !todayPath.isEmpty { todayPath.removeLast() }
-            case .calendar: if !calendarPath.isEmpty { calendarPath.removeLast() }
-            case .study: if !studyPath.isEmpty { studyPath.removeLast() }
-            case .subjects: if !subjectsPath.isEmpty { subjectsPath.removeLast() }
-            case .go: if !morePath.isEmpty { morePath.removeLast() }
-            }
-            return
-        }
-        if !detailPath.isEmpty { detailPath.removeLast(); return }
-        if let was = router.placeBefore() { screen = was }
+        stepBack()
     }
 
     // MARK: the iPad's app-wide keys (Settings › Shortcuts)
@@ -1676,7 +1709,7 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) { if !PhoneSideways.on(tall) { phoneAdd(which, path.wrappedValue).padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84)) } }
         .overlay(alignment: .bottomLeading) { phonePills(which, path.wrappedValue) }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() }.padding(.bottom, path.wrappedValue.last == .browser ? PhoneBrowser.barRoom : 0) }
     }
 
     /// The floating +: one button that opens the Capture box, on every screen with nothing of its own at the foot.
@@ -1686,7 +1719,7 @@ struct RootView: View {
         // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
         // Go's own first screen has Capture and Photo as big buttons, so no + there either
         let goRoot = which == .go && path.isEmpty
-        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .settings && path.last?.hasChat != true && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
+        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .browser && path.last != .settings && path.last?.hasChat != true && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
             // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
             // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
             Button { addFrom(which, path.last) } label: {
@@ -1719,7 +1752,8 @@ struct RootView: View {
         let recording = RecordingService.shared.active.map { !$0.filming } == true && path.last != .recordings
         let timing = showsTimer(which, path) && !PhoneSideways.on(tall)
         // (nor over the box you write in: Claude's and Messages' are down there)
-        if (recording || timing) && path.last != .claude && path.last?.hasChat != true && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+        // (nor over the Browser's bar: a page there has the whole screen)
+        if (recording || timing) && path.last != .browser && path.last != .claude && path.last?.hasChat != true && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
             VStack(alignment: .leading, spacing: 8) {
                 if recording { RecordingPill() }
                 if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -1744,7 +1778,7 @@ struct RootView: View {
         if PhoneSideways.on(tall) {
             let path = phonePath(tab)
             HStack {
-                if showsTimer(tab, path) && path.last != .claude && path.last?.hasChat != true && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+                if showsTimer(tab, path) && path.last != .browser && path.last != .claude && path.last?.hasChat != true && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
                     RunningTimerPill(short: true)
                 }
                 Spacer(minLength: 0)
