@@ -1,4 +1,4 @@
-// covers: Sources/Study/{StudyPage,StudyUnitPage,StudyUnitsList,StudyWays,StudyWeekCards,StudyParts,StudyShelf,PractiseNow}.swift, NC/{StudyUnitPlan,CardStand}.swift
+// covers: Sources/Study/{StudyPage,StudyUnitPage,StudyUnitsList,StudyWays,StudyWeekCards,StudyParts,StudyShelf,PractiseNow}.swift, NC/{StudyUnitPlan,CardStand}.swift, UITests/Support/StudyMoves.swift
 import XCTest
 
 /// A class's Study tab as redrawn on the iPhone (StudyLayoutTests' twin): a list that opens with the unit he is on, and each unit as a

@@ -1,4 +1,4 @@
-// covers: Sources/Study/{StudyPage,StudyUnitPage,StudyUnitsList,StudyWays,StudyWeekCards,StudyParts,StudyShelf,PractiseNow}.swift, NC/{StudyUnitPlan,CardStand}.swift
+// covers: Sources/Study/{StudyPage,StudyUnitPage,StudyUnitsList,StudyWays,StudyWeekCards,StudyParts,StudyShelf,PractiseNow}.swift, NC/{StudyUnitPlan,CardStand}.swift, UITests/Support/StudyMoves.swift
 import XCTest
 
 /// A class's Study tab as redrawn on the iPad (Dec 28 2026): the units beside the picked one's page, one card lit, and on a narrow iPad
