@@ -29,7 +29,7 @@ class SwipeBackTests: XCTestCase {
     }
 
     /// A slow swipe in from the left edge. `up` is how far down the window it starts (the iPad's drawer has the middle third).
-    func swipeIn(_ name: String? = nil, up: CGFloat = 0.8) {
+    func swipeIn(_ name: String? = nil, up: CGFloat = 0.8, by: CGFloat = 220) {
         let win = app.windows.firstMatch
         let from = win.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: up)).withOffset(CGVector(dx: 1, dy: 0))
         var seen: XCUIScreenshot?
@@ -37,7 +37,7 @@ class SwipeBackTests: XCTestCase {
         if name != nil {
             DispatchQueue.global().asyncAfter(deadline: .now() + 1.6) { seen = XCUIScreen.main.screenshot(); done.signal() }
         }
-        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 220, dy: 0)), withVelocity: .default, thenHoldForDuration: name == nil ? 0.1 : 2.5)
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: by, dy: 0)), withVelocity: .default, thenHoldForDuration: name == nil ? 0.1 : 2.5)
         if let name, done.wait(timeout: .now() + 10) == .success, let seen { keep(seen, name) }
         sleep(1)
     }
@@ -80,7 +80,7 @@ class SwipeBackTests: XCTestCase {
         openBoard()
         swipeIn("board")
         waitFor(el("today-bar"), "the swipe didn't go from the board to Today")
-        XCTAssertFalse(el("board-title").exists, "the board is still open")
+        XCTAssertTrue(el("board-title").waitForNonExistence(timeout: 8), "the board is still open")
         keep(XCUIScreen.main.screenshot(), "board-after")
         // and the swipe left no line on it
         openBoard()
@@ -138,7 +138,8 @@ final class SwipeBackPhoneTests: SwipeBackTests {
         tasks.tap()
         waitFor(el("tasks-bar"), "the tile didn't open Tasks")
         sleep(1)
-        swipeIn("page")
+        // (held still at the end, the system's swipe needs well over half the page, or it slides back)
+        swipeIn("page", by: 340)
         waitFor(tasks, "the swipe didn't go from Tasks to Go")
         XCTAssertTrue(tab("Go").isSelected)
         // and from Go's first screen, the tab before it
