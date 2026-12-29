@@ -50,7 +50,21 @@ struct WalletView: View {
     private var slim: Bool { Device.isPhone || size == .compact }
     private var hasPlace: Bool { model.state == .locked || model.state == .locksChanged || model.state == .open }
 
+    // in steps: one long chain can keep the Mac's compiler busy past its time (docs/ci-lessons.md)
     var body: some View {
+        over
+        .onChange(of: model.state) { was, now in changed(was, now) }
+        .onChange(of: picked) { _, now in pickedIsPass = now.flatMap { id in model.rows.first { $0.id == id } }?.kind == "pass" }
+        // gone from under his hand: removed on another device
+        .onChange(of: model.rows.map(\.id)) { _, ids in if let p = picked, !ids.isEmpty, !ids.contains(p), model.row(p) == nil { picked = nil } }
+        .onChange(of: WalletAsk.shared.item, initial: true) { _, _ in answer() }
+        .onChange(of: model.rows.count) { _, _ in answer() }
+        .task(id: Finding(words: query, state: model.state, rows: model.rows.map(\.changed))) { await find() }
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
+        .walletOnScreen()
+    }
+
+    private var page: some View {
         Group {
             if hasPlace {
                 Panes(picked: $picked, state: $panes, shape: .reading) {
@@ -69,6 +83,10 @@ struct WalletView: View {
             }
         }
         .background(Kit.page)
+    }
+
+    private var over: some View {
+        page
         .navigationTitle("Wallet")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if hasPlace && slim { bar } }
@@ -82,15 +100,6 @@ struct WalletView: View {
             }
         }
         .sheet(isPresented: Binding(get: { model.recoveryShown != nil }, set: { if !$0 { model.hideRecoveryKey() } })) { WalletKeySheet() }
-        .onChange(of: model.state) { was, now in changed(was, now) }
-        .onChange(of: picked) { _, now in pickedIsPass = now.flatMap { id in model.rows.first { $0.id == id } }?.kind == "pass" }
-        // gone from under his hand: removed on another device
-        .onChange(of: model.rows.map(\.id)) { _, ids in if let p = picked, !ids.isEmpty, !ids.contains(p), model.row(p) == nil { picked = nil } }
-        .onChange(of: WalletAsk.shared.item, initial: true) { _, _ in answer() }
-        .onChange(of: model.rows.count) { _, _ in answer() }
-        .task(id: Finding(words: query, state: model.state, rows: model.rows.map(\.changed))) { await find() }
-        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
-        .walletOnScreen()
     }
 
     private func item(_ id: String, alone: Bool, _ moved: @escaping (String?) -> Void) -> some View {

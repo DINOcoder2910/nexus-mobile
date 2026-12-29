@@ -1,4 +1,4 @@
-// covers: Sources/Wallet/WalletModel+Claude.swift, Sources/Wallet/WalletLookedSheet.swift, Sources/Claude/ClaudeConversation+Wallet.swift, Sources/Claude/ClaudeChatSession.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks+Wallet.swift, NC/WalletClaude.swift
+// covers: Sources/Wallet/WalletModel+Claude.swift, Sources/Wallet/WalletLookedSheet.swift, Sources/Claude/ClaudeConversation+Wallet.swift, Sources/Claude/ClaudeChatSession.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks+Wallet.swift, NC/WalletClaude.swift, NC/WalletFinds.swift
 import XCTest
 
 /// Claude in the Wallet (nexus docs/wallet.md) on the iPad, and on the iPhone in WalletClaudePhoneTests, with the pretend Claude and the

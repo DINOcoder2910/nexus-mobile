@@ -1,4 +1,4 @@
-// covers: Sources/Wallet/WalletReader.swift, Sources/Wallet/WalletPassCamera.swift, NC/WalletReading*.swift, NC/WalletSheetReader.swift, NC/WalletPassFile.swift, Sources/Wallet/WalletAdd*.swift, Sources/Wallet/WalletCamera.swift, Sources/Wallet/WalletBarcode.swift, Sources/Wallet/WalletModel.swift, NC/WalletForm.swift, NC/WalletShelves.swift, Sources/Common/TestHooks+Wallet.swift
+// covers: Sources/Wallet/WalletReader.swift, Sources/Wallet/WalletPassCamera.swift, NC/WalletReading*.swift, NC/WalletSheetReader.swift, NC/WalletPassFile.swift, Sources/Wallet/WalletAdd*.swift, Sources/Wallet/WalletCamera.swift, Sources/Wallet/WalletBarcode.swift, Sources/Wallet/WalletModel.swift, NC/WalletForm.swift, NC/WalletShelves.swift, NC/WalletAirports.swift, NC/WalletShapes.swift, Sources/Common/TestHooks+Wallet.swift
 import XCTest
 
 /// Adding to the Wallet and changing what is there, on the iPad and (WalletAddPhoneTests) the iPhone: a card, a pass, a password, a note

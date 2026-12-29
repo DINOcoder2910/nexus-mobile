@@ -314,6 +314,46 @@ struct CaptureSheet: View {
 
     var body: some View {
         NavigationStack {
+            page
+            .fullScreenCover(isPresented: $snapping) {
+                SnapCamera { image in
+                    snapping = false
+                    if let image { addPhoto(image) }
+                    focused = true
+                }
+                .ignoresSafeArea()
+            }
+            .task(id: title) {
+                try? await Task.sleep(for: .milliseconds(120))
+                if !Task.isCancelled && canStretch && wallet == .no { await readStretch(lineWords) }
+            }
+            .photosPicker(isPresented: $library, selection: $photoItems, maxSelectionCount: 30, matching: .images)
+            .walletCovered(toWallet)
+            .walletAsk($walletAsk) { yes in
+                if yes { keepInWallet(lineWords) } else { walletNo = title; addIt() }
+            }
+            .onChange(of: title) {
+                reparse()
+                walletProblem = nil
+                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = onAdded != nil && asTask ? "task" : nil; projPicked = false; projPick = nil }
+            }
+            .onChange(of: photoItems) {
+                let items = photoItems
+                guard !items.isEmpty else { return }
+                photoItems = []
+                fromElsewhere = true
+                Task {
+                    for item in items {
+                        if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { addPhoto(img) }
+                        else { store.problem = "Couldn't read that photo." }
+                    }
+                }
+            }
+        }
+    }
+
+    // apart from the body: with every box, sheet and onChange in one chain the Mac's compiler can run past its time (docs/ci-lessons.md)
+    private var page: some View {
             ScrollView {
                 ScrollViewReader { slide in
                 VStack(alignment: .leading, spacing: 14) {
@@ -366,41 +406,6 @@ struct CaptureSheet: View {
                 opened = true
                 if parent == nil { loadProjects() }
             }
-            .fullScreenCover(isPresented: $snapping) {
-                SnapCamera { image in
-                    snapping = false
-                    if let image { addPhoto(image) }
-                    focused = true
-                }
-                .ignoresSafeArea()
-            }
-            .task(id: title) {
-                try? await Task.sleep(for: .milliseconds(120))
-                if !Task.isCancelled && canStretch && wallet == .no { await readStretch(lineWords) }
-            }
-            .photosPicker(isPresented: $library, selection: $photoItems, maxSelectionCount: 30, matching: .images)
-            .walletCovered(toWallet)
-            .walletAsk($walletAsk) { yes in
-                if yes { keepInWallet(lineWords) } else { walletNo = title; addIt() }
-            }
-            .onChange(of: title) {
-                reparse()
-                walletProblem = nil
-                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = onAdded != nil && asTask ? "task" : nil; projPicked = false; projPick = nil }
-            }
-            .onChange(of: photoItems) {
-                let items = photoItems
-                guard !items.isEmpty else { return }
-                photoItems = []
-                fromElsewhere = true
-                Task {
-                    for item in items {
-                        if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { addPhoto(img) }
-                        else { store.problem = "Couldn't read that photo." }
-                    }
-                }
-            }
-        }
     }
 
     // MARK: the line, and what was read
