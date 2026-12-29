@@ -59,12 +59,12 @@ final class ClientsGoingTests: XCTestCase {
     func testBars() throws {
         let g = try going("""
         {"people":[{"install":"a","name":"Ada"}],"screens":{"settings/look":{"mins":4},"planner":{"mins":1200.4},"settings/sync":{"mins":5},"today":{"mins":0}},
-         "actions":{"cardGrade":2,"tick":2},"setup":{"cal":1,"guide":3,"ownThing":1}}
+         "actions":{"cardGrade":2,"boardTextSave":87,"tick":2},"setup":{"cal":1,"guide":3,"ownThing":1}}
         """)
         XCTAssertEqual(g.screens.map(\.name), ["Planner", "Settings"], "two that read the same are one, and nothing is left out")
         XCTAssertEqual(g.screens.map(\.value), ["1,200", "9"])
         XCTAssertEqual(g.screens[0].share, 1)
-        XCTAssertEqual(g.actions.map(\.name), ["Card grade", "Tasks ticked"])
+        XCTAssertEqual(g.actions.map(\.name), ["Cards reviewed", "Tasks ticked"])
         XCTAssertEqual(g.setup.map(\.name), ["Guide opened", "Calendar joined", "Own thing"])
         XCTAssertEqual(ClientGoing.grouped(1_234_567), "1,234,567")
         XCTAssertEqual(ClientGoing.bars((0..<12).map { ("n\($0)", Double($0)) }).count, 8)

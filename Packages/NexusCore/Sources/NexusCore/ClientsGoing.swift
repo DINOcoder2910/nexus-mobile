@@ -248,7 +248,7 @@ public struct ClientGoing: Equatable, Sendable {
     /// Counts by name in words; two that read the same are one.
     static func named(_ v: JSONValue?, _ words: (String) -> String, _ count: (JSONValue) -> Double = { ClientActivity.number($0) }) -> [(String, Double)] {
         var order: [String] = [], by: [String: Double] = [:]
-        for (k, n) in v?.object ?? [] {
+        for (k, n) in v?.object ?? [] where !ActivityWords.itself.contains(k) {
             let name = words(k)
             if by[name] == nil { order.append(name) }
             by[name, default: 0] += count(n)

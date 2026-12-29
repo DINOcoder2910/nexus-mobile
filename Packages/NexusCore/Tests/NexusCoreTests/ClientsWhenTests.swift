@@ -27,9 +27,9 @@ final class ClientsWhenTests: XCTestCase {
     private func told(_ times: String = "", day: String = "2026-12-23", more: String = "") throws -> JSONValue {
         try JSONValue.parse("""
         {"days":{"\(day)":{"mins":60,"times":[\(times)["16:05","16:47"],["20:10","20:20"]],"screens":{"planner":{"opens":2,"mins":20},"physics10":{"opens":1,"mins":20},"today":{"mins":10}},
-          "actions":{"tick":4,"cardGrade":9},"visits":[{"from":"20:10","to":"20:20","screen":"today"},{"from":"16:05","to":"16:10","screen":"planner","did":{"tick":1}},
+          "actions":{"tick":4,"cardGrade":9,"webKeysSet":27},"visits":[{"from":"20:10","to":"20:20","screen":"today"},{"from":"16:05","to":"16:10","screen":"planner","did":{"tick":1}},
           {"from":"16:10","to":"16:10","screen":"inbox"},{"from":"16:10","to":"16:10","screen":"today","did":null},{"from":"16:11","to":"16:11","screen":"settings/look"},
-          {"from":"16:11","to":"16:18","screen":"planner","did":{"tick":2,"cardGrade":9}},{"from":"16:19","to":"16:47","screen":"physics10"},{"from":"9","to":"16:50","screen":"x"},7]}\(more)}}
+          {"from":"16:11","to":"16:18","screen":"planner","did":{"tick":2,"cardGrade":9,"boardTextSave":4}},{"from":"16:19","to":"16:47","screen":"physics10"},{"from":"9","to":"16:50","screen":"x"},7]}\(more)}}
         """)
     }
     private func lines(_ all: [ClientActivity.Sitting]) -> [[String]] {
@@ -44,12 +44,12 @@ final class ClientsWhenTests: XCTestCase {
     func testAnOpenedDay() throws {
         let open = ClientActivity(hub: try told(), courses: [learnt], device: utc).days[0]
         XCTAssertEqual(lines(open.sittings), [
-            ["4:05 to 4:47 PM (42m)", "4:05 PM Planner 12m Card grade 9 times, 3 tasks ticked", "4:19 PM 10-hour intro to physics 28m", "> 4:20 PM Projectiles 20m",
+            ["4:05 to 4:47 PM (42m)", "4:05 PM Planner 12m 9 cards reviewed, 3 tasks ticked", "4:19 PM 10-hour intro to physics 28m", "> 4:20 PM Projectiles 20m",
              "> 4:44 PM Test 1 9 of 12", "For a moment: Inbox, Today and Settings"],
             ["8:10 to 8:20 PM (10m)", "8:10 PM Today 10m"],
             ["10:00 to 10:10 PM (10m)", "10:00 PM 10-hour intro to physics: Projectiles 10m 9 of 12 right first time"],
         ])
-        XCTAssertEqual(open.sittings[0].lines[0].spoken, "4:05 PM, Planner, 12 minutes, Card grade 9 times, 3 tasks ticked")
+        XCTAssertEqual(open.sittings[0].lines[0].spoken, "4:05 PM, Planner, 12 minutes, 9 cards reviewed, 3 tasks ticked")
         XCTAssertEqual(open.groups, [], "with a visit in every sitting the totals go")
         XCTAssertEqual(open.minutes, 62)
         let two = ClientActivity.visits(try JSONValue.parse(#"[{"from":"09:00","to":"09:00","screen":"today"},{"from":"09:01","to":"09:01","screen":"inbox"}]"#))
@@ -95,8 +95,8 @@ final class ClientsWhenTests: XCTestCase {
         XCTAssertEqual(look.places.map { "\($0.name), \($0.amount), \(Int(($0.share * 100).rounded())), \($0.days), \($0.last)" }, [
             "Planner, 50m, 100, 2 days, Yesterday", "10-hour intro to physics, 30m, 60, 1 day, Wed 23 Dec, 10:10 PM", "Today, 10m, 20, 1 day, Wed 23 Dec, 8:20 PM",
             "Inbox, under 1m, 0, 1 day, Wed 23 Dec, 4:10 PM", "Settings, under 1m, 0, 1 day, Wed 23 Dec, 4:11 PM"])
-        XCTAssertEqual(look.did.map { "\($0.name), \($0.amount), \($0.last)" }, ["Card grade, 9, Wed 23 Dec, 4:18 PM", "Tasks ticked, 5, Yesterday"])
-        XCTAssertEqual([("tick", 1), ("claudeTurn", 1), ("cardGrade", 1), ("tick", 3)].map { ActivityWords.did($0.0, $0.1) }, ["1 task ticked", "1 question to Claude", "Card grade", "3 tasks ticked"])
+        XCTAssertEqual(look.did.map { "\($0.name), \($0.amount), \($0.last)" }, ["Cards reviewed, 9, Wed 23 Dec, 4:18 PM", "Tasks ticked, 5, Yesterday"])
+        XCTAssertEqual([("tick", 1), ("claudeTurn", 1), ("cardGrade", 1), ("tick", 3)].map { ActivityWords.did($0.0, $0.1) }, ["1 task ticked", "1 question to Claude", "1 card reviewed", "3 tasks ticked"])
         XCTAssertEqual(ClientActivityLook(ClientActivity(course: learnt, device: utc), now: now, device: utc).places, [], "a course's lessons are its card")
     }
 
