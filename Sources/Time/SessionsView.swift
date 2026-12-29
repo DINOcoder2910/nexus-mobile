@@ -41,7 +41,9 @@ struct SessionsView: View {
 
     private func read() {
         let s = store.snapshot, now = Date()
-        rows = tracker.entries.map { e in
+        // (the table sorts by day and keeps this order within one: the latest first there too)
+        let latest = tracker.entries.sorted { ($0.startDate ?? .distantPast) > ($1.startDate ?? .distantPast) }
+        rows = latest.map { e in
             let place = TimeTracker.place(e, in: s)
             return SessionTable.Row(e, title: tracker.title(e, in: s), subject: s.workstreams[place] == nil ? nil : place, now: now)
         }
