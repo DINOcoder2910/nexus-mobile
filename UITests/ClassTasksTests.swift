@@ -7,8 +7,8 @@ extension XCUIApplication {
         XCTAssertTrue(goStraight(to: "nexus://subject/physics-hl", until: el("ws-menu")), "Physics HL's page didn't open")
         sleep(1)
         if !el("class-tasks-bar").exists {
-            // (the iPad's sidebar has a Tasks row of its own, left of 300)
-            let all = buttons.matching(NSPredicate(format: "label == 'Tasks'")).allElementsBoundByIndex
+            // (the tab says how many are left, "Tasks 5"; the iPad's sidebar has a Tasks row of its own, left of 300)
+            let all = buttons.matching(NSPredicate(format: "label == 'Tasks' OR label BEGINSWITH 'Tasks '")).allElementsBoundByIndex
             let part = all.first { $0.frame.minX > (pad ? 300 : 0) && $0.frame.minY > 60 && $0.frame.minY < frame.height * 0.6 }
             XCTAssertNotNil(part, "the class's page has no Tasks part")
             part?.tap()

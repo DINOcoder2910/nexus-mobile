@@ -16,7 +16,8 @@ final class ClassPagesPhoneTests: XCTestCase {
         app.launchForTables(["-NexusTestFresh", UUID().uuidString, "-NexusTestClassPages"] + more)
         let tab = app.buttons[part].firstMatch
         XCTAssertTrue(app.goStraight(to: "subject", until: tab), "the class didn't open")
-        if !tab.isHittable { app.buttons["Tasks"].firstMatch.swipeLeft() }
+        // (the Tasks tab says how many are left: "Tasks 5")
+        if !tab.isHittable { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tasks'")).firstMatch.swipeLeft() }
         tab.tap()
         let sign = app.el(part == "Files" ? "class-file-Mock paper.pdf" : "page-Titration notes")
         XCTAssertTrue(sign.waitForExistence(timeout: 20), "\(part) has no tiles")

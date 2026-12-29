@@ -62,8 +62,8 @@ struct TimeGoals: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        // (a ScrollView is as wide as what it holds, and this one holds nothing until its width is known)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // (a ScrollView is as wide as what it holds: nothing until its width is known, then never less than it was, so the least is said too)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .refreshable { store.reload() }
         .task(id: store.snapshot.loadedAt) { await readExams() }
@@ -266,6 +266,8 @@ private struct HoursBox: View {
             .autocorrectionDisabled()
             .submitLabel(.done)
             .focused($typing)
+            // (the field alone takes a press, and the kit's edge round it is a third of a box this small)
+            .simultaneousGesture(TapGesture().onEnded { typing = true })
             .onSubmit { typing = false }
             .onChange(of: typing) { _, on in if !on { keep() } }
             .onChange(of: minutes, initial: true) { if !typing { text = said } }
