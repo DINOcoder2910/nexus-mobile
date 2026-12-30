@@ -253,6 +253,8 @@ enum Screen: Hashable, Codable {
     case bankTest(String, String)
     /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
     case courses
+    /// Courses › From Canvas: Canvas's assignments as tasks (Sources/Study/CanvasFeed.swift), a page of the path as Courses is (Dec 27 2026)
+    case canvas
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
     case exams
     /// A page Exams opened: a subject's cram, mastery or mistakes, or All papers with no subject (ExamGoPage), a page of the path as those above
@@ -1332,7 +1334,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .examPage, .brainHub, .brainTopic, .brainMap, .brainList, .book: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .canvas, .examPage, .brainHub, .brainTopic, .brainMap, .brainList, .book: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1382,6 +1384,7 @@ struct RootView: View {
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
         case .examPage(let id, let page): return (store.workstream(id).map { "\($0.name)'s \(page)" } ?? "All papers (every question bank's papers)")
+        case .canvas: return "From Canvas (Canvas's assignments as tasks: study/canvas.yaml)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
@@ -1604,6 +1607,7 @@ struct RootView: View {
             case .bankTest(let id, let key): MathsPrepPaperView(workstreamId: id, paper: key)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
+            case .canvas: CanvasFeedView()
             case .exams: ExamsView()
             case .examPage(let id, let page): ExamGoPage(to: page == "papers" ? .papers : .tool(id, page))
             case .habits: HabitsView(go: go)

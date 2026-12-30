@@ -493,7 +493,7 @@ extension GoAnywherePadTests {
         XCTAssertTrue(hit.waitForExistence(timeout: 8), "“smart home” doesn't find the feature")
         shot("feature-by-name")
         pick("go-feature", "the Smart home feature")
-        XCTAssertTrue(app.descendants(matching: .any)["feat-card"].firstMatch.waitForExistence(timeout: 8), "Features didn't open on its card")
+        XCTAssertTrue(app.descendants(matching: .any)["feat-what"].firstMatch.waitForExistence(timeout: 8), "Features didn't open on its card")
         shot("feature-by-name-opened")
     }
 }

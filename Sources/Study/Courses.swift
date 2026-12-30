@@ -16,6 +16,8 @@ struct CoursesView: View {
     @Environment(\.horizontalSizeClass) private var across
     /// the courses whose description is open (the iPhone's rows)
     @State private var told: Set<String> = []
+    /// From Canvas as it stands; nil while it is read, and on a core from before it
+    @State private var canvas: CanvasPage?
 
     var body: some View {
         page
@@ -43,6 +45,7 @@ struct CoursesView: View {
                     VStack(alignment: .leading, spacing: 10) { about }.padding(.horizontal, 18).padding(.bottom, 12)
                 }
                 .padding(.horizontal, -phoneEdge)
+                if let canvas, StudyLibrary.shared.canWrite(store) || canvas.on { CanvasFeedRow(page: canvas).frame(minHeight: 48) }
                 if let failed { ProblemNote(what: failed) }
                 if data == nil && failed == nil { LoadingNote(what: "Reading your courses") }
                 ForEach(tracks, id: \.id) { t in
@@ -85,6 +88,7 @@ struct CoursesView: View {
 
     private var cards: some View {
         List {
+            if let canvas, StudyLibrary.shared.canWrite(store) || canvas.on { Section { CanvasFeedRow(page: canvas) } }
             Section {
                 about
             }
@@ -208,6 +212,7 @@ struct CoursesView: View {
         case .success(let v): data = v; failed = nil
         case .failure(let e): failed = (e as? SharedBackend.Failure)?.description ?? e.localizedDescription
         }
+        if case .success(let v) = await ChemP1.call("canvasTasks", [], folder: store.folder) { canvas = CanvasPage(v) }
     }
 
     private func start(_ c: Course) async {

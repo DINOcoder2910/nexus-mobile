@@ -75,6 +75,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDueFromOthers") { dueFromOthers(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSecond") { secondScreen(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestHandIn") { handInBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
         // (a session joined in the test before still runs, and the study room would count this device in)
@@ -95,6 +96,8 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestCanvas") { canvas(store, on: true); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoCanvas") { canvas(store, on: false); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         if pdfAppCheck { pdfApp(store); return }
         if pdfCardsCheck { pdfCards(store); return }

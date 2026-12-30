@@ -832,6 +832,10 @@
       "label": "Study Course"
      },
      {
+      "to": "screen/canvas",
+      "label": ""
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -1249,6 +1253,12 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/HandInSheet",
+      "label": "Hand In"
+     }
+    ],
     "from": [
      "screen/subject"
     ],
@@ -1479,12 +1489,20 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/PageAlertSheet",
+      "label": "Page Alert"
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/PageAlertHistory",
+      "label": "Page Alert History"
      }
     ],
     "from": [
@@ -1740,6 +1758,10 @@
      {
       "to": "screen/calendar",
       "label": ""
+     },
+     {
+      "to": "page/HandInSheet",
+      "label": "Hand In"
      },
      {
       "to": "screen/notebook",
@@ -2726,6 +2748,10 @@
      {
       "to": "screen/studyPage",
       "label": "Study"
+     },
+     {
+      "to": "screen/canvas",
+      "label": ""
      }
     ],
     "from": [
@@ -2735,6 +2761,25 @@
      "Sources/Study/Courses.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/canvas",
+    "label": "From Canvas",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "From Canvas"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/CanvasFeed.swift"
+    ]
    },
    {
     "id": "screen/exams",
@@ -5841,6 +5886,25 @@
     ]
    },
    {
+    "id": "page/HandInSheet",
+    "label": "Hand In (over A notebook)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Hand In"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/notebook",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Boards/HandInSheet.swift"
+    ]
+   },
+   {
     "id": "page/FiltersSheet",
     "label": "Filters (over Applications)",
     "group": "Opened over a page",
@@ -5970,6 +6034,48 @@
     ],
     "files": [
      "Sources/Mail/FileAsSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PageAlertSheet",
+    "label": "Page Alert (over Browser)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Browser",
+     "Page Alert"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PagePartPicker",
+      "label": "Page Part Picker"
+     }
+    ],
+    "from": [
+     "screen/browser"
+    ],
+    "files": [
+     "Sources/Web/PageAlertSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PageAlertHistory",
+    "label": "Page Alert History (over Browser)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Browser",
+     "Page Alert History"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/browser"
+    ],
+    "files": [
+     "Sources/Web/PageAlertRows.swift"
     ]
    },
    {
@@ -8190,6 +8296,25 @@
     ]
    },
    {
+    "id": "page/PagePartPicker",
+    "label": "Page Alert (over Browser) › Page Part Picker",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Browser",
+     "Page Alert",
+     "Page Part Picker"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/PageAlertSheet"
+    ],
+    "files": [
+     "Sources/Web/PageAlertSheet.swift"
+    ]
+   },
+   {
     "id": "page/PracticePaperSheet",
     "label": "Practice Paper (over Test Maker (over A class))",
     "group": "Opened over a page",
@@ -9181,6 +9306,10 @@
       "label": "Study Course"
      },
      {
+      "to": "screen/canvas",
+      "label": ""
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -9603,6 +9732,12 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/HandInSheet",
+      "label": "Hand In"
+     }
+    ],
     "from": [
      "screen/subject"
     ],
@@ -9840,12 +9975,20 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/PageAlertSheet",
+      "label": "Page Alert"
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/PageAlertHistory",
+      "label": "Page Alert History"
      }
     ],
     "from": [
@@ -10105,6 +10248,10 @@
      {
       "to": "screen/calendar",
       "label": ""
+     },
+     {
+      "to": "page/HandInSheet",
+      "label": "Hand In"
      },
      {
       "to": "screen/notebook",
@@ -11091,6 +11238,10 @@
      {
       "to": "screen/studyPage",
       "label": "Study"
+     },
+     {
+      "to": "screen/canvas",
+      "label": ""
      }
     ],
     "from": [
@@ -11100,6 +11251,25 @@
      "Sources/Study/Courses.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/canvas",
+    "label": "From Canvas",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "From Canvas"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/CanvasFeed.swift"
+    ]
    },
    {
     "id": "screen/exams",
@@ -14247,6 +14417,26 @@
     ]
    },
    {
+    "id": "page/HandInSheet",
+    "label": "Hand In (over A notebook)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Hand In"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/notebook",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Boards/HandInSheet.swift"
+    ]
+   },
+   {
     "id": "page/FiltersSheet",
     "label": "Filters (over Applications)",
     "group": "Opened over a page",
@@ -14382,6 +14572,50 @@
     ],
     "files": [
      "Sources/Mail/FileAsSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PageAlertSheet",
+    "label": "Page Alert (over Browser)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Browser",
+     "Page Alert"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PagePartPicker",
+      "label": "Page Part Picker"
+     }
+    ],
+    "from": [
+     "screen/browser"
+    ],
+    "files": [
+     "Sources/Web/PageAlertSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PageAlertHistory",
+    "label": "Page Alert History (over Browser)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Browser",
+     "Page Alert History"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/browser"
+    ],
+    "files": [
+     "Sources/Web/PageAlertRows.swift"
     ]
    },
    {
@@ -16635,6 +16869,26 @@
     ],
     "files": [
      "Sources/Mail/MailPeople.swift"
+    ]
+   },
+   {
+    "id": "page/PagePartPicker",
+    "label": "Page Alert (over Browser) › Page Part Picker",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Browser",
+     "Page Alert",
+     "Page Part Picker"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/PageAlertSheet"
+    ],
+    "files": [
+     "Sources/Web/PageAlertSheet.swift"
     ]
    },
    {
