@@ -13,6 +13,7 @@ struct StudyHome: View {
             if Device.isPhone && size == .compact { onPhone } else { list }
         }
         .navigationTitle("Study")
+        .navigationBarTitleDisplayMode(Device.isPhonePage(size) ? .inline : .automatic)
         .refreshable { lib.load(store) }
         .studyRefresh(store)
         // back from a board opened at a question (Write on it): on the iPad the board took the detail column, so the pages under
