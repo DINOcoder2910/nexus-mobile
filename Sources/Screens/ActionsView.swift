@@ -72,7 +72,7 @@ struct ActionsView: View {
             ForEach(days(list)) { day in
                 if phone {
                     FoldHead(day.id, count: "\(day.rows.count)", held: folds(day.id)).flatRow(true, line: false)
-                    if folds(day.id).wrappedValue { ForEach(day.rows) { row($0).flatRow(true) } }
+                    if folds(day.id).wrappedValue { ForEach(day.rows) { row($0).flatRow(true, top: 7, bottom: 7) } }
                 } else {
                     Section(day.id) { ForEach(day.rows) { row($0) } }
                 }

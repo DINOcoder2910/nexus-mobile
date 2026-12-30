@@ -61,9 +61,18 @@ extension View {
     @ViewBuilder
     func plainPhoneBar(_ phone: Bool) -> some View {
         if phone {
-            toolbarBackground(Kit.page, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+            toolbarBackground(Kit.page, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).barKeepsTheme()
         } else {
             self
         }
     }
+
+    /// For a bar that has the page's colour over something dark (a sky, Time's dial): iOS looks at what goes under it and turns its name
+    /// and buttons white, in light mode too, where nobody can read them then.
+    func barKeepsTheme() -> some View { modifier(BarKeepsTheme()) }
+}
+
+private struct BarKeepsTheme: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View { content.toolbarColorScheme(Device.isPhone ? scheme : nil, for: .navigationBar) }
 }

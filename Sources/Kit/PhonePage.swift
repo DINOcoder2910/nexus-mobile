@@ -171,8 +171,7 @@ struct PhoneFold<Trail: View, Content: View>: View {
             Button { withAnimation(.snappy(duration: 0.25)) { toggle() } } label: {
                 HStack(spacing: 8) {
                     if let tint { RoundedRectangle(cornerRadius: 3).fill(tint).frame(width: 10, height: 10) }
-                    Text(title).font(.nx(.headline, .semibold)).foregroundStyle(ink).lineLimit(1)
-                    if let count { Text(count).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1).layoutPriority(-1) }
+                    words
                     Spacer(minLength: 8)
                     if Trail.self == EmptyView.self { FoldChevron(open: open) }
                 }
@@ -197,6 +196,23 @@ struct PhoneFold<Trail: View, Content: View>: View {
             }
         }
         if open { content() }
+    }
+
+    /// The name and the quiet word after it. Beside buttons that word goes when it has no room: "playi…" says nothing.
+    @ViewBuilder private var words: some View {
+        if Trail.self == EmptyView.self {
+            name
+            note.layoutPriority(-1)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { name; note }
+                name
+            }
+        }
+    }
+    private var name: some View { Text(title).font(.nx(.headline, .semibold)).foregroundStyle(ink).lineLimit(1) }
+    @ViewBuilder private var note: some View {
+        if let count { Text(count).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1) }
     }
 }
 

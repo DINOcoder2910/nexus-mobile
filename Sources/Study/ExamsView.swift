@@ -78,6 +78,7 @@ private struct ExamsScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Exams")
         .navigationBarTitleDisplayMode(.inline)
+        .barKeepsTheme()
         .phoneName("Exams")
         .toolbar { bar(page) }
         .task(id: store.snapshot.loadedAt) { await model.load(store) }

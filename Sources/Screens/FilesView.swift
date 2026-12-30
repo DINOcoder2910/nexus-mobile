@@ -58,7 +58,7 @@ struct FilesView: View {
                         if e.canChange { Button(role: .destructive) { deleting = e } label: { Label("Delete", systemImage: "trash") } }
                     }
                     .accessibilityIdentifier("file-\(e.name)")
-                    .flatRow(phone)
+                    .flatRow(phone, top: 7, bottom: 7)
             }
         }
         .flatOnPhone(phone, grouped: true)

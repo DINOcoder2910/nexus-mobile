@@ -12,7 +12,7 @@ final class HomeLayoutPhoneTests: XCTestCase {
     }
 
     private func open(_ more: [String] = []) {
-        app.launchForTables(HomeLayout.arguments + more)
+        app.launchForTables(HomeLayout.arguments + ["-NexusTestFresh", UUID().uuidString] + more)
         XCTAssertTrue(app.goStraight(to: "home", until: app.el("home-sky")), "Home didn't open")
         sleep(2)
     }
@@ -29,7 +29,8 @@ final class HomeLayoutPhoneTests: XCTestCase {
         // Plan the week, which has no room beside the others
         app.buttons["home-more"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Plan the week"].firstMatch.waitForExistence(timeout: 5), "More has no Plan the week")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        // (beside the name in the bar: lower down the tap that closes the menu shut "Needs you", whose heading stands there now)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)).tap()
         XCTAssertTrue(app.buttons["Plan the week"].firstMatch.waitForNonExistence(timeout: 5))
 
         XCTAssertTrue(app.openNeed("confirm", until: app.el("home-radar")), "the row doesn't open its list")

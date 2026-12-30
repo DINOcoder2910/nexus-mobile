@@ -504,6 +504,7 @@ extension View {
   nonisolated public func toolbar(_ v: Visibility, for: ToolbarPlacement...) -> some View { M2() }
   nonisolated public func toolbarBackground(_ v: Visibility, for: ToolbarPlacement...) -> some View { M2() }
   nonisolated public func toolbarBackground<S: ShapeStyle>(_ v: S, for: ToolbarPlacement...) -> some View { M2() }
+  nonisolated public func toolbarColorScheme(_ s: ColorScheme?, for: ToolbarPlacement...) -> some View { M2() }
   nonisolated public func sheet<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> some View { M2() }
   nonisolated public func sheet<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { M2() }
   nonisolated public func fullScreenCover<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> some View { M2() }

@@ -54,6 +54,7 @@ struct ApplicationsView: View {
         .searchable(text: $find, prompt: tab == "schools" ? "Find a school" : tab == "essays" ? "Find a school or a prompt" : "Find a school or a city")
         .navigationTitle("Applications")
         .navigationBarTitleDisplayMode(.inline)
+        .barKeepsTheme()
         .phoneName("Applications")
         .toolbar { bar(page) }
         .sheet(isPresented: $adding) { AddSchoolSheet { id in after { show(.school(id)) } } }

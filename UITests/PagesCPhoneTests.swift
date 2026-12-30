@@ -74,8 +74,8 @@ final class PagesCPhoneTests: XCTestCase {
         named("Files")
         high(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'file-'")).firstMatch)
         shot("files-dark")
-        app.el("file-notebooks").tap()
-        named("notebooks")
+        app.el("file-projects").tap()
+        named("projects")
         shot("files-folder-dark")
 
         go("history", until: "actions-show")

@@ -80,6 +80,7 @@ struct PrinterScreen: View {
         .accessibilityIdentifier("printer-page")
         .navigationTitle("3D printer")
         .navigationBarTitleDisplayMode(phone ? .inline : .automatic)
+        .background(phone ? Kit.page : .clear)
         .phoneName("3D printer", taken: 24)
         .task(id: store.snapshot.loadedAt) { read() }
         .task {
@@ -129,6 +130,7 @@ struct PrinterLive: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @Environment(\.horizontalSizeClass) private var across
+    @Environment(\.dynamicTypeSize) private var type
     @State private var camera = PrinterCamera()
     @State private var watching = false
     /// he hid it: it doesn't come on by itself again
@@ -317,7 +319,12 @@ struct PrinterLive: View {
     private func facts(_ n: Printer.Now) -> some View {
         ViewThatFits {
             HStack(alignment: .top, spacing: 24) { factItems(n) }
-            VStack(alignment: .leading, spacing: 10) { factItems(n) }
+            if Device.isPhonePage(across) && !type.isAccessibilitySize {
+                // three beside each other, two rows
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: 3), alignment: .leading, spacing: 10) { factItems(n) }
+            } else {
+                VStack(alignment: .leading, spacing: 10) { factItems(n) }
+            }
         }
     }
     private static func temp(_ v: Double?, _ to: Double?) -> String {

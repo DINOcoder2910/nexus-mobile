@@ -40,6 +40,7 @@ struct TimeView: View {
             }
             .navigationTitle("Time")
             .navigationBarTitleDisplayMode(.inline)
+            .barKeepsTheme()
             .phoneName("Time", taken: TimeTracker.shared.current != nil || !quiet.id.isEmpty ? 160 : 112)
             .toolbar { bar }
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
