@@ -29,6 +29,10 @@ struct ActionsView: View {
 
     /// the kind to show first (Settings › Claude's What Claude did opens on Claude)
     var start: Show = .all
+    @Environment(\.horizontalSizeClass) private var across
+    /// the iPhone's days, kept as he left them
+    private let folds = PhoneFolds("history")
+    @State private var about = false
     @State private var items: [Item]?
     @State private var total = 0
     @State private var limit = 100
@@ -36,34 +40,66 @@ struct ActionsView: View {
     @State private var busy = false
     @State private var note: String?
 
+    private var phone: Bool { Device.isPhonePage(across) }
+    private static let explains = "What you did on any device, what Claude did, and each Nexus update. Undo puts back just that one change; if you changed the same thing again since, it says so and leaves it."
+
     var body: some View {
         let showing = Binding(get: { show ?? start }, set: { show = $0 })
         let list = rows(showing.wrappedValue)
-        List {
-            Section {
-                Picker("Show", selection: showing) { ForEach(Show.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("actions-show")
-            } footer: {
-                Text("What you did on any device, what Claude did, and each Nexus update. Undo puts back just that one change; if you changed the same thing again since, it says so and leaves it.")
+        List(plain: phone) {
+            if phone {
+                PhoneSwitch(items: Show.allCases.map { PhoneSwitch<Show>.Item(value: $0, title: $0.rawValue, id: "actions-show-\($0)") }, selection: showing, id: "actions-show")
+                    .flatRow(true, line: false, top: 0, bottom: 0, edge: 0)
+            } else {
+                Section {
+                    Picker("Show", selection: showing) { ForEach(Show.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("actions-show")
+                } footer: {
+                    Text(Self.explains)
+                }
             }
-            if let note { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
+            if let note { Text(note).font(.nx(.callout)).foregroundStyle(.secondary).flatRow(phone, line: false) }
             if items == nil {
-                LoadingNote(what: "Reading what changed")
+                LoadingNote(what: "Reading what changed").flatRow(phone, line: false)
             } else if list.isEmpty {
                 Text(showing.wrappedValue == .nexus ? "No Nexus updates in the last \(WhatsNew.days) days."
                      : "Nothing yet. When you tick a task, mark a question Done or Hard, or log a habit, or a Claude changes something, it shows here with Undo.")
                     .font(.nx(.callout)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("actions-none")
+                    .flatRow(phone, line: false)
             }
             ForEach(days(list)) { day in
-                Section(day.id) { ForEach(day.rows) { row($0) } }
+                if phone {
+                    FoldHead(day.id, count: "\(day.rows.count)", held: folds(day.id)).flatRow(true, line: false)
+                    if folds(day.id).wrappedValue { ForEach(day.rows) { row($0).flatRow(true) } }
+                } else {
+                    Section(day.id) { ForEach(day.rows) { row($0) } }
+                }
             }
             if total > (items?.count ?? 0) && showing.wrappedValue != .nexus {
-                Button("Show more") { limit += 200; Task { await load() } }.accessibilityIdentifier("actions-more")
+                Button("Show more") { limit += 200; Task { await load() } }.accessibilityIdentifier("actions-more").flatRow(phone, line: false)
             }
         }
+        .flatOnPhone(phone)
         .navigationTitle("History")
+        .navigationBarTitleDisplayMode(phone ? .inline : .automatic)
+        .phoneName("History", taken: 60)
+        .toolbar {
+            if phone {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { about = true } label: { Image(systemName: "info.circle") }
+                        .accessibilityLabel("About History")
+                        .accessibilityIdentifier("history-about")
+                        .popover(isPresented: $about) {
+                            Text(Self.explains).font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(width: 280, alignment: .leading).padding(16)
+                                .presentationCompactAdaptation(.popover)
+                        }
+                }
+            }
+        }
         .task(id: store.snapshot.loadedAt) { await load() }
     }
 
@@ -172,6 +208,14 @@ struct ActionsView: View {
                 .accessibilityIdentifier("history-update-open")
         } else if r.undone {
             Text("Undone").font(.nx(.caption)).foregroundStyle(.secondary)
+        } else if r.canUndo && phone {
+            Button { Task { await undo(r) } } label: {
+                Text("Undo").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
+                    .padding(.leading, 10).frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .disabled(busy || store.snapshot.readOnlyReason != nil)
+            .accessibilityIdentifier("action-undo-\(r.id)")
         } else if r.canUndo {
             Button { Task { await undo(r) } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
                 .softButton().controlSize(.small)

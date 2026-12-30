@@ -239,7 +239,7 @@ struct SubjectPage: View {
         case .notebooks: if isClass(w) { ClassNotebooks(workstream: w, notebooks: notebooks, actions: actions) } else { notebooksTab(w) }
         case .study: StudyPage(workstreamId: w.id, inPage: true)
         case .grades: GradesView(workstreamId: w.id)
-        case .files: if isClass(w) { ClassFiles(workstream: w, go: go) } else { FilesView(path: w.folder, go: go) }
+        case .files: if isClass(w) { ClassFiles(workstream: w, go: go) } else { FilesView(path: w.folder, go: go, inPage: true) }
         }
     }
 
