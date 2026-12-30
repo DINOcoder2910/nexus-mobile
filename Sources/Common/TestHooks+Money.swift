@@ -26,9 +26,10 @@ extension TestHooks {
             "id: telescope, title: Rent out a telescope",
             "id: resale, title: Book resale, tier: watch, state: cut, touched: \(d(-40))",
         ]
-        let yaml = "reviewed: \(store.today)\nstreams:\n" + streams.map { "  - { \($0) }\n" }.joined()
+        let yaml = "reviewed: \(store.today)\nstreams:\n" + (streams + emailedStreams(store)).map { "  - { \($0) }\n" }.joined()
         try? FolderAccess.write(store.folder.appendingPathComponent("projects/money-ideas/streams.yaml"), yaml)
         tried(store)
+        emailed(store)
         // two ventures of his own and what they brought in so far (Money in)
         let ventures: [(String, String, String)] = [("small-web-tools", "Small web tools", "tools"), ("study-packs", "Study packs", "packs")]
         try? FolderAccess.write(store.folder.appendingPathComponent("income/group.yaml"), "label: Side income\nkind: income\n")
@@ -44,6 +45,41 @@ extension TestHooks {
             """)
         SharedBackend.shared.changed(nil)
         store.reload()
+    }
+
+    /// a made-up file of emails for What works (MoneyTests.testWithTried): NexusCore's Fixtures/money-emails.json
+    private static var emails: String? { ProcessInfo.processInfo.environment["NEXUS_TEST_MONEY_EMAILS"].flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } }
+
+    /// the two streams those emails belong to
+    private static func emailedStreams(_ store: NexusStore) -> [String] {
+        guard emails != nil else { return [] }
+        func d(_ n: Int) -> String { Days.add(store.today, n) }
+        return [
+            "id: 3d-product-pages-for-machine, title: 3D product pages for machine makers, tier: go, rank: 6, who: you, next: Send the last email of the price test, mins: 10, worth: 5000, touched: \(d(-1)), note: A machine people can take apart on the maker's own page, kill: twenty emails and no good reply, think: The one good reply came from a small maker. Worth ten more emails before deciding; the price is still a guess., thought: \(d(-1))",
+            "id: festival-games-for-sweet-and, title: Festival games for sweet shops, tier: check, rank: 4, who: claude, next: Finish the kite game, worth: 2500, touched: \(d(-2)), think: Shops buy late, thought: \(d(-2))",
+        ]
+    }
+
+    /// those emails instead of the two small ones, moved so that their Dec 11 2026 is today, and what else happened on one of the streams
+    private static func emailed(_ store: NexusStore) {
+        guard var moved = emails else { return }
+        func d(_ n: Int) -> String { Days.add(store.today, n) }
+        // by way of a mark, so a day moved is never moved again
+        let days = (1...31).map { String(format: "2026-12-%02d", $0) }
+        for day in days { moved = moved.replacingOccurrences(of: day, with: "@\(Days.between("2026-12-11", day))@") }
+        for day in days {
+            let n = Days.between("2026-12-11", day)
+            moved = moved.replacingOccurrences(of: "@\(n)@", with: d(n))
+        }
+        let dir = store.folder.appendingPathComponent("projects/money-ideas"), log = dir.appendingPathComponent("tried.yaml")
+        try? FolderAccess.write(dir.appendingPathComponent("emails.json"), moved)
+        let was = (try? String(contentsOf: log, encoding: .utf8)) ?? "entries:\n"
+        try? FolderAccess.write(log, was + """
+              - {id: t1, stream: 3d-product-pages-for-machine, day: \(d(-6)), kind: made, text: Built the chuck sample people can take apart., link: "https://sample.example/chuck"}
+              - {id: t2, stream: 3d-product-pages-for-machine, day: \(d(-3)), kind: talk, text: Rang to ask if it works on a phone., with: Northvice Tools, from: them}
+              - {id: t3, stream: 3d-product-pages-for-machine, day: \(d(-2)), kind: result, text: The sample opens in two seconds on an old tablet.}
+
+            """)
     }
 
     /// what is made, written and sent for two of them
