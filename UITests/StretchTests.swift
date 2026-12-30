@@ -80,10 +80,13 @@ class StretchTests: XCTestCase {
 
     // MARK: the days as the app says them
 
+    /// (its day starts at 4 in the morning: a run past midnight is still on the day before)
+    let now = Date().addingTimeInterval(-4 * 3600)
+
     /// "25 Dec": the day `n` days from today.
     func day(_ n: Int) -> String {
         let c = Calendar(identifier: .gregorian)
-        let d = c.date(byAdding: .day, value: n, to: Date()) ?? Date()
+        let d = c.date(byAdding: .day, value: n, to: now) ?? now
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "d MMM"
@@ -93,7 +96,7 @@ class StretchTests: XCTestCase {
     /// The end of the week of the day `n` days from today, or the week after's when that day is a Sunday.
     func weekEnd(_ n: Int) -> Int {
         let c = Calendar(identifier: .gregorian)
-        let d = c.date(byAdding: .day, value: n, to: Date()) ?? Date()
+        let d = c.date(byAdding: .day, value: n, to: now) ?? now
         let sinceSunday: Int = c.component(.weekday, from: d) - 1
         return sinceSunday == 0 ? n + 6 : n + 7 - sinceSunday
     }
@@ -141,6 +144,9 @@ class StretchTests: XCTestCase {
         go("Planner")
         XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
         if el("show-all").exists { el("show-all").tap(); sleep(1) }
+        // (on the iPad the open bank stands over the last days, and a press on them ticks its task)
+        if !phone && el("bank").exists { el("bank-toggle").tap(); sleep(1) }
+        defer { if !phone && !el("bank").exists { el("bank-toggle").tap() } }
         span("Week")
         see(name("Math IA", -1, 3), "the Planner doesn't show the bar that began yesterday")
         see(name("Physics IA", 2, 9), "the Planner doesn't show the bar that runs past the week")

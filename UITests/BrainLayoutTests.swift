@@ -40,7 +40,9 @@ final class BrainLayoutTests: XCTestCase {
         waitForMap()
         let list = app.el("brain.home").frame, night = map.frame
         XCTAssertLessThanOrEqual(list.maxX, night.minX + 2, "the map lies over the list")
-        XCTAssertGreaterThan(night.width, list.width, "the map isn't the bigger half")
+        // (the list goes on under the sidebar: what shows of it starts where its own bar does)
+        let shows = list.maxX - max(list.minX, app.segmentedControls["brain.show"].firstMatch.frame.minX)
+        XCTAssertGreaterThan(night.width, shows, "the map isn't the bigger half")
         sleep(1)
         tableShot("brain-pad-normal-dark")
         // the list: a topic in it turns the left half, and the map stands on it

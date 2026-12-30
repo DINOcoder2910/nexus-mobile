@@ -13,6 +13,8 @@ struct RecordingLine: View {
     let tint: Color
     /// the iPhone's, staying at the top: play at the wave's left, the rest in one line under it
     var small = false
+    /// it stays at the top while the page scrolls under it
+    var stays = false
     /// what to say when there is nothing to play
     var quiet: String
     /// a mark's picture, by its file in the recording's folder
@@ -220,7 +222,7 @@ struct RecordingLine: View {
             VStack(alignment: .leading, spacing: 0) {
                 Divider().overlay(tint.opacity(0.3))
                 HStack(alignment: .top, spacing: 0) {
-                    if small && open.count > 1 {
+                    if stays && open.count > 1 {
                         // (the line stays at the top there: several things in one pin scroll in their own part, or no page is left under it)
                         ScrollView { cardRows(open) }.frame(height: 236)
                     } else {
@@ -273,7 +275,7 @@ struct RecordingLine: View {
                 }
                 if let inWords {
                     Button("In the words") {
-                        if small { picked = [] } // (the words come up right under the line)
+                        if stays { picked = [] } // (the words come up right under the line)
                         inWords(m.at)
                     }
                         .font(.nx(.footnote, .semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)

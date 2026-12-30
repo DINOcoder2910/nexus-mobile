@@ -113,7 +113,7 @@ class RecordingsTests: XCTestCase {
         shot("rec-line-pin")
         app.buttons["rec-mark-words"].firstMatch.tap()
         XCTAssertTrue(app.buttons["rec-para"].firstMatch.waitForExistence(timeout: 5), "the words didn't show")
-        if phone { XCTAssertFalse(close.exists, "the pin's card stands over the words") }
+        XCTAssertFalse(close.exists, "the pin's card stands over the words")
         sleep(1)
         shot("rec-line-words")
         back()

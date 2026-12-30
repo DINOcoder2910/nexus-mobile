@@ -70,7 +70,9 @@ struct PayingSheet: View {
             }
             HStack(spacing: 8) {
                 Text("Price")
-                TextField("Not known", text: $form.amount).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().accessibilityIdentifier("paying-amount")
+                TextField("Not known", text: $form.amount).keyboardType(Device.isPhone ? .decimalPad : .numbersAndPunctuation)
+                    // (the iPad's number pad is a bubble, and the first press outside it, on Save, only puts it away)
+                    .multilineTextAlignment(.trailing).monospacedDigit().accessibilityIdentifier("paying-amount")
                 Picker("Currency", selection: $form.currency) { ForEach(currencies, id: \.self) { Text($0).tag($0) } }
                     .pickerStyle(.menu).labelsHidden().fixedSize().accessibilityIdentifier("paying-currency")
             }

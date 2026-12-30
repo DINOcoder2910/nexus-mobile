@@ -305,6 +305,8 @@ class PlannerLookTests: XCTestCase {
         openPlanner(dark: false)
         let toggle = el("bank-toggle")
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no Task bank button")
+        // (it stays as the test before left it)
+        if !phone && !el("bank").exists { toggle.tap(); XCTAssertTrue(el("bank").waitForExistence(timeout: 5), "the bank didn't open") }
         let noDate = el("bank-filter-No date"), all = el("bank-filter-All")
         var tries = 0
         while !(all.exists && all.isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }

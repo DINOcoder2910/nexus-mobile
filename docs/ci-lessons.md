@@ -6,6 +6,15 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- The same run, Mac 2 (Dec 30, past midnight), the iPad: 10 of 139 tests failed twice. In the app:
+  (1) PayingPadTests testAddByHand and testOneRow, **a real fault**, seen: `.decimalPad` on the iPad is a bubble, and the first press outside it only puts it away, so Save did nothing. In a form with Save, the iPad gets `.numbersAndPunctuation`.
+  (2) RecordingsTests testSameMeeting, **a real fault**, seen: after Join into one the page beside the list went to the newest recording, because the joined one had gone from the list. The list picks the one it was joined into.
+  (3) RecordingsTests testLine: (1) of Mac 4 below, on the iPad too. ClaudeDayTests testTheOpenDraft: (3) below.
+  In the tests:
+  (4) StretchTests ×2: it counted days from the calendar's date at 00:55, but the app's day starts at 4. And its press on the sixth day hit the open bank, which stands over the last days. Days in a test start at 4 too.
+  (5) BrainLayoutTests testListMapAndATopic: a column's frame goes on under the sidebar, so its width isn't what shows of it.
+  (6) RoundsPadTests testRecordingsFindWhatWasSaid: iOS keeps a search field behind a glass ("Search") where the bar is full.
+  (7) PlannerLookTests testBankFiltersAndHides: an earlier test had left the bank closed.
 - Run 52594341165 (Dec 29), batch four, Mac 4: 10 of the iPhone's tests failed twice. In the app:
   (1) RecordingsPhoneTests testLine, **a real fault**, seen: a pin that holds three things opened a card as tall as the page, in the part that stays at the top, so "In the words" had no room for the words. The card scrolls in 236 points there, and "In the words" closes it.
   (2) PlannerLookPhoneTests testTheWeeksShape "the first card starts at 660" (655 allowed): Even out had a line of its own under a sum of two lines. It stands beside the sum now, as "Even out".

@@ -77,7 +77,11 @@ struct RecordingsView: View {
                 .onAppear { away = false }
                 .onDisappear { kept = Recordings.list(store.folder); away = true }
         } side: { o in
-            RecordingPage(path: o.path, startAt: o.at, beside: true, close: beside && shape == .reading ? nil : { opened = nil })
+            RecordingPage(path: o.path, startAt: o.at, beside: true, close: beside && shape == .reading ? nil : { opened = nil }) { lead in
+                // joined into another: that one is picked now, or this one going from the list would pick the newest
+                byItself = false
+                opened = Opened(path: lead)
+            }
         }
     }
 
@@ -202,7 +206,7 @@ struct RecordingsView: View {
             C("status", "Where it stands", .choice, options: states, width: 150) { .text($0.at) },
             C("kind", "Kind", .choice, options: Recordings.Kind.allCases.map { TableOption($0.rawValue, $0.word) }, width: 110) { .text($0.e.meta.kind.rawValue) },
             C("subject", "Subject", .choice, none: "No subject", width: 170, label: { [name(of: $0)] }) { .text($0.e.meta.subject) },
-            C("when", "Recorded", .date, width: 120) { $0.e.meta.startedDate.map { .text(Days.iso($0)) } ?? .none },
+            C("when", "Recorded", .date, width: 120) { $0.e.meta.startedDate.map { .text(Days.today(now: $0)) } ?? .none },
             C("length", "Minutes", .number, width: 100) { .number(($0.e.meta.duration / 60).rounded()) },
             C("device", "Recorded on", .choice, hide: true, width: 140) { .text($0.e.meta.device) },
         ]
@@ -402,10 +406,12 @@ struct RecordingPage: View {
     let beside: Bool
     /// puts it away, where it lies over the list
     let close: (() -> Void)?
+    /// in the Recordings screen: a Join into one took it to another recording
+    let joined: ((String) -> Void)?
     @State private var moved: String?
     private var path: String { moved ?? first }
-    init(path: String, startAt: Double? = nil, beside: Bool = false, close: (() -> Void)? = nil) {
-        self.first = path; self.startAt = startAt; self.beside = beside; self.close = close
+    init(path: String, startAt: Double? = nil, beside: Bool = false, close: (() -> Void)? = nil, joined: ((String) -> Void)? = nil) {
+        self.first = path; self.startAt = startAt; self.beside = beside; self.close = close; self.joined = joined
     }
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var calendar
@@ -557,6 +563,7 @@ struct RecordingPage: View {
     private func sameMeeting(_ m: Recordings.Meta) -> some View {
         if rec.working[path] == nil, m.state != "recording" {
             SameMeetingSection(path: path, meta: m, follow: { lead in
+                if let joined { player.close(); joined(lead); return }
                 moved = lead; meta = nil; track = RecTrackData(); saidAt = nil; proposal = nil; filed = nil; player.close(); load()
             }) { load() }
         }
@@ -722,7 +729,7 @@ struct RecordingPage: View {
                 heading(m).frame(maxWidth: .infinity, alignment: .leading)
                 if embedded { headButtons }
             }
-            RecordingLine(track: line(m), marks: marks(m), player: player, tint: tint(m), small: Device.isPhone && pinned, quiet: quiet(m), folder: folder,
+            RecordingLine(track: line(m), marks: marks(m), player: player, tint: tint(m), small: Device.isPhone && pinned, stays: pinned, quiet: quiet(m), folder: folder,
                           openPicture: { f in bigPicture = m.pictures.first { $0.file == f } ?? .init(file: f, at: m.pins.first { $0.picture == f }?.at ?? 0) },
                           inWords: track.lines.isEmpty ? nil : { at in show(at, proxy) },
                           pin: m.state == "recording" ? nil : { at, kind in pin(kind, at) })
@@ -1639,8 +1646,10 @@ enum RecordingWhen {
     static func nice(_ d: Date) -> String {
         let cal = Calendar.current
         let t = d.formatted(date: .omitted, time: .shortened)
-        if cal.isDateInToday(d) { return "Today, " + t }
-        if cal.isDateInYesterday(d) { return "Yesterday, " + t }
+        // (the app's own days: one recorded after midnight is still today's)
+        let day = Days.today(now: d), today = Days.today()
+        if day == today { return "Today, " + t }
+        if day == Days.add(today, -1) { return "Yesterday, " + t }
         if cal.component(.year, from: d) == cal.component(.year, from: Date()) {
             return d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + ", " + t
         }
