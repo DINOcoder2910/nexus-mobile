@@ -114,14 +114,33 @@ class StretchTests: XCTestCase {
     }
 
     /// A place on the row of days: the column's middle, near its top.
-    func column(_ n: Int, y: CGFloat = 18) -> XCUICoordinate {
-        let days = el("stretch-days")
+    /// On the iPad each class has its own row of days (Dec 28's lanes): this is the one with Math IA in it, which it leaves free later on.
+    func column(_ n: Int) -> XCUICoordinate {
+        let math = all("stretch").matching(NSPredicate(format: "label BEGINSWITH 'Math IA,'")).firstMatch
+        bring(math)
+        let y: CGFloat = math.frame.midY
+        let days = all("stretch-days").allElementsBoundByIndex.first { $0.frame.minY <= y && $0.frame.maxY >= y } ?? el("stretch-days")
         let each: CGFloat = days.frame.width / 7
         let x: CGFloat = each * (CGFloat(n) + 0.5)
-        return days.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+        return days.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y - days.frame.minY))
+    }
+
+    /// Scrolls the days until a bar is clear of the heads over them and the line at their foot.
+    func bring(_ bar: XCUIElement) {
+        let page = app.windows.firstMatch.frame
+        for _ in 0..<8 {
+            guard !phone, bar.exists else { return }
+            let y = bar.frame.midY
+            let low = y > page.maxY - 130, high = y < 320
+            if !low && !high { return }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: low ? 0.8 : 0.55))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: low ? 0.55 : 0.8)))
+            sleep(1)
+        }
     }
 
     func tapBar(_ label: String) {
+        bring(bar(label))
         bar(label).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(el("stretch-title").waitForExistence(timeout: 6), "a tap on “\(label)” didn't open it")
     }
@@ -167,6 +186,7 @@ class StretchTests: XCTestCase {
 
         // hold it and drag it a day on
         let math = bar(name("Math IA", -1, 3))
+        bring(math)
         let middle = math.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
         let each: CGFloat = el("stretch-days").frame.width / 7
         middle.press(forDuration: 0.7, thenDragTo: middle.withOffset(CGVector(dx: each, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.4)

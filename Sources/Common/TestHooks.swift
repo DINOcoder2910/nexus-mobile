@@ -77,6 +77,10 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
+        // (a session joined in the test before still runs, and the study room would count this device in)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestMessages"), store.snapshot.isDataFolder, TimeTracker.shared.current != nil {
+            TimeTracker.shared.stop(store: store)
+        }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStudyWatch") { studyWatch(store, minutes: 160); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStudyWatchDone") { studyWatch(store, minutes: 360); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimeWeeks") { timeWeeks(store); return }

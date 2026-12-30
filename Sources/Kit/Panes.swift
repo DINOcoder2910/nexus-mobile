@@ -299,6 +299,8 @@ struct Detail<Head: View, Content: View, Foot: View>: View {
                 .padding(.horizontal, space.colPad)
                 .padding(.vertical, 10)
         }
+        // (a tall foot takes its height from the words above, or it lies over them)
+        .fixedSize(horizontal: false, vertical: true)
         // (the iPhone's floating + would lie on it, and the iPad's feedback button on a box)
         if pushed || boxFoot { line.ownFoot() } else { line }
     }

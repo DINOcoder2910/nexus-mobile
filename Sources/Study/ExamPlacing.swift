@@ -19,27 +19,58 @@ struct ExamPlacing: View {
     /// a day was pressed (nil: the calendar stays for the next one), or the last one has its day: which exam it is
     let placed: (String?) -> Void
     let close: () -> Void
+    @State private var short = false
 
     private var subjects: [ExamRoad.Subject] { model.subjects.map { ExamsPage.road($0, today: store.today) } }
 
     var body: some View {
         let all = subjects
         let now = ExamRoad.ready(look.pick, all)
-        Detail(title(now, all), id: "place", onClose: close) {
-            VStack(spacing: 0) {
-                ForEach(rows(now, all)) { r in
-                    ExamPickRow(subject: r.subject, paper: r.paper, picked: picked(r, now), color: store.color(workstream: r.subject.id),
-                                pick: $look.pick) { open(r) }
-                }
+        side(now, all)
+            // (measured without the keyboard, which would swap the page under the field he types in)
+            .background {
+                Color.clear.ignoresSafeArea(.keyboard)
+                    .onGeometryChange(for: Bool.self) { !Device.isPhone && $0.size.height < 640 } action: { short = $0 }
             }
-            .padding(.horizontal, -10)
-            Text("Each exam is a starred task in its subject. It counts down on Home and Today, and shows on its day in the Planner and Calendar.")
-                .font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
-        } head: {
-            Text("Pick a paper, then press its day").font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
-        } foot: {
-            ExamCalendar(placed: ExamRoad.placed(all), at: month(all), picked: now?.subject, hint: hint(now, all), press: { press($0, now) })
+    }
+
+    /// The calendar stands at the foot. Where the side is short (an iPad on its side, under the road) it scrolls with the papers.
+    @ViewBuilder private func side(_ now: ExamRoad.Pick?, _ all: [ExamRoad.Subject]) -> some View {
+        if short {
+            Detail(title(now, all), id: "place", onClose: close) {
+                papers(now, all)
+                calendar(now, all)
+                note
+            } head: { lead }
+        } else {
+            Detail(title(now, all), id: "place", onClose: close) {
+                papers(now, all)
+                note
+            } head: { lead } foot: { calendar(now, all) }
         }
+    }
+
+    private func papers(_ now: ExamRoad.Pick?, _ all: [ExamRoad.Subject]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(rows(now, all)) { r in
+                ExamPickRow(subject: r.subject, paper: r.paper, picked: picked(r, now), color: store.color(workstream: r.subject.id),
+                            pick: $look.pick) { open(r) }
+            }
+        }
+        .padding(.horizontal, -10)
+    }
+
+    private var note: some View {
+        Text("Each exam is a starred task in its subject. It counts down on Home and Today, and shows on its day in the Planner and Calendar.")
+            .font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var lead: some View {
+        Text("Pick a paper, then press its day").font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+    }
+
+    private func calendar(_ now: ExamRoad.Pick?, _ all: [ExamRoad.Subject]) -> some View {
+        ExamCalendar(placed: ExamRoad.placed(all), at: month(all), picked: now?.subject, hint: hint(now, all), press: { press($0, now) })
     }
 
     private func title(_ now: ExamRoad.Pick?, _ all: [ExamRoad.Subject]) -> String {
@@ -270,11 +301,16 @@ private struct ExamCalendar: View {
         // room for six weeks whatever the month, or the days would move under the finger
         let height: CGFloat = ExamMonth.head + tall * 6
         let byDay = Dictionary(grouping: placed, by: \.date)
-        return ScrollView(.horizontal) {
+        // (not before its width is known: laid at no width, a calendar that opened on another month than the first showed the first)
+        return ZStack { if width > 0 { pages(byDay) } }.frame(height: height)
+    }
+
+    private func pages(_ byDay: [String: [ExamRoad.Paper]]) -> some View {
+        ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 0) {
                 ForEach(ExamRoad.months(today: today), id: \.self) { m in
                     ExamMonth(month: m, today: today, tall: tall, byDay: byDay, color: { store.color(workstream: $0) }, picked: picked, hint: hint, press: press)
-                        .frame(width: max(1, width))
+                        .frame(width: width)
                 }
             }
             .scrollTargetLayout()
@@ -282,7 +318,6 @@ private struct ExamCalendar: View {
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: page)
         .scrollIndicators(.hidden)
-        .frame(height: height)
     }
 
     /// The month swiped to.
