@@ -49,7 +49,7 @@ struct NoticesScreen: View {
         .background(Kit.page)
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
-        .modifier(NoticesHead(phone: phone, title: model.list.isEmpty ? "Notifications" : name(tab), choice: model.list.isEmpty ? nil : choice))
+        .modifier(NoticesHead(phone: phone, title: headTitle, some: !model.list.isEmpty, choice: choice))
         .toolbar { bar }
         .sheet(isPresented: $modesOpen) { FocusModesSheet(model: focus) }
         .task(id: store.snapshot.loadedAt) {
@@ -138,6 +138,8 @@ struct NoticesScreen: View {
     }
 
     /// "Today 15"
+    private var headTitle: String { model.list.isEmpty ? "Notifications" : name(tab) }
+
     private func name(_ t: NoticeGroups.Tab) -> String { t == .today && model.cameToday > 0 ? "Today \(model.cameToday)" : t.name }
 
     private var choice: some View {
@@ -385,13 +387,15 @@ struct NoticesState: View {
 private struct NoticesHead<Choice: View>: ViewModifier {
     let phone: Bool
     let title: String
-    let choice: Choice?
+    /// there are notices, so there are days to pick from
+    let some: Bool
+    let choice: Choice
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if !phone {
             content
-        } else if let choice {
+        } else if some {
             content.phoneHead(title, id: "notices-tabs", hint: "Which day") { choice }
         } else {
             content.phoneHead(title)

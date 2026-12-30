@@ -163,7 +163,7 @@ struct SubjectPage: View {
 
     private func phoneTop(_ w: Workstream) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            PhoneTabs(items: tabs(w), selection: tab) {
+            PhoneTabRow(items: tabs(w), selection: tab) {
                 if w.parked { Chip(text: "Parked", icon: "pause.circle", strong: true).padding(.leading, 12).padding(.trailing, 4) }
             }
             // (a project says where it stands on its Overview, a class on its Home)

@@ -68,7 +68,7 @@ struct PartStack<Content: View>: View {
 
 /// The one row of tabs under an iPhone page's bar: words side by side, the picked one on a pill. It scrolls sideways, and the picked
 /// one comes into sight.
-struct PhoneTabs<T: Hashable, Lead: View>: View {
+struct PhoneTabRow<T: Hashable, Lead: View>: View {
     let items: [(T, String)]
     @Binding var selection: T
     /// before the first (a word that the project is parked)
