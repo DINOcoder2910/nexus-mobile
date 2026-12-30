@@ -457,7 +457,8 @@ class RecordingsTests: XCTestCase {
     /// A recorded class on Accept (as the laptop's, Dec 2): its flashcards ticked on the review, then a page in the subject's
     /// notebook under Classes and the cards in its "From classes" deck, listed on the filed page.
     func testClassPage() {
-        launch()
+        // (its own folder: the app opens the last one again, where RecordingsLayoutTests may have accepted this class)
+        launch(["-NexusTestFresh", UUID().uuidString])
         openRecordings()
         let lesson = app.buttons["rec-row-Redox: writing half-equations"].firstMatch
         XCTAssertTrue(lesson.waitForExistence(timeout: 15), "the seeded class isn't listed")

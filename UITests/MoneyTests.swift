@@ -260,7 +260,12 @@ class MoneyPadTests: XCTestCase {
 
     /// up from the screen's foot, where the app's own bar takes the tap
     func clear(_ e: XCUIElement) {
-        if e.frame.maxY > app.windows.firstMatch.frame.height * 0.75 { page().swipeUp(velocity: .slow) }
+        if e.frame.maxY > app.windows.firstMatch.frame.height * 0.75 {
+            // (a swipe took a tall card off the top of the iPhone, and the tap after it found nothing)
+            let list = page()
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
     }
 
     /// the parts are a switch where there is room, else a menu under the open one's name
