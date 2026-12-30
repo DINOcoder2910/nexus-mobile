@@ -347,7 +347,7 @@ private struct StudyBoard: View {
     @Environment(\.space) private var space
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .body) private var nameWidth: CGFloat = 96
-    @ScaledMetric(relativeTo: .body) private var timeWidth: CGFloat = 72
+    @ScaledMetric(relativeTo: .body) private var timeWidth: CGFloat = 92
     @ScaledMetric(relativeTo: .footnote) private var daysWidth: CGFloat = 104
 
     private struct Line: Identifiable { let m: StudyMember; let ms: Double; let days: Int?; var id: String { m.id } }
@@ -433,7 +433,7 @@ private struct StudyBoard: View {
         Text(r.m.name).font(.nx(.body, r.m.me ? .semibold : .regular)).foregroundStyle(Kit.ink).lineLimit(1).accessibilityIdentifier("friends-board-row")
     }
     private func time(_ r: Line) -> some View {
-        Text(TimeLog.spentOrZero(r.ms / 1000)).font(.nx(.body)).monospacedDigit().foregroundStyle(Kit.ink).lineLimit(1)
+        Text(TimeLog.spentOrZero(r.ms / 1000)).font(.nx(.body)).monospacedDigit().foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.8)
             .accessibilityIdentifier("friends-board-time")
     }
     private func days(_ d: Int) -> some View {
