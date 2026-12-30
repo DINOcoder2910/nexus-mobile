@@ -8,7 +8,10 @@ struct HomeView: View {
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var calendar
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
     var go: (Screen) -> Void = { _ in }
+
+    private var phone: Bool { Device.isPhonePage(across) }
 
     var body: some View {
         GeometryReader { geo in
@@ -23,7 +26,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     HomeSkyView(width: width, inset: side, go: go)
-                    VStack(alignment: .leading, spacing: space.partGap) {
+                    VStack(alignment: .leading, spacing: phone ? 6 : space.partGap) {
                         above
                         if two {
                             HStack(alignment: .top, spacing: gap) {
@@ -34,10 +37,10 @@ struct HomeView: View {
                             HomeNeedsYou(go: go, roomy: left > 480)
                             HomeComingUp(go: go, width: right)
                         }
-                        if !DayLibrary.shared.paperToday { FinalsStrip(go: go) }
+                        if !DayLibrary.shared.paperToday { FinalsStrip(go: go, folds: phone, page: "home") }
                     }
                     .padding(.horizontal, side)
-                    .padding(.top, space.partGap)
+                    .padding(.top, phone ? 8 : space.partGap)
                     .padding(.bottom, 90) // clear of the iPhone's floating +
                 }
             }
@@ -61,6 +64,8 @@ struct HomeView: View {
         .background(Kit.page)
         .navigationTitle("Home")
         .navigationBarTitleDisplayMode(.inline)
+        .phoneName("Home", taken: 24)
+        .plainPhoneBar(phone)
     }
 
     /// Right under the sky, and mostly nothing: what Plan with Claude did, with its Undo; this install stops in 2 days or less
@@ -69,7 +74,7 @@ struct HomeView: View {
     private var above: some View {
         if PlanWithClaude.shared.run != nil { PlanWithClaudeButton(buttonShown: false) }
         InstallExpiryCard()
-        if DayLibrary.shared.paperToday { FinalsStrip(go: go) }
+        if DayLibrary.shared.paperToday { FinalsStrip(go: go, folds: phone, page: "home") }
     }
 
     static func kicker(_ iso: String) -> String {

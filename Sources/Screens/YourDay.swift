@@ -319,6 +319,8 @@ struct FinalsStrip: View {
     var go: (Screen) -> Void = { _ in }
     /// the iPhone's Today: it folds, open by itself on an exam's day, the last days before one and when it asks how one went
     var folds = false
+    /// the page that remembers the fold
+    var page = "today"
     @State private var editing = false
     /// "How did it go?": the line typed and the topics tapped, per exam id, until Well, Okay or Badly saves them
     @State private var notes: [String: String] = [:]
@@ -334,7 +336,7 @@ struct FinalsStrip: View {
         Group {
             if folds {
                 VStack(alignment: .leading, spacing: 0) {
-                    PhoneFold("Finals", page: "today", id: "finals", count: note, startsOpen: !DayLibrary.shared.asks.isEmpty || (rows.first?["days"]?.int ?? 99) <= 3) {
+                    PhoneFold("Finals", page: page, id: "finals", count: note, startsOpen: !DayLibrary.shared.asks.isEmpty || (rows.first?["days"]?.int ?? 99) <= 3) {
                         parts(rows)
                         datesButton(rows).frame(minHeight: 44)
                     }
