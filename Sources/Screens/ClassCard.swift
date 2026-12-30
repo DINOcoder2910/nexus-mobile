@@ -91,7 +91,7 @@ struct ClassCard: View {
                     }
                 }
             }
-            .padding(.top, 6)
+            .padding(.top, 2)
             if dueOpen && !due.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(due.enumerated()), id: \.offset) { _, h in homeworkRow(h, color).frame(minHeight: 44) }
@@ -101,7 +101,7 @@ struct ClassCard: View {
             }
             if phase == "ended", let f = ClassStudy.read(l["after"]?["recording"]?["study"], subject: wsId) { ClassGoOverIt(found: f).padding(.vertical, 6) }
         }
-        .padding(.horizontal, 16).padding(.top, 11).padding(.bottom, 8)
+        .padding(.horizontal, 16).padding(.top, 9).padding(.bottom, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }

@@ -149,7 +149,7 @@ struct CoursesView: View {
                 .accessibilityIdentifier("course-open-\(c.id)")
         } else if StudyLibrary.shared.canWrite(store) {
             Button(starting == c.id ? "Starting…" : "Start") { Task { await start(c) } }
-                .mainButton()
+                .modifier(StartLook(quiet: Device.isPhone && across == .compact))
                 .disabled(starting != nil)
                 .accessibilityIdentifier("course-start-\(c.id)")
         }
@@ -288,4 +288,10 @@ struct CoursesRow: View {
             NavigationLink(destination: { CoursesView() }, label: label)
         }
     }
+}
+
+/// A course's Start: the main button, but quiet on the iPhone, where a column of them stands under one another.
+private struct StartLook: ViewModifier {
+    let quiet: Bool
+    @ViewBuilder func body(content: Content) -> some View { if quiet { content.softButton() } else { content.mainButton() } }
 }
