@@ -217,6 +217,8 @@ struct Detail<Head: View, Content: View, Foot: View>: View {
     private let maxWidth: CGFloat?
     private let titleID: String
     private let boxFoot: Bool
+    /// what stands in the head is in the bar of its page (an iPhone's mail)
+    private let headInBar: Bool
     private let content: Content
     private let head: Head
     private let foot: Foot
@@ -225,11 +227,12 @@ struct Detail<Head: View, Content: View, Foot: View>: View {
     @Environment(\.detailPushed) private var pushed
 
     init(_ title: String, id: some Hashable, onClose: @escaping () -> Void, maxWidth: CGFloat? = nil, titleID: String = "detail-title",
-         boxFoot: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder head: () -> Head, @ViewBuilder foot: () -> Foot) {
+         boxFoot: Bool = false, headInBar: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder head: () -> Head, @ViewBuilder foot: () -> Foot) {
         self.title = title
         self.maxWidth = maxWidth
         self.titleID = titleID
         self.boxFoot = boxFoot
+        self.headInBar = headInBar
         self.id = AnyHashable(id)
         self.onClose = onClose
         self.content = content()
@@ -242,7 +245,7 @@ struct Detail<Head: View, Content: View, Foot: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if hasHead || !pushed { headLine }
+            if !(headInBar && pushed) && (hasHead || !pushed) { headLine }
             ScrollView {
                 VStack(alignment: .leading, spacing: space.partGap) {
                     Text(title).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
