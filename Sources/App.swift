@@ -678,7 +678,17 @@ struct RootView: View {
             // nexus://studio, and nexus://studio/<id>: that film, on top of where he is
             let id = url.pathComponents.dropFirst().joined(separator: "/")
             if id.isEmpty || Device.isPhone { screen = .studio(id) } else { PagePushes.ask(.studio(id)) }
-        case "browser": screen = .browser
+        case "browser":
+            // nexus://browser?url=…: that page (a page alert's notice), in a tab of its own
+            if let u = PageAlerts.page(url) {
+                store.openBoard = nil
+                if Device.isPhone { BrowserModel.shared.open(u); screen = .browser }
+                else { keepTab(); let t = tabs.add(.browser); BrowserModel.page(t.id).open(u); showTab(t.id) }
+            } else { screen = .browser }
+        case "pagealerts":
+            store.openBoard = nil
+            if Device.isPhone { BrowserModel.shared.wantLibrary = .alerts; screen = .browser }
+            else { keepTab(); let t = tabs.add(.browser); BrowserModel.page(t.id).wantLibrary = .alerts; showTab(t.id) }
         case "messages": screen = .messages
         // the laptop's notice about a client's requests (nexus clients/work.rs: nexus://clients/<client>)
         case "clients":

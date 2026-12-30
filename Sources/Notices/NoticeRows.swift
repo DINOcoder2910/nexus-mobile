@@ -14,6 +14,7 @@ enum NoticeLook {
         case "paying": return "creditcard"
         case "claude", "sweep": return "sparkles"
         case "schoology": return "graduationcap"
+        case "page": return "globe"
         default: return "bell"
         }
     }
@@ -35,13 +36,14 @@ enum NoticeLook {
         case "sweep": return "Claude’s sweep"
         case "schoology": return "Schoology"
         case "live": return "Live help"
+        case "page": return "Page alerts"
         default: return "Nexus"
         }
     }
 
     static func colour(_ kind: String) -> Color {
         switch kind {
-        case "mail": return Theme.workstream("blue", key: "")
+        case "mail", "page": return Theme.workstream("blue", key: "")
         case "whatsapp": return Theme.workstream("green", key: "")
         case "message", "plan": return Theme.workstream("teal", key: "")
         case "call": return Theme.late

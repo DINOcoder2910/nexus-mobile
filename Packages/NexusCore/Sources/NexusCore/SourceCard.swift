@@ -220,12 +220,18 @@ public enum SourceCard {
         case words(String)
         /// it sends him on to another address
         case to(String)
+        /// the site said no (404, 403)
+        case status(Int)
+        /// a file, not a page
+        case type(String)
         case none
 
         var json: JSONValue {
             switch self {
             case .words(let w): return .string(w)
             case .to(let a): return .object([("to", .string(a))])
+            case .status(let n): return .object([("status", .number(Double(n)))])
+            case .type(let t): return .object([("type", .string(t))])
             case .none: return .null
             }
         }
@@ -235,10 +241,16 @@ public enum SourceCard {
     /// enough, at most `rounds` times. Nil: it never got there. `ask` throws when the core can't (one from before says "unknown command").
     public static func look(_ url: String, rounds: Int = 6, ask: ([(String, JSONValue)]) async throws -> JSONValue,
                             fetch: ([String]) async -> [String: Page]) async throws -> Look? {
+        try await handed([("url", .string(url))], rounds: rounds, ask: ask, fetch: fetch).flatMap(Look.init)
+    }
+
+    /// Any of the backend's commands that take `pages` (this, and Page alerts'): asked again with what it wants until it answers.
+    public static func handed(_ args: [(String, JSONValue)], rounds: Int = 6, ask: ([(String, JSONValue)]) async throws -> JSONValue,
+                              fetch: ([String]) async -> [String: Page]) async throws -> JSONValue? {
         var pages: [(String, JSONValue)] = []
         for round in 0...max(0, rounds) {
-            let v = try await ask([("url", .string(url)), ("pages", .object(pages))])
-            if let l = Look(v) { return l }
+            let v = try await ask(args + [("pages", .object(pages))])
+            guard v["want"] != nil else { return v }
             let have = Set(pages.map(\.0))
             var want: [String] = []
             for a in (v["want"]?.array ?? []).compactMap(\.string) where !have.contains(a) && !want.contains(a) { want.append(a) }
