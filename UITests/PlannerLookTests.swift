@@ -350,7 +350,8 @@ class PlannerLookTests: XCTestCase {
             // the iPhone's bank is a section: its heading shuts it, the tray opens it again
             let fold = el("fold-bank")
             for _ in 0..<6 where !fold.isHittable { app.swipeDown(velocity: .slow) }
-            fold.tap()
+            // (its first line: the element's frame can reach over the cards under it, and its middle is a card)
+            fold.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).withOffset(CGVector(dx: 0, dy: 22)).tap()
             XCTAssertTrue(el("bank-filter-All").waitForNonExistence(timeout: 5), "the heading didn't shut the bank")
             toggle.tap()
             XCTAssertTrue(el("bank-filter-All").waitForExistence(timeout: 5), "the tray didn't open the bank")
