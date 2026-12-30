@@ -266,7 +266,10 @@ struct NextUpCard: View {
     }
 
     /// A time now (to the five minutes) and the timer on it; one whose time has come keeps its time.
-    private func begin(_ start: Int?) {
+    private func begin(_ start: Int?) { Self.begin(task, v, store) }
+
+    static func begin(_ task: NexusTask, _ v: TodayPlan.Day, _ store: NexusStore) {
+        let start = TodayPlan.clock(v.time(task))
         if start == nil || start! > v.now { store.setTime(task, on: v.today, TimeWords.hm(v.now / 5 * 5)) }
         TimeTracker.shared.start(task, store: store)
     }
@@ -334,6 +337,8 @@ struct TodayRow: View {
     var repeating = false
     /// the calm row (Today): its time before it, or first under it where the list is narrow
     var calm: TaskRow.Calm? = nil
+    /// the one that is next on the iPhone, which has no Next up card: Start at its right
+    var starts = false
 
     var body: some View {
         if let calm { quiet(calm) } else { line }
@@ -343,7 +348,8 @@ struct TodayRow: View {
     private func quiet(_ c: TaskRow.Calm) -> some View {
         let take: (() -> Void)? = suggestion.map { s in { withAnimation(Kit.spring) { store.take(s, v) } } }
         let accept = store.canEdit(task) ? take.map { AnyView(AcceptTime(take: $0)) } : nil
-        return TaskRow(task: task, calm: c, when: when(take), day: v.today, showCrumb: false, showTime: false, acts: c.wide ? accept : nil, after: c.wide ? nil : accept)
+        let end = starts && store.canEdit(task) ? AnyView(NextStart(task: task, v: v, suggested: suggestion.map { TimeWords.clockAp($0.span.start) }, take: take)) : accept
+        return TaskRow(task: task, calm: c, when: when(take), day: v.today, showCrumb: false, showTime: false, acts: c.wide ? accept : nil, after: c.wide ? nil : end)
             .opacity(task.isDone(on: store.today) ? 0.55 : 1)
             .background(Kit.page)
     }
@@ -362,6 +368,40 @@ struct TodayRow: View {
             .frame(minHeight: 52)
             .opacity(task.isDone(on: store.today) ? 0.5 : 1)
             .background(Kit.page)
+    }
+}
+
+/// Start on the row that is next (Stop while its timer runs). Held, it offers the time Claude suggests and the sheet to write on.
+private struct NextStart: View {
+    @Environment(NexusStore.self) private var store
+    let task: NexusTask
+    let v: TodayPlan.Day
+    let suggested: String?
+    let take: (() -> Void)?
+
+    var body: some View {
+        let running = TimeTracker.shared.isRunning(task.id)
+        let pdf = store.files(of: task).first { $0.kind == "pdf" }
+        Group {
+            if running {
+                Button { TimeTracker.shared.toggle(task, store: store) } label: { face("Stop", "stop.fill") }
+                    .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                    .accessibilityIdentifier("next-stop")
+            } else {
+                Button { NextUpCard.begin(task, v, store) } label: { face("Start", "play.fill") }
+                    .buttonStyle(KitButtonStyle(kind: .primary, small: true))
+                    .accessibilityIdentifier("next-start")
+            }
+        }
+        .contextMenu {
+            if let take, let suggested { Button { take() } label: { Label("Accept \(suggested)", systemImage: "sparkles") } }
+            if let pdf { Button { store.writeOn(pdf: pdf.path) } label: { Label("Write on it", systemImage: "pencil.and.scribble") } }
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func face(_ words: String, _ icon: String) -> some View {
+        Label(words, systemImage: icon).lineLimit(1).fixedSize().frame(minHeight: 28)
     }
 }
 
@@ -404,6 +444,8 @@ struct SlippedCard: View {
     var calm: TaskRow.Calm? = nil
     /// under this a row has room for Today only, and Tomorrow is in a menu beside it
     var width: CGFloat = 0
+    /// the iPhone's Today: it folds, and isn't there with nothing slipped
+    var folds = false
     @Environment(CalendarStore.self) private var cal
     @Environment(\.space) private var space
     @State private var all = false
@@ -415,6 +457,30 @@ struct SlippedCard: View {
         let side: CGFloat = calm == nil ? 0 : space.colPad
         let need = shown.reduce(0) { n, r in let m = TodayPlan.minutes(r.task); return n + (m > 0 ? m : 20) }
         let gap = v.gaps.map { TodayPlan.Span(max($0.start, v.now), $0.end) }.filter { need > 0 && $0.end - $0.start >= need }.max { $0.start < $1.start }
+        if folds {
+            // (open by itself when a deadline has passed)
+            if !rows.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    PhoneFold("Slipped", page: "today", id: "slipped", count: "\(rows.count)", startsOpen: rows.contains(where: \.late)) {
+                        spreadMenu(rows)
+                    } content: {
+                        list(rows, shown, gap)
+                        if rows.count > few {
+                            Button(all ? "Show fewer" : "Show all \(rows.count)") { withAnimation(Kit.snap) { all.toggle() } }
+                                .font(.nx(.subheadline)).foregroundStyle(Kit.muted).buttonStyle(.plain)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .accessibilityIdentifier("slipped-all")
+                        }
+                    }
+                }
+                .padding(.horizontal, space.colPad)
+            }
+        } else {
+            whole(rows, shown, few, side, gap)
+        }
+    }
+
+    private func whole(_ rows: [TodayPlan.Slip], _ shown: [TodayPlan.Slip], _ few: Int, _ side: CGFloat, _ gap: TodayPlan.Span?) -> some View {
         VStack(alignment: .leading, spacing: calm == nil ? 10 : 2) {
             HStack(spacing: 6) {
                 SectionHead(title: "Slipped", note: rows.isEmpty ? "nothing" : "\(rows.count) from earlier days").lineLimit(1)
@@ -436,26 +502,58 @@ struct SlippedCard: View {
                         .font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted).buttonStyle(.plain)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10).padding(.horizontal, 6)
                 }
-                if let gap, !shown.isEmpty {
-                    let at = (gap.start + 14) / 15 * 15
-                    HStack(spacing: 8) {
-                        Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.claude)
-                        (Text("Claude: ").fontWeight(.semibold) + Text("\(shown.count == 1 ? "it fits" : shown.count == 2 ? "both fit" : "they fit") in your \(TimeWords.clockAp(at)) gap."))
-                            .font(.nx(.footnote)).foregroundStyle(Kit.ink)
-                        Spacer(minLength: 6)
-                        Button("Put \(shown.count == 1 ? "it" : "them") there") { putThere(shown, at: at) }
-                            .buttonStyle(KitButtonStyle(kind: .claude, small: true))
-                            .accessibilityIdentifier("slipped-put")
-                    }
-                    .padding(10)
-                    .background(Theme.claude.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(.vertical, 8).padding(.horizontal, side)
-                }
+                claudeFits(shown, gap, side)
             }
             .padding(.horizontal, calm == nil ? 10 : 0).padding(.vertical, calm == nil ? 6 : 0)
             .kitSurface(calm == nil ? Kit.rests : .clear, radius: 18)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("slipped")
+        }
+    }
+
+    @ViewBuilder
+    private func claudeFits(_ shown: [TodayPlan.Slip], _ gap: TodayPlan.Span?, _ side: CGFloat) -> some View {
+        if let gap, !shown.isEmpty {
+            let at = (gap.start + 14) / 15 * 15
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.claude)
+                (Text("Claude: ").fontWeight(.semibold) + Text("\(shown.count == 1 ? "it fits" : shown.count == 2 ? "both fit" : "they fit") in your \(TimeWords.clockAp(at)) gap."))
+                    .font(.nx(.footnote)).foregroundStyle(Kit.ink)
+                Spacer(minLength: 6)
+                Button("Put \(shown.count == 1 ? "it" : "them") there") { putThere(shown, at: at) }
+                    .buttonStyle(KitButtonStyle(kind: .claude, small: true))
+                    .accessibilityIdentifier("slipped-put")
+            }
+            .padding(10)
+            .background(Theme.claude.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.vertical, 8).padding(.horizontal, side)
+        }
+    }
+
+    /// The iPhone's: the rows under the fold's heading, which has the column's sides already
+    private func list(_ rows: [TodayPlan.Slip], _ shown: [TodayPlan.Slip], _ gap: TodayPlan.Span?) -> some View {
+        var c = calm ?? TaskRow.Calm()
+        c.inset = 0
+        return VStack(spacing: 0) {
+            ForEach(shown, id: \.task.id) { quiet($0, c) }
+            claudeFits(shown, gap, 0)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("slipped")
+    }
+
+    @ViewBuilder
+    private func spreadMenu(_ rows: [TodayPlan.Slip]) -> some View {
+        if rows.filter({ store.canEdit($0.task) }).count > 1 {
+            Menu {
+                Button { withAnimation(Kit.spring) { store.spreadSlipped(rows, calendar: cal) } } label: { Label("Spread them out", systemImage: "rectangle.split.2x1") }
+                    .accessibilityIdentifier("slipped-spread")
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).foregroundStyle(Kit.muted)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("More for Slipped")
+            .accessibilityIdentifier("slipped-more")
         }
     }
 
@@ -550,6 +648,8 @@ struct TomorrowCard: View {
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var cal
     let v: TodayPlan.Day
+    /// the iPhone's Today: it folds, and Close the day stands under it
+    var folds = false
     @State private var stripWidth: CGFloat = 0
     @State private var closing = false
 
@@ -562,14 +662,18 @@ struct TomorrowCard: View {
         let line = (said.isEmpty ? "No events" : said.joined(separator: " and ")) + (t.planned > 0 ? ", with \(TimeWords.about(t.planned)) planned." : ", nothing planned yet.")
         let untimed = t.list.filter { $0.time(on: t.date) == nil && $0.hasId }
         let pick = untimed.first
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionHead(title: "Tomorrow", note: TodayView.weekday(t.date, short: true))
-                Spacer(minLength: 8)
-                // the evening shutdown (ShutdownSheet): done, still open, tomorrow, what's on your mind
-                Button { closing = true } label: { Label("Close the day", systemImage: "moon") }
-                    .buttonStyle(KitButtonStyle(kind: .plain, small: true))
-                    .accessibilityIdentifier("shutdown-open")
+        // the evening shutdown (ShutdownSheet): done, still open, tomorrow, what's on your mind
+        let close = Button { closing = true } label: { Label("Close the day", systemImage: "moon") }
+            .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+            .accessibilityIdentifier("shutdown-open")
+        let evening = EveningShutdownSheet.due(today: v.today)
+        let card = VStack(alignment: .leading, spacing: 10) {
+            if !folds {
+                HStack(alignment: .firstTextBaseline) {
+                    SectionHead(title: "Tomorrow", note: TodayView.weekday(t.date, short: true))
+                    Spacer(minLength: 8)
+                    close
+                }
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 16) {
@@ -601,7 +705,7 @@ struct TomorrowCard: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("tomorrow")
             // from 9 pm until the day is closed on this device: the evening's line
-            if EveningShutdownSheet.due(today: v.today) {
+            if evening {
                 Button { closing = true } label: {
                     Label("It's evening. Close the day: what got done, what moves to tomorrow.", systemImage: "moon.stars")
                         .font(.nx(.footnote, .medium)).foregroundStyle(Kit.ink)
@@ -612,6 +716,18 @@ struct TomorrowCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("shutdown-strip")
+            } else if folds {
+                close.frame(minHeight: 44)
+            }
+        }
+        Group {
+            if folds {
+                VStack(alignment: .leading, spacing: 0) {
+                    PhoneFold("Tomorrow", page: "today", id: "tomorrow", count: PhoneToday.tomorrow(TodayView.weekday(t.date, short: true), things: t.list.count + events.count),
+                              startsOpen: evening) { card }
+                }
+            } else {
+                card
             }
         }
         .sheet(isPresented: $closing) { EveningShutdownSheet() }

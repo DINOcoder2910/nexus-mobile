@@ -51,7 +51,7 @@ struct InstallExpiryCard: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("install-expiry-dismiss")
             }
-            .padding(14)
+            .padding(.horizontal, 14).padding(.vertical, Device.isPhone ? 10 : 14)
             .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("install-expiry")

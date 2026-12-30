@@ -13,6 +13,10 @@ struct ClassCard: View {
     var band = false
     /// a task stands beside it with Start, the one green button: Record is quiet then
     var beside = false
+    /// the iPhone's Today (Dec 30 2026): one calm card, its name on one line, two buttons and what is due behind its count
+    var calm = false
+    @State private var dueOpen = false
+    @Environment(\.dynamicTypeSize) private var type
     @State private var ticked: Set<String> = []
     /// the lessons of the unit taught with an explainer video here (Learn's clips, synced from the laptop), for Watch
     @State private var videos: [LessonVideos.Lesson] = []
@@ -42,7 +46,7 @@ struct ClassCard: View {
             let unitCode: String? = l["unit"]?["code"]?.string
             let videoKey: String = "\(wsId)|\(unitCode ?? "")"
             Group {
-                if band { half(s, l, phase, later, color, wsId) } else { card(s, l, phase, later, color, wsId) }
+                if calm { quiet(s, l, phase, later, color, wsId) } else if band { half(s, l, phase, later, color, wsId) } else { card(s, l, phase, later, color, wsId) }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("class-card-\(phase)")
@@ -61,6 +65,142 @@ struct ClassCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(phase == "now" ? color.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(color.opacity(phase == "now" ? 0 : 0.35), lineWidth: 1))
+    }
+
+    // MARK: the iPhone's Today
+
+    /// "Next class in 1h 31m", the name on one line, its hours and room, two buttons, and "2 due", which opens what is due for it
+    private func quiet(_ s: JSONValue, _ l: JSONValue, _ phase: String, _ later: Bool, _ color: Color, _ wsId: String) -> some View {
+        let due: [JSONValue] = homeworkLeft(l, phase)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                if phase == "now" { Circle().fill(Theme.late).frame(width: 7, height: 7) }
+                Text(quietWhen(s, l, phase, later)).font(.nx(.footnote, .semibold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            Text(l["ws"]?["name"]?.string ?? "").font(.nx(size: 21, .semibold, display: true)).foregroundStyle(Kit.ink)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityIdentifier("class-card-name")
+            Text(quietFacts(l)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.8)
+            Group {
+                if type.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 6) { HStack(spacing: 8) { quietActions(l, phase, later, wsId, named: false) }; dueButton(due, phase) }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { quietActions(l, phase, later, wsId, named: true); Spacer(minLength: 4); dueButton(due, phase) }
+                        HStack(spacing: 8) { quietActions(l, phase, later, wsId, named: false); Spacer(minLength: 4); dueButton(due, phase) }
+                    }
+                }
+            }
+            .padding(.top, 6)
+            if dueOpen && !due.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(due.enumerated()), id: \.offset) { _, h in homeworkRow(h, color).frame(minHeight: 44) }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("class-card-homework")
+            }
+            if phase == "ended", let f = ClassStudy.read(l["after"]?["recording"]?["study"], subject: wsId) { ClassGoOverIt(found: f).padding(.vertical, 6) }
+        }
+        .padding(.horizontal, 16).padding(.top, 11).padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    /// what is due for the class (just over: what was added today) and not ticked here
+    private func homeworkLeft(_ l: JSONValue, _ phase: String) -> [JSONValue] {
+        let all: [JSONValue] = (phase == "ended" ? l["after"]?["added"]?.array : l["homework"]?.array) ?? []
+        return all.filter { !ticked.contains($0["id"]?.string ?? "") }
+    }
+
+    private func quietWhen(_ s: JSONValue, _ l: JSONValue, _ phase: String, _ later: Bool) -> String {
+        let end: String = Self.minutes(l["end"]?.string).map { TimeWords.clockAp($0) } ?? ""
+        if phase == "now" { return "In class now, until \(end)" }
+        if phase == "ended" { return "Ended at \(end)" }
+        let day: String = l["day"]?.string ?? ""
+        if later { return "Next class " + (day == Days.add(s["today"]?.string ?? "", 1) ? "tomorrow" : Days.shortDay(day)) }
+        let now: Int = Self.minutes(s["now"]?.string) ?? 0
+        let d: Int = (Self.minutes(l["start"]?.string) ?? now) - now
+        return "Next class in " + (d < 60 ? "\(d) min" : TimeWords.dur(d))
+    }
+
+    /// "8:30 – 9:45am, Room 204"
+    private func quietFacts(_ l: JSONValue) -> String {
+        let end: String? = Self.minutes(l["end"]?.string).map { TimeWords.clockAp($0) }
+        let hours: String = Self.minutes(l["start"]?.string).map { PhoneToday.hours(TimeWords.clockAp($0), end) } ?? ""
+        return [hours, l["where"]?.string ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// Two at most: Notes and Record; just over, the class's page and Mark covered. The rest is behind ⋯.
+    @ViewBuilder
+    private func quietActions(_ l: JSONValue, _ phase: String, _ later: Bool, _ wsId: String, named: Bool) -> some View {
+        let locked: Bool = store.snapshot.readOnlyReason != nil
+        let taught: Bool = phase == "ended" && Self.untaught(l["unit"])
+        Button { open(l, wsId, record: false) } label: { quietLabel(phase == "ended" ? "Class page" : "Notes", "pencil.and.scribble", named) }
+            .buttonStyle(KitButtonStyle(kind: .primary, small: true)).disabled(locked)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("class-card-page")
+        if phase != "ended" && !later {
+            Button { open(l, wsId, record: true) } label: { quietLabel("Record", "mic.fill", named) }
+                .buttonStyle(KitButtonStyle(kind: .tone, small: true)).disabled(locked)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("class-card-record")
+        } else if taught {
+            Button { setUnit(l, l["unit"]?["code"]?.string ?? "", "done") } label: { quietLabel("Mark covered", "checkmark", named) }
+                .buttonStyle(KitButtonStyle(kind: .tone, small: true)).disabled(locked)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("class-unit-done")
+        }
+        quietMore(l, taught: taught, locked: locked)
+    }
+
+    private func quietLabel(_ title: String, _ icon: String, _ named: Bool) -> some View {
+        Group {
+            if named { Label(title, systemImage: icon).lineLimit(1).fixedSize() } else { Label(title, systemImage: icon).labelStyle(.iconOnly) }
+        }
+        .frame(minHeight: 30)
+    }
+
+    /// The unit taught, its videos and Partly covered
+    @ViewBuilder
+    private func quietMore(_ l: JSONValue, taught: Bool, locked: Bool) -> some View {
+        let code: String = l["unit"]?["code"]?.string ?? ""
+        if !code.isEmpty || !videos.isEmpty {
+            Menu {
+                Section(code.isEmpty ? "" : "\(code) \(l["unit"]?["title"]?.string ?? "")") {
+                    ForEach(videos) { v in
+                        Button { playing = v } label: { Label(videos.count == 1 ? "Watch" : "Watch \(v.title)", systemImage: "play.rectangle") }
+                            .accessibilityIdentifier("class-card-watch")
+                    }
+                    if taught && l["unit"]?["status"]?.string == "not-yet" {
+                        Button { setUnit(l, code, "partial") } label: { Label("Partly covered", systemImage: "circle.lefthalf.filled") }.disabled(locked)
+                            .accessibilityIdentifier("class-unit-partial")
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).foregroundStyle(Kit.muted)
+                    .frame(width: 40, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("More for this class")
+            .accessibilityIdentifier("class-card-more")
+        }
+    }
+
+    @ViewBuilder
+    private func dueButton(_ due: [JSONValue], _ phase: String) -> some View {
+        if !due.isEmpty {
+            Button { withAnimation(Kit.snap) { dueOpen.toggle() } } label: {
+                HStack(spacing: 6) {
+                    Text("\(due.count) \(phase == "ended" ? "added" : "due")").font(.nx(.subheadline)).lineLimit(1).fixedSize()
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).rotationEffect(.degrees(dueOpen ? 180 : 0)).accessibilityHidden(true)
+                }
+                .foregroundStyle(Kit.muted)
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(phase == "ended" ? "What was added today" : "What is due for this class")
+            .accessibilityValue(dueOpen ? "Open" : "Closed")
+            .accessibilityIdentifier("class-card-due")
+        }
     }
 
     /// Today's band: when and its name with its buttons beside them, then where, what is due and what was taught
