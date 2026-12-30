@@ -366,9 +366,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         tries = 0
         while !(sessions.exists && el("new-session").isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(row("session", "College list").exists, "the sample session isn't listed")
-        // (a list draws a row as it is scrolled to)
-        tries = 0
-        while !row("decision", "Apply ED to Columbia").exists && tries < 5 { page.swipeUp(velocity: .slow); tries += 1 }
+        // (the iPhone folds Decisions)
+        app.unfold("fold-decisions")
         XCTAssertTrue(row("decision", "Apply ED to Columbia").exists, "her decision isn't listed")
         shot("ws-person")
 
