@@ -100,4 +100,133 @@ final class TravelTests: XCTestCase {
         XCTAssertTrue(TravelWords.picked("en", mine: false, of: ("en", "ja")) == ("ja", "en"))
         for l in PhraseTranslation.languages { XCTAssertTrue(TravelWords.spoken(l).contains("-"), l) }
     }
+
+    // MARK: the translation over the words (TravelOverlay)
+
+    private func line(_ t: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat = 30) -> TravelOverlay.Line {
+        TravelOverlay.Line(text: t, box: CGRect(x: x, y: y, width: w, height: h))
+    }
+
+    func testAMenusRowsStayApartAndItsNoteTogether() {
+        let menu = [
+            line("本日のおすすめ", 200, 20, 400, 60),
+            line("味噌ラーメン", 40, 120, 180), line("950円", 640, 121, 80),
+            line("鶏の唐揚げ定食", 40, 165, 210), line("¥1,100", 640, 166, 90),
+            line("カツ丼 900円", 40, 210, 200),
+            line("BEER", 40, 255, 90),
+            line("アレルギーをお持ちの方は、ご注文の前に", 40, 400, 570),
+            line("スタッフにお知らせください。", 40, 440, 400),
+        ]
+        let b = TravelOverlay.blocks(menu, mine: "en", theirs: "ja")
+        XCTAssertEqual(b.map(\.text), ["本日のおすすめ", "味噌ラーメン", "鶏の唐揚げ定食", "カツ丼 900円",
+                                       "アレルギーをお持ちの方は、ご注文の前にスタッフにお知らせください。"])
+        XCTAssertEqual(b.last?.box, CGRect(x: 40, y: 400, width: 570, height: 70))
+        XCTAssertEqual(b.last?.lines, 2)
+        XCTAssertEqual(b.last?.line, 30)
+        XCTAssertEqual(Set(b.map(\.id)).count, b.count)
+    }
+
+    func testListsAndColumns() {
+        // no prices: short entries under each other, a bullet, and two paragraphs side by side
+        let list = [line("もも", 40, 0, 60), line("かわ", 40, 40, 60), line("つくね", 40, 80, 90)]
+        XCTAssertEqual(TravelOverlay.blocks(list, mine: "en", theirs: "ja").count, 3)
+        let dots = [line("・お酒は二十歳になってから", 40, 0, 360), line("・お車の方はご遠慮ください", 40, 36, 360)]
+        XCTAssertEqual(TravelOverlay.blocks(dots, mine: "en", theirs: "ja").count, 2)
+        let two = [line("Défense de fumer dans", 0, 0, 300), line("Sortie de secours au", 400, 2, 300),
+                   line("tout le bâtiment", 0, 38, 220), line("fond du couloir", 400, 40, 210)]
+        XCTAssertEqual(TravelOverlay.blocks(two, mine: "en", theirs: "fr").map(\.text),
+                       ["Défense de fumer dans tout le bâtiment", "Sortie de secours au fond du couloir"])
+        // columns from top to bottom are not each other's lines
+        let columns = [line("本日休業", 0, 0, 30, 200), line("営業時間", 40, 0, 30, 200)]
+        let c = TravelOverlay.blocks(columns, mine: "en", theirs: "ja")
+        XCTAssertEqual(c.count, 2)
+        XCTAssertTrue(c.allSatisfy(\.upright))
+    }
+
+    func testWordsThatNeedNoTranslation() {
+        for t in ["950円", "OPEN", "Wi-Fi", "12:00", "★"] { XCTAssertFalse(TravelOverlay.wanted(t, mine: "en", theirs: "ja"), t) }
+        for t in ["出口", "トイレ", "生ビール BEER"] { XCTAssertTrue(TravelOverlay.wanted(t, mine: "en", theirs: "ja"), t) }
+        XCTAssertFalse(TravelOverlay.wanted("ラーメン", mine: "ja", theirs: "zh-CN"))
+        XCTAssertTrue(TravelOverlay.wanted("Exit", mine: "ja", theirs: "en"))
+        XCTAssertFalse(TravelOverlay.wanted("出口", mine: "ja", theirs: "en"))
+        XCTAssertTrue(TravelOverlay.price("950円"))
+        XCTAssertFalse(TravelOverlay.price("ラーメン"))
+    }
+
+    /// counts what is asked; `bad` rows come back as two lines whenever others are with them
+    private actor Asked {
+        var n = 0
+        func answer(_ t: String, bad: String?) -> TravelOverlay.Answer {
+            n += 1
+            let rows = t.components(separatedBy: "\n")
+            return .init(text: rows.map { $0 == bad ? "one\ntwo" : "<\($0)>" }.joined(separator: "\n"), engine: .google)
+        }
+    }
+
+    func testAMenuIsOneRequest() async throws {
+        let rows = (1...40).map { "料理\($0)" }
+        let one = Asked()
+        let r = try await TravelOverlay.translate(rows + ["料理1"]) { await one.answer($0, bad: nil) }
+        let n = await one.n
+        XCTAssertEqual(n, 1)
+        XCTAssertEqual(r.count, 40)
+        XCTAssertEqual(r["料理40"]?.text, "<料理40>")
+
+        // a row whose answer has a line too many doesn't put the others one off
+        let two = Asked()
+        let q = try await TravelOverlay.translate(rows) { await two.answer($0, bad: "料理7") }
+        let m = await two.n
+        XCTAssertLessThan(m, 16)
+        XCTAssertEqual(q.count, 40)
+        XCTAssertEqual(q["料理8"]?.text, "<料理8>")
+        XCTAssertEqual(q["料理7"]?.text, "one\ntwo")
+
+        XCTAssertEqual(TravelOverlay.batches(["aaaa", "bbbb", "cc"], most: 10), [["aaaa", "bbbb"], ["cc"]])
+        XCTAssertEqual(TravelOverlay.batches([]), [])
+    }
+
+    func testTheLiveCameraAsksOnceForWhatStandsStill() {
+        var l = TravelOverlay.Looks()
+        XCTAssertEqual(l.look(["出口", "入口"]), [])
+        XCTAssertEqual(l.look(["出口", "人口"]), ["出口"])
+        l.learn(["出口": .init(text: "Exit", engine: .device)])
+        XCTAssertEqual(l.look(["出口", "人口"]), ["人口"])
+        XCTAssertNil(l.said(["出口", "人口"]))
+        XCTAssertEqual(l.said(["出口"]), .init(text: "Exit", engine: .device))
+
+        XCTAssertEqual(l.said(["出口", "950円"]) { $0 == "950円" }?.text, "Exit\n950円")
+
+        XCTAssertEqual(TravelOverlay.parts("味噌ラーメン 950円\nカツ丼 900円", theirs: "ja"), ["味噌ラーメン 950円", "カツ丼 900円"])
+        XCTAssertEqual(TravelOverlay.parts("ここから先は関係者以外\n立ち入りをご遠慮くだ\nさい", theirs: "ja"), ["ここから先は関係者以外立ち入りをご遠慮ください"])
+        let boxes = [CGRect(x: 0, y: 0, width: 10, height: 10), CGRect(x: 45, y: 45, width: 10, height: 10), CGRect(x: 60, y: 60, width: 10, height: 10)]
+        XCTAssertEqual(TravelOverlay.nearest(boxes, to: CGPoint(x: 50, y: 50), most: 2), [1, 2])
+    }
+
+    func testTranslationsGrowWithoutMeeting() {
+        // letters as large as the box is wide, a tenth for each of ten characters
+        let fits: (Int, CGSize) -> CGFloat = { _, s in min(s.height, s.width / 10) }
+        let all = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let rows = (0..<5).map { CGRect(x: 10, y: 10 + CGFloat($0) * 24, width: 60, height: 20) }
+        let price = CGRect(x: 180, y: 10, width: 40, height: 20)
+        let p = TravelOverlay.places(rows, keep: [price], within: all, least: 11, fits: fits)
+        for (i, a) in p.enumerated() {
+            XCTAssertGreaterThanOrEqual(a.font, 11)
+            XCTAssertTrue(a.frame.contains(rows[i]) && all.contains(a.frame))
+            XCTAssertFalse(a.frame.intersects(price))
+            for b in p.dropFirst(i + 1) { XCTAssertFalse(a.frame.intersects(b.frame)) }
+        }
+        // enough room: exactly over its words
+        XCTAssertEqual(TravelOverlay.places([CGRect(x: 0, y: 0, width: 200, height: 20)], keep: [], within: all, least: 11, fits: fits)[0].frame.width, 200)
+        // a tilted picture's boxes lie into each other
+        let t = TravelOverlay.places([CGRect(x: 0, y: 0, width: 200, height: 30), CGRect(x: 0, y: 24, width: 200, height: 30)], keep: [], within: all, least: 5, fits: fits)
+        XCTAssertLessThanOrEqual(t[0].frame.maxY, t[1].frame.minY)
+    }
+
+    func testTheReadersLanguages() {
+        let can = ["en-US", "fr-FR", "zh-Hans", "zh-Hant", "ja-JP", "ar-SA"]
+        XCTAssertEqual(TravelOverlay.reading("ja", supported: can), ["ja-JP", "en-US"])
+        XCTAssertEqual(TravelOverlay.reading("zh-CN", supported: can), ["zh-Hans", "en-US"])
+        XCTAssertEqual(TravelOverlay.reading("en", supported: can), ["en-US"])
+        XCTAssertEqual(TravelOverlay.reading("hi", supported: can), [])
+    }
 }
