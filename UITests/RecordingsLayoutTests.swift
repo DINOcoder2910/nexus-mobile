@@ -130,7 +130,9 @@ extension XCUIApplication {
             } else if more.exists {
                 more.tap()
                 XCTAssertTrue(tab.waitForExistence(timeout: 5), "\(id) isn't behind More either")
-                tab.tap()
+                // (a menu's row is there before the menu has grown, and has no point to press yet)
+                sleep(1)
+                tab.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).tap()
                 sleep(1)
                 return
             }
