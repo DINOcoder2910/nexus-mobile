@@ -65,7 +65,7 @@ class ClaudeAsksTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestClaudeAsks", "-taskOpen", "overlay"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestClaudeAsks", "-taskOpen", "overlay"] + (phone ? PhoneFolds.open : []) + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the app isn't up")
         go("Home")

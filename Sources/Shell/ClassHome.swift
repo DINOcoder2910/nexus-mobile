@@ -29,6 +29,7 @@ struct ClassHome<Extras: View>: View {
     @State private var mistakes: MistakeStack.Stack?
 
     private var slim: Bool { Device.isPhone || size == .compact }
+    private var phone: Bool { Device.isPhone && size == .compact }
     private var plan: PanesPlan? { width.map { PanesPlan.at($0, slim: slim) } }
     private var folded: Bool { if case .over = plan { return true } else { return false } }
 
@@ -86,10 +87,10 @@ struct ClassHome<Extras: View>: View {
     }
 
     private func inColumn(@ViewBuilder _ content: () -> some View) -> some View {
-        ClassStack(spacing: space.partGap + 6) { content() }
+        ClassStack(spacing: phone ? 0 : space.partGap + 6) { content() }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, space.colPad)
-            .padding(.top, space.partGap)
+            .padding(.horizontal, phone ? phoneEdge : space.colPad)
+            .padding(.top, phone ? 6 : space.partGap)
             // (the iPhone's tabs, and an iPad page's feedback button, stand over the end)
             .padding(.bottom, Device.isPhone ? 90 : 64)
     }
@@ -165,6 +166,7 @@ private struct ClassNextUp: View {
     let workstream: Workstream
     let all: () -> Void
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var size
     @State private var width: CGFloat = 0
 
     /// planned soonest, then due soonest, then the file's order (the questions a Claude left stand over it, ClaudeAsksCard)
@@ -176,15 +178,17 @@ private struct ClassNextUp: View {
 
     var body: some View {
         let list = tasks
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                ProjectHead(title: "Next up", said: list.isEmpty ? nil : "\(list.count)")
-                if store.snapshot.readOnlyReason == nil {
-                    ProjectQuietButton(title: "Add", icon: "plus", id: "subject-next-add") {
-                        store.capture = .init(workstream: workstream.id, parent: nil, plan: nil)
-                    }
+        let phone = Device.isPhone && size == .compact, editable = store.snapshot.readOnlyReason == nil
+        let add = ProjectQuietButton(title: phone ? "Add a task" : "Add", icon: "plus", id: "subject-next-add") {
+            store.capture = .init(workstream: workstream.id, parent: nil, plan: nil)
+        }
+        VStack(alignment: .leading, spacing: phone ? 0 : 4) {
+            PagePart("Next up", page: "class", id: "next", count: list.isEmpty ? nil : "\(list.count)", startsOpen: true) {
+                HStack(spacing: 8) {
+                    ProjectHead(title: "Next up", said: list.isEmpty ? nil : "\(list.count)")
+                    if editable { add }
                 }
-            }
+            } content: {
             if list.isEmpty {
                 Text("No open tasks.").font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
@@ -194,6 +198,8 @@ private struct ClassNextUp: View {
             }
             if list.count > 5 {
                 ProjectQuietButton(title: "All \(list.count)", icon: "chevron.right", id: "subject-next-all", run: all)
+            }
+            if phone && editable { add }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -211,6 +217,7 @@ private struct ClassLatest: View {
     let actions: NotebookActions
     let open: (SubjectPage.Tab) -> Void
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var size
     @State private var read: ClassPages.Read?
     @State private var width: CGFloat = 0
     @State private var opened: ClassPages.Item?
@@ -226,9 +233,11 @@ private struct ClassLatest: View {
         let pages = read?.pages ?? []
         let all = (pages + files).sorted { $0.edited > $1.edited }
         VStack(alignment: .leading, spacing: 6) {
-            head(pages.count, files.count)
-            if read != nil && all.isEmpty { none }
-            if width > 0 && !all.isEmpty { line(Array(all.prefix(fits))) }
+            PagePart("Pages and files", page: "class", id: "latest", count: all.isEmpty ? nil : "\(all.count)", gap: 6) { head(pages.count, files.count) } content: {
+                if Device.isPhone && size == .compact && !all.isEmpty { HStack(spacing: 18) { counts(pages.count, files.count) } }
+                if read != nil && all.isEmpty { none }
+                if width > 0 && !all.isEmpty { line(Array(all.prefix(fits))) }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

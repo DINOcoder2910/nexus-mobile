@@ -144,6 +144,7 @@ struct GuideTab: View {
             }
             .navigationTitle(c.title)
             .navigationBarTitleDisplayMode(.inline)
+            .modifier(NameOnPage())
         }
     }
 

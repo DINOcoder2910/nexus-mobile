@@ -43,10 +43,12 @@ class DayLoadTests: XCTestCase {
 
     func go(_ place: String) {
         if phone && place == "Calendar" {
+            app.footBack()
             let tab = app.tabBars.buttons[place].firstMatch
             XCTAssertTrue(tab.waitForExistence(timeout: 15), "no \(place) tab")
             tab.tap()
         } else if phone {
+            app.footBack()
             let more = app.tabBars.buttons["Go"]
             XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
             more.tap()
@@ -66,7 +68,7 @@ class DayLoadTests: XCTestCase {
         let menu = el("calendar-view")
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
         // the bar above has an Agenda too, which a menu would cover: that one is pressed
-        if name == "Agenda" {
+        if name == "Agenda" && !phone {
             app.segmentedControls["plan-switch"].buttons[name].tap()
             sleep(2)
             return
@@ -80,14 +82,26 @@ class DayLoadTests: XCTestCase {
         sleep(2)
     }
 
+    /// How full today is: in its head on the iPad, in the week strip on the iPhone ("Wed 30 Dec, today, 8h planned of about 3h free").
+    private func todaysLoad() -> String {
+        guard phone else { return el("cal-day-load").label }
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'week-day-' AND label CONTAINS ', today'")).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "the week strip has no today")
+        return day.label.components(separatedBy: ", today, ").last ?? day.label
+    }
+
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         launch(dark: dark)
 
         go("Calendar")
         view("3 days")
-        XCTAssertEqual(all("cal-day-load").count, 3, "not every day of the three says how full it is")
-        let today = el("cal-day-load").label
+        if phone {
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'week-day-'")).count, 7, "the week strip hasn't seven days")
+        } else {
+            XCTAssertEqual(all("cal-day-load").count, 3, "not every day of the three says how full it is")
+        }
+        let today = todaysLoad()
         XCTAssertTrue(today.contains("planned of") && today.contains("more than fits"), "today's eight hours aren't more than fits: \(today)")
         // the evening's blocks: the one that starts at 18:30 lies over the one from 17:00, a step in, not in half the width
         let long = app.staticTexts["Past paper 2, timed"].firstMatch, over = app.staticTexts["Reaction rates questions"].firstMatch
@@ -102,7 +116,7 @@ class DayLoadTests: XCTestCase {
         view("Day")
         // only the planned part: the free time shrinks as the clock goes on between the two looks
         func planned(_ s: String) -> String { s.components(separatedBy: " planned").first ?? s }
-        XCTAssertEqual(planned(el("cal-day-load").label), planned(today), "the day alone says something else")
+        XCTAssertEqual(planned(todaysLoad()), planned(today), "the day alone says something else")
         shot("load-calendar-day-\(mode)")
         view("Month")
         XCTAssertGreaterThanOrEqual(all("cal-month-load").count, 7, "the Month's days don't say how full they are")
@@ -113,10 +127,8 @@ class DayLoadTests: XCTestCase {
 
         go("Planner")
         XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
-        let week = el("plan-span").buttons["Week"].firstMatch
-        if week.exists && week.isHittable { week.tap() }
-        sleep(1)
-        let head = el("day-head")
+        app.planSpan("Week")
+        let head = phone ? app.planDays.firstMatch : el("day-head")
         XCTAssertTrue(head.waitForExistence(timeout: 5), "no day head")
         // (the minute may have turned since the Calendar said it: the planned time is what must agree)
         let planned = today.components(separatedBy: " planned").first ?? today
@@ -128,7 +140,8 @@ class DayLoadTests: XCTestCase {
         sleep(1)
         // (the iPad's heads don't move at all, only the lanes under them)
         if phone { XCTAssertLessThan(head.frame.minY, before, "the page didn't scroll") } else { XCTAssertEqual(head.frame.minY, before, accuracy: 2, "the heads went with the lanes") }
-        XCTAssertTrue(head.isHittable, "the day's head left the screen while its day is still there")
+        // (the iPhone's days fold: their week stays in the strip)
+        XCTAssertTrue(phone ? app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'week-day-'")).firstMatch.isHittable : head.isHittable, "the days left the screen")
         shot("load-planner-scrolled-\(mode)")
     }
 

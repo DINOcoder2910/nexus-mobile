@@ -345,9 +345,11 @@ struct MailNeedsRow: View {
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.faint)
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: space.tap)
-            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+            .padding(.horizontal, Device.isPhone ? 0 : 14)
+            .frame(minHeight: Device.isPhone ? 44 : space.tap)
+            .background(Device.isPhone ? Color.clear : Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+            // (on the iPhone it is the one quiet line under the bar, as PhoneLine is)
+            .overlay(alignment: .bottom) { if Device.isPhone { Kit.line.frame(height: 1).accessibilityHidden(true) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

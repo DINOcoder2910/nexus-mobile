@@ -7,6 +7,8 @@ import NexusCore
 struct MyToolsView: View {
     let go: (Screen) -> Void
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var across
+    private let folds = PhoneFolds("mytools")
     private var tools: MyTools { .shared }
     @State private var text = ""
     @State private var rename: MyTool?
@@ -14,46 +16,17 @@ struct MyToolsView: View {
     private var busy: Bool { tools.making?.going == true }
     private var mine: MyTools.Making? { tools.making.flatMap { $0.of == nil ? $0 : nil } }
 
+    private var phone: Bool { Device.isPhonePage(across) }
+
     var body: some View {
-        List {
-            Section {
-                if let m = mine, m.going {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(m.ask).font(.nx(.body)).foregroundStyle(Kit.ink)
-                        LoadingNote(what: m.step, claude: true, since: m.since, onStop: { tools.stop() }, now: true)
-                    }
-                    .padding(.vertical, 4)
-                } else {
-                    MyToolAsk(hint: "I want a tool that…", button: "Make it", id: "mytools-ask", busy: busy, text: $text) { send($0) }
-                }
-            } footer: {
-                if mine?.going != true { Text("Say what small tool you want. Claude makes it and it works on your own tasks, exams and hours.").font(.nx(.caption)) }
-            }
-            if let e = mine?.error {
-                Section {
-                    ProblemNote(what: "Claude didn’t finish that tool.", safe: "What you asked for is back in the box.", details: e, id: "mytools-problem") { send(text.isEmpty ? mine?.ask ?? "" : text) }.bareRow()
-                }
-            }
-            if let p = tools.problem { Section { ProblemNote(what: "Your tools did not open.", details: p).bareRow() } }
-            if !tools.list.isEmpty {
-                Section {
-                    ForEach(tools.list) { t in row(t) }
-                } header: { SectionTitle(title: "Made for you") }
-            }
-            if tools.loaded, tools.problem == nil, tools.list.count < 3, !busy {
-                Section {
-                    ForEach(Array(MyTool.ideas.enumerated()), id: \.offset) { i, idea in
-                        Button { text = idea } label: {
-                            Text(idea).font(.nx(.callout)).foregroundStyle(Kit.ink).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("mytools-idea-\(i)")
-                    }
-                } header: { SectionTitle(title: tools.list.isEmpty ? "To start with" : "More to try") }
-            }
+        List(plain: phone) {
+            // (sections of a plain list keep a strip of their own above them: the iPhone's rows stand straight in the list)
+            if phone { onPhone } else { parts }
         }
-        .listStyle(.insetGrouped)
+        .flatOnPhone(phone, grouped: true)
         .navigationTitle("Your tools")
+        .navigationBarTitleDisplayMode(phone ? .inline : .automatic)
+        .phoneName("Your tools", taken: 24)
         .task(id: tools.version) { await tools.load(store) }
         .refreshable { await tools.load(store) }
         .onAppear { tools.onMade = { go(.mytools($0)) } }
@@ -63,6 +36,76 @@ struct MyToolsView: View {
             if e != nil, text.isEmpty, let m = mine { text = m.ask }
         }
         .modifier(MyToolRename(tool: $rename))
+    }
+
+    @ViewBuilder private var onPhone: some View {
+        ask
+            .padding(.horizontal, 14).padding(.vertical, 4)
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+            .flatRow(true, line: false, bottom: 4)
+        if mine?.going != true && tools.loaded && tools.list.isEmpty {
+            Text(says).font(.nx(.footnote)).foregroundStyle(Kit.muted).flatRow(true, line: false, bottom: 6)
+        }
+        if let e = mine?.error { failed(e).flatRow(true, line: false) }
+        if let p = tools.problem { ProblemNote(what: "Your tools did not open.", details: p).flatRow(true, line: false) }
+        if !tools.list.isEmpty {
+            FoldHead("Made for you", count: "\(tools.list.count)", id: "fold-made", held: folds("made")).flatRow(true, line: false)
+            if folds("made").wrappedValue { ForEach(tools.list) { t in row(t).flatRow(true) } }
+        }
+        if tryThese {
+            FoldHead(tools.list.isEmpty ? "To start with" : "More to try", count: "\(MyTool.ideas.count)", id: "fold-ideas", held: folds("ideas")).flatRow(true, line: false)
+            if folds("ideas").wrappedValue { ideas }
+        }
+    }
+
+    private let says = "Say what small tool you want. Claude makes it and it works on your own tasks, exams and hours."
+    private var tryThese: Bool { tools.loaded && tools.problem == nil && tools.list.count < 3 && !busy }
+
+    @ViewBuilder private var ask: some View {
+        if let m = mine, m.going {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(m.ask).font(.nx(.body)).foregroundStyle(Kit.ink)
+                LoadingNote(what: m.step, claude: true, since: m.since, onStop: { tools.stop() }, now: true)
+            }
+            .padding(.vertical, 4)
+        } else {
+            MyToolAsk(hint: "I want a tool that…", button: "Make it", id: "mytools-ask", busy: busy, text: $text) { send($0) }
+        }
+    }
+
+    private func failed(_ e: String) -> some View {
+        ProblemNote(what: "Claude didn’t finish that tool.", safe: "What you asked for is back in the box.", details: e, id: "mytools-problem") { send(text.isEmpty ? mine?.ask ?? "" : text) }
+    }
+
+    private var ideas: some View {
+        ForEach(Array(MyTool.ideas.enumerated()), id: \.offset) { i, idea in
+            Button { text = idea } label: {
+                Text(idea).font(.nx(.callout)).foregroundStyle(Kit.ink).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("mytools-idea-\(i)")
+            .flatRow(phone, top: 8, bottom: 8)
+        }
+    }
+
+    @ViewBuilder private var parts: some View {
+        Section { ask } footer: {
+            if mine?.going != true { Text(says).font(.nx(.caption)) }
+        }
+        if let e = mine?.error {
+            Section {
+                failed(e).bareRow()
+            }
+        }
+        if let p = tools.problem { Section { ProblemNote(what: "Your tools did not open.", details: p).bareRow() } }
+        if !tools.list.isEmpty {
+            Section {
+                ForEach(tools.list) { t in row(t) }
+            } header: { SectionTitle(title: "Made for you") }
+        }
+        if tryThese {
+            Section { ideas } header: { SectionTitle(title: tools.list.isEmpty ? "To start with" : "More to try") }
+        }
     }
 
     private func send(_ t: String) {

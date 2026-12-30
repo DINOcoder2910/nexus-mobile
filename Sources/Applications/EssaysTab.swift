@@ -34,7 +34,7 @@ struct EssaysTab: View {
                             SubmittedEssays(model: m, go: go).id("submitted-essays")
                         }
                         .padding(.horizontal, space.colPad)
-                        .padding(.top, space.partGap - 6).padding(.bottom, Device.isPhone ? 24 : 72)
+                        .padding(.top, space.partGap - 6).padding(.bottom, Device.isPhone ? PhonePlus.room : 72)
                     }
                 }
                 .refreshable { store.reload() }
@@ -90,10 +90,13 @@ struct EssayBoard: View {
     let wide: Bool
     var go: (Screen) -> Void
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact }
+    private let folds = PhoneFolds("apps")
 
     var body: some View {
         let rows = model.board.compactMap { r in r.narrowed(find) { id in model.school(id)?.short ?? id } }
-        VStack(alignment: .leading, spacing: space.partGap + 4) {
+        VStack(alignment: .leading, spacing: phone ? 8 : space.partGap + 4) {
             if model.board.isEmpty {
                 EmptyNote(title: "No essays yet", detail: "A school's prompts become essays when it starts applying; add your own on its page.", icon: "square.and.pencil", tight: true)
                     .frame(maxWidth: .infinity)
@@ -108,13 +111,24 @@ struct EssayBoard: View {
     }
 
     private func family(_ r: BoardRow) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            head(r).padding(.bottom, 4)
+        // (what he looks for shows wherever it is)
+        let held: Binding<Bool> = find.isEmpty ? folds("essays \(r.id)") : .constant(true)
+        return VStack(alignment: .leading, spacing: 0) {
+            PagePart(r.fam.name, page: "apps", id: "\(r.id)", count: written(r), gap: 0, held: held) { head(r).padding(.bottom, 4) } content: { prompts(r) }
+        }
+    }
+
+    @ViewBuilder private func prompts(_ r: BoardRow) -> some View {
+            if phone && !r.fam.tip.isEmpty { Text(r.fam.tip).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
             if let first = r.master { line(first, "", r.max) }
             ForEach(r.ladder, id: \.essay.id) { x in line(x.essay, x.cut, r.max) }
             ForEach(r.picks) { g in PickCard(group: g, model: model).frame(minHeight: space.row2) }
             ForEach(r.folds) { f in ShortAnswersLine(fold: f, model: model, go: go) }
-        }
+    }
+
+    private func written(_ r: BoardRow) -> String {
+        let w = (model.board.first { $0.id == r.id } ?? r).written
+        return w.got == w.of ? "all written" : w.got == 0 ? "\(w.of)" : "\(w.got) of \(w.of) written"
     }
 
     private func line(_ e: Essay, _ cut: String, _ most: Int) -> some View {

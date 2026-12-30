@@ -32,17 +32,18 @@ class ChecklistLookTests: XCTestCase {
     func launch(dark: Bool) {
         app = XCUIApplication()
         app.launchArguments = ["-NexusSpanishDemo"] + (dark ? ["-NexusTestDark"] : [])
+        if phone { app.launchArguments += PhoneFolds.open }
         app.launch()
         // a cold simulator can take a while to draw the first screen, and a tap while it settles can be lost: tap again until
         // the sample data is up
         let sample = app.buttons["Try with sample data"]
         var taps = 0
         if sample.offered(timeout: 20) {
-            while sample.exists && taps < 3 { sample.tap(); taps += 1; _ = el("today-sum").waitForExistence(timeout: 8) }
+            while sample.exists && taps < 3 { sample.tap(); taps += 1; _ = el("today-date").waitForExistence(timeout: 8) }
         }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         ask.answerIfAsked()
-        XCTAssertTrue(el("today-sum").waitForExistence(timeout: 20), "Today isn't up")
+        XCTAssertTrue(el("today-date").waitForExistence(timeout: 20), "Today isn't up")
         sleep(2)
     }
 

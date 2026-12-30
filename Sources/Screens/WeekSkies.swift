@@ -20,7 +20,7 @@ struct WeekSkies: View {
     @State private var picked: String?
 
     /// seven across, or four and three where they would be too thin to read
-    private var across: Int { type.isAccessibilitySize ? 2 : width < 560 ? 4 : 7 }
+    private var across: Int { type.isAccessibilitySize ? 2 : width < 560 && !Device.isPhone ? 4 : 7 }
 
     var body: some View {
         let rows: [[DoneStars.Day]] = stride(from: 0, to: days.count, by: across).map { Array(days[$0..<min($0 + across, days.count)]) }
@@ -43,7 +43,7 @@ struct WeekSkies: View {
         Button {
             withAnimation(still ? nil : Kit.spring) { picked = picked == d.date ? nil : d.date }
         } label: {
-            WeekSky(day: d, best: best == d.date, minutes: studied[d.date] ?? 0, now: now, picked: picked == d.date, strip: across == 7, long: width >= 840)
+            WeekSky(day: d, best: best == d.date, minutes: studied[d.date] ?? 0, now: now, picked: picked == d.date, strip: across == 7, long: width >= 840, small: width < 560)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -109,6 +109,8 @@ private struct WeekSky: View {
     let strip: Bool
     /// room for the day's whole name
     let long: Bool
+    /// seven across an iPhone: lower, its words shorter
+    var small = false
     @Environment(\.colorScheme) private var scheme
 
     private var ahead: Bool { day.when == .ahead }
@@ -120,8 +122,8 @@ private struct WeekSky: View {
         VStack(alignment: .leading, spacing: 0) {
             picture(colours, night: hour == .night)
             words(ink)
-                .padding(.horizontal, strip ? 14 : 10).padding(.top, 7).padding(.bottom, strip ? 12 : 9)
-                .frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading)
+                .padding(.horizontal, small && strip ? 5 : strip ? 14 : 10).padding(.top, 7).padding(.bottom, strip && !small ? 12 : 9)
+                .frame(maxWidth: .infinity, minHeight: small && strip ? 50 : 66, alignment: .topLeading)
                 .background(ahead ? Color.clear : colours.ground.opacity(colours.groundShare))
         }
         .coordinateSpace(.named(SkyAir.card))
@@ -158,8 +160,8 @@ private struct WeekSky: View {
                 .opacity(day.when == .gone && !best ? 0.5 : 1)
             SkyDoneStars(stars: day.stars, to: air.to, night: night, size: best ? 14 : 11, press: false)
         }
-        .frame(height: strip ? 76 : 58)
-        .padding(.horizontal, 10).padding(.top, 34).padding(.bottom, 10)
+        .frame(height: small && strip ? 40 : strip ? 76 : 58)
+        .padding(.horizontal, small && strip ? 6 : 10).padding(.top, small && strip ? 22 : 34).padding(.bottom, 10)
     }
 
     private func name(_ ink: Color) -> some View {
@@ -180,7 +182,7 @@ private struct WeekSky: View {
                 name(ink)
             }
             if !ahead {
-                Text(day.stars.isEmpty ? "Nothing done" : "\(day.stars.count) done").font(.nx(.caption)).foregroundStyle(ink)
+                Text(small && strip ? (day.stars.isEmpty ? "–" : "\(day.stars.count) done") : day.stars.isEmpty ? "Nothing done" : "\(day.stars.count) done").font(.nx(.caption)).foregroundStyle(ink)
                 if minutes > 0 { Text(TimeWords.dur(minutes)).font(.nx(.caption2)).foregroundStyle(ink.opacity(0.78)) }
             }
         }

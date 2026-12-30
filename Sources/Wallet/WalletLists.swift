@@ -56,11 +56,13 @@ struct WalletPart<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        let named: String = id.isEmpty ? "wallet-part-\(name)" : id
         VStack(alignment: .leading, spacing: 4) {
-            Text(name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier(id.isEmpty ? "wallet-part-\(name)" : id)
-            content()
+            PagePart(name, page: "wallet", id: named, startsOpen: true, named: named) {
+                Text(name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier(named)
+            } content: { content() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

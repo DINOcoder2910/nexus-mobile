@@ -13,15 +13,17 @@ struct StudyUnitsList: View {
 
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var size
     /// the units with a lesson video here
     @State private var withVideo: Set<String> = []
 
     var body: some View {
         let units = study.units ?? []
         let now = StudyUnits.current(units)
-        VStack(alignment: .leading, spacing: space.partGap) {
+        let phone = Device.isPhone && size == .compact
+        VStack(alignment: .leading, spacing: phone ? 0 : space.partGap) {
             head(units)
-            ForEach(study.themes) { t in theme(t, now: now) }
+            ForEach(study.themes) { t in if phone { fold(t, now: now) } else { theme(t, now: now) } }
         }
         .task(id: study.id) {
             let all: [LessonVideos.Lesson] = await LessonVideoLoad.of(store.folder, classFolder: study.workstream.folder)
@@ -51,6 +53,30 @@ struct StudyUnitsList: View {
         if part > 0 { parts.append("\(part) partly") }
         if left > 0 { parts.append("\(left) to go") }
         return parts.joined(separator: ", ")
+    }
+
+    /// A theme on the iPhone: it folds, the one he is in open, and its own page is its first row.
+    private func fold(_ t: StudyUnits.Theme, now: String?) -> some View {
+        let done = t.units.filter { $0.status == "done" }.count
+        return PhoneFold(t.name.main, page: "study.\(study.id)", id: "theme-\(t.code)", count: "\(done) of \(t.units.count) done",
+                         startsOpen: t.units.contains { $0.code == now }) {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { openTheme(t.code) } label: {
+                    HStack(spacing: 8) {
+                        Text(t.name.sub ?? "Every sheet in it").font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Kit.faint).accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Every sheet in it")
+                .accessibilityIdentifier("study-theme-" + t.code)
+                ForEach(t.units) { u in row(u, now: u.code == now) }
+            }
+            .padding(.bottom, 12)
+        }
     }
 
     private func theme(_ t: StudyUnits.Theme, now: String?) -> some View {

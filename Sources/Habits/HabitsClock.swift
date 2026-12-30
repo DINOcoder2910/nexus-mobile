@@ -17,12 +17,13 @@ struct HabitsClock: View {
     private var tall: CGFloat { width < 560 ? 200 : 220 }
     private static let gap: CGFloat = 32
     private static let studyTall: CGFloat = 58
+    @Environment(\.horizontalSizeClass) private var across
 
     var body: some View {
         let p = HabitClock.picture(board.nights)
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Text("Sleep and study").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                if !(Device.isPhone && across == .compact && !board.habits.isEmpty) { Text("Sleep and study").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader) }
                 Spacer(minLength: 0)
                 Button(HabitClock.logWords(board.nights), action: onLog)
                     .buttonStyle(KitButtonStyle(kind: .tone, small: true))

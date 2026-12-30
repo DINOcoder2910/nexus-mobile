@@ -17,7 +17,9 @@ struct TeachersFeed: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if items != nil || problem != nil {
-                Text("From your teachers").font(.nx(calm ? .headline : .title3, .semibold)).foregroundStyle(Kit.ink)
+                PagePart("From your teachers", page: "class", id: "teachers", count: items.map { $0.isEmpty ? "nothing new" : "\($0.count)" }) {
+                    Text("From your teachers").font(.nx(calm ? .headline : .title3, .semibold)).foregroundStyle(Kit.ink)
+                } content: {
                 if let problem {
                     ProblemNote(what: problem)
                 } else if let items, items.isEmpty {
@@ -32,6 +34,7 @@ struct TeachersFeed: View {
                         }
                     }
                     .modifier(FeedSurface(calm: calm))
+                }
                 }
             }
         }
@@ -99,13 +102,15 @@ struct InDrive: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let d = drive {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("In Drive").font(.nx(calm ? .headline : .title3, .semibold)).foregroundStyle(Kit.ink)
-                    if d.connected && d.total > d.files.count {
-                        Text("\(d.files.count) of \(d.total)").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                PagePart("In Drive", page: "class", id: "drive", count: d.connected ? (d.total > d.files.count ? "\(d.files.count) of \(d.total)" : "\(d.files.count)") : "not connected", gap: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("In Drive").font(.nx(calm ? .headline : .title3, .semibold)).foregroundStyle(Kit.ink)
+                        if d.connected && d.total > d.files.count {
+                            Text("\(d.files.count) of \(d.total)").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                        }
+                        Spacer()
                     }
-                    Spacer()
-                }
+                } content: {
                 if !d.connected {
                     Text("Your school Drive's files for \(workstream.name) can show here: the teachers' slides and your class folder. Connect Google Drive in Nexus on the G14 (Settings › Google Drive) and they come through the hub.")
                         .font(.nx(.callout)).foregroundStyle(Kit.muted)
@@ -135,9 +140,11 @@ struct InDrive: View {
                         .modifier(FeedSurface(calm: calm))
                     }
                 }
+                }
             } else if let problem {
-                Text("In Drive").font(.nx(calm ? .headline : .title3, .semibold)).foregroundStyle(Kit.ink)
-                ProblemNote(what: problem)
+                PagePart("In Drive", page: "class", id: "drive", count: "didn’t load") {
+                    Text("In Drive").font(.nx(calm ? .headline : .title3, .semibold)).foregroundStyle(Kit.ink)
+                } content: { ProblemNote(what: problem) }
             }
         }
         .accessibilityElement(children: .contain)

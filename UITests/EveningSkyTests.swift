@@ -40,6 +40,9 @@ class EveningSkyTests: XCTestCase {
         XCTAssertTrue(el("shutdown-intro").label.hasPrefix("6 things done today."), "the count in words: \(el("shutdown-intro").label)")
         XCTAssertEqual(app.buttons.matching(identifier: "shutdown-star").count, 6, "one star for each thing done")
         XCTAssertEqual(app.buttons.matching(identifier: "done-name").count, 6, "their names in Done today")
+        if Self.forPhone {
+            XCTAssertLessThan(el("shutdown-sky").frame.height, app.windows.firstMatch.frame.height * 0.42, "the sky takes too much of the screen")
+        }
         app.buttons.matching(identifier: "shutdown-star").element(boundBy: 2).tap()
         shot("\(name1)-dusk")
 

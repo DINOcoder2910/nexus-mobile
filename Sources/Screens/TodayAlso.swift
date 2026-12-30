@@ -11,11 +11,16 @@ struct TodayAlsoPart: View {
     let study: [StudyDue]
     let stretches: StretchBoard
     var go: (Screen) -> Void
+    /// the iPhone's Today: Study due and the rest, each folding
+    var folds = false
     @State private var open: TodayAlso.Key?
 
     var body: some View {
         let things = TodayAlso.things(facts)
-        if !things.isEmpty {
+        if folds {
+            studyFold
+            alsoFold(things.filter { $0.key != .cards && $0.key != .study })
+        } else if !things.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 SectionHead(title: "Also today")
                 FlowRow(spacing: 8) { ForEach(things) { button($0) } }
@@ -29,6 +34,40 @@ struct TodayAlsoPart: View {
             .padding(.horizontal, space.colPad)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("also-today")
+        }
+    }
+
+    @ViewBuilder
+    private var studyFold: some View {
+        if !study.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                PhoneFold("Study due", page: "today", id: "study", count: PhoneToday.study(cards: cards.reduce(0) { $0 + $1.count }, practice: practice.count), startsOpen: false) {
+                    studyList(study)
+                }
+            }
+            .padding(.horizontal, space.colPad)
+        }
+    }
+
+    @ViewBuilder
+    private func alsoFold(_ things: [TodayAlso.Thing]) -> some View {
+        if !things.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                PhoneFold("Also today", page: "today", id: "also", count: things.count == 1 ? things[0].say : "\(things.count) things", startsOpen: false) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        FlowRow(spacing: 8) { ForEach(things) { button($0) } }
+                        if let open, things.contains(where: { $0.key == open }) {
+                            list(open)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityElement(children: .contain)
+                                .accessibilityIdentifier("also-open")
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("also-today")
+                }
+            }
+            .padding(.horizontal, space.colPad)
         }
     }
 

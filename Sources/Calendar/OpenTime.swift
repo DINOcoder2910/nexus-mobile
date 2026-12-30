@@ -98,14 +98,19 @@ struct OpenStretch: View {
     /// "2h" alone, where the day is narrow.
     let short: Bool
     let height: CGFloat
+    /// The iPhone's: a short one says its length too, and the words are never under the +.
+    var phone = false
     let newEvent: (Int) -> Void
     @State private var asking = false
 
     var body: some View {
+        let screen: CGSize = phone ? UIScreen.main.bounds.size : .zero
         let slide: CGFloat = max(0, height - 26)
         let tall: CGFloat = min(44, height)
         // (clear, not faded out: what has no opacity takes no press)
-        let said: Color = open.minutes >= 120 ? Theme.accent : Color.clear
+        let said: Color = phone || open.minutes >= 120 ? Theme.accent : Color.clear
+        // (half an hour is about as high as its words: they stand in its middle)
+        let air: CGFloat = phone ? max(0, min(4, (height - 16) / 2)) : 4
         RoundedRectangle(cornerRadius: 7).fill(CalPaint.open)
             .allowsHitTesting(false)
             .overlay(alignment: .topTrailing) {
@@ -113,7 +118,7 @@ struct OpenStretch: View {
                     Text(TimeWords.dur(open.minutes) + (short ? "" : " open"))
                         .font(.nx(size: short ? 11 : 12, .medium)).foregroundStyle(said)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal, short ? 3 : 7).padding(.top, 4)
+                        .padding(.horizontal, short ? 3 : 7).padding(.top, air)
                         .frame(minWidth: 44, minHeight: tall, maxHeight: tall, alignment: .topTrailing)
                         .contentShape(Rectangle())
                 }
@@ -123,7 +128,11 @@ struct OpenStretch: View {
                 .accessibilityIdentifier("cal-open")
                 .modifier(OpenTimeAsk(asking: $asking, day: day, open: open, newEvent: newEvent))
                 // its words stay in sight while a long stretch goes by
-                .visualEffect { words, g in words.offset(y: max(0, min(-g.frame(in: .scrollView(axis: .vertical)).minY, slide))) }
+                .visualEffect { [phone] words, g in
+                    let down: CGFloat = max(0, min(-g.frame(in: .scrollView(axis: .vertical)).minY, slide))
+                    let under: Bool = phone && PhonePlus.covers(g.frame(in: .global).offsetBy(dx: 0, dy: down), on: screen)
+                    return words.offset(y: down).opacity(under ? 0 : 1)
+                }
             }
             .frame(height: height)
     }

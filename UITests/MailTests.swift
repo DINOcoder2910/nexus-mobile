@@ -20,7 +20,7 @@ class MailTests: XCTestCase {
     /// `tab`: the Inbox tab Mail opens on (the older cases look at the whole Inbox: All; Mail's own default is Important)
     func launch(_ extra: [String] = [], tab: String? = "all") {
         // (a setting given as an argument is what the app reads whatever it writes: nil for a test that changes the tab)
-        app.launchArguments = ["-NexusTestMail"] + (tab.map { ["-nexus-mail-tab-2", $0] } ?? []) + extra
+        app.launchArguments = ["-NexusTestMail", "-fold.mail.claude", "<true/>"] + (tab.map { ["-nexus-mail-tab-2", $0] } ?? []) + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 5) { sample.tap() }
@@ -116,9 +116,7 @@ class MailTests: XCTestCase {
         shot("mail-4-sent")
 
         // Make a task (the laptop's): the box starts as "Reply to <who>: <subject>", the email's deadline in it when it names one
-        let makeTask = app.buttons["mail-task"].firstMatch
-        XCTAssertTrue(makeTask.waitForExistence(timeout: 5), "the mail's head has no Make a task")
-        makeTask.tap()
+        pressMailSign(app, "mail-task")
         let box = app.alerts.firstMatch.textFields.firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 5), "Make a task has no box")
         let line = box.value as? String ?? ""
@@ -467,10 +465,8 @@ class MailTests: XCTestCase {
         waits = 0
         while element("mail-subject").label != "This week in revision" && waits < 30 { usleep(500_000); waits += 1 }
         XCTAssertEqual(element("mail-subject").label, "This week in revision", "the newsletter didn't open")
-        let suggestButton = element("mail-suggest")
-        XCTAssertTrue(suggestButton.waitForExistence(timeout: 15), "no Suggest")
         XCTAssertFalse(element("mail-summary").exists, "the newsletter already has a line")
-        suggestButton.tap()
+        pressMailSign(app, "mail-suggest")
         XCTAssertTrue(element("mail-reading").waitForExistence(timeout: 5), "no Claude is reading it")
         XCTAssertTrue(element("mail-summary").waitForExistence(timeout: 20), "Claude's line didn't come")
         sleep(1)

@@ -16,6 +16,8 @@ struct HabitsHistory: View {
     @Environment(\.accessibilityReduceMotion) private var still
     /// the six weeks shown (the later ones first); nil until it was swiped
     @State private var page: Int?
+    @Environment(\.horizontalSizeClass) private var across
+    private var named: Bool { Device.isPhone && across == .compact }
     /// the day tapped, "<habit> <date>"
     @State private var picked: String?
 
@@ -72,7 +74,8 @@ struct HabitsHistory: View {
     }
 
     private var title: some View {
-        Text("Twelve weeks").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+        // (on the iPhone the fold over it says it: HabitsView)
+        Text(named ? "" : "Twelve weeks").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader).accessibilityHidden(named)
     }
 
     private func turn(_ sign: String, _ words: String, _ id: String, to: Int) -> some View {

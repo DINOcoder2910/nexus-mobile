@@ -205,6 +205,7 @@ struct StudyFriendsView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle(slim && g != nil ? "" : "Study with friends")
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(FriendsHead(phone: phone, title: g?.title, said: g.map { Self.words($0, open: true) }) { groupChoices(groups, g) })
         .toolbar { bar(groups, g) }
         .task {
             msg.start()
@@ -260,9 +261,11 @@ struct StudyFriendsView: View {
         return letters <= (width >= 1000 ? 60 : 38)
     }
 
+    private var phone: Bool { Device.isPhone && size == .compact }
+
     @ToolbarContentBuilder private func bar(_ groups: [StudyGroup], _ g: StudyGroup?) -> some ToolbarContent {
         if let g {
-            ToolbarItem(placement: .principal) {
+            if !phone { ToolbarItem(placement: .principal) {
                 HStack(spacing: 8) {
                     if width >= 1100 { Text("Study with friends").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).padding(.trailing, 6) }
                     if asTabs(groups) {
@@ -273,7 +276,7 @@ struct StudyFriendsView: View {
                         groupMenu(groups, g)
                     }
                 }
-            }
+            } }
             ToolbarItem(placement: .topBarTrailing) { chatButton(g) }
             ToolbarItem(placement: .topBarTrailing) { roomButton(g) }
             ToolbarItem(placement: .topBarTrailing) {
@@ -288,13 +291,15 @@ struct StudyFriendsView: View {
 
     private func choose(_ id: String) { pick = id; making = false }
 
+    @ViewBuilder private func groupChoices(_ groups: [StudyGroup], _ g: StudyGroup?) -> some View {
+        Picker("Study group", selection: Binding(get: { g?.id ?? "" }, set: { choose($0) })) {
+            ForEach(groups) { x in Text(Self.words(x, open: x.id == g?.id)).tag(x.id) }
+        }
+        Button { making = true } label: { Label("New study group", systemImage: "plus") }
+    }
+
     private func groupMenu(_ groups: [StudyGroup], _ g: StudyGroup) -> some View {
-        Menu {
-            Picker("Study group", selection: Binding(get: { g.id }, set: { choose($0) })) {
-                ForEach(groups) { x in Text(Self.words(x, open: x.id == g.id)).tag(x.id) }
-            }
-            Button { making = true } label: { Label("New study group", systemImage: "plus") }
-        } label: {
+        Menu { groupChoices(groups, g) } label: {
             HStack(spacing: 5) {
                 Text(g.title).font(.nx(.headline, .semibold)).lineLimit(1)
                 if g.studying > 0 { Text("\(g.studying)").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
@@ -444,6 +449,25 @@ struct NewStudyGroup: View {
             do { onClose(try await msg.newStudyGroup(Array(picked), title: name, goal: hours * 60)) }
             catch { self.error = (error as? MessagesService.Failure)?.words ?? error.localizedDescription }
             busy = false
+        }
+    }
+}
+
+/// The iPhone's bar: the open group, whose menu has the others; the page's own name while there is none.
+private struct FriendsHead<Choices: View>: ViewModifier {
+    let phone: Bool
+    let title: String?
+    let said: String?
+    @ViewBuilder let choices: () -> Choices
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if !phone {
+            content
+        } else if let title {
+            content.phoneHead(title, id: "friends-groups", hint: said, taken: 166) { choices() }
+        } else {
+            content.phoneHead("Study with friends")
         }
     }
 }

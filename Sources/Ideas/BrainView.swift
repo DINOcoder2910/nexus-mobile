@@ -27,6 +27,8 @@ struct BrainView: View {
     @State private var reads = 0
     @State private var find = ""
     @State private var show = Show.all
+    /// the iPhone's Find stands under the bar
+    @State private var findOpen = false
     @State private var tidyOpen = false
     /// a kept thing opened from its row
     @State private var openedItem: Brain.Item?
@@ -46,12 +48,18 @@ struct BrainView: View {
     private var pages: [Brain.Page] { shelf.pages }
     /// the kept things have the page to themselves
     private var alone: Bool { Device.isPhone || across == .compact || panes.restHidden }
+    /// the iPhone's own way (PhonePage): Find, the map and ⋯ in the bar, one line to keep something, and the days as folds
+    private var phone: Bool { Device.isPhone && across == .compact }
     private var searching: Bool { !find.trimmingCharacters(in: .whitespaces).isEmpty }
     private var unsorted: Int { items.reduce(0) { $0 + ($1.isSorted ? 0 : 1) } }
 
     var body: some View {
         VStack(spacing: 0) {
-            bar
+            if phone {
+                if findOpen { PhoneFindField(prompt: "Find in your Brain", id: "brain.find", open: $findOpen, text: $find) }
+            } else {
+                bar
+            }
             Kit.line.frame(height: 1).accessibilityHidden(true)
             Panes(picked: .constant(String?.none), state: $panes, shape: .halves) {
                 left
@@ -64,6 +72,21 @@ struct BrainView: View {
             }
         }
         .background(Kit.page)
+        .toolbar {
+            if phone {
+                ToolbarItem(placement: .topBarTrailing) {
+                    PhoneFindButton(name: "Find in your Brain", id: "brain-open-find", open: $findOpen, text: $find)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { push(.brainMap("")) } label: { Image(systemName: "circle.hexagongrid") }
+                        .accessibilityLabel("Map").accessibilityIdentifier("brain-open-map")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu { moreRows } label: { Image(systemName: "ellipsis") }
+                        .accessibilityLabel("More").accessibilityIdentifier("brain.more")
+                }
+            }
+        }
         .navigationDestination(item: $openedItem) { x in BrainItemPage(item: x, pages: pages, items: items) }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {
@@ -181,8 +204,54 @@ struct BrainView: View {
         .accessibilityIdentifier(id)
     }
 
-    private var more: some View {
-        Menu {
+    /// The iPhone's one line over the list: keep something, and which of the kept things are listed.
+    private var keepLine: some View {
+        HStack(spacing: 8) {
+            Button { store.capture = .init(workstream: nil, parent: nil, plan: nil) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "plus").foregroundStyle(Theme.accent)
+                    Text("Keep anything").foregroundStyle(Kit.muted).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: max(44, space.row)).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Keep something")
+            .accessibilityIdentifier("brain.keep")
+            Menu {
+                Picker("Show", selection: $show) {
+                    Text("Everything").tag(Show.all)
+                    Text(unsorted > 0 ? "Not sorted \(unsorted)" : "Not sorted").tag(Show.unsorted)
+                    Text("Read later").tag(Show.later)
+                    Text("Research").tag(Show.research)
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(showWords).foregroundStyle(Kit.ink).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Kit.muted)
+                }
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Show, \(showWords)")
+            .accessibilityIdentifier("brain.show")
+        }
+        .font(.nx(.subheadline))
+        .overlay(alignment: .bottom) { Kit.line.frame(height: 1).accessibilityHidden(true) }
+    }
+    private var showWords: String {
+        switch show {
+        case .all: return "Everything"
+        case .unsorted: return "Not sorted"
+        case .later: return "Read later"
+        case .research: return "Research"
+        }
+    }
+
+    @ViewBuilder private var moreRows: some View {
+        if phone {
+            Button { push(.brainList) } label: { Label("People and topics", systemImage: "list.bullet.indent") }.accessibilityIdentifier("brain-open-list")
+        }
+        Group {
             // pages kept with the Browser's Read later on the laptop (Dec 12 2026, its Brain filter 'later')
             Button { look(.later) } label: { Label("Read later", systemImage: show == .later ? "checkmark" : "bookmark") }
                 .accessibilityIdentifier("brain.view.later")
@@ -192,6 +261,12 @@ struct BrainView: View {
                 Divider()
                 Button { openTidy() } label: { Label("Tidy up (\(t.count))", systemImage: "checkmark.circle") }.accessibilityIdentifier("brain.tidy.menu")
             }
+        }
+    }
+
+    private var more: some View {
+        Menu {
+            moreRows
         } label: {
             Image(systemName: "ellipsis").font(.nx(.body)).foregroundStyle(Kit.ink).frame(width: 40, height: 44).contentShape(Rectangle())
         }
@@ -296,15 +371,19 @@ struct BrainView: View {
     private var home: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if Device.isPhone { filter.padding(.vertical, 10) } else { Color.clear.frame(height: 12) }
-                BrainKeepBox { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+                if phone {
+                    keepLine
+                } else {
+                    if Device.isPhone { filter.padding(.vertical, 10) } else { Color.clear.frame(height: 12) }
+                    BrainKeepBox { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+                }
                 if store.snapshot.isDataFolder { WalletBrainRow().padding(.top, 6) }
                 if tidyOpen, let t = graph.tidy, t.count > 0 { tidyList(t) }
                 kept
                 if alone { foot.padding(.top, space.partGap) }
             }
-            .padding(.horizontal, space.colPad)
-            .padding(.bottom, 80)
+            .padding(.horizontal, phone ? phoneEdge : space.colPad)
+            .padding(.bottom, PhonePlus.room)
         }
         .scrollDismissesKeyboard(.immediately)
         .accessibilityElement(children: .contain)
@@ -345,17 +424,30 @@ struct BrainView: View {
     @ViewBuilder private var kept: some View {
         let list: [Brain.Item] = Brain.sorted(items.filter(shown))
         let papers: [LibraryPaper] = show == .all || show == .research ? sources : []
-        if show == .later || show == .research { viewHead }
+        if (show == .later || show == .research) && !phone { viewHead }
         if show == .research { library }
         if loaded && list.isEmpty && papers.isEmpty { nothing }
         let byDay: [String: [Brain.Item]] = Dictionary(grouping: list, by: \.day)
         let added: [String: [LibraryPaper]] = Dictionary(grouping: papers, by: \.day)
-        ForEach(Brain.byWhen(Brain.days(list, papers), today: store.today)) { g in
-            heading(g.head)
-            ForEach(g.days, id: \.self) { d in
-                ForEach(byDay[d] ?? []) { x in row(x) }
-                ForEach(added[d] ?? []) { p in sourceRow(p) }
+        let groups = Brain.byWhen(Brain.days(list, papers), today: store.today)
+        let lately = Set(groups.prefix(3).map(\.head))
+        ForEach(groups) { g in
+            if phone {
+                let n: Int = g.days.reduce(0) { $0 + (byDay[$1]?.count ?? 0) + (added[$1]?.count ?? 0) }
+                PhoneFold(g.head, page: "brain", id: g.head.lowercased().replacingOccurrences(of: " ", with: "-"), count: "\(n)", startsOpen: lately.contains(g.head)) {
+                    under(g.days, byDay, added)
+                }
+            } else {
+                heading(g.head)
+                under(g.days, byDay, added)
             }
+        }
+    }
+
+    private func under(_ days: [String], _ byDay: [String: [Brain.Item]], _ added: [String: [LibraryPaper]]) -> some View {
+        ForEach(days, id: \.self) { d in
+            ForEach(byDay[d] ?? []) { x in row(x) }
+            ForEach(added[d] ?? []) { p in sourceRow(p) }
         }
     }
 
@@ -693,6 +785,7 @@ struct BrainItemPage: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Kept")
+        .phoneName("Kept", taken: 60)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -726,12 +819,14 @@ struct BrainTopicPage: View {
     var half = false
     var openItem: ((Brain.Item) -> Void)?
     @State private var links = LinksLoader()
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact && !half }
 
     var body: some View {
         let found = Brain.page(name, items: items, pages: pages)
         let page = ScrollView {
-            LazyVStack(alignment: .leading, spacing: space.partGap) {
-                head(found.page, found.items)
+            LazyVStack(alignment: .leading, spacing: phone ? 0 : space.partGap) {
+                head(found.page, found.items).padding(.bottom, phone ? 8 : 0)
                 if found.page.kind == "person" {
                     // where things stand, then the one timeline (Dec 23 2026, the laptop's Person.tsx), as on their People page
                     PersonOverview(name: found.page.name, aliases: found.page.aliases, kept: found.items) { EmptyView() }
@@ -739,8 +834,8 @@ struct BrainTopicPage: View {
                     topic(found.page, found.items)
                 }
             }
-            .padding(.horizontal, half || Device.isPhone ? space.colPad : 28)
-            .padding(.top, half ? 0 : 16)
+            .padding(.horizontal, phone ? phoneEdge : half || Device.isPhone ? space.colPad : 28)
+            .padding(.top, half || phone ? 0 : 16)
             .padding(.bottom, 80)
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: half ? .leading : .center)
@@ -751,17 +846,18 @@ struct BrainTopicPage: View {
         }
         if half { page } else {
             page.navigationTitle(found.page.name).navigationBarTitleDisplayMode(.inline)
+                .phoneName(found.page.name, dot: BrainNames(pages, store).color(found.page.name), wordsId: "brain.page.title", taken: 60)
         }
     }
 
     private func head(_ p: Brain.Page, _ kept: [Brain.Item]) -> some View {
         let names = BrainNames(pages, store)
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
+            if !phone { HStack(spacing: 10) {
                 Circle().fill(names.color(p.name)).frame(width: 10, height: 10).accessibilityHidden(true)
                 Text(p.name).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("brain.page.title")
-            }
+            } }
             Text(Brain.keptLine(kept, today: store.today)).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("brain.page.count")
             if !p.aliases.isEmpty { Text("Also called " + p.aliases.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
             if !p.tags.isEmpty {
@@ -781,10 +877,13 @@ struct BrainTopicPage: View {
             .accessibilityIdentifier("brain.page.asof")
     }
 
-    private func part<C: View>(_ name: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
-            content()
+    private func part<C: View>(_ name: String, count: Int? = nil, @ViewBuilder _ content: @escaping () -> C) -> some View {
+        VStack(alignment: .leading, spacing: phone ? 0 : 8) {
+            PagePart(name, page: "brain-topic", id: name.lowercased().replacingOccurrences(of: " ", with: "-"), count: count.map(String.init), startsOpen: true, gap: 8) {
+                Text(name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+            } content: {
+                content()
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -800,7 +899,7 @@ struct BrainTopicPage: View {
             }
         }
         if !p.log.isEmpty {
-            part("What happened") {
+            part("What happened", count: p.log.count) {
                 ForEach(Array(p.log.enumerated()), id: \.offset) { _, l in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(l.day == store.today ? "Today" : l.day.isEmpty ? "" : Days.label(l.day)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
@@ -812,7 +911,7 @@ struct BrainTopicPage: View {
             }
         }
         if !linked.isEmpty {
-            part("Kept here") {
+            part("Kept here", count: linked.count) {
                 VStack(spacing: 0) {
                     ForEach(linked) { x in
                         BrainKeptRow(item: x, end: .when(today: store.today), wide: true, page: openItem == nil ? BrainItemPage(item: x, pages: pages, items: items) : nil) { openItem?(x) }
@@ -827,7 +926,7 @@ struct BrainTopicPage: View {
         if !links.groups(skip: []).isEmpty {
             part("Goes with") {
                 // (the big map stands beside the half)
-                if !half, links.ring?.worthDrawing == true { LinkRingMap(from: links) }
+                if !half, links.ring?.worthDrawing == true { LinkRingMap(from: links, height: phone ? 210 : 300) }
                 LinkedRows(compact: false, title: nil, from: links)
             }
         }

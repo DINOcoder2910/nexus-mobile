@@ -317,6 +317,10 @@ enum DayWords {
 struct FinalsStrip: View {
     @Environment(NexusStore.self) private var store
     var go: (Screen) -> Void = { _ in }
+    /// the iPhone's Today: it folds, open by itself on an exam's day, the last days before one and when it asks how one went
+    var folds = false
+    /// the page that remembers the fold
+    var page = "today"
     @State private var editing = false
     /// "How did it go?": the line typed and the topics tapped, per exam id, until Well, Okay or Badly saves them
     @State private var notes: [String: String] = [:]
@@ -328,14 +332,41 @@ struct FinalsStrip: View {
 
     var body: some View {
         let rows = DayLibrary.shared.finals
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionHead(title: "Finals", note: rows.isEmpty ? "no exam dates yet" : "\(DayWords.plural(rows.count, "exam")) to come")
-                Spacer()
-                Button(rows.isEmpty ? "Add exam dates" : "Exam dates") { editing = true }
-                    .font(.nx(.subheadline, .semibold))
-                    .accessibilityIdentifier("finals-dates")
+        let note: String = rows.isEmpty ? "no exam dates yet" : "\(DayWords.plural(rows.count, "exam")) to come"
+        Group {
+            if folds {
+                VStack(alignment: .leading, spacing: 0) {
+                    PhoneFold("Finals", page: page, id: "finals", count: note, startsOpen: !DayLibrary.shared.asks.isEmpty || (rows.first?["days"]?.int ?? 99) <= 3) {
+                        parts(rows)
+                        datesButton(rows).frame(minHeight: 44)
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline) {
+                        SectionHead(title: "Finals", note: note)
+                        Spacer()
+                        datesButton(rows)
+                    }
+                    parts(rows)
+                }
             }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("finals")
+        .sheet(isPresented: $editing) { ExamsSheet() }
+        .workstreamPrompts(wsActions, store: store)
+        .onAppear { wsActions.made = { id in go(.subject(id)) } }
+    }
+
+    private func datesButton(_ rows: [JSONValue]) -> some View {
+        Button(rows.isEmpty ? "Add exam dates" : "Exam dates") { editing = true }
+            .font(.nx(.subheadline, .semibold))
+            .accessibilityIdentifier("finals-dates")
+    }
+
+    private func parts(_ rows: [JSONValue]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 if r["days"]?.int == 0 { PaperDayCard(r: r, now: DayLibrary.shared.now) }
             }
@@ -357,11 +388,6 @@ struct FinalsStrip: View {
                 }
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("finals")
-        .sheet(isPresented: $editing) { ExamsSheet() }
-        .workstreamPrompts(wsActions, store: store)
-        .onAppear { wsActions.made = { id in go(.subject(id)) } }
     }
 
     /// An exam to come: how far off it is, what and when, that subject's practice due, and Plan revision. `width` nil fills the line.
@@ -831,6 +857,9 @@ struct MorningPlanCard: View {
     @Environment(NexusStore.self) private var store
     /// on Today, where Start is the one green button: Keep keeps green words
     var quiet = false
+    /// the iPhone's Today: one line with Keep, which opens to what is in it
+    var slim = false
+    @State private var unfolded = false
     @State private var off: Set<String> = []
     @State private var busy = false
     @State private var said: String?
@@ -886,12 +915,56 @@ struct MorningPlanCard: View {
         let place = d["place"]?.array ?? []
         let asks = d["asks"]?.array ?? []
         let by = d["by"]?.string == "duet" ? "Claude Duet" : "Claude"
+        let bare = slim && !unfolded
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Label("Morning plan", systemImage: "sun.horizon").font(.nx(.headline)).foregroundStyle(Kit.ink)
-                Text("by \(by)\(pre(" at ", d["at"]?.string))").font(.nx(.subheadline)).foregroundStyle(.secondary)
-                Spacer()
+            if slim { slimHead(place.count + asks.count) } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Label("Morning plan", systemImage: "sun.horizon").font(.nx(.headline)).foregroundStyle(Kit.ink)
+                    Text("by \(by)\(pre(" at ", d["at"]?.string))").font(.nx(.subheadline)).foregroundStyle(.secondary)
+                    Spacer()
+                }
             }
+            if bare {
+                if let said { Text(said).font(.nx(.footnote)).foregroundStyle(Theme.late) }
+            } else {
+                detail(d, place, asks, by)
+            }
+        }
+        .padding(.horizontal, slim ? 14 : 16).padding(.vertical, slim ? (unfolded ? 8 : 2) : 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: slim ? 14 : 16))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("morning-plan")
+    }
+
+    /// "Morning plan, 5 things" with Keep; a press on the words opens it
+    private func slimHead(_ n: Int) -> some View {
+        HStack(spacing: 8) {
+            Button { withAnimation(Kit.snap) { unfolded.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "sun.horizon").foregroundStyle(Theme.accent)
+                    Text("Morning plan").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                    Text(DayWords.plural(n, "thing")).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Kit.muted)
+                        .rotationEffect(.degrees(unfolded ? 180 : 0)).accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(1)
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(unfolded ? "Open" : "Closed")
+            .accessibilityIdentifier("morning-open")
+            if !unfolded {
+                keepButton.disabled(busy || DayLibrary.shared.drafting || store.snapshot.readOnlyReason != nil)
+                    .accessibilityIdentifier("morning-keep")
+            }
+        }
+    }
+
+    private func detail(_ d: JSONValue, _ place: [JSONValue], _ asks: [JSONValue], _ by: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if slim { Text("by \(by)\(pre(" at ", d["at"]?.string))").font(.nx(.footnote)).foregroundStyle(.secondary) }
             if let say = d["say"]?.string, !say.isEmpty { Text(written: say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
             VStack(spacing: 0) {
                 ForEach(Array(place.enumerated()), id: \.offset) { _, p in
@@ -916,11 +989,6 @@ struct MorningPlanCard: View {
                 }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: 16))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("morning-plan")
     }
 
     private func row(key: String, time: String?, title: String, sub: String?) -> some View {
@@ -991,6 +1059,7 @@ struct ShutdownStrip: View {
                     // one line, so it doesn't push the list down; two where the words are large
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) { words }
+                        if Device.isPhone { HStack(alignment: .firstTextBaseline, spacing: 8) { shortWords } }
                         VStack(alignment: .leading, spacing: 1) { words }
                     }
                     Spacer(minLength: 8)
@@ -1011,6 +1080,14 @@ struct ShutdownStrip: View {
     private var words: some View {
         Text("Shut down the day").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
         Text(Self.line(DayLibrary.shared.shutdown)).font(.nx(.subheadline)).foregroundStyle(.secondary)
+    }
+
+    /// what is still open alone, where a phone has no room for both on one line
+    @ViewBuilder
+    private var shortWords: some View {
+        let left = DayLibrary.shared.shutdown?["left"]?.array?.count ?? 0
+        Text("Shut down the day").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).fixedSize()
+        Text(left > 0 ? "\(left) still open" : "all done").font(.nx(.subheadline)).foregroundStyle(.secondary).fixedSize()
     }
 
     static func line(_ s: JSONValue?) -> String {

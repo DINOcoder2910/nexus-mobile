@@ -62,7 +62,8 @@ class BrainResearchTests: XCTestCase {
 
     func testResearchStandsInTheBrain() {
         openBrain()
-        let show = app.segmentedControls["brain.show"].firstMatch
+        // (the iPhone's is a menu, which holds every view)
+        let show = phone ? app.buttons["brain.show"].firstMatch : app.segmentedControls["brain.show"].firstMatch
         XCTAssertTrue(show.waitForExistence(timeout: 15), "the Brain didn't open")
         app.buttons["brain.more"].firstMatch.tap()
         let research = app.buttons["brain.view.research"].firstMatch
@@ -90,13 +91,21 @@ class BrainResearchTests: XCTestCase {
 
         // among everything kept, and in the find
         XCTAssertTrue(show.waitForExistence(timeout: 10), "Back didn't return to the Brain")
-        let all = app.buttons["brain.view.off"].firstMatch
-        for _ in 0..<5 where !(all.exists && all.isHittable) { slide(from: 0.4, to: 0.7) }
-        all.tap()
+        if phone {
+            show.tap()
+            app.buttons["Everything"].firstMatch.tap()
+            sleep(1)
+        } else {
+            let all = app.buttons["brain.view.off"].firstMatch
+            for _ in 0..<5 where !(all.exists && all.isHittable) { slide(from: 0.4, to: 0.7) }
+            all.tap()
+        }
         for _ in 0..<8 where !(article.exists && article.isHittable) { slide(from: 0.75, to: 0.45) }
         XCTAssertTrue(article.exists, "the article isn't among what was kept")
         shot("kept")
+        if phone { app.buttons["brain-open-find"].firstMatch.tap() }
         let field = el("brain.find")
+        _ = field.waitForExistence(timeout: 5)
         XCTAssertTrue(field.exists, "no find field")
         field.tap()
         field.typeText("rates water")

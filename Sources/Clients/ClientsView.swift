@@ -51,6 +51,7 @@ struct ClientsView: View {
             }
         }
         .navigationTitle("Clients")
+        .phoneName("Clients")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { bar }
         .sheet(item: $sheet) { ClientAccessSheet(client: $0.client, item: $0.item) }

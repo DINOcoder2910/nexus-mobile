@@ -172,6 +172,8 @@ struct LinkedRows: View {
     var from: LinksLoader? = nil
     /// what has to close before a link can open (a sheet or a cover these rows are in)
     var leaving: (() -> Void)? = nil
+    /// on an iPhone page: each kind of link is a fold, kept under this page's name
+    var folds: String? = nil
 
     @Environment(NexusStore.self) private var store
     @Environment(\.pushPage) private var pushPage
@@ -207,13 +209,20 @@ struct LinkedRows: View {
     @ViewBuilder private var rows: some View {
         let groups: [BrainLinks.Group] = links.groups(skip: skipTypes)
         if !groups.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: folds == nil ? 12 : 0) {
                 if let title {
                     Text(title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("linked-title")
                 }
-                ForEach(groups) { g in row(g) }
+                ForEach(groups) { g in
+                    if let folds {
+                        PhoneFold(g.label, page: folds, id: "link-" + g.type.replacingOccurrences(of: " ", with: "-") + "-" + g.label.lowercased().replacingOccurrences(of: " ", with: "-"),
+                                  count: "\(g.total)", tint: LinkLook.typeColor(g.type)) { row(g, headed: false).padding(.bottom, 10) }
+                    } else {
+                        row(g)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
@@ -221,14 +230,16 @@ struct LinkedRows: View {
         }
     }
 
-    private func row(_ g: BrainLinks.Group) -> some View {
+    private func row(_ g: BrainLinks.Group, headed: Bool = true) -> some View {
         let all: Bool = !compact || opened.contains(g.id)
         let shown: [BrainLinks.Item] = all ? g.items : Array(g.items.prefix(6))
         let more: Int = g.total - shown.count
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Circle().fill(LinkLook.typeColor(g.type)).frame(width: 7, height: 7)
-                Text(g.label).font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
+            if headed {
+                HStack(spacing: 6) {
+                    Circle().fill(LinkLook.typeColor(g.type)).frame(width: 7, height: 7)
+                    Text(g.label).font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
+                }
             }
             FlowRow(spacing: 6) {
                 ForEach(shown, id: \.self) { i in
@@ -370,6 +381,7 @@ struct LinkRingMap: View {
     var key: String? = nil
     var name: String? = nil
     var from: LinksLoader? = nil
+    var height: CGFloat = 300
 
     @Environment(NexusStore.self) private var store
     @Environment(\.pushPage) private var pushPage
@@ -396,7 +408,7 @@ struct LinkRingMap: View {
                     LinkOpen.open(n, store: store, push: pushPage)
                 }
             }
-            .frame(height: 300)
+            .frame(height: height)
             FlowRow(spacing: 12) {
                 ForEach(m.types, id: \.self) { t in
                     HStack(spacing: 5) {
@@ -528,24 +540,27 @@ struct BrainHubPage: View {
     @Environment(\.space) private var space
     @State private var links = LinksLoader()
     @State private var notes = ""
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact && !half }
 
     var body: some View {
         if half { page } else {
             page.navigationTitle(links.answer?.node?.title ?? "Brain").navigationBarTitleDisplayMode(.inline)
+                .phoneName(links.answer?.node?.title ?? "Brain", wordsId: links.answer?.node == nil ? nil : "brain.hub.title", taken: 60)
         }
     }
 
     private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: phone ? 14 : 20) {
                 if let n = links.answer?.node {
                     head(n)
                     if half && !notes.isEmpty { notesPart }
-                    if !half { LinkRingMap(from: links) }
+                    if !half { LinkRingMap(from: links, height: phone ? 210 : 300) }
                     if links.groups(skip: []).isEmpty {
                         if links.asked { Text("Nothing is linked to it yet.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
                     } else {
-                        LinkedRows(compact: false, title: half ? "Goes with" : "Everything linked", from: links)
+                        LinkedRows(compact: false, title: phone ? nil : half ? "Goes with" : "Everything linked", from: links, folds: phone ? "brain-hub" : nil)
                     }
                     if !half && !notes.isEmpty { notesPart }
                 } else if links.asked {
@@ -554,9 +569,9 @@ struct BrainHubPage: View {
                     ProgressView("Reading the links…").frame(maxWidth: .infinity).padding(.top, 60)
                 }
             }
-            .padding(.horizontal, half ? space.colPad : 20)
-            .padding(.top, half ? 0 : 20)
-            .padding(.bottom, half ? 80 : 20)
+            .padding(.horizontal, half ? space.colPad : phone ? phoneEdge : 20)
+            .padding(.top, half ? 0 : phone ? 4 : 20)
+            .padding(.bottom, half ? 80 : phone ? PhonePlus.room : 20)
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -573,7 +588,29 @@ struct BrainHubPage: View {
         return "\(word) · \(s)"
     }
 
-    private func head(_ n: BrainLinks.Node) -> some View {
+    @ViewBuilder private func head(_ n: BrainLinks.Node) -> some View {
+        if phone { phoneTop(n) } else { fullHead(n) }
+    }
+
+    /// The iPhone's: what it is and how much is linked in one line, its buttons in one row (the bar has the name).
+    private func phoneTop(_ n: BrainLinks.Node) -> some View {
+        let count: Int = links.answer?.count ?? 0
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(eyebrow(n)).lineLimit(1).accessibilityIdentifier("brain.hub.eyebrow")
+                Spacer(minLength: 8)
+                Text(count == 1 ? "1 link" : "\(count) links").fixedSize().accessibilityIdentifier("brain.hub.count")
+            }
+            .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            FlowRow(spacing: 8) {
+                Button { go(.brainMap(key)) } label: { Label("Map", systemImage: "circle.hexagongrid") }
+                    .softButton().accessibilityLabel("Show on the map").accessibilityIdentifier("brain.hub.map")
+                place(n)
+            }
+        }
+    }
+
+    private func fullHead(_ n: BrainLinks.Node) -> some View {
         let count: Int = links.answer?.count ?? 0
         return VStack(alignment: .leading, spacing: 6) {
             Text(eyebrow(n)).font(.nx(.footnote, .medium)).foregroundStyle(Kit.muted).accessibilityIdentifier("brain.hub.eyebrow")

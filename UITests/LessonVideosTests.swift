@@ -82,6 +82,18 @@ class LessonVideosTests: XCTestCase {
             today.tap()
         }
         XCTAssertTrue(el("class-card-now").waitForExistence(timeout: 20), "Today has no In class now card")
+        // (the iPhone's card has two buttons: Watch is behind its ⋯)
+        if phone {
+            let more = el("class-card-more")
+            XCTAssertTrue(more.waitForExistence(timeout: 10), "the class card has no ⋯ for R3.2's lesson")
+            shot("lesson-video-card")
+            more.tap()
+            let film = app.buttons["Watch"].firstMatch
+            XCTAssertTrue(film.waitForExistence(timeout: 5), "⋯ has no Watch")
+            film.tap()
+            playerOpens("lesson-video-card-player")
+            return
+        }
         let watch = el("class-card-watch")
         XCTAssertTrue(watch.waitForExistence(timeout: 10), "the class card has no Watch for R3.2's lesson")
         XCTAssertTrue(reachOnPage(watch), "Watch is off the screen")

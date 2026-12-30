@@ -46,6 +46,8 @@ class CalendarHeadTests: XCTestCase {
         }
         XCTAssertTrue(el("calendar-view").waitForExistence(timeout: 15), "the Calendar didn't open")
         sleep(1)
+        // (the iPhone's page has no foot line since Dec 30 2026: it stands at the top of Month and calendars)
+        if phone { el("cal-left").tap(); sleep(1) }
         let lede = el("cal-sum")
         let problems: [String] = ["notAsked", "noAccess", "noCalendars", "allHidden"]
         var shown: [String] = []

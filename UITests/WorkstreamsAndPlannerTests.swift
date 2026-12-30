@@ -86,6 +86,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
 
     /// The span switch's button (inside the Planner, so the Calendar's "Month" can't answer).
     func span(_ title: String) {
+        if phone { app.planSpan(title); return }
         let b = el("plan-span").buttons[title].firstMatch
         var tries = 0
         while !(b.exists && b.isHittable) && tries < 6 { page.swipeDown(velocity: .fast); tries += 1 }
@@ -95,6 +96,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     }
 
     func toTop() {
+        if phone { for _ in 0..<4 { page.swipeDown(velocity: .fast) }; return }
         var tries = 0
         while !(el("plan-span").exists && el("plan-span").isHittable) && tries < 8 { page.swipeDown(velocity: .fast); tries += 1 }
     }
@@ -106,7 +108,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         openPlanner()
         for g in ["Workstream", "Deadline", "Soonest"] {
             span("2 days")
-            if !el("bank").exists { el("bank-toggle").tap(); sleep(1) }
+            if phone || !el("bank").exists { el("bank-toggle").tap(); sleep(1) }
             let menu = el("bank-group")
             var tries = 0
             while !(menu.exists && menu.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
@@ -122,6 +124,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
             XCTAssertLessThan(Date().timeIntervalSince(t), 60, "the Month took too long over a bank by \(g)")
             if g == "Workstream" { shot("plan-month-day-old") }
         }
+        if phone { el("bank-toggle").tap(); sleep(1) }
         // the bank grows as it is scrolled to, down to its last task
         let said = el("bank-toggle").value as? String ?? ""
         let want = Int(said.prefix { $0.isNumber }) ?? 0
@@ -147,11 +150,11 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         // a run before may have left the Planner on another span or with something hidden
         if el("show-all").exists { el("show-all").tap(); sleep(1) }
         span("2 days")
-        XCTAssertEqual(count("day-head"), 2, "2 days isn't two days")
+        XCTAssertEqual(app.planDays.count, 2, "2 days isn't two days")
         XCTAssertTrue(el("week-sum").label.contains("in these 2 days"), "the sum doesn't say 2 days: \(el("week-sum").label)")
         shot("plan-2days")
         span("3 days")
-        XCTAssertEqual(count("day-head"), 3, "3 days isn't three days")
+        XCTAssertEqual(app.planDays.count, 3, "3 days isn't three days")
         shot("plan-3days")
         span("Month")
         XCTAssertTrue(el("month").waitForExistence(timeout: 5), "no Month grid")
@@ -169,6 +172,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         }
         // the Month steps a week
         let before = el("week-range").label
+        if phone { el("plan-jump").tap(); XCTAssertTrue(el("week-next").waitForExistence(timeout: 5), "the name opened nothing") }
         el("week-next").tap()
         sleep(1)
         XCTAssertNotEqual(el("week-range").label, before, "› didn't move the Month")
@@ -177,13 +181,18 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(el("planner").exists, "Today left the Planner")
 
         span("Week")
-        XCTAssertEqual(count("day-head"), 7, "Week isn't seven days")
+        XCTAssertEqual(app.planDays.count, 7, "Week isn't seven days")
+        // (all of them: the first subject may have its work on a day that starts shut)
+        app.openPlanDays()
         let cards = count("plan-card")
         XCTAssertGreaterThan(cards, 0, "the sample plans nothing this week")
         // Show: Planned off hides every planned card, Show everything brings them back
         toTop()
         // the pills are behind Show, and stay while something is hidden
-        if !el("plan-show").exists { el("plan-show-button").tap() }
+        if !el("plan-show").exists {
+            if phone { el("plan-tools").tap(); XCTAssertTrue(el("plan-show-button").waitForExistence(timeout: 5), "⋯ has no way to choose what is shown") }
+            el("plan-show-button").tap()
+        }
         XCTAssertTrue(el("show-plan").waitForExistence(timeout: 5), "Show didn't open the pills")
         el("show-plan").tap()
         sleep(1)
@@ -357,13 +366,15 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         tries = 0
         while !(sessions.exists && el("new-session").isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(row("session", "College list").exists, "the sample session isn't listed")
+        // (the iPhone folds Decisions)
+        app.unfold("fold-decisions")
         XCTAssertTrue(row("decision", "Apply ED to Columbia").exists, "her decision isn't listed")
         shot("ws-person")
 
         // where things stand with her, above the one timeline (PersonOverview): the inbox task waiting on "Lee", her last session, her Brain page
         let personOwes = row("person-owes", "Recommendation letter")
         tries = 0
-        while !(personOwes.exists && personOwes.isHittable) && tries < 4 { page.swipeDown(velocity: .slow); tries += 1 }
+        while !(personOwes.exists && personOwes.isHittable) && tries < 8 { page.swipeDown(velocity: .slow); tries += 1 }
         XCTAssertTrue(personOwes.isHittable, "the task waiting on her isn't under Waiting on Ms Lee")
         // the laptop's heading: "Waiting on Ms Lee" (a title keeps her whole name)
         XCTAssertTrue(row("person-waiting-head", "Waiting on Ms Lee").exists, "the heading isn't Waiting on Ms Lee")
@@ -396,6 +407,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         tasksTab?.tap()
         sleep(1)
         shot("ws-tasks-part")
+        XCTAssertTrue(app.unfold("fold-ws-notes"), "the notes didn't open")
         let open = app.buttons.matching(NSPredicate(format: "label == 'Add notes' OR identifier == 'ws-notes-edit'")).firstMatch
         var tries = 0
         while !(open.exists && open.isHittable) && tries < 10 { page.swipeUp(velocity: .slow); tries += 1 }

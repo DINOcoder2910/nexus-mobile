@@ -10,6 +10,8 @@ struct MoneyIdeasPart: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
+    private let pressed = PhoneFolds("money")
     let model: MoneyModel
     let look: MoneyLook
     let width: CGFloat
@@ -58,6 +60,7 @@ struct MoneyIdeasPart: View {
             .environment(\.defaultMinListRowHeight, 1)
             .background(Kit.page)
             .accessibilityIdentifier("money-ideas")
+            .contentMargins(.bottom, phone ? PhonePlus.room : 0, for: .scrollContent)
             .refreshable { await model.load(store) }
     }
 
@@ -68,11 +71,19 @@ struct MoneyIdeasPart: View {
             .framedRow(line: false)
     }
 
-    private func heading(_ title: String, _ n: Int) -> some View {
-        bare(top: space.partGap, bottom: 8) {
-            SectionTitle(title: title, count: n).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    /// A group's name; on the iPhone it folds what is under it (`isOpen` says whether that shows).
+    @ViewBuilder private func heading(_ title: String, _ n: Int, named: String? = nil) -> some View {
+        if phone {
+            bare(top: 6) { PhoneFold(title, page: "money", id: title, count: "\(n)", held: pressed(title), named: named) { EmptyView() } }
+        } else {
+            bare(top: space.partGap, bottom: 8) {
+                SectionTitle(title: title, count: n).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier(named ?? "")
+            }
         }
     }
+    private var phone: Bool { Device.isPhone && across == .compact }
+    private func isOpen(_ title: String) -> Bool { !phone || finding || pressed(title).wrappedValue }
 
     private var facts: some View { bare(top: space.partGap, bottom: space.partGap) { MoneyFacts(model: model) } }
 
@@ -109,11 +120,11 @@ struct MoneyIdeasPart: View {
     @ViewBuilder private func cards(_ title: String, _ l: [MoneyMap.Stream]) -> some View {
         if !l.isEmpty {
             heading(title, l.count)
-            bare(bottom: 4) {
+            if isOpen(title) { bare(bottom: 4) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: slim ? 260 : 220, maximum: slim ? .infinity : 340), spacing: space.colPad, alignment: .top)], alignment: .leading, spacing: space.partGap) {
                     ForEach(l) { x in MoneyCard(x: x, sell: page.selling[x.id], today: store.today, open: { open(x.id) }).contextMenu { MoneyStreamMenu(model: model, s: x) } }
                 }
-            }
+            } }
         }
     }
 
@@ -163,7 +174,7 @@ struct MoneyIdeasPart: View {
             if g.name == "Set aside" || g.name == "Done and dropped", !finding {
                 fold(g.name, "\(g.list.count)", id: g.name == "Set aside" ? "money-aside" : "money-gone", g.name == "Set aside" ? $aside : $gone)
             } else { heading(g.name, g.list.count) }
-            if !shut(g.name) { ForEach(g.list) { item($0, on: on?.id == $0.id, beside: on != nil) } }
+            if !shut(g.name) && isOpen(g.name) { ForEach(g.list) { item($0, on: on?.id == $0.id, beside: on != nil) } }
         }
     }
 
@@ -261,10 +272,12 @@ struct MoneyIdeasPart: View {
             // (one under another: five columns on an iPhone would show one and hide four)
             ForEach(Self.across, id: \.self) { k in
                 let l = page.stages[k] ?? []
-                heading(k.name, l.count).accessibilityIdentifier("money-stage-\(k.rawValue)")
+                heading(k.name, l.count, named: "money-stage-\(k.rawValue)")
+                if isOpen(k.name) {
                 if l.isEmpty { bare(bottom: 4) { Text(k.none).font(.nx(.subheadline)).foregroundStyle(Kit.muted) } }
                 ForEach(shownIn(k, l)) { line($0, says: stageWords($0)) }
                 if l.count > 4 { bare { more(k, l.count) } }
+                }
             }
         } else if beside {
             bare(top: space.partGap, bottom: space.partGap) { columns }
@@ -662,7 +675,7 @@ struct MoneyCard: View {
         let note = MoneyIdeas.noteWords(x, sell, today: today)
         Button(action: open) {
             VStack(alignment: .leading, spacing: 4) {
-                MoneyPicture(path: sell?.picture ?? "", icon: "envelope").padding(.bottom, 6)
+                MoneyPicture(path: sell?.picture ?? "", icon: "envelope", shape: Device.isPhone ? 2.8 : 1.7).padding(.bottom, 6)
                 Text(x.title).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
                 Text(MoneyIdeas.readyWords(sell)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
                 if let note { Text(note.text).font(.nx(.footnote)).foregroundStyle(note.soon ? Theme.soon : Kit.muted).lineLimit(2) }

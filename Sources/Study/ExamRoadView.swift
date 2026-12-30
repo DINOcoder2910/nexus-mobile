@@ -31,8 +31,10 @@ struct ExamRoadView: View {
 
     private var phone: Bool { width < 560 }
     private var tight: Bool { space.row < 45 }
-    private var ground: CGFloat { phone ? 42 : tight ? 48 : 56 }
-    private var sky: CGFloat { phone ? 124 : tight ? 130 : 156 }
+    /// The iPhone's band: one line of words and close round them, so the list starts higher. (With no light yet its words are a sentence.)
+    private var low: Bool { Device.isPhone && phone && !lights.isEmpty }
+    private var ground: CGFloat { low ? 38 : phone ? 42 : tight ? 48 : 56 }
+    private var sky: CGFloat { low ? 90 * max(1, letter / 7.4) : phone ? 124 : tight ? 130 : 156 }
     private var left: CGFloat { phone ? space.colPad + 4 : 40 }
 
     private var road: ExamRoadPins.Road {
@@ -65,15 +67,15 @@ struct ExamRoadView: View {
 
     private var heading: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(count).font(.nx(size: phone || tight ? 30 : 34, .bold, display: true, relativeTo: .largeTitle)).monospacedDigit().lineLimit(1)
-            Text(rest).font(.nx(.subheadline)).lineLimit(phone ? 2 : 1).minimumScaleFactor(0.9)
+            Text(count).font(.nx(size: low ? 28 : phone || tight ? 30 : 34, .bold, display: true, relativeTo: .largeTitle)).monospacedDigit().lineLimit(1)
+            Text(rest).font(.nx(.subheadline)).lineLimit(phone && !low ? 2 : 1).minimumScaleFactor(low ? 0.8 : 0.9)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { words = left + $0 + 16 }
         }
         .foregroundStyle(.white)
         .shadow(color: ExamSky.high, radius: 7)
         .padding(.leading, left).padding(.trailing, 16)
-        .padding(.top, phone || tight ? 12 : 16)
+        .padding(.top, low ? 8 : phone || tight ? 12 : 16)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(count + " " + rest)

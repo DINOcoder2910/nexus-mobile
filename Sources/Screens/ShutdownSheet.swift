@@ -13,6 +13,7 @@ struct EveningShutdownSheet: View {
     @Environment(CalendarStore.self) private var cal
     @Environment(\.dismiss) private var dismiss
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var width: CGFloat = 0
     @State private var mind = ""
@@ -104,8 +105,10 @@ struct EveningShutdownSheet: View {
         }
     }
 
+    private var phone: Bool { Device.isPhone && across == .compact }
+
     private func openColumn(_ e: Evening, width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: space.partGap) {
+        VStack(alignment: .leading, spacing: phone ? 8 : space.partGap) {
             if !e.closed, let said = evening.record.said(today: e.today) { MovedLine(said: said, ink: Kit.ink, undo: undo) }
             if e.left.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -119,7 +122,7 @@ struct EveningShutdownSheet: View {
             if !e.slipped.isEmpty { part("From earlier days", e.slipped, earlier: true, e, width: width) }
             if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard(title: "Still waiting from today", leaving: { dismiss() }) }
         }
-        .padding(.horizontal, space.colPad).padding(.vertical, space.partGap)
+        .padding(.horizontal, space.colPad).padding(.vertical, phone ? 8 : space.partGap)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("shutdown-open-list")
@@ -127,18 +130,24 @@ struct EveningShutdownSheet: View {
 
     private func part(_ title: String, _ rows: [EveningPlan.Row], earlier: Bool, _ e: Evening, width: CGFloat) -> some View {
         let bulk: EveningPlan.Bulk? = e.closed || e.readOnly ? nil : EveningPlan.bulk(rows, earlier: earlier, choices: evening.choices, today: e.today)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center, spacing: 8) {
-                SectionHead(title: title, note: "\(rows.count)")
-                Spacer(minLength: 8)
-                if let bulk {
-                    Button { evening.choices.set(bulk.rows, bulk.put) } label: { Text(bulk.words).foregroundStyle(Kit.muted).frame(minHeight: space.tap) }
-                        .buttonStyle(KitButtonStyle(kind: .plain, small: true))
-                        .accessibilityLabel("\(title): \(bulk.words)")
-                        .accessibilityIdentifier(earlier ? "shutdown-earlier-all" : "shutdown-today-all")
-                }
+        let all = Group {
+            if let bulk {
+                Button { evening.choices.set(bulk.rows, bulk.put) } label: { Text(bulk.words).foregroundStyle(Kit.muted).lineLimit(1).frame(minHeight: space.tap) }
+                    .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                    .accessibilityLabel("\(title): \(bulk.words)")
+                    .accessibilityIdentifier(earlier ? "shutdown-earlier-all" : "shutdown-today-all")
             }
-            .frame(minHeight: space.tap)
+        }
+        return VStack(alignment: .leading, spacing: phone ? 0 : 4) {
+            PagePart(title, page: "shutdown", id: earlier ? "earlier" : "today", count: "\(rows.count)", startsOpen: true) {
+                HStack(alignment: .center, spacing: 8) {
+                    SectionHead(title: title, note: "\(rows.count)")
+                    Spacer(minLength: 8)
+                    all
+                }
+                .frame(minHeight: space.tap)
+            } content: {
+            if phone { all }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                     if i > 0 { Divider().padding(.leading, 34) }
@@ -146,22 +155,26 @@ struct EveningShutdownSheet: View {
                                onPut: { put(r, $0, e) }, open: open)
                 }
             }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(earlier ? "shutdown-earlier" : "shutdown-today")
     }
 
     private func dayColumn(_ e: Evening) -> some View {
-        VStack(alignment: .leading, spacing: space.partGap) {
+        VStack(alignment: .leading, spacing: phone ? 8 : space.partGap) {
             EveningTomorrow(e: e, open: open)
-            VStack(alignment: .leading, spacing: 6) {
-                SectionHead(title: "Done today", note: e.done.isEmpty ? nil : "\(e.done.count)").frame(minHeight: space.tap)
+            VStack(alignment: .leading, spacing: phone ? 0 : 6) {
+                PagePart("Done today", page: "shutdown", id: "done", count: "\(e.done.count)", startsOpen: true) {
+                    SectionHead(title: "Done today", note: e.done.isEmpty ? nil : "\(e.done.count)").frame(minHeight: space.tap)
+                } content: {
                 if e.done.isEmpty {
                     Text(DoneStars.nothing(week: e.weekDone)).font(.nx(.callout)).foregroundStyle(Kit.muted)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("shutdown-none")
                 } else {
                     DoneNames(items: e.done, ink: Kit.ink, open: open)
+                }
                 }
             }
             .accessibilityElement(children: .contain)
@@ -172,7 +185,7 @@ struct EveningShutdownSheet: View {
                     .accessibilityIdentifier("shutdown-week")
             }
         }
-        .padding(.horizontal, space.colPad).padding(.vertical, space.partGap)
+        .padding(.horizontal, space.colPad).padding(.vertical, phone ? 8 : space.partGap)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

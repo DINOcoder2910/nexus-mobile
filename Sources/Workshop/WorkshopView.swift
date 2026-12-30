@@ -25,6 +25,10 @@ struct WorkshopView: View {
     /// from here the large card has the others beside it
     private static let wide: CGFloat = 880
 
+    @Environment(\.horizontalSizeClass) private var across
+    /// the iPhone's Find stands under the bar once its icon is pressed
+    @State private var findOpen = false
+    private var phone: Bool { Device.isPhone && across == .compact }
     private var finding: Bool { !find.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
@@ -41,17 +45,23 @@ struct WorkshopView: View {
                     LoadingNote(what: "Opening the Workshop", rows: 2)
                 }
             }
-            .padding(space.colPad)
+            .padding(.horizontal, space.colPad).padding(.bottom, phone ? PhonePlus.room : space.colPad).padding(.top, phone ? 4 : space.colPad)
             .frame(maxWidth: 1400, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.immediately)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Kit.page)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if phone && findOpen { PhoneFindField(prompt: "Find a build or part", id: "workshop-find", open: $findOpen, text: $find).background(Kit.page) }
+        }
         .navigationTitle("Workshop")
-        .searchable(text: $find, placement: Device.isPhone ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Find a build or part")
+        .navigationBarTitleDisplayMode(Device.isPhone ? .inline : .automatic)
+        .phoneName("Workshop", taken: 166)
+        .modifier(WorkshopFind(find: $find, on: !phone))
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if phone { PhoneFindButton(name: "Find a build or part", id: "workshop-find-open", open: $findOpen, text: $find) }
                 Button { making = true } label: { Label("New build", systemImage: "plus") }.accessibilityIdentifier("workshop-new")
                 Menu {
                     Button { go(.printer) } label: { Label("The printer’s page", systemImage: "printer") }
@@ -299,4 +309,18 @@ extension NexusStore {
     }
 
     static func words(_ error: Error) -> String { (error as? SharedBackend.Failure)?.description ?? error.localizedDescription }
+}
+
+/// The bar's own find; not on an upright iPhone, where Find is an icon.
+private struct WorkshopFind: ViewModifier {
+    @Binding var find: String
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content.searchable(text: $find, placement: Device.isPhone ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Find a build or part")
+        } else {
+            content
+        }
+    }
 }

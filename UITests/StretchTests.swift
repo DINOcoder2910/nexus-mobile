@@ -41,10 +41,12 @@ class StretchTests: XCTestCase {
 
     func go(_ place: String) {
         if phone && (place == "Calendar" || place == "Today") {
+            app.footBack()
             let tab = app.tabBars.buttons[place].firstMatch
             XCTAssertTrue(tab.waitForExistence(timeout: 15), "no \(place) tab")
             tab.tap()
         } else if phone {
+            app.footBack()
             let more = app.tabBars.buttons["Go"]
             XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
             more.tap()
@@ -72,10 +74,10 @@ class StretchTests: XCTestCase {
     }
 
     func span(_ name: String) {
-        let b = el("plan-span").buttons[name].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(name) in the span switch")
-        b.tap()
-        sleep(2)
+        app.planSpan(name)
+        sleep(1)
+        // the iPhone has the bars behind the week's one line
+        if phone && name != "Month" { app.openPlanLine() }
     }
 
     // MARK: the days as the app says them
@@ -224,6 +226,7 @@ class StretchTests: XCTestCase {
     func calendar(_ mode: String) {
         go("Calendar")
         view("Week")
+        app.openAllDayBars()
         see(name("Math IA", 0, 4), "the Calendar's Week has no bar")
         shot("working-on-calendar-week-\(mode)")
         view("Month")

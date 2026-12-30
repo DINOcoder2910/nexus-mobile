@@ -51,7 +51,7 @@ struct SecondScreenView: View {
                     }
                     .padding(.horizontal, wide ? 32 : 16)
                     .padding(.top, 8)
-                    .padding(.bottom, 60)
+                    .padding(.bottom, Device.isPhone ? PhonePlus.room : 60)
                     .frame(maxWidth: 1400)
                     .frame(maxWidth: .infinity)
                 }
@@ -64,6 +64,7 @@ struct SecondScreenView: View {
         }
         .background(Kit.page)
         .navigationTitle("Second screen")
+        .phoneName("Second screen", taken: 60)
         .navigationBarTitleDisplayMode(.inline)
         .eventSheet($eventSheet, store: cal)
         // the saved views again whenever the folder changes (one changed or forgotten on the laptop)

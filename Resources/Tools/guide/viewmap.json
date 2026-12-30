@@ -26,6 +26,10 @@
      },
      {
       "to": "screen/subject",
+      "label": "finals-dates"
+     },
+     {
+      "to": "screen/subject",
       "label": ""
      },
      {
@@ -34,11 +38,15 @@
      },
      {
       "to": "screen/exams",
-      "label": ""
+      "label": "today-keys-finals"
      },
      {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
+     },
+     {
+      "to": "screen/exams",
+      "label": ""
      },
      {
       "to": "screen/exams",
@@ -98,6 +106,14 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
+     },
+     {
+      "to": "page/PlannerJump",
+      "label": "Planner Jump"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -884,6 +900,10 @@
      },
      {
       "to": "screen/brainMap",
+      "label": "Map"
+     },
+     {
+      "to": "screen/brainMap",
       "label": "Show on the map"
      },
      {
@@ -1028,6 +1048,10 @@
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": "finals-dates"
      },
      {
       "to": "screen/subject",
@@ -1614,12 +1638,12 @@
       "label": "IAFeedback"
      },
      {
-      "to": "screen/learn",
-      "label": "Learn"
-     },
-     {
       "to": "screen/workshop",
       "label": "Workshop"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
      },
      {
       "to": "screen/clients",
@@ -3121,6 +3145,10 @@
      },
      {
       "to": "screen/printer",
+      "label": "Open the printer"
+     },
+     {
+      "to": "screen/printer",
       "label": "Printer"
      },
      {
@@ -3218,6 +3246,10 @@
      {
       "to": "screen/printer",
       "label": ""
+     },
+     {
+      "to": "screen/printer",
+      "label": "Open the printer"
      },
      {
       "to": "screen/printer",
@@ -3550,6 +3582,10 @@
      },
      {
       "to": "screen/subject",
+      "label": "finals-dates"
+     },
+     {
+      "to": "screen/subject",
       "label": ""
      },
      {
@@ -3585,6 +3621,10 @@
     "how": null,
     "presses": null,
     "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Map"
+     },
      {
       "to": "screen/brainMap",
       "label": "Show on the map"
@@ -3650,7 +3690,7 @@
     "how": [
      "Sidebar foot",
      "Roadmap",
-     "Show on the map"
+     "Map"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3908,6 +3948,7 @@
      "page/TaskDetailView",
      "screen/calendar",
      "screen/inbox",
+     "screen/planner",
      "screen/someday",
      "screen/subject",
      "screen/tasks",
@@ -4007,6 +4048,24 @@
     ],
     "files": [
      "Sources/Screens/WeeklyReviewSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PlannerJump",
+    "label": "Planner Jump (over Planner)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Planner",
+     "Planner Jump"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/planner"
+    ],
+    "files": [
+     "Sources/Screens/PlannerPhone.swift"
     ]
    },
    {
@@ -8306,6 +8365,10 @@
      },
      {
       "to": "screen/subject",
+      "label": "finals-dates"
+     },
+     {
+      "to": "screen/subject",
       "label": ""
      },
      {
@@ -8314,11 +8377,15 @@
      },
      {
       "to": "screen/exams",
-      "label": ""
+      "label": "today-keys-finals"
      },
      {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
+     },
+     {
+      "to": "screen/exams",
+      "label": ""
      },
      {
       "to": "screen/exams",
@@ -8379,6 +8446,14 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
+     },
+     {
+      "to": "page/PlannerJump",
+      "label": "Planner Jump"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -9175,6 +9250,10 @@
      },
      {
       "to": "screen/brainMap",
+      "label": "Map"
+     },
+     {
+      "to": "screen/brainMap",
       "label": "Show on the map"
      },
      {
@@ -9321,6 +9400,10 @@
      {
       "to": "page/ExamsSheet",
       "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": "finals-dates"
      },
      {
       "to": "screen/subject",
@@ -9920,12 +10003,12 @@
       "label": "IAFeedback"
      },
      {
-      "to": "screen/learn",
-      "label": "Learn"
-     },
-     {
       "to": "screen/workshop",
       "label": "Workshop"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
      },
      {
       "to": "screen/clients",
@@ -11025,7 +11108,7 @@
     "how": [
      "Tab bar",
      "Today",
-     "Exams"
+     "today-keys-finals"
     ],
     "presses": 2,
     "viaLink": true,
@@ -11433,6 +11516,10 @@
      },
      {
       "to": "screen/printer",
+      "label": "Open the printer"
+     },
+     {
+      "to": "screen/printer",
       "label": "Printer"
      },
      {
@@ -11531,6 +11618,10 @@
      {
       "to": "screen/printer",
       "label": ""
+     },
+     {
+      "to": "screen/printer",
+      "label": "Open the printer"
      },
      {
       "to": "screen/printer",
@@ -11866,6 +11957,10 @@
      },
      {
       "to": "screen/subject",
+      "label": "finals-dates"
+     },
+     {
+      "to": "screen/subject",
       "label": ""
      },
      {
@@ -11901,6 +11996,10 @@
     "how": null,
     "presses": null,
     "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Map"
+     },
      {
       "to": "screen/brainMap",
       "label": "Show on the map"
@@ -11968,7 +12067,7 @@
      "Tab bar",
      "Go",
      "Roadmap",
-     "Show on the map"
+     "Map"
     ],
     "presses": 3,
     "viaLink": true,
@@ -12230,6 +12329,7 @@
      "page/TaskDetailView",
      "screen/calendar",
      "screen/inbox",
+     "screen/planner",
      "screen/someday",
      "screen/subject",
      "screen/tasks",
@@ -12330,6 +12430,25 @@
     ],
     "files": [
      "Sources/Screens/WeeklyReviewSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PlannerJump",
+    "label": "Planner Jump (over Planner)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Planner",
+     "Planner Jump"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/planner"
+    ],
+    "files": [
+     "Sources/Screens/PlannerPhone.swift"
     ]
    },
    {

@@ -13,6 +13,7 @@ struct ClassBand: View {
 
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var size
     @State private var tools = false
     /// the blocks' width, once known
     @State private var width: CGFloat?
@@ -23,21 +24,73 @@ struct ClassBand: View {
     var body: some View {
         if let study {
             let course = ClassCourse(study.units ?? [])
-            VStack(alignment: .leading, spacing: space.partGap - 6) {
-                top(study, course)
-                if course.total > 0 { blocks(course) }
-            }
-            .padding(.horizontal, space.colPad)
-            .padding(.vertical, course.total > 0 ? space.partGap - 6 : 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                LinearGradient(colors: [color.opacity(0.24), color.opacity(0.09)], startPoint: .topLeading, endPoint: .bottomTrailing).background(Kit.page)
+            Group {
+                if Device.isPhone && size == .compact { onPhone(study, course) } else { banded(study, course) }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("home-tools")
             .readsLearn(workstream, store: store)
             .sheet(isPresented: $tools) { ClassToolsSheet(study: study).environment(store) }
         }
+    }
+
+    private func banded(_ study: StudyLibrary.Study, _ course: ClassCourse) -> some View {
+        VStack(alignment: .leading, spacing: space.partGap - 6) {
+            top(study, course)
+            if course.total > 0 { blocks(course) }
+        }
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, course.total > 0 ? space.partGap - 6 : 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            LinearGradient(colors: [color.opacity(0.24), color.opacity(0.09)], startPoint: .topLeading, endPoint: .bottomTrailing).background(Kit.page)
+        }
+    }
+
+    // MARK: the iPhone (Dec 30 2026)
+
+    /// The unit he is on with what is next in it, the cards due as the one button, and the page's quiet line, which opens to every
+    /// unit and the tools.
+    private func onPhone(_ study: StudyLibrary.Study, _ course: ClassCourse) -> some View {
+        let due = StudyLibrary.shared.due(workstream.id)
+        return VStack(alignment: .leading, spacing: 0) {
+            if course.now != nil || due > 0 {
+                HStack(spacing: 10) {
+                    if let now = course.now { nowOnPhone(now, course) }
+                    Spacer(minLength: 0)
+                    if due > 0 { dueButton(due).fixedSize() }
+                }
+                .padding(.horizontal, phoneEdge)
+                .padding(.top, 6)
+            }
+            PhoneLine(page: "class", id: "units") {
+                Text(course.total > 0 ? course.line : "Tools").font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+            } content: {
+                VStack(alignment: .leading, spacing: 14) {
+                    if course.total > 0 { blocks(course) }
+                    FlowRow(spacing: 8) { pinned(study, 3); allTools }
+                }
+                .padding(.horizontal, phoneEdge)
+                .padding(.top, 4)
+                .padding(.bottom, 14)
+            }
+        }
+    }
+
+    private func nowOnPhone(_ now: ClassCourse.Block, _ course: ClassCourse) -> some View {
+        Button { SubjectNav.shared.open(unit: now.code, in: workstream.id) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(now.title).font(.nx(.headline)).foregroundStyle(Kit.ink).lineLimit(1)
+                if let next = course.next(lesson: lesson(now)) {
+                    Text(next).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+                }
+            }
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens it in Study")
+        .accessibilityIdentifier("band-now")
     }
 
     // MARK: where he is
@@ -104,16 +157,26 @@ struct ClassBand: View {
     @ViewBuilder
     private func buttons(_ study: StudyLibrary.Study) -> some View {
         let due = StudyLibrary.shared.due(workstream.id)
-        ForEach(Array(pins(study).prefix(due > 0 ? 2 : 3)), id: \.key) { t in
+        pinned(study, due > 0 ? 2 : 3)
+        if due > 0 { dueButton(due) }
+        allTools
+    }
+
+    private func pinned(_ study: StudyLibrary.Study, _ most: Int) -> some View {
+        ForEach(Array(pins(study).prefix(most)), id: \.key) { t in
             pin(t).accessibilityIdentifier("band-pin-\(t.key)")
         }
-        if due > 0 {
-            Button { withAnimation(Kit.spring) { SubjectNav.shared.tabs[workstream.id] = .study } } label: {
-                words(due == 1 ? "1 card due" : "\(due) cards due", "rectangle.on.rectangle")
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home-review")
+    }
+
+    private func dueButton(_ due: Int) -> some View {
+        Button { withAnimation(Kit.spring) { SubjectNav.shared.tabs[workstream.id] = .study } } label: {
+            words(due == 1 ? "1 card due" : "\(due) cards due", "rectangle.on.rectangle")
         }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-review")
+    }
+
+    private var allTools: some View {
         Button { tools = true } label: { words("All tools", "chevron.down", last: true) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("band-all-tools")
@@ -316,6 +379,7 @@ private struct PageSheet: ViewModifier {
 /// its length in the bar's ⋯.
 struct ClassStartButton: View {
     let workstreamId: String
+    @Environment(\.horizontalSizeClass) private var size
 
     var body: some View {
         let mine = StudyBlockView.running(workstreamId) != nil
@@ -326,10 +390,18 @@ struct ClassStartButton: View {
                 Label(mine ? "Back to your block" : "Start studying", systemImage: mine ? "arrow.uturn.backward" : "play.fill").labelStyle(.titleAndIcon)
             }
         }
-        .buttonStyle(.kitPrimary)
+        .modifier(StartLook(plain: Device.isPhone && size == .compact))
         .accessibilityLabel(mine ? "Back to your block" : "Start studying")
         .accessibilityIdentifier("class-start")
         if !Device.isPhone && !mine { StudyBlockLengthMenu() }
+    }
+}
+
+/// Filled, or a plain mark like the others in the iPhone's bar.
+private struct StartLook: ViewModifier {
+    let plain: Bool
+    func body(content: Content) -> some View {
+        if plain { content } else { content.buttonStyle(.kitPrimary) }
     }
 }
 

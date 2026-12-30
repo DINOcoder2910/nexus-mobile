@@ -52,21 +52,19 @@ class PlannerLookTests: XCTestCase {
         sleep(2)
         // the span and the Show row are kept on the device: back to the whole week, everything shown
         if el("show-all").exists { el("show-all").tap() }
-        let week = el("plan-span").buttons["Week"].firstMatch
-        if week.exists && week.isHittable { week.tap() }
-        sleep(1)
+        app.planSpan("Week")
     }
 
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         openPlanner(dark: dark)
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "day-head").count, 7, "the week isn't seven days")
+        XCTAssertEqual(app.planDays.count, 7, "the week isn't seven days")
         XCTAssertTrue(el("week-sum").exists, "no week summary")
         if !phone { XCTAssertTrue(el("lane").exists, "no subject lane (the sample plans tasks this week)") }
         XCTAssertTrue(el("plan-card").exists, "no planned card")
         shot("look-planner-\(mode)")
         let bank = el("bank")
-        if !bank.exists { el("bank-toggle").tap(); sleep(1) }
+        if phone || !bank.exists { el("bank-toggle").tap(); sleep(1) }
         var tries = 0
         while !(bank.exists && el("bank-card").isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(el("bank-card").exists, "no task in the bank")
@@ -85,24 +83,45 @@ class PlannerLookTests: XCTestCase {
             sleep(3)
             app.terminate()
         }
-        openPlanner(dark: true, with: ["-NexusTestPlanWeek", "-NexusTestSchoolWeek"])
+        // (the iPhone's Working on is shut at first; testGoalsAndEvenOut, just before, leaves it open, and the days start 230 points lower)
+        let week = ["-NexusTestPlanWeek", "-NexusTestSchoolWeek"] + (phone ? ["-fold.planner.week", "<false/>"] : [])
+        openPlanner(dark: true, with: week)
         shot("planner-shape-week-dark")
         app.terminate()
-        openPlanner(dark: false, with: ["-NexusTestPlanWeek", "-NexusTestSchoolWeek"])
+        openPlanner(dark: false, with: week)
         let screen = app.windows.firstMatch.frame
-        if el("bank-toggle").exists && el("bank").exists { el("bank-toggle").tap(); sleep(1) }
-        defer { if !el("bank").exists { el("bank-toggle").tap() } }
+        // (the iPhone's bank is a section at the page's end)
+        if !phone && el("bank").exists { el("bank-toggle").tap(); sleep(1) }
+        defer { if !phone && !el("bank").exists { el("bank-toggle").tap() } }
         shot("planner-shape-week")
         let card = el("plan-card")
         XCTAssertTrue(card.exists, "no planned card")
-        XCTAssertLessThan(card.frame.minY, screen.height * (phone ? 0.75 : 0.55), "the first card starts at \(card.frame.minY) of \(screen.height)")
+        XCTAssertLessThan(card.frame.minY, screen.height * (phone ? 0.45 : 0.55), "the first card starts at \(card.frame.minY) of \(screen.height)")
         XCTAssertFalse(el("plan-show").exists, "the Show row stands with nothing hidden")
 
-        // a repeat: a ring a day on one line; ticking one leaves the others
+        // a repeat: a ring a day on one line (on the iPhone behind each day's "2 that come back"); ticking one leaves the others
+        if phone {
+            let line = el("day-repeats")
+            for _ in 0..<6 where !(line.exists && line.isHittable && line.frame.maxY < screen.height * 0.75) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(line.exists, "today has no line for what comes back")
+            XCTAssertEqual(line.value as? String, "Closed", "what comes back starts open")
+            line.tap()
+            sleep(1)
+            // and the next day that is open, for the ring that must stay
+            let second = app.descendants(matching: .any).matching(identifier: "day-repeats").matching(NSPredicate(format: "value == 'Closed'")).firstMatch
+            for _ in 0..<6 where !(second.exists && second.isHittable && second.frame.maxY < screen.height * 0.75) { app.swipeUp(velocity: .slow) }
+            if second.exists { second.tap(); sleep(1) }
+        }
         let ticks = app.buttons.matching(identifier: "plan-repeat-tick")
         XCTAssertGreaterThan(ticks.count, 2, "no line of ticks (two tasks come back every day)")
         let open = ticks.matching(NSPredicate(format: "label BEGINSWITH 'Mark done'")).count
-        let one = ticks.element(boundBy: 1)
+        // on the iPhone the first day's rings may stand under the bar by now, where a press does nothing: one in the middle of the screen
+        let middle = phone ? (0..<ticks.count).first { i in
+            let f = ticks.element(boundBy: i).frame
+            return f.minY > screen.height * 0.3 && f.maxY < screen.height * 0.8
+        } : 1
+        guard let middle else { return XCTFail("no ring stands clear of the bars") }
+        let one = ticks.element(boundBy: middle)
         let label = one.label.replacingOccurrences(of: "Mark done: ", with: "")
         one.tap()
         let done = ticks.matching(NSPredicate(format: "label == %@", "Mark not done: " + label)).firstMatch
@@ -113,15 +132,14 @@ class PlannerLookTests: XCTestCase {
         XCTAssertTrue(ticks.matching(NSPredicate(format: "label == %@", "Mark done: " + label)).firstMatch.waitForExistence(timeout: 10), "it couldn't be unticked")
 
         if phone {
-            let days = app.buttons.matching(identifier: "plan-strip-day")
+            let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'week-day-'"))
             XCTAssertEqual(days.count, 7, "the strip isn't seven days")
-            let heads = app.descendants(matching: .any).matching(identifier: "day-head")
-            let was = heads.element(boundBy: 3).frame.minY
             days.element(boundBy: 3).tap()
             sleep(2)
-            XCTAssertLessThan(heads.element(boundBy: 3).frame.minY, was, "the strip's day didn't bring its day up")
+            let head = app.planDays.element(boundBy: 3)
+            XCTAssertEqual(head.value as? String, "Open", "the strip's day didn't open its day")
+            XCTAssertTrue(head.isHittable, "the strip's day didn't bring its day up")
             shot("planner-shape-jump")
-            for _ in 0..<4 where !el("plan-span").isHittable { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast) }
         } else {
             let more = el("plan-band-more")
             XCTAssertTrue(more.exists, "a day with five deadlines has no “n more”")
@@ -134,8 +152,7 @@ class PlannerLookTests: XCTestCase {
             el("plan-band-more").tap()
         }
         for (name, id) in [("3 days", "3days"), ("Month", "month"), ("Week", "")] {
-            el("plan-span").buttons[name].firstMatch.tap()
-            sleep(1)
+            app.planSpan(name)
             if !id.isEmpty { shot("planner-shape-\(id)") }
         }
     }
@@ -307,6 +324,7 @@ class PlannerLookTests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no Task bank button")
         // (it stays as the test before left it)
         if !phone && !el("bank").exists { toggle.tap(); XCTAssertTrue(el("bank").waitForExistence(timeout: 5), "the bank didn't open") }
+        if phone { toggle.tap(); sleep(2) }
         let noDate = el("bank-filter-No date"), all = el("bank-filter-All")
         var tries = 0
         while !(all.exists && all.isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
@@ -336,6 +354,18 @@ class PlannerLookTests: XCTestCase {
         all.tap()
         sleep(1)
         XCTAssertTrue(all.isSelected, "All didn't turn back on")
+        if phone {
+            // the iPhone's bank is a section: its heading shuts it, the tray opens it again
+            let fold = el("fold-bank")
+            for _ in 0..<6 where !fold.isHittable { app.swipeDown(velocity: .slow) }
+            // (its first line: the element's frame can reach over the cards under it, and its middle is a card)
+            fold.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).withOffset(CGVector(dx: 0, dy: 22)).tap()
+            XCTAssertTrue(el("bank-filter-All").waitForNonExistence(timeout: 5), "the heading didn't shut the bank")
+            toggle.tap()
+            XCTAssertTrue(el("bank-filter-All").waitForExistence(timeout: 5), "the tray didn't open the bank")
+            el("fold-bank").tap()
+            return
+        }
         // back to the top, and hide the bank
         tries = 0
         while !toggle.isHittable && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast); tries += 1 }

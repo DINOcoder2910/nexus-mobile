@@ -32,7 +32,7 @@ struct WorkstreamView: View {
     private var name: String { ws?.name ?? "Workstream" }
 
     var body: some View {
-        List {
+        listed {
             if ws == nil {
                 Section {
                     EmptyNote(title: "This workstream is not in the folder", detail: "It may have been renamed or moved on the laptop.", icon: "questionmark.folder")
@@ -49,8 +49,6 @@ struct WorkstreamView: View {
                 filesSection
             }
         }
-        .listStyle(.insetGrouped)
-        .listTop(!inPage)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .titleOnScroll(name, on: !inPage)
@@ -74,6 +72,20 @@ struct WorkstreamView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Under an iPhone page's tabs its sections fold, on the page's own tone.
+    @Environment(\.horizontalSizeClass) private var size
+    private var phone: Bool { inPage && Device.isPhone && size == .compact }
+
+    @ViewBuilder
+    private func listed(@ViewBuilder _ rows: () -> some View) -> some View {
+        let inside = rows()
+        if phone {
+            List { Group { inside }.phoneRow() }.phoneList()
+        } else {
+            List { inside }.listStyle(.insetGrouped).listTop(!inPage)
         }
     }
 
@@ -107,6 +119,17 @@ struct WorkstreamView: View {
         }
     }
 
+    /// A section: its own heading over it, or on the iPhone a fold.
+    @ViewBuilder
+    private func part(_ title: String, _ id: String, count: Int? = nil, startsOpen: Bool = false, @ViewBuilder _ rows: @escaping () -> some View,
+                      @ViewBuilder header: () -> some View) -> some View {
+        if phone {
+            PhoneFold(title, page: "ws", id: "ws-\(id)", count: count.map(String.init), startsOpen: startsOpen) { rows() }
+        } else {
+            Section { rows() } header: { header() }
+        }
+    }
+
     // MARK: tasks
 
     private var tasksSection: some View {
@@ -114,7 +137,7 @@ struct WorkstreamView: View {
         let tops = store.planning.top(of: workstreamId).filter { !$0.done && !$0.someday }
         let rows = TaskTree.rows(tops, in: s, folded: folded, keep: { !$0.done && !$0.someday })
         let folds = rows.contains { $0.hasKids }
-        return Section {
+        return part("Tasks", "open", count: tops.count, startsOpen: true) {
             if tops.isEmpty {
                 Text("No open tasks.").foregroundStyle(.secondary)
             }
@@ -137,8 +160,8 @@ struct WorkstreamView: View {
         // Its own Someday tasks, not the ones already under a Someday parent (they show in that parent's tree).
         let roots = all.filter { t in t.ownSomeday && !t.done && !(t.parent.flatMap { s.tasks[$0]?.someday } ?? false) }
         if !roots.isEmpty {
-            Section {
-                if showSomeday {
+            part("Someday", "someday", count: roots.count) {
+                if showSomeday || phone {
                     ForEach(TaskTree.rows(roots, in: s, folded: folded, keep: { !$0.done })) { r in
                         TaskTreeRow(row: r, folded: $folded)
                             .taskSwipes(r.task, store: store)
@@ -159,8 +182,8 @@ struct WorkstreamView: View {
         let recent = done.filter { ($0.doneOn ?? "") >= from }
         let shown = allDone ? done : recent
         if !done.isEmpty {
-            Section {
-                if showDone {
+            part(allDone ? "Done" : "Done lately", "done", count: shown.count) {
+                if showDone || phone {
                     if shown.isEmpty {
                         Text("Nothing ticked in the last 14 days.").foregroundStyle(.secondary)
                     }
@@ -185,7 +208,7 @@ struct WorkstreamView: View {
     @ViewBuilder
     private var studySection: some View {
         if let study = StudyLibrary.shared.study(workstreamId) {
-            Section {
+            part("Study", "study") {
                 StudyPageRow(study: study)
                 DeckRows(study: study)
             } header: {
@@ -203,11 +226,14 @@ struct WorkstreamView: View {
             let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             let editable = store.snapshot.readOnlyReason == nil
             if !empty || editable {
-                Section {
+                part("Notes", "notes") {
                     if empty {
                         Button { editingNotes = text } label: { Label("Add notes", systemImage: "square.and.pencil") }
                     } else {
                         NoteText(text: text).padding(.vertical, 6)
+                        if phone && editable {
+                            Button("Edit the notes") { editingNotes = text }.accessibilityIdentifier("ws-notes-edit")
+                        }
                     }
                 } header: {
                     HStack {
@@ -227,7 +253,7 @@ struct WorkstreamView: View {
         if let w = ws, !files.isEmpty {
             let limit = 25
             let shown = allFiles ? files : Array(files.prefix(limit))
-            Section {
+            part("Files", "files", count: files.count) {
                 ForEach(shown) { f in fileRow(f, folder: w.folder) }
                 if files.count > limit {
                     Button(allFiles ? "Show fewer" : "Show all \(files.count) files") {

@@ -215,7 +215,8 @@ struct ClientPersonView: View {
             ClientFace(name: page.person.name, look: page.client.look)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 8) {
-                    Text(page.person.name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                    // (the iPhone's bar has it)
+                    if !(Device.isPhone && pushed) { Text(page.person.name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink) }
                     if page.person.build != nil { chip }
                 }
                 Text(page.person.role.isEmpty ? page.client.name : "\(page.person.role), \(page.client.name)")

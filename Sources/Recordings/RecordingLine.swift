@@ -190,7 +190,10 @@ struct RecordingLine: View {
 
     // MARK: under it
 
-    private var foot: some View { VStack(alignment: .leading, spacing: 6) { voices } }
+    /// (on the iPhone who spoke and "No sound kept" share one line, where they fit)
+    @ViewBuilder private var foot: some View {
+        if Device.isPhone { FlowRow(spacing: 14) { voices } } else { VStack(alignment: .leading, spacing: 6) { voices } }
+    }
 
     @ViewBuilder
     private var voices: some View {

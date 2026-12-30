@@ -57,6 +57,7 @@ struct BuildPage: View {
         .background(Kit.page)
         .navigationTitle(build?.name ?? store.workstream(id)?.name ?? "Workshop")
         .navigationBarTitleDisplayMode(.inline)
+        .phoneName(build?.name ?? store.workstream(id)?.name ?? "Workshop", taken: picked == nil ? 112 : 166)
         .toolbar { bar }
         .task(id: store.snapshot.loadedAt) { await load() }
         .task(id: modelKey) { await loadModel() }

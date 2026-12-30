@@ -11,6 +11,8 @@ struct ReviewPart<C: View, Act: View>: View {
     let id: String
     @ViewBuilder let act: () -> Act
     @ViewBuilder let content: () -> C
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact }
 
     init(_ title: String, says: String? = nil, id: String, @ViewBuilder act: @escaping () -> Act, @ViewBuilder content: @escaping () -> C) {
         self.title = title
@@ -21,13 +23,19 @@ struct ReviewPart<C: View, Act: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                SectionHead(title: title, note: says).fixedSize(horizontal: false, vertical: true)
-                if Act.self != EmptyView.self { Spacer(minLength: 8) }
-                act()
+        VStack(alignment: .leading, spacing: phone ? 0 : 6) {
+            if phone {
+                PhoneFold(title, page: "review", id: id, count: says, named: "fold-\(id)", trail: { act() }) {
+                    VStack(alignment: .leading, spacing: 6) { content() }.padding(.bottom, 8)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    SectionHead(title: title, note: says).fixedSize(horizontal: false, vertical: true)
+                    if Act.self != EmptyView.self { Spacer(minLength: 8) }
+                    act()
+                }
+                content()
             }
-            content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
@@ -62,10 +70,13 @@ struct ReviewColumns<C: View>: View {
 struct ReviewColumn<C: View>: View {
     @ViewBuilder let content: () -> C
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
 
     var body: some View {
-        VStack(alignment: .leading, spacing: space.partGap) { content() }
-            .padding(.horizontal, space.colPad).padding(.vertical, space.partGap)
+        // (on the iPhone the parts fold, so they stand close)
+        let phone: Bool = Device.isPhone && across == .compact
+        VStack(alignment: .leading, spacing: phone ? 8 : space.partGap) { content() }
+            .padding(.horizontal, space.colPad).padding(.vertical, phone ? 10 : space.partGap)
             .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }

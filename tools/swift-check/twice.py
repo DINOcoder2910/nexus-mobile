@@ -6,7 +6,8 @@ Reads the members four spaces in, of types that start at the margin. Members ins
 functions count as the same only with the same whole first line, so overloads pass.
 
 And a type named twice in one folder (one target): two that every file sees, or a file's private one with the name of one that every file
-sees, which is ambiguous in that file (Dec 23 2026, `StudioPieceView`)."""
+sees, which is ambiguous in that file (Dec 23 2026, `StudioPieceView`). And a type of the app's with the name of a public one in
+NexusCore that the app uses: the app's own wins in every file, so the others stop building (Dec 30 2026, `PhoneTabs`)."""
 import glob
 import re
 import sys
@@ -71,8 +72,37 @@ def types_twice(files):
     return out + [(path, n, name, seen_by_all[name]) for path, n, name in own if name in seen_by_all]
 
 
+def hides_core(app, core):
+    """{path: text} twice -> [(path, line, name, where NexusCore's is)] for the app's types that take a name NexusCore's public ones have"""
+    public = {}
+    for path, text in core.items():
+        for n, line in enumerate(text.split('\n'), 1):
+            m = NAMED.match(line)
+            if m and 'public' in m[1]:
+                public[m[2]] = f'{path}:{n}'
+    out = []
+    for path, text in app.items():
+        for n, line in enumerate(text.split('\n'), 1):
+            m = NAMED.match(line)
+            if m and 'private' not in m[1] and m[2] in public:
+                out.append((path, n, m[2], public[m[2]]))
+    return out
+
+
+def read(folder):
+    out = {}
+    for path in sorted(glob.glob(folder + '/**/*.swift', recursive=True)):
+        with open(path, encoding='utf-8') as f:
+            out[path] = f.read()
+    return out
+
+
 if __name__ == '__main__':
     bad = 0
+    if not sys.argv[1:]:
+        for path, n, name, other in hides_core(read('Sources'), read('Packages/NexusCore/Sources/NexusCore')):
+            print(f"{path}:{n}: error: the type '{name}' hides NexusCore's at {other}")
+            bad = 1
     for folder in sys.argv[1:] or ['Sources', 'UITests', 'Widgets', 'Packages/NexusCore/Sources/NexusCore']:
         files = {}
         for path in sorted(glob.glob(folder + '/**/*.swift', recursive=True)):

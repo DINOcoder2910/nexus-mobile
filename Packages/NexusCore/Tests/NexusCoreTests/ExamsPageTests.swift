@@ -122,6 +122,7 @@ final class ExamsPageTests: XCTestCase {
         let h = ExamsPage.headline(first, date: "2027-05-03", time: "09:00", days: 126)
         XCTAssertEqual(h.count, "126 days")
         XCTAssertEqual(h.rest, "to your next paper, Maths paper 1 on Monday 3 May")
+        XCTAssertEqual(ExamsPage.headline(first, date: "2027-05-03", time: "09:00", days: 126, short: true).rest, "to Maths paper 1, Mon 3 May")
         XCTAssertEqual(ExamsPage.headline(first, date: "2027-05-03", time: "09:00", days: 1).rest, "Your next paper, Maths paper 1, 9am")
         XCTAssertEqual(ExamsPage.whenLine("2027-05-11", "13:30", days: 134), "Tuesday 11 May, 1:30pm, in 134 days")
     }

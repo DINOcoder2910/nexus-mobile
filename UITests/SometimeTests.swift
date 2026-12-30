@@ -31,6 +31,8 @@ class SometimeTests: XCTestCase {
 
     func openTasks() {
         app = XCUIApplication()
+        // (Later and No day start shut on the iPhone)
+        if phone { app.launchArguments = PhoneFolds.open }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 8) { sample.tap() }

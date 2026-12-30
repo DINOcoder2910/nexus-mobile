@@ -78,7 +78,8 @@ final class TableState {
     private(set) var current: String
     /// the views he changed on screen without saving
     private var changed: [String: TableLook] = [:]
-    private var shut: [String: [String]] = [:]
+    /// (the iPhone keeps them between starts too: there every section stays as he left it)
+    private var shut: [String: [String]] = [:] { didSet { if Device.isPhone && !Self.test { UserDefaults.standard.set(shut, forKey: "table.\(page).shut") } } }
     var q = ""
     var asTable: Bool { didSet { keep(asTable ? "table" : nil, "look") } }
     var problem: String?
@@ -99,6 +100,7 @@ final class TableState {
         let d = UserDefaults.standard
         current = Self.test ? "" : d.string(forKey: "table.\(page).view") ?? ""
         asTable = !Self.test && d.string(forKey: "table.\(page).look") == "table"
+        if Device.isPhone && !Self.test { shut = d.dictionary(forKey: "table.\(page).shut") as? [String: [String]] ?? [:] }
     }
     private func keep(_ v: String?, _ key: String) { if !Self.test { UserDefaults.standard.set(v, forKey: "table.\(page).\(key)") } }
 
@@ -138,7 +140,9 @@ final class TableState {
         current = id
         keep(id, "view")
     }
-    func close<Row>(_ keys: [String], _ spec: TableSpec<Row>) { shut[at(spec)] = keys }
+    func close<Row>(_ keys: [String], _ spec: TableSpec<Row>) {
+        shut[at(spec)] = keys
+    }
     func toggle<Row>(_ key: String, _ spec: TableSpec<Row>) {
         var l = look(spec).shut
         if let i = l.firstIndex(of: key) { l.remove(at: i) } else { l.append(key) }

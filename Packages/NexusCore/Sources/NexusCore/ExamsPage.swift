@@ -238,8 +238,13 @@ public enum ExamsPage {
         return "your \(begun ? "next paper" : "first final"), \(many ? "\(name) \(small(p.it.paper))" : name)"
     }
 
-    /// The days large, and the line under them: "127 days", "to your next paper, Maths paper 1 on Monday 3 May".
-    public static func headline(_ first: String, date: String, time: String?, days: Int) -> (count: String, rest: String) {
+    /// The days large, and the line under them: "127 days", "to your next paper, Maths paper 1 on Monday 3 May"; `short`, for the
+    /// iPhone's one line: "to Maths paper 1, Mon 3 May".
+    public static func headline(_ first: String, date: String, time: String?, days: Int, short: Bool = false) -> (count: String, rest: String) {
+        if short, days > 1 {
+            let name = first.range(of: ", ").map { String(first[$0.upperBound...]) } ?? first
+            return ("\(days) days", "to \(name), \(Days.label(date))")
+        }
         if days > 1 { return ("\(days) days", "to \(first) on \(ExamRoad.dayWords(date))") }
         let said = first.prefix(1).uppercased() + first.dropFirst()
         return (days == 1 ? "Tomorrow" : "Today", fact(said, time))

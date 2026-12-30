@@ -200,6 +200,9 @@ final class CalendarStore {
             let found: [EKEvent] = ek.events(matching: predicate)
             for e in found where !Self.isStudyBlock(e) { list.append(Self.make(e, fallback: s)) }
         }
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestAllDay") { list += Self.testAllDay(from: first, through: last) }
+        #endif
         list.sort(by: Self.before)
         if cache.count > 40 { cache = [:] }
         cache[key] = list
@@ -219,6 +222,17 @@ final class CalendarStore {
         }
         return out
     }
+
+    #if targetEnvironment(simulator)
+    /// `-NexusTestAllDay`: a holiday from yesterday for six days (UITests/CalendarDeclutterPhoneTests).
+    private static func testAllDay(from first: String, through last: String) -> [CalEvent] {
+        let today = Days.iso(Date())
+        let from = Days.add(today, -1), to = Days.add(today, 4)
+        guard from <= last, to >= first, let start = Days.date(from), let end = Days.date(Days.add(to, 1)) else { return [] }
+        return [CalEvent(id: "test-holiday", event: nil, title: "Winter Holiday", start: start, end: end.addingTimeInterval(-60), allDay: true,
+                         color: color(hex: "#d08a3c"), calendarName: "Holidays", location: nil, block: false)]
+    }
+    #endif
 
     /// "#rrggbb" as a colour (grey when it isn't one)
     static func color(hex: String) -> Color {

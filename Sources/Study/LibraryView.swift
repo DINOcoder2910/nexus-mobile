@@ -24,6 +24,8 @@ struct LibraryView: View {
                 .accessibilityIdentifier("lib-paper-\(p.id)")
         }
         .navigationTitle("Research library")
+        .navigationBarTitleDisplayMode(Device.isPhone ? .inline : .automatic)
+        .phoneName("Research library")
         .navigationDestination(item: $opened) { p in PaperPage(paper: p, changed: { Task { await load() } }) }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -152,6 +154,7 @@ struct PaperPage: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Paper")
+        .phoneName("Paper", taken: 60)
         .navigationBarTitleDisplayMode(.inline)
     }
 
