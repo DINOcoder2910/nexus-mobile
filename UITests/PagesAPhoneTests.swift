@@ -125,7 +125,9 @@ final class PagesAPhoneTests: XCTestCase {
         named("Settings")
         tableShot("pages-settings-dark")
         let look = app.el("settings-section-look")
-        app.seek(look)
+        XCTAssertTrue(app.scrollViews["settings-parts"].firstMatch.waitForExistence(timeout: 5))
+        var swipes = 0
+        while !(look.exists && look.isHittable) && swipes < 6 { app.swipeUp(velocity: .slow); swipes += 1 }
         look.tap()
         named("Look", id: "settings-title")
         high(app.el("settings-about-line"), 0.25)
