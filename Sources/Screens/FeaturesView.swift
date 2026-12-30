@@ -10,6 +10,8 @@ struct FeaturesView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
     @State private var panes = PanesState()
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact }
 
     var body: some View {
         Panes(picked: $model.picked, state: $panes) {
@@ -63,17 +65,21 @@ struct FeaturesView: View {
                     Color.clear.frame(height: 1).id("feat-top")
                     if model.page.groups.isEmpty { none }
                     ForEach(model.page.groups) { g in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(g.name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
-                            Text("\(g.list.count)").font(.nx(.footnote)).foregroundStyle(Kit.muted).monospacedDigit()
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isHeader)
-                        .padding(.horizontal, space.colPad)
-                        .padding(.top, space.partGap).padding(.bottom, 6)
-                        ForEach(g.list) { f in
-                            FeatureRow(feature: f, new: model.page.scope != .new && model.page.fresh.contains(f.id), tried: model.ask.tried.contains(f.id),
-                                       picked: model.picked == f.id) { model.picked = f.id }
+                        if phone {
+                            // (what he looks for, or the one area he picked, is never in a shut fold)
+                            PhoneFold(g.name, page: "features", id: g.id, count: "\(g.list.count)",
+                                      held: model.find.isEmpty && model.page.groups.count > 1 ? nil : .constant(true)) { rows(g.list).padding(.horizontal, -space.colPad) }
+                                .padding(.horizontal, space.colPad)
+                        } else {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(g.name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                                Text("\(g.list.count)").font(.nx(.footnote)).foregroundStyle(Kit.muted).monospacedDigit()
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.horizontal, space.colPad)
+                            .padding(.top, space.partGap).padding(.bottom, 6)
+                            rows(g.list)
                         }
                     }
                 }
@@ -86,6 +92,10 @@ struct FeaturesView: View {
             }
             .task(id: model.goTo) {
                 guard let id = model.goTo else { return }
+                // (on the iPhone its area may be folded)
+                if phone, let g = model.page.groups.first(where: { $0.list.contains { $0.id == id } }) {
+                    UserDefaults.standard.set(true, forKey: PhonePage.foldKey("features", g.id))
+                }
                 // (its rows are only just there)
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled else { return }
@@ -94,6 +104,13 @@ struct FeaturesView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { if panes.leftFolded { menu } }
+    }
+
+    private func rows(_ list: [NexusFeature]) -> some View {
+        ForEach(list) { f in
+            FeatureRow(feature: f, new: model.page.scope != .new && model.page.fresh.contains(f.id), tried: model.ask.tried.contains(f.id),
+                       picked: model.picked == f.id) { model.picked = f.id }
+        }
     }
 
     private var none: some View {

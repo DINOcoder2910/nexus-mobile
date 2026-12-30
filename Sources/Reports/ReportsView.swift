@@ -32,6 +32,8 @@ struct ReportsView: View {
             }
         }
         .navigationTitle("Reports")
+        .navigationBarTitleDisplayMode(Device.isPhone ? .inline : .automatic)
+        .phoneName("Reports", taken: 60)
         .toolbar {
             if let list, !list.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
