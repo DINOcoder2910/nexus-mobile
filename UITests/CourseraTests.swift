@@ -89,7 +89,13 @@ class CourseraTests: XCTestCase {
         let item = el("csr-bar-item")
         XCTAssertTrue(item.waitForExistence(timeout: 20), "no Coursera bar in the Browser")
         XCTAssertTrue(item.label.contains("Welcome and Acknowledgments"), item.label)
-        XCTAssertFalse(el("browser-reader-btn").exists, "no Reader on a Coursera page")
+        if phone {
+            _ = app.browserTool("browser-star")
+            XCTAssertFalse(el("browser-reader-btn").exists, "no Reader on a Coursera page")
+            app.closeBrowserMenu()
+        } else {
+            XCTAssertFalse(el("browser-reader-btn").exists, "no Reader on a Coursera page")
+        }
         let tick = el("csr-bar-tick")
         tick.tap()
         value(tick, is: "ticked", "the bar's tick")

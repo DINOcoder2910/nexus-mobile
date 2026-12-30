@@ -73,6 +73,7 @@ struct PdfPage: View {
                 Divider()
                 panes
             }
+            .swipeBack { dismiss() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

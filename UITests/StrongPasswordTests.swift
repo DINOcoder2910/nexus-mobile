@@ -64,8 +64,7 @@ class StrongPasswordPadTests: XCTestCase {
         row.tap()
         let address = el("browser-address")
         XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
-        address.tap()
-        address.typeText("https://signup.example/join\n")
+        app.typeAddress("https://signup.example/join\n")
         XCTAssertTrue(count("0, 0 and 0").waitForExistence(timeout: 15), "the sign-up page didn't open")
         fromTheMenu()
     }
@@ -73,8 +72,8 @@ class StrongPasswordPadTests: XCTestCase {
     func fromTheMenu() {
         let menu = el("browser-menu")
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "no ⋯ beside the address")
-        menu.tap()
-        let item = el("browser-strong-password")
+        if UIDevice.current.userInterfaceIdiom != .phone { menu.tap() }
+        let item = app.browserTool("browser-strong-password")
         XCTAssertTrue(item.waitForExistence(timeout: 5), "no Strong password in ⋯")
         item.tap()
         XCTAssertTrue(el("strong-password").waitForExistence(timeout: 10), "the sheet didn't open")
@@ -113,7 +112,7 @@ class StrongPasswordPadTests: XCTestCase {
         XCTAssertTrue(count("20, 20 and 0").waitForExistence(timeout: 10), "the new and repeat boxes don't both have it, or the sign-in's does")
         shot("strong-password-in-the-page")
         // a page with no such box says so
-        el("browser-start").tap()
+        app.browserTool("browser-start").tap()
         let pinned = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chemguide")).firstMatch
         XCTAssertTrue(pinned.waitForExistence(timeout: 10), "the start page didn't come back")
         pinned.tap()

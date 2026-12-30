@@ -99,8 +99,7 @@ class ReadAloudTests: XCTestCase {
         openRow("sidebar-browser")
         let address = el("browser-address")
         XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
-        address.tap()
-        address.typeText("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
+        app.typeAddress("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
         let words = app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 30), "the page isn't shown")
         // (the page can still be settling under the first press)

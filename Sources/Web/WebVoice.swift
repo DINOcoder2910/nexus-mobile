@@ -255,7 +255,7 @@ final class WebVoice: VoiceHands {
         case "go", "search": try open(act, in: p)
         case "open":
             // a tab of its own; where there are no tabs, in place
-            guard let t = p.tab, nav?.index(t) != nil else { try open(act, in: p); return }
+            guard let t = p.tab, Device.isPhone || nav?.index(t) != nil else { try open(act, in: p); return }
             NotificationCenter.default.post(name: NavTabs.openWeb, object: nil, userInfo: ["url": try address(act), "from": t, "front": true])
             await moved(from: p)
         case "back":
@@ -275,13 +275,14 @@ final class WebVoice: VoiceHands {
     }
     private func open(_ act: JSONValue, in p: BrowserModel) throws { p.open(try address(act)) }
 
-    // MARK: tabs (the iPad's; NexusTabs.swift)
+    // MARK: tabs (the iPad's, NexusTabs.swift; the iPhone's, PhoneWebTabs.swift)
 
     /// the window's tabs the page is in (nil on the iPhone)
     private var nav: NavTabs? { page?.tab.flatMap { NavTabs.holding($0) } }
-    private func webTabs() -> [NavTab] {
+    private func webTabs() -> [UUID] {
+        if Device.isPhone { return PhoneWebTabs.shared.ids }
         guard let nav, let here = page?.tab, nav.index(here) != nil else { return [] }
-        return nav.list.filter { $0.id == here || ($0.top == .browser && $0.board == nil) }
+        return nav.list.filter { $0.id == here || ($0.top == .browser && $0.board == nil) }.map(\.id)
     }
     private func number(_ id: UUID) -> Int {
         if let n = numbers[id] { return n }
@@ -297,7 +298,7 @@ final class WebVoice: VoiceHands {
         }
         let all = webTabs()
         if all.isEmpty { return page.map { [row(1, $0, true)] } ?? [] }
-        return all.map { row(number($0.id), BrowserModel.peek($0.id), $0.id == page?.tab) }
+        return all.map { row(number($0), BrowserModel.peek($0), $0 == page?.tab) }
     }
 
     func front() -> String { page?.tab?.uuidString ?? "" }
@@ -314,11 +315,11 @@ final class WebVoice: VoiceHands {
         let id: UUID
         if let n = act["n"]?.number {
             if all.isEmpty && n == 1 { return }
-            guard let t = all.first(where: { number($0.id) == Int(n) }) else { throw ClaudeError("That tab isn't open any more.") }
-            id = t.id
+            guard let t = all.first(where: { number($0) == Int(n) }) else { throw ClaudeError("That tab isn't open any more.") }
+            id = t
         } else {
-            guard all.count > 1, let i = all.firstIndex(where: { $0.id == p.tab }) else { throw ClaudeError("There is no other tab.") }
-            id = all[(i + (to == "next" ? 1 : all.count - 1)) % all.count].id
+            guard all.count > 1, let i = all.firstIndex(where: { $0 == p.tab }) else { throw ClaudeError("There is no other tab.") }
+            id = all[(i + (to == "next" ? 1 : all.count - 1)) % all.count]
         }
         if id == p.tab { return }
         NotificationCenter.default.post(name: NavTabs.steer, object: nil, userInfo: ["show": id])
@@ -331,13 +332,13 @@ final class WebVoice: VoiceHands {
         if all.count < 2 { p.showStart = true; return }
         var gone = p.tab
         if let n = act["n"]?.number {
-            guard let t = all.first(where: { number($0.id) == Int(n) }) else { throw ClaudeError("That tab isn't open any more.") }
-            gone = t.id
+            guard let t = all.first(where: { number($0) == Int(n) }) else { throw ClaudeError("That tab isn't open any more.") }
+            gone = t
         }
-        guard let gone, let i = all.firstIndex(where: { $0.id == gone }) else { return }
+        guard let gone, let i = all.firstIndex(where: { $0 == gone }) else { return }
         // another web page takes its place, not whatever tab he was on before
         if gone == p.tab {
-            NotificationCenter.default.post(name: NavTabs.steer, object: nil, userInfo: ["show": all[i > 0 ? i - 1 : 1].id])
+            NotificationCenter.default.post(name: NavTabs.steer, object: nil, userInfo: ["show": all[i > 0 ? i - 1 : 1]])
             await moved(from: p)
         }
         NotificationCenter.default.post(name: NavTabs.steer, object: nil, userInfo: ["close": gone])
@@ -347,7 +348,9 @@ final class WebVoice: VoiceHands {
     private func moved(from p: BrowserModel) async {
         let t0 = Date()
         while on, page === p, Date().timeIntervalSince(t0) < 2 {
-            if let a = nav?.active, a != p.tab, nav?.tab(a)?.top == .browser { page = BrowserModel.page(a); break }
+            if Device.isPhone {
+                if PhoneWebTabs.shared.active != p.tab { page = PhoneWebTabs.shared.page; break }
+            } else if let a = nav?.active, a != p.tab, nav?.tab(a)?.top == .browser { page = BrowserModel.page(a); break }
             try? await Task.sleep(for: .milliseconds(60))
         }
         left = ""
