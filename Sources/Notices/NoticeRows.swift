@@ -152,19 +152,37 @@ struct NoticeNeeds: View {
     let acts: NoticeActs
     @Environment(\.space) private var space
 
+    @Environment(\.horizontalSizeClass) private var across
+    private let folds = PhoneFolds("notices")
+    private var phone: Bool { Device.isPhone && across == .compact }
+
     private var on: String? { list.contains { $0.id == pick } ? pick : list.first?.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            PagePart("Needs you", page: "notices", id: "needs", count: list.isEmpty ? "nothing" : "\(list.count)", startsOpen: true, gap: 0,
+                     held: folds("needs"), named: "notices-needs") { head } content: { rows }
+                .padding(.horizontal, phone ? space.colPad : 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // (a press on the band goes to one that is in here)
+        .onChange(of: shown, initial: true) { _, id in if let id, list.contains(where: { $0.id == id }) { folds("needs").wrappedValue = true } }
+    }
+
+    private var head: some View {
             SectionTitle(title: "Needs you", count: list.isEmpty ? nil : list.count)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("notices-needs")
                 .padding(.horizontal, space.colPad)
                 .padding(.bottom, 8)
+    }
+
+    @ViewBuilder
+    private var rows: some View {
             if list.isEmpty {
                 Text("Nothing is waiting for you.").font(.nx(.callout)).foregroundStyle(Kit.muted)
-                    .padding(.horizontal, space.colPad)
+                    .padding(.horizontal, phone ? 0 : space.colPad)
                     .accessibilityIdentifier("notices-needs-none")
             }
             ForEach(list) { n in
@@ -173,8 +191,7 @@ struct NoticeNeeds: View {
                 }
                 .id(n.id)
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, phone ? -space.colPad : 0)
     }
 }
 
@@ -268,6 +285,9 @@ struct NoticeGroupView: View {
     @Environment(\.space) private var space
     @State private var more = false
     @State private var overOpen = false
+    @Environment(\.horizontalSizeClass) private var across
+    private let folds = PhoneFolds("notices")
+    private var phone: Bool { Device.isPhone && across == .compact }
 
     /// this many at first
     private static let most = 6
@@ -275,7 +295,7 @@ struct NoticeGroupView: View {
 
     var body: some View {
         content
-            .padding(.vertical, space.partGap / 2)
+            .padding(.vertical, phone ? 0 : space.partGap / 2)
             .frame(maxWidth: .infinity, alignment: .leading)
             // (a tab opened by a press on the band draws its group with the notice already picked)
             .onChange(of: picked, initial: true) { _, id in reveal(id) }
@@ -289,8 +309,10 @@ struct NoticeGroupView: View {
                 rows
             }
         } else {
-            VStack(alignment: .leading, spacing: 4) {
-                head
+            PagePart(group.title, page: "notices", id: group.id, count: held ? "\(count), \(when)" : count, gap: 0,
+                     held: folds(group.id), named: held ? "notices-held" : "notices-group-\(group.id)") {
+                head.padding(.bottom, 4)
+            } content: {
                 rows
             }
         }
@@ -363,6 +385,7 @@ struct NoticeGroupView: View {
     /// one picked on the band comes out of its fold
     private func reveal(_ id: String?) {
         guard let id else { return }
+        if (group.rows + group.over).contains(where: { $0.id == id }) { folds(group.id).wrappedValue = true }
         if group.over.contains(where: { $0.id == id }) { overOpen = true }
         if let i = group.rows.firstIndex(where: { $0.id == id }), i >= Self.most { more = true }
     }
