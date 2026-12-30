@@ -29,7 +29,7 @@ struct EveningSky<Ground: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             up(colours)
             ground()
-                .padding(.horizontal, space.colPad).padding(.vertical, 14)
+                .padding(.horizontal, space.colPad).padding(.vertical, phone ? 10 : 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(alignment: .top) { SkyGround(colours: colours) }
                 .overlay(alignment: .top) { Rectangle().fill(colours.words.opacity(0.22)).frame(height: 1).allowsHitTesting(false) }
@@ -44,17 +44,18 @@ struct EveningSky<Ground: View>: View {
     }
 
     private func up(_ colours: SkyColours) -> some View {
-        VStack(alignment: .leading, spacing: phone ? 30 : 10) {
+        // (on the iPhone only as much sky as the stars and the sun need: it filled half the screen before what is still open)
+        VStack(alignment: .leading, spacing: phone ? 8 : 10) {
             top(colours)
             ZStack {
                 // a new sky, so the moon comes up where the sun went down
-                SkyAir(at: DoneStars.sun, night: e.closed, colours: colours, reach: phone ? 230 : 380).id(e.closed)
+                SkyAir(at: DoneStars.sun, night: e.closed, colours: colours, reach: phone ? 190 : 380).id(e.closed)
                 SkyDoneStars(stars: e.done, to: DoneStars.eveningTo, night: e.closed)
             }
-            .frame(height: phone ? 104 : 136)
+            .frame(height: phone ? 40 : 136)
         }
         .padding(.horizontal, space.colPad)
-        .padding(.top, space.partGap)
+        .padding(.top, phone ? 4 : space.partGap)
         .background { SkyBack(colours: colours, stars: e.closed) }
     }
 
@@ -66,7 +67,7 @@ struct EveningSky<Ground: View>: View {
                 acts(colours, side: .trailing)
             }
         } else {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 words(colours)
                 acts(colours, side: .leading)
             }
