@@ -6,6 +6,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- Run 52657185571 (Dec 30), Mac 1, the iPad: 1 of 70 tests failed twice, RecordingsTests testSameMeeting "no rec-unjoin": the test. It looked for Split under What was said, and it stands under To file. ClaudeDayTests testOnItsOwn once ("main thread busy for 30.0s"), passed on the retry. GitHub had no Mac for Macs 3 and 4 in two rounds.
 - The same run, Mac 1 (Dec 30), the iPad: 4 of 123 tests failed twice.
   (1) StudyFriendsTests testASessionToJoin and testAStudyGroupWithKyra, "Not hittable", hit point {-1, -1}, for everything on a page the picture shows whole: **a fault in the app** (read from the log, not yet proven by a run). The calls page (`call-web`, CallWeb.swift) is a clear web view over the whole app once Messages is set up; touches went through it, but accessibility found it first, so VoiceOver would too. It never showed while Study with friends was a sheet above it. `PassThroughWeb` now hides its elements while no card or panel is up. Rule: a view laid over the app that lets touches through also sets `accessibilityElementsHidden`. In `results tree:` of the test's log, look for what else lies beside the element's branch.
   (2) DataTableTests testRecordings: the test; the views stand behind View since the new layout, so `openTableView()` first.

@@ -661,8 +661,11 @@ class RecordingsTests: XCTestCase {
         reveal(from, 10)
         XCTAssertTrue(from.exists, "the laptop's stretch isn't marked as heard on it")
         shot("rec-same-joined")
+        // Split stands with what it is filed under, not with the words
+        if app.buttons["rec-tab-file"].firstMatch.exists { press("rec-tab-file") }
         let split = app.buttons["rec-unjoin"].firstMatch
         reveal(split, 10)
+        XCTAssertTrue(split.exists, "no Split them again on the joined meeting")
         split.tap()
         // the join opened the phone's page over the laptop's: back out to the list
         let again = app.buttons["rec-row-Essay meeting (laptop)"].firstMatch
