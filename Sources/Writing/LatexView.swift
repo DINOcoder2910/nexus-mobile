@@ -10,7 +10,8 @@ import WebKit
 /// tools/latex/copy.sh; the contract is nexus docs/latex.md "On the iPad and iPhone". Its commands (`nexus` handler) are answered by
 /// the shared Rust backend on this data folder, but `latexHub`, which the G14 answers through the hub (an iPad can't run TeX), each on
 /// its own so that a long compile holds nothing up. What it asks of the app comes over `nexusLatex`: back, a file (shown,
-/// sent or printed, or in its folder), photos and files for the project, a link, its title. The last words typed are saved before the screen goes (`LatexBridge.leave`).
+/// sent or printed, or in its folder), photos and files for the project, a link, its title,
+/// a board at a place or a Grapher sheet (what a linked figure came from). The last words typed are saved before the screen goes (`LatexBridge.leave`).
 struct LatexView: View {
     /// A .tex, a .bib or a project folder, relative to the data folder.
     let path: String
@@ -27,6 +28,7 @@ struct LatexView: View {
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
     @State private var sharing: ShareFile?
+    @State private var graph: GrapherSheet?
     /// the project's folder that photos or files are being added to
     @State private var adding = ""
     @State private var asking = false
@@ -72,6 +74,7 @@ struct LatexView: View {
         .quickLookPreview($preview)
         .pdfPage($pdf)
         .sheet(item: $sharing) { ShareSheet(url: $0.url) }
+        .fullScreenCover(item: $graph) { GrapherSheetPage(sheet: $0) }
         .alert("Add to the project", isPresented: $asking) {
             Button("Photos") { photos = true }
             Button("Files") {
@@ -93,8 +96,9 @@ struct LatexView: View {
         if let s = m["web"] as? String, let u = URL(string: s), ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { openURL(u) }
         if let f = m["file"] as? String, !f.isEmpty {
             if m["reveal"] as? Bool == true { selectScreen?(.files((f as NSString).deletingLastPathComponent)) }
-            else { open(f, share: m["share"] as? Bool == true) }
+            else { open(f, share: m["share"] as? Bool == true, at: (m["at"] as? [NSNumber])?.map(\.doubleValue)) }
         }
+        if let g = m["grapher"] as? String, !g.isEmpty { openGraph(g) }
         if let into = m["add"] as? String, SyncPaths.isSafe(into) {
             adding = into
             asking = true
@@ -106,16 +110,32 @@ struct LatexView: View {
     }
 
     /// As Files opens it: a board, a PDF on its page, anything else in Quick Look; or the share sheet, which prints too.
-    private func open(_ rel: String, share: Bool = false) {
+    /// `at`: the place on a board to show first, as in its nexus:// links.
+    private func open(_ rel: String, share: Bool = false, at: [Double]? = nil) {
         let url = store.folder.appendingPathComponent(rel)
         guard SyncPaths.isSafe(rel), FileManager.default.fileExists(atPath: url.path) else {
             store.toast = .init(message: "“\((rel as NSString).lastPathComponent)” isn't on this \(Device.name) yet.")
             return
         }
         if share { sharing = ShareFile(url: url) }
-        else if rel.lowercased().hasSuffix(".board") { store.openBoard = .init(path: rel, focus: nil) }
-        else if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) }
+        else if rel.lowercased().hasSuffix(".board") {
+            var focus: CGRect?
+            if let at, at.count == 2, at.allSatisfy(\.isFinite) { focus = CGRect(x: at[0] - 400, y: at[1] - 300, width: 800, height: 600) }
+            store.openBoard = .init(path: rel, focus: focus)
+        } else if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) }
         else { preview = url }
+    }
+
+    /// The Grapher over the editor, on the sheet a figure was made from; kept there, the figure's Update sees it (LatexPage.changed).
+    private func openGraph(_ rel: String) {
+        let folder = store.folder, store = store
+        Task { @MainActor in
+            let state = await Task.detached(priority: .userInitiated) {
+                try? SharedBackend.shared.call("grapherSheet", [("path", .string(rel))], folder: folder)["state"]
+            }.value
+            if let state { graph = GrapherSheet(path: rel, state: state) }
+            else { store.toast = .init(message: "“\(((rel as NSString).lastPathComponent as NSString).deletingPathExtension)” isn't on this \(Device.name) yet.") }
+        }
     }
 
     /// Files he picked, copied into the project; the page hears of them as of any change (NexusStore.wrote).
