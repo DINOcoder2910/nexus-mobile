@@ -54,7 +54,7 @@ struct WeeklyReviewSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .padding(.bottom, space.partGap)
+                .padding(.bottom, Device.isPhone ? 32 : space.partGap)
             }
         }
         .background(Kit.page)
@@ -266,7 +266,7 @@ private struct ReviewBar: View {
 
     var body: some View {
         Group {
-            if Device.isPhone { stacked } else {
+            if Device.isPhone { onPhone } else {
                 ViewThatFits(in: .horizontal) {
                     line(words: true)
                     line(words: false)
@@ -274,7 +274,7 @@ private struct ReviewBar: View {
                 }
             }
         }
-        .padding(.horizontal, space.colPad).padding(.vertical, 10)
+        .padding(.horizontal, space.colPad).padding(.vertical, Device.isPhone ? 4 : 10)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("review-bar")
@@ -300,20 +300,47 @@ private struct ReviewBar: View {
         }
     }
 
+    private var more: some View {
+        Menu {
+            Button(action: plan) { Label("Plan next week", systemImage: "calendar") }.accessibilityIdentifier("review-open-planner")
+            Button(action: film) { Label("Watch it as a film", systemImage: "film") }.accessibilityIdentifier("review-film")
+        } label: {
+            Image(systemName: "ellipsis").font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("review-more")
+    }
+
+    /// The iPhone's: the week is the page's name, between its arrows, and one row under it for the two pages.
+    private var onPhone: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 0) {
+                arrow("chevron.left", "The week before", "review-week-back") { step(-1) }.padding(.leading, -12)
+                Text(short).font(.nx(size: 22, .bold, display: true)).foregroundStyle(Kit.ink).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityLabel(name).accessibilityHint("Weekly review").accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("review-week-name")
+                arrow("chevron.right", "The week after", "review-week-next") { step(1) }
+                    .disabled(!past)
+                    .opacity(past ? 1 : 0.35)
+                Spacer(minLength: 0)
+                more
+                doneButton.padding(.trailing, -8)
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            if !past { tabs.padding(.bottom, 6) } else { Text("Weekly review").font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.bottom, 6) }
+        }
+    }
+    /// "28 Dec to 3 Jan"
+    private var short: String { name.split(separator: " ").map { $0.count > 4 ? String($0.prefix(3)) : String($0) }.joined(separator: " ") }
+
     private var stacked: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 title
                 Spacer(minLength: 8)
-                Menu {
-                    Button(action: plan) { Label("Plan next week", systemImage: "calendar") }.accessibilityIdentifier("review-open-planner")
-                    Button(action: film) { Label("Watch it as a film", systemImage: "film") }.accessibilityIdentifier("review-film")
-                } label: {
-                    Image(systemName: "ellipsis").font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-                        .frame(minWidth: space.tap, minHeight: space.tap).contentShape(Rectangle())
-                }
-                .accessibilityLabel("More")
-                .accessibilityIdentifier("review-more")
+                more
                 doneButton
             }
             ViewThatFits(in: .horizontal) {

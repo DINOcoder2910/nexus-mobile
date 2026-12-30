@@ -21,7 +21,7 @@ struct TimeWeekCard: View {
     private let tall: CGFloat = 112
 
     var body: some View {
-        TimePart(thisWeek ? "This week" : "Week of \(Days.label(bars.first?.day ?? today).dropFirst(4))", say: total > 0 ? TimeLog.spentShort(total) : thisWeek ? "nothing yet" : "") {
+        TimePart(thisWeek ? "This week" : "Week of \(Days.label(bars.first?.day ?? today).dropFirst(4))", say: total > 0 ? TimeLog.spentShort(total) : thisWeek ? "nothing yet" : "", id: "week") {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .bottom, spacing: 4) {
                     ForEach(bars) { b in day(b) }

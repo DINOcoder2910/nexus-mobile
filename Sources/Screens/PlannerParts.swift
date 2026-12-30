@@ -177,8 +177,10 @@ struct PlannerStrip: View {
                 Button { withAnimation(Kit.snap) { allRepeats.toggle() } } label: {
                     Text(allRepeats ? "Show less" : "\(repeats.count - Self.few) more that come back")
                         .font(.nx(size: 12)).foregroundStyle(Kit.muted)
-                        .padding(.horizontal, 12).frame(minHeight: 28)
-                        .contentShape(Rectangle().inset(by: -8))
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                        // (taller to a finger than it looks, and no wider: at the screen's left edge that stuck out of it)
+                        .padding(.vertical, -8)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("plan-repeats-more")

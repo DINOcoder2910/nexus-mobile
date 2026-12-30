@@ -9,6 +9,8 @@ import NexusCore
 struct LookAlikesCard: View {
     @Environment(NexusStore.self) private var store
     let planning: Planning
+    /// told of the pairs he said aren't the same (the iPhone's line counts the rest)
+    var answered: (Set<String>) -> Void = { _ in }
     /// pairs he said aren't the same (Tidy up's keys, `suggest/tidy.json`)
     @State private var skipped: Set<String> = []
 
@@ -30,6 +32,7 @@ struct LookAlikesCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(pairs.isEmpty ? "" : "look-alikes")
         .task(id: store.snapshot.loadedAt) { skipped = Self.readSkipped(store.folder) }
+        .onChange(of: skipped) { _, now in answered(now) }
     }
 
     /// the one kept first, as the laptop's lookAlikes ranks them: an exam's own task, a starred one, one with a deadline, one with a

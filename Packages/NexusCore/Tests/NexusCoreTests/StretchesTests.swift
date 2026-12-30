@@ -48,6 +48,24 @@ final class StretchesTests: XCTestCase {
         XCTAssertEqual(Stretches.columns(rows[2], from: "2026-12-22", count: 3), 0...2)
     }
 
+    func testAMonthsWeekShowsTheBarsThatFit() {
+        let week = Stretches.lanes((1...5).map { bar("b\($0)", "2026-12-28", "2027-01-03") }, from: "2026-12-28", to: "2027-01-03")
+        func fit(_ room: Double) -> [Int] { let f = Stretches.fitting(week, room: room, bar: 14, gap: 3); return [f.lanes, f.more] }
+        XCTAssertEqual(fit(82), [5, 0])
+        XCTAssertEqual(fit(81), [4, 1])
+        XCTAssertEqual(fit(42), [2, 3])
+        XCTAssertEqual(fit(-5), [0, 5])
+        XCTAssertEqual(Stretches.fitting([], room: 40, bar: 14, gap: 3).lanes, 0)
+    }
+
+    func testAFullWeekTakesHeightFromEmptyOnes() {
+        XCTAssertEqual(Stretches.weekHeights(needs: [46, 46, 80, 80], total: 400, least: 60), [100, 100, 100, 100])
+        XCTAssertEqual(Stretches.weekHeights(needs: [46, 46, 130, 90], total: 400, least: 60).map { ($0 * 10).rounded() / 10 }, [86.7, 86.7, 130, 96.7])
+        // more asked for than there is: the empty ones stop at the least, and nothing goes past the whole
+        XCTAssertEqual(Stretches.weekHeights(needs: [46, 46, 300, 300], total: 400, least: 60), [60, 60, 140, 140])
+        XCTAssertEqual(Stretches.weekHeights(needs: [], total: 400, least: 60), [])
+    }
+
     func testWhereADragLeavesTheDays() {
         let s = StretchSpan(from: "2026-12-21", to: "2026-12-25")
         XCTAssertEqual(Stretches.dragged(.new, nil, at: "2026-12-24", over: "2026-12-22"), StretchSpan(from: "2026-12-22", to: "2026-12-24"))

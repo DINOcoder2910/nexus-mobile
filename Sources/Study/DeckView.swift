@@ -43,6 +43,8 @@ struct DeckView: View {
             .background(Kit.page)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationTitle(file?.deck?.title ?? "Flashcards")
+            .phoneName(file?.deck?.title ?? "Flashcards", dot: store.color(workstream: workstreamId), id: "deck-switch", wordsId: "deck-title",
+                       hint: "The class's other decks", press: { if study != nil { over = .decks } })
             .navigationBarTitleDisplayMode(.inline)
             .studyRefresh(store)
             .toolbar { bar }
@@ -123,7 +125,7 @@ struct DeckView: View {
     // MARK: the bar
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .principal) { title }
+        if !(Device.isPhone && size == .compact) { ToolbarItem(placement: .principal) { title } }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if let deck = deckNow, columns.about == nil {
                 Button { over = .about } label: { Label("This deck", systemImage: "info.circle") }

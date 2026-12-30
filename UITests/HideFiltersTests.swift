@@ -34,6 +34,7 @@ class HideFiltersTests: XCTestCase {
     func launch(dark: Bool) {
         app = XCUIApplication()
         app.launchArguments = dark ? ["-NexusTestDark"] : []
+        if phone { app.launchArguments += PhoneFolds.open }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }

@@ -1,7 +1,7 @@
 // covers: @today, Sources/Screens/{TodayView,TodayParts,TodayAlso,TodayDay,NowBandView,AlsoUpNext}.swift, Sources/Common/{TaskRow,TaskOpen}.swift, Sources/Kit/Panes.swift, NC/{TodayAlso,PanesPlan}.swift
 import XCTest
 
-/// Today as redrawn on the iPhone (TodayLayoutTests' twin): a list with the band stacked, the time and the one fact under a row's words,
+/// Today as redrawn on the iPhone (TodayLayoutTests' twin): the list under the class's card, the time and the place under a row's words,
 /// and The day behind its button. Screenshots "today-phone-…".
 final class TodayLayoutPhoneTests: XCTestCase {
     let app = XCUIApplication()
@@ -13,9 +13,9 @@ final class TodayLayoutPhoneTests: XCTestCase {
 
     private func open(_ more: [String] = []) {
         app.launchForTables(["-taskOpen", "side", "-NexusTestSchoolDay", "-NexusTestClassEnded", "-NexusTestAlsoUpNext"] + more)
-        XCTAssertTrue(app.goStraight(to: "today", until: app.el("today-bar")), "Today didn't open")
+        XCTAssertTrue(app.goStraight(to: "today", until: app.el("today-date")), "Today didn't open")
         XCTAssertTrue(app.el("today-list").waitForExistence(timeout: 15), "no list")
-        _ = app.el("also-today").waitForExistence(timeout: 15)
+        _ = app.el("fold-also").waitForExistence(timeout: 15)
         sleep(1)
     }
 

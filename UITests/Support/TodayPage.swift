@@ -14,6 +14,14 @@ extension XCTestCase {
 
     /// One of Also today's lists is open: `learn`, `cards`, `study`, `replies`, `habits`, `wins`, `others`, `sometime`, `working`, `since`.
     func openAlso(_ key: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // (the iPhone's Today folds it; cards and practice are Study due there)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let fold = app.buttons[["cards", "study"].contains(key) ? "fold-study" : "fold-also"].firstMatch
+            _ = fold.waitForExistence(timeout: 20)
+            slideToday(to: fold, in: app)
+            if fold.value as? String == "Closed" { fold.tap(); usleep(600_000) }
+            if ["cards", "study"].contains(key) { return }
+        }
         let button = app.buttons["also-" + key].firstMatch
         _ = button.waitForExistence(timeout: 20)
         XCTAssertTrue(slideToday(to: button, in: app), "Also today has no \(key)", file: file, line: line)
@@ -38,5 +46,26 @@ extension XCTestCase {
     func closeTheDay(in app: XCUIApplication) {
         let done = app.navigationBars.buttons["Done"].firstMatch
         if app.buttons["today-day"].firstMatch.exists && done.exists { done.tap(); sleep(1) }
+    }
+}
+
+/// The iPhone's Today and Tasks fold (Sources/Kit/PhonePage.swift). A test about something else starts with every fold open; they can't
+/// be shut again then (a launch argument stands over what the app keeps).
+enum PhoneFolds {
+    static let open: [String] = ["tasks.all.when-later", "tasks.all.when-none", "tasks.days", "today.keys", "today.slipped", "today.study",
+                                 "today.also", "today.done", "today.tomorrow", "today.finals"].flatMap { ["-fold.\($0)", "<true/>"] }
+}
+
+extension XCUIApplication {
+    /// A group's heading in Tasks: on the iPhone it is the button that folds it.
+    func groupHead(_ id: String) -> XCUIElement {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        return descendants(matching: .any)[phone ? "fold-" + id : id].firstMatch
+    }
+
+    /// Opens a fold or the quiet line, where it isn't (`fold-slipped`, `line-keys`).
+    func openFold(_ id: String) {
+        let fold = buttons[id].firstMatch
+        if fold.waitForExistence(timeout: 5), fold.value as? String == "Closed" { fold.tap(); usleep(500_000) }
     }
 }

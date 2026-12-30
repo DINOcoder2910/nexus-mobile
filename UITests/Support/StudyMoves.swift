@@ -19,6 +19,10 @@ extension XCUIApplication {
 
     /// Waits for what has this id on the Study page and scrolls it onto the screen.
     func studyReach(_ id: String, timeout: TimeInterval = 10) -> Bool {
+        // (on the iPhone a unit is under its theme, which folds)
+        for kind in ["study-unit-", "study-theme-"] where id.hasPrefix(kind) && studyShows {
+            unfold("fold-theme-" + (id.dropFirst(kind.count).split(separator: ".").first ?? ""), timeout: timeout)
+        }
         let end = Date().addingTimeInterval(timeout)
         var part = studyPart(id)
         while part == nil && Date() < end { usleep(500_000); part = studyPart(id) }

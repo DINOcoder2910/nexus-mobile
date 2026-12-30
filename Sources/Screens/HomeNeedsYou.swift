@@ -10,6 +10,7 @@ struct HomeNeedsYou: View {
     var roomy = true
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
     /// the row left open, so coming back to Home finds it as it was (until Nexus closes)
     @State private var opened: String? = HomeNeedsYou.leftOpen
     @State private var all = false
@@ -22,15 +23,15 @@ struct HomeNeedsYou: View {
         let rows: [HomeNeeds.Row] = ready ? HomeNeeds.rows(input) : []
         let shown: [HomeNeeds.Row] = HomeNeeds.shown(rows, all: all, open: opened)
         VStack(alignment: .leading, spacing: 0) {
-            SectionHead(title: "Needs you", note: rows.isEmpty ? nil : "\(rows.count)")
-                .frame(minHeight: space.tap)
-            if ready, rows.isEmpty {
-                Text("Nothing is waiting on you right now.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                    .frame(minHeight: space.row)
-                    .accessibilityIdentifier("needs-you-clear")
+            if Device.isPhonePage(across) {
+                PhoneFold("Needs you", page: "home", id: "needs", count: rows.isEmpty ? nil : "\(rows.count)") {
+                    waiting(ready, rows, shown)
+                }
+            } else {
+                SectionHead(title: "Needs you", note: rows.isEmpty ? nil : "\(rows.count)")
+                    .frame(minHeight: space.tap)
+                waiting(ready, rows, shown)
             }
-            ForEach(shown) { r in row(r) }
-            if rows.count > HomeNeeds.stand { more(rows.count - shown.count) }
             // the Inbox empty: its row is gone, and a task can still be added here (the iPhone has its floating +)
             if ready, input.inbox.isEmpty, !Device.isPhone { HomeAddField().padding(.leading, 7) }
         }
@@ -38,6 +39,17 @@ struct HomeNeedsYou: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("needs-you")
         .task(id: store.snapshot.loadedAt) { await ClientsLibrary.shared.load(store.folder) }
+    }
+
+    @ViewBuilder
+    private func waiting(_ ready: Bool, _ rows: [HomeNeeds.Row], _ shown: [HomeNeeds.Row]) -> some View {
+        if ready, rows.isEmpty {
+            Text("Nothing is waiting on you right now.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                .frame(minHeight: space.row)
+                .accessibilityIdentifier("needs-you-clear")
+        }
+        ForEach(shown) { r in row(r) }
+        if rows.count > HomeNeeds.stand { more(rows.count - shown.count) }
     }
 
     /// What waits, from the places that each keep their own list.

@@ -51,6 +51,7 @@ class LibraryPadTests: XCTestCase {
         openGo("chemistry ia", row: "go-s-chemistry-ia")
         let sources = el("page-sources")
         for _ in 0..<6 where !sources.exists { app.swipeUp(); sleep(1) }
+        app.unfold("fold-sources")
         XCTAssertTrue(sources.waitForExistence(timeout: 10), "the IA's page has no Sources")
         XCTAssertTrue(el("page-source").exists, "Sources lists no paper")
         let count = app.staticTexts["page-sources-count"].firstMatch

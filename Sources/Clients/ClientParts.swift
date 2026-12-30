@@ -144,10 +144,12 @@ struct ClientCount: View {
 struct ClientBar: ViewModifier {
     var pushed: Bool
     var title: String
+    var wordsId: String?
     func body(content: Content) -> some View {
         if pushed {
             // the bar already stands clear of the list: a grouped list's own room above it left a hand's width of nothing on the iPhone
             content.contentMargins(.top, 8, for: .scrollContent).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                .phoneName(title, wordsId: wordsId)
         } else {
             content
         }

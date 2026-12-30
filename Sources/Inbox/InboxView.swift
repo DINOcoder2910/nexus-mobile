@@ -25,6 +25,8 @@ struct InboxView: View {
     @State private var tab: InboxItem.Kind?
     @State private var oldest = false
     @State private var several: [String]?
+    /// the iPhone's parts, kept as he left them
+    private let folds = PhoneFolds("inbox")
     @State private var showLater = false
     @State private var showSomeday = false
     @State private var showDone = false
@@ -52,6 +54,7 @@ struct InboxView: View {
 
     private var today: String { store.today }
     private var slim: Bool { Device.isPhone || across == .compact }
+    private var phone: Bool { Device.isPhonePage(across) }
     /// the side stands beside the list
     private var wide: Bool { !slim && width >= PanesPlan.wide }
     private var narrow: Bool { Device.isPhone || listWidth < 700 }
@@ -96,6 +99,7 @@ struct InboxView: View {
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
             .navigationTitle("Inbox")
             .navigationBarTitleDisplayMode(.inline)
+            .phoneName(q.all.isEmpty ? "Inbox" : "Inbox \(q.all.count)", taken: 112)
             .toolbar { bar(q) }
             .task(id: store.snapshot.loadedAt) { await load() }
             .onChange(of: RecordingService.shared.version) { _, _ in readRecordings() }
@@ -355,8 +359,10 @@ struct InboxView: View {
     }
 
     private func tasks(_ q: Queue) -> some View {
-        SwiftUI.Section {
-            ForEach(q.rows) { t in
+        InboxPart(phone: phone) {
+            if phone && !q.rows.isEmpty { part("Tasks to place", "tasks", q.rows.count) }
+            // (picking several needs them in sight)
+            ForEach(several != nil || open("tasks") ? q.rows : []) { t in
                 if let several {
                     InboxPickLine(t: t, today: today, taken: several.contains(t.id)) {
                         self.several = several.contains(t.id) ? several.filter { $0 != t.id } : several + [t.id]
@@ -380,8 +386,8 @@ struct InboxView: View {
                 .accessibilityIdentifier("inbox-add")
                 .framedRow(line: false)
                 if !q.later.isEmpty {
-                    fold("\(q.later.count) set for later", "inbox-later-fold", $showLater)
-                    if showLater { ForEach(q.later) { taskLine($0, q) } }
+                    fold("Set for later", "\(q.later.count) set for later", q.later.count, "inbox-later-fold", $showLater)
+                    if phone ? away("inbox-later-fold").wrappedValue : showLater { ForEach(q.later) { taskLine($0, q) } }
                 }
             }
         } header: { if !q.rows.isEmpty { InboxHeading(title: "Tasks to place", count: q.rows.count) } }
@@ -407,8 +413,9 @@ struct InboxView: View {
     }
 
     private func dates(_ q: Queue) -> some View {
-        SwiftUI.Section {
-            ForEach(radar.items) { i in
+        InboxPart(phone: phone) {
+            if phone { part("Dates to confirm", "dates", radar.items.count) }
+            ForEach(open("dates") ? radar.items : []) { i in
                 let key = InboxItem.date(i).id
                 InboxThingLine(icon: "calendar", name: i.title, quiet: [InboxQueue.dateWhen(i.due, time: i.time, today: today), InboxQueue.dateFrom(i.label)].filter { !$0.isEmpty }.joined(separator: ", "),
                                narrow: narrow, picked: picked == key, testId: "tosort-confirm-\(i.id)", pick: { pick(key) }) {
@@ -425,8 +432,9 @@ struct InboxView: View {
     }
 
     private func recs(_ q: Queue) -> some View {
-        SwiftUI.Section {
-            ForEach(recordings) { r in
+        InboxPart(phone: phone) {
+            if phone { part("Recordings to review", "recs", recordings.count) }
+            ForEach(open("recs") ? recordings : []) { r in
                 let key = InboxItem.recording(r).id
                 InboxThingLine(icon: r.kind.icon, name: r.title, quiet: r.quiet, place: store.workstream(r.subject), narrow: narrow, picked: picked == key,
                                testId: "inbox-rec-\(r.title)", pick: { pick(key) }) {
@@ -443,8 +451,9 @@ struct InboxView: View {
     }
 
     private func files(_ q: Queue) -> some View {
-        SwiftUI.Section {
-            ForEach(drops.rows) { f in
+        InboxPart(phone: phone) {
+            if phone { part("New files", "files", drops.rows.count) }
+            ForEach(open("files") ? drops.rows : []) { f in
                 let key = InboxItem.file(f).id
                 InboxThingLine(icon: f.entry.symbol, name: f.entry.display, quiet: "\(f.who), \(DropRowView.ago(f.at))", narrow: narrow, picked: picked == key,
                                testId: "tosort-drop-\(f.name)", pick: { pick(key) }) {
@@ -480,12 +489,13 @@ struct InboxView: View {
         if !someday.isEmpty || !done.isEmpty {
             SwiftUI.Section {
                 if !someday.isEmpty {
-                    fold("Someday  \(someday.count)", "inbox-someday-fold", $showSomeday)
-                    if showSomeday { ForEach(someday) { away($0) } }
+                    fold("Someday", "Someday  \(someday.count)", someday.count, "inbox-someday-fold", $showSomeday)
+                    if phone ? away("inbox-someday-fold").wrappedValue : showSomeday { ForEach(someday) { away($0) } }
                 }
                 if !done.isEmpty {
-                    fold(allDone ? "Done  \(done.count)" : "Done in the last 14 days  \(recent.count)", "inbox-done-fold", $showDone)
-                    if showDone {
+                    fold(allDone ? "Done" : "Done in the last 14 days", allDone ? "Done  \(done.count)" : "Done in the last 14 days  \(recent.count)",
+                         allDone ? done.count : recent.count, "inbox-done-fold", $showDone)
+                    if phone ? away("inbox-done-fold").wrappedValue : showDone {
                         ForEach(allDone ? done : recent) { away($0) }
                         if done.count > recent.count {
                             Button(allDone ? "Show the last 14 days" : "Show all \(done.count)") { withAnimation(Kit.snap) { allDone.toggle() } }
@@ -507,7 +517,25 @@ struct InboxView: View {
             .framedRow(from: lineFrom)
     }
 
-    private func fold(_ words: String, _ id: String, _ open: Binding<Bool>) -> some View {
+    /// a part of the iPhone's list: its rows follow, unless he shut it
+    private func part(_ name: String, _ id: String, _ count: Int) -> some View {
+        FoldHead(name, count: "\(count)", id: "fold-" + id, held: folds(id))
+            .padding(.horizontal, space.colPad)
+            .framedRow(line: false)
+    }
+    private func open(_ id: String) -> Bool { folds.shows(id, across) }
+    /// what he put away starts shut
+    private func away(_ id: String) -> Binding<Bool> { folds(id, startsOpen: false) }
+
+    @ViewBuilder private func fold(_ name: String, _ words: String, _ count: Int, _ id: String, _ open: Binding<Bool>) -> some View {
+        if phone {
+            FoldHead(name, count: "\(count)", id: id, held: away(id))
+                .padding(.horizontal, space.colPad)
+                .framedRow(line: false)
+        } else { quietFold(words, id, open) }
+    }
+
+    private func quietFold(_ words: String, _ id: String, _ open: Binding<Bool>) -> some View {
         Button { withAnimation(Kit.snap) { open.wrappedValue.toggle() } } label: {
             HStack(spacing: FramedLine.gap) {
                 Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).rotationEffect(.degrees(open.wrappedValue ? 90 : 0)).frame(width: FramedLine.mark)
@@ -585,5 +613,17 @@ struct InboxView: View {
             store.undo()
             calendar.reloadCalendars()
         })
+    }
+}
+
+/// A part of the list under its heading. The iPhone's has its heading as a row that folds, and no section: a plain list keeps a strip
+/// free over every section's header, an empty one too.
+private struct InboxPart<Rows: View, Head: View>: View {
+    let phone: Bool
+    @ViewBuilder let rows: Rows
+    @ViewBuilder let header: Head
+
+    var body: some View {
+        if phone { rows } else { SwiftUI.Section { rows } header: { header } }
     }
 }

@@ -24,6 +24,8 @@ struct NoticesScreen: View {
 
     private var mode: String? { focus.now?.name }
     private var slim: Bool { Device.isPhone || across == .compact }
+    /// the iPhone's own page: the day in the bar, sections that fold
+    private var phone: Bool { Device.isPhone && across == .compact }
     private var twoColumns: Bool { !slim && width >= PanesPlan.wide && !type.isAccessibilitySize }
     private var leftWidth: CGFloat { min(480, max(340, (width * 0.36).rounded())) }
 
@@ -47,6 +49,7 @@ struct NoticesScreen: View {
         .background(Kit.page)
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(NoticesHead(phone: phone, title: headTitle, some: !model.list.isEmpty, choice: choice))
         .toolbar { bar }
         .sheet(isPresented: $modesOpen) { FocusModesSheet(model: focus) }
         .task(id: store.snapshot.loadedAt) {
@@ -71,7 +74,7 @@ struct NoticesScreen: View {
     // MARK: the bar
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        if !model.list.isEmpty {
+        if !model.list.isEmpty && !phone {
             ToolbarItem(placement: .principal) {
                 HStack(spacing: 14) {
                     if width >= 1000 { Text("Notifications").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink) }
@@ -135,6 +138,8 @@ struct NoticesScreen: View {
     }
 
     /// "Today 15"
+    private var headTitle: String { model.list.isEmpty ? "Notifications" : name(tab) }
+
     private func name(_ t: NoticeGroups.Tab) -> String { t == .today && model.cameToday > 0 ? "Today \(model.cameToday)" : t.name }
 
     private var choice: some View {
@@ -183,12 +188,21 @@ struct NoticesScreen: View {
                 state
                 if !model.list.isEmpty {
                     NoticesDay(model: model, tab: tab, width: width) { id in show(id, scroll) }
-                    VStack(alignment: .leading, spacing: space.partGap) {
-                        left
-                        Rectangle().fill(Kit.line).frame(height: 1)
-                        cameIn(width)
+                    if phone {
+                        VStack(alignment: .leading, spacing: 6) {
+                            left
+                            cameIn(width)
+                        }
+                        .padding(.top, 6)
+                        .padding(.bottom, PhonePlus.room)
+                    } else {
+                        VStack(alignment: .leading, spacing: space.partGap) {
+                            left
+                            Rectangle().fill(Kit.line).frame(height: 1)
+                            cameIn(width)
+                        }
+                        .padding(.vertical, space.partGap)
                     }
-                    .padding(.vertical, space.partGap)
                 } else if model.loaded {
                     empty
                 }
@@ -203,7 +217,7 @@ struct NoticesScreen: View {
     }
 
     private var left: some View {
-        VStack(alignment: .leading, spacing: space.partGap) {
+        VStack(alignment: .leading, spacing: phone ? 6 : space.partGap) {
             NoticeNeeds(list: model.needs, fresh: model.fresh, pick: $pick, shown: model.picked, acts: acts)
             if store.snapshot.isDataFolder { NoticesBrief(open: openClaude) }
         }
@@ -213,9 +227,9 @@ struct NoticesScreen: View {
         let shown: [NoticeGroups.Group] = model.groups.filter { NoticeGroups.tabOf($0.on, now: model.now) == tab }
         let wide: Bool = room - 2 * space.colPad >= 560 && !type.isAccessibilitySize
         return VStack(alignment: .leading, spacing: 0) {
-            SectionTitle(title: "Came in").accessibilityAddTraits(.isHeader).accessibilityIdentifier("notices-came")
+            if !phone { SectionTitle(title: "Came in").accessibilityAddTraits(.isHeader).accessibilityIdentifier("notices-came") }
             ForEach(shown) { g in
-                if g.id != shown.first?.id { Rectangle().fill(Kit.line).frame(height: 1) }
+                if g.id != shown.first?.id && !phone { Rectangle().fill(Kit.line).frame(height: 1) }
                 NoticeGroupView(group: g, wide: wide, dated: tab == .earlier, fresh: model.fresh, picked: model.picked, acts: acts)
             }
             if shown.isEmpty {
@@ -321,6 +335,7 @@ struct NoticesState: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
 
     private var now: FocusModesView.Mode? { store.snapshot.isDataFolder ? focus.now : nil }
     private var note: String? { store.snapshot.isDataFolder ? focus.note : nil }
@@ -342,18 +357,25 @@ struct NoticesState: View {
                 if let note { Text(note).font(.nx(.footnote)).foregroundStyle(Theme.late).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(.horizontal, space.colPad)
-            .padding(.vertical, 8)
+            .padding(.vertical, phone ? 4 : 8)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
+    private var phone: Bool { Device.isPhone && across == .compact }
+
+    /// On the iPhone two lines: what comes through is said by VoiceOver and in the modes behind the moon.
     private func on(_ now: FocusModesView.Mode) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        let why: String = focus.why.prefix(1).uppercased() + focus.why.dropFirst()
+        let all: String = why + ". " + focus.through
+        return HStack(alignment: .center, spacing: 10) {
             Image(systemName: "moon.fill").font(.nx(.callout)).foregroundStyle(Theme.accent).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(now.name) is on").font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-                Text(focus.why.prefix(1).uppercased() + focus.why.dropFirst() + ". " + focus.through)
+                Text(phone ? why : all)
                     .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    .lineLimit(phone ? 1 : nil)
+                    .accessibilityLabel(all)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -363,6 +385,26 @@ struct NoticesState: View {
                 .buttonStyle(NoticeButton(main: true))
                 .fixedSize()
                 .accessibilityIdentifier("notices-focus-off")
+        }
+    }
+}
+
+/// The iPhone's bar: the day shown, its menu the other days.
+private struct NoticesHead<Choice: View>: ViewModifier {
+    let phone: Bool
+    let title: String
+    /// there are notices, so there are days to pick from
+    let some: Bool
+    let choice: Choice
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if !phone {
+            content
+        } else if some {
+            content.phoneHead(title, id: "notices-tabs", hint: "Which day") { choice }
+        } else {
+            content.phoneHead(title)
         }
     }
 }

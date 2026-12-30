@@ -9,7 +9,8 @@ struct StudyWeekCards: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            StudyHead(title: "Cards this week")
+            let due: Int = StudyLibrary.shared.due(study.id)
+            PagePart("Cards this week", page: "study", id: "cards", count: due > 0 ? "\(due) due" : "none due", startsOpen: true, gap: 4) { StudyHead(title: "Cards this week") } content: {
             if study.decks.isEmpty {
                 Text("No decks yet. Put a deck in study/decks/ (a YAML file of cards) and it shows here, with spaced review.")
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
@@ -20,6 +21,7 @@ struct StudyWeekCards: View {
                     PracticeRows(study: study)
                 }
                 .buttonStyle(StudyRowStyle())
+            }
             }
         }
         .task(id: "\(study.id)|\(store.snapshot.loadedAt)|\(StudyLibrary.shared.due(study.id))|\(study.decks.count)") {

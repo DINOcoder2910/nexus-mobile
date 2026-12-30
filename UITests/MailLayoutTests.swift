@@ -140,9 +140,19 @@ func checkMailRows(_ app: XCUIApplication, file: StaticString = #filePath, line:
 
 /// The small signs over an open mail.
 func checkMailSigns(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-    for id in ["mail-archive", "mail-snooze", "mail-star", "mail-task", "mail-suggest", "mail-more"] {
+    // (on the iPhone they are in the bar, the ones pressed less in its ⋯)
+    let phone = UIDevice.current.userInterfaceIdiom == .phone
+    for id in ["mail-archive", "mail-snooze", "mail-more"] + (phone ? [] : ["mail-star", "mail-task", "mail-suggest"]) {
         XCTAssertTrue(app.buttons[id].firstMatch.waitForExistence(timeout: 5) && app.buttons[id].firstMatch.isHittable, "no \(id) over the mail", file: file, line: line)
     }
+}
+
+/// Presses one of them that the iPhone keeps in ⋯.
+func pressMailSign(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
+    if UIDevice.current.userInterfaceIdiom == .phone { app.buttons["mail-more"].firstMatch.tap() }
+    let sign = app.buttons[id].firstMatch
+    XCTAssertTrue(sign.waitForExistence(timeout: 8), "no \(id)", file: file, line: line)
+    sign.tap()
 }
 
 /// The draft stands in the answer box with its first words, and not a second time among the messages.

@@ -178,19 +178,28 @@ struct DecisionsCard: View {
     @Environment(NexusStore.self) private var store
     let workstream: Workstream
     let actions: WorkstreamActions
+    @Environment(\.horizontalSizeClass) private var size
     @State private var decisions: [WorkstreamText.Decision] = []
 
+    private var phone: Bool { Device.isPhone && size == .compact }
+
+    private var add: some View {
+        Button { actions.ask(.decision(workstream.id)) } label: { Label("Add a decision", systemImage: "plus") }
+            .font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent).buttonStyle(.borderless)
+            .disabled(store.snapshot.readOnlyReason != nil)
+            .accessibilityIdentifier("add-decision")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: phone ? 0 : 10) {
+            PagePart("Decisions", page: "subject", id: "decisions", count: decisions.isEmpty ? "none yet" : "\(decisions.count)", gap: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Decisions").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
                 if !decisions.isEmpty { Text("\(decisions.count)").font(.nx(.subheadline)).foregroundStyle(Kit.faint) }
                 Spacer()
-                Button { actions.ask(.decision(workstream.id)) } label: { Label("Add a decision", systemImage: "plus") }
-                    .font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent).buttonStyle(.borderless)
-                    .disabled(store.snapshot.readOnlyReason != nil)
-                    .accessibilityIdentifier("add-decision")
+                add
             }
+            } content: {
             if decisions.isEmpty {
                 Text("No decisions yet. Add one when something is settled, and why.").font(.nx(.callout)).foregroundStyle(Kit.faint)
             } else {
@@ -211,10 +220,12 @@ struct DecisionsCard: View {
                     }
                 }
             }
+            if phone { add.frame(minHeight: 44) }
+            }
         }
-        .padding(16)
+        .padding(phone ? 0 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(phone ? Color.clear : Kit.rests, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ws-decisions")
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") {

@@ -42,6 +42,8 @@ struct BooksView: View {
             if let problem { ProblemNote(what: "Couldn’t read your books", safe: "Nothing was changed.", details: problem, id: "books-problem") { changes += 1 }.padding(16) }
         }
         .navigationTitle("Books")
+        .navigationBarTitleDisplayMode(Device.isPhone ? .inline : .automatic)
+        .phoneName("Books", taken: 60)
         .toolbar {
             if canAdd && !(shelf?.all.isEmpty ?? true) {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -97,18 +99,27 @@ struct BooksView: View {
 
     private func part(_ name: String?, _ books: [BookPage.Book]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let name { Text(name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader) }
-            // three on an upright iPhone, up to seven or so on a wide iPad
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Device.isPhone ? 100 : 148, maximum: 200), spacing: Device.isPhone ? 16 : 24, alignment: .top)], alignment: .leading, spacing: 28) {
-                ForEach(books) { b in
-                    Button { go(.book(b.path, nil, nil)) } label: { BookTile(book: b, folder: store.folder) }
-                        .buttonStyle(.plain)
-                        .contextMenu { menu(b) }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityLabel(b.spoken)
-                        .accessibilityIdentifier("book-\((b.path as NSString).lastPathComponent)")
-                }
+            if let name {
+                PagePart(name, page: "books", id: name == "All books" ? "all" : "going", count: "\(books.count)", startsOpen: true) {
+                    Text(name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                } content: { tiles(books) }
+            } else {
+                tiles(books)
+            }
+        }
+    }
+
+    private func tiles(_ books: [BookPage.Book]) -> some View {
+        // three on an upright iPhone, up to seven or so on a wide iPad
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: Device.isPhone ? 100 : 148, maximum: 200), spacing: Device.isPhone ? 16 : 24, alignment: .top)], alignment: .leading, spacing: 28) {
+            ForEach(books) { b in
+                Button { go(.book(b.path, nil, nil)) } label: { BookTile(book: b, folder: store.folder) }
+                    .buttonStyle(.plain)
+                    .contextMenu { menu(b) }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel(b.spoken)
+                    .accessibilityIdentifier("book-\((b.path as NSString).lastPathComponent)")
             }
         }
     }

@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 /// `now`, the newest month in a sentence, which the report's page writes); a report itself is the laptop's own page (ReportPage.swift).
 struct ReportsView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var across
     @State private var list: [ReportLine]?
     @State private var problem: String?
     /// what is open over the list: a report, or a new one from the sheets picked
@@ -31,7 +32,10 @@ struct ReportsView: View {
                 LoadingNote(what: "Reading your reports", rows: 3).bareRow()
             }
         }
+        .contentMargins(.top, Device.isPhonePage(across) ? 4 : nil, for: .scrollContent)
         .navigationTitle("Reports")
+        .navigationBarTitleDisplayMode(Device.isPhone ? .inline : .automatic)
+        .phoneName("Reports", taken: 60)
         .toolbar {
             if let list, !list.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -80,7 +84,7 @@ struct ReportsView: View {
             .padding(.top, 4)
         }
         .frame(maxWidth: 560, alignment: .leading)
-        .padding(.vertical, 24)
+        .padding(.top, Device.isPhonePage(across) ? 4 : 24).padding(.bottom, 24)
     }
 
     private func pick() {

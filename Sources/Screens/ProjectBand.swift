@@ -17,12 +17,21 @@ struct ProjectBand: View {
 
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var size
     @ScaledMetric(relativeTo: .subheadline) private var stepWidth: CGFloat = 126
 
     private var color: Color { store.color(workstream: workstream.id) }
     private var paused: Bool { standing.stage == ProjectStages.paused }
 
     var body: some View {
+        Group {
+            if Device.isPhone && size == .compact { onPhone } else { banded }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("project-standing")
+    }
+
+    private var banded: some View {
         VStack(alignment: .leading, spacing: space.partGap - 6) {
             if slim {
                 VStack(alignment: .leading, spacing: 8) { what; acts }.padding(.horizontal, space.colPad)
@@ -36,8 +45,55 @@ struct ProjectBand: View {
         .background {
             LinearGradient(colors: [color.opacity(0.24), color.opacity(0.09)], startPoint: .topLeading, endPoint: .bottomTrailing).background(Kit.page)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("project-standing")
+    }
+
+    // MARK: the iPhone (Dec 30 2026)
+
+    /// The goal, the next milestone on one line, and where it stands as the page's quiet line, which opens to the stages, the brief,
+    /// its own Claude and the milestone's form.
+    private var onPhone: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let goal = standing.goal {
+                    Text(written: goal).font(.nx(.headline)).foregroundStyle(Kit.ink).lineLimit(2)
+                        .accessibilityIdentifier("project-goal")
+                } else if editable {
+                    ProjectQuietButton(title: "Say what it is for", id: "project-goal-add") { show(.details) }
+                }
+                if standing.next != nil {
+                    milestone.font(.nx(.subheadline)).lineLimit(1).accessibilityIdentifier("project-next-line")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, phoneEdge)
+            .padding(.top, 10)
+            PhoneLine(page: "project", id: "stage") {
+                Text(stands).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+            } content: {
+                VStack(alignment: .leading, spacing: 10) {
+                    line
+                    FlowRow(spacing: 8) {
+                        act("Brief", "note.text", .brief)
+                        act(standing.claudeProject == nil ? "Link its own Claude" : "Its own Claude", "sparkles", .claude)
+                        if paused { pausedAt }
+                        if editable {
+                            ProjectQuietButton(title: "Goal and milestone", icon: "pencil", id: "project-edit-open") { show(.details) }
+                                .padding(.horizontal, 4)
+                        }
+                    }
+                    .padding(.horizontal, phoneEdge)
+                }
+                .padding(.top, 4)
+                .padding(.bottom, 14)
+            }
+        }
+    }
+
+    /// "Building since 14 December", "Paused at Building"
+    private var stands: String {
+        guard let at = steps.first(where: { $0.at == .here || $0.at == .held }) else { return paused ? "Paused" : "No stage yet" }
+        if paused { return "Paused at \(at.name)" }
+        return [at.name, at.day].compactMap { $0 }.joined(separator: " ")
     }
 
     // MARK: the goal and the next milestone
@@ -62,21 +118,23 @@ struct ProjectBand: View {
                     .accessibilityLabel("Change its goal and next milestone")
                     .accessibilityIdentifier("project-edit-open")
                 }
-                if paused {
-                    Menu { everyStage } label: {
-                        Text("Paused").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
-                            .padding(.horizontal, 12).frame(minHeight: 32)
-                            .background(color.opacity(0.28), in: Capsule())
-                            .frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                    .disabled(!editable)
-                    .accessibilityHint("Pick the stage it goes on from")
-                    .accessibilityIdentifier("project-stage")
-                }
+                if paused { pausedAt }
             }
             .frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var pausedAt: some View {
+        Menu { everyStage } label: {
+            Text("Paused").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                .padding(.horizontal, 12).frame(minHeight: 32)
+                .background(color.opacity(0.28), in: Capsule())
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .disabled(!editable)
+        .accessibilityHint("Pick the stage it goes on from")
+        .accessibilityIdentifier("project-stage")
     }
 
     private var milestone: Text {

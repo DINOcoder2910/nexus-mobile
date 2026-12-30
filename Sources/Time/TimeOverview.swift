@@ -48,7 +48,7 @@ struct TimeOverview: View {
                 }
             }
         }
-        .padding(.bottom, 24)
+        .padding(.bottom, Device.isPhone ? PhonePlus.room : 24)
     }
 
     private func two(_ all: [TimeLog.Entry], from: String, to: String) -> [TimeLog.Entry] {
@@ -107,18 +107,37 @@ struct TimeOverview: View {
 struct TimePart<Content: View, Trailing: View>: View {
     let title: String
     let say: String
+    /// what its fold is kept by on the iPhone, where its name changes
+    let id: String
     let content: () -> Content
     let trailing: () -> Trailing
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
 
-    init(_ title: String, say: String = "", @ViewBuilder content: @escaping () -> Content, @ViewBuilder trailing: @escaping () -> Trailing) {
+    init(_ title: String, say: String = "", id: String? = nil, @ViewBuilder content: @escaping () -> Content, @ViewBuilder trailing: @escaping () -> Trailing) {
         self.title = title
         self.say = say
+        self.id = id ?? title
         self.content = content
         self.trailing = trailing
     }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if Device.isPhone && across == .compact {
+            VStack(alignment: .leading, spacing: 0) {
+                PhoneFold(title, page: "time", id: id, count: say.isEmpty ? nil : say, trail: trailing) {
+                    VStack(alignment: .leading, spacing: 8) { content() }.padding(.bottom, 10)
+                }
+            }
+            .padding(.horizontal, space.colPad)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        } else {
+            whole
+        }
+    }
+
+    private var whole: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -139,8 +158,8 @@ struct TimePart<Content: View, Trailing: View>: View {
 }
 
 extension TimePart where Trailing == EmptyView {
-    init(_ title: String, say: String = "", @ViewBuilder content: @escaping () -> Content) {
-        self.init(title, say: say, content: content, trailing: { EmptyView() })
+    init(_ title: String, say: String = "", id: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title, say: say, id: id, content: content, trailing: { EmptyView() })
     }
 }
 
@@ -469,7 +488,7 @@ private struct TimeYear: View {
     var body: some View {
         let total: TimeInterval = squares.reduce(0) { $0 + $1.seconds }
         let hours: Int = Int(total / 3600)
-        TimePart(september ? "Since September" : "Last five weeks", say: hours > 0 ? "\(hours) hour\(hours == 1 ? "" : "s")" : TimeLog.spentShort(total)) {
+        TimePart(september ? "Since September" : "Last five weeks", say: hours > 0 ? "\(hours) hour\(hours == 1 ? "" : "s")" : TimeLog.spentShort(total), id: "year") {
             VStack(alignment: .leading, spacing: 10) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 0) {

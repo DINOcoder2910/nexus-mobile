@@ -38,6 +38,7 @@ struct GuideView: View {
     @State private var width: CGFloat = 0
 
     private var slim: Bool { Device.isPhone || across == .compact }
+    private var phone: Bool { Device.isPhone && across == .compact }
 
     var body: some View {
         Group {
@@ -59,6 +60,7 @@ struct GuideView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("How Nexus works")
+        .modifier(GuideHead(on: phone, title: tab.name, tab: $tab))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { bar }
         .sheet(isPresented: $whatsNew, onDismiss: { WhatsNew.shared.seen() }) {
@@ -99,17 +101,19 @@ struct GuideView: View {
     // MARK: the bar
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            if !slim && width >= 1000 {
-                HStack(spacing: 14) {
-                    if width >= 1240 { Text("How Nexus works").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink) }
-                    Picker("Show", selection: $tab) { ForEach(Tab.allCases) { t in Text(t.label).tag(t) } }
-                        .pickerStyle(.segmented)
-                        .frame(width: 480)
-                        .accessibilityIdentifier("guide-tabs")
+        if !phone {
+            ToolbarItem(placement: .principal) {
+                if !slim && width >= 1000 {
+                    HStack(spacing: 14) {
+                        if width >= 1240 { Text("How Nexus works").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink) }
+                        Picker("Show", selection: $tab) { ForEach(Tab.allCases) { t in Text(t.label).tag(t) } }
+                            .pickerStyle(.segmented)
+                            .frame(width: 480)
+                            .accessibilityIdentifier("guide-tabs")
+                    }
+                } else {
+                    tabMenu
                 }
-            } else {
-                tabMenu
             }
         }
         if tab == .features { ToolbarItem(placement: .topBarTrailing) { deviceMenu } }
@@ -155,6 +159,23 @@ struct GuideView: View {
         }
         .accessibilityLabel("Device: \(on ?? "any")")
         .accessibilityIdentifier("feat-device")
+    }
+}
+
+/// The iPhone's: which of the five is open, large in the bar, with the others in its menu.
+private struct GuideHead: ViewModifier {
+    let on: Bool
+    let title: String
+    @Binding var tab: GuideView.Tab
+
+    func body(content: Content) -> some View {
+        if on {
+            content.phoneHead(title, id: "guide-tabs", hint: "The guide's other pages") {
+                Picker("Show", selection: $tab) { ForEach(GuideView.Tab.allCases) { t in Text(t.label).tag(t) } }
+            }
+        } else {
+            content
+        }
     }
 }
 

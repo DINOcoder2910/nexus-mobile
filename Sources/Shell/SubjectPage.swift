@@ -59,6 +59,9 @@ struct SubjectPage: View {
 
     private var lib: StudyLibrary { StudyLibrary.shared }
 
+    /// the iPhone's page (Dec 30 2026): its name in the bar, one row of tabs, and parts that fold
+    private var phone: Bool { Device.isPhone && size == .compact }
+
     var body: some View {
         if let w = store.workstream(workstreamId) {
             page(w)
@@ -100,6 +103,8 @@ struct SubjectPage: View {
         VStack(alignment: .leading, spacing: 0) {
             if undecided(w) {
                 Color.clear.frame(height: 1)
+            } else if phone {
+                phoneTop(w)
             } else if isProject(w) || isClass(w) {
                 projectHead(w)
             } else {
@@ -114,18 +119,19 @@ struct SubjectPage: View {
         .background(Kit.page)
         .navigationTitle(w.name)
         .navigationBarTitleDisplayMode(.inline)
-        .titleOnPage()
+        .modifier(SubjectName(name: w.name, dot: store.color(workstream: w.id), phone: phone, taken: barRoom(w)))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if isClass(w) { classBar(w) } else if !undecided(w) { otherBar(w) }
                 // the workstream's menu (the laptop's ⋯ on a subject page)
                 Menu {
+                    if phone && isProject(w) { projectMenu(w) }
                     if isClass(w) { classMenu(w) }
                     WorkstreamMenu(workstream: w, actions: wsActions)
                     if isProject(w) && trials == 0 && store.snapshot.readOnlyReason == nil {
                         Button { withAnimation(Kit.spring) { tab.wrappedValue = .tests } } label: { Label("Start a test log", systemImage: "chart.bar") }
                     }
-                } label: { Label("Workstream", systemImage: "ellipsis.circle") }
+                } label: { Label("Workstream", systemImage: phone ? "ellipsis" : "ellipsis.circle") }
                     .accessibilityIdentifier("ws-menu")
             }
         }
@@ -148,12 +154,65 @@ struct SubjectPage: View {
         .task(id: w.id) { if isProject(w) { await QueriesModel.shared.watch(w.id) } }
     }
 
+    private func addTask(_ w: Workstream) -> some View {
+        Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: { Label("Task", systemImage: "plus") }
+            .disabled(store.snapshot.readOnlyReason != nil)
+    }
+
+    // MARK: the iPhone's top
+
+    private func phoneTop(_ w: Workstream) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PhoneTabRow(items: tabs(w), selection: tab) {
+                if w.parked { Chip(text: "Parked", icon: "pause.circle", strong: true).padding(.leading, 12).padding(.trailing, 4) }
+            }
+            // (a project says where it stands on its Overview, a class on its Home)
+            if !isProject(w) && !isClass(w) && tab.wrappedValue == .overview {
+                Text(summary(w)).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(2)
+                    .padding(.horizontal, phoneEdge).padding(.vertical, 10)
+            }
+        }
+    }
+
+    /// What the bar's buttons take of its row: about 45 points each, with ⋯ always there.
+    private func barRoom(_ w: Workstream) -> CGFloat {
+        guard !isProject(w) && !isClass(w) else { return 112 }
+        var room: CGFloat = 112
+        if LearnMap.learnable(w) && !Self.isOff(w.id, .study) { room += 46 }
+        if lib.due(w.id) > 0 { room += 104 }
+        if IA.kind(w) != nil { room += 46 }
+        return room
+    }
+
+    /// The first of the iPhone's ⋯: what left the band and the bar.
+    @ViewBuilder
+    private func projectMenu(_ w: Workstream) -> some View {
+        addTask(w)
+        Button { ask(.brief) } label: { Label("Brief", systemImage: "note.text") }
+            .accessibilityIdentifier("project-menu-brief")
+        Button { ask(.claude) } label: { Label("Its own Claude", systemImage: "sparkles") }
+            .accessibilityIdentifier("project-menu-claude")
+        if store.snapshot.readOnlyReason == nil {
+            Button { ask(.details) } label: { Label("Goal and milestone", systemImage: "pencil") }
+                .accessibilityIdentifier("project-menu-details")
+        }
+        if hasBuild {
+            Button { go(.workshop(w.id)) } label: { Label("Workshop", systemImage: "cube") }
+                .accessibilityIdentifier("project-workshop")
+        }
+        Divider()
+    }
+
+    private func ask(_ p: ProjectPanel) {
+        tab.wrappedValue = .overview
+        projectModel.ask = p
+    }
+
     /// the bar's buttons on every page but a class's
     @ViewBuilder
     private func otherBar(_ w: Workstream) -> some View {
         if isProject(w) { projectBar(w) }
-        Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: { Label("Task", systemImage: "plus") }
-            .disabled(store.snapshot.readOnlyReason != nil)
+        if !(phone && isProject(w)) { addTask(w) }
         // the subject's Learn course, all its lessons, from any part of its page (it was Study › its shelf › Learn the course)
         if LearnMap.learnable(w) && !SubjectPage.isOff(w.id, .study) {
             Button { go(.learn(w.id, "")) } label: {
@@ -178,9 +237,9 @@ struct SubjectPage: View {
         case .tests: projectTab("project-tests") { TestLogSection(workstream: w) }
         case .queries: projectTab("project-queries") { QueriesCard(project: w.id) }
         case .notebooks: if isClass(w) { ClassNotebooks(workstream: w, notebooks: notebooks, actions: actions) } else { notebooksTab(w) }
-        case .study: StudyPage(workstreamId: w.id)
+        case .study: StudyPage(workstreamId: w.id, inPage: true)
         case .grades: GradesView(workstreamId: w.id)
-        case .files: if isClass(w) { ClassFiles(workstream: w, go: go) } else { FilesView(path: w.folder, go: go) }
+        case .files: if isClass(w) { ClassFiles(workstream: w, go: go) } else { FilesView(path: w.folder, go: go, inPage: true) }
         }
     }
 
@@ -237,7 +296,7 @@ struct SubjectPage: View {
             Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: {
                 if Device.isPhone { Label("New task", systemImage: "plus") } else { Label("New task", systemImage: "plus").labelStyle(.titleAndIcon) }
             }
-            .buttonStyle(.kitPrimary)
+            .modifier(BarMain(plain: phone))
             .accessibilityIdentifier("class-new-task")
         }
     }
@@ -308,7 +367,7 @@ struct SubjectPage: View {
 
     @ViewBuilder
     private func projectBar(_ w: Workstream) -> some View {
-        if hasBuild {
+        if hasBuild && !phone {
             Button { go(.workshop(w.id)) } label: {
                 if Device.isPhone { Label("Workshop", systemImage: "cube") } else { Label("Workshop", systemImage: "cube").labelStyle(.titleAndIcon) }
             }
@@ -321,7 +380,7 @@ struct SubjectPage: View {
             } label: {
                 if Device.isPhone { Label("Log a step", systemImage: "square.and.pencil") } else { Text("Log a step") }
             }
-            .buttonStyle(.kitPrimary)
+            .modifier(BarMain(plain: phone))
             .accessibilityIdentifier("project-log-step")
         }
     }
@@ -445,7 +504,7 @@ struct SubjectPage: View {
                 .padding(.horizontal, 28)
                 .padding(.bottom, 28)
             } else {
-                VStack(alignment: .leading, spacing: 22) {
+                PartStack(phone: phone, spacing: 22, close: 2) {
                     clientRow(w)
                     courseraPart(w)
                     project(w)
@@ -456,7 +515,7 @@ struct SubjectPage: View {
                     }
                     DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
                 }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, phone ? phoneEdge : 16)
                     .padding(.bottom, 90)
             }
         }
@@ -518,6 +577,19 @@ struct SubjectPage: View {
         .padding(.bottom, size == .regular ? 28 : 90)
     }
 
+    /// A part of an older page: its heading over a card, or on the iPhone a fold with the heading's link under what it holds.
+    private func card(_ title: String, _ id: String, count: String? = nil, startsOpen: Bool = false, link: String?, action: (() -> Void)? = nil,
+                      @ViewBuilder content: @escaping () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: phone ? 0 : 10) {
+            PagePart(title, page: "subject", id: id, count: count, startsOpen: startsOpen) { cardHead(title, link: link, action: action) } content: {
+                content()
+                if phone, let link, let action {
+                    ProjectQuietButton(title: link == "Browser" ? "Open Browser" : "\(link) \(title.lowercased())", icon: "chevron.right", id: "part-link-\(id)", run: action)
+                }
+            }
+        }
+    }
+
     private func cardHead(_ title: String, link: String?, action: (() -> Void)? = nil) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
@@ -536,8 +608,7 @@ struct SubjectPage: View {
     }
 
     private func nextUp(_ w: Workstream) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardHead("Next up", link: "All") { withAnimation(Kit.spring) { tab.wrappedValue = .tasks } }
+        card("Next up", "next", startsOpen: true, link: "All") { withAnimation(Kit.spring) { tab.wrappedValue = .tasks } } content: {
             let list = next(w)
             VStack(spacing: 0) {
                 if list.isEmpty {
@@ -559,8 +630,8 @@ struct SubjectPage: View {
     @ViewBuilder
     private func studyCard(_ w: Workstream) -> some View {
         if let s = lib.study(w.id) {
-            VStack(alignment: .leading, spacing: 10) {
-                cardHead("Study", link: "Open") { withAnimation(Kit.spring) { tab.wrappedValue = .study } }
+            let waits: Int = lib.due(w.id)
+            card("Study", "study", count: waits > 0 ? "\(waits) due" : nil, link: "Open") { withAnimation(Kit.spring) { tab.wrappedValue = .study } } content: {
                 VStack(alignment: .leading, spacing: 12) {
                     let units = s.units ?? []
                     if units.isEmpty {
@@ -616,8 +687,7 @@ struct SubjectPage: View {
     }
 
     private func notebooksCard(_ w: Workstream) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardHead("Notebooks", link: notebooks.isEmpty ? nil : "All") { withAnimation(Kit.spring) { tab.wrappedValue = .notebooks } }
+        card("Notebooks", "notebooks", count: notebooks.isEmpty ? nil : "\(notebooks.count)", link: notebooks.isEmpty ? nil : "All") { withAnimation(Kit.spring) { tab.wrappedValue = .notebooks } } content: {
             if boards.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(notebooks.isEmpty ? "No notebook is named for \(w.name) yet. A notebook called \(w.name.components(separatedBy: " ")[0]) shows here."
@@ -642,8 +712,7 @@ struct SubjectPage: View {
     @ViewBuilder
     private func spanishCard(_ w: Workstream) -> some View {
         if SpanishLibrary.shared.workstream(w.id) != nil {
-            VStack(alignment: .leading, spacing: 10) {
-                cardHead("Spanish", link: nil)
+            card("Spanish", "spanish", link: nil) {
                 NavigationLink { SpanishHome(workstreamId: w.id) } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "character.bubble").font(.system(size: 18)).foregroundStyle(Kit.muted)
@@ -662,8 +731,7 @@ struct SubjectPage: View {
     }
 
     private func filesCard(_ w: Workstream) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            cardHead("Files", link: "All") { withAnimation(Kit.spring) { tab.wrappedValue = .files } }
+        card("Files", "files", link: "All") { withAnimation(Kit.spring) { tab.wrappedValue = .files } } content: {
             Button { withAnimation(Kit.spring) { tab.wrappedValue = .files } } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "folder").font(.system(size: 18)).foregroundStyle(Kit.muted)
@@ -688,8 +756,7 @@ struct SubjectPage: View {
     private func sitesCard(_ w: Workstream) -> some View {
         let sites = WebLists.parseBookmarks(DataFolder.text(store.folder, WebLists.bookmarksFile)).filter { $0.subject == w.id }
         if !sites.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                cardHead("Sites", link: "Browser") { BrowserModel.bringStart(w.id, in: browserTab); go(.browser) }
+            card("Sites", "sites", count: "\(sites.count)", link: "Browser") { BrowserModel.bringStart(w.id, in: browserTab); go(.browser) } content: {
                 VStack(spacing: 0) {
                     ForEach(Array(sites.prefix(6).enumerated()), id: \.element.id) { i, b in
                         if i > 0 { Divider().padding(.leading, 56) }
@@ -745,6 +812,25 @@ struct SubjectPage: View {
         let candidates = Notebook.top(root).flatMap { [$0] + Notebook.level(root, $0).notebooks }
         notebooks = SubjectNotebooks.match(name: w.name, aliases: w.aliases, candidates: candidates)
         boards = Array(notebooks.flatMap { Notebook.level(root, $0).boards }.prefix(8))
+    }
+}
+
+/// The page's name: in the iPhone's bar, on the page elsewhere.
+private struct SubjectName: ViewModifier {
+    let name: String
+    let dot: Color
+    let phone: Bool
+    let taken: CGFloat
+    func body(content: Content) -> some View {
+        if phone { content.phoneHead(name, dot: dot, taken: taken) } else { content.titleOnPage() }
+    }
+}
+
+/// The bar's main button: filled, or a plain mark like the others in the iPhone's bar.
+private struct BarMain: ViewModifier {
+    let plain: Bool
+    func body(content: Content) -> some View {
+        if plain { content } else { content.buttonStyle(.kitPrimary) }
     }
 }
 

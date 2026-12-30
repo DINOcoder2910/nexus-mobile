@@ -41,21 +41,19 @@ final class ParityPhoneTests: XCTestCase {
         let calTab = app.tabBars.buttons["Calendar"]
         XCTAssertTrue(calTab.waitForExistence(timeout: 15), "no Calendar tab")
         calTab.tap()
-        // the view menu (the calendar button at the top right; its label is the current view's name)
+        // the views stand in a row under the bar (its label is the current view's name)
         let menu = app.descendants(matching: .any)["calendar-view"].firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 10), "no view menu")
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "no row of views")
         sleep(1)
-        menu.tap()
-        sleep(2)
-        shot("phone-calendar-menu")
+        shot("phone-calendar-views")
         let week = app.buttons.matching(NSPredicate(format: "label == 'Week' AND identifier != 'calendar-view'")).firstMatch
-        XCTAssertTrue(week.waitForExistence(timeout: 5), "the iPhone's view menu has no Week")
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "the iPhone's views have no Week")
         week.tap()
         sleep(2)
         shot("phone-week")
-        // the next week
-        let later = app.buttons["Later"].firstMatch
-        if later.exists && later.isHittable { later.tap() } else { app.swipeLeft() }
+        // the next week, and the way back
+        app.swipeLeft()
+        XCTAssertTrue(app.navigationBars.buttons["Today"].waitForExistence(timeout: 5), "a swipe didn't go to the next week, or nothing leads back to today")
         sleep(2)
         shot("phone-week-next")
     }

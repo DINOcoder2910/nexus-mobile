@@ -4,10 +4,63 @@ import NexusCore
 /// Study: every workstream's memorize decks, with what is due (the sidebar's Study, and the Study section of a workstream's page).
 struct StudyHome: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var size
     @State private var back: String?
     private var lib: StudyLibrary { StudyLibrary.shared }
 
     var body: some View {
+        Group {
+            if Device.isPhone && size == .compact { onPhone } else { list }
+        }
+        .navigationTitle("Study")
+        .navigationBarTitleDisplayMode(Device.isPhonePage(size) ? .inline : .automatic)
+        .refreshable { lib.load(store) }
+        .studyRefresh(store)
+        // back from a board opened at a question (Write on it): on the iPad the board took the detail column, so the pages under
+        // it are gone; the subject's Study page comes back, and it opens the question (StudyPage, BankLibrary.returnTo)
+        .onAppear {
+            if store.openBoard == nil, let r = BankLibrary.shared.returnTo { back = r.workstream }
+        }
+        .navigationDestination(item: $back) { id in StudyPage(workstreamId: id) }
+    }
+
+    /// The iPhone's (Dec 30 2026): its name in the bar, the one start, and every subject a section that folds.
+    private var onPhone: some View {
+        List {
+            Group {
+                if lib.studies.isEmpty {
+                    EmptyNote(title: "No study folders yet",
+                              detail: "A workstream's Study is its study/ folder: decks, units and practice sheets. Make them on the laptop (Study tab); they come here with sync.",
+                              icon: "rectangle.on.rectangle.angled")
+                } else {
+                    StartStudyingRow(workstreamId: nil)
+                    if lib.hasDecks {
+                        Text(lib.dueTotal == 0 ? "No cards due right now." : "\(lib.dueTotal) \(lib.dueTotal == 1 ? "card" : "cards") due.")
+                            .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    }
+                }
+                ForEach(lib.studies) { s in
+                    let due: Int = lib.due(s.id)
+                    PhoneFold(s.workstream.name, page: "studyhome", id: "study-\(s.id)", count: due > 0 ? "\(due) due" : nil, tint: store.color(workstream: s.id)) {
+                        StudyPageRow(study: s)
+                        DeckRows(study: s)
+                        PracticeRows(study: s)
+                    }
+                }
+                PhoneFold("Exams, courses and the library", page: "studyhome", id: "study-more") {
+                    ExamsRow()
+                    CoursesRow()
+                    LibraryRow()
+                }
+            }
+            .phoneRow()
+        }
+        .phoneList()
+        .phoneHead("Study")
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { StudyBlockLengthMenu() } }
+    }
+
+    private var list: some View {
         List {
             let studies = lib.studies
             if !studies.isEmpty {
@@ -57,15 +110,6 @@ struct StudyHome: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Study")
-        .refreshable { lib.load(store) }
-        .studyRefresh(store)
-        // back from a board opened at a question (Write on it): on the iPad the board took the detail column, so the pages under
-        // it are gone; the subject's Study page comes back, and it opens the question (StudyPage, BankLibrary.returnTo)
-        .onAppear {
-            if store.openBoard == nil, let r = BankLibrary.shared.returnTo { back = r.workstream }
-        }
-        .navigationDestination(item: $back) { id in StudyPage(workstreamId: id) }
     }
 }
 

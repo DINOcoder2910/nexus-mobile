@@ -77,6 +77,10 @@ struct TaskRow: View {
         var picked = false
         /// the air at its sides, where not the column's own (`space.colPad`)
         var inset: CGFloat? = nil
+        /// under the words no more than two things: its time or its fact, and where (the iPhone's Today)
+        var short = false
+        /// where it lives under its words, and its fact (else how long) at the right (the iPhone's Tasks)
+        var ends = false
         /// before it opens: its list takes the opened task (NexusStore.takeTaskColumn)
         var opening: (() -> Void)? = nil
 
@@ -307,22 +311,34 @@ struct TaskRow: View {
             .frame(minHeight: space.row)
             .modifier(CalmSides(sides: sides, picked: c.picked))
         } else {
-            let under = note != nil || fact != nil || when != nil
+            let ends = c.ends && !type.isAccessibilitySize
+            let under = ends ? showWorkstream : note != nil || fact != nil || when != nil
             HStack(spacing: 0) {
                 calmRing.padding(.trailing, FramedLine.gap)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 10) { words(size: 15.5, weight: .regular, lines: type.isAccessibilitySize ? 4 : 2); running }
                         .accessibilityHint(under ? "" : store.workstreamName(task))
-                    if under { calmFacts(fact) }
+                    if ends && under { calmPlace(presses: false, long: false).accessibilityElement(children: .contain).accessibilityIdentifier("tl-chips") } else if under { calmFacts(fact) }
                     if let acts { acts.padding(.top, 2) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .trailing) { hoverActs }
-                if let after { after.padding(.leading, 10) }
+                if let after { after.padding(.leading, 10) } else if ends { calmEnd(fact).padding(.leading, 10) }
             }
             .padding(.vertical, 7)
             .frame(minHeight: under ? space.row2 : space.row)
             .modifier(CalmSides(sides: sides, picked: c.picked))
+        }
+    }
+
+    /// the one thing at the right: the note, the fact, else how long it takes
+    @ViewBuilder
+    private func calmEnd(_ fact: Fact?) -> some View {
+        let long = TodayPlan.minutes(task)
+        if let note { calmNote(note).fixedSize() } else if let fact {
+            calmChip(fact, presses: false).frame(maxWidth: 130, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
+        } else if long > 0 {
+            calmChip(Fact(kind: .est, text: TimeWords.dur(long)), presses: false).fixedSize()
         }
     }
 
@@ -420,7 +436,7 @@ struct TaskRow: View {
             if let note { calmNote(note).layoutPriority(1) } else if let fact { calmChip(fact, presses: false).layoutPriority(1) }
             if said || when != nil, showWorkstream || TodayPlan.minutes(task) > 0 { calmDot }
             // (a time and a deadline are enough on one line: how long is in The day and in the task)
-            calmPlace(presses: false, long: !(said && when != nil && showWorkstream))
+            calmPlace(presses: false, long: !(said && when != nil && showWorkstream) && !(calm?.short == true && (said || when != nil) && showWorkstream))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tl-chips")

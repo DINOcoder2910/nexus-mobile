@@ -19,7 +19,7 @@ struct DropBand<Choices: View>: View {
     private var stacked: Bool { width > 0 ? width < (Device.isPhone ? 640 : 440) : Device.isPhone }
     /// beside a picked file: the same line and height, so the rows under it stay where they were, with everything on it smaller
     private var tight: Bool { !stacked && width < 640 }
-    private var tall: CGFloat { stacked ? 276 : 200 }
+    private var tall: CGFloat { stacked ? 262 : 200 }
     private var hub: (x: Double, y: Double) { DropMap.hub(stacked: stacked) }
     private var records: [DropItem] { items.compactMap(\.record) }
     private var standing: [DropMap.Standing] { DropMap.standing(records, unopened: unopened, iPhone: Device.isPhone, stacked: stacked) }

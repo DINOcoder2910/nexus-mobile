@@ -107,7 +107,7 @@ private struct CheckLine: View {
 }
 
 /// A small month, Monday first: today filled, the days shown on a tone of their own; a press goes to the day.
-private struct SmallMonth: View {
+struct SmallMonth: View {
     @Environment(\.space) private var space
     let today: String
     let focus: String

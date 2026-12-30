@@ -13,6 +13,11 @@ final class ProjectPageModel {
     var kind = "progress"
     var photos: [Data] = []
     var saving = false
+    /// the iPhone's box stands open (shut it is one line)
+    var boxOpen = false
+    var boxShows: Bool { boxOpen || writeStep || !words.isEmpty || !photos.isEmpty }
+    /// the brief, its own Claude or the milestone's form, asked for from the bar's ⋯
+    var ask: ProjectPanel?
 }
 
 /// A side project's overview (Dec 28 2026, the laptop's ProjectPage.tsx): one band in its colour with the goal, the next milestone and
@@ -56,6 +61,7 @@ struct ProjectPage<Lead: View, Extras: View>: View {
     }
 
     private var slim: Bool { Device.isPhone || size == .compact }
+    private var phone: Bool { Device.isPhone && size == .compact }
     private var editable: Bool { store.snapshot.readOnlyReason == nil }
 
     var body: some View {
@@ -66,6 +72,13 @@ struct ProjectPage<Lead: View, Extras: View>: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { await load() }
         .onChange(of: model.canLog, initial: true) { _, _ in takeAsk() }
+        .onChange(of: model.ask, initial: true) { _, p in
+            guard let p else { return }
+            model.ask = nil
+            panel = p
+        }
+        // (the box stays open while its camera or photos are over it, when the caret has gone)
+        .onChange(of: model.writeStep, initial: true) { _, on in if on { model.boxOpen = true } }
         .onChange(of: NotebookAsk.shared.pending) { _, _ in takeAsk() }
         .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream, ask: asked).environment(store) }
         .sheet(item: Binding(get: { slim ? panel : nil }, set: { if slim { panel = $0 } })) { p in
@@ -114,13 +127,13 @@ struct ProjectPage<Lead: View, Extras: View>: View {
         toLog {
             VStack(alignment: .leading, spacing: 0) {
                 band
-                VStack(alignment: .leading, spacing: space.partGap + 6) {
+                VStack(alignment: .leading, spacing: phone ? 8 : space.partGap + 6) {
                     lead
                     stream
                     besides
                 }
-                .padding(.horizontal, space.colPad)
-                .padding(.top, space.partGap)
+                .padding(.horizontal, phone ? phoneEdge : space.colPad)
+                .padding(.top, phone ? 6 : space.partGap)
                 .padding(.bottom, Device.isPhone ? 90 : 64)
             }
         }
@@ -172,12 +185,15 @@ struct ProjectPage<Lead: View, Extras: View>: View {
     // MARK: beside the log
 
     private var besides: some View {
-        VStack(alignment: .leading, spacing: space.partGap + 6) {
+        PartStack(phone: phone, spacing: space.partGap + 6) {
             let qs = ProjectQuestions.waiting(workstream.id, store)
             if !qs.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    ProjectHead(title: "Questions for you", said: "\(qs.count)")
-                    ProjectQuestions(workstream: workstream, questions: qs)
+                VStack(alignment: .leading, spacing: phone ? 0 : 10) {
+                    PagePart("Questions for you", page: "project", id: "questions", count: "\(qs.count)", startsOpen: true) {
+                        ProjectHead(title: "Questions for you", said: "\(qs.count)")
+                    } content: {
+                        ProjectQuestions(workstream: workstream, questions: qs)
+                    }
                 }
             }
             if let n = QueriesModel.shared.pages[workstream.id]?.waiting, n > 0 {
@@ -201,15 +217,16 @@ struct ProjectPage<Lead: View, Extras: View>: View {
 
     private var nextUp: some View {
         let all = tasks
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                ProjectHead(title: "Next up", said: all.isEmpty ? nil : "\(all.count)")
-                if editable {
-                    ProjectQuietButton(title: "Add", icon: "plus", id: "project-next-add") {
-                        store.capture = .init(workstream: workstream.id, parent: nil, plan: nil)
-                    }
+        let add = ProjectQuietButton(title: phone ? "Add a task" : "Add", icon: "plus", id: "project-next-add") {
+            store.capture = .init(workstream: workstream.id, parent: nil, plan: nil)
+        }
+        return VStack(alignment: .leading, spacing: phone ? 0 : 4) {
+            PagePart("Next up", page: "project", id: "next", count: all.isEmpty ? nil : "\(all.count)", startsOpen: true) {
+                HStack(spacing: 8) {
+                    ProjectHead(title: "Next up", said: all.isEmpty ? nil : "\(all.count)")
+                    if editable { add }
                 }
-            }
+            } content: {
             if all.isEmpty {
                 Text("No open tasks.").font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
@@ -223,21 +240,23 @@ struct ProjectPage<Lead: View, Extras: View>: View {
             if all.count > 5 {
                 ProjectQuietButton(title: "All \(all.count)", icon: "chevron.right", id: "project-next-all") { open(.tasks) }
             }
+            if phone && editable { add }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("project-next")
     }
 
     /// How it's moving: its log entries a week over the last 8 weeks
+    @ViewBuilder
     private var moving: some View {
         let weeks = Projects.weeks(log, today: store.today)
         let most = max(1, weeks.max() ?? 1)
         let recent = weeks.suffix(2).reduce(0, +)
         let said = recent == 0 ? "nothing logged in two weeks" : "\(recent) \(recent == 1 ? "step" : "steps") in two weeks"
         let color = store.color(workstream: workstream.id)
-        return VStack(alignment: .leading, spacing: 10) {
-            ProjectHead(title: "How it’s moving", said: said)
-            HStack(alignment: .bottom, spacing: 6) {
+        let spoken = "How it’s moving: \(said). Log entries a week, the last 8 weeks: \(weeks.map(String.init).joined(separator: ", "))"
+        let bars = HStack(alignment: .bottom, spacing: 6) {
                 ForEach(Array(weeks.enumerated()), id: \.offset) { _, n in
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .fill(n > 0 ? color.opacity(0.85) : Kit.line)
@@ -246,17 +265,40 @@ struct ProjectPage<Lead: View, Extras: View>: View {
                 }
             }
             .frame(height: 56, alignment: .bottom)
+        if phone {
+            VStack(alignment: .leading, spacing: 0) {
+                PhoneFold("How it’s moving", page: "project", id: "moving", count: said, startsOpen: false) {
+                    bars.padding(.bottom, 14)
+                        .accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityIdentifier("project-pulse")
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                ProjectHead(title: "How it’s moving", said: said)
+                bars
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken)
+            .accessibilityIdentifier("project-pulse")
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("How it’s moving: \(said). Log entries a week, the last 8 weeks: \(weeks.map(String.init).joined(separator: ", "))")
-        .accessibilityIdentifier("project-pulse")
+    }
+
+    /// what the iPhone's shut fold holds: "1 waiting, cost, code"
+    private func aboutWords(_ waiting: Int) -> String {
+        var out: [String] = []
+        if !messages.isEmpty { out.append(waiting > 0 ? "\(waiting) waiting" : "messages") }
+        if facts.cost != nil { out.append("cost") }
+        if facts.prints != nil { out.append("prints") }
+        if standing.repo != nil { out.append("code") }
+        return out.joined(separator: ", ")
     }
 
     @ViewBuilder
     private var rows: some View {
         let waiting = messages.filter { $0["status"]?.string == "waiting" }.count
         if !messages.isEmpty || facts != Facts() || standing.repo != nil {
-            VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                PagePart("More about it", page: "project", id: "about", count: aboutWords(waiting), gap: 0) { EmptyView() } content: {
                 if !messages.isEmpty {
                     row("bubble.left.and.bubble.right", "Messages between Claudes", waiting > 0 ? "\(waiting) waiting" : "\(messages.count)", id: "project-messages-row") { panel = .claude }
                 }
@@ -270,6 +312,7 @@ struct ProjectPage<Lead: View, Extras: View>: View {
                     row("chevron.left.forwardslash.chevron.right", "Code", repo, id: "project-code") {
                         if let u = URL(string: "https://github.com/" + repo) { openURL(u) }
                     }
+                }
                 }
             }
         }

@@ -84,6 +84,11 @@ struct BuildParts: View {
     @Environment(\.space) private var space
     let build: Workshop.Build
     @Bindable var look: PartsLook
+    @Environment(\.horizontalSizeClass) private var across
+    /// the iPhone's folds, kept as he left them
+    @AppStorage(PhonePage.foldKey("build", "changes")) private var changesOpen = true
+    @AppStorage(PhonePage.foldKey("build", "needed")) private var neededOpen = true
+    private var phone: Bool { Device.isPhone && across == .compact }
     let printing: Workshop.Printing?
     let picked: String?
     /// pieces of the model the list doesn't have
@@ -128,12 +133,20 @@ struct BuildParts: View {
             .padding(.top, 4)
             .bareRow()
             if !build.open.isEmpty {
-                heading("Changes", build.open.count).lone(space)
-                ForEach(build.open) { c in changeRow(c) }
+                if phone {
+                    fold("Changes", build.open.count, $changesOpen, held: false, id: "parts-changes").lone(space)
+                } else {
+                    heading("Changes", build.open.count).lone(space)
+                }
+                if !phone || changesOpen { ForEach(build.open) { c in changeRow(c) } }
             }
             if !shown.needed.isEmpty {
-                heading("Still needed", shown.neededCount).accessibilityIdentifier("parts-needed").lone(space)
-                groups(shown.needed)
+                if phone {
+                    fold("Still needed", shown.neededCount, $neededOpen, held: looking, id: "parts-needed").lone(space)
+                } else {
+                    heading("Still needed", shown.neededCount).accessibilityIdentifier("parts-needed").lone(space)
+                }
+                if !phone || neededOpen || looking { groups(shown.needed) }
             }
             if !shown.ready.isEmpty {
                 Button { if !looking { withAnimation(Kit.snap) { look.ready = !open } } } label: {
@@ -173,6 +186,23 @@ struct BuildParts: View {
         guard let p = build.part(id) else { return }
         if !Workshop.partLists(build, look.filter, find: look.find).has(id) { look.find = ""; look.filter = .all }
         if p.status == .ready && look.ready != true { look.ready = true }
+        if p.status != .ready && !neededOpen { neededOpen = true }
+    }
+
+    /// a heading that folds what is under it; `held`: he looks for something, so it stays open
+    private func fold(_ title: String, _ n: Int, _ open: Binding<Bool>, held: Bool, id: String) -> some View {
+        Button { if !held { withAnimation(Kit.snap) { open.wrappedValue.toggle() } } } label: {
+            HStack(spacing: 8) {
+                heading(title, n)
+                if !held { Image(systemName: open.wrappedValue ? "chevron.down" : "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted) }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44, alignment: .bottom)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(open.wrappedValue || held ? "Open" : "Closed")
+        .accessibilityIdentifier(id)
     }
 
     private func heading(_ title: String, _ n: Int) -> some View {

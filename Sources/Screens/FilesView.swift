@@ -15,6 +15,8 @@ struct FilesView: View {
     /// The folder shown, relative to the data folder ("" is the data folder itself).
     var path = ""
     var go: (Screen) -> Void = { _ in }
+    /// a tab of a project's page, which has the bar's name
+    var inPage = false
 
     @State private var entries: [FileEntry] = []
     /// the file tapped, opened by `opensFiles` (FileOpener)
@@ -33,12 +35,14 @@ struct FilesView: View {
     private var folder: URL { path.isEmpty ? store.folder : store.folder.appendingPathComponent(path, isDirectory: true) }
     private var title: String { path.isEmpty ? "Files" : (path as NSString).lastPathComponent }
     private var wide: Bool { sizeClass == .regular }
+    private var phone: Bool { Device.isPhonePage(sizeClass) }
 
     var body: some View {
         ScrollViewReader { proxy in
-        List {
+        List(plain: phone) {
             if entries.isEmpty {
                 EmptyNote(title: "Nothing in here yet", detail: "Bring a file in with +, or drag one over from the Files app.", icon: "folder")
+                    .flatRow(phone, line: false)
             }
             ForEach(entries) { e in
                 Group {
@@ -54,9 +58,10 @@ struct FilesView: View {
                         if e.canChange { Button(role: .destructive) { deleting = e } label: { Label("Delete", systemImage: "trash") } }
                     }
                     .accessibilityIdentifier("file-\(e.name)")
+                    .flatRow(phone, top: 7, bottom: 7)
             }
         }
-        .listStyle(.insetGrouped)
+        .flatOnPhone(phone, grouped: true)
         // after Unpack here: the folder made comes into view (folders are listed first, so it can sit far above the zip)
         .onChange(of: reveal) { _, rel in
             guard let rel else { return }
@@ -65,7 +70,8 @@ struct FilesView: View {
         }
         }
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(path.isEmpty ? .automatic : .inline)
+        .navigationBarTitleDisplayMode(path.isEmpty && !phone ? .automatic : .inline)
+        .modifier(FilesName(title: inPage ? nil : title))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -512,5 +518,13 @@ enum FilesBin {
         try FileManager.default.createDirectory(at: bin.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.moveItem(at: store.folder.appendingPathComponent(rel), to: bin)
         store.didWrite(listChanged: true, touched: [rel])
+    }
+}
+
+/// The folder's name in the iPhone's bar; a tab of a project's page (`nil`) leaves that to the page.
+private struct FilesName: ViewModifier {
+    let title: String?
+    func body(content: Content) -> some View {
+        if let title { content.phoneName(title, taken: 60) } else { content }
     }
 }

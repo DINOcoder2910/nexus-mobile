@@ -722,7 +722,11 @@ enum TestHooks {
         try? FileManager.default.removeItem(at: root.appendingPathComponent(Stretches.file))
         store.reload()
         SharedBackend.shared.changed(nil)
-        let seeds: [(String, String, Int, Int)] = [("Math IA", "math-aa-hl", -1, 3), ("Physics IA", "physics-hl", 2, 9)]
+        var seeds: [(String, String, Int, Int)] = [("Math IA", "math-aa-hl", -1, 3), ("Physics IA", "physics-hl", 2, 9)]
+        // (with the holiday, four at once on today: more than the iPhone's two bars)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestAllDay") {
+            seeds += [("Modern robotics", "physics-hl", -2, 21), ("Bed alarm", "math-aa-hl", 0, 5), ("Paper sorter", "physics-hl", 0, 21)]
+        }
         for (title, ws, from, to) in seeds {
             let args: [(String, JSONValue)] = [("title", .string(title)), ("ws", .string(ws)),
                                                ("from", .string(Days.add(store.today, from))), ("to", .string(Days.add(store.today, to)))]

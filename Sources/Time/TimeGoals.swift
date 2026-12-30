@@ -57,7 +57,7 @@ struct TimeGoals: View {
                     .overlay(alignment: .leading) { if two { Kit.line.frame(width: 1).offset(x: width - side) } }
                     .padding(.vertical, space.partGap / 2)
                     // (the feedback button and the iPhone's + float over the last line)
-                    .padding(.bottom, 56)
+                    .padding(.bottom, Device.isPhone ? PhonePlus.room : 56)
                 }
             }
             .scrollDismissesKeyboard(.interactively)

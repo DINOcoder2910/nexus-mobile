@@ -103,7 +103,7 @@ struct TableGrid<Row: Identifiable & Equatable, HoldMenu: View>: View where Row.
         switch l {
         case .heading(let g, let shut):
             TableHeading(name: g.name, count: g.rows.count, mark: g.mark, key: g.key, shut: shut, small: g.level > 0) { state.toggle(g.key, spec) }
-                .padding(.leading, 12 + CGFloat(g.level) * 18).padding(.top, g.level == 0 ? 14 : 8).padding(.bottom, 6)
+                .padding(.leading, 12 + CGFloat(g.level) * 18).padding(.trailing, Device.isPhone ? 12 : 0).padding(.top, g.level == 0 ? 14 : 8).padding(.bottom, 6)
                 .frame(width: max(200, seen), alignment: .leading)
         case .row(let r, _):
             // (the ring stands beside the row's button, not in it: each takes its own press)

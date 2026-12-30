@@ -54,13 +54,19 @@ struct Sidebar: View {
     /// The pinned notebooks and boards ("a|b", in the order pinned; PinButton).
     @AppStorage(NotebookPins.key) private var pinned = ""
 
+    @Environment(\.horizontalSizeClass) private var size
+    /// the iPhone's Subjects as redrawn (Dec 30 2026): its groups are PhoneFolds
+    private var phoneTab: Bool { subjectsTab && Device.isPhone && size == .compact }
+
     var body: some View {
         let s = store.snapshot
         // read here so the body follows it (a Binding's get alone isn't observed, and the sheet never showed: ci-lessons, Dec 4)
         let editing = !subjectsTab && SidebarLayoutModel.shared.editing
         ScrollViewReader { proxy in
             Group {
-                if pushes {
+                if phoneTab {
+                    List { Group { sections }.phoneRow() }.phoneList()
+                } else if pushes {
                     List { sections }.listStyle(.insetGrouped)
                 } else {
                     SwiftUI.List(selection: listSelection) {
@@ -133,6 +139,8 @@ struct Sidebar: View {
         .onReceive(NotificationCenter.default.publisher(for: NexusStore.readAgain)) { _ in notebookTree.check() }
         .onChange(of: phase) { _, now in if now == .active { notebookTree.check() } }
         .navigationTitle(title)
+        .navigationBarTitleDisplayMode(phoneTab ? .inline : .automatic)
+        .modifier(TabName(name: phoneTab ? title : nil))
         .toolbar {
             // the iPad's one box for touch (⌘K with a keyboard): places, boards, tasks, a day, Capture and Ask Claude
             if !pushes {
@@ -206,6 +214,16 @@ struct Sidebar: View {
         Text(words).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).padding(.vertical, pushes ? 0 : -3)
     }
 
+    /// A section with a plain heading; on the iPhone's Subjects it folds.
+    @ViewBuilder
+    private func folding(_ title: String, _ id: String, count: Int, @ViewBuilder _ content: @escaping () -> some View) -> some View {
+        if phoneTab {
+            PhoneFold(title, page: "subjects", id: "group-\(id)", count: "\(count)") { content() }
+        } else {
+            Section(title) { content() }
+        }
+    }
+
     @ViewBuilder
     private var listSections: some View {
         let s = store.snapshot
@@ -259,7 +277,14 @@ struct Sidebar: View {
                 let list = SidebarLayout.inOrder(s.workstreams(in: g), by: layoutModel.layout.subjects) { $0.id }
                     .filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
                 let firstIA: String? = list.first { IA.kind($0) != nil }?.id
-                if !list.isEmpty {
+                if !list.isEmpty && phoneTab {
+                    PhoneFold(g.label, page: "subjects", id: "group-\(g.id)", count: "\(list.count)", startsOpen: !list.allSatisfy { $0.kind == "school" }) {
+                        ForEach(list) { w in
+                            if w.id == firstIA { row(.ias, "IAs", "text.book.closed", count: nil) }
+                            subject(w)
+                        }
+                    }
+                } else if !list.isEmpty {
                     Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
                         ForEach(list) { w in
                             // the group's IAs: all of them side by side, above the first one
@@ -283,7 +308,7 @@ struct Sidebar: View {
             // the pins in nexus.yaml (pinned on the laptop or here: a subject's bank, a place), then this iPad's pinned notebooks and boards
             let shared = layoutModel.layout.pins.compactMap { p in PinTarget(p.to).map { SharedPin(pin: p, target: $0) } }
             if !pins.isEmpty || !shared.isEmpty {
-                Section("Pinned") {
+                folding("Pinned", "pinned", count: pins.count + shared.count) {
                     ForEach(shared) { x in
                         pinRow(x.pin, x.target)
                     }
@@ -299,7 +324,7 @@ struct Sidebar: View {
             let pins = Set(pinnedPaths)
             let recent = RecentBoards.list(store.folder).filter { !pins.contains($0) }
             if !recent.isEmpty {
-                Section("Recent") {
+                folding("Recent", "recent", count: recent.count) {
                     ForEach(recent, id: \.self) { p in
                         Button { store.openBoard = .init(path: p, focus: nil) } label: {
                             Label(HandwritingIndex.nameAndPlace(p).name, systemImage: "scribble").foregroundStyle(.primary)
@@ -310,11 +335,18 @@ struct Sidebar: View {
         }
 
         // folds away like a group (remembered with them)
-        Section(isExpanded: open(Self.notebooksSection)) {
-            if s.isDataFolder { NotebooksList(actions: notebookActions, pushes: pushes, tree: notebookTree) }
-            row(.boardSearch, "Search boards", "text.magnifyingglass", count: nil)
-        } header: {
-            groupHead("Notebooks").accessibilityIdentifier("sidebar-group-notebooks")
+        if phoneTab {
+            PhoneFold("Notebooks", page: "subjects", id: "group-notebooks") {
+                if s.isDataFolder { NotebooksList(actions: notebookActions, pushes: pushes, tree: notebookTree) }
+                row(.boardSearch, "Search boards", "text.magnifyingglass", count: nil)
+            }
+        } else {
+            Section(isExpanded: open(Self.notebooksSection)) {
+                if s.isDataFolder { NotebooksList(actions: notebookActions, pushes: pushes, tree: notebookTree) }
+                row(.boardSearch, "Search boards", "text.magnifyingglass", count: nil)
+            } header: {
+                groupHead("Notebooks").accessibilityIdentifier("sidebar-group-notebooks")
+            }
         }
 
         // More: the rows he moved out of the way (places, subjects), one tap away, and Edit sidebar
@@ -1256,4 +1288,12 @@ enum SidebarItem: Hashable {
     case board(String)
     /// A part of a subject (its Overview, Tasks, Study, Files): the subject's page, showing that part.
     case part(String, SubjectPage.Tab)
+}
+
+/// The iPhone's tab has its name in the bar.
+private struct TabName: ViewModifier {
+    let name: String?
+    func body(content: Content) -> some View {
+        if let name { content.phoneHead(name) } else { content }
+    }
 }

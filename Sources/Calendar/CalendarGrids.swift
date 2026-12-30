@@ -26,6 +26,8 @@ struct TimeGridView: View {
     var lit = true
     /// What he is working on over the days (Stretches.swift); nil: not shown.
     var stretches: StretchBoard?
+    /// The iPhone's: what has no time is two rows of bars that open to all, and the hours run under the tab bar.
+    var phone = false
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.space) private var space
@@ -38,6 +40,8 @@ struct TimeGridView: View {
     /// One day alone shows all of its all-day band (among others, "+1" opens the day).
     @State private var openBand = false
     @State private var bandHeight: CGFloat = 0
+    /// The iPhone's bars over the hours are all open.
+    @AppStorage(PhonePage.foldKey("calendar", "bars")) private var barsOpen = false
     @ScaledMetric(relativeTo: .caption) private var pillLine: CGFloat = 21
 
     private var hourHeight: CGFloat { sizeClass == .compact ? space.row - 2 : space.row + 8 }
@@ -61,12 +65,19 @@ struct TimeGridView: View {
     var body: some View {
         let h = hours
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                heads
-                allDayBand
-                if let stretches { strip(stretches) }
+            if phone {
+                // (one day alone is named in the bar and the week strip)
+                if days.count > 1 { heads }
+                phoneBars
+                PlanLine()
+            } else {
+                VStack(spacing: 0) {
+                    heads
+                    allDayBand
+                    if let stretches { strip(stretches) }
+                }
+                PlanLine()
             }
-            PlanLine()
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     VStack(spacing: 0) {
@@ -88,6 +99,7 @@ struct TimeGridView: View {
                         }
                     }
                 }
+                .modifier(PhoneRunsUnder(on: phone))
                 .onAppear {
                     let at = min(h.to / 60 - 1, max(h.from / 60, now / 60 % 24 - 1))
                     // a little under the top: right at it, the hour's own label is cut in half
@@ -102,7 +114,7 @@ struct TimeGridView: View {
             }
         }
         // (behind the heads and the hours at once, so the lines and today's wash run to the foot whatever the hours come to)
-        .background { ground }
+        .background { if phone { ground.ignoresSafeArea(.container, edges: .bottom) } else { ground } }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
@@ -128,7 +140,7 @@ struct TimeGridView: View {
             ForEach(days, id: \.self) { day in
                 VStack(alignment: .leading, spacing: 4) {
                     dayHead(day)
-                    DayRibbon(things: timed(day), now: day == today ? now : nil, past: day < today, height: narrow ? 7 : 8)
+                    if !bareHeads { DayRibbon(things: timed(day), now: day == today ? now : nil, past: day < today, height: narrow ? 7 : 8) }
                 }
                 .padding(.horizontal, side)
                 .padding(.top, 7).padding(.bottom, 6)
@@ -138,12 +150,17 @@ struct TimeGridView: View {
         }
     }
 
+    /// The iPhone's 3 days: name and number only, since the week strip over them says how full each is.
+    private var bareHeads: Bool { phone && !narrow }
+
     /// The day's name, and how full it is at the end of the same line where there is room, else under it. One day alone is named in the
     /// page's head already.
     @ViewBuilder
     private func dayHead(_ day: String) -> some View {
         if days.count == 1 {
             load(day)
+        } else if bareHeads {
+            Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain)
         } else if oneLine {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain)
@@ -170,6 +187,8 @@ struct TimeGridView: View {
                 }
             }
         }
+        // (one day alone on the iPhone: what is due before what is on)
+        if phone, days.count == 1 { return [days[0]: allDay(days[0]).filter { $0.task != nil } + allDay(days[0]).filter { $0.task == nil }] }
         let band = OpenDay.band(days, events: spans) { day in allDay(day).filter { $0.task != nil }.map(\.id) }
         return band.mapValues { $0 }.reduce(into: [:]) { out, day in
             out[day.key] = day.value.map { id in id.flatMap { by[day.key]?[$0] } }
@@ -233,9 +252,9 @@ struct TimeGridView: View {
     }
 
     @ViewBuilder
-    private func bandThing(_ day: String, _ th: CalThing?) -> some View {
+    private func bandThing(_ day: String, _ th: CalThing?, tail: CGFloat = 0) -> some View {
         if let th {
-            Button { tap(th) } label: { pill(th, on: day) }.buttonStyle(.plain)
+            Button { tap(th) } label: { pill(th, on: day, tail: tail) }.buttonStyle(.plain)
                 .calendarMenu(th, show: show)
                 .accessibilityIdentifier(th.task == nil ? "cal-allday" : "cal-allday-task")
         } else {
@@ -274,6 +293,111 @@ struct TimeGridView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(openBand ? "Show less" : "\(n) more all day")
         .accessibilityIdentifier(openBand ? "cal-allday-less" : "cal-allday-more")
+    }
+
+    // MARK: the iPhone's bars
+
+    /// What has no time, over the hours: the all-day things, then what he works on, a bar each. Two rows show, the second with "+3" at its
+    /// end; the chevron in the hours' column (and the +3) opens the rest and stays as he left it. Nothing there: no row.
+    @ViewBuilder
+    private var phoneBars: some View {
+        let all = lines
+        let laned: [Stretches.Laned] = stretches.map { Stretches.lanes($0.rows(PlannerShow()), from: days.first ?? today, to: days.last ?? today) } ?? []
+        let cut = BarCut(lines: all.values.map(\.count).max() ?? 0, lanes: Stretches.depth(laned), open: barsOpen)
+        let more: Int = waiting(all, under: cut.lines) + laned.filter { $0.lane >= cut.lanes }.count
+        if cut.rows > 0 {
+            HStack(alignment: .top, spacing: 0) {
+                barsFold(cut.folds, more)
+                if cut.rows > 7 {
+                    UpTo(most: 7.5 * (pillHeight + 3)) { barRows(all, cut, more) }
+                } else {
+                    barRows(all, cut, more)
+                }
+            }
+            .padding(.top, days.count == 1 ? 3 : 0).padding(.bottom, 3)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }
+    }
+
+    /// How many all-day things are on none of the first `n` lines.
+    private func waiting(_ all: [String: [CalThing?]], under n: Int) -> Int {
+        func key(_ th: CalThing) -> String {
+            if case .event(let e) = th.kind { return "e|" + e.id }
+            return th.id
+        }
+        var seen = Set<String>(), rest = Set<String>()
+        for list in all.values {
+            for th in list.prefix(n).compactMap({ $0 }) { seen.insert(key(th)) }
+            for th in list.dropFirst(n).compactMap({ $0 }) { rest.insert(key(th)) }
+        }
+        return rest.subtracting(seen).count
+    }
+
+    private func barRows(_ all: [String: [CalThing?]], _ cut: BarCut, _ more: Int) -> some View {
+        // (a seventh of the screen has no room for "+3" beside a name: it stands under the chevron)
+        let tail: CGFloat = more > 0 && !narrow ? 30 : 0
+        return VStack(spacing: 0) {
+            if cut.lines > 0 {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(days, id: \.self) { day in
+                        let list: [CalThing?] = all[day] ?? []
+                        VStack(spacing: 3) {
+                            ForEach(0..<cut.lines, id: \.self) { i in
+                                bandThing(day, i < list.count ? list[i] : nil, tail: cut.lanes == 0 && i == cut.lines - 1 && day == days.last ? tail : 0)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.bottom, 3)
+            }
+            if cut.lanes > 0, let stretches {
+                StretchStrip(board: stretches, days: days, today: today, look: narrow ? .slim : days.count == 1 ? .day : .days, ruled: false,
+                             most: cut.lanes, tail: tail)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if tail > 0 {
+                Button { withAnimation(.snappy(duration: 0.25)) { barsOpen = true } } label: {
+                    Text("+\(more)").font(.nx(size: 13, .semibold)).foregroundStyle(Kit.ink).monospacedDigit()
+                        .frame(minWidth: 30, minHeight: pillHeight, alignment: .trailing)
+                        .padding(.trailing, 12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 3)
+                .accessibilityLabel("\(more) more all day")
+                .accessibilityHint("Shows all of them")
+                .accessibilityIdentifier("cal-allday-more")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func barsFold(_ folds: Bool, _ more: Int) -> some View {
+        if folds {
+            Button { withAnimation(.snappy(duration: 0.25)) { barsOpen.toggle() } } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
+                        .rotationEffect(.degrees(barsOpen ? 180 : 0))
+                        .frame(height: pillHeight)
+                    if narrow && more > 0 {
+                        Text("+\(more)").font(.nx(size: 11, .semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(height: pillHeight)
+                    }
+                }
+                .foregroundStyle(Kit.muted)
+                .frame(width: gutter, height: 2 * pillHeight + 3, alignment: .top)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("All day and working on")
+            .accessibilityValue(barsOpen ? "Open" : "Closed")
+            .accessibilityIdentifier("cal-bars")
+        } else {
+            Color.clear.frame(width: gutter, height: 1)
+        }
     }
 
     /// What he is working on, a bar across its days, with + in the hours' column.
@@ -321,27 +445,34 @@ struct TimeGridView: View {
     }
 
     /// A line of the band. On a phone's seventh a name has two short lines.
-    private var pillHeight: CGFloat { narrow ? 25 : max(pillLine, space.row / 2) }
+    private var pillHeight: CGFloat { narrow ? 25 : phone ? StretchLook.day.bar : max(pillLine, space.row / 2) }
 
     /// An event is filled, one bar over its days: its later days carry on from the day before without its words. A deadline is its
     /// flag and name.
-    private func pill(_ th: CalThing, on day: String) -> some View {
+    private func pill(_ th: CalThing, on day: String, tail: CGFloat = 0) -> some View {
         var before = false, after = false
+        var until: String?
         if case .event(let e) = th.kind {
             let on = e.days
             before = day != days.first && (on.first ?? day) < day
             after = day != days.last && (on.last ?? day) > day
+            if phone, days.count == 1, let last = on.last, last > day { until = "until \(Stretches.day(last))" }
         }
         let isEvent = th.task == nil
         let side: CGFloat = narrow ? 1 : 3
-        let shape = UnevenRoundedRectangle(topLeadingRadius: before ? 0 : 5, bottomLeadingRadius: before ? 0 : 5,
-                                           bottomTrailingRadius: after ? 0 : 5, topTrailingRadius: after ? 0 : 5)
+        let round: CGFloat = phone && !narrow ? StretchLook.day.radius : 5
+        let shape = UnevenRoundedRectangle(topLeadingRadius: before ? 0 : round, bottomLeadingRadius: before ? 0 : round,
+                                           bottomTrailingRadius: after ? 0 : round, topTrailingRadius: after ? 0 : round)
+        let font: Font = narrow ? .system(size: 9.5, weight: .medium).width(.condensed)
+            : phone ? .nx(size: StretchLook.day.font, isEvent ? .semibold : .medium) : .nx(.caption, isEvent ? .semibold : .medium)
         return HStack(spacing: 4) {
             if !narrow, !isEvent { Image(systemName: "flag").imageScale(.small).foregroundStyle(th.color) }
             Text(th.title).lineLimit(narrow ? 2 : 1).opacity(before ? 0 : 1)
+            if let until { Text(until).font(.nx(size: StretchLook.day.font)).lineLimit(1).fixedSize().opacity(0.75) }
         }
-        .font(narrow ? .system(size: 9.5, weight: .medium).width(.condensed) : .nx(.caption, isEvent ? .semibold : .medium))
-        .padding(.horizontal, narrow ? 2 : 7)
+        .font(font)
+        .padding(.horizontal, narrow ? 2 : phone ? 10 : 7)
+        .padding(.trailing, tail)
         .frame(maxWidth: .infinity, minHeight: pillHeight, maxHeight: pillHeight, alignment: .leading)
         .foregroundStyle(isEvent ? CalPaint.words(th.color) : narrow ? th.color : Kit.ink)
         .background { if isEvent { shape.fill(th.color.opacity(0.26)) } }
@@ -349,7 +480,7 @@ struct TimeGridView: View {
         .padding(.leading, before ? 0 : side).padding(.trailing, after ? 0 : side)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(th.title)
+        .accessibilityLabel([th.title, until].compactMap { $0 }.joined(separator: ", "))
     }
 
     // MARK: the grid
@@ -402,7 +533,7 @@ struct TimeGridView: View {
             if targetDay == day { Theme.accent.opacity(0.06) }
             // (by its end: the start of today's first one moves on with the clock)
             ForEach(open, id: \.end) { o in
-                OpenStretch(day: day, open: o, short: short, height: CGFloat(o.minutes) * (hh / 60) - 2) { newEvent(day, $0) }
+                OpenStretch(day: day, open: o, short: short, height: CGFloat(o.minutes) * (hh / 60) - 2, phone: phone) { newEvent(day, $0) }
                     .padding(.horizontal, narrow ? 1 : 2)
                     .offset(y: y(o.start, span) + 1)
             }
@@ -655,19 +786,21 @@ struct MonthGridView: View {
             .padding(.vertical, 6)
             PlanLine()
             GeometryReader { g in
-                let rowH = g.size.height / 6
+                let heights = weekHeights(g.size.height)
                 let colW = g.size.width / 7
                 VStack(spacing: 0) {
                     ForEach(0..<6, id: \.self) { r in
+                        let rowH: CGFloat = heights[r]
+                        let fit = bars(week(r), rowH)
                         HStack(spacing: 0) {
                             ForEach(0..<7, id: \.self) { c in
                                 let i = r * 7 + c
                                 if i < days.count {
-                                    cell(days[i], height: rowH, week: week(r)).frame(width: colW, height: rowH, alignment: .top)
+                                    cell(days[i], height: rowH, week: week(r), lanes: fit?.lanes).frame(width: colW, height: rowH, alignment: .top)
                                 }
                             }
                         }
-                        .modifier(StretchWeek(board: stretches, week: week(r), today: today, look: look, tapDay: openDay))
+                        .modifier(StretchWeek(board: stretches, week: week(r), today: today, look: look, most: fit?.lanes, more: fit?.more ?? 0, tapDay: openDay))
                     }
                 }
             }
@@ -675,6 +808,23 @@ struct MonthGridView: View {
     }
 
     private var look: StretchLook { compact ? .thin : .month }
+
+    /// What an iPhone's day has besides the bars: its number and ribbon over them, its dots under them.
+    private static let bare: CGFloat = 46
+
+    /// The iPhone's weeks have a set height: only the bars that fit are drawn, the rest is a number. nil: all of them (the iPad).
+    private func bars(_ week: [String], _ height: CGFloat) -> (lanes: Int, more: Int)? {
+        guard compact, Device.isPhone, let stretches else { return nil }
+        let all = Stretches.lanes(stretches.rows(PlannerShow()), from: week.first ?? "", to: week.last ?? "")
+        return Stretches.fitting(all, room: Double(height - Self.bare), bar: Double(look.bar), gap: Double(look.gap))
+    }
+
+    /// Six even weeks; on the iPhone the ones with few bars give some of theirs to the ones with many.
+    private func weekHeights(_ total: CGFloat) -> [CGFloat] {
+        guard compact, Device.isPhone, let stretches else { return Array(repeating: total / 6, count: 6) }
+        let needs: [Double] = (0..<6).map { Double(Self.bare + look.room(StretchRoom.depth(stretches, week($0)))) }
+        return Stretches.weekHeights(needs: needs, total: Double(total), least: Double(Self.bare + look.room(1))).map { CGFloat($0) }
+    }
 
     private func week(_ r: Int) -> [String] {
         let first = r * 7
@@ -689,7 +839,7 @@ struct MonthGridView: View {
         return depth == 0 ? 0 : look.room(depth) - look.gap + 2
     }
 
-    private func cell(_ day: String, height: CGFloat, week: [String]) -> some View {
+    private func cell(_ day: String, height: CGFloat, week: [String], lanes: Int?) -> some View {
         let list = things(day)
         let inMonth = day.prefix(7) == month.prefix(7)
         let isToday = day == today
@@ -716,7 +866,7 @@ struct MonthGridView: View {
                 }
             }
             ribbon(day, list, full)
-            if let stretches { StretchRoom(board: stretches, week: week, look: look) }
+            if let stretches { StretchRoom(board: stretches, week: week, look: look, most: lanes) }
             if compact {
                 HStack(spacing: 2) {
                     ForEach(list.prefix(4)) { th in mark(th, 5) }

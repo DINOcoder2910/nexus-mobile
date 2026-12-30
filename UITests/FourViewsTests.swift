@@ -40,6 +40,7 @@ class FourViewsTests: XCTestCase {
         }
         app = XCUIApplication()
         app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestSchoolWeek", "-NexusTestFourViews"]
+        if phone { app.launchArguments += PhoneFolds.open }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
@@ -84,10 +85,10 @@ class FourViewsTests: XCTestCase {
         go("Tasks")
         XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
         app.tasksView("view-list", "group-when")
-        let today = el("when-today")
+        let today = app.groupHead("when-today")
         XCTAssertTrue(today.waitForExistence(timeout: 5), "no Today section (the Redox worksheet is planned today)")
-        if el("when-late").exists && today.exists {
-            XCTAssertLessThan(el("when-late").frame.minY, today.frame.minY, "Late comes before Today")
+        if app.groupHead("when-late").exists && today.exists {
+            XCTAssertLessThan(app.groupHead("when-late").frame.minY, today.frame.minY, "Late comes before Today")
         }
         // planned today and due today: one chip says it, not "today" beside "due today"
         // (alone in its group, a row and the list round it are one element, with the list's id)
@@ -113,9 +114,8 @@ class FourViewsTests: XCTestCase {
         go("Planner")
         XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
         if el("show-all").exists { el("show-all").tap() }
-        let week = el("plan-span").buttons["Week"].firstMatch
-        if week.exists && week.isHittable { week.tap() }
-        sleep(1)
+        app.planSpan("Week")
+        app.openPlanDays()
         XCTAssertTrue(el("plan-card").waitForExistence(timeout: 8), "no planned card")
         XCTAssertFalse(app.buttons["Deadline: Redox worksheet"].exists, "the Redox worksheet's deadline shows beside its card")
         XCTAssertFalse(app.buttons["Deadline: Q1–5"].exists, "Q1–5's deadline shows beside its card")
@@ -130,8 +130,8 @@ class FourViewsTests: XCTestCase {
         let menu = el("calendar-view")
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
         // lets the calendar-access monitor answer, if iOS asks. On the bar: a tap on the app itself landed on Monday's heading in the
-        // iPad's Week and opened Monday; and on the bar's empty part: at 0.35 the iPhone has Lanes, which opens the Planner
-        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.93 : 0.35, dy: 0.5)).tap()
+        // iPad's Week and opened Monday; and on the bar's empty part: the iPhone has the date at its left and three buttons at its right
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.53 : 0.35, dy: 0.5)).tap()
         sleep(1)
         menu.tap()
         sleep(1)
@@ -146,6 +146,7 @@ class FourViewsTests: XCTestCase {
             app.buttons.matching(NSPredicate(format: "identifier == 'cal-allday-task' AND label CONTAINS %@", words)).firstMatch
         }
         // (the band shows three lines at most: all of them, for these two looks)
+        app.openAllDayBars()
         if el("cal-allday-more").exists { el("cal-allday-more").tap(); sleep(1) }
         XCTAssertFalse(allDay("Q1–5").exists, "Q1–5's deadline is in the all-day strip too")
         // the Redox worksheet has no time, so it has no block: its deadline stays in the strip

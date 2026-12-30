@@ -17,6 +17,8 @@ final class TimeTracker {
     private(set) var problems: [String] = []
     /// Since when the study watch counts (`study-watch.yaml`; no file yet: the first watch).
     private(set) var watch = StudyWatch.File()
+    /// Time's Timer tab shows, which has the running timer large
+    var onDial = false
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var stamp = ""
     private static let months = KeptFiles<[TimeLog.Entry]>()

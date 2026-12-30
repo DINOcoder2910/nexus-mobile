@@ -227,22 +227,53 @@ private struct TableFind: ViewModifier {
 struct TableHeading: View {
     let name: String, count: Int, mark: String?, key: String, shut: Bool, small: Bool
     let toggle: () -> Void
+    @Environment(\.horizontalSizeClass) private var across
 
     var body: some View {
-        Button(action: toggle) {
-            HStack(spacing: 7) {
-                Image(systemName: "chevron.down").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).rotationEffect(.degrees(shut ? -90 : 0))
-                if let mark { Circle().fill(TableMark.color(mark, name)).frame(width: 8, height: 8) }
-                Text("\(name) · \(count)").font(.nx(small ? .subheadline : .headline, .semibold)).foregroundStyle(small ? Kit.muted : Kit.ink)
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
+        Button(action: toggle) { if Device.isPhone && across == .compact { phone } else { line } }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(name) · \(count)")
+            .accessibilityValue(shut ? "Closed" : "Open")
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("table-group-\(key)")
+    }
+
+    private var phone: some View {
+        PhoneGroupLine(name: name, count: count, open: !shut, small: small) {
+            if let mark { Circle().fill(TableMark.color(mark, name)).frame(width: 8, height: 8) }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(name) · \(count)")
-        .accessibilityValue(shut ? "Closed" : "Open")
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("table-group-\(key)")
+        .textCase(nil)
+    }
+
+    private var line: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "chevron.down").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).rotationEffect(.degrees(shut ? -90 : 0))
+            if let mark { Circle().fill(TableMark.color(mark, name)).frame(width: 8, height: 8) }
+            Text("\(name) · \(count)").font(.nx(small ? .subheadline : .headline, .semibold)).foregroundStyle(small ? Kit.muted : Kit.ink)
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// A group's heading on the iPhone, as every fold there (PhoneFold): the name, how many in soft ink, the arrow at the right edge.
+struct PhoneGroupLine<Lead: View>: View {
+    let name: String, count: Int, open: Bool, small: Bool
+    var words: String?
+    var warns = false
+    @ViewBuilder let lead: Lead
+
+    var body: some View {
+        HStack(spacing: 8) {
+            lead
+            Text(name).font(.nx(small ? .subheadline : .headline, .semibold)).foregroundStyle(warns ? Theme.soon : small ? Kit.muted : Kit.ink).lineLimit(1)
+            Text("\(count)").font(.nx(.subheadline)).foregroundStyle(warns ? Theme.soon : Kit.muted).monospacedDigit()
+            if let words { Text(words).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1).layoutPriority(-1) }
+            Spacer(minLength: 8)
+            FoldChevron(open: open)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 }
 
@@ -253,12 +284,19 @@ struct FramedHeading: View {
     var warns = false
     let toggle: () -> Void
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
 
     var body: some View {
         Button(action: toggle) {
-            ViewThatFits(in: .horizontal) {
-                if let words { line(words) }
-                line(nil)
+            Group {
+                if Device.isPhone && across == .compact {
+                    PhoneGroupLine(name: name, count: count, open: !shut, small: small, words: words, warns: warns) { EmptyView() }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        if let words { line(words) }
+                        line(nil)
+                    }
+                }
             }
             .padding(.horizontal, space.colPad)
             .frame(maxWidth: .infinity, minHeight: space.row - 12, alignment: .leading)

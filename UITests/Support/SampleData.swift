@@ -124,7 +124,8 @@ extension XCUIApplication {
     /// the tab that is open, by its words on the menu or its light in the row
     func claudeTabIsOpen(_ id: String, _ words: String) -> Bool {
         let menu = buttons["claude-tabs"].firstMatch
-        return menu.exists ? menu.label.contains(words) : buttons["claude-tab-\(id)"].firstMatch.isSelected
+        // (on the iPhone the bar says the page's name, which is Claude on Today)
+        return menu.exists ? menu.label.contains(words == "Today" ? "Claude" : words) : buttons["claude-tab-\(id)"].firstMatch.isSelected
     }
 
     /// The one box: Find on the iPhone's Go tab (Dec 10 2026; before, a row on Subjects), the button over the iPad's sidebar.

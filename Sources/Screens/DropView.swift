@@ -62,6 +62,8 @@ struct DropView: View {
         }
         .modifier(DropQuestions(acts: acts, on: !pushed))
         .navigationTitle("Drop")
+        .navigationBarTitleDisplayMode(Device.isPhone ? .inline : .automatic)
+        .phoneName("Drop", taken: 24)
         .task(id: "\(sync.dropVersion)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { acts.reload() }
         .task {
             let folder = store.folder
@@ -106,8 +108,7 @@ struct DropView: View {
     /// what was copied (a screenshot, a photo, a link, some words), pasted as a file like Ctrl+V on the laptop's Drop; a file copied in the
     /// Files app (press and hold › Copy) pastes here too: the way in when Files' picker hangs
     private var paste: some View {
-        let across = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
-        return across {
+        HStack(spacing: 12) {
             PasteButton(supportedContentTypes: [.pdf, .image, .url, .plainText, .data]) { providers in
                 Task { await addPasted(providers) }
             }
@@ -115,7 +116,7 @@ struct DropView: View {
             .accessibilityIdentifier("drop-paste")
             if busy { HStack { ProgressView(); Text("Adding…").foregroundStyle(Kit.muted) } }
             Text("Goes to your laptop, the G14 and your \(Device.isPhone ? "iPad" : "iPhone") while Nexus is open here.")
-                .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                .font(.nx(Device.isPhone ? .caption : .footnote)).foregroundStyle(Kit.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

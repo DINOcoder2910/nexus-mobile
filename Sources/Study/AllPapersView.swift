@@ -12,6 +12,7 @@ struct AllPapersView: View {
     @State private var problem: String?
     @State private var table = TableState.of("all-papers")
     @State private var opened: AllPapers.Paper?
+    @Environment(\.horizontalSizeClass) private var across
 
     var body: some View {
         let spec = spec
@@ -27,6 +28,7 @@ struct AllPapersView: View {
             row(p, subject: p.working || !under)
         }
         .navigationTitle("All papers")
+        .phoneName("All papers")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $opened) { p in BankView(workstreamId: p.ws, paper: p.path) }
         .task(id: BankLibrary.shared.version) { await load() }
@@ -41,7 +43,23 @@ struct AllPapersView: View {
                          empty: "No papers yet. Put past papers in a subject's Files (or print one onto a board on the laptop) and they show here.")
     }
 
-    private var lede: some View {
+    /// (on the iPhone one line, how many there are, which opens to the rest)
+    @ViewBuilder private var lede: some View {
+        if Device.isPhone && across == .compact {
+            PhoneLine(page: "all-papers", id: "about") {
+                Text(AllPapers.lede(listing ?? AllPapers.Listing(papers: [], subjects: []))).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+            } content: {
+                about.padding(.horizontal, 18).padding(.bottom, 12)
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+        } else {
+            about
+        }
+    }
+
+    private var about: some View {
         Text("\(AllPapers.lede(listing ?? AllPapers.Listing(papers: [], subjects: []))): the PDFs in Files and the papers printed onto a board, each once, with its markscheme. Your writing stays on its board.")
             .font(.nx(.callout)).foregroundStyle(Kit.muted)
             .accessibilityIdentifier("all-papers-lede")
