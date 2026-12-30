@@ -54,6 +54,7 @@ struct ApplicationsView: View {
         .searchable(text: $find, prompt: tab == "schools" ? "Find a school" : tab == "essays" ? "Find a school or a prompt" : "Find a school or a city")
         .navigationTitle("Applications")
         .navigationBarTitleDisplayMode(.inline)
+        .phoneBar("Applications")
         .toolbar { bar(page) }
         .sheet(isPresented: $adding) { AddSchoolSheet { id in after { show(.school(id)) } } }
         .task { data.loadDB() }
@@ -210,7 +211,7 @@ private struct ResultsPane: View {
                 ResultsRow(model: model, comparing: compared, go: go)
             }
             .padding(.horizontal, space.colPad)
-            .padding(.top, 10).padding(.bottom, Device.isPhone ? 24 : 72)
+            .padding(.top, 10).padding(.bottom, Device.isPhone ? PhonePlus.room : 72)
         }
         .refreshable { store.reload() }
     }
