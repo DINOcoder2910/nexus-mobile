@@ -32,6 +32,7 @@ class TaskDaysTests: XCTestCase {
         app = XCUIApplication()
         // cards, by day, as a new device has them, whatever an earlier class left
         app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-tasksGroup", "when", "-tasksView", "cards"]
+        if phone { app.launchArguments += PhoneFolds.open }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 8) { sample.tap() }
@@ -72,8 +73,8 @@ class TaskDaysTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(today.isSelected, "today isn't marked as pressed")
         XCTAssertTrue(el("used-day").waitForExistence(timeout: 4), "no chip for the pressed day")
-        XCTAssertTrue(el("when-today").exists, "the list isn't headed Today")
-        XCTAssertFalse(el("when-none").exists, "No day's tasks are still there")
+        XCTAssertTrue(app.groupHead("when-today").exists, "the list isn't headed Today")
+        XCTAssertFalse(app.groupHead("when-none").exists, "No day's tasks are still there")
         shot("days-today-\(mode)")
         today.tap()
         sleep(1)
@@ -102,8 +103,8 @@ class TaskDaysTests: XCTestCase {
         XCTAssertTrue(none.isHittable, "No day can't be reached")
         none.tap()
         sleep(1)
-        XCTAssertTrue(el("when-none").waitForExistence(timeout: 4), "the list isn't headed No day")
-        XCTAssertFalse(el("when-today").exists, "Today's tasks are still there")
+        XCTAssertTrue(app.groupHead("when-none").waitForExistence(timeout: 4), "the list isn't headed No day")
+        XCTAssertFalse(app.groupHead("when-today").exists, "Today's tasks are still there")
         none.tap()
         sleep(1)
 

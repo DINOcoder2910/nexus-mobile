@@ -218,14 +218,21 @@ final class YourDayPhoneTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestYourDay"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestYourDay"] + (dark ? ["-NexusTestDark"] : []) + PhoneFolds.open
         app.launch()
         let today = app.tabBars.buttons["Today"].firstMatch
         if today.waitForExistence(timeout: 30) { today.tap() }
         XCTAssertTrue(el("morning-plan").waitForExistence(timeout: 20), "Today has no morning plan")
         XCTAssertTrue(el("shutdown-strip").waitForExistence(timeout: 5), "Today has no shutdown strip at 21:30")
         sleep(1)
+        // one line with Keep, which opens to what is in it
+        XCTAssertLessThan(el("morning-plan").frame.height, 70, "the morning plan isn't one line")
+        XCTAssertTrue(el("morning-keep").exists, "no Keep on the morning plan's line")
         shot("phone-your-day-today-\(mode)")
+        el("morning-open").tap()
+        XCTAssertTrue(el("morning-again").waitForExistence(timeout: 5), "the morning plan didn't open")
+        shot("phone-your-day-plan-\(mode)")
+        el("morning-open").tap()
         XCTAssertTrue(el("finals-exam").waitForExistence(timeout: 5), "Today has no finals")
         let strip = el("shutdown-strip")
         XCTAssertTrue(strip.isHittable, "the shutdown strip is off the screen")

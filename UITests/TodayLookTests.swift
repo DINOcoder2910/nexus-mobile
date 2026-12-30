@@ -27,9 +27,10 @@ class TodayLookTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    func launch(dark: Bool, args: [String] = ["-NexusTestSchoolWeek"], extra: [String] = []) {
+    func launch(dark: Bool, args: [String] = ["-NexusTestSchoolWeek"], extra: [String] = [], folded: Bool = false) {
         app = XCUIApplication()
         app.launchArguments = (dark ? ["-NexusTestDark"] : []) + args + extra
+        if phone && !folded { app.launchArguments += PhoneFolds.open }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 8) { sample.tap() }
@@ -54,7 +55,7 @@ class TodayLookTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         launch(dark: dark)
-        XCTAssertTrue(el("today-sum").exists, "no summary line")
+        XCTAssertTrue(el(phone ? "fold-todo" : "today-sum").exists, "no summary line")
         XCTAssertTrue(el("key-date").exists, "no key date on the line (the sample has a starred deadline)")
         shot("look-today-\(mode)")
         let side = openTheDay(in: app)
@@ -75,6 +76,7 @@ class TodayLookTests: XCTestCase {
     /// points for them (NowBandView) and one under the other on the iPhone and on an iPad whose day stands at the side, the key dates one line above it, and the list starts high on the page.
     /// A folder of its own: another test's morning plan (`-NexusTestYourDay`) stands over the band and pushes the list down.
     func band(dark: Bool) {
+        if phone { return card(dark: dark) }
         launch(dark: dark, args: ["-NexusTestFresh", UUID().uuidString, "-NexusTestSchoolDay", "-NexusTestClassEnded"])
         let lesson = el("class-card-ended"), next = el("next-up"), list = el("today-list"), keys = el("today-keys")
         XCTAssertTrue(lesson.waitForExistence(timeout: 20), "no Just ended in the band at 10:20")
@@ -106,6 +108,20 @@ class TodayLookTests: XCTestCase {
         }
     }
 
+    /// The iPhone: the class alone on its card, the task that is next first in To do with Start, the key dates one line above.
+    func card(dark: Bool) {
+        launch(dark: dark, args: ["-NexusTestFresh", UUID().uuidString, "-NexusTestSchoolDay", "-NexusTestClassEnded"], folded: true)
+        let lesson = el("class-card-ended"), list = el("today-list"), keys = el("line-keys")
+        XCTAssertTrue(lesson.waitForExistence(timeout: 20), "no card for the class that just ended")
+        XCTAssertFalse(el("next-up").exists, "a second card for the next task")
+        XCTAssertTrue(el("next-start").exists, "no Start on the row that is next")
+        XCTAssertLessThan(el("class-card-name").frame.height, 40, "the class's name is on two lines")
+        XCTAssertLessThan(keys.frame.height, 60, "the key dates are more than one line")
+        XCTAssertLessThanOrEqual(keys.frame.maxY, lesson.frame.minY + 1, "the key dates aren't above the card")
+        XCTAssertLessThanOrEqual(lesson.frame.maxY, list.frame.minY + 1, "the card isn't over the list")
+        shot("today-band-\(dark ? "dark" : "light")")
+    }
+
     func testBandLight() { band(dark: false) }
     func testBandDark() { band(dark: true) }
 
@@ -116,6 +132,8 @@ class TodayLookTests: XCTestCase {
     func testSlippedBackToToday() throws {
         launch(dark: false)
         let slipped = el("slipped")
+        // (the iPhone has no Slipped when nothing did)
+        if phone && !slipped.waitForExistence(timeout: 8) { throw XCTSkip("Slipped is empty here: an earlier test already moved the sample's slipped task") }
         reach(slipped, "Slipped")
         let today = slipped.buttons["to-today"].firstMatch
         // another test on this simulator (they share the sample folder) can already have planned it again

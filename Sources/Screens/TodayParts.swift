@@ -716,7 +716,8 @@ struct TomorrowCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("shutdown-strip")
-            } else if folds {
+            }
+            if folds {
                 close.frame(minHeight: 44)
             }
         }
